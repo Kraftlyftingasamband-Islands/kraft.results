@@ -219,9 +219,14 @@ internal sealed class Meet : AggregateRoot
             return MeetErrors.TextTooLong;
         }
 
-        bool calcPlacesChanged = CalcPlaces != calcPlaces;
-
         DateTime startDateTime = startDate.ToDateTime(TimeOnly.MinValue);
+
+        bool calcPlacesTurnedOff = CalcPlaces && !calcPlaces;
+        bool resultInputsChanged = Category != category
+            || StartDate != startDateTime
+            || IsRaw != isRaw
+            || RecordsPossible != recordsPossible
+            || CalcPlaces != calcPlaces;
 
         Title = title;
         StartDate = startDateTime;
@@ -243,9 +248,9 @@ internal sealed class Meet : AggregateRoot
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifier.Username;
 
-        if (calcPlacesChanged)
+        if (resultInputsChanged)
         {
-            Raise(new CalcPlacesChangedEvent(MeetId, calcPlaces));
+            Raise(new MeetResultInputsChangedEvent(MeetId, calcPlacesTurnedOff));
         }
 
         return Result.Success();
