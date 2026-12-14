@@ -5,6 +5,7 @@ using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Meets;
+using KRAFT.Results.WebApi.Features.Participations.ResultCascade;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -134,24 +135,34 @@ internal sealed class Participation : AggregateRoot
             return Result.Failure(bodyWeightResult.Error);
         }
 
-        Weight = bodyWeightResult.FromResult();
+        BodyWeight newWeight = bodyWeightResult.FromResult();
+        bool changed = Weight.Value != newWeight.Value;
+
+        Weight = newWeight;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifiedBy;
+
+        if (changed)
+        {
+            Raise(new BodyWeightChangedEvent(ParticipationId));
+        }
 
         return Result.Success();
     }
 
-    internal void RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy)
+    internal void RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy, ResultInputs inputs)
     {
         Attempt attempt = Attempt.Create(ParticipationId, discipline, round, weight, good, createdBy);
         Attempts.Add(attempt);
-        Raise(new AttemptRecordedEvent(this, attempt));
+        ApplyResultInputs(inputs);
+        Raise(new AttemptRecordedEvent(ParticipationId));
     }
 
-    internal void UpdateAttempt(Attempt attempt, decimal weight, bool good, string modifiedBy)
+    internal void UpdateAttempt(Attempt attempt, decimal weight, bool good, string modifiedBy, ResultInputs inputs)
     {
         attempt.Update(weight, good, modifiedBy);
-        Raise(new AttemptRecordedEvent(this, attempt));
+        ApplyResultInputs(inputs);
+        Raise(new AttemptRecordedEvent(ParticipationId));
     }
 
     internal void AssignRanking(Ranking ranking)
@@ -160,18 +171,8 @@ internal sealed class Participation : AggregateRoot
         TeamPoints = ranking.TeamPoints;
     }
 
-    internal void RecalculateTotals()
+    internal void ApplyResultInputs(ResultInputs inputs)
     {
-        if (Athlete is null)
-        {
-            throw new InvalidOperationException("Athlete navigation property must be loaded before calling RecalculateTotals.");
-        }
-
-        if (Meet is null)
-        {
-            throw new InvalidOperationException("Meet navigation property must be loaded before calling RecalculateTotals.");
-        }
-
         decimal bestSquat = BestGoodLift(Discipline.Squat);
         decimal bestBench = BestGoodLift(Discipline.Bench);
         decimal bestDeadlift = BestGoodLift(Discipline.Deadlift);
@@ -182,7 +183,7 @@ internal sealed class Participation : AggregateRoot
 
         bool bombedOut = bestSquat == 0 || bestBench == 0 || bestDeadlift == 0;
         Total = bombedOut ? 0 : bestSquat + bestBench + bestDeadlift;
-        Disqualified = bombedOut || Athlete.HasActiveBan(DateOnly.FromDateTime(Meet.StartDate));
+        Disqualified = bombedOut || inputs.BannedOnMeetDate;
     }
 
     private decimal BestGoodLift(Discipline discipline)

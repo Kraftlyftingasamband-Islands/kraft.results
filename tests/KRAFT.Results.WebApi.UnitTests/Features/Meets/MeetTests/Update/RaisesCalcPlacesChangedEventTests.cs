@@ -1,6 +1,7 @@
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.UnitTests.Builders;
+using KRAFT.Results.WebApi.UnitTests.Helpers;
 
 using Shouldly;
 
@@ -19,6 +20,7 @@ public sealed class RaisesCalcPlacesChangedEventTests
             title: "Test Meet",
             startDate: new DateOnly(2025, 6, 1),
             calcPlaces: true).FromResult();
+        ParticipationTestHelper.SetProperty(meet, nameof(Meet.MeetId), 42);
 
         // Act
         meet.Update(
@@ -33,7 +35,7 @@ public sealed class RaisesCalcPlacesChangedEventTests
             .OfType<CalcPlacesChangedEvent>()
             .FirstOrDefault();
         raisedEvent.ShouldNotBeNull();
-        raisedEvent.Slug.ShouldBe(meet.Slug);
+        raisedEvent.MeetId.ShouldBe(42);
         raisedEvent.CalcPlaces.ShouldBeFalse();
     }
 

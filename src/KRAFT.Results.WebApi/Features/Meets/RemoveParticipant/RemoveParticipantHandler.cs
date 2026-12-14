@@ -2,7 +2,7 @@ using System.Data;
 
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Participations;
-using KRAFT.Results.WebApi.Features.Participations.ComputePlaces;
+using KRAFT.Results.WebApi.Features.Participations.ResultCascade;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 
@@ -15,26 +15,22 @@ internal sealed class RemoveParticipantHandler
 {
     private readonly ILogger<RemoveParticipantHandler> _logger;
     private readonly ResultsDbContext _dbContext;
-    private readonly RecordComputationChannel _recordComputationChannel;
-    private readonly PlaceComputationService _placeComputationService;
+    private readonly ParticipationResultCascade _resultCascade;
 
     public RemoveParticipantHandler(
         ILogger<RemoveParticipantHandler> logger,
         ResultsDbContext dbContext,
-        RecordComputationChannel recordComputationChannel,
-        PlaceComputationService placeComputationService)
+        ParticipationResultCascade resultCascade)
     {
         _logger = logger;
         _dbContext = dbContext;
-        _recordComputationChannel = recordComputationChannel;
-        _placeComputationService = placeComputationService;
+        _resultCascade = resultCascade;
     }
 
     public async Task<Result> Handle(int meetId, int participationId, CancellationToken cancellationToken)
     {
         Participation? participation = await _dbContext.Set<Participation>()
             .Include(p => p.Attempts)
-            .Include(p => p.Meet)
             .Where(p => p.ParticipationId == participationId)
             .Where(p => p.MeetId == meetId)
             .FirstOrDefaultAsync(cancellationToken);
@@ -45,10 +41,10 @@ internal sealed class RemoveParticipantHandler
             return Result.Failure(MeetErrors.ParticipationNotFound);
         }
 
-        int groupMeetId = participation.MeetId;
-        int groupWeightCategoryId = participation.WeightCategoryId;
-        int groupAgeCategoryId = participation.AgeCategoryId;
-        bool calcPlaces = participation.Meet.CalcPlaces;
+        RankingGroup vacatedGroup = new(
+            participation.MeetId,
+            participation.WeightCategoryId,
+            participation.AgeCategoryId);
 
         List<int> attemptIds = participation.Attempts
             .Select(a => a.AttemptId)
@@ -84,20 +80,11 @@ internal sealed class RemoveParticipantHandler
             _dbContext.Set<Participation>().Remove(participation);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            await _placeComputationService.RecomputeGroupAsync(
-                groupMeetId,
-                groupWeightCategoryId,
-                groupAgeCategoryId,
-                calcPlaces,
-                cancellationToken);
-
-            await _dbContext.SaveChangesAsync(cancellationToken);
-
             await transaction.CommitAsync(cancellationToken);
         });
 
-        // The deletion is committed, so the rebuild is enqueued even when the caller has gone away.
-        await _recordComputationChannel.WriteAsync(affectedSlots, CancellationToken.None);
+        // The deletion is committed, so the group is re-ranked and the rebuild enqueued even when the caller has gone away.
+        await _resultCascade.RunAsync(CascadeScope.Vacated(vacatedGroup, affectedSlots), CancellationToken.None);
 
         _logger.LogInformation("Removed participation {ParticipationId} from meet {MeetId}", participationId, meetId);
 
