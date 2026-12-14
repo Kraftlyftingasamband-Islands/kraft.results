@@ -16,7 +16,7 @@ public sealed class SetsDisqualifiedWhenBannedTests
         WebApi.Features.Participations.Participation participation = CreateParticipationWithGoodLifts();
 
         // Act
-        participation.ApplyResultInputs(new ResultInputs(BannedOnMeetDate: true));
+        participation.ApplyResultInputs(new ResultInputs(BannedOnMeetDate: true, RequiredDisciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift]));
 
         // Assert
         participation.Disqualified.ShouldBeTrue();
@@ -28,10 +28,10 @@ public sealed class SetsDisqualifiedWhenBannedTests
     {
         // Arrange
         WebApi.Features.Participations.Participation participation = CreateParticipationWithGoodLifts();
-        participation.ApplyResultInputs(new ResultInputs(BannedOnMeetDate: true));
+        participation.ApplyResultInputs(new ResultInputs(BannedOnMeetDate: true, RequiredDisciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift]));
 
         // Act
-        participation.ApplyResultInputs(new ResultInputs(BannedOnMeetDate: false));
+        participation.ApplyResultInputs(new ResultInputs(BannedOnMeetDate: false, RequiredDisciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift]));
 
         // Assert
         participation.Disqualified.ShouldBeFalse();
@@ -41,7 +41,7 @@ public sealed class SetsDisqualifiedWhenBannedTests
     public void SetsDisqualifiedTrue_WhenBannedAndBombedOut()
     {
         // Arrange
-        ResultInputs banned = new(BannedOnMeetDate: true);
+        ResultInputs banned = new(BannedOnMeetDate: true, RequiredDisciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift]);
         User creator = new UserBuilder().Build();
         WebApi.Features.Participations.Participation participation = WebApi.Features.Participations.Participation.Create(
             creator, athleteId: 1, meetId: 1, weightCategoryId: 1, ageCategoryId: 1, bodyWeight: 83.5m).FromResult();
@@ -60,7 +60,7 @@ public sealed class SetsDisqualifiedWhenBannedTests
 
     private static WebApi.Features.Participations.Participation CreateParticipationWithGoodLifts()
     {
-        ResultInputs notBanned = new(BannedOnMeetDate: false);
+        ResultInputs notBanned = new(BannedOnMeetDate: false, RequiredDisciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift]);
         User creator = new UserBuilder().Build();
         WebApi.Features.Participations.Participation participation = WebApi.Features.Participations.Participation.Create(
             creator, athleteId: 1, meetId: 1, weightCategoryId: 1, ageCategoryId: 1, bodyWeight: 83.5m).FromResult();

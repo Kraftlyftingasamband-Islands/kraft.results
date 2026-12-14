@@ -21,7 +21,7 @@ public sealed class RaisesAttemptRecordedEventTests
         ParticipationTestHelper.SetProperty(participation, nameof(WebApi.Features.Participations.Participation.ParticipationId), 42);
 
         // Act
-        participation.RecordAttempt(Discipline.Squat, round: 1, weight: 200m, good: true, createdBy: "testuser", new ResultInputs(BannedOnMeetDate: false));
+        participation.RecordAttempt(Discipline.Squat, round: 1, weight: 200m, good: true, createdBy: "testuser", new ResultInputs(BannedOnMeetDate: false, RequiredDisciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift]));
 
         // Assert
         participation.DomainEvents.Count.ShouldBe(2);

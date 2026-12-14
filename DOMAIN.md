@@ -139,7 +139,8 @@ A participation's disqualification status is **derived**, never set manually. It
 
 where:
 
-- **Bombed out** — the athlete has zero good lifts in any required discipline (Squat, Bench, or Deadlift)
+- **Bombed out** — the athlete has zero good lifts in any discipline the meet category requires (Squat, Bench, Deadlift for Powerlifting; Bench for Benchpress; Deadlift for Deadlift; Bench and Deadlift for PushPull)
+- **Rounds counted** — only attempts in rounds 1-3 count toward bests and totals; a round 4 attempt changes neither
 - **Has active ban** — the athlete has at least one ban whose date range covers the meet's start date
 
 ### Preserved values for banned athletes

@@ -181,8 +181,24 @@ internal sealed class Participation : AggregateRoot
         Benchpress = bestBench;
         Deadlift = bestDeadlift;
 
-        bool bombedOut = bestSquat == 0 || bestBench == 0 || bestDeadlift == 0;
-        Total = bombedOut ? 0 : bestSquat + bestBench + bestDeadlift;
+        decimal total = 0;
+        bool bombedOut = false;
+
+        foreach (Discipline discipline in inputs.RequiredDisciplines)
+        {
+            decimal best = discipline switch
+            {
+                Discipline.Squat => bestSquat,
+                Discipline.Bench => bestBench,
+                Discipline.Deadlift => bestDeadlift,
+                _ => 0m,
+            };
+
+            bombedOut |= best == 0;
+            total += best;
+        }
+
+        Total = bombedOut ? 0 : total;
         Disqualified = bombedOut || inputs.BannedOnMeetDate;
     }
 
@@ -192,7 +208,7 @@ internal sealed class Participation : AggregateRoot
 
         foreach (Attempt attempt in Attempts)
         {
-            if (attempt.Discipline == discipline && attempt.Good && attempt.Weight > best)
+            if (attempt.Round is >= 1 and <= 3 && attempt.Discipline == discipline && attempt.Good && attempt.Weight > best)
             {
                 best = attempt.Weight;
             }
