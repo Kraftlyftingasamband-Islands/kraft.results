@@ -1,5 +1,9 @@
 ﻿using KRAFT.Results.WebApi.IntegrationTests.Collections;
 
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
 using Shouldly;
 
 namespace KRAFT.Results.WebApi.IntegrationTests;
@@ -44,5 +48,23 @@ public sealed class IntegrationTestFixtureTests(CollectionFixture fixture)
 
         // Assert
         fixture.ChildFactoryCount.ShouldBeGreaterThan(initialCount);
+    }
+
+    [Fact]
+    public void WhenCreatingChildFactory_ConfigurationFilesDoNotReloadOnChange()
+    {
+        // Arrange
+        using WebApplicationFactory<Program> childFactory = fixture.Factory!.WithWebHostBuilder(_ => { });
+
+        // Act
+        IConfigurationBuilder configuration = childFactory.Services
+            .GetRequiredService<IConfiguration>()
+            .ShouldBeAssignableTo<IConfigurationBuilder>()
+            .ShouldNotBeNull();
+
+        // Assert
+        configuration.Sources
+            .OfType<FileConfigurationSource>()
+            .ShouldNotContain(source => source.ReloadOnChange);
     }
 }

@@ -60,14 +60,15 @@ internal sealed class GetAthleteRecordsHandler(ResultsDbContext dbContext)
             .ToList();
     }
 
-#pragma warning disable S3358 // Ternary operators should not be nested
     private static string MapRecordType(RecordCategory category) =>
-        category == RecordCategory.Squat ? Constants.Squat
-        : category == RecordCategory.Bench ? Constants.Bench
-        : category == RecordCategory.Deadlift ? Constants.Deadlift
-        : category == RecordCategory.Total ? Constants.Total
-        : category == RecordCategory.BenchSingle ? Constants.Bench
-        : category == RecordCategory.DeadliftSingle ? Constants.Deadlift
-        : string.Empty;
-#pragma warning restore S3358 // Ternary operators should not be nested
+        category switch
+        {
+            RecordCategory.Squat => Constants.Squat,
+            RecordCategory.Bench => Constants.Bench,
+            RecordCategory.Deadlift => Constants.Deadlift,
+            RecordCategory.Total => Constants.Total,
+            RecordCategory.BenchSingle => Constants.Bench,
+            RecordCategory.DeadliftSingle => Constants.Deadlift,
+            _ => string.Empty,
+        };
 }
