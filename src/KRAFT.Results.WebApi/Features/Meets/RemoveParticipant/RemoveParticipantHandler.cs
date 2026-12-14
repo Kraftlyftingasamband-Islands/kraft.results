@@ -15,18 +15,18 @@ internal sealed class RemoveParticipantHandler
 {
     private readonly ILogger<RemoveParticipantHandler> _logger;
     private readonly ResultsDbContext _dbContext;
-    private readonly RecordComputationService _recordComputationService;
+    private readonly RecordComputationChannel _recordComputationChannel;
     private readonly PlaceComputationService _placeComputationService;
 
     public RemoveParticipantHandler(
         ILogger<RemoveParticipantHandler> logger,
         ResultsDbContext dbContext,
-        RecordComputationService recordComputationService,
+        RecordComputationChannel recordComputationChannel,
         PlaceComputationService placeComputationService)
     {
         _logger = logger;
         _dbContext = dbContext;
-        _recordComputationService = recordComputationService;
+        _recordComputationChannel = recordComputationChannel;
         _placeComputationService = placeComputationService;
     }
 
@@ -54,13 +54,7 @@ internal sealed class RemoveParticipantHandler
             .Select(a => a.AttemptId)
             .ToList();
 
-        List<SlotKey> affectedSlots = await _dbContext.Set<Record>()
-            .AsNoTracking()
-            .Where(r => r.AttemptId != null)
-            .Where(r => attemptIds.Contains(r.AttemptId!.Value))
-            .Select(r => new SlotKey(r.EraId, r.AgeCategoryId, r.WeightCategoryId, r.RecordCategoryId, r.IsRaw))
-            .Distinct()
-            .ToListAsync(cancellationToken);
+        List<SlotKey> affectedSlots = [];
 
         IExecutionStrategy strategy = _dbContext.Database.CreateExecutionStrategy();
 
@@ -71,10 +65,18 @@ internal sealed class RemoveParticipantHandler
                     IsolationLevel.RepeatableRead,
                     cancellationToken);
 
+            // Under the lock the worker cannot add a record for these attempts between this read and the delete.
+            await RecordWriteLock.AcquireAsync(_dbContext, cancellationToken);
+
             List<Record> referencingRecords = await _dbContext.Set<Record>()
                 .Where(r => r.AttemptId != null)
                 .Where(r => attemptIds.Contains(r.AttemptId!.Value))
                 .ToListAsync(cancellationToken);
+
+            affectedSlots = referencingRecords
+                .Select(r => new SlotKey(r.EraId, r.AgeCategoryId, r.WeightCategoryId, r.RecordCategoryId, r.IsRaw))
+                .Distinct()
+                .ToList();
 
             _dbContext.Set<Record>().RemoveRange(referencingRecords);
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -91,15 +93,11 @@ internal sealed class RemoveParticipantHandler
 
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            if (affectedSlots.Count > 0)
-            {
-                await _recordComputationService.RebuildSlotsWithinTransactionAsync(
-                    affectedSlots,
-                    cancellationToken);
-            }
-
             await transaction.CommitAsync(cancellationToken);
         });
+
+        // The deletion is committed, so the rebuild is enqueued even when the caller has gone away.
+        await _recordComputationChannel.WriteAsync(affectedSlots, CancellationToken.None);
 
         _logger.LogInformation("Removed participation {ParticipationId} from meet {MeetId}", participationId, meetId);
 

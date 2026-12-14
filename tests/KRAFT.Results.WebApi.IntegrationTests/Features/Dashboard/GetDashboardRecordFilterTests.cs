@@ -96,6 +96,8 @@ public sealed class GetDashboardRecordFilterTests(CollectionFixture fixture) : I
                 $"{MeetsPath}/{meetId}/participants/{participationId}", CancellationToken.None);
         }
 
+        await _channel.WaitUntilDrainedAsync(CancellationToken.None);
+
         foreach (string slug in _meetSlugs)
         {
             await _authorizedHttpClient.DeleteAsync($"{MeetsPath}/{slug}", CancellationToken.None);

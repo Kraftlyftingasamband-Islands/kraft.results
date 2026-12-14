@@ -13,31 +13,31 @@ internal sealed class RecordComputationWorker(
     {
         _logger.LogInformation("Record computation worker started");
 
-        await foreach (int attemptId in _channel.ReadAllAsync(stoppingToken))
+        await foreach (IReadOnlyCollection<SlotKey> slots in _channel.ReadAllAsync(stoppingToken))
         {
             try
             {
                 _logger.LogInformation(
-                    "Processing record computation for attempt {AttemptId}",
-                    attemptId);
+                    "Rebuilding {SlotCount} record slots",
+                    slots.Count);
 
                 using IServiceScope scope = _serviceScopeFactory.CreateScope();
                 RecordComputationService service =
                     scope.ServiceProvider.GetRequiredService<RecordComputationService>();
 
-                await service.ComputeRecordsAsync(attemptId, stoppingToken);
+                await service.RebuildSlotsAsync(slots, stoppingToken);
             }
             catch (OperationCanceledException)
             {
                 throw;
             }
-#pragma warning disable CA1031 // Record computation failure must not crash the worker
+#pragma warning disable CA1031 // Record rebuild failure must not crash the worker
             catch (Exception ex)
             {
                 _logger.LogError(
                     ex,
-                    "Failed to compute records for attempt {AttemptId}",
-                    attemptId);
+                    "Failed to rebuild {SlotCount} record slots",
+                    slots.Count);
             }
 #pragma warning restore CA1031
             finally

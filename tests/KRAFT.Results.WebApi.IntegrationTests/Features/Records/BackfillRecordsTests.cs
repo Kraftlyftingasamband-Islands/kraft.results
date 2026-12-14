@@ -129,6 +129,8 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
             await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
         }
 
+        await _channel.WaitUntilDrainedAsync(CancellationToken.None);
+
         foreach (string slug in _athleteSlugs)
         {
             await _authorizedHttpClient.DeleteAsync($"/athletes/{slug}", CancellationToken.None);
