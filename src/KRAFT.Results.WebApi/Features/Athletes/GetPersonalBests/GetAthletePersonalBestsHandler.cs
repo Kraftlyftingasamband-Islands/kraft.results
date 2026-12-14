@@ -85,7 +85,7 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
         ILookup<int, AthleteRecordMatch> totalMatchesByParticipationId =
             await dbContext.LoadTotalMatchesByParticipationIdAsync(totalParticipationIds, cancellationToken);
 
-        return [.. combined
+        List<AthletePersonalBest> personalBests = combined
             .OrderBy(x => (int)x.Category)
             .Select(x => new AthletePersonalBest(
                 x.IsRaw,
@@ -97,7 +97,10 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
                 x.MeetSlug,
                 x.Category.ToDisplayName(),
                 DateOnly.FromDateTime(x.MeetDate),
-                Matches: ResolveMatches(x, liftMatchesByAttemptId, totalMatchesByParticipationId)))];
+                Matches: ResolveMatches(x, liftMatchesByAttemptId, totalMatchesByParticipationId)))
+            .ToList();
+
+        return personalBests;
     }
 
     private static IReadOnlyList<AthleteRecordMatch> ResolveMatches(
