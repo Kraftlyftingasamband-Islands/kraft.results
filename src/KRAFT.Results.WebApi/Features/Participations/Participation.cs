@@ -5,7 +5,6 @@ using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Meets;
-using KRAFT.Results.WebApi.Features.TeamCompetition;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -155,26 +154,10 @@ internal sealed class Participation : AggregateRoot
         Raise(new AttemptRecordedEvent(this, attempt));
     }
 
-    internal void ClearRanking()
+    internal void AssignRanking(Ranking ranking)
     {
-        Place = 0;
-        TeamPoints = null;
-    }
-
-    internal void UpdateRanking(int place)
-    {
-        Place = place;
-
-        int[] pointValues = TeamStandingsBuilder.TiebreakerPointValues;
-
-        if (place <= 0 || place > pointValues.Length)
-        {
-            TeamPoints = 0;
-        }
-        else
-        {
-            TeamPoints = pointValues[place - 1];
-        }
+        Place = ranking.Place;
+        TeamPoints = ranking.TeamPoints;
     }
 
     internal void RecalculateTotals()

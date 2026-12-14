@@ -9,8 +9,6 @@ internal static class TeamStandingsBuilder
     internal const int BestNModern = 5;
     internal const int BestNLegacy = 6;
 
-    internal static readonly int[] TiebreakerPointValues = [12, 9, 8, 7, 6, 5, 4, 3, 2, 1];
-
     internal static int GetBestN(int year) =>
         year >= BestNThresholdYear ? BestNModern : BestNLegacy;
 
@@ -37,7 +35,7 @@ internal static class TeamStandingsBuilder
                 int totalPoints = allBestPoints.Sum();
 
                 Dictionary<int, int> tiebreakerCounts = new();
-                foreach (int pointValue in TiebreakerPointValues)
+                foreach (int pointValue in TeamPointScale.Values)
                 {
                     tiebreakerCounts[pointValue] = allBestPoints.Count(p => p == pointValue);
                 }
@@ -96,7 +94,7 @@ internal static class TeamStandingsBuilder
             return false;
         }
 
-        return TiebreakerPointValues.All(pointValue =>
+        return TeamPointScale.Values.All(pointValue =>
             a.TiebreakerCounts.GetValueOrDefault(pointValue) ==
             b.TiebreakerCounts.GetValueOrDefault(pointValue));
     }
