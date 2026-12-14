@@ -1,3 +1,5 @@
+using KRAFT.Results.WebApi.Features.TeamCompetition;
+
 using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Participations.ComputePlaces;
@@ -39,7 +41,7 @@ internal sealed class PlaceComputationService(ResultsDbContext dbContext)
         {
             foreach (Participation participation in participations)
             {
-                participation.ClearRanking();
+                participation.AssignRanking(new Ranking(0, null));
             }
         }
 
@@ -82,13 +84,13 @@ internal sealed class PlaceComputationService(ResultsDbContext dbContext)
 
         foreach (Participation p in ranked)
         {
-            p.UpdateRanking(rank);
+            p.AssignRanking(new Ranking(rank, TeamPointScale.PointsFor(rank)));
             rank++;
         }
 
         foreach (Participation p in groupParticipations.Where(p => p.Total == 0 || p.Disqualified))
         {
-            p.UpdateRanking(0);
+            p.AssignRanking(new Ranking(0, TeamPointScale.PointsFor(0)));
         }
     }
 }
