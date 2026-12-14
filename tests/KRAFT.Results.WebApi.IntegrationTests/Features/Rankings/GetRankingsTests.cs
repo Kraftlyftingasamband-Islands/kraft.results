@@ -55,7 +55,7 @@ public sealed class GetRankingsTests(CollectionFixture fixture) : IAsyncLifetime
         await RecordAttemptAsync(meet2Id, p2Id, Discipline.Bench, 1, P2Bench);
         await RecordAttemptAsync(meet2Id, p2Id, Discipline.Deadlift, 1, P2Deadlift);
 
-        // P3: athlete B in meet1, disqualified (3 failed squats trigger automatic DQ via RecalculateTotals), place 0 (computed)
+        // P3: athlete B in meet1, disqualified (3 failed squats trigger automatic DQ via ApplyResultInputs), place 0 (computed)
         int p3Id = await AddParticipantAsync(meet1Id, athleteBSlug);
         await RecordAttemptAsync(meet1Id, p3Id, Discipline.Squat, 1, 100.0m, good: false);
         await RecordAttemptAsync(meet1Id, p3Id, Discipline.Squat, 2, 100.0m, good: false);

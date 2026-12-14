@@ -3,7 +3,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Participations;
-using KRAFT.Results.WebApi.Features.Participations.ComputePlaces;
+using KRAFT.Results.WebApi.Features.Participations.ResultCascade;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 
@@ -19,18 +19,18 @@ internal sealed class RecordAttemptHandler
     private readonly ILogger<RecordAttemptHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly IHttpContextService _httpContextService;
-    private readonly PlaceComputationService _placeComputationService;
+    private readonly ParticipationResultCascade _resultCascade;
 
     public RecordAttemptHandler(
         ILogger<RecordAttemptHandler> logger,
         ResultsDbContext dbContext,
         IHttpContextService httpContextService,
-        PlaceComputationService placeComputationService)
+        ParticipationResultCascade resultCascade)
     {
         _logger = logger;
         _dbContext = dbContext;
         _httpContextService = httpContextService;
-        _placeComputationService = placeComputationService;
+        _resultCascade = resultCascade;
     }
 
     public async Task<Result> Handle(
@@ -49,10 +49,6 @@ internal sealed class RecordAttemptHandler
 
         Participation? participation = await _dbContext.Set<Participation>()
             .Include(p => p.Attempts)
-            .Include(p => p.Meet)
-            .Include(p => p.Athlete)
-                .ThenInclude(a => a.Bans)
-            .AsSingleQuery()
             .Where(p => p.ParticipationId == participationId)
             .FirstOrDefaultAsync(
                 p => p.MeetId == meetId,
@@ -93,22 +89,23 @@ internal sealed class RecordAttemptHandler
 
         User user = userResult.FromResult();
 
+        ResultInputs inputs = await _resultCascade.ResolveInputsAsync(
+            participation.MeetId,
+            participation.AthleteId,
+            cancellationToken);
+
         Attempt? existing = participation.Attempts
             .Where(a => a.Discipline == discipline)
             .FirstOrDefault(a => a.Round == round);
 
         if (existing is not null)
         {
-            participation.UpdateAttempt(existing, command.Weight, command.Good, user.Username);
+            participation.UpdateAttempt(existing, command.Weight, command.Good, user.Username, inputs);
         }
         else
         {
-            participation.RecordAttempt(discipline, round, command.Weight, command.Good, user.Username);
+            participation.RecordAttempt(discipline, round, command.Weight, command.Good, user.Username, inputs);
         }
-
-        participation.RecalculateTotals();
-
-        await _placeComputationService.ComputePlacesAsync(participation, cancellationToken);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 

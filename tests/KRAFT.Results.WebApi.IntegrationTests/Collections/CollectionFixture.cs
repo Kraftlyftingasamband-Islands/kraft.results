@@ -2,8 +2,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 
 using KRAFT.Results.Tests.Shared;
-using KRAFT.Results.WebApi.Abstractions;
-using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 
 using Microsoft.AspNetCore.Authentication;
@@ -11,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace KRAFT.Results.WebApi.IntegrationTests.Collections;
 
@@ -137,6 +136,13 @@ public sealed class CollectionFixture : IAsyncLifetime
     // internal: RecordComputationChannel is internal, so the return type cannot be public
     internal (HttpClient Client, RecordComputationChannel Channel) CreateAuthorizedHttpClientWithRecordComputation()
     {
+        WebApplicationFactory<Program> childFactory = CreateAuthorizedFactoryWithRecordComputation();
+        RecordComputationChannel channel = childFactory.Services.GetRequiredService<RecordComputationChannel>();
+        return (childFactory.CreateClient(), channel);
+    }
+
+    internal WebApplicationFactory<Program> CreateAuthorizedFactoryWithRecordComputation()
+    {
         WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
@@ -145,14 +151,16 @@ public sealed class CollectionFixture : IAsyncLifetime
                     .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(
                     TestAuthHandler.SchemeName, options => { });
 
-                services.AddScoped<IDomainEventHandler<AttemptRecordedEvent>, AttemptRecordedEventHandler>();
+                ServiceDescriptor discardingReader = services.Single(
+                    d => d.ServiceType == typeof(IHostedService)
+                        && d.ImplementationType == typeof(DiscardingRecordComputationReader));
+                services.Remove(discardingReader);
                 services.AddHostedService<RecordComputationWorker>();
             });
         });
 
         _childFactories.Add(childFactory);
-        RecordComputationChannel channel = childFactory.Services.GetRequiredService<RecordComputationChannel>();
-        return (childFactory.CreateClient(), channel);
+        return childFactory;
     }
 
     private static async Task SeedBaseDataAsync(ResultsDbContext dbContext)

@@ -18,6 +18,8 @@ internal sealed class Meet : AggregateRoot
     {
     }
 
+    public int MeetId { get; private set; }
+
     public string Title { get; private set; } = null!;
 
     public string Slug { get; private set; } = null!;
@@ -243,7 +245,7 @@ internal sealed class Meet : AggregateRoot
 
         if (calcPlacesChanged)
         {
-            Raise(new CalcPlacesChangedEvent(Slug, calcPlaces));
+            Raise(new CalcPlacesChangedEvent(MeetId, calcPlaces));
         }
 
         return Result.Success();

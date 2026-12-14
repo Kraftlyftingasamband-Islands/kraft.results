@@ -5,11 +5,13 @@ using System.Net.Http.Json;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.ValueObjects;
 
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,12 +29,16 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
     private readonly List<string> _meetSlugs = [];
     private readonly List<(int MeetId, int ParticipationId)> _participations = [];
     private readonly List<string> _banAthleteSlugsToClear = [];
+    private IServiceProvider _recordServices = null!;
     private HttpClient _recordClient = null!;
     private RecordComputationChannel _channel = null!;
 
     public ValueTask InitializeAsync()
     {
-        (_recordClient, _channel) = fixture.CreateAuthorizedHttpClientWithRecordComputation();
+        WebApplicationFactory<Program> recordFactory = fixture.CreateAuthorizedFactoryWithRecordComputation();
+        _recordServices = recordFactory.Services;
+        _recordClient = recordFactory.CreateClient();
+        _channel = _recordServices.GetRequiredService<RecordComputationChannel>();
         return ValueTask.CompletedTask;
     }
 
@@ -145,6 +151,59 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
         unbanned.Rank.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task AddingBan_DisqualifiesParticipation_ReRanksGroup_AndRebuildsRecords()
+    {
+        // Arrange
+        string bannedSlug = await CreateAthleteAsync("BanAdd1", "m", new DateOnly(1987, 4, 12));
+        string rivalSlug = await CreateAthleteAsync("BanAdd2", "m", new DateOnly(1986, 8, 3));
+        _banAthleteSlugsToClear.Add(bannedSlug);
+
+        (int meetId, string meetSlug) = await CreateMeetAndGetIdAsync(new DateOnly(2025, 9, 20));
+
+        int bannedParticipationId = await AddParticipantAsync(meetId, bannedSlug, 80.5m);
+        int rivalParticipationId = await AddParticipantAsync(meetId, rivalSlug, 82.0m);
+
+        await RecordAttemptAsync(_recordClient, meetId, bannedParticipationId, Discipline.Squat, 1, 150.0m);
+        await RecordAttemptAsync(_recordClient, meetId, bannedParticipationId, Discipline.Bench, 1, 100.0m);
+        await RecordAttemptAsync(_recordClient, meetId, bannedParticipationId, Discipline.Deadlift, 1, 200.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await RecordAttemptAsync(_recordClient, meetId, rivalParticipationId, Discipline.Squat, 1, 140.0m);
+        await RecordAttemptAsync(_recordClient, meetId, rivalParticipationId, Discipline.Bench, 1, 90.0m);
+        await RecordAttemptAsync(_recordClient, meetId, rivalParticipationId, Discipline.Deadlift, 1, 190.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        List<AthleteRecord> bannedRecordsBefore = await GetAthleteRecordsAsync(bannedSlug);
+        List<AthleteRecord> rivalRecordsBefore = await GetAthleteRecordsAsync(rivalSlug);
+        bannedRecordsBefore.ShouldNotBeEmpty();
+        rivalRecordsBefore.ShouldBeEmpty();
+
+        // Act
+        await AddBanThroughAthleteAsync(bannedSlug, new DateOnly(2025, 9, 1), new DateOnly(2025, 9, 30));
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        IReadOnlyList<MeetParticipation>? participations = await _authorizedHttpClient
+            .GetFromJsonAsync<IReadOnlyList<MeetParticipation>>(
+                $"/meets/{meetSlug}/participations",
+                CancellationToken.None);
+
+        participations.ShouldNotBeNull();
+        MeetParticipation banned = participations.Single(p => p.ParticipationId == bannedParticipationId);
+        MeetParticipation rival = participations.Single(p => p.ParticipationId == rivalParticipationId);
+
+        banned.Disqualified.ShouldBeTrue();
+        banned.Total.ShouldBe(450.0m);
+        banned.Rank.ShouldBe(0);
+        rival.Rank.ShouldBe(1);
+
+        List<AthleteRecord> bannedRecordsAfter = await GetAthleteRecordsAsync(bannedSlug);
+        List<AthleteRecord> rivalRecordsAfter = await GetAthleteRecordsAsync(rivalSlug);
+        bannedRecordsAfter.ShouldBeEmpty();
+        rivalRecordsAfter.ShouldNotBeEmpty();
+    }
+
     private static async Task RecordAttemptAsync(
         HttpClient client,
         int meetId,
@@ -223,6 +282,34 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
         int participationId = result!.ParticipationId;
         _participations.Add((meetId, participationId));
         return participationId;
+    }
+
+    private async Task<List<AthleteRecord>> GetAthleteRecordsAsync(string athleteSlug)
+    {
+        List<AthleteRecord>? records = await _authorizedHttpClient.GetFromJsonAsync<List<AthleteRecord>>(
+            $"/athletes/{athleteSlug}/records",
+            CancellationToken.None);
+
+        return records!;
+    }
+
+    private async Task AddBanThroughAthleteAsync(string athleteSlug, DateOnly fromDate, DateOnly toDate)
+    {
+        await using AsyncServiceScope scope = _recordServices.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+
+        Athlete athlete = await dbContext.Set<Athlete>()
+            .Include(a => a.Bans)
+            .SingleAsync(a => a.Slug == athleteSlug, CancellationToken.None);
+
+        Ban ban = Ban.Create(
+            athlete.AthleteId,
+            fromDate.ToDateTime(TimeOnly.MinValue),
+            toDate.ToDateTime(TimeOnly.MinValue)).FromResult();
+
+        athlete.AddBan(ban);
+
+        await dbContext.SaveChangesAsync(CancellationToken.None);
     }
 
     private async Task InsertBanCoveringDateAsync(string athleteSlug, DateOnly fromDate, DateOnly toDate)

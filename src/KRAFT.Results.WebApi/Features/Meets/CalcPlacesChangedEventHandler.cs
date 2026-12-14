@@ -1,27 +1,17 @@
 using KRAFT.Results.WebApi.Abstractions;
-using KRAFT.Results.WebApi.Features.Participations.ComputePlaces;
+using KRAFT.Results.WebApi.Features.Participations.ResultCascade;
 
 namespace KRAFT.Results.WebApi.Features.Meets;
 
-internal sealed class CalcPlacesChangedEventHandler(
-    PlaceComputationService placeComputationService,
-    ILogger<CalcPlacesChangedEventHandler> logger) : IDomainEventHandler<CalcPlacesChangedEvent>
+internal sealed class CalcPlacesChangedEventHandler(ParticipationResultCascade cascade) : IDomainEventHandler<CalcPlacesChangedEvent>
 {
-    private readonly PlaceComputationService _placeComputationService = placeComputationService;
-    private readonly ILogger<CalcPlacesChangedEventHandler> _logger = logger;
+    private readonly ParticipationResultCascade _cascade = cascade;
 
-    public async Task HandleAsync(CalcPlacesChangedEvent domainEvent, CancellationToken cancellationToken)
-    {
-        _logger.LogInformation(
-            "Processing CalcPlacesChangedEvent for meet {Slug}, CalcPlaces={CalcPlaces}",
-            domainEvent.Slug,
-            domainEvent.CalcPlaces);
+    public Task HandleAsync(CalcPlacesChangedEvent domainEvent, CancellationToken cancellationToken) =>
+        _cascade.RunAsync(
+            CascadeScope.Meet(domainEvent.MeetId, clearRankings: !domainEvent.CalcPlaces),
+            cancellationToken);
 
-        await _placeComputationService.RecomputeMeetAsync(domainEvent.Slug, domainEvent.CalcPlaces, cancellationToken);
-    }
-
-    public Task HandleAsync(IDomainEvent domainEvent, CancellationToken cancellationToken)
-    {
-        return HandleAsync((CalcPlacesChangedEvent)domainEvent, cancellationToken);
-    }
+    public Task HandleAsync(IDomainEvent domainEvent, CancellationToken cancellationToken) =>
+        HandleAsync((CalcPlacesChangedEvent)domainEvent, cancellationToken);
 }

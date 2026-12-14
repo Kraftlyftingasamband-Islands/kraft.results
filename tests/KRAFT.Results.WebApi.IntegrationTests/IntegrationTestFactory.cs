@@ -1,5 +1,4 @@
 ﻿using KRAFT.Results.WebApi.Abstractions;
-using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 
@@ -48,14 +47,6 @@ public sealed class IntegrationTestFactory : WebApplicationFactory<Program>
             services.Remove(backfillDescriptor);
         }
 
-        ServiceDescriptor? eventHandlerDescriptor = services.SingleOrDefault(
-            d => d.ServiceType == typeof(IDomainEventHandler<AttemptRecordedEvent>));
-
-        if (eventHandlerDescriptor is not null)
-        {
-            services.Remove(eventHandlerDescriptor);
-        }
-
         ServiceDescriptor? workerDescriptor = services.SingleOrDefault(
             d => d.ServiceType == typeof(IHostedService)
                 && d.ImplementationType == typeof(RecordComputationWorker));
@@ -64,6 +55,8 @@ public sealed class IntegrationTestFactory : WebApplicationFactory<Program>
         {
             services.Remove(workerDescriptor);
         }
+
+        services.AddHostedService<DiscardingRecordComputationReader>();
 
         services.AddScoped<DomainEventInterceptor>();
         services.AddScoped<IDomainEventPublisher, DomainEventPublisher>();
