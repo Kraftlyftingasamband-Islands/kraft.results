@@ -81,30 +81,6 @@ internal sealed class RecordComputationService(
             .Select(s => s.IsRaw)
             .ToHashSet();
 
-        List<Attempt> allAttempts = await _dbContext.Set<Attempt>()
-            .AsNoTracking()
-            .Include(a => a.Participation)
-                .ThenInclude(p => p.Meet)
-            .Include(a => a.Participation)
-                .ThenInclude(p => p.Athlete)
-                    .ThenInclude(a => a.Bans)
-            .Include(a => a.Participation)
-                .ThenInclude(p => p.AgeCategory)
-            .Where(a => a.Good)
-            .Where(a => a.Weight > 0)
-            .Where(a => a.Participation.Meet.RecordsPossible)
-            .Where(a => a.Participation.Athlete.Country == Country.Iceland)
-            .Where(a => weightCategoryIds.Contains(
-                a.Participation.WeightCategoryId))
-            .Where(a => isRawValues.Contains(a.Participation.Meet.IsRaw))
-            .ToListAsync(cancellationToken);
-
-        List<SlotAttempt> disciplineSlotAttempts =
-            BuildSlotAttempts(allAttempts, eras, slugToIdMap);
-
-        List<SlotAttempt> totalSlotAttempts =
-            BuildTotalSlotAttempts(allAttempts, eras, slugToIdMap);
-
         IExecutionStrategy strategy =
             _dbContext.Database.CreateExecutionStrategy();
 
@@ -114,6 +90,33 @@ internal sealed class RecordComputationService(
                 await _dbContext.Database.BeginTransactionAsync(
                     IsolationLevel.RepeatableRead,
                     cancellationToken);
+
+            // Attempts are read under the lock so none of them can be deleted before the rebuilt records are committed.
+            await RecordWriteLock.AcquireAsync(_dbContext, cancellationToken);
+
+            List<Attempt> allAttempts = await _dbContext.Set<Attempt>()
+                .AsNoTracking()
+                .Include(a => a.Participation)
+                    .ThenInclude(p => p.Meet)
+                .Include(a => a.Participation)
+                    .ThenInclude(p => p.Athlete)
+                        .ThenInclude(a => a.Bans)
+                .Include(a => a.Participation)
+                    .ThenInclude(p => p.AgeCategory)
+                .Where(a => a.Good)
+                .Where(a => a.Weight > 0)
+                .Where(a => a.Participation.Meet.RecordsPossible)
+                .Where(a => a.Participation.Athlete.Country == Country.Iceland)
+                .Where(a => weightCategoryIds.Contains(
+                    a.Participation.WeightCategoryId))
+                .Where(a => isRawValues.Contains(a.Participation.Meet.IsRaw))
+                .ToListAsync(cancellationToken);
+
+            List<SlotAttempt> disciplineSlotAttempts =
+                BuildSlotAttempts(allAttempts, eras, slugToIdMap);
+
+            List<SlotAttempt> totalSlotAttempts =
+                BuildTotalSlotAttempts(allAttempts, eras, slugToIdMap);
 
             await RebuildSlotsContentAsync(
                 affectedSlots,
