@@ -121,9 +121,17 @@ internal sealed class Participation : AggregateRoot
 
     internal void UpdateAgeCategory(int ageCategoryId, string modifiedBy)
     {
+        bool changed = AgeCategoryId != ageCategoryId;
+        RankingGroup previous = new(MeetId, WeightCategoryId, AgeCategoryId);
+
         AgeCategoryId = ageCategoryId;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifiedBy;
+
+        if (changed)
+        {
+            Raise(new AgeCategoryChangedEvent(ParticipationId, previous));
+        }
     }
 
     internal Result UpdateBodyWeight(decimal bodyWeight, string modifiedBy)
