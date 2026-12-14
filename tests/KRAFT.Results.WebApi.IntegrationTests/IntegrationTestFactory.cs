@@ -13,6 +13,9 @@ namespace KRAFT.Results.WebApi.IntegrationTests;
 
 public sealed class IntegrationTestFactory : WebApplicationFactory<Program>
 {
+    // Each reloadOnChange file watcher holds an inotify instance, and Linux CI caps those at 128 per user.
+    private const string ReloadConfigOnChangeKey = "hostBuilder:reloadConfigOnChange";
+
     private readonly string _connectionString;
 
     public IntegrationTestFactory(string connectionString)
@@ -22,6 +25,7 @@ public sealed class IntegrationTestFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting(ReloadConfigOnChangeKey, "false");
         builder.UseSetting("RateLimiting:Auth:PermitLimit", "10000");
         builder.ConfigureServices(ReplaceDbContext);
     }
