@@ -8,7 +8,7 @@ internal abstract record class CascadeScope
     {
     }
 
-    internal static CascadeScope Participation(int id) => new ParticipationScope(id);
+    internal static ParticipationScope Participation(int id) => new ParticipationScope(id);
 
     internal static CascadeScope Meet(int id, bool clearRankings = false) => new MeetScope(id, clearRankings);
 
@@ -17,7 +17,10 @@ internal abstract record class CascadeScope
     internal static CascadeScope Vacated(RankingGroup group, IReadOnlyCollection<SlotKey> revokedSlots) =>
         new VacatedScope(group, revokedSlots);
 
-    internal sealed record class ParticipationScope(int ParticipationId) : CascadeScope;
+    internal sealed record class ParticipationScope(int ParticipationId, RankingGroup? Vacating = null) : CascadeScope
+    {
+        internal ParticipationScope AlsoVacating(RankingGroup group) => this with { Vacating = group };
+    }
 
     internal sealed record class MeetScope(int MeetId, bool ClearRankings) : CascadeScope;
 

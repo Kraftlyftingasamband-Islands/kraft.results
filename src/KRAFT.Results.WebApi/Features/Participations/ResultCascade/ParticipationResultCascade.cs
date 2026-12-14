@@ -91,6 +91,11 @@ internal sealed class ParticipationResultCascade(
             groups = groups.Append(vacated.Group);
         }
 
+        if (scope is CascadeScope.ParticipationScope { Vacating: not null } participationScope)
+        {
+            groups = groups.Append(participationScope.Vacating);
+        }
+
         return groups.Distinct();
     }
 
