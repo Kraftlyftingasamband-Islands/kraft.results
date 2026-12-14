@@ -13,6 +13,8 @@ internal static class RecordServices
         services.AddMemoryCache();
         services.AddScoped<GetRecordsHandler>();
         services.AddScoped<GetRecordHistoryHandler>();
+        services.AddScoped<RecordReferenceDataCache>();
+        services.AddScoped<RecordSlotResolver>();
         services.AddScoped<RecordComputationService>();
         services.AddSingleton<RecordComputationChannel>();
         services.AddHostedService<RecordComputationWorker>();

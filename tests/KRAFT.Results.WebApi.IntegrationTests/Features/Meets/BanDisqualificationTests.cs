@@ -27,8 +27,14 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
     private readonly List<string> _meetSlugs = [];
     private readonly List<(int MeetId, int ParticipationId)> _participations = [];
     private readonly List<string> _banAthleteSlugsToClear = [];
+    private HttpClient _recordClient = null!;
+    private RecordComputationChannel _channel = null!;
 
-    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+    public ValueTask InitializeAsync()
+    {
+        (_recordClient, _channel) = fixture.CreateAuthorizedHttpClientWithRecordComputation();
+        return ValueTask.CompletedTask;
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -43,9 +49,11 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
 
         foreach ((int meetId, int participationId) in _participations)
         {
-            await _authorizedHttpClient.DeleteAsync(
+            await _recordClient.DeleteAsync(
                 $"/meets/{meetId}/participants/{participationId}", CancellationToken.None);
         }
+
+        await _channel.WaitUntilDrainedAsync(CancellationToken.None);
 
         foreach (string slug in _meetSlugs)
         {
@@ -58,16 +66,13 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
         }
 
         _authorizedHttpClient.Dispose();
+        _recordClient.Dispose();
     }
 
     [Fact]
     public async Task BannedAthlete_IsDisqualified_WithPreservedTotal()
     {
         // Arrange
-        (HttpClient recordClientRaw, RecordComputationChannel channel) =
-            fixture.CreateAuthorizedHttpClientWithRecordComputation();
-        using HttpClient recordClient = recordClientRaw;
-
         string athleteSlug = await CreateAthleteAsync("BanDq", "m", new DateOnly(1990, 6, 15));
         _banAthleteSlugsToClear.Add(athleteSlug);
 
@@ -77,10 +82,10 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
 
         await InsertBanCoveringDateAsync(athleteSlug, new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31));
 
-        await RecordAttemptAsync(recordClient, meetId, participationId, Discipline.Squat, 1, 100.0m);
-        await RecordAttemptAsync(recordClient, meetId, participationId, Discipline.Bench, 1, 60.0m);
-        await RecordAttemptAsync(recordClient, meetId, participationId, Discipline.Deadlift, 1, 150.0m);
-        await channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+        await RecordAttemptAsync(_recordClient, meetId, participationId, Discipline.Squat, 1, 100.0m);
+        await RecordAttemptAsync(_recordClient, meetId, participationId, Discipline.Bench, 1, 60.0m);
+        await RecordAttemptAsync(_recordClient, meetId, participationId, Discipline.Deadlift, 1, 150.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 
         // Act
         IReadOnlyList<MeetParticipation>? participations = await _authorizedHttpClient
@@ -100,10 +105,6 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
     public async Task BannedAthlete_IsExcludedFromRankings_WhileUnbannedAthleteIsRanked()
     {
         // Arrange
-        (HttpClient recordClientRaw, RecordComputationChannel channel) =
-            fixture.CreateAuthorizedHttpClientWithRecordComputation();
-        using HttpClient recordClient = recordClientRaw;
-
         string bannedSlug = await CreateAthleteAsync("BanEx1", "m", new DateOnly(1988, 3, 10));
         string unbannedSlug = await CreateAthleteAsync("BanEx2", "m", new DateOnly(1985, 5, 20));
         _banAthleteSlugsToClear.Add(bannedSlug);
@@ -116,16 +117,16 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
         await InsertBanCoveringDateAsync(bannedSlug, new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31));
 
         // Banned athlete — valid lifts, but ban covers the meet date
-        await RecordAttemptAsync(recordClient, meetId, bannedParticipationId, Discipline.Squat, 1, 120.0m);
-        await RecordAttemptAsync(recordClient, meetId, bannedParticipationId, Discipline.Bench, 1, 70.0m);
-        await RecordAttemptAsync(recordClient, meetId, bannedParticipationId, Discipline.Deadlift, 1, 160.0m);
-        await channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+        await RecordAttemptAsync(_recordClient, meetId, bannedParticipationId, Discipline.Squat, 1, 120.0m);
+        await RecordAttemptAsync(_recordClient, meetId, bannedParticipationId, Discipline.Bench, 1, 70.0m);
+        await RecordAttemptAsync(_recordClient, meetId, bannedParticipationId, Discipline.Deadlift, 1, 160.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 
         // Unbanned athlete — valid lifts, should rank 1
-        await RecordAttemptAsync(recordClient, meetId, unbannedParticipationId, Discipline.Squat, 1, 80.0m);
-        await RecordAttemptAsync(recordClient, meetId, unbannedParticipationId, Discipline.Bench, 1, 40.0m);
-        await RecordAttemptAsync(recordClient, meetId, unbannedParticipationId, Discipline.Deadlift, 1, 120.0m);
-        await channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+        await RecordAttemptAsync(_recordClient, meetId, unbannedParticipationId, Discipline.Squat, 1, 80.0m);
+        await RecordAttemptAsync(_recordClient, meetId, unbannedParticipationId, Discipline.Bench, 1, 40.0m);
+        await RecordAttemptAsync(_recordClient, meetId, unbannedParticipationId, Discipline.Deadlift, 1, 120.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 
         // Act
         IReadOnlyList<MeetParticipation>? participations = await _authorizedHttpClient

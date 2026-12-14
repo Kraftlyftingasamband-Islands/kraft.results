@@ -6,7 +6,7 @@ internal sealed class RecordComputationChannel
 {
     private const int Capacity = 1000;
 
-    private readonly Channel<int> _channel = Channel.CreateBounded<int>(
+    private readonly Channel<IReadOnlyCollection<SlotKey>> _channel = Channel.CreateBounded<IReadOnlyCollection<SlotKey>>(
         new BoundedChannelOptions(Capacity)
         {
             SingleReader = true,
@@ -18,8 +18,13 @@ internal sealed class RecordComputationChannel
     private int _pendingCount;
     private TaskCompletionSource _drainedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    internal async Task WriteAsync(int attemptId, CancellationToken cancellationToken)
+    internal async Task WriteAsync(IReadOnlyCollection<SlotKey> slots, CancellationToken cancellationToken)
     {
+        if (slots.Count == 0)
+        {
+            return;
+        }
+
         lock (_lock)
         {
             _pendingCount++;
@@ -30,10 +35,10 @@ internal sealed class RecordComputationChannel
             }
         }
 
-        await _channel.Writer.WriteAsync(attemptId, cancellationToken);
+        await _channel.Writer.WriteAsync(slots, cancellationToken);
     }
 
-    internal IAsyncEnumerable<int> ReadAllAsync(CancellationToken cancellationToken)
+    internal IAsyncEnumerable<IReadOnlyCollection<SlotKey>> ReadAllAsync(CancellationToken cancellationToken)
     {
         return _channel.Reader.ReadAllAsync(cancellationToken);
     }

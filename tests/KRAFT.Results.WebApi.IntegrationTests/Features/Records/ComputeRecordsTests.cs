@@ -77,6 +77,8 @@ public sealed class ComputeRecordsTests(CollectionFixture fixture) : IAsyncLifet
                 $"/meets/{meetId}/participants/{participationId}", CancellationToken.None);
         }
 
+        await _channel.WaitUntilDrainedAsync(CancellationToken.None);
+
         foreach (string slug in _meetSlugs)
         {
             await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
@@ -1214,33 +1216,17 @@ public sealed class ComputeRecordsTests(CollectionFixture fixture) : IAsyncLifet
 
         bRecords.ShouldNotBeEmpty();
 
-        // Act � simulate participant B removal: collect affected slots, delete records + participation, rebuild
         List<int> bAttemptIds = [bSquatAttemptId, bBenchAttemptId, bDeadliftAttemptId];
 
-        List<SlotKey> affectedSlots = await dbContext.Set<RecordEntity>()
-            .AsNoTracking()
-            .Where(r => r.AttemptId != null)
-            .Where(r => bAttemptIds.Contains(r.AttemptId!.Value))
-            .Select(r => new SlotKey(
-                r.EraId, r.AgeCategoryId, r.WeightCategoryId, r.RecordCategoryId, r.IsRaw))
-            .Distinct()
-            .ToListAsync(CancellationToken.None);
-
-        string deleteBSql =
-            $"""
-            DELETE FROM Records WHERE AttemptId IN ({bSquatAttemptId}, {bBenchAttemptId}, {bDeadliftAttemptId});
-            DELETE FROM Attempts WHERE AttemptId IN ({bSquatAttemptId}, {bBenchAttemptId}, {bDeadliftAttemptId});
-            DELETE FROM Participations WHERE ParticipationId = {participationBId};
-            """;
-
-        await dbContext.Database.ExecuteSqlRawAsync(deleteBSql, TestContext.Current.CancellationToken);
-
-        // Remove B from tracked participations so DisposeAsync doesn't try to delete it again
+        // Act
+        HttpResponseMessage removeResponse = await _authorizedHttpClient.DeleteAsync(
+            $"/meets/{_rawMeetId}/participants/{participationBId}", CancellationToken.None);
+        removeResponse.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         _participations.Remove((_rawMeetId, participationBId));
 
-        dbContext.ChangeTracker.Clear();
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 
-        await service.RebuildSlotsAsync(affectedSlots, CancellationToken.None);
+        dbContext.ChangeTracker.Clear();
 
         // Assert � B's records should be revoked
         List<RecordEntity> bRemainingRecords = await dbContext.Set<RecordEntity>()
@@ -1259,6 +1245,100 @@ public sealed class ComputeRecordsTests(CollectionFixture fixture) : IAsyncLifet
 
         aRestoredRecords.ShouldNotBeEmpty();
         aRestoredRecords.ShouldAllBe(r => r.Weight == 211m);
+    }
+
+    [Fact]
+    public async Task ResolveAffectedSlots_WhenRecordHolderBanned_ReturnsSlotsOfHeldRecords()
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync("CmpRs1", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, 80.5m);
+
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Squat, 1, AttemptWeight);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Bench, 1, 130.0m);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Deadlift, 1, 250.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+        RecordSlotResolver resolver = scope.ServiceProvider.GetRequiredService<RecordSlotResolver>();
+
+        List<SlotKey> heldSlots = await dbContext.Set<RecordEntity>()
+            .Where(r => r.Attempt!.ParticipationId == participationId)
+            .Select(r => new SlotKey(r.EraId, r.AgeCategoryId, r.WeightCategoryId, r.RecordCategoryId, r.IsRaw))
+            .Distinct()
+            .ToListAsync(CancellationToken.None);
+
+        heldSlots.ShouldNotBeEmpty();
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO Bans (AthleteId, FromDate, ToDate)
+            SELECT AthleteId, '2000-01-01', '9999-12-31' FROM Participations WHERE ParticipationId = {participationId};
+            """,
+            TestContext.Current.CancellationToken);
+
+        // Act
+        IReadOnlyCollection<SlotKey> resolvedSlots =
+            await resolver.ResolveAffectedSlotsAsync([participationId], CancellationToken.None);
+
+        // Assert
+        resolvedSlots.ShouldBe(heldSlots, ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task ResolveAffectedSlots_WhenNoValidTotalAndNoRecords_ReturnsNoSlots()
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync("CmpRs2", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, 80.5m);
+
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Squat, 1, AttemptWeight);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        RecordSlotResolver resolver = scope.ServiceProvider.GetRequiredService<RecordSlotResolver>();
+
+        // Act
+        IReadOnlyCollection<SlotKey> resolvedSlots =
+            await resolver.ResolveAffectedSlotsAsync([participationId], CancellationToken.None);
+
+        // Assert
+        resolvedSlots.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ResolveAffectedSlots_WhenValidTotal_ReturnsCascadeSlotsForEveryRecordCategory()
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync("CmpRs3", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, 80.5m);
+
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Squat, 1, 100.0m);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Bench, 1, 60.0m);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Deadlift, 1, 120.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        RecordSlotResolver resolver = scope.ServiceProvider.GetRequiredService<RecordSlotResolver>();
+
+        // Act
+        IReadOnlyCollection<SlotKey> resolvedSlots =
+            await resolver.ResolveAffectedSlotsAsync([participationId], CancellationToken.None);
+
+        // Assert: masters4 cascade (5 age categories) x squat, bench, bench single, deadlift, deadlift single, total
+        resolvedSlots.Count.ShouldBe(30);
+        resolvedSlots.Select(s => s.RecordCategory).Distinct().ShouldBe(
+            [
+                RecordCategory.Squat,
+                RecordCategory.Bench,
+                RecordCategory.BenchSingle,
+                RecordCategory.Deadlift,
+                RecordCategory.DeadliftSingle,
+                RecordCategory.Total,
+            ],
+            ignoreOrder: true);
+        resolvedSlots.ShouldAllBe(s => s.WeightCategoryId == TestSeedConstants.WeightCategory.Id83Kg && s.IsRaw);
     }
 
     [Fact]

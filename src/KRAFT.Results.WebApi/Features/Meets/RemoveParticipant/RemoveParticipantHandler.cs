@@ -15,18 +15,18 @@ internal sealed class RemoveParticipantHandler
 {
     private readonly ILogger<RemoveParticipantHandler> _logger;
     private readonly ResultsDbContext _dbContext;
-    private readonly RecordComputationService _recordComputationService;
+    private readonly RecordComputationChannel _recordComputationChannel;
     private readonly PlaceComputationService _placeComputationService;
 
     public RemoveParticipantHandler(
         ILogger<RemoveParticipantHandler> logger,
         ResultsDbContext dbContext,
-        RecordComputationService recordComputationService,
+        RecordComputationChannel recordComputationChannel,
         PlaceComputationService placeComputationService)
     {
         _logger = logger;
         _dbContext = dbContext;
-        _recordComputationService = recordComputationService;
+        _recordComputationChannel = recordComputationChannel;
         _placeComputationService = placeComputationService;
     }
 
@@ -91,15 +91,11 @@ internal sealed class RemoveParticipantHandler
 
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            if (affectedSlots.Count > 0)
-            {
-                await _recordComputationService.RebuildSlotsWithinTransactionAsync(
-                    affectedSlots,
-                    cancellationToken);
-            }
-
             await transaction.CommitAsync(cancellationToken);
         });
+
+        // The deletion is committed, so the rebuild is enqueued even when the caller has gone away.
+        await _recordComputationChannel.WriteAsync(affectedSlots, CancellationToken.None);
 
         _logger.LogInformation("Removed participation {ParticipationId} from meet {MeetId}", participationId, meetId);
 

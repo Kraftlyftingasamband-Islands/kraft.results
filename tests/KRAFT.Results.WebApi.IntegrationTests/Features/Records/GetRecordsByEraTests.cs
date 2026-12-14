@@ -94,6 +94,8 @@ public sealed class GetRecordsByEraTests(CollectionFixture fixture) : IAsyncLife
                 $"/meets/{meetId}/participants/{participationId}", CancellationToken.None);
         }
 
+        await _channel.WaitUntilDrainedAsync(CancellationToken.None);
+
         foreach (string slug in _meetSlugs)
         {
             await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);

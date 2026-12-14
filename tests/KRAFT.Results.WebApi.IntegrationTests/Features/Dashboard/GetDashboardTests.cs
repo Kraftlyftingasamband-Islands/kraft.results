@@ -100,15 +100,17 @@ public sealed class GetDashboardTests(CollectionFixture fixture) : IAsyncLifetim
     {
         if (_recentParticipationId > 0)
         {
-            await _authorizedClient.DeleteAsync(
+            await _recordClient.DeleteAsync(
                 $"{MeetsPath}/{_recentMeetId}/participants/{_recentParticipationId}", CancellationToken.None);
         }
 
         foreach ((int meetId, int participationId) in _participations)
         {
-            await _authorizedClient.DeleteAsync(
+            await _recordClient.DeleteAsync(
                 $"{MeetsPath}/{meetId}/participants/{participationId}", CancellationToken.None);
         }
+
+        await _channel.WaitUntilDrainedAsync(CancellationToken.None);
 
         if (!string.IsNullOrEmpty(_recentMeetSlug))
         {
@@ -351,9 +353,10 @@ public sealed class GetDashboardTests(CollectionFixture fixture) : IAsyncLifetim
         {
             if (masters1ParticipationId > 0)
             {
-                await _authorizedClient.DeleteAsync(
+                await _recordClient.DeleteAsync(
                     $"{MeetsPath}/{masters1MeetId}/participants/{masters1ParticipationId}",
                     CancellationToken.None);
+                await _channel.WaitUntilDrainedAsync(CancellationToken.None);
             }
 
             if (!string.IsNullOrEmpty(masters1MeetSlug))
