@@ -157,7 +157,7 @@ All views — rankings, personal bests, team points, meet display — filter on 
 
 ### Retroactive cascade
 
-When a ban is added or removed, a domain event is raised on the Athlete aggregate root. The event handler runs a retroactive cascade for all participations whose meet falls within the ban period:
+When a ban is added through the Athlete aggregate root (`Athlete.AddBan`), a domain event is raised. The event handler runs a retroactive cascade for all participations whose meet falls within the ban period. Ban removal has no write path yet, and no endpoint calls `AddBan` yet; bans present in the database were inserted directly and never ran the cascade.
 
 1. Recompute totals and disqualification status
 2. Recompute meet placements, excluding disqualified athletes from ranked positions
