@@ -143,13 +143,22 @@ internal sealed class ParticipationResultCascade(
                 query = query.Where(p => p.MeetId == meetScope.MeetId);
                 break;
             case CascadeScope.AthleteScope athleteScope:
-                DateTime from = athleteScope.From.ToDateTime(TimeOnly.MinValue);
-                DateTime toExclusive = athleteScope.To.AddDays(1).ToDateTime(TimeOnly.MinValue);
                 query = query
                     .Where(p => p.AthleteId == athleteScope.AthleteId)
-                    .Where(p => p.Meet.StartDate >= from)
-                    .Where(p => p.Meet.StartDate < toExclusive)
                     .Where(p => p.Attempts.Any());
+
+                if (athleteScope.From is DateOnly fromDate)
+                {
+                    DateTime from = fromDate.ToDateTime(TimeOnly.MinValue);
+                    query = query.Where(p => p.Meet.StartDate >= from);
+                }
+
+                if (athleteScope.To is DateOnly toDate)
+                {
+                    DateTime toExclusive = toDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                    query = query.Where(p => p.Meet.StartDate < toExclusive);
+                }
+
                 break;
             case CascadeScope.VacatedScope:
                 return [];

@@ -1,4 +1,3 @@
-﻿using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Meets.AddParticipant;
 using KRAFT.Results.WebApi.Features.Meets.Create;
 using KRAFT.Results.WebApi.Features.Meets.Delete;
@@ -38,7 +37,6 @@ internal static class MeetServices
         services.AddScoped<UpdateAgeCategoryHandler>();
         services.AddScoped<UpdateBodyWeightHandler>();
         services.AddScoped<UpdateMeetHandler>();
-        services.AddScoped<IDomainEventHandler<CalcPlacesChangedEvent>, CalcPlacesChangedEventHandler>();
 
         return services;
     }

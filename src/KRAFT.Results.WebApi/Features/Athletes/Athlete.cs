@@ -125,6 +125,10 @@ internal sealed class Athlete : AggregateRoot
             return AthleteErrors.DateOfBirthInFuture;
         }
 
+        bool resultInputsChanged = DateOfBirth != dateOfBirth
+            || Country != country
+            || Gender != parsedGender;
+
         Firstname = firstName;
         Lastname = lastName;
         Slug = ValueObjects.Slug.Create($"{firstName} {lastName}");
@@ -134,6 +138,11 @@ internal sealed class Athlete : AggregateRoot
         Club = club;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifier.Username;
+
+        if (resultInputsChanged)
+        {
+            Raise(new AthleteResultInputsChangedEvent(AthleteId));
+        }
 
         return Result.Success();
     }
