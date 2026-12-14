@@ -16,7 +16,7 @@ public sealed class RaisesAttemptRecordedEventTests
     public void RaisesAttemptRecordedEvent()
     {
         // Arrange
-        ResultInputs inputs = new(BannedOnMeetDate: false);
+        ResultInputs inputs = new(BannedOnMeetDate: false, RequiredDisciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift]);
         User creator = new UserBuilder().Build();
         WebApi.Features.Participations.Participation participation = WebApi.Features.Participations.Participation.Create(
             creator, athleteId: 1, meetId: 1, weightCategoryId: 1, ageCategoryId: 1, bodyWeight: 83.5m).FromResult();

@@ -10,7 +10,7 @@ namespace KRAFT.Results.WebApi.UnitTests.Features.Participations.Participation.A
 
 public sealed class SetsDisqualifiedTests
 {
-    private static readonly ResultInputs NotBanned = new(BannedOnMeetDate: false);
+    private static readonly ResultInputs NotBanned = new(BannedOnMeetDate: false, RequiredDisciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift]);
 
     [Fact]
     public void SetsDisqualifiedTrue_WhenAllSquatAttemptsFail()

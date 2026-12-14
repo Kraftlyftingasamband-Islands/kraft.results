@@ -20,17 +20,16 @@ internal sealed class ParticipationResultCascade(
 
     internal async Task<ResultInputs> ResolveInputsAsync(int meetId, int athleteId, CancellationToken cancellationToken)
     {
-        DateTime meetStartDate = await _dbContext.Set<Meet>()
-            .Where(m => m.MeetId == meetId)
-            .Select(m => m.StartDate)
-            .SingleAsync(cancellationToken);
+        Meet meet = await _dbContext.Set<Meet>()
+            .AsNoTracking()
+            .SingleAsync(m => m.MeetId == meetId, cancellationToken);
 
         Athlete athlete = await _dbContext.Set<Athlete>()
             .AsNoTracking()
             .Include(a => a.Bans)
             .SingleAsync(a => a.AthleteId == athleteId, cancellationToken);
 
-        return InputsFor(athlete, meetStartDate);
+        return InputsFor(athlete, meet);
     }
 
     internal async Task RunAsync(CascadeScope scope, CancellationToken cancellationToken)
@@ -39,7 +38,7 @@ internal sealed class ParticipationResultCascade(
 
         foreach (Participation participation in scoped.Where(p => p.Attempts.Count > 0))
         {
-            participation.ApplyResultInputs(InputsFor(participation.Athlete, participation.Meet.StartDate));
+            participation.ApplyResultInputs(InputsFor(participation.Athlete, participation.Meet));
         }
 
         if (scope is CascadeScope.MeetScope { ClearRankings: true })
@@ -79,8 +78,8 @@ internal sealed class ParticipationResultCascade(
         await _recordComputationChannel.WriteAsync(slots, cancellationToken);
     }
 
-    private static ResultInputs InputsFor(Athlete athlete, DateTime meetStartDate) =>
-        new(athlete.HasActiveBan(DateOnly.FromDateTime(meetStartDate)));
+    private static ResultInputs InputsFor(Athlete athlete, Meet meet) =>
+        new(athlete.HasActiveBan(DateOnly.FromDateTime(meet.StartDate)), meet.Category.GetDisciplines());
 
     private static IEnumerable<RankingGroup> AffectedGroups(CascadeScope scope, List<Participation> scoped)
     {
