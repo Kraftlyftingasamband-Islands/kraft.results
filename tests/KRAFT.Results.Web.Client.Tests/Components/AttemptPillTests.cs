@@ -80,13 +80,44 @@ public sealed class AttemptPillTests : IDisposable
         span.HasAttribute("aria-label").ShouldBeFalse();
     }
 
+    [Fact]
+    public void GoodRecordAttempt_HasPillRecordClassAndMetAriaLabel()
+    {
+        // Arrange
+        MeetAttempt attempt = CreateAttempt(weight: 200.5m, isGood: true, isRecord: true);
+
+        // Act
+        IRenderedComponent<AttemptPill> cut = _context.Render<AttemptPill>(
+            p => p.Add(c => c.Attempt, attempt));
+
+        // Assert
+        AngleSharp.Dom.IElement span = cut.Find("span.pill-record");
+        span.GetAttribute("aria-label").ShouldBe($"{DisplayFormat.Weight(200.5m)} kg – Met");
+        span.TextContent.ShouldContain(DisplayFormat.Weight(200.5m));
+    }
+
+    [Fact]
+    public void GoodNonRecordAttempt_HasPillGoodNotPillRecord()
+    {
+        // Arrange
+        MeetAttempt attempt = CreateAttempt(weight: 200.5m, isGood: true);
+
+        // Act
+        IRenderedComponent<AttemptPill> cut = _context.Render<AttemptPill>(
+            p => p.Add(c => c.Attempt, attempt));
+
+        // Assert
+        cut.FindAll(".pill-good").Count.ShouldBe(1);
+        cut.FindAll(".pill-record").Count.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
-    private static MeetAttempt CreateAttempt(decimal weight, bool isGood)
+    private static MeetAttempt CreateAttempt(decimal weight, bool isGood, bool isRecord = false)
     {
-        return new MeetAttempt(Discipline.Squat, 1, weight, isGood, false);
+        return new MeetAttempt(Discipline.Squat, 1, weight, isGood, isRecord);
     }
 }
