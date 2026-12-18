@@ -62,7 +62,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 800;
+    font-weight: 700;
     font-size: 22px;
     padding: 6px 10px;
     font-variant-numeric: tabular-nums;
@@ -101,7 +101,7 @@
 .mr-weight {
     flex-shrink: 0;
     text-align: right;
-    font-weight: 800;
+    font-weight: 700;
     font-size: 28px;
     color: var(--color-primary);
     font-variant-numeric: tabular-nums;

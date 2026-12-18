@@ -22,7 +22,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 800;
+    font-weight: 700;
     font-size: 11px;
     flex-shrink: 0;
 }
@@ -152,7 +152,7 @@
 }
 
 .p-total {
-    font-weight: 800;
+    font-weight: 700;
     color: var(--color-primary);
     font-size: 17px;
     display: flex;
