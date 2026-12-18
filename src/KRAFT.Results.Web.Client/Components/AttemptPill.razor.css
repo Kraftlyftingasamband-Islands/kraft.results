@@ -21,6 +21,8 @@
 .pill-bad {
     background: #fee2e2;
     color: #991b1b;
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
 }
 
 .pill-record {
