@@ -254,6 +254,27 @@ public sealed class ParticipationCardTests : IDisposable
         cut.Find(".p-club .team-logo--sm.team-logo--text").ShouldNotBeNull();
     }
 
+    [Fact]
+    public void WhenNotAdmin_AndAttemptMissing_RendersNeutralSkippedPill()
+    {
+        // Arrange
+        MeetParticipation participation = MakeParticipation([]);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = _context.Render<ParticipationCard>(
+            p => p.Add(c => c.Participation, participation)
+                  .Add(c => c.ShowIpfPoints, false)
+                  .Add(c => c.IncludedDisciplines, new Dictionary<Discipline, bool> { [Discipline.Squat] = true })
+                  .Add(c => c.DesktopGridTemplate, "auto")
+                  .Add(c => c.IsAdmin, false));
+
+        // Assert
+        IReadOnlyList<AngleSharp.Dom.IElement> pills = cut.FindAll(".p-pills .pill");
+        pills.Count.ShouldBe(3);
+        pills.ShouldAllBe(e => e.ClassList.Contains("pill-skipped") && e.TextContent.Trim() == "–");
+        cut.FindAll(".pill-bad").Count.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
