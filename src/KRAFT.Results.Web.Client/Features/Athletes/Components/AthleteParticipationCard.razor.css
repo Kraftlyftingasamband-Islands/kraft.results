@@ -97,7 +97,6 @@
     font-weight: 700;
     font-size: 15px;
     color: var(--color-text);
-    font-variant-numeric: tabular-nums;
 }
 
 .ap-lift-total .ap-lift-val {

@@ -65,7 +65,6 @@
     font-weight: 700;
     font-size: 22px;
     padding: 6px 10px;
-    font-variant-numeric: tabular-nums;
     line-height: 1;
 }
 
@@ -104,7 +103,6 @@
     font-weight: 700;
     font-size: 28px;
     color: var(--color-primary);
-    font-variant-numeric: tabular-nums;
     line-height: 1;
 }
 

@@ -109,7 +109,6 @@
 .era-tab-years {
     font-size: 0.6rem;
     color: var(--color-text-muted);
-    font-variant-numeric: tabular-nums;
 }
 
 .era-tab.active {
