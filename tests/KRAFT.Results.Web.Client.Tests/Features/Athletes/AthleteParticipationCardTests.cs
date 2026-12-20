@@ -13,7 +13,7 @@ public sealed class AthleteParticipationCardTests : IDisposable
     private readonly BunitContext _context = new();
 
     [Fact]
-    public void ShowsMedalEmoji_ForTopThreeRanks()
+    public void ShowsMedalBadge_ForTopThreeRanks()
     {
         // Arrange & Act
         IRenderedComponent<AthleteParticipationCard> cut1 = _context.Render<AthleteParticipationCard>(
@@ -27,8 +27,10 @@ public sealed class AthleteParticipationCardTests : IDisposable
                   .Add(c => c.ShowIpfPoints, true));
 
         // Assert
-        cut1.Find(".ap-rank").TextContent.Trim().ShouldBe("\U0001f947");
-        cut2.Find(".ap-rank").TextContent.Trim().ShouldBe("\U0001f948");
+        cut1.Find(".ap-rank").TextContent.Trim().ShouldBe("1");
+        cut2.Find(".ap-rank").TextContent.Trim().ShouldBe("2");
+        cut1.Find(".ap-rank .medal-badge--gold").ShouldNotBeNull();
+        cut2.Find(".ap-rank .medal-badge--silver").ShouldNotBeNull();
     }
 
     [Fact]

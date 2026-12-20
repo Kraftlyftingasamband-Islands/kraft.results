@@ -79,7 +79,7 @@
 }
 
 .leader-medal {
-    font-size: 1.25rem;
+    display: flex;
     flex-shrink: 0;
 }
 

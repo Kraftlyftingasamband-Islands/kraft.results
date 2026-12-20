@@ -125,6 +125,24 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsGoldMedalBadge_ForTopIpfPointLeader()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [MakeParticipation(ipfPoints: 450.5m)];
+        RegisterHttpClient(participations: participations, calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".leader-medal .medal-badge--gold").TextContent.ShouldBe("1");
+        });
+    }
+
+    [Fact]
     public void ShowsPhotoCountLink_WhenPhotoCountIsGreaterThanZero()
     {
         // Arrange
