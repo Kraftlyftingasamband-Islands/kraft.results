@@ -3,12 +3,12 @@
     --color-primary-dark: #6b1420;
     --color-primary-light: #fef2f4;
     --color-white: #ffffff;
-    --color-bg: #fafafa;
+    --color-bg: #f4f4f5;
     --color-text: #1a1a2e;
     --medal-gold: #f2c94c;
     --medal-silver: #c9ced6;
     --medal-bronze: #d4955a;
-    --color-text-muted: #6b7280;
+    --color-text-muted: #5d6470;
     --color-text-secondary: #4b5563;
     --color-border: #e5e7eb;
     --color-success: #16a34a;
@@ -23,8 +23,6 @@
     --color-danger-dark: #b91c1c;
     --color-success-dark: #15803d;
     --color-error-boundary-bg: #b32121;
-    /* WCAG AA: >=4.5:1 on the rhc-current tint */
-    --color-text-muted-on-tint: #5d6470;
 
     --color-overlay: rgba(0, 0, 0, 0.5);
     --color-overlay-strong: rgba(0, 0, 0, 0.85);
@@ -677,7 +675,6 @@ h1:focus {
 .sc-card-first { --card-bg: color-mix(in oklch, var(--color-primary) 2%, transparent); }
 .rhc-current {
     --card-bg: color-mix(in oklch, var(--color-primary) 6%, transparent);
-    --color-text-muted: var(--color-text-muted-on-tint);
 }
 .ap-card-dq { --card-bg: color-mix(in oklch, var(--color-text-muted) 8%, transparent); }
 .p-card-dq { --card-bg: color-mix(in oklch, var(--color-text-muted) 8%, transparent); }
