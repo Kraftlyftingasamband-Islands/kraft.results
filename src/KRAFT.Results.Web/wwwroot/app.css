@@ -702,7 +702,7 @@ h1:focus {
 
 /* Ghost meet — dashed, flat, dimmed */
 .meet-card--ghost {
-    --card-border: 1px dashed var(--color-border);
+    --card-border: var(--meet-card-ghost-border, 1px dashed var(--color-border));
     --card-bg: transparent;
     --card-shadow: none;
     --card-hover-bg: transparent;
