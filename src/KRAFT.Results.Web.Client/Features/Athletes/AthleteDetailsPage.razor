@@ -70,11 +70,11 @@
 
         @if (pageData.PersonalBests.Count > 0)
         {
-            <h3 id="bestaragangur">Besti árangur</h3>
+            <h2 id="bestaragangur">Besti árangur</h2>
             <div class="content-column">
                 @foreach (IGrouping<bool, AthletePersonalBest> group in pageData.PersonalBests.GroupBy(x => x.IsClassic).OrderByDescending(g => g.Key))
                 {
-                    <h4>Besti árangur @DisplayNames.EquipmentType(group.Key).ToLowerInvariant()</h4>
+                    <h3>Besti árangur @DisplayNames.EquipmentType(group.Key).ToLowerInvariant()</h3>
                     <div class="record-list">
                         @foreach (AthletePersonalBest best in group)
                         {
@@ -87,11 +87,11 @@
 
         @if (pageData.Records.Count > 0)
         {
-            <h3 id="islandsmet">Núverandi íslandsmet (@pageData.Records.Count)</h3>
+            <h2 id="islandsmet">Núverandi íslandsmet (@pageData.Records.Count)</h2>
             <div class="content-column">
                 @foreach (IGrouping<bool, AthleteRecord> group in pageData.Records.GroupBy(x => x.IsClassic).OrderByDescending(g => g.Key))
                 {
-                    <h4>Íslandsmet @DisplayNames.EquipmentType(group.Key).ToLowerInvariant() (@group.Count())</h4>
+                    <h3>Íslandsmet @DisplayNames.EquipmentType(group.Key).ToLowerInvariant() (@group.Count())</h3>
                     <div class="record-list">
                         @foreach (AthleteRecord record in group)
                         {
@@ -104,7 +104,7 @@
 
         @if (pageData.Participations.Count > 0)
         {
-            <h3 id="ferill">Ferill (@pageData.Participations.Count)</h3>
+            <h2 id="ferill">Ferill (@pageData.Participations.Count)</h2>
 
             int groupIndex = 0;
             @foreach (IGrouping<string, AthleteParticipation> meetType in pageData.Participations.GroupBy(x => x.MeetType))

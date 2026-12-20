@@ -17,7 +17,7 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
 
         // Act
         await page.GotoAsync($"{_fixture.BaseUrl}/athletes");
-        ILocator heading = page.Locator("h3", new PageLocatorOptions { HasText = "Keppendur" });
+        ILocator heading = page.Locator("h1", new PageLocatorOptions { HasText = "Keppendur" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         ILocator searchInput = page.Locator("input.search-input");

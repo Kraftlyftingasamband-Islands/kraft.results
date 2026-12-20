@@ -304,7 +304,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            List<AngleSharp.Dom.IElement> headings = cut.FindAll("h4")
+            List<AngleSharp.Dom.IElement> headings = cut.FindAll("h3")
                 .Where(h => h.TextContent.Contains("Besti árangur", StringComparison.Ordinal))
                 .ToList();
 
@@ -345,7 +345,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             string expectedEquipment = DisplayNames.EquipmentType(isClassic: true).ToLowerInvariant();
-            AngleSharp.Dom.IElement heading = cut.FindAll("h4")
+            AngleSharp.Dom.IElement heading = cut.FindAll("h3")
                 .Single(h => h.TextContent.Contains("Besti árangur", StringComparison.Ordinal));
             heading.TextContent.Trim().ShouldBe($"Besti árangur {expectedEquipment}");
         });
@@ -612,7 +612,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            string headingText = cut.Find("h4").TextContent.Trim();
+            string headingText = cut.Find("h3").TextContent.Trim();
             string expectedEquipment = DisplayNames.EquipmentType(isClassic: true).ToLowerInvariant();
             headingText.ShouldBe($"Íslandsmet {expectedEquipment} (1)");
         });

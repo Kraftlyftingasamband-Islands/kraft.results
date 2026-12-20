@@ -17,7 +17,7 @@
         <div class="content-column">
             @foreach (IGrouping<string, MeetSummary> group in meets.GroupBy(x => DisplayFormat.MonthName(x.StartDate)))
             {
-                <h4>@group.Key</h4>
+                <h2>@group.Key</h2>
                 @foreach (MeetSummary meet in group)
                 {
                     <MeetCard @key="meet.Slug" Meet="meet" />

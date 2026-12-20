@@ -17,7 +17,7 @@ public class ClubsIndexTests(PlaywrightFixture fixture)
 
         // Act
         await page.GotoAsync($"{_fixture.BaseUrl}/teams");
-        ILocator heading = page.Locator("h3", new PageLocatorOptions { HasText = "Félög" });
+        ILocator heading = page.Locator("h1", new PageLocatorOptions { HasText = "Félög" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Assert
