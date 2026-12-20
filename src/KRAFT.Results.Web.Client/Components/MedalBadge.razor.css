@@ -1,0 +1,23 @@
+.medal-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 50%;
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.medal-badge--gold {
+    background: var(--medal-gold);
+}
+
+.medal-badge--silver {
+    background: var(--medal-silver);
+}
+
+.medal-badge--bronze {
+    background: var(--medal-bronze);
+}

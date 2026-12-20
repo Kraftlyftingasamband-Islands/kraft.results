@@ -12,7 +12,14 @@
 
     <div class="p-header-row">
         <div class="p-rank @_rankClass">
-            @_rankDisplay
+            @if (_isMedal)
+            {
+                <MedalBadge Rank="@Participation.Rank" />
+            }
+            else
+            {
+                @_rankDisplay
+            }
         </div>
         <div class="p-name-col">
             <NavLink class="p-name" href="@($"/athletes/{Participation.AthleteSlug}")">@Participation.Athlete</NavLink>
@@ -241,6 +248,7 @@
     private string _metaLine = string.Empty;
     private string _rankDisplay = string.Empty;
     private string _rankClass = string.Empty;
+    private bool _isMedal;
 
     private decimal DisplayTotal => _freshParticipation?.Total ?? Participation.Total;
 
@@ -265,18 +273,17 @@
         {
             _rankDisplay = "–";
             _rankClass = string.Empty;
+            _isMedal = false;
         }
         else
         {
             _rankDisplay = Participation.Rank switch
             {
-                1 => "🥇",
-                2 => "🥈",
-                3 => "🥉",
                 _ when Participation.Rank > 0 && Participation.Rank < int.MaxValue - 1 => Participation.Rank.ToString(),
                 _ => "–",
             };
 
+            _isMedal = Participation.Rank is 1 or 2 or 3;
             _rankClass = Participation.Rank switch
             {
                 1 or 2 or 3 => "rank-medal",

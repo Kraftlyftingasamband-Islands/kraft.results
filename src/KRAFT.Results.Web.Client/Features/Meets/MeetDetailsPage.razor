@@ -105,7 +105,7 @@
                                     {
                                         <div class="leader-row">
                                             <span class="leader-medal" aria-hidden="true">
-                                                @((leader.Index + 1) switch { 1 => "🥇", 2 => "🥈", _ => "🥉" })
+                                                <MedalBadge Rank="@(leader.Index + 1)" />
                                             </span>
                                             <div class="leader-info">
                                                 <NavLink class="leader-name" href="@($"/athletes/{leader.Participation.AthleteSlug}")">@leader.Participation.Athlete</NavLink>

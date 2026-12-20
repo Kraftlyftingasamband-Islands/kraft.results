@@ -17,9 +17,6 @@ public abstract record CardLeading
     {
         public string Display => Value switch
         {
-            1 => "\U0001f947",
-            2 => "\U0001f948",
-            3 => "\U0001f949",
             _ when Value > 0 => Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
             _ => "–",
         };

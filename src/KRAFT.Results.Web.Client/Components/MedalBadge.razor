@@ -1,0 +1,16 @@
+@if (Rank is >= 1 and <= 3)
+{
+    <span class="medal-badge @Modifier">@Rank</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int Rank { get; set; }
+
+    private string Modifier => Rank switch
+    {
+        1 => "medal-badge--gold",
+        2 => "medal-badge--silver",
+        _ => "medal-badge--bronze",
+    };
+}

@@ -9,7 +9,7 @@
             @switch (Leading)
             {
                 case CardLeading.RankLeading rank when rank.IsMedal:
-                    <span class="esc-leading esc-leading--medal" role="img" aria-label="@rank.AriaLabel">@rank.Display</span>
+                    <span class="esc-leading esc-leading--medal" role="img" aria-label="@rank.AriaLabel"><MedalBadge Rank="@rank.Value" /></span>
                     break;
                 case CardLeading.RankLeading { AriaLabel: not null } rank:
                     <span class="esc-leading esc-leading--rank" role="img" aria-label="@rank.AriaLabel">@rank.Display</span>

@@ -94,7 +94,7 @@ public sealed class CardLeadingTests
         string display = sut.Display;
 
         // Assert
-        display.ShouldBe("\U0001f947");
+        display.ShouldBe("1");
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class CardLeadingTests
         string display = sut.Display;
 
         // Assert
-        display.ShouldBe("\U0001f948");
+        display.ShouldBe("2");
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class CardLeadingTests
         string display = sut.Display;
 
         // Assert
-        display.ShouldBe("\U0001f949");
+        display.ShouldBe("3");
     }
 
     [Fact]
