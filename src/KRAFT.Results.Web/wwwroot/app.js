@@ -31,10 +31,12 @@ window.Kraftresults = {
     setupComboboxInput: function (id) {
         const el = document.getElementById(id);
         if (!el) { return; }
-        // Arrow keys would move the caret and Escape would clear a type="search" input;
-        // the combobox handles these keys itself.
+        // Arrow keys would move the caret. While the listbox is open, Escape only closes it:
+        // default prevented keeps a type="search" input from clearing its text and tells the
+        // document-level Escape listeners of the enclosing menu or drawer to ignore it.
         el.addEventListener('keydown', function (e) {
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Escape') {
+            const isOpen = el.getAttribute('aria-expanded') === 'true';
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.key === 'Escape' && isOpen)) {
                 e.preventDefault();
             }
         });

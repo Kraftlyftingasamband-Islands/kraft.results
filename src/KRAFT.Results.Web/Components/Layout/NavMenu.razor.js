@@ -1,6 +1,6 @@
 export function initialize(dotNetRef) {
     const handler = (e) => {
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && !e.defaultPrevented) {
             dotNetRef.invokeMethodAsync('CloseFromJs');
         }
     };

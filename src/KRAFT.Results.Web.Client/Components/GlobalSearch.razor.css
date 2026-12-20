@@ -69,15 +69,21 @@
     background-color: var(--color-primary-light);
 }
 
-.global-search-option-title {
+.global-search-option-title,
+.global-search-option-detail {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
+.global-search-option-title {
+    flex: 1 1 auto;
+}
+
 .global-search-option-detail {
-    flex-shrink: 0;
+    flex: 0 0 auto;
+    max-inline-size: 50%;
     font-size: var(--text-sm);
     color: var(--color-text-muted);
 }
