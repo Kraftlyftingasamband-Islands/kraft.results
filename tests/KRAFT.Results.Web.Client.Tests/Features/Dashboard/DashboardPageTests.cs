@@ -201,12 +201,9 @@ public sealed class DashboardPageTests : IDisposable
         DashboardSpotlight? spotlight = null) =>
         new(
             SeasonStats: new DashboardSeasonStats(Meets: 0, Athletes: 0, Records: 0, Clubs: 0),
-            RecentMeets: [],
             UpcomingMeets: upcomingMeets ?? [],
             TopRankingsMen: [],
             TopRankingsWomen: [],
-            LatestRecordsMen: [],
-            LatestRecordsWomen: [],
             TeamStandingsMen: teamsMen ?? [],
             TeamStandingsWomen: [],
             SeasonYear: seasonYear,
