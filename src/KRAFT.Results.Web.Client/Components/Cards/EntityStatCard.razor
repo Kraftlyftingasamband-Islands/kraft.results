@@ -25,6 +25,12 @@
                 case CardLeading.BadgeLeading badge:
                     <span class="esc-leading esc-leading--badge">@badge.Text</span>
                     break;
+                case CardLeading.DateLeading date:
+                    (string day, string month) = DisplayFormat.DayMonth(date.Value);
+                    <time class="esc-leading esc-leading--date @(date.Upcoming ? "esc-leading--date-upcoming" : "esc-leading--date-past")"
+                          datetime="@DisplayFormat.IsoDate(date.Value)"
+                          aria-label="@DisplayFormat.Date(date.Value)"><span class="esc-date-day">@day</span><span class="esc-date-month">@month</span></time>
+                    break;
                 default:
                     throw new UnreachableException($"Unknown CardLeading variant: {Leading.GetType().Name}");
             }

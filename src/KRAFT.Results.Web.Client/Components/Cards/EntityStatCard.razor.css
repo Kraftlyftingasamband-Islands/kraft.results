@@ -35,6 +35,34 @@
     white-space: nowrap;
 }
 
+.esc-leading--date {
+    flex-direction: column;
+    width: 2.75rem;
+    border-radius: var(--radius-sm);
+    padding-block: 0.25rem;
+    line-height: 1.1;
+}
+
+.esc-leading--date-upcoming {
+    background: color-mix(in oklch, var(--color-primary) 14%, transparent);
+    color: var(--color-primary);
+}
+
+.esc-leading--date-past {
+    background: var(--color-bg);
+    color: var(--color-text-secondary);
+}
+
+.esc-date-day {
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 700;
+}
+
+.esc-date-month {
+    font-size: var(--text-2xs);
+}
+
 /* ≥44px touch target for badge links — applies only to the anchor variant */
 a.esc-leading--badge {
     position: relative;

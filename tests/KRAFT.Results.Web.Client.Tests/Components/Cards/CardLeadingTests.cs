@@ -19,6 +19,23 @@ public sealed class CardLeadingTests
         leading.Value.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenDateFactoryCalled_ReturnsDateLeadingWithValueAndUpcoming(bool upcoming)
+    {
+        // Arrange
+        DateOnly date = new(2027, 1, 23);
+
+        // Act
+        CardLeading result = CardLeading.Date(date, upcoming);
+
+        // Assert
+        CardLeading.DateLeading leading = result.ShouldBeOfType<CardLeading.DateLeading>();
+        leading.Value.ShouldBe(date);
+        leading.Upcoming.ShouldBe(upcoming);
+    }
+
     [Fact]
     public void WhenBadgeFactoryCalled_ReturnsBadgeLeadingWithText()
     {
