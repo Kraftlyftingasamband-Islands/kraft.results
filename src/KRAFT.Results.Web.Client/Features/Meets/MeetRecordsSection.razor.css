@@ -21,7 +21,7 @@
     margin: 0;
     padding: 12px 14px 10px;
     font-family: var(--font-heading);
-    font-size: 13px;
+    font-size: var(--text-sm);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -63,7 +63,7 @@
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 22px;
+    font-size: var(--text-xl);
     padding: 6px 10px;
     line-height: 1;
 }
@@ -77,12 +77,12 @@
 
 .mr-type {
     font-weight: 700;
-    font-size: 15px;
+    font-size: var(--text-md);
     color: var(--color-text);
 }
 
 .mr-meta {
-    font-size: 12px;
+    font-size: var(--text-xs);
     color: var(--color-text-muted);
     margin-block-start: 2px;
 }
@@ -101,13 +101,13 @@
     flex-shrink: 0;
     text-align: right;
     font-weight: 700;
-    font-size: 28px;
+    font-size: var(--text-2xl);
     color: var(--color-primary);
     line-height: 1;
 }
 
 .mr-unit {
-    font-size: 14px;
+    font-size: var(--text-base);
     font-weight: 500;
     color: var(--color-text-muted);
 }
@@ -118,11 +118,11 @@
     }
 
     .mr-weight {
-        font-size: 22px;
+        font-size: var(--text-xl);
     }
 
     .mr-cat {
-        font-size: 18px;
+        font-size: var(--text-lg);
         min-width: 38px;
         padding: 5px 8px;
     }

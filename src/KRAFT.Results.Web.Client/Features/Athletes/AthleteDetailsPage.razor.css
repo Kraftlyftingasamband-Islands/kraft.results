@@ -86,7 +86,7 @@
     align-items: center;
     gap: 0.5rem;
     font-family: var(--font-heading);
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
     font-weight: 700;
     line-height: 1.25;
     color: var(--color-text);
@@ -103,7 +103,7 @@
 .career-group-summary::before {
     content: "\25B8";
     display: inline-block;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--color-text-muted);
     width: 1rem;
     text-align: center;

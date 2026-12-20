@@ -17,14 +17,14 @@ dialog::backdrop {
 
 .confirm-dialog-title {
     margin: 0 0 0.5rem;
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
     font-weight: 700;
     color: var(--color-text);
 }
 
 .confirm-dialog-message {
     margin: 0 0 1.5rem;
-    font-size: 1rem;
+    font-size: var(--text-md);
     line-height: 1.5;
     color: var(--color-text);
 }
@@ -36,7 +36,7 @@ dialog::backdrop {
     border: 1px solid #fecaca;
     border-radius: var(--radius-sm);
     color: var(--color-danger);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
 }
 
 .confirm-dialog-actions {
@@ -54,7 +54,7 @@ dialog::backdrop {
     border: none;
     border-radius: var(--radius-sm);
     font-family: var(--font-body);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 600;
     cursor: pointer;
     transition: background-color var(--transition-fast) ease;
@@ -78,7 +78,7 @@ dialog::backdrop {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     font-family: var(--font-body);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 600;
     cursor: pointer;
     transition: background-color var(--transition-fast) ease;

@@ -1,7 +1,7 @@
 /* Season stats */
 .section-label {
     font-family: var(--font-heading);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 600;
     color: var(--color-text-muted);
     margin: 0 0 0.625rem;
@@ -22,13 +22,13 @@
 }
 
 .stat-number {
-    font-size: 1.625rem;
+    font-size: var(--text-2xl);
     line-height: 1;
     order: -1;
 }
 
 .stat-label {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
 }
 
 /* Shared widget */
@@ -42,7 +42,7 @@
 
 .widget-title {
     font-family: var(--font-heading);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -51,7 +51,7 @@
 }
 
 .widget-link {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     font-weight: 600;
     color: var(--color-primary);
 }
@@ -71,7 +71,7 @@
     background: var(--color-bg);
     border-bottom: 1px solid var(--color-border);
     font-family: var(--font-heading);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -80,7 +80,7 @@
 
 .empty-col {
     padding: 0.75rem 1rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--color-text-muted);
     margin: 0;
 }

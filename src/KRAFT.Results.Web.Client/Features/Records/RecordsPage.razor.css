@@ -4,7 +4,7 @@
 }
 
 .record-section h2 {
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
     margin-block-end: 0.75rem;
 }
 

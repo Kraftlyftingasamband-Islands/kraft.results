@@ -3,7 +3,7 @@
 }
 
 .gender-section h2 {
-    font-size: 1.25rem;
+    font-size: var(--text-xl);
     margin-block-end: 1rem;
 }
 
@@ -18,18 +18,18 @@
     flex-direction: column;
     gap: 0.125rem;
     font-weight: 600;
-    font-size: 1rem;
+    font-size: var(--text-md);
     color: var(--color-text);
 }
 
 ::deep .card-label-range {
     font-weight: 400;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: var(--color-text-muted);
 }
 
 .era-load-error {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--color-text-muted);
     margin-block-end: 1rem;
 }

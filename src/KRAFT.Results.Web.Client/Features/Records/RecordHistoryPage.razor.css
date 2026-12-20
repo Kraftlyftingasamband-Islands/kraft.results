@@ -1,5 +1,5 @@
 .breadcrumb {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--color-text-muted);
     margin-block-end: 0.5rem;
 }
@@ -40,7 +40,7 @@
     margin-block-end: 1.5rem;
     background: var(--color-white);
     border-radius: var(--radius-sm);
-    font-size: 0.9375rem;
+    font-size: var(--text-md);
 }
 
 .meta-separator {
