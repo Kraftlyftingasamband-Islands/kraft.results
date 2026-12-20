@@ -938,6 +938,19 @@ public sealed class EntityStatCardTests : IDisposable
         cut.FindAll("article.card--clickable").Count.ShouldBe(0);
     }
 
+    [Fact]
+    public void WhenOnlyNameIsSet_BodyIsFirstElementChildOfCard()
+    {
+        // Arrange
+
+        // Act
+        IRenderedComponent<EntityStatCard> cut = _context.Render<EntityStatCard>(
+            p => p.Add(c => c.Name, "Athlete"));
+
+        // Assert
+        cut.Find(".esc").FirstElementChild!.ClassList.ShouldContain("esc-body");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
