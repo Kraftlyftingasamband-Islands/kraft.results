@@ -95,6 +95,20 @@ The strictness ladder, for reference: has participants (registrations only) < ha
 
 The dashboard's recent-meets list shows only past meets (`StartDate <= today`) that are published (`PublishedResults`) **and** have actual results. The filter is role-agnostic — admins see the same list; empty past meets remain reachable via the meets index, which deliberately lists all meets.
 
+The same rule selects the **spotlight meet** (the newest eligible meet) and the **previous meets** (the next three). Eligible meets are ordered by `StartDate` descending, then `MeetId` descending, so two meets on the same date have a stable order.
+
+### Season year
+
+The **season year** is chosen by the server: the current year once it has at least one eligible past meet (see above), otherwise the previous year. The dashboard's season stats, top rankings and team standings all use it, so in early January they show the previous year until the first meet of the new year has results. The client does no date logic; it renders the year it receives.
+
+### Best lifter
+
+A meet's **best lifter**, per gender, is the participation with the highest IPF points among the meet's participations that are not disqualified and have `Total > 0`. Ties break on lower body weight, then on the earlier participation. IPF points follow the meet page's rule: powerlifting meets score the total, bench meets score the bench press, other meet categories score 0. The dashboard shows it as "Stigahæst" for women and "Stigahæstur" for men. This is not the official IPF best-lifter award, which has its own rules (`docs/ipf-technical-rules-2026.md` § 1.2, item 6).
+
+### Record holder
+
+A **record holder** of a meet is an athlete with at least one record set at that meet (the records listed on the meet's records page). An athlete counts once however many record rows they hold (progressive records, several age categories). They are listed with the distinct base lifts: a "(stök grein)" category folds into its base lift, in the order Hnébeygja, Bekkpressa, Réttstöðulyfta, Samtala.
+
 ---
 
 ## Age Categories

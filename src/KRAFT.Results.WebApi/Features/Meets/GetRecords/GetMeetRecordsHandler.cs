@@ -9,12 +9,6 @@ namespace KRAFT.Results.WebApi.Features.Meets.GetRecords;
 
 internal sealed class GetMeetRecordsHandler(ResultsDbContext dbContext)
 {
-    private static readonly RecordCategory[] ExcludedCategories =
-    [
-        RecordCategory.TotalWilks,
-        RecordCategory.TotalIpfPoints,
-    ];
-
     public async Task<List<MeetRecordEntry>?> Handle(string slug, CancellationToken cancellationToken)
     {
         bool meetExists = await dbContext.Set<Meet>()
@@ -27,10 +21,8 @@ internal sealed class GetMeetRecordsHandler(ResultsDbContext dbContext)
 
         var rows = await dbContext.Set<Record>()
             .AsNoTracking()
-            .Where(r => r.Attempt != null)
+            .Where(MeetRecordFilter.SetAtMeet)
             .Where(r => r.Attempt!.Participation.Meet.Slug == slug)
-            .Where(r => !r.IsStandard)
-            .Where(r => !ExcludedCategories.Contains(r.RecordCategoryId))
             .Select(r => new
             {
                 AthleteName = r.Attempt!.Participation.Athlete.Firstname + " " + r.Attempt.Participation.Athlete.Lastname,

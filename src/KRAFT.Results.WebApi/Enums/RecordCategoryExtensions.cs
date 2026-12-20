@@ -14,4 +14,11 @@ internal static class RecordCategoryExtensions
         RecordCategory.DeadliftSingle => $"{Constants.Deadlift} ({Constants.SingeLift})",
         _ => string.Empty,
     };
+
+    public static RecordCategory ToBaseLift(this RecordCategory category) => category switch
+    {
+        RecordCategory.BenchSingle => RecordCategory.Bench,
+        RecordCategory.DeadliftSingle => RecordCategory.Deadlift,
+        _ => category,
+    };
 }

@@ -397,6 +397,21 @@ public sealed class GetDashboardTests(CollectionFixture fixture) : IAsyncLifetim
             .ShouldBeInOrder(SortDirection.Descending);
     }
 
+    [Fact]
+    public async Task WhenCurrentYearHasEligibleMeet_SeasonYearIsCurrentYear()
+    {
+        // Arrange
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        string meetSlug = await CreateMeetSlugAsync(today);
+        await RecordOneAttemptAsync(await GetMeetIdAsync(meetSlug));
+
+        // Act
+        DashboardSummary? result = await _client.GetFromJsonAsync<DashboardSummary>(Path, CancellationToken.None);
+
+        // Assert
+        result.ShouldNotBeNull().SeasonYear.ShouldBe(today.Year);
+    }
+
     private async Task<string> CreateMeetSlugAsync(DateOnly startDate)
     {
         CreateMeetCommand command = new CreateMeetCommandBuilder()

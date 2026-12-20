@@ -85,4 +85,44 @@ internal sealed class IpfPoints : ValueObject<decimal>
 
         return new IpfPoints(coefficient * weight);
     }
+
+    internal static IpfPoints ForParticipation(
+        bool disqualified,
+        MeetCategory category,
+        bool isRaw,
+        Gender gender,
+        decimal bodyWeight,
+        decimal total,
+        decimal benchpress)
+    {
+        if (disqualified)
+        {
+            return None;
+        }
+
+        MeetCategory ipfCategory;
+        decimal liftWeight;
+
+        if (category.IsBenchCategory())
+        {
+            ipfCategory = MeetCategory.Benchpress;
+            liftWeight = benchpress;
+        }
+        else if (category == MeetCategory.Powerlifting)
+        {
+            ipfCategory = MeetCategory.Powerlifting;
+            liftWeight = total;
+        }
+        else
+        {
+            return None;
+        }
+
+        if (liftWeight <= 0)
+        {
+            return None;
+        }
+
+        return Create(isRaw, gender, ipfCategory, bodyWeight, liftWeight);
+    }
 }

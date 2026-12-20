@@ -13,4 +13,7 @@ public sealed record DashboardSummary(
     IReadOnlyList<DashboardRecordEntry> LatestRecordsMen,
     IReadOnlyList<DashboardRecordEntry> LatestRecordsWomen,
     IReadOnlyList<TeamCompetitionStanding> TeamStandingsMen,
-    IReadOnlyList<TeamCompetitionStanding> TeamStandingsWomen);
+    IReadOnlyList<TeamCompetitionStanding> TeamStandingsWomen,
+    int SeasonYear,
+    DashboardSpotlight? Spotlight,
+    IReadOnlyList<MeetSummary> PreviousMeets);
