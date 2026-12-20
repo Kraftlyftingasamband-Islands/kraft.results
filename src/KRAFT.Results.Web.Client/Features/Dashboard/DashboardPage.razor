@@ -25,7 +25,7 @@
                     <DashboardSpotlightCard Spotlight="context.Spotlight" />
                 }
                 <div class="calendar">
-                    <Card CssClass="card-flush dash-container">
+                    <Card CssClass="card-flush card-container">
                         <div class="card-header">
                             <h2 class="card-title">Næstu mót</h2>
                             <NavLink class="card-link" href="/meets">Mótaskrá</NavLink>
@@ -46,7 +46,7 @@
                     </Card>
                     @if (context.PreviousMeets.Count > 0)
                     {
-                        <Card CssClass="card-flush dash-container">
+                        <Card CssClass="card-flush card-container">
                             <div class="card-header">
                                 <h2 class="card-title">Fyrri mót</h2>
                             </div>
@@ -76,7 +76,7 @@
                     bool hasTeams = context.TeamStandingsMen.Count > 0 || context.TeamStandingsWomen.Count > 0;
                 }
                 <div class="season-grid">
-                    <Card CssClass="@("card-flush dash-container" + (hasTeams ? string.Empty : " span-all"))">
+                    <Card CssClass="@("card-flush card-container" + (hasTeams ? string.Empty : " span-all"))">
                         <div class="card-header">
                             <h3 class="card-title">Stigatafla, klassík</h3>
                             <NavLink class="card-link" href="/rankings">Stigatöflur</NavLink>
@@ -119,7 +119,7 @@
 
                     @if (hasTeams)
                     {
-                        <Card CssClass="card-flush dash-container">
+                        <Card CssClass="card-flush card-container">
                             <div class="card-header">
                                 <h3 class="card-title">Liðakeppni</h3>
                                 <NavLink class="card-link" href="/team-competition">Liðakeppni</NavLink>

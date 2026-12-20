@@ -122,7 +122,48 @@ public sealed class DashboardPageTests : IDisposable
 
         cut.WaitForAssertion(() => cut.Markup.ShouldContain("Stigatafla, klassík"));
         cut.FindAll("h3").Count(h => h.TextContent == "Liðakeppni").ShouldBe(0);
-        cut.FindAll(".span-all").Count.ShouldBe(1);
+        cut.Find(".season-grid > article.span-all h3").TextContent.ShouldBe("Stigatafla, klassík");
+    }
+
+    [Fact]
+    public void WhenTeamStandingsPresent_RankingsCardDoesNotSpanGrid()
+    {
+        DashboardSummary summary = MakeSummary(
+            teamsMen: [new TeamCompetitionStanding(1, "Ármann", "ÁRM", "armann", null, 100)]);
+
+        IRenderedComponent<DashboardPage> cut = Render(summary);
+
+        cut.WaitForAssertion(() => cut.Markup.ShouldContain("Stigatafla, klassík"));
+        cut.FindAll(".span-all").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void WhenSpotlightPresent_RendersTwoColumnBandWithSpotlightBeforeCalendar()
+    {
+        DashboardSpotlight spotlight = new(
+            MakeMeet("evropumot", "Evrópumót"),
+            BestLifterMen: null,
+            BestLifterWomen: null,
+            RecordHolderCount: 0,
+            RecordHolders: []);
+
+        IRenderedComponent<DashboardPage> cut = Render(MakeSummary(spotlight: spotlight));
+
+        cut.WaitForAssertion(() => cut.Markup.ShouldContain("Síðasta mót"));
+        AngleSharp.Dom.IElement band = cut.Find(".band");
+        band.ClassList.ShouldNotContain("band--single");
+        band.Children.Length.ShouldBe(2);
+        band.Children[0].QuerySelector("h2")!.TextContent.ShouldBe("Evrópumót");
+        band.Children[1].ClassList.ShouldContain("calendar");
+    }
+
+    [Fact]
+    public void WhenSpotlightIsNull_BandIsSingleColumn()
+    {
+        IRenderedComponent<DashboardPage> cut = Render(MakeSummary());
+
+        cut.WaitForAssertion(() => cut.Find(".band").ClassList.ShouldContain("band--single"));
+        cut.Find(".band").Children.Length.ShouldBe(1);
     }
 
     [Fact]
@@ -156,7 +197,8 @@ public sealed class DashboardPageTests : IDisposable
         IReadOnlyList<MeetSummary>? upcomingMeets = null,
         IReadOnlyList<MeetSummary>? previousMeets = null,
         int seasonYear = 2024,
-        IReadOnlyList<TeamCompetitionStanding>? teamsMen = null) =>
+        IReadOnlyList<TeamCompetitionStanding>? teamsMen = null,
+        DashboardSpotlight? spotlight = null) =>
         new(
             SeasonStats: new DashboardSeasonStats(Meets: 0, Athletes: 0, Records: 0, Clubs: 0),
             RecentMeets: [],
@@ -168,7 +210,7 @@ public sealed class DashboardPageTests : IDisposable
             TeamStandingsMen: teamsMen ?? [],
             TeamStandingsWomen: [],
             SeasonYear: seasonYear,
-            Spotlight: null,
+            Spotlight: spotlight,
             PreviousMeets: previousMeets ?? []);
 
     private IRenderedComponent<DashboardPage> Render(DashboardSummary summary)

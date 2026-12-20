@@ -667,6 +667,7 @@ h1:focus {
 .ap-card-dq { --card-bg: color-mix(in oklch, var(--color-text-muted) 8%, transparent); }
 .p-card-dq { --card-bg: color-mix(in oklch, var(--color-text-muted) 8%, transparent); }
 .card-flush { --card-padding: 0; overflow: hidden; }
+.card-container { container-type: inline-size; }
 .card-half { flex: 0 0 calc(50% - 8px); min-width: 0; }
 @media (max-width: 600px) { .card-half { flex: 1 1 auto; } }
 .card-spaced { margin-block-end: 6px; }
