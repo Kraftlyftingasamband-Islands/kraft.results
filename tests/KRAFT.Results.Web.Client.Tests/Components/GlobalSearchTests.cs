@@ -160,6 +160,27 @@ public sealed class GlobalSearchTests : IDisposable
     }
 
     [Fact]
+    public async Task ArrowUpThenEnter_WhenNothingFound_DoesNotNavigate()
+    {
+        // Arrange
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "zzz" });
+        await cut.WaitForAssertionAsync(() => cut.Find(".global-search-empty").TextContent.ShouldBe("Ekkert fannst"), WaitTimeout);
+
+        // Act
+        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
+        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        NavigationManager navigationManager = _context.Services.GetRequiredService<NavigationManager>();
+        IElement input = cut.Find("input");
+        cut.ShouldSatisfyAllConditions(
+            () => navigationManager.Uri.ShouldBe("http://localhost/"),
+            () => input.GetAttribute("value").ShouldBe("zzz"),
+            () => input.HasAttribute("aria-activedescendant").ShouldBeFalse());
+    }
+
+    [Fact]
     public async Task EnterOnActiveOption_NavigatesToItsPageAndClearsInput()
     {
         // Arrange
@@ -292,6 +313,24 @@ public sealed class GlobalSearchTests : IDisposable
         await cut.WaitForAssertionAsync(() => cut.FindAll("[role='option']").Count.ShouldBe(1), WaitTimeout);
     }
 
+    [Fact]
+    public async Task MalformedResponse_ShowsNoDropdownAndKeepsInputUsable()
+    {
+        // Arrange
+        _handler.MalformedQueries.Add("Jó");
+        _handler.Athletes["Jón"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+
+        // Act
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await cut.WaitForAssertionAsync(() => _handler.RequestedPaths.Count.ShouldBe(2), WaitTimeout);
+
+        // Assert
+        cut.Find("input").GetAttribute("aria-expanded").ShouldBe("false");
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jón" });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[role='option']").Count.ShouldBe(1), WaitTimeout);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -316,6 +355,8 @@ public sealed class GlobalSearchTests : IDisposable
 
         public HashSet<string> FailingQueries { get; } = [];
 
+        public HashSet<string> MalformedQueries { get; } = [];
+
         public ConcurrentQueue<string> RequestedPaths { get; } = new();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -333,6 +374,11 @@ public sealed class GlobalSearchTests : IDisposable
             if (FailingQueries.Contains(query))
             {
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            }
+
+            if (MalformedQueries.Contains(query))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>", System.Text.Encoding.UTF8, "application/json") };
             }
 
             object body = uri.AbsolutePath == "/athletes"
