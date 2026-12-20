@@ -14,13 +14,13 @@
 }
 
 .pill-good {
-    background: #d1fae5;
-    color: #065f46;
+    background: var(--attempt-good-bg);
+    color: var(--attempt-good-fg);
 }
 
 .pill-bad {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--attempt-bad-bg);
+    color: var(--attempt-bad-fg);
     text-decoration: line-through;
     text-decoration-thickness: 1.5px;
 }
@@ -42,8 +42,8 @@
 }
 
 .pill-skipped {
-    background: #f3f4f6;
-    color: #6b7280;
+    background: var(--attempt-skipped-bg);
+    color: var(--attempt-skipped-fg);
 }
 
 .tip {
@@ -52,8 +52,8 @@
     bottom: calc(100% + 7px);
     left: 50%;
     transform: translateX(-50%);
-    background: #111827;
-    color: white;
+    background: var(--color-tooltip-bg);
+    color: var(--color-white);
     font-size: var(--text-2xs);
     font-weight: 500;
     white-space: nowrap;
@@ -71,7 +71,7 @@
     left: 50%;
     transform: translateX(-50%);
     border: 4px solid transparent;
-    border-top-color: #111827;
+    border-top-color: var(--color-tooltip-bg);
 }
 
 button.pill-clickable {

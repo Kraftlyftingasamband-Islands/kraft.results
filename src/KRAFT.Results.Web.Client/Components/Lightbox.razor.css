@@ -1,12 +1,4 @@
 .lightbox-backdrop {
-    --lightbox-backdrop-bg: rgba(0, 0, 0, 0.85);
-    --lightbox-surface-subtle: rgba(255, 255, 255, 0.08);
-    --lightbox-nav-bg: rgba(255, 255, 255, 0.12);
-    --lightbox-nav-border: rgba(255, 255, 255, 0.2);
-    --lightbox-nav-hover-bg: rgba(255, 255, 255, 0.22);
-    --lightbox-nav-mobile-bg: rgba(0, 0, 0, 0.45);
-    --lightbox-nav-mobile-border: rgba(255, 255, 255, 0.15);
-
     position: fixed;
     inset: 0;
     background: var(--lightbox-backdrop-bg);
@@ -36,7 +28,7 @@
     inset-inline-end: 0.5rem;
     background: none;
     border: none;
-    color: var(--color-white, #ffffff);
+    color: var(--color-white);
     cursor: pointer;
     min-width: 44px;
     min-height: 44px;
@@ -57,7 +49,7 @@
     }
 
     &:focus-visible {
-        outline: 2px solid var(--color-white, #ffffff);
+        outline: 2px solid var(--color-white);
         outline-offset: 2px;
     }
 }
@@ -97,7 +89,7 @@
 }
 
 .lightbox-error-message {
-    color: var(--color-white, #ffffff);
+    color: var(--color-white);
     font-size: var(--text-base);
     opacity: 0.85;
     text-align: center;
@@ -108,7 +100,7 @@
 .lightbox-nav {
     background: var(--lightbox-nav-bg);
     border: 1px solid var(--lightbox-nav-border);
-    color: var(--color-white, #ffffff);
+    color: var(--color-white);
     cursor: pointer;
     min-width: 44px;
     min-height: 44px;
@@ -130,7 +122,7 @@
     }
 
     &:focus-visible {
-        outline: 2px solid var(--color-white, #ffffff);
+        outline: 2px solid var(--color-white);
         outline-offset: 2px;
     }
 }
@@ -143,13 +135,13 @@
 }
 
 .lightbox-counter {
-    color: var(--color-white, #ffffff);
+    color: var(--color-white);
     font-size: var(--text-base);
     opacity: 0.85;
 }
 
 .lightbox-photographer {
-    color: var(--color-white, #ffffff);
+    color: var(--color-white);
     font-size: var(--text-sm);
     opacity: 0.7;
 }
