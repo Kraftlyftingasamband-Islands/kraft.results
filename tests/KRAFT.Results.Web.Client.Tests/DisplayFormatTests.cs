@@ -94,6 +94,39 @@ public sealed class DisplayFormatTests
     }
 
     [Theory]
+    [InlineData(2027, 1, 23, "23", "jan.")]
+    [InlineData(2027, 2, 6, "6", "feb.")]
+    [InlineData(2026, 11, 9, "9", "nóv.")]
+    public void WhenDayMonthFormatted_ReturnsDayWithoutLeadingZeroAndAbbreviatedMonth(int year, int month, int day, string expectedDay, string expectedMonth)
+    {
+        // Arrange
+        DateOnly date = new(year, month, day);
+
+        // Act
+        (string Day, string Month) result = DisplayFormat.DayMonth(date);
+
+        // Assert
+        result.Day.ShouldBe(expectedDay);
+        result.Month.ShouldBe(expectedMonth);
+    }
+
+    [Theory]
+    [InlineData(2027, 1, 23, "2027-01-23")]
+    [InlineData(2027, 2, 6, "2027-02-06")]
+    [InlineData(2026, 11, 9, "2026-11-09")]
+    public void WhenIsoDateFormatted_ReturnsYearMonthDay(int year, int month, int day, string expected)
+    {
+        // Arrange
+        DateOnly date = new(year, month, day);
+
+        // Act
+        string result = DisplayFormat.IsoDate(date);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData(1, "Janúar")]
     [InlineData(8, "Ágúst")]
     public void WhenMonthNameFormatted_UsesIcelandicFullMonthName(int month, string expected)

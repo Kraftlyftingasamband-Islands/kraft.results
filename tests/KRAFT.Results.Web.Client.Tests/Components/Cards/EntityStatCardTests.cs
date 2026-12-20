@@ -116,6 +116,55 @@ public sealed class EntityStatCardTests : IDisposable
     }
 
     [Fact]
+    public void WhenLeadingIsDate_RendersTimeWithDayAndMonth()
+    {
+        // Arrange
+        CardLeading leading = CardLeading.Date(new DateOnly(2027, 2, 6), true);
+
+        // Act
+        IRenderedComponent<EntityStatCard> cut = _context.Render<EntityStatCard>(
+            p => p.Add(c => c.Leading, leading).Add(c => c.Name, "Meet"));
+
+        // Assert
+        cut.Find("time.esc-leading--date .esc-date-day").TextContent.ShouldBe("6");
+        cut.Find("time.esc-leading--date .esc-date-month").TextContent.ShouldBe("feb.");
+    }
+
+    [Fact]
+    public void WhenLeadingIsDate_RendersIsoDatetimeAndFullDateAriaLabel()
+    {
+        // Arrange
+        CardLeading leading = CardLeading.Date(new DateOnly(2027, 2, 6), true);
+
+        // Act
+        IRenderedComponent<EntityStatCard> cut = _context.Render<EntityStatCard>(
+            p => p.Add(c => c.Leading, leading).Add(c => c.Name, "Meet"));
+
+        // Assert
+        AngleSharp.Dom.IElement time = cut.Find("time.esc-leading--date");
+        time.GetAttribute("datetime").ShouldBe("2027-02-06");
+        time.GetAttribute("aria-label").ShouldBe("06.02.2027");
+    }
+
+    [Theory]
+    [InlineData(true, "esc-leading--date-upcoming", "esc-leading--date-past")]
+    [InlineData(false, "esc-leading--date-past", "esc-leading--date-upcoming")]
+    public void WhenLeadingIsDate_AppliesVariantClass(bool upcoming, string expected, string unexpected)
+    {
+        // Arrange
+        CardLeading leading = CardLeading.Date(new DateOnly(2027, 2, 6), upcoming);
+
+        // Act
+        IRenderedComponent<EntityStatCard> cut = _context.Render<EntityStatCard>(
+            p => p.Add(c => c.Leading, leading).Add(c => c.Name, "Meet"));
+
+        // Assert
+        AngleSharp.Dom.IElement time = cut.Find("time.esc-leading--date");
+        time.ClassList.ShouldContain(expected);
+        time.ClassList.ShouldNotContain(unexpected);
+    }
+
+    [Fact]
     public void WhenLeadingIsBadge_RendersBadgeSpanWithText()
     {
         // Arrange

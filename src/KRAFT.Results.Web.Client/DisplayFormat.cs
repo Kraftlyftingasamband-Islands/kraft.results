@@ -24,6 +24,12 @@ public static class DisplayFormat
     public static string MonthYear(DateOnly value) =>
         value.ToString("MMM yyyy", IcelandicCulture);
 
+    public static (string Day, string Month) DayMonth(DateOnly value) =>
+        (value.Day.ToString(IcelandicCulture), value.ToString("MMM", IcelandicCulture));
+
+    public static string IsoDate(DateOnly value) =>
+        value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
     public static string MonthName(DateOnly value)
     {
         string name = value.ToString("MMMM", IcelandicCulture);
