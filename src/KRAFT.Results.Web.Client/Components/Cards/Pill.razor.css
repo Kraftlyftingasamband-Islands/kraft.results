@@ -3,7 +3,7 @@
     font-size: var(--text-2xs);
     font-weight: 600;
     padding: 0.1rem 0.375rem;
-    border-radius: 3px;
+    border-radius: var(--radius-xs);
     line-height: 1.4;
     color: var(--color-text-secondary);
 }
@@ -55,7 +55,7 @@
 .esc-pill[data-tooltip]:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
-    border-radius: 3px;
+    border-radius: var(--radius-xs);
 }
 
 .esc-pill[data-tooltip]::after {

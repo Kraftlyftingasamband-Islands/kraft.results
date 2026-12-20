@@ -1,7 +1,7 @@
 ﻿.birth-year-container {
     display: inline-flex;
     border: 1px solid var(--color-black);
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
 }
 
 .side {
@@ -19,6 +19,6 @@
 .right {
     width: 27px;
     justify-content: center;
-    border-radius: 0 7px 7px 0;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     color: var(--color-gray);
 }

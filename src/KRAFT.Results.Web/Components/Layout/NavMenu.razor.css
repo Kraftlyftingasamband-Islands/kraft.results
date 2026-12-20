@@ -19,7 +19,7 @@
     width: 22px;
     height: 2px;
     background: var(--color-on-primary);
-    border-radius: 2px;
+    border-radius: var(--radius-full);
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
                 opacity   0.2s  ease;
     transform-origin: center;

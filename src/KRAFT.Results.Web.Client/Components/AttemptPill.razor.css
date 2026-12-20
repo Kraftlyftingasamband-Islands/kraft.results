@@ -1,7 +1,7 @@
 .pill {
     min-width: 40px;
     height: 24px;
-    border-radius: 3px;
+    border-radius: var(--radius-xs);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -58,7 +58,7 @@
     font-weight: 500;
     white-space: nowrap;
     padding: 5px 9px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     pointer-events: none;
     z-index: 10;
     line-height: 1.5;
