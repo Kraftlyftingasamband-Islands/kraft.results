@@ -18,7 +18,7 @@
     display: block;
     width: 22px;
     height: 2px;
-    background: rgba(255, 255, 255, 0.9);
+    background: var(--color-on-primary);
     border-radius: 2px;
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
                 opacity   0.2s  ease;
@@ -94,7 +94,7 @@
 }
 
 .nav-separator {
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid var(--color-on-primary-divider);
     margin-block: 0.5rem;
     margin-inline: 1.25rem;
 }
@@ -112,7 +112,7 @@
     }
 
     & ::deep .nav-link {
-        color: rgba(255, 255, 255, 0.85);
+        color: var(--color-on-primary-muted);
         background: none;
         border: none;
         border-radius: 0;
@@ -129,13 +129,13 @@
     }
 
     & ::deep a.active {
-        background-color: rgba(0, 0, 0, 0.15);
+        background-color: var(--color-on-primary-active-bg);
         color: var(--color-white);
         border-inline-start: 3px solid var(--color-white);
     }
 
     & ::deep .nav-link:hover {
-        background-color: rgba(0, 0, 0, 0.1);
+        background-color: var(--color-on-primary-hover-bg);
         color: var(--color-white);
     }
 }
@@ -146,7 +146,7 @@
     overflow: hidden;
     position: relative;
     transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--shadow-nav);
 }
 
 .nav-scrollable.is-open {
@@ -156,14 +156,14 @@
 .sidebar-footer {
     padding-inline: 1.25rem;
     padding-block: 1rem;
-    border-block-start: 1px solid rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.65);
+    border-block-start: 1px solid var(--color-on-primary-divider);
+    color: var(--color-on-primary-subtle);
     font-size: var(--text-xs);
     letter-spacing: 0.03em;
 }
 
 .nav-user-label ::deep .nav-link {
-    color: rgba(255, 255, 255, 0.65);
+    color: var(--color-on-primary-subtle);
     font-size: var(--text-sm);
     cursor: default;
 }

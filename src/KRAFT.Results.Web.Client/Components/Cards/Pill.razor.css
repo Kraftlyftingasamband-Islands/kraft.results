@@ -63,9 +63,9 @@
     position: absolute;
     top: 100%;
     inset-inline-start: 0;
-    background: #1c1c2e;
+    background: var(--pill-tooltip-bg);
     background-clip: padding-box;
-    color: #fff;
+    color: var(--color-white);
     font-size: var(--text-2xs);
     font-weight: 500;
     line-height: 1.4;

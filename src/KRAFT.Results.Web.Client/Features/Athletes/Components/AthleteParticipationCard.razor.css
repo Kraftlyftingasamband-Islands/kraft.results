@@ -66,7 +66,7 @@
 .ap-lift-pill {
     flex: 1;
     min-width: 60px;
-    background: #f3f4f6;
+    background: var(--color-surface-subtle);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     padding: 4px 8px;
@@ -89,7 +89,7 @@
 }
 
 .ap-lift-total .ap-lift-label {
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--color-on-primary-soft);
 }
 
 .ap-lift-val {

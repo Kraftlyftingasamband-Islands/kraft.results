@@ -237,7 +237,7 @@
 
 .attempt-error {
     font-size: var(--text-2xs);
-    color: #dc2626;
+    color: var(--color-danger);
     display: block;
     margin-top: 2px;
 }
