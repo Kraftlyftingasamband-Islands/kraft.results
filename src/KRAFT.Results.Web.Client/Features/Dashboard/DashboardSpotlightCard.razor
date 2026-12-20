@@ -1,0 +1,66 @@
+@using KRAFT.Results.Contracts.Dashboard
+@using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Components.Cards
+
+<Card CssClass="card-flush card-container">
+    <header class="spot-head">
+        <p class="spot-kicker">Síðasta mót</p>
+        <h2 class="spot-title">@Spotlight.Meet.Title</h2>
+        <div class="spot-foot">
+            <p class="spot-meta">@_meta</p>
+            <a class="spot-cta" href="@_meetHref">Sjá úrslit</a>
+        </div>
+    </header>
+
+    @if (Spotlight.BestLifterWomen is not null || Spotlight.BestLifterMen is not null)
+    {
+        <div class="best">
+            @if (Spotlight.BestLifterWomen is not null)
+            {
+                <BestLifterCell Label="Stigahæst" Lifter="Spotlight.BestLifterWomen" />
+            }
+            @if (Spotlight.BestLifterMen is not null)
+            {
+                <BestLifterCell Label="Stigahæstur" Lifter="Spotlight.BestLifterMen" />
+            }
+        </div>
+    }
+
+    @if (Spotlight.RecordHolderCount > 0)
+    {
+        <section class="records">
+            <h3 class="records-title">@Spotlight.RecordHolderCount keppendur settu met</h3>
+            @foreach (DashboardRecordHolder holder in Spotlight.RecordHolders)
+            {
+                <div class="holder" @key="holder.AthleteSlug">
+                    <a href="@SlugSanitizer.SlugHref("/athletes/", holder.AthleteSlug)">@holder.AthleteName</a>
+                    <div class="holder-pills">
+                        @foreach (string lift in holder.Lifts)
+                        {
+                            <Pill Value="new MetaPill(PillKind.Neutral, lift)" />
+                        }
+                    </div>
+                </div>
+            }
+            @if (Spotlight.RecordHolderCount > Spotlight.RecordHolders.Count)
+            {
+                <a class="more" href="@(_meetHref + "#met")">+@(Spotlight.RecordHolderCount - Spotlight.RecordHolders.Count) í viðbót</a>
+            }
+        </section>
+    }
+</Card>
+
+@code {
+    [Parameter, EditorRequired]
+    public required DashboardSpotlight Spotlight { get; set; }
+
+    private string _meetHref = string.Empty;
+    private string _meta = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        _meetHref = SlugSanitizer.SlugHref("/meets/", Spotlight.Meet.Slug);
+        string location = Spotlight.Meet.Location is null ? string.Empty : $"{Spotlight.Meet.Location} · ";
+        _meta = $"{DisplayFormat.Date(Spotlight.Meet.StartDate)} · {location}{Spotlight.Meet.ParticipantCount} keppendur";
+    }
+}

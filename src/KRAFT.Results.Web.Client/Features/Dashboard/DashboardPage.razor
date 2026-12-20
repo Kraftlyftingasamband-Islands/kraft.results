@@ -6,6 +6,7 @@
 @using KRAFT.Results.Contracts.Rankings
 @using KRAFT.Results.Contracts.TeamCompetition
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Components.Cards
 @using KRAFT.Results.Web.Client.Features.Meets.Components
 @using KRAFT.Results.Web.Client.Features.Rankings
 @using KRAFT.Results.Web.Client.Features.TeamCompetition
@@ -17,196 +18,141 @@
 <DataLoader T="DashboardSummary" Loader="LoadAsync" Noun="forsíðu">
     <ChildContent Context="context">
         <h1 class="visually-hidden">Forsíða</h1>
-        <section class="season-stats" aria-label="Tölur ársins @_year">
-            <h2 class="section-label">Tölur ársins @_year</h2>
-            <div class="stat-bar">
-                <Card Compact="true">
-                    <div class="stat-inner">
-                        <span class="stat-label">Mót</span>
-                        <span class="stat-number stat-value">@context.SeasonStats.Meets</span>
+        <div class="dashboard">
+            <div class="band @(context.Spotlight is null ? "band--single" : null)">
+                @if (context.Spotlight is not null)
+                {
+                    <DashboardSpotlightCard Spotlight="context.Spotlight" />
+                }
+                <div class="calendar">
+                    <Card CssClass="card-flush card-container">
+                        <div class="card-header">
+                            <h2 class="card-title">Næstu mót</h2>
+                            <NavLink class="card-link" href="/meets">Mótaskrá</NavLink>
+                        </div>
+                        @if (context.UpcomingMeets.Count == 0)
+                        {
+                            <p class="empty-col">Engin mót skráð í dagatal</p>
+                        }
+                        else
+                        {
+                            <div class="rows rows--wrap">
+                                @foreach (MeetSummary meet in context.UpcomingMeets)
+                                {
+                                    <MeetCard @key="meet.Slug" Meet="meet" ShowDateTile="true" />
+                                }
+                            </div>
+                        }
+                    </Card>
+                    @if (context.PreviousMeets.Count > 0)
+                    {
+                        <Card CssClass="card-flush card-container">
+                            <div class="card-header">
+                                <h2 class="card-title">Fyrri mót</h2>
+                            </div>
+                            <div class="rows rows--wrap">
+                                @foreach (MeetSummary meet in context.PreviousMeets)
+                                {
+                                    <MeetCard @key="meet.Slug" Meet="meet" ShowDateTile="true" ShowStat="false" />
+                                }
+                            </div>
+                        </Card>
+                    }
+                </div>
+            </div>
+
+            <section class="season">
+                <h2 class="season-title">Tímabilið @context.SeasonYear</h2>
+                <Card CssClass="card-flush">
+                    <div class="strip">
+                        <div><b>@context.SeasonStats.Meets</b><span>Mót</span></div>
+                        <div><b>@context.SeasonStats.Athletes</b><span>Keppendur</span></div>
+                        <div><b>@context.SeasonStats.Records</b><span>Met</span></div>
+                        <div><b>@context.SeasonStats.Clubs</b><span>Félög</span></div>
                     </div>
                 </Card>
-                <Card Compact="true">
-                    <div class="stat-inner">
-                        <span class="stat-label">Keppendur</span>
-                        <span class="stat-number stat-value">@context.SeasonStats.Athletes</span>
-                    </div>
-                </Card>
-                <Card Compact="true">
-                    <div class="stat-inner">
-                        <span class="stat-label">Met</span>
-                        <span class="stat-number stat-value">@context.SeasonStats.Records</span>
-                    </div>
-                </Card>
-                <Card Compact="true">
-                    <div class="stat-inner">
-                        <span class="stat-label">Félög</span>
-                        <span class="stat-number stat-value">@context.SeasonStats.Clubs</span>
-                    </div>
-                </Card>
-            </div>
-        </section>
 
-        <div class="widget-grid">
-        <Card CssClass="card-flush">
-            <div class="widget-header">
-                <h2 class="widget-title">Mót</h2>
-                <NavLink class="widget-link" href="/meets">Mótaskrá →</NavLink>
-            </div>
-            <div class="split-columns">
-                <div class="split-col">
-                    <div class="split-col-header">Síðustu mót</div>
-                    @if (context.RecentMeets.Count == 0)
-                    {
-                        <p class="empty-col">Engin nýleg mót</p>
-                    }
-                    else
-                    {
-                        <div class="meet-card-list">
-                            @foreach (MeetSummary meet in context.RecentMeets)
-                            {
-                                <MeetCard @key="meet.Slug" Meet="meet" />
-                            }
+                @{
+                    bool hasTeams = context.TeamStandingsMen.Count > 0 || context.TeamStandingsWomen.Count > 0;
+                }
+                <div class="season-grid">
+                    <Card CssClass="@("card-flush card-container" + (hasTeams ? string.Empty : " span-all"))">
+                        <div class="card-header">
+                            <h3 class="card-title">Stigatafla, klassík</h3>
+                            <NavLink class="card-link" href="/rankings">Stigatöflur</NavLink>
                         </div>
-                    }
-                </div>
-                <div class="split-col">
-                    <div class="split-col-header">Næstu mót</div>
-                    @if (context.UpcomingMeets.Count == 0)
-                    {
-                        <p class="empty-col">Engin mót skráð í dagatal</p>
-                    }
-                    else
-                    {
-                        <div class="meet-card-list">
-                            @foreach (MeetSummary meet in context.UpcomingMeets)
-                            {
-                                <MeetCard @key="meet.Slug" Meet="meet" />
-                            }
+                        <div class="split">
+                            <div class="col">
+                                <div class="col-header">Karlar</div>
+                                @if (context.TopRankingsMen.Count == 0)
+                                {
+                                    <p class="empty-col">Engin úrslit skráð</p>
+                                }
+                                else
+                                {
+                                    <div class="rows">
+                                        @foreach (RankingEntry entry in context.TopRankingsMen)
+                                        {
+                                            <RankingCard Entry="entry" />
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <div class="col">
+                                <div class="col-header">Konur</div>
+                                @if (context.TopRankingsWomen.Count == 0)
+                                {
+                                    <p class="empty-col">Engin úrslit skráð</p>
+                                }
+                                else
+                                {
+                                    <div class="rows">
+                                        @foreach (RankingEntry entry in context.TopRankingsWomen)
+                                        {
+                                            <RankingCard Entry="entry" />
+                                        }
+                                    </div>
+                                }
+                            </div>
                         </div>
-                    }
-                </div>
-            </div>
-        </Card>
+                    </Card>
 
-        <Card CssClass="card-flush">
-            <div class="widget-header">
-                <h2 class="widget-title">Stigatafla @_year — Klassík</h2>
-                <NavLink class="widget-link" href="/rankings">Allt →</NavLink>
-            </div>
-            <div class="split-columns">
-                <div class="split-col">
-                    <div class="split-col-header">Karlar</div>
-                    @if (context.TopRankingsMen.Count == 0)
+                    @if (hasTeams)
                     {
-                        <p class="empty-col">Engin úrslit skráð</p>
-                    }
-                    else
-                    {
-                        <div class="ranking-list">
-                            @foreach (RankingEntry entry in context.TopRankingsMen)
-                            {
-                                <RankingCard Entry="entry" />
-                            }
-                        </div>
-                    }
-                </div>
-                <div class="split-col">
-                    <div class="split-col-header">Konur</div>
-                    @if (context.TopRankingsWomen.Count == 0)
-                    {
-                        <p class="empty-col">Engin úrslit skráð</p>
-                    }
-                    else
-                    {
-                        <div class="ranking-list">
-                            @foreach (RankingEntry entry in context.TopRankingsWomen)
-                            {
-                                <RankingCard Entry="entry" />
-                            }
-                        </div>
+                        <Card CssClass="card-flush card-container">
+                            <div class="card-header">
+                                <h3 class="card-title">Liðakeppni</h3>
+                                <NavLink class="card-link" href="/team-competition">Liðakeppni</NavLink>
+                            </div>
+                            <div class="split">
+                                <div class="col">
+                                    <div class="col-header">Karlar</div>
+                                    <div class="rows">
+                                        @foreach (TeamCompetitionStanding team in context.TeamStandingsMen)
+                                        {
+                                            <StandingsCard Standing="team" />
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col">
+                                    <div class="col-header">Konur</div>
+                                    <div class="rows">
+                                        @foreach (TeamCompetitionStanding team in context.TeamStandingsWomen)
+                                        {
+                                            <StandingsCard Standing="team" />
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </Card>
                     }
                 </div>
-            </div>
-        </Card>
-
-        <Card CssClass="card-flush">
-            <div class="widget-header">
-                <h2 class="widget-title">Nýjustu met</h2>
-                <NavLink class="widget-link" href="/records">Allt →</NavLink>
-            </div>
-            <div class="split-columns">
-                <div class="split-col">
-                    <div class="split-col-header">Karlar</div>
-                    @if (context.LatestRecordsMen.Count == 0)
-                    {
-                        <p class="empty-col">Engin gildandi met skráð</p>
-                    }
-                    else
-                    {
-                        <div class="record-list">
-                            @foreach (DashboardRecordEntry record in context.LatestRecordsMen)
-                            {
-                                <DashboardRecordCard Record="record" @key="@($"{record.AthleteSlug}-{record.Lift}-{record.WeightCategory}-{record.AgeCategory}-{record.IsClassic}")" />
-                            }
-                        </div>
-                    }
-                </div>
-                <div class="split-col">
-                    <div class="split-col-header">Konur</div>
-                    @if (context.LatestRecordsWomen.Count == 0)
-                    {
-                        <p class="empty-col">Engin gildandi met skráð</p>
-                    }
-                    else
-                    {
-                        <div class="record-list">
-                            @foreach (DashboardRecordEntry record in context.LatestRecordsWomen)
-                            {
-                                <DashboardRecordCard Record="record" @key="@($"{record.AthleteSlug}-{record.Lift}-{record.WeightCategory}-{record.AgeCategory}-{record.IsClassic}")" />
-                            }
-                        </div>
-                    }
-                </div>
-            </div>
-        </Card>
-
-        @if (context.TeamStandingsMen.Count > 0 || context.TeamStandingsWomen.Count > 0)
-        {
-            <Card CssClass="card-flush">
-                <div class="widget-header">
-                    <h2 class="widget-title">Liðakeppni @_year</h2>
-                    <NavLink class="widget-link" href="/team-competition">Allt →</NavLink>
-                </div>
-                <div class="split-columns">
-                    <div class="split-col">
-                        <div class="split-col-header">Karlar</div>
-                        <div class="team-list">
-                            @foreach (TeamCompetitionStanding team in context.TeamStandingsMen)
-                            {
-                                <StandingsCard Standing="team" />
-                            }
-                        </div>
-                    </div>
-                    <div class="split-col">
-                        <div class="split-col-header">Konur</div>
-                        <div class="team-list">
-                            @foreach (TeamCompetitionStanding team in context.TeamStandingsWomen)
-                            {
-                                <StandingsCard Standing="team" />
-                            }
-                        </div>
-                    </div>
-                </div>
-            </Card>
-        }
+            </section>
         </div>
     </ChildContent>
 </DataLoader>
 
 @code {
-    private readonly int _year = DateTime.Now.Year;
-
     private async Task<DashboardSummary?> LoadAsync()
     {
         return await HttpClient.GetFromJsonAsync<DashboardSummary>("/dashboard");

@@ -1,0 +1,109 @@
+.spot-head {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    padding: 1.125rem 1.25rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+}
+
+.spot-kicker,
+.spot-meta {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-on-primary-soft);
+}
+
+.spot-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: var(--text-xl);
+    line-height: 1.2;
+    color: var(--color-white);
+    text-wrap: balance;
+}
+
+.spot-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-top: 0.375rem;
+}
+
+.spot-cta {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-primary);
+    background: var(--color-white);
+    border-radius: var(--radius-full);
+    padding: 0.375rem 0.875rem;
+    white-space: nowrap;
+}
+
+.spot-cta:hover {
+    color: var(--color-primary-dark);
+}
+
+.best {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    background: color-mix(in oklch, var(--color-primary) 3%, var(--color-white));
+    border-block-end: 1px solid var(--color-border);
+}
+
+.best > ::deep .best-cell + .best-cell {
+    border-block-start: 1px solid var(--color-border);
+}
+
+@container (min-width: 30rem) {
+    .best {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .best > ::deep .best-cell + .best-cell {
+        border-inline-start: 1px solid var(--color-border);
+        border-block-start: 0;
+    }
+}
+
+.records {
+    padding: 1rem 1.25rem 1.125rem;
+}
+
+.records-title {
+    margin: 0 0 0.375rem;
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: var(--text-md);
+}
+
+.holder {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding-block: 0.625rem;
+}
+
+.holder + .holder {
+    border-block-start: 1px solid var(--color-border);
+}
+
+.holder a {
+    font-weight: 600;
+}
+
+.holder-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.more {
+    display: inline-block;
+    margin-top: 0.375rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+}

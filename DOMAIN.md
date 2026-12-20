@@ -63,6 +63,8 @@ A meet's **category** (`MeetCategory` — e.g. powerlifting, bench-only) classif
 
 A meet carries a single `ParticipantCount`, but its meaning follows the meet's timing: for an **upcoming** meet it counts registrations (labeled "skráðir"); for a past meet it counts competitors (labeled "keppendur"). Same field, two domain readings — the label switches on the upcoming flag.
 
+"Nomination" is a current synonym for registration: a participation on an upcoming meet. A separate club-admin nomination stage may come later (#257).
+
 ### Upcoming flag
 
 Whether a meet is upcoming is **server-derived** (`MeetSummary.IsUpcoming`, computed as `StartDate > today` at query time in the projection). The client performs no date comparison — this keeps the meets index, dashboard split, and card states on one source of truth.
@@ -76,6 +78,8 @@ Meet cards render through the shared entity-card layout (`EntityStatCard`) like 
 - **Plain** — past meet with participants.
 
 Ghost cards are clickable (and show their zero participant count) only for admins; other users see static text.
+
+The dashboard shows a ghost meet without its dashed border (`--meet-card-ghost-border: 0`); the rows are flat inside the widget card.
 
 ---
 

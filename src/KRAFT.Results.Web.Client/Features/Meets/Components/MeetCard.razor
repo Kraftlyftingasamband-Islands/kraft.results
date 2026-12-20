@@ -1,8 +1,10 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Web.Client.Components.Cards
 @using Microsoft.AspNetCore.Components.Authorization
 
-<EntityStatCard Name="@Meet.Title"
+<EntityStatCard Leading="@_leading"
+                Name="@Meet.Title"
                 NameHref="@_nameHref"
                 Pills="@_pills"
                 MetaText="@_metaText"
@@ -19,6 +21,13 @@
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
+    [Parameter]
+    public bool ShowDateTile { get; set; }
+
+    [Parameter]
+    public bool ShowStat { get; set; } = true;
+
+    private CardLeading? _leading;
     private string? _nameHref;
     private IReadOnlyList<MetaPill> _pills = [];
     private string? _metaText;
@@ -49,8 +58,21 @@
         string equipmentText = DisplayNames.EquipmentType(Meet.IsClassic);
         _pills = [new MetaPill(PillKind.MeetCategory, Meet.Category), new MetaPill(equipmentKind, equipmentText)];
 
+        _leading = ShowDateTile ? CardLeading.Date(Meet.StartDate, Meet.IsUpcoming) : null;
+
         string dateText = DisplayFormat.Date(Meet.StartDate);
-        string locationText = Meet.Location is null ? dateText : $"{dateText} · {Meet.Location}";
+        string locationText;
+        if (ShowDateTile)
+        {
+            locationText = Meet.Location ?? string.Empty;
+        }
+        else
+        {
+            locationText = Meet.Location is null ? dateText : $"{dateText} · {Meet.Location}";
+        }
+
+        string countLabel = Meet.IsUpcoming ? "skráðir" : "keppendur";
+        string? statLabel = ShowStat ? countLabel : null;
 
         if (variant == "meet-card--active")
         {
@@ -71,8 +93,8 @@
         {
             _isLinked = true;
             _nameHref = $"/meets/{Meet.Slug}";
-            _label = Meet.IsUpcoming ? "skráðir" : "keppendur";
-            _value = Meet.ParticipantCount.ToString();
+            _label = statLabel;
+            _value = ShowStat ? Meet.ParticipantCount.ToString() : null;
             return;
         }
 
@@ -96,8 +118,8 @@
             // Ghost admin: clickable, shows 0, label explicit
             _isLinked = true;
             _nameHref = $"/meets/{Meet.Slug}";
-            _label = Meet.IsUpcoming ? "skráðir" : "keppendur";
-            _value = "0";
+            _label = statLabel;
+            _value = ShowStat ? "0" : null;
         }
         else
         {
