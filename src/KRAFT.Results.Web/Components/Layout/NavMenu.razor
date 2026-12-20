@@ -64,15 +64,22 @@
     }
 }
 
-<button class="navbar-toggler @(_isOpen ? "is-open" : "")"
-        @onclick="ToggleNav"
-        aria-expanded="@_isOpen.ToString().ToLower()"
-        aria-controls="main-nav"
-        aria-label="@(_isOpen ? "Loka valmynd" : "Opna valmynd")">
-    <span class="bar"></span>
-    <span class="bar"></span>
-    <span class="bar"></span>
-</button>
+<div class="nav-header">
+    <a class="brand" href="" @onclick="CloseNav">
+        <img src="images/kraft-logo.png" alt="Kraftlyftingasamband Íslands" width="40" height="40">
+        <span class="brand-text">Úrslit</span>
+    </a>
+
+    <button class="navbar-toggler @(_isOpen ? "is-open" : "")"
+            @onclick="ToggleNav"
+            aria-expanded="@_isOpen.ToString().ToLower()"
+            aria-controls="main-nav"
+            aria-label="@(_isOpen ? "Loka valmynd" : "Opna valmynd")">
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <span class="bar"></span>
+    </button>
+</div>
 
 <div id="main-nav"
      class="nav-scrollable @(_isOpen ? "is-open" : "")">

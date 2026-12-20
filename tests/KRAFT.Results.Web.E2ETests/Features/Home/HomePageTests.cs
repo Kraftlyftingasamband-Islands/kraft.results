@@ -35,6 +35,25 @@ public class HomePageTests(PlaywrightFixture fixture)
     }
 
     [Fact]
+    public async Task ShowsBrandLinkToHome()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+
+        // Act
+        await page.GotoAsync(_fixture.BaseUrl);
+        ILocator brand = page.Locator("a.brand");
+
+        // Assert
+        await Expect(brand).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        string href = await brand.EvaluateAsync<string>("e => e.href");
+        href.ShouldBe(_fixture.BaseUrl.TrimEnd('/') + "/");
+        await Expect(brand.GetByRole(AriaRole.Img, new LocatorGetByRoleOptions { Name = "Kraftlyftingasamband Íslands" }))
+            .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
+    [Fact]
     public async Task ShowsNavigation()
     {
         // Arrange
