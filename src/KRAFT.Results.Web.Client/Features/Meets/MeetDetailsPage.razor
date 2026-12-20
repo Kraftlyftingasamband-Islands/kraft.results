@@ -136,14 +136,14 @@
                 .ThenByDescending(x => x.Key.Gender))
             {
                 <section class="card-section">
-                    <h4>@genderAgeAgeCategory.Key.Gender — @genderAgeAgeCategory.Key.AgeCategory</h4>
+                    <h3>@genderAgeAgeCategory.Key.Gender — @genderAgeAgeCategory.Key.AgeCategory</h3>
                     <br />
 
                     @foreach (IGrouping<string, MeetParticipation> weightCategory in genderAgeAgeCategory
                         .GroupBy(x => x.WeightCategory)
                         .OrderBy(x => x.Max(y => y.BodyWeight)))
                     {
-                        <h5>@weightCategory.Key kg</h5>
+                        <h4>@weightCategory.Key kg</h4>
 
                         <div class="card-col-headers" style="@($"--grid-template: {ResultsGridTemplate}")" aria-hidden="true">
                             <span></span>
@@ -205,7 +205,7 @@
                         @if (_teamPointsResponse.Women.Count > 0)
                         {
                             <section class="standings-gender">
-                                <h4>@("f".ToGenderGroupLabel())</h4>
+                                <h3>@("f".ToGenderGroupLabel())</h3>
                                 <ol class="standings-list">
                                     @foreach (TeamCompetitionStanding standing in _teamPointsResponse.Women)
                                     {
@@ -218,7 +218,7 @@
                         @if (_teamPointsResponse.Men.Count > 0)
                         {
                             <section class="standings-gender">
-                                <h4>@("m".ToGenderGroupLabel())</h4>
+                                <h3>@("m".ToGenderGroupLabel())</h3>
                                 <ol class="standings-list">
                                     @foreach (TeamCompetitionStanding standing in _teamPointsResponse.Men)
                                     {

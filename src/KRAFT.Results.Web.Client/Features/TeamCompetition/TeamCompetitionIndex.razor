@@ -20,7 +20,7 @@
                     @if (response.Women.Count > 0)
                     {
                         <section class="standings-gender">
-                            <h4>@("f".ToGenderGroupLabel())</h4>
+                            <h2>@("f".ToGenderGroupLabel())</h2>
                             <ol class="standings-list">
                                 @foreach (TeamCompetitionStanding standing in response.Women)
                                 {
@@ -33,7 +33,7 @@
                     @if (response.Men.Count > 0)
                     {
                         <section class="standings-gender">
-                            <h4>@("m".ToGenderGroupLabel())</h4>
+                            <h2>@("m".ToGenderGroupLabel())</h2>
                             <ol class="standings-list">
                                 @foreach (TeamCompetitionStanding standing in response.Men)
                                 {

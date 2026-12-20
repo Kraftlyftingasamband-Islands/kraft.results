@@ -122,7 +122,29 @@ body {
 
 :is(h1, h2, h3, h4, h5, h6) {
     font-family: var(--font-heading);
+    font-weight: 700;
     line-height: 1.25;
+}
+
+h1 {
+    font-size: var(--text-2xl);
+    margin-block: 0 0.75rem;
+}
+
+h2 {
+    font-size: var(--text-xl);
+}
+
+h3 {
+    font-size: var(--text-lg);
+}
+
+h4 {
+    font-size: var(--text-md);
+}
+
+:is(h2, h3, h4) {
+    margin-block: 1.5rem 0.75rem;
 }
 
 img, svg {
@@ -263,7 +285,7 @@ h1:focus {
     margin-block-end: 1.25rem;
 }
 
-.page-header h3 {
+.page-header h1 {
     margin: 0;
 }
 

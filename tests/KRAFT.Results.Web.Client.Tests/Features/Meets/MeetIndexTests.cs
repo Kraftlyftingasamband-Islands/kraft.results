@@ -66,7 +66,7 @@ public sealed class MeetIndexTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find("h4").TextContent.Trim().ShouldBe("Mars");
+            cut.Find("h2").TextContent.Trim().ShouldBe("Mars");
         });
     }
 
