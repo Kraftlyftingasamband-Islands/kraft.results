@@ -6,13 +6,19 @@ namespace KRAFT.Results.WebApi.Features.Meets.Get;
 
 internal sealed class GetMeetsHandler(ResultsDbContext dbContext)
 {
-    public async Task<List<MeetSummary>> Handle(int? year, CancellationToken cancellationToken)
+    public async Task<List<MeetSummary>> Handle(int? year, string? search, CancellationToken cancellationToken)
     {
         IQueryable<Meet> query = dbContext.Set<Meet>();
 
         if (year is not null && year > 0)
         {
             query = query.Where(x => x.StartDate.Year == year);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            string trimmedSearch = search.Trim();
+            query = query.Where(x => x.Title.Contains(trimmedSearch));
         }
 
         List<MeetProjection> raw = await query

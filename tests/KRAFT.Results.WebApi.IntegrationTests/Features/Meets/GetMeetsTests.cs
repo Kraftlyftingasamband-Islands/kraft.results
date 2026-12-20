@@ -173,4 +173,90 @@ public sealed class GetMeetsTests(CollectionFixture fixture) : IAsyncLifetime
             await _authorizedHttpClient.DeleteAsync($"/meets/{secondMeetSlug}", CancellationToken.None);
         }
     }
+
+    [Fact]
+    public async Task Search_ReturnsMeetWhoseTitleContainsSearchText()
+    {
+        // Arrange
+        string search = _meetTitle.Substring(4, 12);
+
+        // Act
+        IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>($"{Path}?search={Uri.EscapeDataString($"  {search}  ")}", CancellationToken.None);
+
+        // Assert
+        IReadOnlyList<MeetSummary> meets = response.ShouldNotBeNull();
+        meets.ShouldContain(x => x.Slug == _meetSlug);
+        meets.ShouldAllBe(x => x.Title.Contains(search));
+    }
+
+    [Fact]
+    public async Task Search_DoesNotReturnMeetWhoseTitleDoesNotContainSearchText()
+    {
+        // Arrange
+        string search = Guid.NewGuid().ToString();
+
+        // Act
+        IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>($"{Path}?search={search}", CancellationToken.None);
+
+        // Assert
+        IReadOnlyList<MeetSummary> meets = response.ShouldNotBeNull();
+        meets.ShouldNotContain(x => x.Slug == _meetSlug);
+    }
+
+    [Fact]
+    public async Task SearchAndYear_ReturnsOnlyMeetsMatchingBoth()
+    {
+        // Arrange
+        string sharedTitle = $"Leit {Guid.NewGuid()}";
+        CreateMeetCommand matchingCommand = new CreateMeetCommandBuilder()
+            .WithTitle(sharedTitle)
+            .WithStartDate(new DateOnly(2098, 3, 1))
+            .Build();
+        CreateMeetCommand otherYearCommand = new CreateMeetCommandBuilder()
+            .WithTitle(sharedTitle)
+            .WithStartDate(new DateOnly(2097, 3, 1))
+            .Build();
+        CreateMeetCommand otherTitleCommand = new CreateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2098, 3, 1))
+            .Build();
+
+        HttpResponseMessage matchingResponse = await _authorizedHttpClient.PostAsJsonAsync(Path, matchingCommand, CancellationToken.None);
+        matchingResponse.EnsureSuccessStatusCode();
+        string matchingSlug = matchingResponse.Headers.Location!.ToString().TrimStart('/');
+        HttpResponseMessage otherYearResponse = await _authorizedHttpClient.PostAsJsonAsync(Path, otherYearCommand, CancellationToken.None);
+        otherYearResponse.EnsureSuccessStatusCode();
+        string otherYearSlug = otherYearResponse.Headers.Location!.ToString().TrimStart('/');
+        HttpResponseMessage otherTitleResponse = await _authorizedHttpClient.PostAsJsonAsync(Path, otherTitleCommand, CancellationToken.None);
+        otherTitleResponse.EnsureSuccessStatusCode();
+        string otherTitleSlug = otherTitleResponse.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            // Act
+            IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>($"{Path}?year=2098&search={Uri.EscapeDataString(sharedTitle)}", CancellationToken.None);
+
+            // Assert
+            IReadOnlyList<MeetSummary> meets = response.ShouldNotBeNull();
+            meets.Select(x => x.Slug).ShouldBe([matchingSlug]);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{matchingSlug}", CancellationToken.None);
+            await _authorizedHttpClient.DeleteAsync($"/meets/{otherYearSlug}", CancellationToken.None);
+            await _authorizedHttpClient.DeleteAsync($"/meets/{otherTitleSlug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhitespaceSearch_ReturnsSameMeetsAsNoSearch()
+    {
+        // Arrange
+
+        // Act
+        IReadOnlyList<MeetSummary>? withoutSearch = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>(Path, CancellationToken.None);
+        IReadOnlyList<MeetSummary>? withWhitespaceSearch = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>($"{Path}?search=%20%20", CancellationToken.None);
+
+        // Assert
+        withWhitespaceSearch.ShouldNotBeNull().Select(x => x.Slug).ShouldBe(withoutSearch.ShouldNotBeNull().Select(x => x.Slug));
+    }
 }

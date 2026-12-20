@@ -1,0 +1,228 @@
+@using System.Text.Json
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Meets
+@inject HttpClient HttpClient
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+@implements IDisposable
+
+<div class="global-search">
+    <label class="visually-hidden" for="@InputId">Leita að keppanda eða móti</label>
+    <input id="@InputId"
+           class="global-search-input"
+           type="search"
+           role="combobox"
+           autocomplete="off"
+           placeholder="Leita að keppanda eða móti"
+           aria-autocomplete="list"
+           aria-expanded="@(_isOpen ? "true" : "false")"
+           aria-controls="@ListboxId"
+           aria-activedescendant="@(_activeIndex >= 0 ? OptionId(_activeIndex) : null)"
+           @bind="_query"
+           @bind:event="oninput"
+           @bind:after="SearchAsync"
+           @onkeydown="OnKeyDownAsync"
+           @onfocus="Reopen"
+           @onblur="Close" />
+
+    <div id="@ListboxId" class="global-search-results" role="listbox" aria-label="Leitarniðurstöður" hidden="@(!_isOpen)">
+        @if (_isOpen)
+        {
+            @if (_results.Count == 0)
+            {
+                <div class="global-search-empty" role="presentation">Ekkert fannst</div>
+            }
+
+            @if (_athleteCount > 0)
+            {
+                <div role="group" aria-labelledby="@($"{_id}-athletes")">
+                    <div id="@($"{_id}-athletes")" class="global-search-group-label" role="presentation">Keppendur</div>
+                    @for (int i = 0; i < _athleteCount; i++)
+                    {
+                        @RenderOption(i)
+                    }
+                </div>
+            }
+
+            @if (_results.Count > _athleteCount)
+            {
+                <div role="group" aria-labelledby="@($"{_id}-meets")">
+                    <div id="@($"{_id}-meets")" class="global-search-group-label" role="presentation">Mót</div>
+                    @for (int i = _athleteCount; i < _results.Count; i++)
+                    {
+                        @RenderOption(i)
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private const int MinQueryLength = 2;
+    private const int MaxResultsPerGroup = 5;
+    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(250);
+
+    private readonly string _id = $"global-search-{Guid.NewGuid():N}";
+    private string _query = string.Empty;
+    private IReadOnlyList<SearchResult> _results = [];
+    private int _athleteCount;
+    private bool _hasResults;
+    private bool _isOpen;
+    private int _activeIndex = -1;
+    private CancellationTokenSource? _searchCts;
+
+    [Parameter]
+    public EventCallback OnNavigated { get; set; }
+
+    private string InputId => $"{_id}-input";
+
+    private string ListboxId => $"{_id}-listbox";
+
+    private string OptionId(int index) => $"{_id}-option-{index}";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JSRuntime.InvokeVoidAsync("Kraftresults.setupComboboxInput", InputId);
+        }
+    }
+
+    private RenderFragment RenderOption(int index) => __builder =>
+    {
+        SearchResult result = _results[index];
+        <div id="@OptionId(index)"
+             class="global-search-option @(index == _activeIndex ? "is-active" : null)"
+             role="option"
+             aria-selected="@(index == _activeIndex ? "true" : "false")"
+             data-href="@result.Href"
+             @onmousedown:preventDefault
+             @onclick="() => NavigateAsync(result)">
+            <span class="global-search-option-title">@result.Title</span>
+            @if (result.Detail is not null)
+            {
+                <span class="global-search-option-detail">@result.Detail</span>
+            }
+        </div>
+    };
+
+    private async Task SearchAsync()
+    {
+        CancelPendingSearch();
+        _activeIndex = -1;
+
+        string query = _query.Trim();
+        if (query.Length < MinQueryLength)
+        {
+            ClearResults();
+            return;
+        }
+
+        CancellationTokenSource cts = new();
+        _searchCts = cts;
+        CancellationToken cancellationToken = cts.Token;
+
+        try
+        {
+            await Task.Delay(Debounce, cancellationToken);
+
+            string escapedQuery = Uri.EscapeDataString(query);
+            Task<List<AthleteSummary>?> athletesTask = HttpClient.GetFromJsonAsync<List<AthleteSummary>>($"/athletes?search={escapedQuery}", cancellationToken);
+            Task<List<MeetSummary>?> meetsTask = HttpClient.GetFromJsonAsync<List<MeetSummary>>($"/meets?search={escapedQuery}", cancellationToken);
+            await Task.WhenAll(athletesTask, meetsTask);
+            List<AthleteSummary> athleteSummaries = await athletesTask ?? [];
+            List<MeetSummary> meetSummaries = await meetsTask ?? [];
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            List<SearchResult> athletes = athleteSummaries
+                .Where(x => x.Slug is not null)
+                .Take(MaxResultsPerGroup)
+                .Select(x => new SearchResult($"/athletes/{x.Slug}", x.Name, x.Club))
+                .ToList();
+            IEnumerable<SearchResult> meets = meetSummaries
+                .OrderByDescending(x => x.StartDate)
+                .Take(MaxResultsPerGroup)
+                .Select(x => new SearchResult($"/meets/{x.Slug}", x.Title, DisplayFormat.Date(x.StartDate)));
+
+            _results = [.. athletes, .. meets];
+            _athleteCount = athletes.Count;
+            _hasResults = true;
+            _isOpen = true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A newer query or disposal superseded this search; it owns the results now.
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException)
+        {
+            ClearResults();
+        }
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" when _hasResults:
+                _isOpen = true;
+                _activeIndex = Math.Min(_activeIndex + 1, _results.Count - 1);
+                break;
+            case "ArrowUp" when _isOpen && _results.Count > 0:
+                _activeIndex = Math.Max(_activeIndex - 1, 0);
+                break;
+            case "Enter" when _isOpen && _activeIndex >= 0:
+                await NavigateAsync(_results[_activeIndex]);
+                break;
+            case "Escape":
+                Close();
+                break;
+        }
+    }
+
+    private void Reopen()
+    {
+        _isOpen = _hasResults;
+    }
+
+    private void Close()
+    {
+        _isOpen = false;
+        _activeIndex = -1;
+    }
+
+    private async Task NavigateAsync(SearchResult result)
+    {
+        CancelPendingSearch();
+        _query = string.Empty;
+        ClearResults();
+        NavigationManager.NavigateTo(result.Href);
+        await OnNavigated.InvokeAsync();
+    }
+
+    private void ClearResults()
+    {
+        _results = [];
+        _athleteCount = 0;
+        _hasResults = false;
+        Close();
+    }
+
+    private void CancelPendingSearch()
+    {
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+        _searchCts = null;
+    }
+
+    public void Dispose()
+    {
+        CancelPendingSearch();
+    }
+
+    private sealed record SearchResult(string Href, string Title, string? Detail);
+}

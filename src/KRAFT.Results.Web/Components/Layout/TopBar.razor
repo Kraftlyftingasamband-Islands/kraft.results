@@ -1,3 +1,4 @@
+@using KRAFT.Results.Web.Client.Components
 @inject IJSRuntime JS
 @inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager NavigationManager
@@ -79,6 +80,10 @@
 }
 
 <div class="top-bar">
+    <div class="top-bar-search">
+        <GlobalSearch />
+    </div>
+
     <AuthorizeView>
         <Authorized>
             <div id="user-dropdown-wrapper" class="user-dropdown-wrapper">

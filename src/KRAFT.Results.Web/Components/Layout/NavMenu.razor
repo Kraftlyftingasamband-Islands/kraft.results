@@ -1,3 +1,4 @@
+@using KRAFT.Results.Web.Client.Components
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
 @implements IAsyncDisposable
@@ -83,6 +84,10 @@
 
 <div id="main-nav"
      class="nav-scrollable @(_isOpen ? "is-open" : "")">
+    <div class="nav-search mobile-only">
+        <GlobalSearch OnNavigated="CloseNav" />
+    </div>
+
     <nav class="nav" aria-label="Main navigation">
         <div class="nav-item">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All" @onclick="CloseNav">
