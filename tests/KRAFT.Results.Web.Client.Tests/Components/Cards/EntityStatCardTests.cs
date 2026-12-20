@@ -64,6 +64,23 @@ public sealed class EntityStatCardTests : IDisposable
     }
 
     [Fact]
+    public void WhenLeadingIsRank1_RendersGoldMedalBadgeWithNumberInsideMedalSpan()
+    {
+        // Arrange
+        CardLeading leading = CardLeading.Rank(1);
+
+        // Act
+        IRenderedComponent<EntityStatCard> cut = _context.Render<EntityStatCard>(
+            p => p
+                .Add(c => c.Leading, leading)
+                .Add(c => c.Name, "Athlete Name")
+                .Add(c => c.Value, "500"));
+
+        // Assert
+        cut.Find(".esc-leading--medal .medal-badge--gold").TextContent.ShouldBe("1");
+    }
+
+    [Fact]
     public void WhenLeadingIsRankGreaterThan3_RendersRankSpanWithNumber()
     {
         // Arrange

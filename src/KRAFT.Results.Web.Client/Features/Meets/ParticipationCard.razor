@@ -284,11 +284,7 @@
             };
 
             _isMedal = Participation.Rank is 1 or 2 or 3;
-            _rankClass = Participation.Rank switch
-            {
-                1 or 2 or 3 => "rank-medal",
-                _ => string.Empty,
-            };
+            _rankClass = _isMedal ? "rank-medal" : string.Empty;
         }
 
     }
