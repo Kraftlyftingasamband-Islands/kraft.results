@@ -16,24 +16,38 @@ namespace KRAFT.Results.WebApi.Features.Dashboard.GetDashboard;
 
 internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
 {
+    private const int RecentMeetCount = 3;
+
+    // The spotlight meet followed by the previous meets.
+    private const int LatestMeetCount = 4;
+
     public async Task<DashboardSummary> Handle(CancellationToken cancellationToken)
     {
-        int currentYear = DateTime.UtcNow.Year;
         DateTime today = DateTime.UtcNow.Date;
-
-        DashboardSeasonStats stats = await GetSeasonStatsAsync(currentYear, cancellationToken);
-
         DateOnly todayDate = DateOnly.FromDateTime(today);
+        int currentYear = today.Year;
+
+        bool currentYearHasEligibleMeet = await EligiblePastMeets(today)
+            .AnyAsync(m => m.StartDate.Year == currentYear, cancellationToken);
+        int seasonYear = ChooseSeasonYear(currentYear, currentYearHasEligibleMeet);
+
+        DashboardSeasonStats stats = await GetSeasonStatsAsync(seasonYear, cancellationToken);
 
         List<MeetSummary> recentMeets = await ProjectMeetsAsync(
-            dbContext.Set<Meet>()
-                .Where(m => m.PublishedResults)
-                .Where(m => m.StartDate <= today)
-                .Where(m => m.Participations.Any(p => p.Attempts.Count > 0))
-                .OrderByDescending(m => m.StartDate)
-                .Take(3),
+            EligiblePastMeets(today).Take(RecentMeetCount),
             todayDate,
             cancellationToken);
+
+        List<MeetSummary> latestMeets = await ProjectMeetsAsync(
+            EligiblePastMeets(today).Take(LatestMeetCount),
+            todayDate,
+            cancellationToken);
+
+        DashboardSpotlight? spotlight = latestMeets.Count == 0
+            ? null
+            : await GetSpotlightAsync(latestMeets[0], cancellationToken);
+
+        List<MeetSummary> previousMeets = latestMeets.Skip(1).ToList();
 
         List<MeetSummary> upcomingMeets = await ProjectMeetsAsync(
             dbContext.Set<Meet>()
@@ -44,14 +58,14 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
             todayDate,
             cancellationToken);
 
-        List<RankingEntry> rankingsMen = await GetTopRankingsAsync("m", currentYear, cancellationToken);
-        List<RankingEntry> rankingsWomen = await GetTopRankingsAsync("f", currentYear, cancellationToken);
+        List<RankingEntry> rankingsMen = await GetTopRankingsAsync("m", seasonYear, cancellationToken);
+        List<RankingEntry> rankingsWomen = await GetTopRankingsAsync("f", seasonYear, cancellationToken);
 
         List<DashboardRecordEntry> recordsMen = await GetLatestRecordsAsync("m", cancellationToken);
         List<DashboardRecordEntry> recordsWomen = await GetLatestRecordsAsync("f", cancellationToken);
 
         (List<TeamCompetitionStanding> teamsMen, List<TeamCompetitionStanding> teamsWomen) =
-            await GetTeamStandingsAsync(currentYear, cancellationToken);
+            await GetTeamStandingsAsync(seasonYear, cancellationToken);
 
         return new DashboardSummary(
             stats,
@@ -62,8 +76,14 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
             recordsMen,
             recordsWomen,
             teamsMen,
-            teamsWomen);
+            teamsWomen,
+            seasonYear,
+            spotlight,
+            previousMeets);
     }
+
+    internal static int ChooseSeasonYear(int currentYear, bool currentYearHasEligibleMeet) =>
+        currentYearHasEligibleMeet ? currentYear : currentYear - 1;
 
     private static async Task<List<MeetSummary>> ProjectMeetsAsync(
         IQueryable<Meet> query,
@@ -84,6 +104,58 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
         return raw
             .Select(m => m.ToMeetSummary(today))
             .ToList();
+    }
+
+    // DOMAIN.md § Dashboard eligibility for past meets.
+    private IQueryable<Meet> EligiblePastMeets(DateTime today) =>
+        dbContext.Set<Meet>()
+            .Where(m => m.PublishedResults)
+            .Where(m => m.StartDate <= today)
+            .Where(m => m.Participations.Any(p => p.Attempts.Count > 0))
+            .OrderByDescending(m => m.StartDate)
+            .ThenByDescending(m => m.MeetId);
+
+    private async Task<DashboardSpotlight> GetSpotlightAsync(MeetSummary meet, CancellationToken cancellationToken)
+    {
+        List<DashboardSpotlightSelection.BestLifterCandidate> candidates = await dbContext.Set<Participation>()
+            .AsNoTracking()
+            .Where(p => p.Meet.Slug == meet.Slug)
+            .Where(p => !p.Disqualified && p.Total > 0)
+            .Select(p => new DashboardSpotlightSelection.BestLifterCandidate(
+                p.ParticipationId,
+                p.Athlete.Firstname + " " + p.Athlete.Lastname,
+                p.Athlete.Slug,
+                p.Athlete.Gender,
+                p.WeightCategory.Title,
+                p.AgeCategory.Slug,
+                p.AgeCategory.Title,
+                p.Weight.Value,
+                p.Total,
+                p.Benchpress,
+                p.Meet.Category,
+                p.Meet.IsRaw,
+                p.Disqualified))
+            .ToListAsync(cancellationToken);
+
+        List<DashboardSpotlightSelection.MeetRecordRow> records = await dbContext.Set<Record>()
+            .AsNoTracking()
+            .Where(MeetRecordFilter.SetAtMeet)
+            .Where(r => r.Attempt!.Participation.Meet.Slug == meet.Slug)
+            .Select(r => new DashboardSpotlightSelection.MeetRecordRow(
+                r.Attempt!.Participation.Athlete.Firstname + " " + r.Attempt.Participation.Athlete.Lastname,
+                r.Attempt.Participation.Athlete.Slug,
+                r.RecordCategoryId))
+            .ToListAsync(cancellationToken);
+
+        (int recordHolderCount, List<DashboardRecordHolder> recordHolders) =
+            DashboardSpotlightSelection.BuildRecordHolders(records);
+
+        return new DashboardSpotlight(
+            meet,
+            DashboardSpotlightSelection.PickBestLifter(candidates, Gender.Male),
+            DashboardSpotlightSelection.PickBestLifter(candidates, Gender.Female),
+            recordHolderCount,
+            recordHolders);
     }
 
     private async Task<DashboardSeasonStats> GetSeasonStatsAsync(int year, CancellationToken cancellationToken)

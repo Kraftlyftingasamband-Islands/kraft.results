@@ -103,7 +103,10 @@ public sealed class DashboardPageTests : IDisposable
             LatestRecordsMen: [],
             LatestRecordsWomen: [],
             TeamStandingsMen: [],
-            TeamStandingsWomen: []);
+            TeamStandingsWomen: [],
+            SeasonYear: 2024,
+            Spotlight: null,
+            PreviousMeets: []);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(DashboardSummary summary)

@@ -63,14 +63,14 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
             : string.Empty;
         string ageCategorySlug = row.HasAgeCategory ? row.AgeCategorySlug ?? string.Empty : string.Empty;
 
-        decimal ipfPoints = CalculateIpfPoints(
+        decimal ipfPoints = IpfPoints.ForParticipation(
             row.Disqualified,
             row.Category,
             row.IsRaw,
             row.Gender,
             row.Weight,
             row.Total,
-            row.Benchpress);
+            row.Benchpress).Value;
 
         IEnumerable<MeetAttempt> attempts = row.Attempts
             .Select(a =>
@@ -133,46 +133,5 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
         }
 
         return total;
-    }
-
-    private static decimal CalculateIpfPoints(
-        bool disqualified,
-        MeetCategory category,
-        bool isRaw,
-        Gender gender,
-        decimal bodyWeight,
-        decimal total,
-        decimal benchpress)
-    {
-        if (disqualified)
-        {
-            return 0m;
-        }
-
-        MeetCategory ipfCategory;
-        decimal liftWeight;
-
-        if (category.IsBenchCategory())
-        {
-            ipfCategory = MeetCategory.Benchpress;
-            liftWeight = benchpress;
-        }
-        else if (category == MeetCategory.Powerlifting)
-        {
-            ipfCategory = MeetCategory.Powerlifting;
-            liftWeight = total;
-        }
-        else
-        {
-            return 0m;
-        }
-
-        if (liftWeight <= 0)
-        {
-            return 0m;
-        }
-
-        IpfPoints ipfPoints = IpfPoints.Create(isRaw, gender, ipfCategory, bodyWeight, liftWeight);
-        return ipfPoints.Value;
     }
 }
