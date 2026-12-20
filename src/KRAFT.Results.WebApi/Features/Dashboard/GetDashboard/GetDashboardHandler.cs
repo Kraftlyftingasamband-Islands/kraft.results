@@ -1,9 +1,7 @@
-using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Dashboard;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Rankings;
 using KRAFT.Results.Contracts.TeamCompetition;
-using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Records;
@@ -16,8 +14,6 @@ namespace KRAFT.Results.WebApi.Features.Dashboard.GetDashboard;
 
 internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
 {
-    private const int RecentMeetCount = 3;
-
     // The spotlight meet followed by the previous meets.
     private const int LatestMeetCount = 4;
 
@@ -32,11 +28,6 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
         int seasonYear = ChooseSeasonYear(currentYear, currentYearHasEligibleMeet);
 
         DashboardSeasonStats stats = await GetSeasonStatsAsync(seasonYear, cancellationToken);
-
-        List<MeetSummary> recentMeets = await ProjectMeetsAsync(
-            EligiblePastMeets(today).Take(RecentMeetCount),
-            todayDate,
-            cancellationToken);
 
         List<MeetSummary> latestMeets = await ProjectMeetsAsync(
             EligiblePastMeets(today).Take(LatestMeetCount),
@@ -61,20 +52,14 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
         List<RankingEntry> rankingsMen = await GetTopRankingsAsync("m", seasonYear, cancellationToken);
         List<RankingEntry> rankingsWomen = await GetTopRankingsAsync("f", seasonYear, cancellationToken);
 
-        List<DashboardRecordEntry> recordsMen = await GetLatestRecordsAsync("m", cancellationToken);
-        List<DashboardRecordEntry> recordsWomen = await GetLatestRecordsAsync("f", cancellationToken);
-
         (List<TeamCompetitionStanding> teamsMen, List<TeamCompetitionStanding> teamsWomen) =
             await GetTeamStandingsAsync(seasonYear, cancellationToken);
 
         return new DashboardSummary(
             stats,
-            recentMeets,
             upcomingMeets,
             rankingsMen,
             rankingsWomen,
-            recordsMen,
-            recordsWomen,
             teamsMen,
             teamsWomen,
             seasonYear,
@@ -227,54 +212,6 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
                 x.r.BodyWeight,
                 x.IpfPoints,
                 x.r.MeetSlug))
-            .ToList();
-    }
-
-    private async Task<List<DashboardRecordEntry>> GetLatestRecordsAsync(
-        string gender, CancellationToken cancellationToken)
-    {
-        var rows = await dbContext.Set<Record>()
-            .AsNoTracking()
-            .Where(r => r.AttemptId != null)
-            .Where(r => r.IsCurrent)
-            .Where(r => r.RecordCategoryId != RecordCategory.TotalWilks
-                     && r.RecordCategoryId != RecordCategory.TotalIpfPoints)
-            .Where(r => r.Attempt!.Participation.Athlete.Gender == Gender.Parse(gender))
-            .OrderByDescending(r => r.Date)
-            .ThenBy(r => Guid.NewGuid())
-            .Take(3)
-            .Select(r => new
-            {
-                r.RecordCategoryId,
-                AthleteSlug = r.Attempt!.Participation.Athlete.Slug,
-                AthleteName = r.Attempt.Participation.Athlete.Firstname + " " + r.Attempt.Participation.Athlete.Lastname,
-                WeightCategory = r.WeightCategory.Title,
-                AgeCategorySlug = r.AgeCategory.Slug,
-                AgeCategoryTitle = r.AgeCategory.Title,
-                Gender = r.Attempt.Participation.Athlete.Gender,
-                r.IsRaw,
-                r.Weight,
-                MeetSlug = r.Attempt.Participation.Meet.Slug,
-                r.Date,
-            })
-            .ToListAsync(cancellationToken);
-
-        return rows
-            .Select(r =>
-            {
-                string ageCategory = DisplayNames.ResolveAgeCategoryLabel(r.AgeCategorySlug, r.AgeCategoryTitle, r.Gender);
-
-                return new DashboardRecordEntry(
-                    r.RecordCategoryId.ToDisplayName(),
-                    r.AthleteSlug,
-                    r.AthleteName,
-                    r.WeightCategory,
-                    ageCategory,
-                    r.IsRaw,
-                    r.Weight,
-                    r.MeetSlug,
-                    r.Date);
-            })
             .ToList();
     }
 

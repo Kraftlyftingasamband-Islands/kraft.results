@@ -178,7 +178,6 @@ public sealed class GetDashboardSpotlightTests(CollectionFixture fixture) : IAsy
         second.MeetId.ShouldBeGreaterThan(first.MeetId);
         dashboard.Spotlight.ShouldNotBeNull().Meet.Slug.ShouldBe(second.Slug);
         dashboard.PreviousMeets[0].Slug.ShouldBe(first.Slug);
-        dashboard.RecentMeets.Select(m => m.Slug).Take(2).ShouldBe([second.Slug, first.Slug]);
     }
 
     [Fact]
