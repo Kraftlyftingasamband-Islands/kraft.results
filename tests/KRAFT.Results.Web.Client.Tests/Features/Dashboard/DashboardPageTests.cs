@@ -5,8 +5,10 @@ using Bunit;
 
 using KRAFT.Results.Contracts.Dashboard;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.TeamCompetition;
 using KRAFT.Results.Web.Client.Features.Dashboard;
 
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -18,61 +20,120 @@ public sealed class DashboardPageTests : IDisposable
     private readonly BunitContext _context = new();
 
     [Fact]
-    public void WhenRecentAndUpcomingMeetsArePopulated_EachColumnRendersOneMeetCard()
+    public void WhenUpcomingMeetHasParticipants_RendersActiveRowWithLinkStatusAndCount()
     {
-        // Arrange
-        DashboardSummary summary = MakeSummary(
-            recentMeets: [MakeMeet("recent-meet", "Síðasta mót")],
-            upcomingMeets: [MakeMeet("upcoming-meet", "Næsta mót")]);
-        RegisterHttpClient(summary);
+        DashboardSummary summary = MakeSummary(upcomingMeets: [MakeMeet("next", "Næsta mót", upcoming: true, participants: 7)]);
 
-        // Act
-        IRenderedComponent<DashboardPage> cut = _context.Render<DashboardPage>();
+        IRenderedComponent<DashboardPage> cut = Render(summary);
 
-        // Assert
         cut.WaitForAssertion(() =>
         {
-            IReadOnlyList<AngleSharp.Dom.IElement> cards = cut.FindAll("article.meet-card");
-            cards.Count.ShouldBe(2);
+            cut.Find("article.meet-card--active a[href='/meets/next']").TextContent.ShouldBe("Næsta mót");
+            cut.Markup.ShouldContain("Skráning opin");
+            cut.Markup.ShouldContain("skráðir");
         });
     }
 
     [Fact]
-    public void WhenRecentMeetsIsEmpty_RendersRecentEmptyState()
+    public void WhenUpcomingMeetHasNoParticipants_RendersGhostRowWithoutLinkOrCount()
     {
-        // Arrange
-        DashboardSummary summary = MakeSummary(
-            recentMeets: [],
-            upcomingMeets: [MakeMeet("upcoming-meet", "Næsta mót")]);
-        RegisterHttpClient(summary);
+        DashboardSummary summary = MakeSummary(upcomingMeets: [MakeMeet("ghost", "Draugamót", upcoming: true, participants: 0)]);
 
-        // Act
-        IRenderedComponent<DashboardPage> cut = _context.Render<DashboardPage>();
+        IRenderedComponent<DashboardPage> cut = Render(summary);
 
-        // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.ShouldContain("Engin nýleg mót");
+            cut.FindAll("article.meet-card--ghost").Count.ShouldBe(1);
+            cut.FindAll("article.meet-card--ghost a").Count.ShouldBe(0);
+            cut.FindAll("article.meet-card--ghost .esc-stat").Count.ShouldBe(0);
         });
     }
 
     [Fact]
     public void WhenUpcomingMeetsIsEmpty_RendersUpcomingEmptyState()
     {
-        // Arrange
-        DashboardSummary summary = MakeSummary(
-            recentMeets: [MakeMeet("recent-meet", "Síðasta mót")],
-            upcomingMeets: []);
-        RegisterHttpClient(summary);
+        IRenderedComponent<DashboardPage> cut = Render(MakeSummary());
 
-        // Act
-        IRenderedComponent<DashboardPage> cut = _context.Render<DashboardPage>();
+        cut.WaitForAssertion(() => cut.Markup.ShouldContain("Engin mót skráð í dagatal"));
+    }
 
-        // Assert
+    [Fact]
+    public void WhenPreviousMeetsPresent_RendersPastDateTileAndNoCount()
+    {
+        DashboardSummary summary = MakeSummary(previousMeets: [MakeMeet("old", "Gamalt mót", upcoming: false, participants: 5)]);
+
+        IRenderedComponent<DashboardPage> cut = Render(summary);
+
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.ShouldContain("Engin mót skráð í dagatal");
+            cut.Markup.ShouldContain("Fyrri mót");
+            AngleSharp.Dom.IElement tile = cut.Find("article.meet-card time");
+            tile.TextContent.ShouldContain("15");
+            tile.TextContent.ShouldContain("mar.");
+            cut.FindAll("article.meet-card .esc-stat").Count.ShouldBe(0);
         });
+    }
+
+    [Fact]
+    public void WhenUpcomingMeet_DateTileShowsDayAndMonth()
+    {
+        DashboardSummary summary = MakeSummary(upcomingMeets: [MakeMeet("next", "Næsta mót", upcoming: true, participants: 1, date: new DateOnly(2027, 1, 23))]);
+
+        IRenderedComponent<DashboardPage> cut = Render(summary);
+
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement tile = cut.Find("article.meet-card time");
+            tile.TextContent.ShouldContain("23");
+            tile.TextContent.ShouldContain("jan.");
+        });
+    }
+
+    [Fact]
+    public void WhenNoPreviousMeets_OmitsPreviousMeetsCard()
+    {
+        IRenderedComponent<DashboardPage> cut = Render(MakeSummary());
+
+        cut.WaitForAssertion(() => cut.Markup.ShouldContain("Næstu mót"));
+        cut.Markup.ShouldNotContain("Fyrri mót");
+    }
+
+    [Fact]
+    public void WhenSpotlightIsNull_RendersWithoutSpotlight()
+    {
+        IRenderedComponent<DashboardPage> cut = Render(MakeSummary());
+
+        cut.WaitForAssertion(() => cut.Markup.ShouldContain("Næstu mót"));
+        cut.Markup.ShouldNotContain("Síðasta mót");
+    }
+
+    [Fact]
+    public void WhenRendered_SeasonHeadingUsesSeasonYear()
+    {
+        IRenderedComponent<DashboardPage> cut = Render(MakeSummary(seasonYear: 2025));
+
+        cut.WaitForAssertion(() => cut.Find("h2.season-title").TextContent.ShouldBe("Tímabilið 2025"));
+    }
+
+    [Fact]
+    public void WhenNoTeamStandings_OmitsTeamCompetitionCardAndSpansRankings()
+    {
+        IRenderedComponent<DashboardPage> cut = Render(MakeSummary());
+
+        cut.WaitForAssertion(() => cut.Markup.ShouldContain("Stigatafla, klassík"));
+        cut.FindAll("h3").Count(h => h.TextContent == "Liðakeppni").ShouldBe(0);
+        cut.FindAll(".span-all").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void WhenTeamStandingsPresent_RendersTeamCompetitionCard()
+    {
+        DashboardSummary summary = MakeSummary(
+            teamsMen: [new TeamCompetitionStanding(1, "Ármann", "ÁRM", "armann", null, 100)]);
+
+        IRenderedComponent<DashboardPage> cut = Render(summary);
+
+        cut.WaitForAssertion(() => cut.FindAll("h3").Count(h => h.TextContent == "Liðakeppni").ShouldBe(1));
     }
 
     public void Dispose()
@@ -80,33 +141,41 @@ public sealed class DashboardPageTests : IDisposable
         _context.Dispose();
     }
 
-    private static MeetSummary MakeMeet(string slug, string title) =>
+    private static MeetSummary MakeMeet(string slug, string title, bool upcoming = false, int participants = 5, DateOnly? date = null) =>
         new(
             Slug: slug,
             Title: title,
             Location: "Reykjavík",
-            StartDate: new DateOnly(2024, 3, 15),
+            StartDate: date ?? new DateOnly(2024, 3, 15),
             Category: "Kraftlyftingar",
             IsClassic: true,
-            IsUpcoming: false,
-            ParticipantCount: 5);
+            IsUpcoming: upcoming,
+            ParticipantCount: participants);
 
     private static DashboardSummary MakeSummary(
-        IReadOnlyList<MeetSummary>? recentMeets = null,
-        IReadOnlyList<MeetSummary>? upcomingMeets = null) =>
+        IReadOnlyList<MeetSummary>? upcomingMeets = null,
+        IReadOnlyList<MeetSummary>? previousMeets = null,
+        int seasonYear = 2024,
+        IReadOnlyList<TeamCompetitionStanding>? teamsMen = null) =>
         new(
             SeasonStats: new DashboardSeasonStats(Meets: 0, Athletes: 0, Records: 0, Clubs: 0),
-            RecentMeets: recentMeets ?? [],
+            RecentMeets: [],
             UpcomingMeets: upcomingMeets ?? [],
             TopRankingsMen: [],
             TopRankingsWomen: [],
             LatestRecordsMen: [],
             LatestRecordsWomen: [],
-            TeamStandingsMen: [],
+            TeamStandingsMen: teamsMen ?? [],
             TeamStandingsWomen: [],
-            SeasonYear: 2024,
+            SeasonYear: seasonYear,
             Spotlight: null,
-            PreviousMeets: []);
+            PreviousMeets: previousMeets ?? []);
+
+    private IRenderedComponent<DashboardPage> Render(DashboardSummary summary)
+    {
+        RegisterHttpClient(summary);
+        return _context.Render<DashboardPage>();
+    }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(DashboardSummary summary)
@@ -114,6 +183,7 @@ public sealed class DashboardPageTests : IDisposable
         DashboardPageMockHandler handler = new(summary);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
+        _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         _context.AddAuthorization();
     }
 

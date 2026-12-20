@@ -174,22 +174,6 @@ a:hover {
     margin-inline: auto;
 }
 
-.widget-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-}
-
-@container (min-width: 60rem) {
-    .widget-grid {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .widget-grid > .card {
-        margin-bottom: 0;
-    }
-}
-
 h1:focus {
     outline: none;
 }

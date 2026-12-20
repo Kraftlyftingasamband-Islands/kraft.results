@@ -406,6 +406,42 @@ public sealed class MeetCardTests : IDisposable
         });
     }
 
+    [Fact]
+    public void WhenShowDateTile_RendersTileAndDropsDateFromMeta()
+    {
+        MeetSummary meet = MakePastMeet(participantCount: 3);
+
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet).Add(c => c.ShowDateTile, true));
+
+        cut.Find("time").GetAttribute("datetime").ShouldBe(DisplayFormat.IsoDate(meet.StartDate));
+        cut.Find(".esc-meta").TextContent.ShouldNotContain(DisplayFormat.Date(meet.StartDate));
+    }
+
+    [Fact]
+    public void WhenShowStatIsFalse_RendersNoStatColumn()
+    {
+        MeetSummary meet = MakePastMeet(participantCount: 3);
+
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet).Add(c => c.ShowStat, false));
+
+        cut.FindAll(".esc-stat").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void WhenDefaults_RendersNoTileAndKeepsStatAndDateInMeta()
+    {
+        MeetSummary meet = MakePastMeet(participantCount: 3);
+
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet));
+
+        cut.FindAll("time").Count.ShouldBe(0);
+        cut.FindAll(".esc-stat").Count.ShouldBe(1);
+        cut.Find(".esc-meta").TextContent.ShouldContain(DisplayFormat.Date(meet.StartDate));
+    }
+
     public void Dispose()
     {
         _context.Dispose();

@@ -1,0 +1,20 @@
+@using KRAFT.Results.Contracts.Dashboard
+@using KRAFT.Results.Web.Client.Components.Cards
+
+<div class="best-cell">
+    <p class="best-label">@Label</p>
+    <a class="best-name" href="@SlugSanitizer.SlugHref("/athletes/", Lifter.AthleteSlug)" title="@Lifter.AthleteName">@Lifter.AthleteName</a>
+    <div class="best-pills">
+        <Pill Value="new MetaPill(PillKind.WeightCategory, Lifter.WeightCategory)" />
+        <Pill Value="new MetaPill(PillKind.AgeCategory, Lifter.AgeCategory)" />
+    </div>
+    <p class="best-points">@DisplayFormat.Points(Lifter.IpfPoints)<span>IPF stig</span></p>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Label { get; set; }
+
+    [Parameter, EditorRequired]
+    public required DashboardBestLifter Lifter { get; set; }
+}
