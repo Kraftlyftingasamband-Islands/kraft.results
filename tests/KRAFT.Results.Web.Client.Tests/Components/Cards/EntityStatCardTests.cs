@@ -941,6 +941,8 @@ public sealed class EntityStatCardTests : IDisposable
     [Fact]
     public void WhenOnlyNameIsSet_BodyIsFirstElementChildOfCard()
     {
+        // Arrange
+
         // Act
         IRenderedComponent<EntityStatCard> cut = _context.Render<EntityStatCard>(
             p => p.Add(c => c.Name, "Athlete"));
