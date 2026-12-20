@@ -65,14 +65,14 @@
     margin-inline-start: 4px;
     cursor: pointer;
     color: var(--color-text-muted);
-    opacity: 0;
+    opacity: 0.45;
     transition: opacity var(--transition-fast) ease, color var(--transition-fast) ease;
     vertical-align: middle;
 }
 
 .btn-edit-weight svg {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
 }
 
 .btn-edit-weight:hover {
@@ -188,14 +188,14 @@
     margin-inline-start: 2px;
     cursor: pointer;
     color: var(--color-text-muted);
-    opacity: 0;
+    opacity: 0.45;
     transition: opacity var(--transition-fast) ease, color var(--transition-fast) ease;
     vertical-align: middle;
 }
 
 .btn-remove-participant svg {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
 }
 
 .btn-remove-participant:hover {
