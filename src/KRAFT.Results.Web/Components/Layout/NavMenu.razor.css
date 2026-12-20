@@ -100,7 +100,7 @@
 }
 
 .nav-item {
-    font-size: 1rem;
+    font-size: var(--text-md);
     padding-block-end: 0.25rem;
 
     &:first-of-type {
@@ -158,13 +158,13 @@
     padding-block: 1rem;
     border-block-start: 1px solid rgba(255, 255, 255, 0.1);
     color: rgba(255, 255, 255, 0.65);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     letter-spacing: 0.03em;
 }
 
 .nav-user-label ::deep .nav-link {
     color: rgba(255, 255, 255, 0.65);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     cursor: default;
 }
 

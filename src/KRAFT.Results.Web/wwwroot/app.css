@@ -18,6 +18,15 @@
     --font-heading: "Space Grotesk", system-ui, -apple-system, sans-serif;
     --font-body: "Inter", system-ui, -apple-system, sans-serif;
 
+    --text-2xs: 0.6875rem;
+    --text-xs: 0.75rem;
+    --text-sm: 0.8125rem;
+    --text-base: 0.875rem;
+    --text-md: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.375rem;
+    --text-2xl: 1.75rem;
+
     --radius-sm: 0.5rem;
     --radius-md: 0.75rem;
     --radius-lg: 1rem;
@@ -122,7 +131,7 @@ h1:focus {
 
 .validation-message {
     color: var(--color-danger);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     margin-block-start: 0.25rem;
 }
 
@@ -157,7 +166,7 @@ h1:focus {
     border: 1px solid #fecaca;
     border-radius: var(--radius-sm);
     color: var(--color-danger);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     text-align: center;
 }
 
@@ -170,7 +179,7 @@ h1:focus {
     padding: 2rem 1rem;
     text-align: center;
     color: var(--color-text-muted);
-    font-size: 0.9375rem;
+    font-size: var(--text-md);
 }
 
 .retry-btn {
@@ -178,7 +187,7 @@ h1:focus {
     border: none;
     border-radius: var(--radius-sm);
     font-family: var(--font-body);
-    font-size: 1rem;
+    font-size: var(--text-md);
     font-weight: 600;
     color: var(--color-white);
     background-color: var(--color-primary);
@@ -195,7 +204,7 @@ h1:focus {
     padding: 2rem 1rem;
     text-align: center;
     color: var(--color-text-muted);
-    font-size: 0.9375rem;
+    font-size: var(--text-md);
 }
 
 /* Page header */
@@ -221,7 +230,7 @@ h1:focus {
     border: none;
     border-radius: var(--radius-sm);
     font-family: var(--font-body);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 600;
     letter-spacing: 0.02em;
     cursor: pointer;
@@ -252,7 +261,7 @@ h1:focus {
     border: none;
     border-radius: var(--radius-sm);
     font-family: var(--font-heading);
-    font-size: 1rem;
+    font-size: var(--text-md);
     font-weight: 600;
     letter-spacing: 0.02em;
     cursor: pointer;
@@ -292,7 +301,7 @@ h1:focus {
 .form-label {
     display: block;
     font-family: var(--font-body);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     font-weight: 600;
     color: var(--color-text);
     margin-block-end: 0.25rem;
@@ -304,7 +313,7 @@ h1:focus {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     font-family: var(--font-body);
-    font-size: 1rem;
+    font-size: var(--text-md);
     color: var(--color-text);
     background: var(--color-white);
     transition: border-color var(--transition-fast) ease;
@@ -339,7 +348,7 @@ h1:focus {
 .form-hint {
     display: block;
     font-family: var(--font-body);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     color: var(--color-text-muted);
     margin-block-start: 0.25rem;
 }
@@ -375,7 +384,7 @@ h1:focus {
 .form-section-title {
     display: block;
     font-family: var(--font-heading);
-    font-size: 0.9375rem;
+    font-size: var(--text-md);
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--color-text);
@@ -405,7 +414,7 @@ h1:focus {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     font-family: var(--font-body);
-    font-size: 1rem;
+    font-size: var(--text-md);
     color: var(--color-text);
     background: var(--color-white);
     transition: border-color var(--transition-fast) ease;
@@ -426,7 +435,7 @@ h1:focus {
 /* Cancel link in forms */
 .btn-cancel {
     font-family: var(--font-body);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--color-text-muted);
     text-decoration: none;
     transition: color var(--transition-fast) ease;
@@ -528,7 +537,7 @@ h1:focus {
     padding: 2rem 1.25rem;
     text-align: center;
     color: var(--color-text-muted);
-    font-size: 0.9375rem;
+    font-size: var(--text-md);
 }
 
 /* Card grid — shared layout for card-based index pages */
@@ -544,14 +553,14 @@ h1:focus {
 
 .count-value {
     font-family: var(--font-heading);
-    font-size: 1.25rem;
+    font-size: var(--text-xl);
     font-weight: 700;
     font-variant-numeric: tabular-nums slashed-zero;
     color: var(--color-primary);
 }
 
 .count-label {
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
     color: var(--color-text-muted);
 }
 
@@ -577,7 +586,7 @@ h1:focus {
 /* Badge — shared pill label used across Dashboard records and User roles */
 .badge {
     display: inline-block;
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     padding: 0.1rem 0.375rem;
     border-radius: 3px;
@@ -640,7 +649,7 @@ h1:focus {
     padding-block: 0.0625rem;
     padding-inline: 0.4375rem;
     border-radius: var(--radius-sm);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     line-height: 1.4;
     letter-spacing: 0.02em;
@@ -655,7 +664,7 @@ h1:focus {
 }
 
 .rhc-delta {
-    font-size: 13px;
+    font-size: var(--text-sm);
     font-weight: 700;
     color: #15803d;
 }

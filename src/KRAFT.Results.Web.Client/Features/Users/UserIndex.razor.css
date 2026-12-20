@@ -9,13 +9,13 @@
 
 .user-name {
     font-family: var(--font-heading);
-    font-size: 1.05rem;
+    font-size: var(--text-md);
     font-weight: 700;
     color: var(--color-text);
 }
 
 .user-email {
-    font-size: 0.85rem;
+    font-size: var(--text-base);
     color: var(--color-text-muted);
 }
 
@@ -37,7 +37,7 @@
 }
 
 .user-date {
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
     color: var(--color-text-muted);
 }
 
@@ -48,7 +48,7 @@
     padding: 0.625rem 0.75rem;
     min-height: 2.75rem;
     font-family: var(--font-body);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     font-weight: 500;
     line-height: 1;
     color: var(--color-primary);

@@ -10,7 +10,7 @@
     align-items: center;
     gap: 0.25rem;
     color: var(--color-text);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     transition: color var(--transition-fast) ease;
 }
 
@@ -34,7 +34,7 @@
 }
 
 .leaders-gender-heading {
-    font-size: 0.9rem;
+    font-size: var(--text-base);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -92,7 +92,7 @@
 
 .leader-name {
     font-weight: 700;
-    font-size: 1rem;
+    font-size: var(--text-md);
     color: var(--color-primary);
     text-decoration: none;
     white-space: nowrap;
@@ -106,13 +106,13 @@
 }
 
 .leader-meta {
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--color-text-muted);
 }
 
 .leader-pts {
     font-weight: 700;
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
     color: var(--color-primary);
     flex-shrink: 0;
 }
@@ -136,7 +136,7 @@
         grid-template-columns: var(--grid-template);
         gap: 10px;
         padding: 2px 18px 0;
-        font-size: 10px;
+        font-size: var(--text-2xs);
         text-transform: uppercase;
         letter-spacing: 0.05em;
         color: var(--color-text-muted);
@@ -182,7 +182,7 @@
     background: var(--color-danger);
     color: var(--color-white);
     border-radius: var(--radius-md);
-    font-size: 14px;
+    font-size: var(--text-base);
     font-weight: 500;
     box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
     pointer-events: auto;
@@ -206,7 +206,7 @@
     border: none;
     color: inherit;
     cursor: pointer;
-    font-size: 18px;
+    font-size: var(--text-lg);
     line-height: 1;
     padding: 0;
     opacity: 0.75;

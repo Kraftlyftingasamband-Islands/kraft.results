@@ -20,7 +20,7 @@
 
 .login-title {
     font-family: var(--font-heading);
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
     font-weight: 700;
     color: var(--color-text);
     text-align: center;

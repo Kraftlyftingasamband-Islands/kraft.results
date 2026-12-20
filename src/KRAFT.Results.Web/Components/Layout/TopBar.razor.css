@@ -17,7 +17,7 @@
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     font-family: var(--font-body);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: normal;
     color: var(--color-text);
     text-decoration: none;
@@ -42,7 +42,7 @@
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     font-family: var(--font-body);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--color-text);
     cursor: pointer;
     transition: border-color var(--transition-fast) ease;
@@ -78,7 +78,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--color-text);
     text-decoration: none;
     transition: background-color var(--transition-fast) ease;

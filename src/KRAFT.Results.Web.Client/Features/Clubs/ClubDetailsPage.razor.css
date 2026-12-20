@@ -11,7 +11,7 @@
 
 .member-name {
     font-family: var(--font-heading);
-    font-size: 1.05rem;
+    font-size: var(--text-md);
     font-weight: 700;
     color: var(--color-text);
 }
