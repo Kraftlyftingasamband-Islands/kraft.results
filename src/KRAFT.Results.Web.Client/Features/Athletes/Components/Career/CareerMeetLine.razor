@@ -1,0 +1,12 @@
+<span class="career-meta">
+    <Pill Value="@Row.EquipmentPill" />
+    @if (!string.IsNullOrEmpty(Row.DetailLine))
+    {
+        <span>@Row.DetailLine</span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CareerRow Row { get; set; }
+}

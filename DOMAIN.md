@@ -223,6 +223,10 @@ Records are scoped by equipment: **classic** (raw) vs. **equipped**, and by era 
 
 A **personal best** is the athlete's best result per equipment × discipline × single-lift combination. A personal best may simultaneously hold multiple current record slots (via the record cascade). Which slots a PB holds is server-derivable knowledge — the record rows stem from the same result — and is computed on the API, not re-derived client-side.
 
+### Current record disciplines (of a participation)
+
+**Current record disciplines (of a participation)**: the disciplines (the total = `Discipline.None`) in which a participation's attempts hold a current, current-era record slot. The API computes them (`AthleteParticipation.CurrentRecordDisciplines`); the list is empty for disqualified or superseded results. The athlete career table highlights these lifts as "Íslandsmet sett á mótinu, enn í gildi".
+
 ---
 
 ## WADA / IPF Reference

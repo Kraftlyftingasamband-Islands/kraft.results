@@ -21,6 +21,8 @@ internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext
             .ThenByDescending(x => x.Meet.StartDate)
             .Select(p => new ParticipationRow(
                 p.ParticipationId,
+                p.AgeCategory != null && p.AgeCategory.TitleShort != null ? p.AgeCategory.Slug : null,
+                p.Athlete.Gender,
                 new AthleteParticipation(
                     DateOnly.FromDateTime(p.Meet.StartDate),
                     $"{p.Meet.Title} {p.Meet.StartDate.Year}",
@@ -30,6 +32,7 @@ internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext
                     p.Club != null ? p.Club.Slug : null,
                     p.Place,
                     p.WeightCategory.Title,
+                    string.Empty,
                     p.Weight.Value,
                     p.Squat,
                     p.Benchpress,
@@ -47,6 +50,7 @@ internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext
         return rows
             .Select(row => row.Participation with
             {
+                AgeCategory = row.AgeCategorySlug?.ToAgeCategoryLabel(row.Gender) ?? string.Empty,
                 CurrentRecordDisciplines = recordDisciplines[row.ParticipationId]
                     .Distinct()
                     .Order()
@@ -85,5 +89,9 @@ internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext
             .ToLookup(r => r.ParticipationId, r => r.Discipline!.Value);
     }
 
-    private sealed record ParticipationRow(int ParticipationId, AthleteParticipation Participation);
+    private sealed record ParticipationRow(
+        int ParticipationId,
+        string? AgeCategorySlug,
+        Gender Gender,
+        AthleteParticipation Participation);
 }

@@ -1,0 +1,17 @@
+.career-lift {
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.career-lift--total {
+    font-family: var(--font-heading);
+    font-weight: 700;
+}
+
+.career-lift--record {
+    padding: 0.125rem 0.4375rem;
+    border-radius: var(--radius-xs);
+    background: var(--pill-tint-record);
+    color: var(--pill-text-record);
+    font-weight: 700;
+}

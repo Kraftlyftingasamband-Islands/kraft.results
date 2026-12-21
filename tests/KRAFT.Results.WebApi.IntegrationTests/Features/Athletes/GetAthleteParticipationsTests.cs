@@ -85,6 +85,18 @@ public sealed class GetAthleteParticipationsTests(CollectionFixture fixture) : I
     }
 
     [Fact]
+    public async Task AgeCategory_IsTheTranslatedLabelOfTheParticipationsAgeCategory()
+    {
+        // Arrange
+
+        // Act
+        List<AthleteParticipation> participations = await GetParticipationsAsync(_holderSlug);
+
+        // Assert
+        participations.ShouldAllBe(p => p.AgeCategory == "Opinn flokkur");
+    }
+
+    [Fact]
     public async Task WhenPowerliftingResultHoldsEveryRecordSlot_ListsTotalAndEachLiftOnce()
     {
         // Arrange

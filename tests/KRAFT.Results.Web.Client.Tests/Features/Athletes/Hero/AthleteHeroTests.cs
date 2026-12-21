@@ -361,6 +361,7 @@ public sealed class AthleteHeroTests : IDisposable
         ClubSlug: null,
         Rank: 1,
         WeightCategory: "-76",
+        AgeCategory: "Opinn flokkur",
         BodyWeight: 74.6m,
         Squat: 165m,
         Benchpress: 95m,

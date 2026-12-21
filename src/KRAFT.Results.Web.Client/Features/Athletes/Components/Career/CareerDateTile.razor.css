@@ -1,0 +1,32 @@
+.career-date {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+    width: 2.75rem;
+    flex-shrink: 0;
+}
+
+.career-date-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    padding-block: 0.25rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-subtle);
+    line-height: 1.1;
+}
+
+.career-date-day {
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.career-date-month,
+.career-date-year {
+    font-size: var(--text-2xs);
+    color: var(--color-text-muted);
+}

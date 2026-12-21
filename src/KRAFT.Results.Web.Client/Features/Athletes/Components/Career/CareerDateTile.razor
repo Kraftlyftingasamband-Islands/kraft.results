@@ -1,0 +1,12 @@
+<time class="career-date" datetime="@Row.IsoDate">
+    <span class="career-date-tile">
+        <span class="career-date-day">@Row.Day</span>
+        <span class="career-date-month">@Row.Month</span>
+    </span>
+    <span class="career-date-year">@Row.Year</span>
+</time>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CareerRow Row { get; set; }
+}

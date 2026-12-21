@@ -235,6 +235,7 @@ public sealed class AthleteStatStripTests : IDisposable
         ClubSlug: null,
         Rank: rank,
         WeightCategory: "-76",
+        AgeCategory: "Opinn flokkur",
         BodyWeight: 74.6m,
         Squat: 0m,
         Benchpress: 0m,

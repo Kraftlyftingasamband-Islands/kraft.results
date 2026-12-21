@@ -1,0 +1,28 @@
+.career-rank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.875rem;
+    height: 1.875rem;
+    border-radius: 50%;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
+}
+
+.career-rank--gold {
+    background: var(--medal-gold);
+    color: var(--color-text);
+}
+
+.career-rank--silver {
+    background: var(--medal-silver);
+    color: var(--color-text);
+}
+
+.career-rank--bronze {
+    background: var(--medal-bronze);
+    color: var(--color-text);
+}
