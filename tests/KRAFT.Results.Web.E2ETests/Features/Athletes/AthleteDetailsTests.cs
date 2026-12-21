@@ -24,7 +24,7 @@ public class AthleteDetailsTests(PlaywrightFixture fixture)
         // Assert
         await Expect(heading).Not.ToBeEmptyAsync(new LocatorAssertionsToBeEmptyOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
-        ILocator athleteMeta = page.Locator(".athlete-meta");
-        await Expect(athleteMeta).ToContainTextAsync("Fæðingarár:");
+        ILocator birthYearTag = page.Locator(".hero-tag--birth-year");
+        await Expect(birthYearTag).ToContainTextAsync("f. ");
     }
 }
