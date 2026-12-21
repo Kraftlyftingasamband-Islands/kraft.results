@@ -1,0 +1,67 @@
+.tip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 7px);
+    width: max-content;
+    max-width: min(15rem, calc(100vw - 2rem));
+    background: var(--color-tooltip-bg);
+    color: var(--color-white);
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    text-align: start;
+    text-decoration: none;
+    white-space: normal;
+    padding: 5px 9px;
+    border-radius: var(--radius-xs);
+    pointer-events: none;
+    z-index: 10;
+    line-height: 1.5;
+}
+
+.tip-line {
+    display: block;
+}
+
+.tip-center {
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.tip-start {
+    left: 0;
+}
+
+.tip-end {
+    right: 0;
+}
+
+.tip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    border: 4px solid transparent;
+    border-top-color: var(--color-tooltip-bg);
+}
+
+.tip-center::after {
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.tip-start::after {
+    left: 12px;
+}
+
+.tip-end::after {
+    right: 12px;
+}
+
+:hover > .tip,
+:focus > .tip,
+.tip-open {
+    display: block;
+}
+
+.tip.tip-closed {
+    display: none;
+}

@@ -18,4 +18,9 @@ public sealed record class MeetParticipation(
     decimal Total,
     decimal IpfPoints,
     bool Disqualified,
-    IEnumerable<MeetAttempt> Attempts);
+    IEnumerable<MeetAttempt> Attempts)
+{
+    public IReadOnlyList<string> TotalRecordAgeCategories { get; init; } = [];
+
+    public bool IsTotalRecord => TotalRecordAgeCategories.Count != 0;
+}

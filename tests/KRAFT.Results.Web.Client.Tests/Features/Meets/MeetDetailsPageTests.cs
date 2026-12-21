@@ -243,7 +243,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         // Arrange
         List<MeetParticipation> participations =
         [
-            MakeParticipation(attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true, false)]),
+            MakeParticipation(attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)]),
         ];
         RegisterHttpClient(participations: participations);
         _context.AddAuthorization().SetRoles("Admin");

@@ -3,6 +3,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Attempts;
+using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
@@ -48,8 +49,10 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext)
                         a.Round,
                         a.Weight,
                         a.Good,
-                        IsRecord = a.Records.Count != 0,
-                        RecordAgeCategorySlugs = a.Records.Select(r => r.AgeCategory.Slug),
+                        Records = a.Records.AsQueryable()
+                            .Where(MeetRecordFilter.SetAtMeet)
+                            .Select(MeetAttemptRecords.ToRow)
+                            .ToList(),
                     }),
             }))
             .ToListAsync(cancellationToken);
@@ -71,21 +74,9 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext)
                     r.Total,
                     r.Benchpress).Value;
 
-                IEnumerable<MeetAttempt> attempts = r.Attempts
-                    .Select(a =>
-                    {
-                        string? recordAgeCategory = a.IsRecord
-                            ? RecordAgeCategorySelector.SelectBestLabel(a.RecordAgeCategorySlugs, r.Gender)
-                            : null;
-
-                        return new MeetAttempt(
-                            a.Discipline,
-                            a.Round,
-                            a.Weight,
-                            a.Good,
-                            a.IsRecord,
-                            recordAgeCategory);
-                    });
+                List<MeetAttempt> attempts = r.Attempts
+                    .Select(a => MeetAttemptRecords.ToMeetAttempt(a.Discipline, a.Round, a.Weight, a.Good, a.Records, r.Gender))
+                    .ToList();
 
                 IReadOnlyList<Discipline> disciplines = r.Category.GetDisciplines();
                 decimal displayTotal = r.Total == 0 ? 0m : ComputeDisplayTotal(disciplines, attempts);
@@ -108,7 +99,10 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext)
                     displayTotal,
                     ipfPoints,
                     r.Disqualified,
-                    attempts);
+                    attempts)
+                {
+                    TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(r.Attempts.Select(a => a.Records), r.Gender),
+                };
             })
             .ToList();
 

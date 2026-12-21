@@ -42,7 +42,7 @@ public sealed class ParticipationCardTests : IDisposable
     {
         // Arrange — participation with one existing squat attempt at 200 kg
         MeetParticipation participation = MakeParticipation(
-            [new MeetAttempt(Discipline.Squat, 1, 200m, true, false)]);
+            [new MeetAttempt(Discipline.Squat, 1, 200m, true)]);
 
         IRenderedComponent<ParticipationCard> cut = _context.Render<ParticipationCard>(
             p => p.Add(c => c.Participation, participation)
@@ -70,7 +70,7 @@ public sealed class ParticipationCardTests : IDisposable
     {
         // Arrange — participation with one existing squat attempt at 200 kg
         MeetParticipation participation = MakeParticipation(
-            [new MeetAttempt(Discipline.Squat, 1, 200m, true, false)]);
+            [new MeetAttempt(Discipline.Squat, 1, 200m, true)]);
 
         IRenderedComponent<ParticipationCard> cut = _context.Render<ParticipationCard>(
             p => p.Add(c => c.Participation, participation)
@@ -102,7 +102,7 @@ public sealed class ParticipationCardTests : IDisposable
     {
         // Arrange — participation with one existing squat attempt at 147,5 kg
         MeetParticipation participation = MakeParticipation(
-            [new MeetAttempt(Discipline.Squat, 1, 147.5m, true, false)]);
+            [new MeetAttempt(Discipline.Squat, 1, 147.5m, true)]);
 
         IRenderedComponent<ParticipationCard> cut = _context.Render<ParticipationCard>(
             p => p.Add(c => c.Participation, participation)
@@ -126,7 +126,7 @@ public sealed class ParticipationCardTests : IDisposable
     {
         // Arrange — participation with a failed squat attempt at 147.5 kg (IsGood = false)
         MeetParticipation participation = MakeParticipation(
-            [new MeetAttempt(Discipline.Squat, 1, 147.5m, false, false)]);
+            [new MeetAttempt(Discipline.Squat, 1, 147.5m, false)]);
 
         IRenderedComponent<ParticipationCard> cut = _context.Render<ParticipationCard>(
             p => p.Add(c => c.Participation, participation)
@@ -315,12 +315,114 @@ public sealed class ParticipationCardTests : IDisposable
         cut.FindAll("button.btn-edit-weight").Count.ShouldBe(1);
     }
 
+    [Fact]
+    public void WhenTotalIsRecord_RendersGoldTotalButtonWithMetAriaLabel()
+    {
+        // Arrange
+        MeetParticipation participation = MakeRecordTotalParticipation(disqualified: false);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = RenderReadOnly(participation);
+
+        // Assert
+        AngleSharp.Dom.IElement total = cut.Find(".p-total button.p-total-record");
+        total.GetAttribute("type").ShouldBe("button");
+        total.GetAttribute("aria-label").ShouldBe("300,0 kg – Met");
+        total.TextContent.ShouldContain("300,0");
+    }
+
+    [Fact]
+    public void WhenTotalIsRecord_TooltipListsEveryTotalRecordCategory()
+    {
+        // Arrange
+        MeetParticipation participation = MakeRecordTotalParticipation(disqualified: false);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = RenderReadOnly(participation);
+
+        // Assert
+        AngleSharp.Dom.IElement total = cut.Find("button.p-total-record");
+        AngleSharp.Dom.IElement tip = cut.Find(".p-total [role=tooltip]");
+        total.GetAttribute("aria-describedby").ShouldBe(tip.Id);
+        tip.QuerySelectorAll(".tip-line").Select(l => l.TextContent).ShouldBe(
+            ["Met: Öldungaflokkur 3, Öldungaflokkur 4"]);
+    }
+
+    [Fact]
+    public void WhenGoldTotalIsTapped_OpensTooltip()
+    {
+        // Arrange
+        IRenderedComponent<ParticipationCard> cut = RenderReadOnly(MakeRecordTotalParticipation(disqualified: false));
+
+        // Act
+        cut.Find("button.p-total-record").Click();
+
+        // Assert
+        cut.Find("button.p-total-record").GetAttribute("aria-expanded").ShouldBe("true");
+        cut.Find(".p-total [role=tooltip]").ClassList.ShouldContain("tip-open");
+    }
+
+    [Fact]
+    public void WhenTotalIsNotRecord_RendersPlainTotal()
+    {
+        // Arrange
+        MeetParticipation participation = MakeRecordTotalParticipation(disqualified: false) with
+        {
+            TotalRecordAgeCategories = [],
+        };
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = RenderReadOnly(participation);
+
+        // Assert
+        cut.FindAll("button.p-total-record").Count.ShouldBe(0);
+        cut.Find(".p-total").TextContent.ShouldContain("300,0");
+    }
+
+    [Fact]
+    public void WhenDisqualified_TotalRecordIsNotShown()
+    {
+        // Arrange
+        MeetParticipation participation = MakeRecordTotalParticipation(disqualified: true);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = RenderReadOnly(participation);
+
+        // Assert
+        cut.FindAll("button.p-total-record").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void WhenAttemptIsRecord_ReadOnlyCardRendersGoldPillWithCategories()
+    {
+        // Arrange
+        MeetAttempt attempt = new(Discipline.Squat, 1, 200m, true)
+        {
+            RecordAgeCategories = ["Opinn flokkur"],
+        };
+        MeetParticipation participation = MakeParticipation([attempt]);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = RenderReadOnly(participation);
+
+        // Assert
+        cut.Find(".p-pills button.pill-record [role=tooltip]").TextContent.ShouldBe("Met: Opinn flokkur");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
         _httpClient.Dispose();
         _httpHandler.Dispose();
     }
+
+    private static MeetParticipation MakeRecordTotalParticipation(bool disqualified) =>
+        MakeParticipation([new MeetAttempt(Discipline.Squat, 1, 300m, true)]) with
+        {
+            Total = 300m,
+            Disqualified = disqualified,
+            TotalRecordAgeCategories = ["Öldungaflokkur 3", "Öldungaflokkur 4"],
+        };
 
     private static MeetParticipation MakeParticipation(IEnumerable<MeetAttempt> attempts) =>
         new(
@@ -367,6 +469,15 @@ public sealed class ParticipationCardTests : IDisposable
             IpfPoints: 0m,
             Disqualified: false,
             Attempts: attempts);
+
+    private IRenderedComponent<ParticipationCard> RenderReadOnly(MeetParticipation participation) =>
+        _context.Render<ParticipationCard>(
+            p => p.Add(c => c.Participation, participation)
+                  .Add(c => c.ShowIpfPoints, false)
+                  .Add(c => c.ShowClub, false)
+                  .Add(c => c.IncludedDisciplines, new Dictionary<Discipline, bool> { [Discipline.Squat] = true })
+                  .Add(c => c.DesktopGridTemplate, "auto")
+                  .Add(c => c.IsAdmin, false));
 
     private sealed class FakeHttpHandler : HttpMessageHandler
     {
