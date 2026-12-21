@@ -330,7 +330,9 @@ public sealed class AthletePersonalBestCardTests : IDisposable
             MeetSlug: meetSlug,
             MeetType: meetType,
             Date: date,
-            Matches: matches ?? []);
+            Matches: matches ?? [],
+            PreviousBest: null,
+            TotalBreakdown: null);
     }
 
     private void RegisterServices()

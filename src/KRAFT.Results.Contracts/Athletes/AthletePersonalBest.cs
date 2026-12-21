@@ -12,4 +12,6 @@ public sealed record class AthletePersonalBest(
     string MeetSlug,
     string MeetType,
     DateOnly Date,
-    IReadOnlyList<AthleteRecordMatch> Matches);
+    IReadOnlyList<AthleteRecordMatch> Matches,
+    PreviousBest? PreviousBest,
+    TotalBreakdown? TotalBreakdown);

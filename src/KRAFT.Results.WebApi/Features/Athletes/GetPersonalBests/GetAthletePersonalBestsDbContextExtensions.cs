@@ -1,8 +1,11 @@
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Enums;
+using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Meets;
+using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Records;
+using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -70,6 +73,90 @@ internal static class GetAthletePersonalBestsDbContextExtensions
 
         return rows.ToLookup(r => r.ParticipationId, r => r.ToMatch());
     }
+
+    internal static async Task<ILookup<ResultGroup, ResultOnMeetDate>> LoadResultHistoryAsync(
+        this ResultsDbContext dbContext,
+        string slug,
+        CancellationToken cancellationToken)
+    {
+        List<HistoryRow> lifts = await dbContext.Set<Attempt>()
+            .AsNoTracking()
+            .Where(x => x.Participation.Athlete.Slug == slug)
+            .Where(x => !x.Participation.Disqualified)
+            .Where(x => x.Good)
+            .Where(x => x.Weight > 0)
+            .GroupBy(x => new
+            {
+                x.Discipline,
+                x.Participation.Meet.IsRaw,
+                x.Participation.Meet.Category,
+                x.Participation.Meet.StartDate,
+            })
+            .Select(g => new HistoryRow(
+                g.Key.Discipline,
+                g.Key.IsRaw,
+                g.Key.Category,
+                g.Key.StartDate,
+                g.Max(a => a.Weight)))
+            .ToListAsync(cancellationToken);
+
+        List<HistoryRow> totals = await dbContext.Set<Participation>()
+            .AsNoTracking()
+            .Where(p => p.Athlete.Slug == slug)
+            .Where(p => !p.Disqualified)
+            .Where(p => p.Meet.Category == MeetCategory.Powerlifting)
+            .Where(p => p.Total > 0)
+            .GroupBy(p => new
+            {
+                p.Meet.IsRaw,
+                p.Meet.StartDate,
+            })
+            .Select(g => new HistoryRow(
+                Discipline.None,
+                g.Key.IsRaw,
+                MeetCategory.Powerlifting,
+                g.Key.StartDate,
+                g.Max(p => p.Total)))
+            .ToListAsync(cancellationToken);
+
+        return lifts
+            .Concat(totals)
+            .ToLookup(
+                r => new ResultGroup(r.Discipline, r.IsRaw, r.Category),
+                r => new ResultOnMeetDate(r.MeetDate, r.Weight));
+    }
+
+    internal static async Task<Dictionary<int, TotalBreakdown>> LoadTotalBreakdownsByParticipationIdAsync(
+        this ResultsDbContext dbContext,
+        IReadOnlyList<int> participationIds,
+        CancellationToken cancellationToken)
+    {
+        if (participationIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await dbContext.Set<Participation>()
+            .AsNoTracking()
+            .Where(p => participationIds.Contains(p.ParticipationId))
+            .Select(p => new
+            {
+                p.ParticipationId,
+                Breakdown = new TotalBreakdown(
+                    p.Squat,
+                    p.Benchpress,
+                    p.Deadlift,
+                    IpfPoints.Create(p.Meet.IsRaw, p.Athlete.Gender, p.Meet.Category, p.Weight.Value, p.Total)),
+            })
+            .ToDictionaryAsync(x => x.ParticipationId, x => x.Breakdown, cancellationToken);
+    }
+
+    private sealed record HistoryRow(
+        Discipline Discipline,
+        bool IsRaw,
+        MeetCategory Category,
+        DateTime MeetDate,
+        decimal Weight);
 
     private sealed record LiftMatchRow(
         int AttemptId,

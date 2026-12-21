@@ -41,6 +41,8 @@ public sealed class GetAthletePersonalBestsTests(CollectionFixture fixture) : IA
     private int _juniorEquippedMeetId;
     private int _noRecordMeetId;
     private string _noRecordAthleteSlug = string.Empty;
+    private string _improvingAthleteSlug = string.Empty;
+    private string _tiedAthleteSlug = string.Empty;
 
     public async ValueTask InitializeAsync()
     {
@@ -86,6 +88,9 @@ public sealed class GetAthletePersonalBestsTests(CollectionFixture fixture) : IA
         await RecordAttemptAsync(_noRecordMeetId, p3, Discipline.Bench, 1, 70.0m);
         await RecordAttemptAsync(_noRecordMeetId, p3, Discipline.Deadlift, 1, 120.0m);
         await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await SeedImprovingAthleteAsync();
+        await SeedTiedAthleteAsync();
     }
 
     public async ValueTask DisposeAsync()
@@ -227,6 +232,173 @@ public sealed class GetAthletePersonalBestsTests(CollectionFixture fixture) : IA
         benchPb.Matches.ShouldContain(m => m.IsWithinPowerlifting && m.AgeCategory == "Opinn flokkur");
         AthleteRecordMatch withinPowerliftingMatch = benchPb.Matches.Single(m => m.IsWithinPowerlifting);
         withinPowerliftingMatch.IsSingleLift.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task WhenLiftImprovedOnEarlierMeet_PreviousBestIsEarlierMeetOfSameEquipment()
+    {
+        // Arrange
+
+        // Act
+        List<AthletePersonalBest>? personalBests = await _httpClient.GetFromJsonAsync<List<AthletePersonalBest>>(
+            $"/athletes/{_improvingAthleteSlug}/personalbests",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        personalBests.ShouldNotBeNull();
+        AthletePersonalBest squatPb = personalBests.Single(pb => pb.Discipline == Discipline.Squat && !pb.IsClassic);
+        squatPb.Weight.ShouldBe(70.0m);
+        squatPb.PreviousBest.ShouldBe(new PreviousBest(60.0m, new DateOnly(2024, 3, 1)));
+    }
+
+    [Fact]
+    public async Task WhenBestIsFirstEverResultInGroup_PreviousBestIsNull()
+    {
+        // Arrange
+
+        // Act
+        List<AthletePersonalBest>? personalBests = await _httpClient.GetFromJsonAsync<List<AthletePersonalBest>>(
+            $"/athletes/{_improvingAthleteSlug}/personalbests",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        personalBests.ShouldNotBeNull();
+        AthletePersonalBest benchPb = personalBests.Single(pb => pb.Discipline == Discipline.Bench && !pb.IsClassic);
+        benchPb.Date.ShouldBe(new DateOnly(2024, 3, 1));
+        benchPb.PreviousBest.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task WhenOtherEquipmentHasHeavierEarlierResult_PreviousBestIgnoresIt()
+    {
+        // Arrange
+
+        // Act
+        List<AthletePersonalBest>? personalBests = await _httpClient.GetFromJsonAsync<List<AthletePersonalBest>>(
+            $"/athletes/{_improvingAthleteSlug}/personalbests",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        personalBests.ShouldNotBeNull();
+        AthletePersonalBest classicSquatPb = personalBests.Single(pb => pb.Discipline == Discipline.Squat && pb.IsClassic);
+        classicSquatPb.Weight.ShouldBe(90.0m);
+        classicSquatPb.PreviousBest.ShouldBeNull();
+        AthletePersonalBest equippedSquatPb = personalBests.Single(pb => pb.Discipline == Discipline.Squat && !pb.IsClassic);
+        equippedSquatPb.PreviousBest.ShouldNotBeNull().Weight.ShouldBe(60.0m);
+    }
+
+    [Fact]
+    public async Task WhenTotalImproved_PreviousBestIsEarlierTotalOfSameEquipment()
+    {
+        // Arrange
+
+        // Act
+        List<AthletePersonalBest>? personalBests = await _httpClient.GetFromJsonAsync<List<AthletePersonalBest>>(
+            $"/athletes/{_improvingAthleteSlug}/personalbests",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        personalBests.ShouldNotBeNull();
+        AthletePersonalBest totalPb = personalBests.Single(pb => pb.Discipline == Discipline.None && !pb.IsClassic);
+        totalPb.Weight.ShouldBe(225.0m);
+        totalPb.PreviousBest.ShouldBe(new PreviousBest(220.0m, new DateOnly(2024, 3, 1)));
+    }
+
+    [Fact]
+    public async Task WhenBestIsTotal_TotalBreakdownComesFromThatParticipation()
+    {
+        // Arrange
+
+        // Act
+        List<AthletePersonalBest>? personalBests = await _httpClient.GetFromJsonAsync<List<AthletePersonalBest>>(
+            $"/athletes/{_improvingAthleteSlug}/personalbests",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        personalBests.ShouldNotBeNull();
+        AthletePersonalBest totalPb = personalBests.Single(pb => pb.Discipline == Discipline.None && !pb.IsClassic);
+        TotalBreakdown breakdown = totalPb.TotalBreakdown.ShouldNotBeNull();
+        breakdown.ShouldSatisfyAllConditions(
+            () => breakdown.Squat.ShouldBe(70.0m),
+            () => breakdown.Benchpress.ShouldBe(55.0m),
+            () => breakdown.Deadlift.ShouldBe(100.0m),
+            () => breakdown.IpfPoints.ShouldNotBeNull().ShouldBeGreaterThan(0m));
+    }
+
+    [Fact]
+    public async Task WhenBestIsSingleLift_TotalBreakdownIsNull()
+    {
+        // Arrange
+
+        // Act
+        List<AthletePersonalBest>? personalBests = await _httpClient.GetFromJsonAsync<List<AthletePersonalBest>>(
+            $"/athletes/{_improvingAthleteSlug}/personalbests",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        personalBests.ShouldNotBeNull();
+        personalBests
+            .Where(pb => pb.Discipline != Discipline.None)
+            .ShouldAllBe(pb => pb.TotalBreakdown == null);
+    }
+
+    [Fact]
+    public async Task WhenSameBestReachedAtSeveralMeets_EarliestMeetIsTheBest()
+    {
+        // Arrange
+
+        // Act
+        List<AthletePersonalBest>? personalBests = await _httpClient.GetFromJsonAsync<List<AthletePersonalBest>>(
+            $"/athletes/{_tiedAthleteSlug}/personalbests",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        personalBests.ShouldNotBeNull();
+        AthletePersonalBest squatPb = personalBests.Single(pb => pb.Discipline == Discipline.Squat);
+        squatPb.Date.ShouldBe(new DateOnly(2024, 2, 1));
+        squatPb.PreviousBest.ShouldBeNull();
+        AthletePersonalBest totalPb = personalBests.Single(pb => pb.Discipline == Discipline.None);
+        totalPb.Date.ShouldBe(new DateOnly(2024, 2, 1));
+        totalPb.PreviousBest.ShouldBeNull();
+    }
+
+    // Equipped 2024-03-01: 60/60/100 (total 220). Classic 2024-06-01: 90/40/80, its squat
+    // heavier than both equipped squats. Equipped 2024-09-01: 70/55/100 (total 225).
+    private async Task SeedImprovingAthleteAsync()
+    {
+        _improvingAthleteSlug = await CreateAthleteAsync("PbImprove", "m", OpenAthleteDob);
+
+        int firstEquippedMeetId = await CreateMeetAndGetIdAsync(new DateOnly(2024, 3, 1), isRaw: false);
+        int classicMeetId = await CreateMeetAndGetIdAsync(new DateOnly(2024, 6, 1), isRaw: true);
+        int secondEquippedMeetId = await CreateMeetAndGetIdAsync(new DateOnly(2024, 9, 1), isRaw: false);
+
+        await AddLiftsAsync(firstEquippedMeetId, _improvingAthleteSlug, 60.0m, 60.0m, 100.0m);
+        await AddLiftsAsync(classicMeetId, _improvingAthleteSlug, 90.0m, 40.0m, 80.0m);
+        await AddLiftsAsync(secondEquippedMeetId, _improvingAthleteSlug, 70.0m, 55.0m, 100.0m);
+    }
+
+    // The later meet is seeded first so its attempt and participation get the lower ids;
+    // the tie-break must therefore come from the meet date, not insertion order.
+    private async Task SeedTiedAthleteAsync()
+    {
+        _tiedAthleteSlug = await CreateAthleteAsync("PbTie", "m", OpenAthleteDob);
+
+        int laterMeetId = await CreateMeetAndGetIdAsync(new DateOnly(2024, 4, 1), isRaw: false);
+        int earlierMeetId = await CreateMeetAndGetIdAsync(new DateOnly(2024, 2, 1), isRaw: false);
+
+        await AddLiftsAsync(laterMeetId, _tiedAthleteSlug, 65.0m, 40.0m, 80.0m);
+        await AddLiftsAsync(earlierMeetId, _tiedAthleteSlug, 65.0m, 40.0m, 80.0m);
+    }
+
+    private async Task AddLiftsAsync(int meetId, string athleteSlug, decimal squat, decimal bench, decimal deadlift)
+    {
+        int participationId = await AddParticipantAsync(meetId, athleteSlug, 80.5m);
+        _participations.Add((meetId, participationId));
+        await RecordAttemptAsync(meetId, participationId, Discipline.Squat, 1, squat);
+        await RecordAttemptAsync(meetId, participationId, Discipline.Bench, 1, bench);
+        await RecordAttemptAsync(meetId, participationId, Discipline.Deadlift, 1, deadlift);
+
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task<string> CreateAthleteAsync(string prefix, string gender, DateOnly dateOfBirth)
