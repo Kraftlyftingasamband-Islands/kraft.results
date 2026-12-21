@@ -9,6 +9,8 @@
 
 .career-head h2 {
     margin: 0;
+    /* Keeps the heading clear of the sticky section nav when jumped to via #ferill */
+    scroll-margin-top: 4.5rem;
 }
 
 .career-count {
