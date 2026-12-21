@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Web.Client.Features.Athletes;
@@ -79,6 +80,24 @@ public sealed class AthletesIndexTests : IDisposable
 
         // Assert
         cut.FindAll(".card-grid").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void FocusesSearchInput_WhenAthletesWereKept()
+    {
+        // Arrange
+        RegisterHttpClient([new("jon-jonsson", "Jon Jonsson", 1990, null, [], 0, null)]);
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        IRenderedComponent<AthletesIndex> prerendered = _context.Render<AthletesIndex>();
+        prerendered.WaitForAssertion(() => prerendered.FindAll(".card-grid .card").Count.ShouldBe(1));
+        state.TriggerOnPersisting();
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.Find(".card-grid .card").ShouldNotBeNull();
+        _context.JSInterop.VerifyFocusAsyncInvoke(calledTimes: 2);
     }
 
     [Fact]

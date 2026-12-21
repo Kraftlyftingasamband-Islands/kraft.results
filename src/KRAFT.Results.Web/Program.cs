@@ -15,6 +15,10 @@ builder.AddServiceDefaults();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()
+
+    // Prerendered state (DataLoader keeps up to 400 KB of JSON) is sent back over the circuit;
+    // past the 32 KB default the page silently stays non-interactive.
+    .AddHubOptions(options => options.MaximumReceiveMessageSize = 1024 * 1024)
     .AddInteractiveWebAssemblyComponents();
 
 builder.Services.AddAuthentication();

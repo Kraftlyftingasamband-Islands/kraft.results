@@ -126,6 +126,28 @@ public sealed class EditUserPageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void FillsFormFieldsFromKeptData_WithoutSpinner()
+    {
+        // Arrange
+        RegisterHttpClient();
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        IRenderedComponent<EditUserPage> prerendered = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+        prerendered.WaitForAssertion(() => prerendered.Find("form"));
+        state.TriggerOnPersisting();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+
+        // Assert
+        cut.FindAll("[role='status']").Count.ShouldBe(0);
+        cut.Find("#firstname").GetAttribute("value").ShouldBe("Jon");
+        cut.Find("#email").GetAttribute("value").ShouldBe("jon@example.com");
+        cut.Find("#role-admin").HasAttribute("checked").ShouldBeTrue();
+    }
+
     public void Dispose()
     {
         _context.Dispose();
