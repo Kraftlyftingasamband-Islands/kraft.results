@@ -217,12 +217,59 @@ public sealed class MeetDetailsPageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ShowsResultsEntryLinkToEntryPage_WhenAdmin()
+    {
+        // Arrange
+        RegisterHttpClient();
+        _context.AddAuthorization().SetRoles("Admin");
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            IElement link = cut.Find(".admin-actions a[aria-label='Skrá úrslit']");
+            link.TextContent.Trim().ShouldBe("Skrá úrslit");
+            link.GetAttribute("href").ShouldBe("/meets/test-meet/results");
+        });
+    }
+
+    [Fact]
+    public void RendersNoResultEntryControls_WhenAdmin()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true, false)]),
+        ];
+        RegisterHttpClient(participations: participations);
+        _context.AddAuthorization().SetRoles("Admin");
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".p-card").ShouldNotBeNull();
+            cut.FindAll(".add-participant-form").Count.ShouldBe(0);
+            cut.FindAll("button.btn-edit-weight").Count.ShouldBe(0);
+            cut.FindAll("button.btn-remove-participant").Count.ShouldBe(0);
+            cut.FindAll("button.pill-clickable").Count.ShouldBe(0);
+            cut.FindAll("input.inline-attempt-input").Count.ShouldBe(0);
+        });
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
-    private static MeetParticipation MakeParticipation(decimal ipfPoints = 0m) =>
+    private static MeetParticipation MakeParticipation(decimal ipfPoints = 0m, IEnumerable<MeetAttempt>? attempts = null) =>
         new(
             ParticipationId: 1,
             MeetId: 1,
@@ -241,7 +288,7 @@ public sealed class MeetDetailsPageTests : IDisposable
             Total: 600m,
             IpfPoints: ipfPoints,
             Disqualified: false,
-            Attempts: []);
+            Attempts: attempts ?? []);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(

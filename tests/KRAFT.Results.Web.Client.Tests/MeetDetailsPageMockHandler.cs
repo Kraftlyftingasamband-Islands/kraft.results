@@ -47,6 +47,14 @@ internal sealed class MeetDetailsPageMockHandler(
 
         string path = request.RequestUri?.AbsolutePath ?? string.Empty;
 
+        if (path.Equals("/teams/options", StringComparison.OrdinalIgnoreCase))
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(Array.Empty<object>()),
+            };
+        }
+
         if (path.EndsWith("/participations", StringComparison.OrdinalIgnoreCase))
         {
             return new HttpResponseMessage(HttpStatusCode.OK)
