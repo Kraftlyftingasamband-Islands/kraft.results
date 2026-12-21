@@ -55,8 +55,8 @@
     private const double TooltipHeight = 100;
     private const double YearLabelSpacing = 40;
 
-    private static readonly ChartLayout Wide = new("chart-svg chart-svg--wide", 760, 300, new PlotArea(56, 36, 744, 250), TooltipWidth: 264, MeetChars: 36);
-    private static readonly ChartLayout Narrow = new("chart-svg chart-svg--narrow", 340, 290, new PlotArea(44, 36, 328, 240), TooltipWidth: 228, MeetChars: 30);
+    private static readonly ChartLayout Wide = new("chart-svg chart-svg--wide", 760, 284, new PlotArea(56, 36, 744, 250), TooltipWidth: 264, MeetChars: 36);
+    private static readonly ChartLayout Narrow = new("chart-svg chart-svg--narrow", 340, 272, new PlotArea(44, 36, 328, 240), TooltipWidth: 228, MeetChars: 30);
 
     [Parameter, EditorRequired]
     public required IReadOnlyList<ProgressionPoint> Points { get; set; }

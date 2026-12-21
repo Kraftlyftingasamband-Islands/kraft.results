@@ -181,8 +181,8 @@ public sealed class ProgressionChartTests : IDisposable
         IRenderedComponent<ProgressionChart> cut = Render(participations);
 
         // Assert
-        cut.Find(".chart-svg--wide").GetAttribute("viewBox").ShouldBe("0 0 760 300");
-        cut.Find(".chart-svg--narrow").GetAttribute("viewBox").ShouldBe("0 0 340 290");
+        cut.Find(".chart-svg--wide").GetAttribute("viewBox").ShouldBe("0 0 760 284");
+        cut.Find(".chart-svg--narrow").GetAttribute("viewBox").ShouldBe("0 0 340 272");
         cut.FindAll(".chart-svg--narrow .chart-pt").Count.ShouldBe(2);
     }
 
