@@ -20,7 +20,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
     private AthleteDetailsPageMockHandler? _handler;
 
     [Fact]
-    public void RecordCard_ShowsSingleLiftPill_WhenIsSingleLift()
+    public void RecordsTable_ShowsSingleLiftPillInRow_WhenIsSingleLift()
     {
         // Arrange
         List<AthleteRecord> records =
@@ -48,7 +48,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            List<string> slPills = cut.FindAll(".esc-pill--single-lift")
+            List<string> slPills = cut.FindAll("#islandsmet ~ .records-tables tbody th[scope=row] .esc-pill--single-lift")
                 .Select(e => e.TextContent.Trim())
                 .ToList();
 
@@ -57,7 +57,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
     }
 
     [Fact]
-    public void RecordCard_DoesNotShowSingleLiftPill_WhenIsNotSingleLift()
+    public void RecordsTable_DoesNotShowSingleLiftPillInRow_WhenIsNotSingleLift()
     {
         // Arrange
         List<AthleteRecord> records =
@@ -85,8 +85,8 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll("span.esc-leading--badge").Count.ShouldBeGreaterThan(0);
-            cut.FindAll(".esc-pill--single-lift").Count.ShouldBe(0);
+            cut.Find(".records-tables tbody th[scope=row]").TextContent.Trim().ShouldBe(Constants.Total);
+            cut.FindAll(".records-tables .esc-pill--single-lift").Count.ShouldBe(0);
         });
     }
 
@@ -747,7 +747,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
     }
 
     [Fact]
-    public void WhenAthleteHasCurrentRecords_RendersPerEraRecordHeading()
+    public void WhenAthleteHasCurrentRecords_RendersPerEquipmentTableHeading()
     {
         // Arrange
         List<AthleteRecord> records =
@@ -775,10 +775,84 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            string headingText = cut.Find("h3").TextContent.Trim();
-            string expectedEquipment = DisplayNames.EquipmentType(isClassic: true).ToLowerInvariant();
-            headingText.ShouldBe($"Íslandsmet {expectedEquipment} (1)");
+            cut.Find("#islandsmet").TextContent.Trim().ShouldBe("Núverandi íslandsmet (1)");
+            cut.Find(".records-tables h3").TextContent.Trim().ShouldBe("Klassískt");
+            cut.Find(".records-tables .records-table-head .esc-pill").TextContent.Trim().ShouldBe("1 met");
         });
+    }
+
+    [Fact]
+    public void WhenAthleteHasClassicAndEquippedRecords_RendersOneTablePerEquipmentClassicFirst()
+    {
+        // Arrange
+        List<AthleteRecord> records =
+        [
+            BuildRecord(isClassic: false, type: Constants.Bench),
+            BuildRecord(isClassic: true, type: Constants.Squat),
+            BuildRecord(isClassic: false, type: Constants.Total),
+        ];
+
+        RegisterHttpClient(records: records);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#islandsmet").TextContent.Trim().ShouldBe("Núverandi íslandsmet (3)");
+            List<string> regions = cut.FindAll(".records-tables [role=region]")
+                .Select(r => r.GetAttribute("aria-label") ?? string.Empty)
+                .ToList();
+            regions.ShouldBe(["Íslandsmet – klassískt", "Íslandsmet – með búnaði"]);
+            cut.FindAll(".records-tables table").Count.ShouldBe(2);
+        });
+    }
+
+    [Fact]
+    public void WhenRecordsSwitchEquipment_RecordsTablesStayIndependentOfSwitch()
+    {
+        // Arrange
+        List<AthleteRecord> records =
+        [
+            BuildRecord(isClassic: true, type: Constants.Squat),
+            BuildRecord(isClassic: false, type: Constants.Bench),
+        ];
+        List<AthletePersonalBest> bests =
+        [
+            BuildBest(isClassic: true, weight: 200m, meetSlug: "classic-meet"),
+            BuildBest(isClassic: false, weight: 250m, meetSlug: "equipped-meet"),
+        ];
+
+        RegisterHttpClient(records: records, personalBests: bests);
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+        cut.WaitForAssertion(() => cut.FindAll(".equipment-switch button").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".equipment-switch button")[1].Click();
+
+        // Assert
+        cut.FindAll(".records-tables table").Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void WhenAthleteHasNoRecords_RecordsSectionAndNavLinkAreAbsent()
+    {
+        // Arrange
+        List<AthletePersonalBest> bests = [BuildBest(isClassic: true, weight: 200m, meetSlug: "classic-meet")];
+        RegisterHttpClient(personalBests: bests);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("#bestaragangur").Count.ShouldBe(1));
+        cut.FindAll("#islandsmet").Count.ShouldBe(0);
+        cut.FindAll(".records-tables").Count.ShouldBe(0);
+        cut.FindAll("a.section-nav-link").Select(a => a.TextContent.Trim()).ShouldNotContain("Íslandsmet");
     }
 
     public void Dispose()
@@ -786,6 +860,20 @@ public sealed class AthleteDetailsPageTests : IDisposable
         _handler?.Dispose();
         _context.Dispose();
     }
+
+    private static AthleteRecord BuildRecord(bool isClassic, string type) =>
+        new(
+            Date: new DateOnly(2024, 3, 15),
+            IsClassic: isClassic,
+            IsSingleLift: false,
+            IsWithinPowerlifting: false,
+            IsStandaloneDiscipline: false,
+            WeightCategory: "83 kg",
+            AgeCategory: "Opinn flokkur",
+            Type: type,
+            Weight: 200.0m,
+            Meet: "Test Meet",
+            MeetSlug: "test-meet");
 
     private static AthletePersonalBest BuildBest(
         bool isClassic,
