@@ -8,5 +8,6 @@ public sealed record class AthleteDetails(
     string? ClubSlug,
     string? ClubShortTitle,
     string? ClubLogoImageFilename,
-    int RecordCount,
-    string? ProfileImageFilename);
+    string? ProfileImageFilename,
+    string? AgeCategory,
+    string? LatestWeightCategory);
