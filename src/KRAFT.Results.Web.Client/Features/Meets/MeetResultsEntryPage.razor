@@ -1,0 +1,235 @@
+@page "/meets/{slug}/results"
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@attribute [Authorize(Roles = "Admin")]
+
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+
+@implements IAsyncDisposable
+
+@inject HttpClient HttpClient
+
+<PageTitle>Skrá úrslit</PageTitle>
+
+<a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
+<h1>Skrá úrslit</h1>
+
+<DataLoader T="EntryPageData" Loader="LoadAsync" Noun="mót">
+    <ChildContent Context="pageData">
+        @{
+            if (!ReferenceEquals(_lastPageData, pageData))
+            {
+                _lastPageData = pageData;
+                Meet = pageData.Meet;
+                Participations = pageData.Participations;
+                IncludedDisciplines = pageData.IncludedDisciplines;
+                ShowIpfPoints = pageData.ShowIpfPoints;
+                ShowClubs = pageData.ShowClubs;
+            }
+        }
+
+        <p class="meet-line">@Meet?.Title, @(Meet is not null ? DisplayFormat.Date(Meet.StartDate) : string.Empty)</p>
+
+        @if (Meet is not null)
+        {
+            <AddParticipantForm MeetId="Meet.MeetId"
+                                IncludedDisciplines="IncludedDisciplines"
+                                MeetStartDate="Meet.StartDate"
+                                RegisteredAthletes="@Participations.Select(p => p.AthleteSlug).ToHashSet()"
+                                OnParticipantAdded="ReloadParticipations" />
+        }
+
+        <MeetResultsGroups Participations="Participations"
+                           IncludedDisciplines="IncludedDisciplines"
+                           ShowIpfPoints="ShowIpfPoints"
+                           ShowClubs="ShowClubs"
+                           IsAdmin="true"
+                           OnParticipantRemoved="ReloadParticipations"
+                           OnBodyWeightUpdated="ReloadParticipations"
+                           OnSaveError="AddToast" />
+    </ChildContent>
+</DataLoader>
+
+<div class="toast-stack" aria-live="polite">
+    @foreach (ToastItem toast in _toasts)
+    {
+        <div class="toast-item @(toast.IsExiting ? "toast-item-exiting" : null)" @key="toast.Id">
+            <span>@toast.Message</span>
+            <button class="toast-close" @onclick="() => DismissToast(toast.Id)" aria-label="Loka"><span aria-hidden="true">×</span></button>
+        </div>
+    }
+</div>
+
+@code {
+    private sealed class ToastItem(Guid Id, string Message)
+    {
+        public Guid Id { get; } = Id;
+        public string Message { get; } = Message;
+        public bool IsExiting { get; set; }
+    }
+
+    private sealed record EntryPageData(
+        MeetDetails Meet,
+        IReadOnlyList<MeetParticipation> Participations,
+        Dictionary<Discipline, bool> IncludedDisciplines,
+        bool ShowIpfPoints,
+        bool ShowClubs);
+
+    private const int MaxToasts = 5;
+    private const int ToastDurationMs = 4000;
+    private const int ToastExitDurationMs = 300;
+
+    private readonly List<ToastItem> _toasts = [];
+    private readonly Dictionary<Guid, CancellationTokenSource> _toastTimers = [];
+    private readonly CancellationTokenSource _disposeCts = new();
+
+    private EntryPageData? _lastPageData;
+
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private MeetDetails? Meet;
+    private IReadOnlyList<MeetParticipation> Participations = [];
+    private Dictionary<Discipline, bool> IncludedDisciplines = new();
+    private bool ShowIpfPoints;
+    private bool ShowClubs;
+
+    private async Task<EntryPageData?> LoadAsync()
+    {
+        MeetDetails? meet = await HttpClient.GetFromJsonAsync<MeetDetails>($"/meets/{Slug}");
+
+        if (meet is null)
+        {
+            return null;
+        }
+
+        IReadOnlyList<MeetParticipation> participations =
+            await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
+
+        Dictionary<Discipline, bool> attemptWeights = participations
+            .SelectMany(p => p.Attempts)
+            .GroupBy(a => a.Discipline)
+            .ToDictionary(g => g.Key, g => g.Any(a => a.Weight > 0));
+
+        Dictionary<Discipline, bool> includedDisciplines = meet.Disciplines
+            .ToDictionary(d => d, d => attemptWeights.GetValueOrDefault(d, false));
+
+        bool showIpfPoints = participations.Any(x => x.IpfPoints > 0);
+        bool showClubs = participations.Any(p => !string.IsNullOrWhiteSpace(p.Club));
+
+        return new EntryPageData(meet, participations, includedDisciplines, showIpfPoints, showClubs);
+    }
+
+    private async Task AddToast(string message)
+    {
+        if (_toasts.Count >= MaxToasts)
+        {
+            ToastItem oldest = _toasts[0];
+            if (_toastTimers.TryGetValue(oldest.Id, out CancellationTokenSource? oldestCts))
+            {
+                await oldestCts.CancelAsync();
+                oldestCts.Dispose();
+                _toastTimers.Remove(oldest.Id);
+            }
+
+            _toasts.Remove(oldest);
+        }
+
+        Guid id = Guid.NewGuid();
+        CancellationTokenSource cts = new();
+        _toastTimers[id] = cts;
+        _toasts.Add(new ToastItem(id, message));
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(ToastDurationMs, cts.Token);
+            await RemoveToast(id);
+        }
+        catch (OperationCanceledException)
+        {
+            // Dismissed manually or page disposed
+        }
+    }
+
+    private async Task DismissToast(Guid id)
+    {
+        if (_toastTimers.TryGetValue(id, out CancellationTokenSource? cts))
+        {
+            await cts.CancelAsync();
+        }
+
+        await RemoveToast(id);
+    }
+
+    private async Task RemoveToast(Guid id)
+    {
+        ToastItem? toast = _toasts.FirstOrDefault(t => t.Id == id);
+        if (toast is null || toast.IsExiting)
+        {
+            return;
+        }
+
+        toast.IsExiting = true;
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(ToastExitDurationMs, _disposeCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Page disposed — stop without further UI updates
+            return;
+        }
+
+        _toasts.Remove(toast);
+
+        if (_toastTimers.TryGetValue(id, out CancellationTokenSource? cts))
+        {
+            cts.Dispose();
+            _toastTimers.Remove(id);
+        }
+
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _disposeCts.CancelAsync();
+
+        foreach (CancellationTokenSource cts in _toastTimers.Values)
+        {
+            await cts.CancelAsync();
+            cts.Dispose();
+        }
+
+        _toastTimers.Clear();
+        _toasts.Clear();
+        _disposeCts.Dispose();
+    }
+
+    private async Task ReloadParticipations()
+    {
+        try
+        {
+            Participations = await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
+
+            Dictionary<Discipline, bool> attemptWeights = Participations
+                .SelectMany(p => p.Attempts)
+                .GroupBy(a => a.Discipline)
+                .ToDictionary(g => g.Key, g => g.Any(a => a.Weight > 0));
+
+            IncludedDisciplines = (Meet?.Disciplines ?? [])
+                .ToDictionary(d => d, d => attemptWeights.GetValueOrDefault(d, false));
+
+            ShowIpfPoints = Participations.Any(x => x.IpfPoints > 0);
+        }
+        catch (HttpRequestException)
+        {
+            // Keep existing data if reload fails
+        }
+    }
+}

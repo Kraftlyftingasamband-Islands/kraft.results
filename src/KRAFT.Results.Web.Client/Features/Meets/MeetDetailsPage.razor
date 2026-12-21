@@ -4,13 +4,9 @@
 @using KRAFT.Results.Contracts.TeamCompetition
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.TeamCompetition
-@using Microsoft.AspNetCore.Components.Authorization
-
-@implements IAsyncDisposable
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
-@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <DataLoader T="MeetPageData" Loader="LoadAsync" Noun="mót">
     <ChildContent Context="pageData">
@@ -29,7 +25,6 @@
                 IsPreGenderSplit = pageData.IsPreGenderSplit;
                 _meetRecords = pageData.MeetRecords;
                 _navLinks = pageData.NavLinks;
-                _isAdmin = pageData.IsAdmin;
             }
         }
 
@@ -37,6 +32,7 @@
             <h1>@Meet?.Title</h1>
             <AuthorizeView Roles="Admin">
                 <div class="admin-actions">
+                    <a href="/meets/@Slug/results" class="btn-action" aria-label="Skrá úrslit">Skrá úrslit</a>
                     <a href="/meets/@Slug/edit" class="btn-action" aria-label="Breyta móti">
                         <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
@@ -77,17 +73,6 @@
             }
         </p>
 
-        <AuthorizeView Roles="Admin">
-            @if (Meet is not null)
-            {
-                <AddParticipantForm MeetId="Meet.MeetId"
-                                    IncludedDisciplines="IncludedDisciplines"
-                                    MeetStartDate="Meet.StartDate"
-                                    RegisteredAthletes="@Participations.Select(p => p.AthleteSlug).ToHashSet()"
-                                    OnParticipantAdded="ReloadParticipations" />
-            }
-        </AuthorizeView>
-
         <SectionNav Links="_navLinks" />
 
         @if (ShowIpfPointLeaders)
@@ -127,63 +112,10 @@
 
         <h2 id="urslit">Úrslit</h2>
 
-        <div class="results-container">
-            @foreach (var genderAgeAgeCategory in Participations
-                .Where(x => !string.IsNullOrEmpty(x.AgeCategory))
-                .GroupBy(x => new { x.Gender, x.AgeCategory, x.AgeCategorySlug })
-                .OrderBy(x => Array.IndexOf(Constants.AgeCategoryOrder, x.Key.AgeCategorySlug.Length > 0 ? char.ToUpperInvariant(x.Key.AgeCategorySlug[0]) : ' '))
-                .ThenBy(x => x.Key.AgeCategorySlug)
-                .ThenByDescending(x => x.Key.Gender))
-            {
-                <section class="card-section">
-                    <h3>@genderAgeAgeCategory.Key.Gender — @genderAgeAgeCategory.Key.AgeCategory</h3>
-                    <br />
-
-                    @foreach (IGrouping<string, MeetParticipation> weightCategory in genderAgeAgeCategory
-                        .GroupBy(x => x.WeightCategory)
-                        .OrderBy(x => x.Max(y => y.BodyWeight)))
-                    {
-                        <h4>@weightCategory.Key kg</h4>
-
-                        <div class="card-col-headers" style="@($"--grid-template: {ResultsGridTemplate}")" aria-hidden="true">
-                            <span></span>
-                            <span>Nafn</span>
-                            @if (ShowClubs)
-                            {
-                                <span class="col-header-center">Félag</span>
-                            }
-                            @foreach (Discipline disc in IncludedDisciplines.Keys.OrderBy(d => (byte)d))
-                            {
-                                <span class="col-header-center">@disc.ToDisplayName()</span>
-                            }
-                            <span class="col-header-right">@Constants.Total</span>
-                            @if (ShowIpfPoints)
-                            {
-                                <span class="col-header-right">IPF stig</span>
-                            }
-                        </div>
-
-                        @foreach (MeetParticipation p in weightCategory
-                            .OrderBy(x => x.Disqualified)
-                            .ThenBy(x => x.Rank <= 0)
-                            .ThenBy(x => x.Rank)
-                            .ThenBy(x => x.Athlete))
-                        {
-                            <ParticipationCard Participation="p"
-                                               ShowIpfPoints="ShowIpfPoints"
-                                               ShowClub="ShowClubs"
-                                               IncludedDisciplines="IncludedDisciplines"
-                                               DesktopGridTemplate="@ResultsGridTemplate"
-                                               IsAdmin="_isAdmin"
-                                               OnParticipantRemoved="ReloadParticipations"
-                                               OnBodyWeightUpdated="ReloadParticipations"
-                                               OnSaveError="AddToast" />
-                        }
-                    }
-                </section>
-                <br />
-            }
-        </div>
+        <MeetResultsGroups Participations="Participations"
+                           IncludedDisciplines="IncludedDisciplines"
+                           ShowIpfPoints="ShowIpfPoints"
+                           ShowClubs="ShowClubs" />
 
         @if (ShowTeamStandings && _teamPointsResponse is not null)
         {
@@ -253,24 +185,7 @@
     </ChildContent>
 </DataLoader>
 
-<div class="toast-stack" aria-live="polite">
-    @foreach (ToastItem toast in _toasts)
-    {
-        <div class="toast-item @(toast.IsExiting ? "toast-item-exiting" : null)" @key="toast.Id">
-            <span>@toast.Message</span>
-            <button class="toast-close" @onclick="() => DismissToast(toast.Id)" aria-label="Loka"><span aria-hidden="true">×</span></button>
-        </div>
-    }
-</div>
-
 @code {
-    private sealed class ToastItem(Guid Id, string Message)
-    {
-        public Guid Id { get; } = Id;
-        public string Message { get; } = Message;
-        public bool IsExiting { get; set; }
-    }
-
     private sealed record MeetPageData(
         MeetDetails Meet,
         IReadOnlyList<MeetParticipation> Participations,
@@ -282,21 +197,11 @@
         bool ShowTeamStandings,
         bool IsPreGenderSplit,
         IReadOnlyList<MeetRecordEntry> MeetRecords,
-        IReadOnlyList<SectionNav.SectionNavLink> NavLinks,
-        bool IsAdmin);
-
-    private const int MaxToasts = 5;
-    private const int ToastDurationMs = 4000;
-    private const int ToastExitDurationMs = 300;
-
-    private readonly List<ToastItem> _toasts = [];
-    private readonly Dictionary<Guid, CancellationTokenSource> _toastTimers = [];
-    private readonly CancellationTokenSource _disposeCts = new();
+        IReadOnlyList<SectionNav.SectionNavLink> NavLinks);
 
     private ConfirmDialog? _deleteDialog;
     private bool _isDeleting;
     private string? _deleteErrorMessage;
-    private bool _isAdmin;
     private MeetPageData? _lastPageData;
     private IReadOnlyList<MeetRecordEntry> _meetRecords = [];
     private IReadOnlyList<SectionNav.SectionNavLink> _navLinks = [];
@@ -313,20 +218,6 @@
     private bool ShowClubs;
     private bool ShowTeamStandings;
     private bool IsPreGenderSplit;
-
-    private string ResultsGridTemplate
-    {
-        get
-        {
-            string discPart = string.Join(" ", IncludedDisciplines.Keys
-                .OrderBy(d => (byte)d)
-                .Select(_ => "1fr"));
-            string clubPart = ShowClubs ? "58px " : string.Empty;
-            return ShowIpfPoints
-                ? $"22px 280px {clubPart}{discPart} 63px 68px"
-                : $"22px 280px {clubPart}{discPart} 63px";
-        }
-    }
 
     private async Task<MeetPageData?> LoadAsync()
     {
@@ -375,9 +266,6 @@
         if (showTeamStandings) { navLinks.Add(new SectionNav.SectionNavLink("Liðakeppni", $"/meets/{Slug}#lidakeppni")); }
         if (meetRecords.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Met", $"/meets/{Slug}#met")); }
 
-        AuthenticationState authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-        bool isAdmin = authState.User.IsInRole("Admin");
-
         return new MeetPageData(
             meet,
             participations,
@@ -389,133 +277,7 @@
             showTeamStandings,
             isPreGenderSplit,
             meetRecords,
-            navLinks,
-            isAdmin);
-    }
-
-    private async Task AddToast(string message)
-    {
-        if (_toasts.Count >= MaxToasts)
-        {
-            ToastItem oldest = _toasts[0];
-            if (_toastTimers.TryGetValue(oldest.Id, out CancellationTokenSource? oldestCts))
-            {
-                await oldestCts.CancelAsync();
-                oldestCts.Dispose();
-                _toastTimers.Remove(oldest.Id);
-            }
-
-            _toasts.Remove(oldest);
-        }
-
-        Guid id = Guid.NewGuid();
-        CancellationTokenSource cts = new();
-        _toastTimers[id] = cts;
-        _toasts.Add(new ToastItem(id, message));
-        StateHasChanged();
-
-        try
-        {
-            await Task.Delay(ToastDurationMs, cts.Token);
-            await RemoveToast(id);
-        }
-        catch (OperationCanceledException)
-        {
-            // Dismissed manually or page disposed
-        }
-    }
-
-    private async Task DismissToast(Guid id)
-    {
-        if (_toastTimers.TryGetValue(id, out CancellationTokenSource? cts))
-        {
-            await cts.CancelAsync();
-        }
-
-        await RemoveToast(id);
-    }
-
-    private async Task RemoveToast(Guid id)
-    {
-        ToastItem? toast = _toasts.FirstOrDefault(t => t.Id == id);
-        if (toast is null || toast.IsExiting)
-        {
-            return;
-        }
-
-        toast.IsExiting = true;
-        StateHasChanged();
-
-        try
-        {
-            await Task.Delay(ToastExitDurationMs, _disposeCts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // Page disposed — stop without further UI updates
-            return;
-        }
-
-        _toasts.Remove(toast);
-
-        if (_toastTimers.TryGetValue(id, out CancellationTokenSource? cts))
-        {
-            cts.Dispose();
-            _toastTimers.Remove(id);
-        }
-
-        StateHasChanged();
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await _disposeCts.CancelAsync();
-
-        foreach (CancellationTokenSource cts in _toastTimers.Values)
-        {
-            await cts.CancelAsync();
-            cts.Dispose();
-        }
-
-        _toastTimers.Clear();
-        _toasts.Clear();
-        _disposeCts.Dispose();
-    }
-
-    private async Task ReloadMeetRecords()
-    {
-        try
-        {
-            _meetRecords = await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetRecordEntry>>($"/meets/{Slug}/records") ?? [];
-        }
-        catch (HttpRequestException)
-        {
-            _meetRecords = [];
-        }
-    }
-
-    private async Task ReloadParticipations()
-    {
-        try
-        {
-            Participations = await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
-
-            Dictionary<Discipline, bool> attemptWeights = Participations
-                .SelectMany(p => p.Attempts)
-                .GroupBy(a => a.Discipline)
-                .ToDictionary(g => g.Key, g => g.Any(a => a.Weight > 0));
-
-            IncludedDisciplines = (Meet?.Disciplines ?? [])
-                .ToDictionary(d => d, d => attemptWeights.GetValueOrDefault(d, false));
-
-            ShowIpfPoints = Participations.Any(x => x.IpfPoints > 0);
-
-            await ReloadMeetRecords();
-        }
-        catch (HttpRequestException)
-        {
-            // Keep existing data if reload fails
-        }
+            navLinks);
     }
 
     private async Task ShowDeleteDialog()

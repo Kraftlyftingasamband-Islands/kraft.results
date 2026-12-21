@@ -1,0 +1,100 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+
+<div class="results-container">
+    @foreach (var genderAgeAgeCategory in Participations
+        .Where(x => !string.IsNullOrEmpty(x.AgeCategory))
+        .GroupBy(x => new { x.Gender, x.AgeCategory, x.AgeCategorySlug })
+        .OrderBy(x => Array.IndexOf(Constants.AgeCategoryOrder, x.Key.AgeCategorySlug.Length > 0 ? char.ToUpperInvariant(x.Key.AgeCategorySlug[0]) : ' '))
+        .ThenBy(x => x.Key.AgeCategorySlug)
+        .ThenByDescending(x => x.Key.Gender))
+    {
+        <section class="card-section">
+            <h3>@genderAgeAgeCategory.Key.Gender — @genderAgeAgeCategory.Key.AgeCategory</h3>
+            <br />
+
+            @foreach (IGrouping<string, MeetParticipation> weightCategory in genderAgeAgeCategory
+                .GroupBy(x => x.WeightCategory)
+                .OrderBy(x => x.Max(y => y.BodyWeight)))
+            {
+                <h4>@weightCategory.Key kg</h4>
+
+                <div class="card-col-headers" style="@($"--grid-template: {ResultsGridTemplate}")" aria-hidden="true">
+                    <span></span>
+                    <span>Nafn</span>
+                    @if (ShowClubs)
+                    {
+                        <span class="col-header-center">Félag</span>
+                    }
+                    @foreach (Discipline disc in IncludedDisciplines.Keys.OrderBy(d => (byte)d))
+                    {
+                        <span class="col-header-center">@disc.ToDisplayName()</span>
+                    }
+                    <span class="col-header-right">@Constants.Total</span>
+                    @if (ShowIpfPoints)
+                    {
+                        <span class="col-header-right">IPF stig</span>
+                    }
+                </div>
+
+                @foreach (MeetParticipation p in weightCategory
+                    .OrderBy(x => x.Disqualified)
+                    .ThenBy(x => x.Rank <= 0)
+                    .ThenBy(x => x.Rank)
+                    .ThenBy(x => x.Athlete))
+                {
+                    <ParticipationCard Participation="p"
+                                       ShowIpfPoints="ShowIpfPoints"
+                                       ShowClub="ShowClubs"
+                                       IncludedDisciplines="IncludedDisciplines"
+                                       DesktopGridTemplate="@ResultsGridTemplate"
+                                       IsAdmin="IsAdmin"
+                                       OnParticipantRemoved="OnParticipantRemoved"
+                                       OnBodyWeightUpdated="OnBodyWeightUpdated"
+                                       OnSaveError="OnSaveError" />
+                }
+            }
+        </section>
+        <br />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MeetParticipation> Participations { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Dictionary<Discipline, bool> IncludedDisciplines { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public bool ShowIpfPoints { get; set; }
+
+    [Parameter, EditorRequired]
+    public bool ShowClubs { get; set; }
+
+    [Parameter]
+    public bool IsAdmin { get; set; }
+
+    [Parameter]
+    public EventCallback OnParticipantRemoved { get; set; }
+
+    [Parameter]
+    public EventCallback OnBodyWeightUpdated { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnSaveError { get; set; }
+
+    private string ResultsGridTemplate
+    {
+        get
+        {
+            string discPart = string.Join(" ", IncludedDisciplines.Keys
+                .OrderBy(d => (byte)d)
+                .Select(_ => "1fr"));
+            string clubPart = ShowClubs ? "58px " : string.Empty;
+            return ShowIpfPoints
+                ? $"22px 280px {clubPart}{discPart} 63px 68px"
+                : $"22px 280px {clubPart}{discPart} 63px";
+        }
+    }
+}

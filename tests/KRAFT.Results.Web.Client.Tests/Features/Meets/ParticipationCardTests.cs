@@ -275,6 +275,46 @@ public sealed class ParticipationCardTests : IDisposable
         cut.FindAll(".pill-bad").Count.ShouldBe(0);
     }
 
+    [Fact]
+    public void WhenAdminRoleButNotIsAdmin_RendersNoBodyWeightEditButton()
+    {
+        // Arrange
+        _context.AddAuthorization().SetRoles("Admin");
+        MeetParticipation participation = MakeParticipation([]);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = _context.Render<ParticipationCard>(
+            p => p.Add(c => c.Participation, participation)
+                  .Add(c => c.ShowIpfPoints, false)
+                  .Add(c => c.ShowClub, false)
+                  .Add(c => c.IncludedDisciplines, new Dictionary<Discipline, bool> { [Discipline.Squat] = true })
+                  .Add(c => c.DesktopGridTemplate, "auto")
+                  .Add(c => c.IsAdmin, false));
+
+        // Assert
+        cut.FindAll("button.btn-edit-weight").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void WhenAdminRoleAndIsAdmin_RendersBodyWeightEditButton()
+    {
+        // Arrange
+        _context.AddAuthorization().SetRoles("Admin");
+        MeetParticipation participation = MakeParticipation([]);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = _context.Render<ParticipationCard>(
+            p => p.Add(c => c.Participation, participation)
+                  .Add(c => c.ShowIpfPoints, false)
+                  .Add(c => c.ShowClub, false)
+                  .Add(c => c.IncludedDisciplines, new Dictionary<Discipline, bool> { [Discipline.Squat] = true })
+                  .Add(c => c.DesktopGridTemplate, "auto")
+                  .Add(c => c.IsAdmin, true));
+
+        // Assert
+        cut.FindAll("button.btn-edit-weight").Count.ShouldBe(1);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
