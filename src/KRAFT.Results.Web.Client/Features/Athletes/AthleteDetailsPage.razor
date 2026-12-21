@@ -5,6 +5,7 @@
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Athletes.Components
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Hero
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.BestLifts
 @using Microsoft.AspNetCore.Components.Routing
 
 @inject HttpClient HttpClient
@@ -41,24 +42,55 @@
 
         @if (pageData.PersonalBests.Count > 0 || pageData.Records.Count > 0 || pageData.Participations.Count > 0)
         {
-            <SectionNav Links="@pageData.NavLinks" />
+            <SectionNav Links="@pageData.NavLinks">
+                <Trailing>
+                    @if (pageData.HasBothEquipments)
+                    {
+                        <div class="equipment-switch" role="group" aria-label="Búnaður">
+                            <button type="button" aria-pressed="@(_isClassic ? "true" : "false")" @onclick="() => _isClassic = true">Klassískt</button>
+                            <button type="button" aria-pressed="@(_isClassic ? "false" : "true")" @onclick="() => _isClassic = false">Með búnaði</button>
+                        </div>
+                    }
+                </Trailing>
+            </SectionNav>
         }
 
         @if (pageData.PersonalBests.Count > 0)
         {
             <h2 id="bestaragangur">Besti árangur</h2>
-            <div class="content-column">
-                @foreach (IGrouping<bool, AthletePersonalBest> group in pageData.PersonalBests.GroupBy(x => x.IsClassic).OrderByDescending(g => g.Key))
-                {
-                    <h3>Besti árangur @DisplayNames.EquipmentType(group.Key).ToLowerInvariant()</h3>
-                    <div class="record-list">
-                        @foreach (AthletePersonalBest best in group)
-                        {
-                            <AthletePersonalBestCard Best="best" @key="@($"{best.Discipline}/{best.IsClassic}/{best.IsSingleLift}/{best.Date}")" />
-                        }
-                    </div>
-                }
-            </div>
+            @if (!pageData.HasBothEquipments)
+            {
+                <h3 class="best-lifts-equipment">@DisplayNames.EquipmentType(_isClassic)</h3>
+            }
+
+            List<AthletePersonalBest> selected = pageData.PersonalBests.Where(x => x.IsClassic == _isClassic).ToList();
+            List<AthletePersonalBest> fullPower = selected.Where(x => !x.IsSingleLift).ToList();
+            List<AthletePersonalBest> singleLifts = selected.Where(x => x.IsSingleLift).ToList();
+
+            @if (fullPower.Count > 0)
+            {
+                <div class="best-lift-tiles">
+                    @foreach (AthletePersonalBest best in fullPower)
+                    {
+                        <BestLiftTile Best="best"
+                                      MeetName="@MeetNameFor(pageData, best)"
+                                      Emphasis="@(best.Discipline == Discipline.None)"
+                                      @key="@($"{best.Discipline}/{best.IsClassic}/{best.IsSingleLift}/{best.Date}")" />
+                    }
+                </div>
+            }
+
+            @if (singleLifts.Count > 0)
+            {
+                <div class="best-lift-tiles best-lift-tiles--single">
+                    @foreach (AthletePersonalBest best in singleLifts)
+                    {
+                        <BestLiftTile Best="best"
+                                      MeetName="@MeetNameFor(pageData, best)"
+                                      @key="@($"{best.Discipline}/{best.IsClassic}/{best.IsSingleLift}/{best.Date}")" />
+                    }
+                </div>
+            }
         }
 
         @if (pageData.Records.Count > 0)
@@ -136,7 +168,16 @@
         IReadOnlyList<AthletePersonalBest> PersonalBests,
         IReadOnlyList<AthleteRecord> Records,
         IReadOnlyList<AthleteParticipation> Participations,
-        List<SectionNav.SectionNavLink> NavLinks);
+        List<SectionNav.SectionNavLink> NavLinks)
+    {
+        internal bool HasBothEquipments =>
+            PersonalBests.Any(x => x.IsClassic) && PersonalBests.Any(x => !x.IsClassic);
+    }
+
+    private bool _isClassic = true;
+
+    private static string MeetNameFor(AthletePageData pageData, AthletePersonalBest best) =>
+        pageData.Participations.FirstOrDefault(p => p.MeetSlug == best.MeetSlug)?.Meet ?? "Opna mót";
 
     private ConfirmDialog? _deleteDialog;
     private bool _isDeleting;
@@ -172,6 +213,8 @@
         if (personalBests.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Besti árangur", $"/athletes/{Slug}#bestaragangur")); }
         if (records.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Íslandsmet", $"/athletes/{Slug}#islandsmet")); }
         if (participations.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Ferill", $"/athletes/{Slug}#ferill")); }
+
+        _isClassic = personalBests.Count == 0 || personalBests.Any(x => x.IsClassic);
 
         return new AthletePageData(athlete, personalBests, records, participations, navLinks);
     }

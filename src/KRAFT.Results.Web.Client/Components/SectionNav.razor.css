@@ -31,3 +31,7 @@
         flex-wrap: wrap;
     }
 }
+
+.section-nav-trailing {
+    margin-inline-start: auto;
+}

@@ -125,6 +125,20 @@
     --hero-panel-bar-squat: rgba(255, 255, 255, 0.95);
     --hero-panel-bar-bench: rgba(255, 255, 255, 0.6);
     --hero-panel-bar-deadlift: rgba(255, 255, 255, 0.35);
+
+    /* Best-lift tiles and equipment switch */
+    --tile-total-bg: var(--color-text);
+    --tile-total-text: var(--color-white);
+    --tile-total-text-soft: rgba(255, 255, 255, 0.8);
+    --tile-total-divider: rgba(255, 255, 255, 0.14);
+    --tile-divider: #f0f0f2;
+    --tile-delta: var(--color-success-dark);
+    --tile-delta-on-total: #86efac;
+    --switch-bg: #e4e4e8;
+    --switch-active-bg: var(--color-white);
+    --switch-active-text: var(--color-primary);
+    --switch-text: var(--color-text-secondary);
+    --single-lift-row-border: #d4d4d8;
 }
 
 *, *::before, *::after {
