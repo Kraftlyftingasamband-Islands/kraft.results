@@ -33,6 +33,34 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
     }
 
     [Fact]
+    public async Task KeepsServerRenderedAthletes_WithoutSpinner_WhenPageBecomesInteractive()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.AddInitScriptAsync("""
+            window.__dataLoaderSpinnerSeen = false;
+            new MutationObserver(() => {
+                if (document.querySelector('.data-loader-status')) {
+                    window.__dataLoaderSpinnerSeen = true;
+                }
+            }).observe(document, { childList: true, subtree: true });
+            """);
+
+        // Act
+        await page.GotoAsync($"{_fixture.BaseUrl}/athletes");
+
+        // AthletesIndex focuses the search input once the interactive render has its data.
+        ILocator searchInput = page.Locator("input.search-input");
+        await Expect(searchInput).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // Assert
+        bool spinnerSeen = await page.EvaluateAsync<bool>("() => window.__dataLoaderSpinnerSeen");
+        Assert.False(spinnerSeen);
+        await Expect(page.Locator(".card-grid .card")).Not.ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task FiltersAthletes_WhenSearchTermEntered()
     {
         // Arrange

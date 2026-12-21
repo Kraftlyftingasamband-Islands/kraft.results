@@ -13,7 +13,7 @@
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 
-<DataLoader T="AthletePageData" Loader="LoadAsync" Noun="keppanda">
+<DataLoader T="AthletePageData" Loader="LoadAsync" Noun="keppanda" OnLoaded="SelectInitialEquipment">
     <ChildContent Context="pageData">
         @{
             IReadOnlyList<ProgressionPoint> progression = ProgressionPoint.Series(pageData.Participations, _isClassic);
@@ -189,10 +189,11 @@
         IReadOnlyList<AthleteRecord> records = await recordsTask ?? [];
         IReadOnlyList<AthleteParticipation> participations = await participationsTask ?? [];
 
-        _isClassic = personalBests.Count == 0 || personalBests.Any(x => x.IsClassic);
-
         return new AthletePageData(athlete, personalBests, records, participations);
     }
+
+    private void SelectInitialEquipment(AthletePageData pageData) =>
+        _isClassic = pageData.PersonalBests.Count == 0 || pageData.PersonalBests.Any(x => x.IsClassic);
 
     // Built per render: the progression link follows the equipment switch.
     private List<SectionNav.SectionNavLink> NavLinks(AthletePageData pageData, bool showProgression)

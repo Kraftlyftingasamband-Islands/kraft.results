@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 
 using KRAFT.Results.Web.Client.Components;
 
@@ -10,6 +11,9 @@ namespace KRAFT.Results.Web.Client.Tests.Components;
 
 public sealed class DataLoaderTests : IDisposable
 {
+    private static readonly RenderFragment<string> ResultContent = data => builder =>
+        builder.AddMarkupContent(0, $"<span class='result'>{data}</span>");
+
     private readonly BunitContext _context = new();
 
     [Fact]
@@ -179,8 +183,239 @@ public sealed class DataLoaderTests : IDisposable
         });
     }
 
+    [Fact]
+    public void KeepsServerRenderedData_WithoutCallingLoader_WhenVisitorIsSignedOut()
+    {
+        // Arrange
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        RenderPrerendered("kept", state);
+        int calls = 0;
+        Task<string?> Loader()
+        {
+            calls++;
+            return new TaskCompletionSource<string?>().Task;
+        }
+
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(Loader);
+
+        // Assert
+        cut.Find(".result").TextContent.ShouldBe("kept");
+        cut.FindAll("[role='status']").Count.ShouldBe(0);
+        calls.ShouldBe(0);
+    }
+
+    [Fact]
+    public void InvokesOnLoadedWithKeptData_WhenVisitorIsSignedOut()
+    {
+        // Arrange
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        RenderPrerendered("kept", state);
+        string? loaded = null;
+
+        // Act
+        _context.Render<DataLoader<string>>(
+            p => p.Add(c => c.Loader, () => new TaskCompletionSource<string?>().Task)
+                  .Add(c => c.Noun, "gögn")
+                  .Add(c => c.OnLoaded, (string data) => loaded = data)
+                  .Add(c => c.ChildContent, ResultContent));
+
+        // Assert
+        loaded.ShouldBe("kept");
+    }
+
+    [Fact]
+    public void ShowsKeptDataWithoutSpinnerThenReplacesIt_WhenUserIsSignedIn()
+    {
+        // Arrange
+        BunitAuthorizationContext authorization = _context.AddAuthorization();
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        RenderPrerendered("anonymous", state);
+        authorization.SetAuthorized("user");
+        TaskCompletionSource<string?> tcs = new();
+
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => tcs.Task);
+
+        // Assert
+        cut.Find(".result").TextContent.ShouldBe("anonymous");
+        cut.FindAll("[role='status']").Count.ShouldBe(0);
+        tcs.SetResult("signed-in");
+        cut.WaitForAssertion(() => cut.Find(".result").TextContent.ShouldBe("signed-in"));
+    }
+
+    [Fact]
+    public void ShowsNotFound_WhenSignedInReloadReturnsNull()
+    {
+        // Arrange
+        BunitAuthorizationContext authorization = _context.AddAuthorization();
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        RenderPrerendered("anonymous", state);
+        authorization.SetAuthorized("user");
+
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => Task.FromResult<string?>(null));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.ShouldContain("fannst ekki"));
+    }
+
+    [Fact]
+    public void KeepsData_WhenSerializedJsonIsExactlyAtLimit()
+    {
+        // Arrange
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        string atLimit = new('a', (400 * 1024) - 2);
+        RenderPrerendered(atLimit, state);
+        int calls = 0;
+
+        // Act
+        RenderLoader(() =>
+        {
+            calls++;
+            return Task.FromResult<string?>("fresh");
+        });
+
+        // Assert
+        calls.ShouldBe(0);
+    }
+
+    [Fact]
+    public void LoadsAgain_WhenSerializedJsonExceedsLimit()
+    {
+        // Arrange
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        string overLimit = new('a', (400 * 1024) - 1);
+        RenderPrerendered(overLimit, state);
+
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => Task.FromResult<string?>("fresh"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".result").TextContent.ShouldBe("fresh"));
+    }
+
+    [Fact]
+    public void LoadsAgain_WhenDataCannotBeSerialized()
+    {
+        // Arrange
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        Node cyclic = new();
+        cyclic.Next = cyclic;
+        IRenderedComponent<DataLoader<Node>> prerendered = _context.Render<DataLoader<Node>>(
+            p => p.Add(c => c.Loader, () => Task.FromResult<Node?>(cyclic))
+                  .Add(c => c.Noun, "gögn")
+                  .Add(c => c.ChildContent, _ => builder => builder.AddMarkupContent(0, "<span class='result'>node</span>")));
+        prerendered.Find(".result").TextContent.ShouldBe("node");
+        state.TriggerOnPersisting();
+        int calls = 0;
+
+        // Act
+        _context.Render<DataLoader<Node>>(
+            p => p.Add(c => c.Loader, () =>
+            {
+                calls++;
+                return Task.FromResult<Node?>(new Node());
+            })
+                  .Add(c => c.Noun, "gögn")
+                  .Add(c => c.ChildContent, _ => builder => { }));
+
+        // Assert
+        calls.ShouldBe(1);
+    }
+
+    [Fact]
+    public void LoadsAgain_WhenServerRenderFoundNothing()
+    {
+        // Arrange
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        RenderLoader(() => Task.FromResult<string?>(null));
+        state.TriggerOnPersisting();
+
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => Task.FromResult<string?>("fresh"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".result").TextContent.ShouldBe("fresh"));
+    }
+
+    [Fact]
+    public void LoadsAgain_WhenServerRenderFailed()
+    {
+        // Arrange
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        RenderLoader(() => throw new HttpRequestException("fail"));
+        state.TriggerOnPersisting();
+
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => Task.FromResult<string?>("fresh"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".result").TextContent.ShouldBe("fresh"));
+    }
+
+    [Fact]
+    public void DoesNotShowKeptData_WhenLoaderKeyDiffers()
+    {
+        // Arrange
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        _context.Render(KeyedLoader(2024, () => Task.FromResult<string?>("data-2024")));
+        state.TriggerOnPersisting();
+        TaskCompletionSource<string?> tcs = new();
+
+        // Act
+        IRenderedComponent<IComponent> cut = _context.Render(KeyedLoader(2023, () => tcs.Task));
+
+        // Assert
+        cut.FindAll(".result").Count.ShouldBe(0);
+        cut.Find("[role='status']").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void ShowsKeptData_WhenLoaderKeyMatches()
+    {
+        // Arrange
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        _context.Render(KeyedLoader(2024, () => Task.FromResult<string?>("data-2024")));
+        state.TriggerOnPersisting();
+
+        // Act
+        IRenderedComponent<IComponent> cut = _context.Render(
+            KeyedLoader(2024, () => new TaskCompletionSource<string?>().Task));
+
+        // Assert
+        cut.Find(".result").TextContent.ShouldBe("data-2024");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
+    }
+
+    private static RenderFragment KeyedLoader(int key, Func<Task<string?>> loader) => builder =>
+    {
+        builder.OpenComponent<DataLoader<string>>(0);
+        builder.SetKey(key);
+        builder.AddComponentParameter(1, nameof(DataLoader<string>.Loader), loader);
+        builder.AddComponentParameter(2, nameof(DataLoader<string>.Noun), "gögn");
+        builder.AddComponentParameter(3, nameof(DataLoader<string>.ChildContent), ResultContent);
+        builder.CloseComponent();
+    };
+
+    private IRenderedComponent<DataLoader<string>> RenderLoader(Func<Task<string?>> loader) =>
+        _context.Render<DataLoader<string>>(
+            p => p.Add(c => c.Loader, loader)
+                  .Add(c => c.Noun, "gögn")
+                  .Add(c => c.ChildContent, ResultContent));
+
+    private void RenderPrerendered(string data, BunitPersistentComponentState state)
+    {
+        RenderLoader(() => Task.FromResult<string?>(data));
+        state.TriggerOnPersisting();
+    }
+
+    public sealed class Node
+    {
+        public Node? Next { get; set; }
     }
 }

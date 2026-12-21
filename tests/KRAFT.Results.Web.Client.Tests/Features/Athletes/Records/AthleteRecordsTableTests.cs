@@ -262,6 +262,21 @@ public sealed class AthleteRecordsTableTests : IDisposable
         cut.Find("[role=region]").GetAttribute("aria-label").ShouldBe("Íslandsmet – með búnaði");
     }
 
+    [Fact]
+    public void WhenRerendered_KeepsBenchRecordsOfBothCategoriesFromTheSameLift()
+    {
+        // Arrange
+        AthleteRecord standalone = BuildRecord(type: Constants.Bench) with { IsStandaloneDiscipline = true };
+        AthleteRecord withinPowerlifting = BuildRecord(type: Constants.Bench) with { IsWithinPowerlifting = true };
+        IRenderedComponent<AthleteRecordsTable> cut = RenderTable(standalone, withinPowerlifting);
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Records, [standalone, withinPowerlifting]));
+
+        // Assert
+        cut.FindAll("tbody tr").Count.ShouldBe(2);
+    }
+
     public void Dispose()
     {
         _context.Dispose();

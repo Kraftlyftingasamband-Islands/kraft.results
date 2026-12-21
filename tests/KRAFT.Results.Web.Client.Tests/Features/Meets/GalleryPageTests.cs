@@ -2,10 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 
 using Bunit;
+using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -108,6 +110,36 @@ public sealed class GalleryPageTests : IDisposable
         {
             cut.FindAll(".gallery-thumb").Count.ShouldBe(1);
         });
+    }
+
+    [Fact]
+    public void ClosingLightbox_ReturnsFocusToThumbnail_WhenPhotosWereKept()
+    {
+        // Arrange
+        List<PhotoSummary> photos =
+        [
+            new(ImageFilename: "first.jpg", Photographer: null),
+            new(ImageFilename: "second.jpg", Photographer: null),
+        ];
+        RegisterHttpClient(photos);
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        IRenderedComponent<GalleryPage> prerendered = _context.Render<GalleryPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        prerendered.WaitForAssertion(() => prerendered.FindAll(".gallery-thumb").Count.ShouldBe(2));
+        state.TriggerOnPersisting();
+        IRenderedComponent<GalleryPage> cut = _context.Render<GalleryPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.FindAll(".gallery-thumb")[1].Click();
+
+        // Act
+        cut.Find(".lightbox-close").Click();
+
+        // Assert
+        IReadOnlyList<JSRuntimeInvocation> focusCalls = _context.JSInterop.VerifyFocusAsyncInvoke(calledTimes: 2);
+        ElementReference backdrop = focusCalls[0].Arguments[0].ShouldBeOfType<ElementReference>();
+        ElementReference thumbnail = focusCalls[1].Arguments[0].ShouldBeOfType<ElementReference>();
+        thumbnail.Id.ShouldNotBeNullOrEmpty();
+        thumbnail.Id.ShouldNotBe(backdrop.Id);
     }
 
     public void Dispose()

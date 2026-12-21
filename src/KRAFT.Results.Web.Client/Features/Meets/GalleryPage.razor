@@ -7,7 +7,7 @@
 @inject HttpClient HttpClient
 @inject IConfiguration Configuration
 
-<DataLoader T="GalleryData" Loader="LoadAsync" Noun="myndir">
+<DataLoader T="GalleryData" Loader="LoadAsync" Noun="myndir" OnLoaded="PrepareThumbnailRefs">
     <ChildContent Context="data">
         <div class="page-header">
             <h1>@data.MeetPhotos.MeetTitle — Myndir</h1>
@@ -68,12 +68,13 @@
                 Photographer: p.Photographer))
             .ToList();
 
-        _thumbRefs = Enumerable
-            .Range(0, galleryPhotos.Count)
-            .ToDictionary(i => i, _ => new ElementReference());
-
         return new GalleryData(meetPhotos, galleryPhotos);
     }
+
+    private void PrepareThumbnailRefs(GalleryData data) =>
+        _thumbRefs = Enumerable
+            .Range(0, data.GalleryPhotos.Count)
+            .ToDictionary(i => i, _ => new ElementReference());
 
     private void OpenLightbox(int index)
     {

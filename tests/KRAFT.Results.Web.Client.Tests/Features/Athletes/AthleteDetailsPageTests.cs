@@ -408,6 +408,29 @@ public sealed class AthleteDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void WhenOnlyEquippedBestsExist_KeptPageOpensOnEquippedWithoutNewHttpRequests()
+    {
+        // Arrange
+        List<AthletePersonalBest> personalBests = [BuildBest(isClassic: false, weight: 250m, meetSlug: "equipped-meet")];
+        RegisterHttpClient(personalBests: personalBests);
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        IRenderedComponent<AthleteDetailsPage> prerendered = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+        prerendered.WaitForAssertion(() => prerendered.Find(".best-tile-value"));
+        state.TriggerOnPersisting();
+        int requestsAfterPrerender = _handler.ShouldNotBeNull().RequestCount;
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.Find(".best-lifts-equipment").TextContent.Trim().ShouldBe(DisplayNames.EquipmentType(isClassic: false));
+        cut.Find(".best-tile-value").GetAttribute("href").ShouldBe("/meets/equipped-meet");
+        _handler.RequestCount.ShouldBe(requestsAfterPrerender);
+    }
+
+    [Fact]
     public void WhenSwitchingEquipment_RendersEquippedBestsWithoutNewHttpRequests()
     {
         // Arrange
