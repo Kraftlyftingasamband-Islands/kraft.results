@@ -1,0 +1,16 @@
+@if (Lift.IsRecord)
+{
+    <span class="career-lift career-lift--record @(IsTotal ? "career-lift--total" : null)"><span aria-hidden="true">@Lift.Text</span><span class="visually-hidden">@Lift.AccessibleText</span></span>
+}
+else
+{
+    <span class="career-lift @(IsTotal ? "career-lift--total" : null)">@Lift.Text</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required CareerLift Lift { get; set; }
+
+    [Parameter]
+    public bool IsTotal { get; set; }
+}

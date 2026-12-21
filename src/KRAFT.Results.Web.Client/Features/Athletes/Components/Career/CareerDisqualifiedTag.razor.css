@@ -1,0 +1,10 @@
+.career-dq-tag {
+    align-self: flex-start;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-full);
+    background: var(--color-danger-bg);
+    color: var(--color-danger-dark);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    white-space: nowrap;
+}

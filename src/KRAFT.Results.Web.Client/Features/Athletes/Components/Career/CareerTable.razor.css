@@ -1,0 +1,96 @@
+.career-table-scroll {
+    overflow-x: auto;
+}
+
+.career-table-scroll:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+}
+
+.career-table {
+    width: 100%;
+    min-width: 56rem;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.career-table th,
+.career-table td {
+    padding: 0.6875rem 0.75rem;
+    border-block-end: 1px solid var(--color-border);
+    background: var(--card-bg);
+    text-align: start;
+    vertical-align: middle;
+}
+
+.career-table thead th {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+    background: var(--color-surface-subtle);
+}
+
+.career-table thead th:nth-child(1) { width: 7%; }
+.career-table thead th:nth-child(2) { width: 6%; }
+.career-table thead th:nth-child(3) { width: 40%; }
+
+.career-table abbr {
+    text-decoration: none;
+}
+
+.career-table tbody tr:last-child > * {
+    border-block-end: 0;
+}
+
+.career-table tbody th {
+    font-weight: 400;
+}
+
+/* Sticky cells need an opaque background so scrolled cells do not show through */
+.career-table-sticky {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    box-shadow: 1px 0 0 var(--color-border);
+}
+
+.career-table .career-table-num {
+    text-align: end;
+    white-space: nowrap;
+}
+
+.career-table-meet {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1875rem;
+    min-width: 15rem;
+}
+
+.career-table-meet-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.career-meet-link {
+    font-weight: 600;
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.career-meet-link:hover {
+    color: var(--color-primary);
+    text-decoration: underline;
+}
+
+.career-table-points {
+    color: var(--color-text-secondary);
+}
+
+.career-row--dq > * {
+    opacity: 0.6;
+}

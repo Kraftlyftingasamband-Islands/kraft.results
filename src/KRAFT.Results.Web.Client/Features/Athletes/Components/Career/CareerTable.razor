@@ -1,0 +1,49 @@
+@using KRAFT.Results.Contracts
+
+<div class="career-table-scroll" tabindex="0" role="region" aria-label="Ferill">
+    <table class="career-table">
+        <thead>
+            <tr>
+                <th scope="col">Dags.</th>
+                <th scope="col">Sæti</th>
+                <th scope="col" class="career-table-sticky">Mót</th>
+                <th scope="col" class="career-table-num"><abbr title="@Constants.Squat">@Discipline.Squat.ToAbbreviation()</abbr></th>
+                <th scope="col" class="career-table-num"><abbr title="@Constants.Bench">@Discipline.Bench.ToAbbreviation()</abbr></th>
+                <th scope="col" class="career-table-num"><abbr title="@Constants.Deadlift">@Discipline.Deadlift.ToAbbreviation()</abbr></th>
+                <th scope="col" class="career-table-num">@Constants.Total</th>
+                <th scope="col" class="career-table-num">IPF GL</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (CareerRow row in Rows)
+            {
+                <tr class="@(row.IsDisqualified ? "career-row--dq" : null)" @key="row.Key">
+                    <td><CareerDateTile Row="row" /></td>
+                    <td><CareerRank Row="row" /></td>
+                    <th scope="row" class="career-table-sticky">
+                        <div class="career-table-meet">
+                            <span class="career-table-meet-name">
+                                <a class="career-meet-link" href="@row.MeetHref">@row.Meet</a>
+                                @if (row.IsDisqualified)
+                                {
+                                    <CareerDisqualifiedTag />
+                                }
+                            </span>
+                            <CareerMeetLine Row="row" />
+                        </div>
+                    </th>
+                    <td class="career-table-num"><CareerLiftValue Lift="row.Squat" /></td>
+                    <td class="career-table-num"><CareerLiftValue Lift="row.Bench" /></td>
+                    <td class="career-table-num"><CareerLiftValue Lift="row.Deadlift" /></td>
+                    <td class="career-table-num"><CareerLiftValue Lift="row.Total" IsTotal="true" /></td>
+                    <td class="career-table-num career-table-points">@row.Points</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<CareerRow> Rows { get; set; }
+}

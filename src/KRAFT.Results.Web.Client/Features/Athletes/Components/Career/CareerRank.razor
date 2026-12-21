@@ -1,0 +1,19 @@
+<span class="@_classes">@Row.Rank</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public required CareerRow Row { get; set; }
+
+    private string _classes = "career-rank";
+
+    protected override void OnParametersSet()
+    {
+        _classes = Row.Medal switch
+        {
+            1 => "career-rank career-rank--gold",
+            2 => "career-rank career-rank--silver",
+            3 => "career-rank career-rank--bronze",
+            _ => "career-rank",
+        };
+    }
+}

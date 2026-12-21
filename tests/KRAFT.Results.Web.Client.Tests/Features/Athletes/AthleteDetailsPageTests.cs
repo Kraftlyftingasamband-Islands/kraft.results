@@ -855,6 +855,72 @@ public sealed class AthleteDetailsPageTests : IDisposable
         cut.FindAll("a.section-nav-link").Select(a => a.TextContent.Trim()).ShouldNotContain("Íslandsmet");
     }
 
+    [Fact]
+    public void WhenAthleteHasParticipations_RendersCareerSectionNewestFirstWithNavLink()
+    {
+        // Arrange
+        List<AthleteParticipation> participations =
+        [
+            Career.CareerTestData.Participation(meet: "Eldra mót", date: new DateOnly(2023, 3, 1)),
+            Career.CareerTestData.Participation(meet: "Nýrra mót", date: new DateOnly(2025, 3, 1), isClassic: false),
+        ];
+        RegisterHttpClient(participations: participations);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h2#ferill").Count.ShouldBe(1));
+        cut.FindAll("table tbody .career-meet-link").Select(a => a.TextContent).ShouldBe(["Nýrra mót", "Eldra mót"]);
+        cut.FindAll("a.section-nav-link").Select(a => a.GetAttribute("href")).ShouldContain("/athletes/test-athlete#ferill");
+    }
+
+    [Fact]
+    public void WhenEquipmentSwitches_CareerTabSelectionHeldByPageIsKept()
+    {
+        // Arrange
+        List<AthletePersonalBest> personalBests =
+        [
+            BuildBest(isClassic: true, weight: 200m, meetSlug: "classic-meet"),
+            BuildBest(isClassic: false, weight: 250m, meetSlug: "equipped-meet"),
+        ];
+        List<AthleteParticipation> participations =
+        [
+            Career.CareerTestData.Participation(meet: "Klassískt mót", isClassic: true),
+            Career.CareerTestData.Participation(meet: "Búnaðarmót", isClassic: false),
+        ];
+        RegisterHttpClient(personalBests: personalBests, participations: participations);
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+        cut.WaitForAssertion(() => cut.FindAll(".career-tabs [role=tab]").Count.ShouldBe(3));
+        cut.FindAll(".career-tabs [role=tab]")[2].Click();
+
+        // Act
+        cut.FindAll(".equipment-switch button")[1].Click();
+
+        // Assert
+        cut.FindAll(".career-tabs [role=tab]")[2].GetAttribute("aria-selected").ShouldBe("true");
+        cut.FindAll("table tbody .career-meet-link").Select(a => a.TextContent).ShouldBe(["Búnaðarmót"]);
+    }
+
+    [Fact]
+    public void WhenAthleteHasNoParticipations_CareerSectionAndNavLinkAreAbsent()
+    {
+        // Arrange
+        List<AthletePersonalBest> bests = [BuildBest(isClassic: true, weight: 200m, meetSlug: "classic-meet")];
+        RegisterHttpClient(personalBests: bests);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("#bestaragangur").Count.ShouldBe(1));
+        cut.FindAll("#ferill").Count.ShouldBe(0);
+        cut.FindAll("a.section-nav-link").Select(a => a.TextContent.Trim()).ShouldNotContain("Ferill");
+    }
+
     public void Dispose()
     {
         _handler?.Dispose();

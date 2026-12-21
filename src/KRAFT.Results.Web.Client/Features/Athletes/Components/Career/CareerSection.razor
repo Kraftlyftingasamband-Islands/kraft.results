@@ -1,0 +1,105 @@
+@using KRAFT.Results.Contracts.Athletes
+
+<div class="career-head">
+    <h2 id="ferill">Ferill <span class="career-count">@_visibleRows.Count mót</span></h2>
+    <div class="career-tabs" role="tablist" aria-label="Tegund móts">
+        <button type="button"
+                role="tab"
+                id="ferill-tab-allt"
+                class="career-tab"
+                aria-selected="@(_selected is null ? "true" : "false")"
+                aria-controls="ferill-panel"
+                @onclick="() => SelectAsync(null)">
+            Allt <span class="career-tab-count">@_rows.Count</span>
+        </button>
+        @for (int i = 0; i < _tabs.Count; i++)
+        {
+            (CareerTab tab, int count) = _tabs[i];
+            string id = $"ferill-tab-{i}";
+            <button type="button"
+                    role="tab"
+                    id="@id"
+                    class="career-tab"
+                    aria-selected="@(tab == _selected ? "true" : "false")"
+                    aria-controls="ferill-panel"
+                    @onclick="() => SelectAsync(tab)"
+                    @key="tab">
+                @tab.Label <span class="career-tab-count">@count</span>
+            </button>
+        }
+    </div>
+</div>
+<div class="career-host">
+    <Card CssClass="career-card">
+        <div id="ferill-panel" role="tabpanel" aria-labelledby="@_selectedTabId">
+            <div class="career-phone">
+                <CareerList Rows="_visibleRows" />
+            </div>
+            <div class="career-desktop">
+                <CareerTable Rows="_visibleRows" />
+            </div>
+        </div>
+        @if (_legendSample is not null)
+        {
+            <p class="career-legend">
+                <span class="career-legend-swatch" aria-hidden="true">@_legendSample</span>
+                Íslandsmet sett á mótinu, enn í gildi
+            </p>
+        }
+    </Card>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthleteParticipation> Participations { get; set; }
+
+    [Parameter]
+    public CareerTab? SelectedTab { get; set; }
+
+    [Parameter]
+    public EventCallback<CareerTab?> SelectedTabChanged { get; set; }
+
+    private IReadOnlyList<CareerRow> _rows = [];
+    private List<(CareerTab Tab, int Count)> _tabs = [];
+    private CareerTab? _selected;
+    private IReadOnlyList<CareerRow> _visibleRows = [];
+    private string _selectedTabId = "ferill-tab-allt";
+    private string? _legendSample;
+
+    protected override void OnParametersSet()
+    {
+        _rows = CareerRow.FromParticipations(Participations);
+
+        // Tabs follow the API's meet-category order, classic before equipped within a meet type.
+        List<CareerTab> combinations = Participations
+            .Select(p => new CareerTab(p.MeetType, p.IsClassic))
+            .Distinct()
+            .GroupBy(t => t.MeetType)
+            .SelectMany(g => g.OrderByDescending(t => t.IsClassic))
+            .ToList();
+
+        // A single combination holds the same rows as "Allt", so it gets no tab of its own.
+        _tabs = combinations.Count > 1
+            ? combinations.Select(t => (t, _rows.Count(r => r.Tab == t))).ToList()
+            : [];
+
+        Apply(SelectedTab);
+    }
+
+    private async Task SelectAsync(CareerTab? tab)
+    {
+        Apply(tab);
+        await SelectedTabChanged.InvokeAsync(_selected);
+    }
+
+    private void Apply(CareerTab? tab)
+    {
+        int index = tab is null ? -1 : _tabs.FindIndex(t => t.Tab == tab);
+        _selected = index >= 0 ? tab : null;
+        _selectedTabId = index >= 0 ? $"ferill-tab-{index}" : "ferill-tab-allt";
+        _visibleRows = _selected is null ? _rows : _rows.Where(r => r.Tab == _selected).ToList();
+        _legendSample = _visibleRows
+            .SelectMany(r => new[] { r.Squat, r.Bench, r.Deadlift, r.Total })
+            .FirstOrDefault(l => l.IsRecord)?.Text;
+    }
+}

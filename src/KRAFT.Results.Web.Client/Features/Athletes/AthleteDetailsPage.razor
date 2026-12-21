@@ -3,10 +3,10 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Web.Client.Components
-@using KRAFT.Results.Web.Client.Features.Athletes.Components
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Hero
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.BestLifts
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Records
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Career
 @using Microsoft.AspNetCore.Components.Routing
 
 @inject HttpClient HttpClient
@@ -107,43 +107,7 @@
 
         @if (pageData.Participations.Count > 0)
         {
-            <h2 id="ferill">Ferill (@pageData.Participations.Count)</h2>
-
-            int groupIndex = 0;
-            @foreach (IGrouping<string, AthleteParticipation> meetType in pageData.Participations.GroupBy(x => x.MeetType))
-            {
-                if (groupIndex == 0)
-                {
-                    <details class="career-group" open>
-                        <summary class="career-group-summary">@meetType.Key</summary>
-                        <div class="content-column card-list">
-                            @foreach (AthleteParticipation p in meetType)
-                            {
-                                <AthleteParticipationCard
-                                    Participation="p"
-                                    MeetType="@meetType.Key"
-                                    ShowIpfPoints="@true" />
-                            }
-                        </div>
-                    </details>
-                }
-                else
-                {
-                    <details class="career-group">
-                        <summary class="career-group-summary">@meetType.Key</summary>
-                        <div class="content-column card-list">
-                            @foreach (AthleteParticipation p in meetType)
-                            {
-                                <AthleteParticipationCard
-                                    Participation="p"
-                                    MeetType="@meetType.Key"
-                                    ShowIpfPoints="@true" />
-                            }
-                        </div>
-                    </details>
-                }
-                groupIndex++;
-            }
+            <CareerSection Participations="@pageData.Participations" @bind-SelectedTab="_careerTab" />
         }
 
         <ConfirmDialog @ref="_deleteDialog"
@@ -170,6 +134,9 @@
     }
 
     private bool _isClassic = true;
+
+    // Held by the page so other sections (the progression chart) can select a career tab.
+    private CareerTab? _careerTab;
 
     private static string MeetNameFor(AthletePageData pageData, AthletePersonalBest best) =>
         pageData.Participations.FirstOrDefault(p => p.MeetSlug == best.MeetSlug)?.Meet ?? "Opna mót";

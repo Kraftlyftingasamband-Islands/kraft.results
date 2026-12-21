@@ -698,7 +698,6 @@ h1:focus {
 .rhc-current {
     --card-bg: color-mix(in oklch, var(--color-primary) 6%, transparent);
 }
-.ap-card-dq { --card-bg: color-mix(in oklch, var(--color-text-muted) 8%, transparent); }
 .p-card-dq { --card-bg: color-mix(in oklch, var(--color-text-muted) 8%, transparent); }
 .card-flush { --card-padding: 0; overflow: hidden; }
 .card-container { container-type: inline-size; }
