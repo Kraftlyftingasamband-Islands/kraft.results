@@ -36,41 +36,17 @@
             _pills.Add(new MetaPill(PillKind.SingleLift, Constants.SingeLift));
         }
 
-        if (Best.Matches.Count > 0)
-        {
-            string pillText = Best.Matches.Count == 1
-                ? "★ Íslandsmet"
-                : $"★ Íslandsmet ×{Best.Matches.Count}";
+        MetaPill? recordPill = PersonalBestRecordPill.Create(Best.Matches);
 
-            string tooltip = string.Join("\n", Best.Matches.Select(BuildMatchLine));
-            _pills.Add(new MetaPill(PillKind.Record, pillText, tooltip));
+        if (recordPill is not null)
+        {
+            _pills.Add(recordPill);
         }
 
-        string recordSuffix = Best.Matches.Count > 0
-            ? " — " + string.Join(", ", Best.Matches.Select(BuildMatchLine))
-            : string.Empty;
-
-        _valueAriaLabel = $"{_name} — {DisplayFormat.Weight(Best.Weight)} kg{recordSuffix}";
+        _valueAriaLabel = $"{_name} — {DisplayFormat.Weight(Best.Weight)} kg{PersonalBestRecordPill.AriaLabelSuffix(Best.Matches)}";
 
         _cssClass = Best.Discipline == Discipline.None
             ? "card-spaced esc-total"
             : "card-spaced";
-    }
-
-    private static string BuildMatchLine(AthleteRecordMatch match)
-    {
-        string line = $"{match.AgeCategory} · {match.WeightCategory}";
-
-        if (match.IsWithinPowerlifting)
-        {
-            return $"{line} (kraftlyftingar)";
-        }
-
-        if (match.IsSingleLift || match.IsStandaloneDiscipline)
-        {
-            return $"{line} (stök grein)";
-        }
-
-        return line;
     }
 }

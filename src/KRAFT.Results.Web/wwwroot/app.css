@@ -105,6 +105,26 @@
     /* Meet-category pill — neutral-slate categorical tint (matches legacy discipline pill) */
     --pill-tint-meet-category: color-mix(in oklch, var(--color-text-secondary) 12%, transparent);
     --pill-text-meet-category: var(--color-text-secondary);
+
+    /* Athlete hero — identity tags, club monogram and best-total panel */
+    --hero-tag-neutral-bg: var(--color-surface-subtle);
+    --hero-tag-neutral-text: var(--color-text-secondary);
+    --hero-tag-weight-bg: var(--pill-tint-weight);
+    --hero-tag-weight-text: var(--color-primary);
+    --hero-tag-age-bg: var(--pill-tint-age);
+    --hero-tag-age-text: var(--color-success-dark);
+    --hero-club-monogram-bg: var(--color-primary);
+    --hero-club-monogram-text: var(--color-white);
+    --hero-photo-placeholder-bg: var(--color-primary-light);
+    --hero-photo-placeholder-text: var(--color-primary);
+    --hero-panel-bg: var(--color-primary);
+    --hero-panel-text: var(--color-white);
+    --hero-panel-text-muted: var(--color-on-primary);
+    --hero-panel-text-soft: var(--color-on-primary-soft);
+    --hero-panel-divider: rgba(255, 255, 255, 0.15);
+    --hero-panel-bar-squat: rgba(255, 255, 255, 0.95);
+    --hero-panel-bar-bench: rgba(255, 255, 255, 0.6);
+    --hero-panel-bar-deadlift: rgba(255, 255, 255, 0.35);
 }
 
 *, *::before, *::after {

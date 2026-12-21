@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
@@ -514,7 +515,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
     }
 
     [Fact]
-    public void WhenAthleteHasClubWithLogo_RendersClubLogoImgWithPinnedVariantInsideNavLink()
+    public void WhenAthleteHasClubWithLogo_ClubPillLinksToClubWithSmallLogoAndFullName()
     {
         // Arrange
         AthleteDetails athlete = AthleteDetailsPageMockHandler.AthleteWithClubLogo("breidablik.png");
@@ -527,20 +528,19 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            AngleSharp.Dom.IElement anchor = cut.Find(".club-anchor");
-            anchor.GetAttribute("href").ShouldBe("/teams/test-club");
-            anchor.GetAttribute("title").ShouldBe("Test Club");
+            AngleSharp.Dom.IElement pill = cut.Find(".club-pill");
+            pill.TagName.ShouldBe("A");
+            pill.GetAttribute("href").ShouldBe("/teams/test-club");
+            pill.QuerySelector(".club-pill-name")!.TextContent.Trim().ShouldBe("Test Club");
 
-            AngleSharp.Dom.IElement img = anchor.QuerySelector("img").ShouldNotBeNull();
+            AngleSharp.Dom.IElement img = pill.QuerySelector("img").ShouldNotBeNull();
             string src = img.GetAttribute("src").ShouldNotBeNull();
-            src.ShouldStartWith($"{ImageBaseUrl}/breidablik.png");
-            src.ShouldContain("width=128");
-            src.ShouldContain("height=128");
+            src.ShouldBe($"{ImageBaseUrl}/breidablik.png?width=64&height=64&crop=auto");
         });
     }
 
     [Fact]
-    public void WhenAthleteHasClubWithNoLogo_RendersMonogramInsideNavLink()
+    public void WhenAthleteHasClubWithNoLogo_ClubPillShowsMonogramAndFullName()
     {
         // Arrange
         AthleteDetails athlete = AthleteDetailsPageMockHandler.AthleteWithClubNoLogo();
@@ -553,19 +553,19 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            AngleSharp.Dom.IElement anchor = cut.Find(".club-anchor");
-            anchor.GetAttribute("href").ShouldBe("/teams/test-club");
-            anchor.GetAttribute("aria-label").ShouldBe("Test Club");
+            AngleSharp.Dom.IElement pill = cut.Find(".club-pill");
+            pill.GetAttribute("href").ShouldBe("/teams/test-club");
+            pill.QuerySelector(".club-pill-name")!.TextContent.Trim().ShouldBe("Test Club");
 
-            AngleSharp.Dom.IElement fallback = anchor.QuerySelector(".team-logo-fallback-text").ShouldNotBeNull();
+            AngleSharp.Dom.IElement fallback = pill.QuerySelector(".team-logo-fallback-text").ShouldNotBeNull();
             fallback.TextContent.Trim().ShouldBe("KSV");
 
-            anchor.QuerySelector("img").ShouldBeNull();
+            pill.QuerySelector("img").ShouldBeNull();
         });
     }
 
     [Fact]
-    public void WhenAthleteHasClubButNoClubSlug_ClubAnchorIsAbsent_AndMetaRowShowsClub()
+    public void WhenAthleteHasClubButNoClubSlug_ClubPillShowsNameAsPlainText()
     {
         // Arrange
         AthleteDetails athlete = AthleteDetailsPageMockHandler.AthleteWithClubButNoSlug();
@@ -578,13 +578,15 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll(".club-anchor").Count.ShouldBe(0);
-            cut.Find(".athlete-meta").TextContent.ShouldContain("Test Club");
+            AngleSharp.Dom.IElement pill = cut.Find(".club-pill");
+            pill.TagName.ShouldNotBe("A");
+            pill.QuerySelector("a").ShouldBeNull();
+            pill.QuerySelector(".club-pill-name")!.TextContent.Trim().ShouldBe("Test Club");
         });
     }
 
     [Fact]
-    public void WhenAthleteHasNoClub_ClubAnchorIsAbsent()
+    public void WhenAthleteHasNoClub_ClubPillIsAbsent()
     {
         // Arrange
         AthleteDetails athlete = AthleteDetailsPageMockHandler.AthleteWithNoClub();
@@ -597,8 +599,67 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll(".club-anchor").Count.ShouldBe(0);
+            cut.Find("h1").TextContent.ShouldBe("Test Athlete");
+            cut.FindAll(".club-pill").Count.ShouldBe(0);
         });
+    }
+
+    [Fact]
+    public void AdminActionRow_IsAbsent_ForNonAdmin()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("h1").TextContent.ShouldBe("Test Athlete");
+            cut.FindAll(".athlete-admin-row").Count.ShouldBe(0);
+        });
+    }
+
+    [Fact]
+    public void AdminActionRow_SitsAboveHeroWithEditAndDelete_ForAdmin()
+    {
+        // Arrange
+        RegisterHttpClient(isAdmin: true);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement row = cut.Find(".athlete-admin-row");
+            row.QuerySelector("a[href='/athletes/test-athlete/edit']").ShouldNotBeNull();
+            row.QuerySelector("button[aria-label='Eyða keppanda']").ShouldNotBeNull();
+            AngleSharp.Dom.IElement? next = row.NextElementSibling;
+            next.ShouldNotBeNull().ClassList.ShouldContain("hero");
+        });
+    }
+
+    [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    public void LoadAsync_StartsAllFourRequestsBeforeDetailsResponds()
+    {
+        // Arrange
+        ConcurrencyProbeHandler handler = new();
+        HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
+        _context.Services.AddSingleton(httpClient);
+        RegisterConfiguration();
+        _context.AddAuthorization();
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h1").TextContent.ShouldBe("Test Athlete"));
     }
 
     [Fact]
@@ -647,7 +708,8 @@ public sealed class AthleteDetailsPageTests : IDisposable
         List<AthletePersonalBest>? personalBests = null,
         List<AthleteParticipation>? participations = null,
         bool delay = false,
-        AthleteDetails? athlete = null)
+        AthleteDetails? athlete = null,
+        bool isAdmin = false)
     {
         AthleteDetailsPageMockHandler handler = new(
             records ?? [],
@@ -659,7 +721,12 @@ public sealed class AthleteDetailsPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         RegisterConfiguration();
-        _context.AddAuthorization();
+        BunitAuthorizationContext authorization = _context.AddAuthorization();
+
+        if (isAdmin)
+        {
+            authorization.SetAuthorized("admin").SetRoles("Admin");
+        }
     }
 
     private void RegisterConfiguration()
@@ -701,6 +768,43 @@ public sealed class AthleteDetailsPageTests : IDisposable
             {
                 Content = new StringContent("null", System.Text.Encoding.UTF8, "application/json"),
             });
+        }
+    }
+
+    // Holds the details response until the three list requests have arrived, so a
+    // loader that awaits details before starting the others never completes.
+    private sealed class ConcurrencyProbeHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource _listsRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _listRequestCount;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            bool isListRequest = path.EndsWith("/records", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith("/personalbests", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith("/participations", StringComparison.OrdinalIgnoreCase);
+
+            if (isListRequest)
+            {
+                if (Interlocked.Increment(ref _listRequestCount) == 3)
+                {
+                    _listsRequested.SetResult();
+                }
+
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[]", System.Text.Encoding.UTF8, "application/json"),
+                };
+            }
+
+            await _listsRequested.Task.WaitAsync(cancellationToken);
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = System.Net.Http.Json.JsonContent.Create(
+                    new AthleteDetails("test-athlete", "Test Athlete", 1990, null, null, null, null, null, null, null)),
+            };
         }
     }
 

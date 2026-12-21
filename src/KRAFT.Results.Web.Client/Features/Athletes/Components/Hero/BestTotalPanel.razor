@@ -1,0 +1,78 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+
+<div class="total-panel">
+    <div class="total-panel-head">
+        <span class="total-panel-label">@_label</span>
+        @if (_recordPill is not null)
+        {
+            <Pill Value="@_recordPill" />
+        }
+    </div>
+    <div class="total-panel-amount">
+        <span class="total-panel-value">@DisplayFormat.Weight(Best.Weight)</span>
+        <span class="total-panel-unit">kg</span>
+    </div>
+    <div class="total-bar" role="img" aria-label="@_barLabel">
+        @foreach ((string modifier, decimal weight, _) in _lifts)
+        {
+            <span class="total-bar-segment total-bar-segment--@modifier" style="flex-grow: @weight.ToString(System.Globalization.CultureInfo.InvariantCulture)"></span>
+        }
+    </div>
+    <div class="total-split">
+        @foreach ((_, decimal weight, string abbreviation) in _lifts)
+        {
+            <span class="total-split-label">@abbreviation @DisplayFormat.Weight(weight)</span>
+        }
+    </div>
+    <div class="total-panel-meta">
+        @if (_ipfPoints is decimal points)
+        {
+            <span>IPF GL <b class="total-panel-points">@DisplayFormat.Points(points)</b></span>
+            <span aria-hidden="true">·</span>
+        }
+        <span class="total-panel-date">@DisplayFormat.Date(Best.Date)</span>
+        <span aria-hidden="true">·</span>
+        <a class="total-panel-meet" href="@SlugSanitizer.SlugHref("/meets/", Best.MeetSlug)">@_meetName</a>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required AthletePersonalBest Best { get; set; }
+
+    [Parameter, EditorRequired]
+    public required TotalBreakdown Breakdown { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthleteParticipation> Participations { get; set; }
+
+    private string _label = string.Empty;
+    private MetaPill? _recordPill;
+    private (string Modifier, decimal Weight, string Abbreviation)[] _lifts = [];
+    private string _barLabel = string.Empty;
+    private decimal? _ipfPoints;
+    private string _meetName = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        _label = Best.IsClassic ? "Besta samtala · Klassískt" : "Besta samtala · Með búnaði";
+        _recordPill = PersonalBestRecordPill.Create(Best.Matches);
+
+        _lifts =
+        [
+            ("squat", Breakdown.Squat, Discipline.Squat.ToAbbreviation()),
+            ("bench", Breakdown.Benchpress, Discipline.Bench.ToAbbreviation()),
+            ("deadlift", Breakdown.Deadlift, Discipline.Deadlift.ToAbbreviation()),
+        ];
+
+        _barLabel = string.Join(", ",
+            $"{Discipline.Squat.ToDisplayName()} {DisplayFormat.Weight(Breakdown.Squat)} kg",
+            $"{Discipline.Bench.ToDisplayName()} {DisplayFormat.Weight(Breakdown.Benchpress)} kg",
+            $"{Discipline.Deadlift.ToDisplayName()} {DisplayFormat.Weight(Breakdown.Deadlift)} kg");
+
+        _ipfPoints = Breakdown.IpfPoints > 0 ? Breakdown.IpfPoints : null;
+
+        _meetName = Participations.FirstOrDefault(p => p.MeetSlug == Best.MeetSlug)?.Meet ?? "Opna mót";
+    }
+}
