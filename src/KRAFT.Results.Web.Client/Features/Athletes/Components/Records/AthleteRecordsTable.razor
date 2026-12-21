@@ -1,0 +1,73 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Web.Client.Components.Cards
+
+<div class="records-table-host">
+    <Card CssClass="records-table-card">
+        <div class="records-table-head">
+            <h3 class="records-table-title">@_equipmentName</h3>
+            <Pill Value="@_countPill" />
+        </div>
+        <div class="records-table-scroll" tabindex="0" role="region" aria-label="Íslandsmet – @_equipmentName.ToLowerInvariant()">
+            <table class="records-table">
+                <thead>
+                    <tr>
+                        <th scope="col" class="records-table-sticky">Grein</th>
+                        <th scope="col" class="records-table-num">Þyngd</th>
+                        <th scope="col" class="records-table-num">Dags.</th>
+                        <th scope="col">Þyngdarfl.</th>
+                        <th scope="col">Aldursfl.</th>
+                        <th scope="col">Mót</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (AthleteRecord record in Records)
+                    {
+                        string weight = DisplayFormat.Weight(record.Weight);
+                        <tr @key="@($"{record.WeightCategory}/{record.AgeCategory}/{record.Type}/{record.Date}")">
+                            <th scope="row" class="records-table-sticky">
+                                <span class="records-table-discipline">
+                                    @record.Type
+                                    @if (record.IsSingleLift)
+                                    {
+                                        <Pill Value="@_singleLiftPill" />
+                                    }
+                                </span>
+                            </th>
+                            <td class="records-table-num">
+                                <a class="records-table-weight @(record.Type == Constants.Total ? "records-table-weight--total" : null)"
+                                   href="@SlugSanitizer.SlugHref("/meets/", record.MeetSlug)"
+                                   aria-label="@($"{record.Type} — {weight} kg — {record.Meet}")">@weight</a>
+                            </td>
+                            <td class="records-table-num records-table-muted">@DisplayFormat.Date(record.Date)</td>
+                            <td>@record.WeightCategory</td>
+                            <td>@record.AgeCategory</td>
+                            <td class="records-table-meet">@record.Meet</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </Card>
+</div>
+
+@code {
+    private static readonly MetaPill _singleLiftPill = new(PillKind.SingleLift, Constants.SingeLift);
+
+    [Parameter, EditorRequired]
+    public required bool IsClassic { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthleteRecord> Records { get; set; }
+
+    private string _equipmentName = string.Empty;
+    private MetaPill _countPill = new(PillKind.EquipmentClassic, string.Empty);
+
+    protected override void OnParametersSet()
+    {
+        _equipmentName = IsClassic ? "Klassískt" : "Með búnaði";
+        _countPill = new MetaPill(
+            IsClassic ? PillKind.EquipmentClassic : PillKind.EquipmentEquipped,
+            $"{Records.Count} met");
+    }
+}

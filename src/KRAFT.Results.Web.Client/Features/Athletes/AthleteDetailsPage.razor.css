@@ -10,12 +10,11 @@
     margin-block-end: 1rem;
 }
 
-.record-list {
+.records-tables {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    container-type: inline-size;
+    gap: 0.75rem;
+    margin-block-end: 1rem;
 }
 
 
