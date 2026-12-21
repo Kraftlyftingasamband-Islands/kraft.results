@@ -52,6 +52,14 @@
     background: var(--color-surface-subtle);
 }
 
+/* Fixed column shares keep the classic and equipped tables aligned with each other */
+.records-table thead th:nth-child(1) { width: 18%; }
+.records-table thead th:nth-child(2) { width: 10%; }
+.records-table thead th:nth-child(3) { width: 12%; }
+.records-table thead th:nth-child(4) { width: 12%; }
+.records-table thead th:nth-child(5) { width: 15%; }
+.records-table thead th:nth-child(6) { width: 33%; }
+
 .records-table tbody tr:last-child > * {
     border-block-end: 0;
 }
@@ -101,6 +109,7 @@
 }
 
 .records-table-meet {
+    min-width: 16rem;
     color: var(--color-text-secondary);
 }
 
