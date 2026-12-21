@@ -269,6 +269,19 @@
 
 }
 
+/* Stacked disciplines put every pill in the right half, so tooltips open leftwards */
+@container (max-width: 579px) {
+    .p-pills ::deep .tip-start {
+        left: auto;
+        right: 0;
+    }
+
+    .p-pills ::deep .tip-start::after {
+        left: auto;
+        right: 12px;
+    }
+}
+
 /* ===== Medium: disciplines side-by-side ===== */
 @container (min-width: 580px) {
     .p-attempts {
