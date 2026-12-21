@@ -269,16 +269,24 @@
 
 }
 
-/* Stacked disciplines put every pill in the right half, so tooltips open leftwards */
+/* Stacked disciplines leave too little room beside any single pill for the tooltip,
+   so it anchors to the start of the discipline row instead. The pill stays the
+   containing block for its record star; layout containment makes the row the
+   containing block for the fixed-position tooltip. */
 @container (max-width: 579px) {
-    .p-pills ::deep .tip-start {
-        left: auto;
-        right: 0;
+    .p-disc-col {
+        contain: layout;
     }
 
-    .p-pills ::deep .tip-start::after {
-        left: auto;
-        right: 12px;
+    .p-pills ::deep .tip {
+        position: fixed;
+        left: 0;
+        right: auto;
+        transform: none;
+    }
+
+    .p-pills ::deep .tip::after {
+        display: none;
     }
 }
 

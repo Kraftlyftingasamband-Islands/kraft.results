@@ -276,7 +276,7 @@
 
     private decimal DisplayTotal => DisplayParticipation.Total;
 
-    private decimal DisplayIpfPoints => _freshParticipation?.IpfPoints ?? Participation.IpfPoints;
+    private decimal DisplayIpfPoints => DisplayParticipation.IpfPoints;
 
     protected override void OnParametersSet()
     {
