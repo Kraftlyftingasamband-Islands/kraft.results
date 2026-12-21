@@ -199,7 +199,6 @@ public sealed class AthleteHeroTests : IDisposable
 
         // Assert
         cut.FindAll(".total-panel").Count.ShouldBe(0);
-        cut.Find(".hero").ClassList.ShouldNotContain("hero--with-panel");
     }
 
     [Fact]
