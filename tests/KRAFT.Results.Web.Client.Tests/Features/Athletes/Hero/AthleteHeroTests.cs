@@ -368,7 +368,9 @@ public sealed class AthleteHeroTests : IDisposable
         Total: 452.5m,
         Wilks: 0m,
         IpfPoints: 90.01m,
-        IsDisqualified: false);
+        IsDisqualified: false,
+        IsClassic: true,
+        CurrentRecordDisciplines: []);
 
     private IRenderedComponent<AthleteHero> RenderHero(
         AthleteDetails? athlete = null,

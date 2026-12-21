@@ -242,7 +242,9 @@ public sealed class AthleteStatStripTests : IDisposable
         Total: 0m,
         Wilks: 0m,
         IpfPoints: ipfPoints,
-        IsDisqualified: isDisqualified);
+        IsDisqualified: isDisqualified,
+        IsClassic: true,
+        CurrentRecordDisciplines: []);
 
     private static IElement? FindCell(IRenderedComponent<AthleteStatStrip> cut, string term) =>
         cut.FindAll(".stat-cell").SingleOrDefault(c => c.QuerySelector("dt")?.TextContent.Trim() == term);
