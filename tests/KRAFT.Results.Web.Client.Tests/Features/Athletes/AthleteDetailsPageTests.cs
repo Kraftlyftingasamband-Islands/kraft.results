@@ -123,7 +123,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".esc-pill--record").TextContent.Trim().ShouldBe("★ Íslandsmet");
+            cut.Find(".best-tile .esc-pill--record").TextContent.Trim().ShouldBe("★ Íslandsmet");
         });
     }
 
@@ -161,7 +161,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".esc-pill--record").TextContent.Trim().ShouldBe("★ Íslandsmet ×2");
+            cut.Find(".best-tile .esc-pill--record").TextContent.Trim().ShouldBe("★ Íslandsmet ×2");
         });
     }
 
@@ -199,7 +199,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            string tooltip = cut.Find(".esc-pill--record").GetAttribute("data-tooltip").ShouldNotBeNull();
+            string tooltip = cut.Find(".best-tile .esc-pill--record").GetAttribute("data-tooltip").ShouldNotBeNull();
             tooltip.ShouldBe("Opinn flokkur · 93 kg\nUnglingaflokkur · 93 kg");
         });
     }
@@ -272,7 +272,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            string tooltip = cut.Find(".esc-pill--record").GetAttribute("data-tooltip").ShouldNotBeNull();
+            string tooltip = cut.Find(".best-tile .esc-pill--record").GetAttribute("data-tooltip").ShouldNotBeNull();
             tooltip.ShouldBe("Öldungaflokkur 1 · 93 kg (kraftlyftingar)");
         });
     }
@@ -400,7 +400,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            AngleSharp.Dom.IElement pill = cut.Find(".esc-pill--record");
+            AngleSharp.Dom.IElement pill = cut.Find(".best-tile .esc-pill--record");
             pill.TextContent.Trim().ShouldBe("★ Íslandsmet");
             string tooltip = pill.GetAttribute("data-tooltip").ShouldNotBeNull();
             tooltip.ShouldBe("Opinn flokkur · 93 kg (kraftlyftingar)");

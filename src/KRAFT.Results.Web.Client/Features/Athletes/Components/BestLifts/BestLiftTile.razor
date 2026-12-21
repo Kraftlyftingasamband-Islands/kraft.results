@@ -5,7 +5,7 @@
 <div class="@_hostClass">
     <Card CssClass="best-tile-card">
         <div class="best-tile-head">
-            <h4 class="best-tile-name">@_name</h4>
+            <h3 class="best-tile-name">@_name</h3>
             @if (Best.IsSingleLift)
             {
                 <Pill Value="@_singleLiftPill" />
@@ -20,7 +20,7 @@
         </a>
         @if (Best.PreviousBest is not null)
         {
-            <div class="best-tile-delta" aria-label="@_deltaAriaLabel">▲ @_deltaText</div>
+            <div class="best-tile-delta"><span aria-hidden="true">▲ @_deltaText</span><span class="visually-hidden">@_deltaAriaLabel</span></div>
         }
         <div class="best-tile-meta">
             <span>@DisplayFormat.Date(Best.Date) · @DisplayFormat.BodyWeight(Best.BodyWeight) kg</span>

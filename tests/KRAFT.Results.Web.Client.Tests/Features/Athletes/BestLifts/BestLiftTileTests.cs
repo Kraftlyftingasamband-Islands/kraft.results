@@ -278,9 +278,9 @@ public sealed class BestLiftTileTests : IDisposable
             parameters => parameters.Add(p => p.Best, best).Add(p => p.MeetName, "Test Meet"));
 
         // Assert
-        AngleSharp.Dom.IElement delta = cut.Find(".best-tile-delta");
-        delta.TextContent.Trim().ShouldBe("▲ +5,0 kg bæting");
-        delta.GetAttribute("aria-label").ShouldBe("Bæting um 5,0 kg frá fyrri besta árangri (04.11.2023)");
+        cut.Find(".best-tile-delta [aria-hidden=true]").TextContent.Trim().ShouldBe("▲ +5,0 kg bæting");
+        cut.Find(".best-tile-delta .visually-hidden").TextContent.Trim()
+            .ShouldBe("Bæting um 5,0 kg frá fyrri besta árangri (04.11.2023)");
     }
 
     [Fact]
@@ -316,6 +316,37 @@ public sealed class BestLiftTileTests : IDisposable
         cut.Find(".best-tile-meet").TextContent.Trim().ShouldBe("Bikarmót 2024");
         cut.Find("a.best-tile-value").GetAttribute("aria-label")
             .ShouldBe("Samtala — 450,0 kg — Opinn flokkur · 93 kg (kraftlyftingar)");
+    }
+
+    [Fact]
+    public void WhenRendered_NameIsHeadingWithoutHrefLink()
+    {
+        // Arrange
+        AthletePersonalBest best = BuildBest();
+        RegisterServices();
+
+        // Act
+        IRenderedComponent<BestLiftTile> cut = _context.Render<BestLiftTile>(
+            parameters => parameters.Add(p => p.Best, best).Add(p => p.MeetName, "Test Meet"));
+
+        // Assert
+        cut.FindAll("a.best-tile-name").Count.ShouldBe(0);
+        cut.Find("h3.best-tile-name").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void WhenRendered_NoLeadingBadgeIsPresent()
+    {
+        // Arrange
+        AthletePersonalBest best = BuildBest();
+        RegisterServices();
+
+        // Act
+        IRenderedComponent<BestLiftTile> cut = _context.Render<BestLiftTile>(
+            parameters => parameters.Add(p => p.Best, best).Add(p => p.MeetName, "Test Meet"));
+
+        // Assert
+        cut.FindAll(".esc-leading").Count.ShouldBe(0);
     }
 
     public void Dispose()
