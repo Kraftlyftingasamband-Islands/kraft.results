@@ -1,6 +1,9 @@
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
@@ -9,27 +12,78 @@ namespace KRAFT.Results.WebApi.Features.Athletes.GetParticipations;
 
 internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext)
 {
-    public Task<List<AthleteParticipation>> Handle(string slug, CancellationToken cancellationToken) =>
-        dbContext.Set<Participation>()
-        .Where(x => x.Athlete.Slug == slug)
-        .OrderBy(x => (int)x.Meet.Category)
-        .ThenByDescending(x => x.Meet.StartDate)
-        .Select(p => new AthleteParticipation(
-            DateOnly.FromDateTime(p.Meet.StartDate),
-            $"{p.Meet.Title} {p.Meet.StartDate.Year}",
-            p.Meet.Slug,
-            p.Meet.Category.ToDisplayName(),
-            p.Club != null ? p.Club.TitleShort : null,
-            p.Club != null ? p.Club.Slug : null,
-            p.Place,
-            p.WeightCategory.Title,
-            p.Weight.Value,
-            p.Squat,
-            p.Benchpress,
-            p.Deadlift,
-            p.Total,
-            p.Wilks,
-            IpfPoints.Create(p.Meet.IsRaw, p.Athlete.Gender, p.Meet.Category, p.Weight.Value, p.Total),
-            p.Disqualified))
-        .ToListAsync(cancellationToken);
+    public async Task<List<AthleteParticipation>> Handle(string slug, CancellationToken cancellationToken)
+    {
+        List<ParticipationRow> rows = await dbContext.Set<Participation>()
+            .AsNoTracking()
+            .Where(x => x.Athlete.Slug == slug)
+            .OrderBy(x => (int)x.Meet.Category)
+            .ThenByDescending(x => x.Meet.StartDate)
+            .Select(p => new ParticipationRow(
+                p.ParticipationId,
+                new AthleteParticipation(
+                    DateOnly.FromDateTime(p.Meet.StartDate),
+                    $"{p.Meet.Title} {p.Meet.StartDate.Year}",
+                    p.Meet.Slug,
+                    p.Meet.Category.ToDisplayName(),
+                    p.Club != null ? p.Club.TitleShort : null,
+                    p.Club != null ? p.Club.Slug : null,
+                    p.Place,
+                    p.WeightCategory.Title,
+                    p.Weight.Value,
+                    p.Squat,
+                    p.Benchpress,
+                    p.Deadlift,
+                    p.Total,
+                    p.Wilks,
+                    IpfPoints.Create(p.Meet.IsRaw, p.Athlete.Gender, p.Meet.Category, p.Weight.Value, p.Total),
+                    p.Disqualified,
+                    p.Meet.IsRaw,
+                    Array.Empty<Discipline>())))
+            .ToListAsync(cancellationToken);
+
+        ILookup<int, Discipline> recordDisciplines = await LoadCurrentRecordDisciplinesAsync(slug, cancellationToken);
+
+        return rows
+            .Select(row => row.Participation with
+            {
+                CurrentRecordDisciplines = recordDisciplines[row.ParticipationId]
+                    .Distinct()
+                    .Order()
+                    .ToList(),
+            })
+            .ToList();
+    }
+
+    private static Discipline? ToDiscipline(RecordCategory category) =>
+        category switch
+        {
+            RecordCategory.Total => Discipline.None,
+            RecordCategory.Squat => Discipline.Squat,
+            RecordCategory.Bench or RecordCategory.BenchSingle => Discipline.Bench,
+            RecordCategory.Deadlift or RecordCategory.DeadliftSingle => Discipline.Deadlift,
+            _ => null,
+        };
+
+    private async Task<ILookup<int, Discipline>> LoadCurrentRecordDisciplinesAsync(
+        string slug,
+        CancellationToken cancellationToken)
+    {
+        var records = await dbContext.Set<Record>()
+            .AsNoTracking()
+            .Where(r => r.Attempt!.Participation.Athlete.Slug == slug)
+            .Where(r => !r.Attempt!.Participation.Disqualified)
+            .Where(r => r.IsCurrent)
+            .Where(r => r.Era.EndDate.Year > DateTime.UtcNow.Year)
+            .Select(r => new { r.Attempt!.ParticipationId, r.RecordCategoryId })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return records
+            .Select(r => (r.ParticipationId, Discipline: ToDiscipline(r.RecordCategoryId)))
+            .Where(r => r.Discipline is not null)
+            .ToLookup(r => r.ParticipationId, r => r.Discipline!.Value);
+    }
+
+    private sealed record ParticipationRow(int ParticipationId, AthleteParticipation Participation);
 }

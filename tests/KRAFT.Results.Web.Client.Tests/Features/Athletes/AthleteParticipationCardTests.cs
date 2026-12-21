@@ -145,7 +145,9 @@ public sealed class AthleteParticipationCardTests : IDisposable
             Total: 0,
             Wilks: 0,
             IpfPoints: 100.0m,
-            IsDisqualified: false);
+            IsDisqualified: false,
+            IsClassic: true,
+            CurrentRecordDisciplines: []);
 
         // Act
         IRenderedComponent<AthleteParticipationCard> cut = _context.Render<AthleteParticipationCard>(
@@ -185,5 +187,7 @@ public sealed class AthleteParticipationCardTests : IDisposable
             Total: total,
             Wilks: 0,
             IpfPoints: ipfPoints,
-            IsDisqualified: isDisqualified);
+            IsDisqualified: isDisqualified,
+            IsClassic: true,
+            CurrentRecordDisciplines: []);
 }

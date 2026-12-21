@@ -16,4 +16,6 @@ public sealed record class AthleteParticipation(
     decimal Total,
     decimal Wilks,
     decimal? IpfPoints,
-    bool IsDisqualified);
+    bool IsDisqualified,
+    bool IsClassic,
+    IReadOnlyList<Discipline> CurrentRecordDisciplines);
