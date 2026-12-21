@@ -29,6 +29,11 @@
     white-space: nowrap;
 }
 
+/* A year range is wider than the narrowest grid cell; it may break after the en dash instead of crossing the cell divider. */
+.stat-value--span {
+    white-space: normal;
+}
+
 .stat-medals {
     display: flex;
     flex-wrap: wrap;

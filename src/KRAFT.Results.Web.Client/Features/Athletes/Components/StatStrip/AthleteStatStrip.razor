@@ -46,7 +46,7 @@
         {
             <div class="stat-cell">
                 <dt>Ferill</dt>
-                <dd class="stat-value">@_careerSpan</dd>
+                <dd class="stat-value stat-value--span">@_careerSpan</dd>
             </div>
         }
     </dl>
@@ -92,6 +92,6 @@
             _careerSpan = first == last ? $"{first}" : $"{first}–{last}";
         }
 
-        _hasCells = _meetCount > 0 || RecordCount > 0 || _hasMedals || _bestPoints is not null || _careerSpan is not null;
+        _hasCells = _meetCount > 0 || RecordCount > 0 || _hasMedals || _bestPoints is not null;
     }
 }
