@@ -14,9 +14,9 @@ public static class DisplayNames
 
     public static string ToAbbreviation(this Discipline discipline) => discipline switch
     {
-        Discipline.Squat => "H",
-        Discipline.Bench => "B",
-        Discipline.Deadlift => "R",
+        Discipline.Squat => "HB",
+        Discipline.Bench => "BP",
+        Discipline.Deadlift => "RS",
         _ => string.Empty,
     };
 

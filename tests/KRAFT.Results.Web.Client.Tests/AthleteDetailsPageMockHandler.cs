@@ -20,8 +20,9 @@ internal sealed class AthleteDetailsPageMockHandler(
         ClubSlug: "test-club",
         ClubShortTitle: "TCL",
         ClubLogoImageFilename: "default-club-logo.png",
-        RecordCount: 0,
-        ProfileImageFilename: null);
+        ProfileImageFilename: null,
+        AgeCategory: "Opinn flokkur",
+        LatestWeightCategory: "-83");
 
     private AthleteDetails ResolvedAthlete => athlete ?? DefaultAthlete;
 

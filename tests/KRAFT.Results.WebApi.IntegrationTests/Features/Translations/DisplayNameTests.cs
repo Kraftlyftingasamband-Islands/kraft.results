@@ -26,11 +26,11 @@ public sealed class DisplayNameTests
     }
 
     [Theory]
-    [InlineData(Discipline.Squat, "H")]
-    [InlineData(Discipline.Bench, "B")]
-    [InlineData(Discipline.Deadlift, "R")]
+    [InlineData(Discipline.Squat, "HB")]
+    [InlineData(Discipline.Bench, "BP")]
+    [InlineData(Discipline.Deadlift, "RS")]
     [InlineData(Discipline.None, "")]
-    public void Discipline_ToAbbreviation_ReturnsSingleChar(Discipline discipline, string expected)
+    public void Discipline_ToAbbreviation_ReturnsTwoLetterCode(Discipline discipline, string expected)
     {
         // Arrange
 
