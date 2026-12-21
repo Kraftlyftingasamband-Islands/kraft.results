@@ -139,6 +139,21 @@
     --switch-active-text: var(--color-primary);
     --switch-text: var(--color-text-secondary);
     --single-lift-row-border: #d4d4d8;
+
+    /* Progression chart (hand-built SVG) and gain cards */
+    --chart-line: var(--color-primary);
+    --chart-area: color-mix(in oklch, var(--color-primary) 7%, transparent);
+    --chart-grid: #eceef1;
+    --chart-axis-line: #c4c7cc;
+    --chart-axis-text: var(--color-text-muted);
+    --chart-marker-stroke: var(--color-primary);
+    --chart-marker-first: var(--medal-gold);
+    --chart-marker-other: var(--color-white);
+    --chart-tooltip-bg: var(--color-text);
+    --chart-tooltip-text: var(--color-white);
+    --chart-tooltip-text-soft: #d4d4d8;
+    --chart-tooltip-link: #fca5b5;
+    --chart-gain: var(--color-success-dark);
 }
 
 *, *::before, *::after {

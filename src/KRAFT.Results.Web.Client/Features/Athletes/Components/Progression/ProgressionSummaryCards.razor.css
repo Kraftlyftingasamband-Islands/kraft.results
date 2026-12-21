@@ -1,0 +1,35 @@
+.gain-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.gain-card {
+    padding: 1.125rem 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-white);
+}
+
+.gain-title {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--color-text-muted);
+}
+
+.gain-value {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--chart-gain);
+}
+
+.gain-range {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+}

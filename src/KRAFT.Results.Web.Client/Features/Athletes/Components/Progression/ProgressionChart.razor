@@ -1,0 +1,165 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Career
+
+<div class="chart-card">
+    <div class="chart-head">
+        <div>
+            <h2 id="throun">Þróun</h2>
+            <p class="chart-sub">@_subtitle</p>
+        </div>
+        <div class="chart-metrics" role="group" aria-label="Mælikvarði">
+            @foreach (ProgressionMetric metric in ProgressionMetric.All)
+            {
+                <button type="button"
+                        class="chart-metric"
+                        aria-pressed="@(metric == _metric ? "true" : "false")"
+                        @onclick="() => _metric = metric"
+                        @key="metric.Key">
+                    @metric.Label
+                </button>
+            }
+        </div>
+    </div>
+
+    @{
+        List<(ProgressionPoint Point, decimal Value)> plotted = Points
+            .Select(p => (Point: p, Value: _metric.ValueOf(p)))
+            .Where(x => x.Value is not null)
+            .Select(x => (x.Point, x.Value!.Value))
+            .ToList();
+    }
+
+    @if (plotted.Count == 0)
+    {
+        <p class="chart-empty">Engin gildi skráð fyrir @_metric.Label.</p>
+    }
+    else
+    {
+        <div class="chart-box">
+            @RenderSvg(plotted, Wide)
+            @RenderSvg(plotted, Narrow)
+        </div>
+    }
+
+    <div class="chart-foot">
+        <span class="chart-legend-item"><span class="chart-swatch chart-swatch--first" aria-hidden="true"></span>1. sæti</span>
+        <span class="chart-legend-item"><span class="chart-swatch" aria-hidden="true"></span>Önnur úrslit</span>
+        <span>Færðu bendilinn yfir punkt eða snertu hann til að sjá nánar</span>
+        <a class="chart-table-link" href="@TableHref" @onclick="OnShowTable">Sjá í töflu →</a>
+    </div>
+</div>
+
+@code {
+    private const double HitRadius = 15;
+    private const double DotRadius = 5.5;
+    private const double TooltipHeight = 100;
+    private const double YearLabelSpacing = 40;
+
+    private static readonly ChartLayout Wide = new("chart-svg chart-svg--wide", 760, 284, new PlotArea(56, 36, 744, 250), TooltipWidth: 264, MeetChars: 36);
+    private static readonly ChartLayout Narrow = new("chart-svg chart-svg--narrow", 340, 272, new PlotArea(44, 36, 328, 240), TooltipWidth: 228, MeetChars: 30);
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ProgressionPoint> Points { get; set; }
+
+    [Parameter, EditorRequired]
+    public bool IsClassic { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string TableHref { get; set; }
+
+    [Parameter]
+    public EventCallback OnShowTable { get; set; }
+
+    private ProgressionMetric _metric = ProgressionMetric.Total;
+    private string _subtitle = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        _subtitle = $"{new CareerTab(Constants.Powerlifting, IsClassic).Label} · {Points.Count} gild mót";
+    }
+
+    private static string N(double value) => DisplayFormat.SvgNumber(value);
+
+    private static string Truncate(string text, int maxChars) =>
+        text.Length <= maxChars ? text : string.Concat(text.AsSpan(0, maxChars - 1), "…");
+
+    private RenderFragment RenderSvg(List<(ProgressionPoint Point, decimal Value)> plotted, ChartLayout chart)
+    {
+        PlotArea area = chart.Area;
+        ProgressionScale scale = ProgressionScale.Create(
+            plotted.Select(x => x.Point.Date).ToList(),
+            plotted.Select(x => x.Value).ToList(),
+            _metric.MinimumStep,
+            area,
+            YearLabelSpacing);
+
+        List<(double X, double Y)> coordinates = plotted
+            .Select(x => (scale.X(x.Point.Date), scale.Y(x.Value)))
+            .ToList();
+        string line = string.Join(" ", coordinates.Select(c => $"{N(c.X)},{N(c.Y)}"));
+        string areaPoints = $"{line} {N(coordinates[^1].X)},{N(area.Bottom)} {N(coordinates[0].X)},{N(area.Bottom)}";
+
+        int bestIndex = 0;
+        for (int i = 1; i < plotted.Count; i++)
+        {
+            if (plotted[i].Value > plotted[bestIndex].Value)
+            {
+                bestIndex = i;
+            }
+        }
+
+        string svgLabel = $"{_metric.Label} frá {_metric.Format(plotted[0].Value)} upp í {_metric.Format(plotted[bestIndex].Value)}";
+
+        return @<svg class="@chart.CssClass" viewBox="@($"0 0 {N(chart.Width)} {N(chart.Height)}")" role="group" aria-label="@svgLabel">
+            @foreach (decimal tick in scale.Ticks)
+            {
+                double y = scale.Y(tick);
+                <g>
+                    <line class="chart-grid" x1="@N(area.Left)" x2="@N(area.Right)" y1="@N(y)" y2="@N(y)" />
+                    <text class="chart-axis-text" x="@N(area.Left - 10)" y="@N(y + 4)" text-anchor="end">@DisplayFormat.AxisTick(tick)</text>
+                </g>
+            }
+            @foreach (YearTick year in scale.YearTicks)
+            {
+                <g>
+                    <line class="chart-axis-tick" x1="@N(year.X)" x2="@N(year.X)" y1="@N(area.Bottom)" y2="@N(area.Bottom + 6)" />
+                    @if (year.HasLabel)
+                    {
+                        <g><text class="chart-axis-text" x="@N(year.LabelX)" y="@N(area.Bottom + 24)" text-anchor="middle">@year.Year</text></g>
+                    }
+                </g>
+            }
+            <polygon class="chart-area" points="@areaPoints" />
+            <polyline class="chart-line" points="@line" />
+            <text class="chart-best-label" x="@N(coordinates[bestIndex].X)" y="@N(coordinates[bestIndex].Y - 14)" text-anchor="middle">@_metric.Format(plotted[bestIndex].Value)</text>
+            @for (int i = 0; i < plotted.Count; i++)
+            {
+                (ProgressionPoint point, decimal value) = plotted[i];
+                (double x, double y) = coordinates[i];
+                string formatted = _metric.Format(value);
+                string date = DisplayFormat.Date(point.Date);
+                string meta = point.PlaceText is string place ? $"{date} · {place}" : date;
+                string pointLabel = point.PlaceText is string placeText
+                    ? $"{formatted}, {point.Meet}, {date}, {placeText}"
+                    : $"{formatted}, {point.Meet}, {date}";
+                double tipWidth = chart.TooltipWidth;
+                double tipX = Math.Clamp(x - tipWidth + 24, 4, chart.Width - tipWidth - 4);
+                double tipY = y - TooltipHeight - 16 >= 4 ? y - TooltipHeight - 16 : Math.Min(y + 16, chart.Height - TooltipHeight - 4);
+                <g class="chart-pt" tabindex="0" role="group" aria-label="@pointLabel">
+                    <circle class="chart-hit" cx="@N(x)" cy="@N(y)" r="@N(HitRadius)" />
+                    <circle class="@(point.IsFirstPlace ? "chart-dot chart-dot--first" : "chart-dot")" cx="@N(x)" cy="@N(y)" r="@N(DotRadius)" />
+                    <g class="chart-tip">
+                        <rect class="chart-tip-bg" x="@N(tipX)" y="@N(tipY)" width="@N(tipWidth)" height="@N(TooltipHeight)" rx="8" />
+                        <text class="chart-tip-value" x="@N(tipX + 12)" y="@N(tipY + 24)">@formatted</text>
+                        <text class="chart-tip-meta" x="@N(tipX + tipWidth - 12)" y="@N(tipY + 24)" text-anchor="end">@meta</text>
+                        <text class="chart-tip-meet" x="@N(tipX + 12)" y="@N(tipY + 46)">@Truncate(point.Meet, chart.MeetChars)</text>
+                        <text class="chart-tip-meta" x="@N(tipX + 12)" y="@N(tipY + 66)">Líkamsþyngd @DisplayFormat.BodyWeight(point.BodyWeight) kg</text>
+                        <a class="chart-tip-link" href="@point.MeetHref"><text x="@N(tipX + 12)" y="@N(tipY + 88)">Opna mót →</text></a>
+                    </g>
+                </g>
+            }
+        </svg>;
+    }
+
+    private sealed record ChartLayout(string CssClass, double Width, double Height, PlotArea Area, double TooltipWidth, int MeetChars);
+}
