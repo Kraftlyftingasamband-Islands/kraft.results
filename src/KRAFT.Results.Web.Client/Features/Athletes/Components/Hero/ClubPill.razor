@@ -1,0 +1,28 @@
+@if (string.IsNullOrWhiteSpace(ClubSlug))
+{
+    <span class="club-pill">
+        <ClubLogo Filename="@LogoImageFilename" Alt="" FallbackText="@ShortTitle" Size="ClubLogoSize.Small" />
+        <span class="club-pill-name">@Club</span>
+    </span>
+}
+else
+{
+    <a class="club-pill" href="@SlugSanitizer.SlugHref("/teams/", ClubSlug)">
+        <ClubLogo Filename="@LogoImageFilename" Alt="" FallbackText="@ShortTitle" Size="ClubLogoSize.Small" />
+        <span class="club-pill-name">@Club</span>
+    </a>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Club { get; set; }
+
+    [Parameter]
+    public string? ClubSlug { get; set; }
+
+    [Parameter]
+    public string? ShortTitle { get; set; }
+
+    [Parameter]
+    public string? LogoImageFilename { get; set; }
+}

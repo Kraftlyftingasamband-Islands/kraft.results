@@ -1,65 +1,7 @@
-.page-header {
-    border-block-end: 1px solid var(--color-border);
-    margin-block-end: 1rem;
+.athlete-admin-row {
+    justify-content: flex-end;
     flex-wrap: wrap;
-}
-
-.athlete-detail-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    min-width: 0;
-}
-
-.athlete-detail-header > h1 {
-    flex: 1;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.club-anchor {
-    flex-shrink: 0;
-    margin-inline-start: auto;
-    display: flex;
-    align-items: center;
-    text-decoration: none;
-    border-radius: var(--radius-sm);
-    transition: opacity var(--transition-fast) ease;
-}
-
-.club-anchor:hover {
-    opacity: 0.85;
-}
-
-.club-anchor:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-}
-
-@media (max-width: 56rem) {
-    .club-anchor ::deep .team-logo--lg {
-        width: 56px;
-        height: 56px;
-    }
-
-    .club-anchor ::deep .team-logo--lg.team-logo--text {
-        width: 56px;
-        height: 56px;
-    }
-}
-
-.athlete-meta {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--color-text-muted);
-    margin-block-end: 1.5rem;
-}
-
-.meta-separator {
-    color: var(--color-border);
+    margin-block-end: 1rem;
 }
 
 .card-list {

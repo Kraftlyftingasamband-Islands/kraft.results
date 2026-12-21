@@ -1,0 +1,71 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.StatStrip
+
+<section class="hero @(_totalBest is not null ? "hero--with-panel" : null)" aria-labelledby="athlete-name">
+    <div class="hero-main">
+        <div class="hero-identity">
+            <div class="hero-photo">
+                <AthletePhoto Filename="@Athlete.ProfileImageFilename"
+                              Alt="@Athlete.Name"
+                              Size="AthletePhotoSize.Large" />
+            </div>
+            <div class="hero-text">
+                <h1 id="athlete-name" class="hero-name">@Athlete.Name</h1>
+                <div class="hero-tags">
+                    @if (!string.IsNullOrWhiteSpace(Athlete.Club))
+                    {
+                        <ClubPill Club="@Athlete.Club"
+                                  ClubSlug="@Athlete.ClubSlug"
+                                  ShortTitle="@Athlete.ClubShortTitle"
+                                  LogoImageFilename="@Athlete.ClubLogoImageFilename" />
+                    }
+                    @if (Athlete.YearOfBirth is int yearOfBirth)
+                    {
+                        <span class="hero-tag hero-tag--birth-year">f. @yearOfBirth</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Athlete.LatestWeightCategory))
+                    {
+                        <span class="hero-tag hero-tag--weight" title="Síðasti þyngdarflokkur">@Athlete.LatestWeightCategory</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Athlete.AgeCategory))
+                    {
+                        <span class="hero-tag hero-tag--age">@Athlete.AgeCategory</span>
+                    }
+                </div>
+            </div>
+        </div>
+        @if (_totalBest is not null && _totalBreakdown is not null)
+        {
+            <BestTotalPanel Best="@_totalBest" Breakdown="@_totalBreakdown" Participations="@Participations" />
+        }
+    </div>
+    <AthleteStatStrip Participations="@Participations" RecordCount="@Records.Count" />
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required AthleteDetails Athlete { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthletePersonalBest> PersonalBests { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthleteRecord> Records { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthleteParticipation> Participations { get; set; }
+
+    private AthletePersonalBest? _totalBest;
+    private TotalBreakdown? _totalBreakdown;
+
+    protected override void OnParametersSet()
+    {
+        AthletePersonalBest? best = FindTotal(isClassic: true) ?? FindTotal(isClassic: false);
+        _totalBreakdown = best?.TotalBreakdown;
+        _totalBest = _totalBreakdown is null ? null : best;
+    }
+
+    private AthletePersonalBest? FindTotal(bool isClassic) =>
+        PersonalBests.FirstOrDefault(b => b.Discipline == Discipline.None && !b.IsSingleLift && b.IsClassic == isClassic);
+}

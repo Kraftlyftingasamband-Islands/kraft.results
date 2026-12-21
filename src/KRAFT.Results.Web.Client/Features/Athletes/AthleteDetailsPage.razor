@@ -4,6 +4,7 @@
 @using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Athletes.Components
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Hero
 @using Microsoft.AspNetCore.Components.Routing
 
 @inject HttpClient HttpClient
@@ -11,57 +12,32 @@
 
 <DataLoader T="AthletePageData" Loader="LoadAsync" Noun="keppanda">
     <ChildContent Context="pageData">
-        <div class="page-header">
-            <div class="athlete-detail-header">
-                <AthletePhoto Filename="@pageData.Athlete.ProfileImageFilename"
-                              Alt="@pageData.Athlete.Name"
-                              Size="AthletePhotoSize.Large" />
-                <h1>@pageData.Athlete.Name</h1>
-                @if (pageData.ShowClubLogo)
-                {
-                    <NavLink class="club-anchor"
-                             href="@SlugSanitizer.SlugHref("/teams/", pageData.Athlete.ClubSlug ?? string.Empty)"
-                             title="@pageData.Athlete.Club"
-                             aria-label="@pageData.Athlete.Club">
-                        <ClubLogo Filename="@pageData.Athlete.ClubLogoImageFilename"
-                                  Alt="@pageData.Athlete.Club"
-                                  FallbackText="@pageData.Athlete.ClubShortTitle"
-                                  Size="ClubLogoSize.Large" />
-                    </NavLink>
-                }
+        <AuthorizeView Roles="Admin">
+            <div class="admin-actions athlete-admin-row">
+                <a href="/athletes/@Slug/edit" class="btn-action" aria-label="Breyta keppanda">
+                    <svg class="btn-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                        <path d="m15 5 4 4"/>
+                    </svg>
+                    Breyta
+                </a>
+                <button class="btn-action btn-danger" aria-label="Eyða keppanda" @onclick="ShowDeleteDialog">
+                    <svg class="btn-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 6h18"/>
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                        <line x1="10" x2="10" y1="11" y2="17"/>
+                        <line x1="14" x2="14" y1="11" y2="17"/>
+                    </svg>
+                    Eyða
+                </button>
             </div>
-            <AuthorizeView Roles="Admin">
-                <div class="admin-actions">
-                    <a href="/athletes/@Slug/edit" class="btn-action" aria-label="Breyta keppanda">
-                        <svg class="btn-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
-                            <path d="m15 5 4 4"/>
-                        </svg>
-                        Breyta
-                    </a>
-                    <button class="btn-action btn-danger" aria-label="Eyða keppanda" @onclick="ShowDeleteDialog">
-                        <svg class="btn-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 6h18"/>
-                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                            <line x1="10" x2="10" y1="11" y2="17"/>
-                            <line x1="14" x2="14" y1="11" y2="17"/>
-                        </svg>
-                        Eyða
-                    </button>
-                </div>
-            </AuthorizeView>
-        </div>
-        <div class="athlete-meta">
-            <span>Fæðingarár: @pageData.Athlete.YearOfBirth</span>
-            @if (pageData.ShowClubs)
-            {
-                <span class="meta-separator">&middot;</span>
-                <NavLink class="nav-link" href="@SlugSanitizer.SlugHref("/teams/", pageData.Athlete.ClubSlug ?? string.Empty)">
-                    @pageData.Athlete.Club
-                </NavLink>
-            }
-        </div>
+        </AuthorizeView>
+
+        <AthleteHero Athlete="@pageData.Athlete"
+                     PersonalBests="@pageData.PersonalBests"
+                     Records="@pageData.Records"
+                     Participations="@pageData.Participations" />
 
         @if (pageData.PersonalBests.Count > 0 || pageData.Records.Count > 0 || pageData.Participations.Count > 0)
         {
@@ -160,9 +136,7 @@
         IReadOnlyList<AthletePersonalBest> PersonalBests,
         IReadOnlyList<AthleteRecord> Records,
         IReadOnlyList<AthleteParticipation> Participations,
-        List<SectionNav.SectionNavLink> NavLinks,
-        bool ShowClubs,
-        bool ShowClubLogo);
+        List<SectionNav.SectionNavLink> NavLinks);
 
     private ConfirmDialog? _deleteDialog;
     private bool _isDeleting;
@@ -173,29 +147,33 @@
 
     private async Task<AthletePageData?> LoadAsync()
     {
-        AthleteDetails? athlete = await HttpClient.GetFromJsonAsync<AthleteDetails>($"/athletes/{Slug}");
+        Task<AthleteDetails?> athleteTask = HttpClient.GetFromJsonAsync<AthleteDetails>($"/athletes/{Slug}");
+        Task<IReadOnlyList<AthletePersonalBest>?> personalBestsTask =
+            HttpClient.GetFromJsonAsync<IReadOnlyList<AthletePersonalBest>>($"/athletes/{Slug}/personalbests");
+        Task<IReadOnlyList<AthleteRecord>?> recordsTask =
+            HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteRecord>>($"/athletes/{Slug}/records");
+        Task<IReadOnlyList<AthleteParticipation>?> participationsTask =
+            HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteParticipation>>($"/athletes/{Slug}/participations");
+
+        AthleteDetails? athlete = await athleteTask;
 
         if (athlete is null)
         {
             return null;
         }
 
-        IReadOnlyList<AthletePersonalBest> personalBests =
-            await HttpClient.GetFromJsonAsync<IReadOnlyList<AthletePersonalBest>>($"/athletes/{Slug}/personalbests") ?? [];
-        IReadOnlyList<AthleteRecord> records =
-            await HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteRecord>>($"/athletes/{Slug}/records") ?? [];
-        IReadOnlyList<AthleteParticipation> participations =
-            await HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteParticipation>>($"/athletes/{Slug}/participations") ?? [];
+        await Task.WhenAll(personalBestsTask, recordsTask, participationsTask);
 
-        bool showClubs = !string.IsNullOrWhiteSpace(athlete.Club);
-        bool showClubLogo = showClubs && !string.IsNullOrWhiteSpace(athlete.ClubSlug);
+        IReadOnlyList<AthletePersonalBest> personalBests = await personalBestsTask ?? [];
+        IReadOnlyList<AthleteRecord> records = await recordsTask ?? [];
+        IReadOnlyList<AthleteParticipation> participations = await participationsTask ?? [];
 
         List<SectionNav.SectionNavLink> navLinks = [];
         if (personalBests.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Besti árangur", $"/athletes/{Slug}#bestaragangur")); }
         if (records.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Íslandsmet", $"/athletes/{Slug}#islandsmet")); }
         if (participations.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Ferill", $"/athletes/{Slug}#ferill")); }
 
-        return new AthletePageData(athlete, personalBests, records, participations, navLinks, showClubs, showClubLogo);
+        return new AthletePageData(athlete, personalBests, records, participations, navLinks);
     }
 
     private async Task ShowDeleteDialog()

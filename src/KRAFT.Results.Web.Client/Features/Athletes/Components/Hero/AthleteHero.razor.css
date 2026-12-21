@@ -1,0 +1,101 @@
+.hero {
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin-block-end: 1.5rem;
+}
+
+.hero-main {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.hero-identity {
+    flex: 999 1 27.5rem;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.75rem;
+}
+
+.hero-photo {
+    flex-shrink: 0;
+    border-radius: var(--radius-full);
+    box-shadow: 0 0 0 4px var(--color-white), 0 0 0 5px var(--color-border);
+}
+
+/* The pinned 300×200 variant is cropped to a circle by CSS; DOMAIN.md § Legacy Image Host forbids new query strings. */
+.hero-photo ::deep .athlete-photo {
+    width: 8rem;
+    height: 8rem;
+    border-radius: var(--radius-full);
+}
+
+.hero-photo ::deep .athlete-photo-placeholder {
+    background: var(--hero-photo-placeholder-bg);
+    color: var(--hero-photo-placeholder-text);
+}
+
+.hero-text {
+    flex: 1 1 16rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.hero-name {
+    margin: 0;
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+}
+
+.hero-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.hero-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.6875rem;
+    border-radius: var(--radius-full);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.hero-tag--birth-year {
+    background: var(--hero-tag-neutral-bg);
+    color: var(--hero-tag-neutral-text);
+    font-weight: 500;
+}
+
+.hero-tag--weight {
+    background: var(--hero-tag-weight-bg);
+    color: var(--hero-tag-weight-text);
+}
+
+.hero-tag--age {
+    background: var(--hero-tag-age-bg);
+    color: var(--hero-tag-age-text);
+}
+
+@media (max-width: 30rem) {
+    .hero-identity {
+        padding: 1.25rem;
+        gap: 1rem;
+    }
+
+    .hero-photo ::deep .athlete-photo {
+        width: 6rem;
+        height: 6rem;
+    }
+}

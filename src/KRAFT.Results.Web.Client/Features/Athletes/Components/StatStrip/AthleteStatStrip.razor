@@ -1,0 +1,97 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+
+@if (_hasCells)
+{
+    <dl class="stat-strip">
+        @if (_meetCount > 0)
+        {
+            <div class="stat-cell">
+                <dt>Mót</dt>
+                <dd class="stat-value">@_meetCount</dd>
+            </div>
+        }
+        @if (RecordCount > 0)
+        {
+            <div class="stat-cell">
+                <dt>Íslandsmet</dt>
+                <dd class="stat-value">@RecordCount</dd>
+            </div>
+        }
+        @if (_hasMedals)
+        {
+            <div class="stat-cell">
+                <dt>Verðlaun</dt>
+                <dd class="stat-medals">
+                    @foreach ((string modifier, int count, string label) in _medals)
+                    {
+                        if (count > 0)
+                        {
+                            <span class="stat-medal stat-medal--@modifier">
+                                <span class="stat-medal-dot" aria-hidden="true"></span><span class="stat-medal-count">@count</span><span class="visually-hidden"> @label</span>
+                            </span>
+                        }
+                    }
+                </dd>
+            </div>
+        }
+        @if (_bestPoints is decimal bestPoints)
+        {
+            <div class="stat-cell">
+                <dt>Hæstu IPF GL-stig</dt>
+                <dd class="stat-value">@DisplayFormat.Points(bestPoints)</dd>
+            </div>
+        }
+        @if (_careerSpan is not null)
+        {
+            <div class="stat-cell">
+                <dt>Ferill</dt>
+                <dd class="stat-value">@_careerSpan</dd>
+            </div>
+        }
+    </dl>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthleteParticipation> Participations { get; set; }
+
+    [Parameter, EditorRequired]
+    public int RecordCount { get; set; }
+
+    private int _meetCount;
+    private (string Modifier, int Count, string Label)[] _medals = [];
+    private bool _hasMedals;
+    private decimal? _bestPoints;
+    private string? _careerSpan;
+    private bool _hasCells;
+
+    protected override void OnParametersSet()
+    {
+        _meetCount = Participations.Count;
+
+        List<AthleteParticipation> valid = Participations.Where(p => !p.IsDisqualified).ToList();
+
+        _medals =
+        [
+            ("gold", valid.Count(p => p.Rank == 1), "gull"),
+            ("silver", valid.Count(p => p.Rank == 2), "silfur"),
+            ("bronze", valid.Count(p => p.Rank == 3), "brons"),
+        ];
+        _hasMedals = _medals.Any(m => m.Count > 0);
+
+        _bestPoints = valid
+            .Where(p => p.MeetType == Constants.Powerlifting && p.IpfPoints > 0)
+            .Max(p => p.IpfPoints);
+
+        _careerSpan = null;
+        if (Participations.Count > 0)
+        {
+            int first = Participations.Min(p => p.Date.Year);
+            int last = Participations.Max(p => p.Date.Year);
+            _careerSpan = first == last ? $"{first}" : $"{first}–{last}";
+        }
+
+        _hasCells = _meetCount > 0 || RecordCount > 0 || _hasMedals || _bestPoints is not null || _careerSpan is not null;
+    }
+}
