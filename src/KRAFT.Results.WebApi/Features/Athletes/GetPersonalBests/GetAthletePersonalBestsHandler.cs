@@ -26,6 +26,8 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
             .OrderBy(x => x.Key.Category)
             .Select(x => x
                 .OrderByDescending(a => a.Weight)
+                .ThenBy(a => a.Participation.Meet.StartDate)
+                .ThenBy(a => a.AttemptId)
                 .Select(a => new PersonalBest(
                     a.Participation.Meet.IsRaw,
                     a.Participation.Meet.Category != MeetCategory.Powerlifting,
@@ -52,6 +54,8 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
             })
             .Select(g => g
                 .OrderByDescending(p => p.Total)
+                .ThenBy(p => p.Meet.StartDate)
+                .ThenBy(p => p.ParticipationId)
                 .Select(p => new PersonalBest(
                     p.Meet.IsRaw,
                     false,
@@ -85,6 +89,12 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
         ILookup<int, AthleteRecordMatch> totalMatchesByParticipationId =
             await dbContext.LoadTotalMatchesByParticipationIdAsync(totalParticipationIds, cancellationToken);
 
+        ILookup<ResultGroup, ResultOnMeetDate> resultHistory =
+            await dbContext.LoadResultHistoryAsync(slug, cancellationToken);
+
+        Dictionary<int, TotalBreakdown> totalBreakdownsByParticipationId =
+            await dbContext.LoadTotalBreakdownsByParticipationIdAsync(totalParticipationIds, cancellationToken);
+
         List<AthletePersonalBest> personalBests = combined
             .OrderBy(x => (int)x.Category)
             .Select(x => new AthletePersonalBest(
@@ -97,7 +107,9 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
                 x.MeetSlug,
                 x.Category.ToDisplayName(),
                 DateOnly.FromDateTime(x.MeetDate),
-                Matches: ResolveMatches(x, liftMatchesByAttemptId, totalMatchesByParticipationId)))
+                Matches: ResolveMatches(x, liftMatchesByAttemptId, totalMatchesByParticipationId),
+                PreviousBest: FindPreviousBest(x, resultHistory),
+                TotalBreakdown: ResolveTotalBreakdown(x, totalBreakdownsByParticipationId)))
             .ToList();
 
         return personalBests;
@@ -120,6 +132,23 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
 
         return [];
     }
+
+    private static TotalBreakdown? ResolveTotalBreakdown(
+        PersonalBest pb,
+        Dictionary<int, TotalBreakdown> totalBreakdownsByParticipationId) =>
+        pb.SourceParticipationId is int participationId
+            ? totalBreakdownsByParticipationId.GetValueOrDefault(participationId)
+            : null;
+
+    private static PreviousBest? FindPreviousBest(
+        PersonalBest pb,
+        ILookup<ResultGroup, ResultOnMeetDate> resultHistory) =>
+        resultHistory[new ResultGroup(pb.Discipline, pb.IsRaw, pb.Category)]
+            .Where(r => r.MeetDate < pb.MeetDate)
+            .OrderByDescending(r => r.Weight)
+            .ThenBy(r => r.MeetDate)
+            .Select(r => new PreviousBest(r.Weight, DateOnly.FromDateTime(r.MeetDate)))
+            .FirstOrDefault();
 
     private sealed record class PersonalBest(
         bool IsRaw,

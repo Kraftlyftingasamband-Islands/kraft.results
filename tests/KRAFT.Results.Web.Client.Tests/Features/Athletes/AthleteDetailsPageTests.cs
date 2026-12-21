@@ -107,7 +107,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
                 Matches:
                 [
                     new AthleteRecordMatch("Opinn flokkur", "93 kg", false, false, false),
-                ]),
+                ],
+                PreviousBest: null,
+                TotalBreakdown: null),
         ];
 
         RegisterHttpClient(personalBests: personalBests);
@@ -143,7 +145,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
                 [
                     new AthleteRecordMatch("Opinn flokkur", "93 kg", false, false, false),
                     new AthleteRecordMatch("Unglingaflokkur", "93 kg", false, false, false),
-                ]),
+                ],
+                PreviousBest: null,
+                TotalBreakdown: null),
         ];
 
         RegisterHttpClient(personalBests: personalBests);
@@ -179,7 +183,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
                 [
                     new AthleteRecordMatch("Opinn flokkur", "93 kg", false, false, false),
                     new AthleteRecordMatch("Unglingaflokkur", "93 kg", false, false, false),
-                ]),
+                ],
+                PreviousBest: null,
+                TotalBreakdown: null),
         ];
 
         RegisterHttpClient(personalBests: personalBests);
@@ -212,7 +218,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
                 MeetSlug: "test-meet",
                 MeetType: Constants.Powerlifting,
                 Date: new DateOnly(2024, 5, 10),
-                Matches: []),
+                Matches: [],
+                PreviousBest: null,
+                TotalBreakdown: null),
         ];
 
         RegisterHttpClient(personalBests: personalBests);
@@ -248,7 +256,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
                 Matches:
                 [
                     new AthleteRecordMatch("Öldungaflokkur 1", "93 kg", true, false, false),
-                ]),
+                ],
+                PreviousBest: null,
+                TotalBreakdown: null),
         ];
 
         RegisterHttpClient(personalBests: personalBests);
@@ -281,7 +291,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
                 MeetSlug: "equipped-meet",
                 MeetType: Constants.Powerlifting,
                 Date: new DateOnly(2023, 1, 1),
-                Matches: []),
+                Matches: [],
+                PreviousBest: null,
+                TotalBreakdown: null),
             new(
                 IsClassic: true,
                 IsSingleLift: false,
@@ -292,7 +304,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
                 MeetSlug: "classic-meet",
                 MeetType: Constants.Powerlifting,
                 Date: new DateOnly(2024, 5, 10),
-                Matches: []),
+                Matches: [],
+                PreviousBest: null,
+                TotalBreakdown: null),
         ];
 
         RegisterHttpClient(personalBests: personalBests);
@@ -332,7 +346,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
                 MeetSlug: "classic-meet",
                 MeetType: Constants.Powerlifting,
                 Date: new DateOnly(2024, 5, 10),
-                Matches: []),
+                Matches: [],
+                PreviousBest: null,
+                TotalBreakdown: null),
         ];
 
         RegisterHttpClient(personalBests: personalBests);
@@ -370,7 +386,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
                 Matches:
                 [
                     new AthleteRecordMatch("Opinn flokkur", "93 kg", true, false, false),
-                ]),
+                ],
+                PreviousBest: null,
+                TotalBreakdown: null),
         ];
 
         RegisterHttpClient(personalBests: personalBests);
