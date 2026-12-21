@@ -8,7 +8,7 @@ Domain concepts for KRAFT.Results — a powerlifting competition results managem
 
 ### Club vs Team naming
 
-**Club** is the correct domain term — athletes compete for clubs affiliated with KRAFT. The server entity is currently named `Team` (`Team.cs`), which is a naming misnomer; participation-context DTOs already use the domain term (`Club`, `ClubSlug`, `ClubLogoImageFilename` on `MeetParticipation`). New code should prefer **Club** in naming and UI copy.
+**Club** is the correct domain term — athletes compete for clubs affiliated with KRAFT. The server entity is `Club` (`Club.cs`); the legacy term **Team** survives in the database (`dbo.Teams`, `TeamId`), the `/teams` routes and the team-competition feature. Use **Club** in new naming and UI copy.
 
 ### Club identity fields
 
@@ -16,7 +16,7 @@ A club has a full title and a **short name** (`TitleShort` on the entity). The s
 
 ### Club logo
 
-A club's logo is **optional** — `LogoImageFilename` holds a blob filename resolved against the configured `ImageBaseUrl` (rendered by the `TeamLogo` component using a pinned legacy image variant — see *Legacy image host*). Display fallback rules:
+A club's logo is **optional** — `LogoImageFilename` holds a blob filename resolved against the configured `ImageBaseUrl` (rendered by the `ClubLogo` component using a pinned legacy image variant — see *Legacy image host*). Display fallback rules:
 
 - **Participation cards** (`ParticipationCard`, the per-lifter row on meet results) — logo when available, otherwise the club short name as text. Any unusable logo (missing, unsafe filename, or runtime 404) degrades to the short name.
 - **Club-centric views** (clubs index, club details, team-competition standings) — logo shown beside the name; a shield-icon placeholder stands in when no logo exists.
