@@ -1,0 +1,22 @@
+@using KRAFT.Results.Contracts.Clubs
+
+<li class="member-row">
+    <AthletePhoto Filename="@Member.ProfileImageFilename" Alt="@Member.Name" Size="AthletePhotoSize.Small" />
+    <span class="member-who">
+        <a class="member-name" href="@($"/athletes/{Member.Slug}")">@Member.Name</a>
+        @if (Member.YearOfBirth is int yearOfBirth)
+        {
+            <small class="member-born">f. @yearOfBirth</small>
+        }
+    </span>
+    <span class="member-activity">
+        <span class="visually-hidden">@(Member.LastCompetedYear is null ? "Hefur ekki keppt" : "Keppti síðast")</span>
+        <b class="member-last-year" aria-hidden="@(Member.LastCompetedYear is null ? "true" : null)">@(Member.LastCompetedYear?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "–")</b>
+        <small class="member-meets">@Member.ParticipationCount mót</small>
+    </span>
+</li>
+
+@code {
+    [Parameter, EditorRequired]
+    public required ClubMember Member { get; set; }
+}

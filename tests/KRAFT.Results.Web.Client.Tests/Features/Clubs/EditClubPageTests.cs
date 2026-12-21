@@ -119,7 +119,7 @@ public sealed class EditClubPageTests : IDisposable
 
     private sealed class EditClubPageMockHandler(bool delay = false) : HttpMessageHandler
     {
-        private readonly ClubDetails _team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, []);
+        private readonly ClubDetails _team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, []);
 
         private readonly List<CountrySummary> _countries = [new("ISL", "Iceland")];
 

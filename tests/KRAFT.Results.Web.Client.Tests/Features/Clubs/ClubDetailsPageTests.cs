@@ -25,7 +25,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void ShowsLoadingStateInitially()
     {
         // Arrange
-        RegisterHttpClient(new ClubDetails("thor", "Þór", "Þór", "Þór IF", "ISL", null, []), delay: true);
+        RegisterHttpClient(new ClubDetails("thor", "Þór", "Þór", "Þór IF", "ISL", null, 2025, []), delay: true);
 
         // Act
         IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
@@ -77,7 +77,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void ShowsTeamTitle_WhenLoaded()
     {
         // Arrange
-        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, []);
+        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, []);
         RegisterHttpClient(team);
 
         // Act
@@ -92,7 +92,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsMemberCards_WhenTeamHasMembers()
+    public void ShowsMemberRows_WhenTeamHasMembers()
     {
         // Arrange
         ClubDetails team = new(
@@ -102,7 +102,8 @@ public sealed class ClubDetailsPageTests : IDisposable
             "Þór IF",
             "ISL",
             null,
-            [new ClubMember("jon-jonsson", "Jon Jonsson", 1990, 5, null)]);
+            2025,
+            [new ClubMember("jon-jonsson", "Jon Jonsson", 1990, 5, null, 2026, true)]);
         RegisterHttpClient(team);
 
         // Act
@@ -112,10 +113,14 @@ public sealed class ClubDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            IElement grid = cut.Find(".card-grid");
-            grid.QuerySelector(".member-name").ShouldNotBeNull().TextContent.ShouldContain("Jon Jonsson (1990)");
-            grid.QuerySelector(".member-count").ShouldNotBeNull().TextContent.ShouldContain("5");
-            grid.QuerySelector("a").ShouldNotBeNull().GetAttribute("href").ShouldBe("/athletes/jon-jonsson");
+            cut.Find("h2").TextContent.ShouldBe("Meðlimir (1)");
+            cut.Find(".member-group--active h3").TextContent.ShouldBe("Virkir (1) kepptu 2025 eða 2026");
+            IElement row = cut.Find(".member-group--active .member-row");
+            row.QuerySelector(".member-name").ShouldNotBeNull().TextContent.ShouldBe("Jon Jonsson");
+            row.QuerySelector(".member-born").ShouldNotBeNull().TextContent.ShouldBe("f. 1990");
+            row.QuerySelector(".member-last-year").ShouldNotBeNull().TextContent.ShouldBe("2026");
+            row.QuerySelector(".member-meets").ShouldNotBeNull().TextContent.ShouldBe("5 mót");
+            row.QuerySelector("a").ShouldNotBeNull().GetAttribute("href").ShouldBe("/athletes/jon-jonsson");
         });
     }
 
@@ -123,7 +128,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void ShowsEmptyMembersMessage_WhenTeamHasNoMembers()
     {
         // Arrange
-        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, []);
+        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, []);
         RegisterHttpClient(team);
 
         // Act
@@ -133,7 +138,7 @@ public sealed class ClubDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll(".card-grid").Count.ShouldBe(0);
+            cut.FindAll(".member-row").Count.ShouldBe(0);
             cut.Find(".empty-state").TextContent.ShouldContain("Engir meðlimir");
         });
     }
@@ -142,7 +147,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void RendersLogoImg_WhenTeamHasLogo()
     {
         // Arrange
-        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", "thor.png", []);
+        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", "thor.png", 2025, []);
         RegisterHttpClient(team);
 
         // Act
@@ -163,7 +168,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void RendersSvgPlaceholder_WhenTeamHasNoLogo()
     {
         // Arrange
-        ClubDetails team = new("kr", "KR", "KR", "Kraftlyftingafélag Reykjavíkur", "ISL", null, []);
+        ClubDetails team = new("kr", "KR", "KR", "Kraftlyftingafélag Reykjavíkur", "ISL", null, 2025, []);
         RegisterHttpClient(team);
 
         // Act
@@ -189,7 +194,8 @@ public sealed class ClubDetailsPageTests : IDisposable
             "Þór IF",
             "ISL",
             null,
-            [new ClubMember("jon-jonsson", "Jon Jonsson", 1990, 5, "jon.jpg")]);
+            2025,
+            [new ClubMember("jon-jonsson", "Jon Jonsson", 1990, 5, "jon.jpg", 2026, true)]);
         RegisterHttpClient(team);
 
         // Act
@@ -199,7 +205,7 @@ public sealed class ClubDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            AngleSharp.Dom.IElement img = cut.Find(".card .athlete-photo img");
+            AngleSharp.Dom.IElement img = cut.Find(".member-row .athlete-photo img");
             img.GetAttribute("src").ShouldStartWith($"{ClubLogoBaseUrl}/jon.jpg");
         });
     }
@@ -215,7 +221,8 @@ public sealed class ClubDetailsPageTests : IDisposable
             "Þór IF",
             "ISL",
             null,
-            [new ClubMember("jon-jonsson", "Jon Jonsson", 1990, 5, null)]);
+            2025,
+            [new ClubMember("jon-jonsson", "Jon Jonsson", 1990, 5, null, 2026, true)]);
         RegisterHttpClient(team);
 
         // Act
@@ -225,8 +232,8 @@ public sealed class ClubDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".card .athlete-photo svg").ShouldNotBeNull();
-            cut.FindAll(".card .athlete-photo img").Count.ShouldBe(0);
+            cut.Find(".member-row .athlete-photo svg").ShouldNotBeNull();
+            cut.FindAll(".member-row .athlete-photo img").Count.ShouldBe(0);
         });
     }
 

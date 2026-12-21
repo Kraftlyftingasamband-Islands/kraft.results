@@ -1,0 +1,122 @@
+@using KRAFT.Results.Contracts.Clubs
+
+<section class="club-members" aria-labelledby="club-members-heading">
+    <h2 id="club-members-heading">Meðlimir (@Members.Count)</h2>
+
+    @if (Members.Count == 0)
+    {
+        <EmptyState Message="Engir meðlimir skráðir." />
+    }
+    else
+    {
+        <input type="search"
+               class="member-search"
+               placeholder="Leita að meðlimi"
+               aria-label="Leita að meðlimi"
+               @bind="_query"
+               @bind:event="oninput"
+               @bind:after="HandleSearch" />
+
+        IReadOnlyList<ClubMember> activeMatches = Filter(_active);
+        IReadOnlyList<ClubMember> otherMatches = Filter(_others);
+
+        @if (activeMatches.Count == 0 && otherMatches.Count == 0)
+        {
+            <EmptyState Message="Enginn meðlimur fannst." />
+        }
+        else
+        {
+            @if (_active.Count > 0)
+            {
+                <div class="member-group member-group--active">
+                    <h3 class="member-group-heading">Virkir (@_active.Count) <small class="member-group-caption">kepptu @ActiveFromYear eða @(ActiveFromYear + 1)</small></h3>
+                    @if (activeMatches.Count > 0)
+                    {
+                        <ul class="member-list member-list--card">
+                            @foreach (ClubMember member in activeMatches)
+                            {
+                                <ClubMemberRow @key="member.Slug" Member="member" />
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+
+            @if (_others.Count > 0)
+            {
+                <div class="member-group member-group--others">
+                    <h3 class="member-group-toggle-heading">
+                        <button type="button"
+                                class="member-group-toggle"
+                                aria-expanded="@(_othersOpen ? "true" : "false")"
+                                aria-controls="club-members-others"
+                                @onclick="ToggleOthers">
+                            <svg class="member-group-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                                <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            Aðrir meðlimir (@_others.Count)
+                        </button>
+                    </h3>
+                    <div id="club-members-others">
+                        @if (_othersOpen && otherMatches.Count > 0)
+                        {
+                            <ul class="member-list">
+                                @foreach (ClubMember member in otherMatches)
+                                {
+                                    <ClubMemberRow @key="member.Slug" Member="member" />
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    }
+</section>
+
+@code {
+    private IReadOnlyList<ClubMember>? _members;
+    private IReadOnlyList<ClubMember> _active = [];
+    private IReadOnlyList<ClubMember> _others = [];
+    private bool _othersOpen;
+    private string _query = string.Empty;
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ClubMember> Members { get; set; }
+
+    [Parameter, EditorRequired]
+    public int ActiveFromYear { get; set; }
+
+    private string Query => _query.Trim();
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_members, Members))
+        {
+            return;
+        }
+
+        _members = Members;
+        _active = [.. Members.Where(m => m.IsActive)];
+        _others = [.. Members.Where(m => !m.IsActive)];
+        _othersOpen = _active.Count == 0;
+    }
+
+    private IReadOnlyList<ClubMember> Filter(IReadOnlyList<ClubMember> members) =>
+        Query.Length == 0
+            ? members
+            : [.. members.Where(m => m.Name.Contains(Query, StringComparison.CurrentCultureIgnoreCase))];
+
+    private void HandleSearch()
+    {
+        if (Query.Length > 0 && Filter(_others).Count > 0)
+        {
+            _othersOpen = true;
+        }
+    }
+
+    private void ToggleOthers()
+    {
+        _othersOpen = !_othersOpen;
+    }
+}
