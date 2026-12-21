@@ -34,18 +34,25 @@ internal sealed class GetClubDetailsHandler
                     .OrderBy(x => x.Firstname)
                     .ThenBy(x => x.Lastname)
                     .ThenBy(x => x.DateOfBirth)
-                    .Select(a => new ClubMember(
+                    .Select(a => new
+                    {
                         a.Slug,
-                        $"{a.Firstname} {a.Lastname}",
-                        a.DateOfBirth != null && a.DateOfBirth.Value.Year > 1 ? a.DateOfBirth.Value.Year : null,
-                        a.Participations.Count,
+                        Name = $"{a.Firstname} {a.Lastname}",
+                        YearOfBirth = a.DateOfBirth != null && a.DateOfBirth.Value.Year > 1 ? a.DateOfBirth.Value.Year : (int?)null,
+                        ParticipationCount = a.Participations.Count,
                         a.ProfileImageFilename,
-                        a.Participations
+                        LastCompetedYear = a.Participations
                             .Where(p => p.Attempts.Count > 0 && p.Meet.PublishedResults && p.Meet.StartDate <= today)
                             .Max(p => (int?)p.Meet.StartDate.Year),
-                        a.Participations
-                            .Any(p => p.Attempts.Count > 0 && p.Meet.PublishedResults && p.Meet.StartDate <= today
-                                && p.Meet.StartDate.Year >= activeFromYear)))
+                    })
+                    .Select(m => new ClubMember(
+                        m.Slug,
+                        m.Name,
+                        m.YearOfBirth,
+                        m.ParticipationCount,
+                        m.ProfileImageFilename,
+                        m.LastCompetedYear,
+                        m.LastCompetedYear != null && m.LastCompetedYear >= activeFromYear))
                     .ToList()))
             .FirstOrDefaultAsync(cancellationToken);
     }

@@ -30,6 +30,7 @@ public sealed class GetClubDetailsMemberActivityTests(CollectionFixture fixture)
     private HttpClient _authorizedHttpClient = null!;
     private RecordComputationChannel _channel = null!;
     private string _clubSlug = string.Empty;
+    private string _currentYearSlug = string.Empty;
     private string _recentSlug = string.Empty;
     private string _lapsedSlug = string.Empty;
     private string _noAttemptsSlug = string.Empty;
@@ -43,6 +44,7 @@ public sealed class GetClubDetailsMemberActivityTests(CollectionFixture fixture)
         int clubId;
         (_clubSlug, clubId) = await CreateClubAsync();
 
+        _currentYearSlug = await CreateAthleteAsync("CurrentYear", clubId);
         _recentSlug = await CreateAthleteAsync("Recent", clubId);
         _lapsedSlug = await CreateAthleteAsync("Lapsed", clubId);
         _noAttemptsSlug = await CreateAthleteAsync("NoAttempts", clubId);
@@ -53,11 +55,15 @@ public sealed class GetClubDetailsMemberActivityTests(CollectionFixture fixture)
         int lapsedMeetId = await CreateMeetAsync(new DateOnly(PreviousYear - 1, 6, 1), publishedResults: true);
         int previousYearMeetId = await CreateMeetAsync(new DateOnly(PreviousYear, 6, 1), publishedResults: true);
         int unpublishedMeetId = await CreateMeetAsync(new DateOnly(PreviousYear, 3, 1), publishedResults: false);
+        int currentYearMeetId = await CreateMeetAsync(new DateOnly(Today.Year, 1, 1), publishedResults: true);
         int upcomingMeetId = await CreateMeetAsync(Today.AddDays(30), publishedResults: true);
 
         // Results recorded for another club still count as the member having competed.
         await AddParticipantWithAttemptAsync(olderMeetId, _recentSlug, TestSeedConstants.Club.Id);
         await AddParticipantWithAttemptAsync(previousYearMeetId, _recentSlug, TestSeedConstants.Club.Id);
+
+        await AddParticipantWithAttemptAsync(previousYearMeetId, _currentYearSlug, clubId);
+        await AddParticipantWithAttemptAsync(currentYearMeetId, _currentYearSlug, clubId);
 
         await AddParticipantWithAttemptAsync(lapsedMeetId, _lapsedSlug, clubId);
 
@@ -113,6 +119,18 @@ public sealed class GetClubDetailsMemberActivityTests(CollectionFixture fixture)
         // Assert
         ClubMember member = details.Members.Single(m => m.Slug == _recentSlug);
         member.LastCompetedYear.ShouldBe(PreviousYear);
+        member.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ReturnsCurrentYear_AndActive_WhenMemberCompetedEarlierInCurrentYear()
+    {
+        // Act
+        ClubDetails details = await GetDetailsAsync();
+
+        // Assert
+        ClubMember member = details.Members.Single(m => m.Slug == _currentYearSlug);
+        member.LastCompetedYear.ShouldBe(Today.Year);
         member.IsActive.ShouldBeTrue();
     }
 
