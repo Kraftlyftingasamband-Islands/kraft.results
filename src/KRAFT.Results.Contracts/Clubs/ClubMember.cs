@@ -5,4 +5,6 @@ public sealed record class ClubMember(
     string Name,
     int? YearOfBirth,
     int ParticipationCount,
-    string? ProfileImageFilename);
+    string? ProfileImageFilename,
+    int? LastCompetedYear,
+    bool IsActive);

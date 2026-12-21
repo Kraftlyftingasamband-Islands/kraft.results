@@ -13,26 +13,40 @@ internal sealed class GetClubDetailsHandler
         _dbContext = dbContext;
     }
 
-    public Task<ClubDetails?> Handle(string slug, CancellationToken cancellationToken) =>
-        _dbContext.Set<Club>()
-        .Where(x => x.Slug == slug)
-        .Select(x => new ClubDetails(
-            x.Slug,
-            x.Title,
-            x.TitleShort,
-            x.TitleFull,
-            x.Country.Value,
-            x.LogoImageFilename,
-            x.Athletes
-                .OrderBy(x => x.Firstname)
-                .ThenBy(x => x.Lastname)
-                .ThenBy(x => x.DateOfBirth)
-                .Select(a => new ClubMember(
-                    a.Slug,
-                    $"{a.Firstname} {a.Lastname}",
-                    a.DateOfBirth != null && a.DateOfBirth.Value.Year > 1 ? a.DateOfBirth.Value.Year : null,
-                    a.Participations.Count,
-                    a.ProfileImageFilename))
-            .ToList()))
-        .FirstOrDefaultAsync(cancellationToken);
+    public Task<ClubDetails?> Handle(string slug, CancellationToken cancellationToken)
+    {
+        DateTime today = DateTime.UtcNow.Date;
+        int activeFromYear = today.Year - 1;
+
+        // A member competed when they have a participation with attempts, for any club,
+        // in a meet with published results that has started (DOMAIN.md § Club).
+        return _dbContext.Set<Club>()
+            .Where(x => x.Slug == slug)
+            .Select(x => new ClubDetails(
+                x.Slug,
+                x.Title,
+                x.TitleShort,
+                x.TitleFull,
+                x.Country.Value,
+                x.LogoImageFilename,
+                activeFromYear,
+                x.Athletes
+                    .OrderBy(x => x.Firstname)
+                    .ThenBy(x => x.Lastname)
+                    .ThenBy(x => x.DateOfBirth)
+                    .Select(a => new ClubMember(
+                        a.Slug,
+                        $"{a.Firstname} {a.Lastname}",
+                        a.DateOfBirth != null && a.DateOfBirth.Value.Year > 1 ? a.DateOfBirth.Value.Year : null,
+                        a.Participations.Count,
+                        a.ProfileImageFilename,
+                        a.Participations
+                            .Where(p => p.Attempts.Count > 0 && p.Meet.PublishedResults && p.Meet.StartDate <= today)
+                            .Max(p => (int?)p.Meet.StartDate.Year),
+                        a.Participations
+                            .Any(p => p.Attempts.Count > 0 && p.Meet.PublishedResults && p.Meet.StartDate <= today
+                                && p.Meet.StartDate.Year >= activeFromYear)))
+                    .ToList()))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 }
