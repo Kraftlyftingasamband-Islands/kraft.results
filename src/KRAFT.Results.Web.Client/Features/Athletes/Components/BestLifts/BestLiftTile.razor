@@ -1,0 +1,68 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Web.Client.Components.Cards
+
+<div class="@_hostClass">
+    <Card CssClass="best-tile-card">
+        <div class="best-tile-head">
+            <h4 class="best-tile-name">@_name</h4>
+            @if (Best.IsSingleLift)
+            {
+                <Pill Value="@_singleLiftPill" />
+            }
+            @if (_recordPill is not null)
+            {
+                <Pill Value="@_recordPill" />
+            }
+        </div>
+        <a class="best-tile-value" href="@SlugSanitizer.SlugHref("/meets/", Best.MeetSlug)" aria-label="@_valueAriaLabel">
+            @DisplayFormat.Weight(Best.Weight)<small>kg</small>
+        </a>
+        @if (Best.PreviousBest is not null)
+        {
+            <div class="best-tile-delta" aria-label="@_deltaAriaLabel">▲ @_deltaText</div>
+        }
+        <div class="best-tile-meta">
+            <span>@DisplayFormat.Date(Best.Date) · @DisplayFormat.BodyWeight(Best.BodyWeight) kg</span>
+            <span class="best-tile-meet">@MeetName</span>
+        </div>
+    </Card>
+</div>
+
+@code {
+    private static readonly MetaPill _singleLiftPill = new(PillKind.SingleLift, Constants.SingeLift);
+
+    [Parameter, EditorRequired]
+    public required AthletePersonalBest Best { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string MeetName { get; set; }
+
+    [Parameter]
+    public bool Emphasis { get; set; }
+
+    private string _name = string.Empty;
+    private string _hostClass = string.Empty;
+    private string _valueAriaLabel = string.Empty;
+    private string _deltaText = string.Empty;
+    private string _deltaAriaLabel = string.Empty;
+    private MetaPill? _recordPill;
+
+    protected override void OnParametersSet()
+    {
+        _name = Best.Discipline == Discipline.None
+            ? "Samtala"
+            : Best.Discipline.ToDisplayName();
+
+        _hostClass = Emphasis ? "best-tile best-tile--total" : "best-tile";
+        _recordPill = PersonalBestRecordPill.Create(Best.Matches);
+        _valueAriaLabel = $"{_name} — {DisplayFormat.Weight(Best.Weight)} kg{PersonalBestRecordPill.AriaLabelSuffix(Best.Matches)}";
+
+        if (Best.PreviousBest is { } previous)
+        {
+            string improvement = DisplayFormat.Weight(Best.Weight - previous.Weight);
+            _deltaText = $"+{improvement} kg bæting";
+            _deltaAriaLabel = $"Bæting um {improvement} kg frá fyrri besta árangri ({DisplayFormat.Date(previous.Date)})";
+        }
+    }
+}

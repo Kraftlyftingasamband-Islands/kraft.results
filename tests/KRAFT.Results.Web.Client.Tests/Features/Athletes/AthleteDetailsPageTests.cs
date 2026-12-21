@@ -17,6 +17,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
     private const string ImageBaseUrl = "https://example.blob.core.windows.net/images";
 
     private readonly BunitContext _context = new();
+    private AthleteDetailsPageMockHandler? _handler;
 
     [Fact]
     public void RecordCard_ShowsSingleLiftPill_WhenIsSingleLift()
@@ -233,7 +234,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll("div.esc").Count.ShouldBeGreaterThan(0);
+            cut.FindAll(".best-tile").Count.ShouldBeGreaterThan(0);
             cut.FindAll(".esc-pill--record").Count.ShouldBe(0);
         });
     }
@@ -277,7 +278,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
     }
 
     [Fact]
-    public void WhenClassicAndEquipmentPbsBothExist_RendersClassicEraFirst()
+    public void WhenClassicAndEquipmentPbsBothExist_RendersSwitchStartingOnClassic()
     {
         // Arrange
         List<AthletePersonalBest> personalBests =
@@ -319,20 +320,19 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            List<AngleSharp.Dom.IElement> headings = cut.FindAll("h3")
-                .Where(h => h.TextContent.Contains("Besti árangur", StringComparison.Ordinal))
-                .ToList();
-
-            headings.Count.ShouldBe(2);
-            string classicEquipment = DisplayNames.EquipmentType(isClassic: true).ToLowerInvariant();
-            string equippedEquipment = DisplayNames.EquipmentType(isClassic: false).ToLowerInvariant();
-            headings[0].TextContent.Trim().ShouldBe($"Besti árangur {classicEquipment}");
-            headings[1].TextContent.Trim().ShouldBe($"Besti árangur {equippedEquipment}");
+            IReadOnlyList<AngleSharp.Dom.IElement> buttons = cut.FindAll(".equipment-switch button");
+            buttons.Count.ShouldBe(2);
+            buttons[0].TextContent.Trim().ShouldBe("Klassískt");
+            buttons[0].GetAttribute("aria-pressed").ShouldBe("true");
+            buttons[1].TextContent.Trim().ShouldBe("Með búnaði");
+            buttons[1].GetAttribute("aria-pressed").ShouldBe("false");
+            cut.FindAll(".best-tile").Count.ShouldBe(1);
+            cut.Find(".best-tile-value").GetAttribute("href").ShouldBe("/meets/classic-meet");
         });
     }
 
     [Fact]
-    public void WhenPbExists_RendersUnderCorrectEquipmentEraHeading()
+    public void WhenOnlyOneEquipmentExists_RendersEquipmentHeadingWithoutSwitch()
     {
         // Arrange
         List<AthletePersonalBest> personalBests =
@@ -361,10 +361,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            string expectedEquipment = DisplayNames.EquipmentType(isClassic: true).ToLowerInvariant();
-            AngleSharp.Dom.IElement heading = cut.FindAll("h3")
-                .Single(h => h.TextContent.Contains("Besti árangur", StringComparison.Ordinal));
-            heading.TextContent.Trim().ShouldBe($"Besti árangur {expectedEquipment}");
+            AngleSharp.Dom.IElement heading = cut.Find(".best-lifts-equipment");
+            heading.TextContent.Trim().ShouldBe(DisplayNames.EquipmentType(isClassic: true));
+            cut.FindAll(".equipment-switch").Count.ShouldBe(0);
         });
     }
 
@@ -406,6 +405,91 @@ public sealed class AthleteDetailsPageTests : IDisposable
             string tooltip = pill.GetAttribute("data-tooltip").ShouldNotBeNull();
             tooltip.ShouldBe("Opinn flokkur · 93 kg (kraftlyftingar)");
         });
+    }
+
+    [Fact]
+    public void WhenSwitchingEquipment_RendersEquippedBestsWithoutNewHttpRequests()
+    {
+        // Arrange
+        List<AthletePersonalBest> personalBests =
+        [
+            BuildBest(isClassic: true, weight: 200m, meetSlug: "classic-meet"),
+            BuildBest(isClassic: false, weight: 250m, meetSlug: "equipped-meet"),
+        ];
+        RegisterHttpClient(personalBests: personalBests);
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+        cut.WaitForAssertion(() => cut.FindAll(".equipment-switch button").Count.ShouldBe(2));
+        int requestsAfterLoad = _handler.ShouldNotBeNull().RequestCount;
+
+        // Act
+        cut.FindAll(".equipment-switch button")[1].Click();
+
+        // Assert
+        cut.Find(".best-tile-value").GetAttribute("href").ShouldBe("/meets/equipped-meet");
+        cut.FindAll(".equipment-switch button")[1].GetAttribute("aria-pressed").ShouldBe("true");
+        _handler.RequestCount.ShouldBe(requestsAfterLoad);
+    }
+
+    [Fact]
+    public void WhenSelectedEquipmentHasSingleLiftBests_RendersSeparateSingleLiftRow()
+    {
+        // Arrange
+        List<AthletePersonalBest> personalBests =
+        [
+            BuildBest(isClassic: true, weight: 200m, meetSlug: "classic-meet"),
+            BuildBest(isClassic: true, weight: 100m, meetSlug: "bench-meet", discipline: Discipline.Bench, isSingleLift: true),
+        ];
+        RegisterHttpClient(personalBests: personalBests);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll(".best-lift-tiles").Count.ShouldBe(2);
+            cut.Find(".best-lift-tiles--single .esc-pill--single-lift").TextContent.Trim().ShouldBe(Constants.SingeLift);
+        });
+    }
+
+    [Fact]
+    public void WhenSelectedEquipmentHasOnlySingleLiftBests_OmitsFullPowerRow()
+    {
+        // Arrange
+        List<AthletePersonalBest> personalBests =
+        [
+            BuildBest(isClassic: true, weight: 100m, meetSlug: "bench-meet", discipline: Discipline.Bench, isSingleLift: true),
+        ];
+        RegisterHttpClient(personalBests: personalBests);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll(".best-lift-tiles").Count.ShouldBe(1);
+            cut.FindAll(".best-lift-tiles--single").Count.ShouldBe(1);
+        });
+    }
+
+    [Fact]
+    public void WhenAthleteHasNoPersonalBests_BestSectionAndNavLinkAreAbsent()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h1").Count.ShouldBe(1));
+        cut.FindAll("#bestaragangur").Count.ShouldBe(0);
+        cut.FindAll("a.section-nav-link").Count.ShouldBe(0);
     }
 
     [Fact]
@@ -699,8 +783,29 @@ public sealed class AthleteDetailsPageTests : IDisposable
 
     public void Dispose()
     {
+        _handler?.Dispose();
         _context.Dispose();
     }
+
+    private static AthletePersonalBest BuildBest(
+        bool isClassic,
+        decimal weight,
+        string meetSlug,
+        Discipline discipline = Discipline.Squat,
+        bool isSingleLift = false) =>
+        new(
+            IsClassic: isClassic,
+            IsSingleLift: isSingleLift,
+            Discipline: discipline,
+            Weight: weight,
+            WeightCategory: "83 kg",
+            BodyWeight: 80.0m,
+            MeetSlug: meetSlug,
+            MeetType: Constants.Powerlifting,
+            Date: new DateOnly(2024, 5, 10),
+            Matches: [],
+            PreviousBest: null,
+            TotalBreakdown: null);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(
@@ -717,6 +822,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
             participations ?? [],
             delay,
             athlete);
+        _handler = handler;
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);

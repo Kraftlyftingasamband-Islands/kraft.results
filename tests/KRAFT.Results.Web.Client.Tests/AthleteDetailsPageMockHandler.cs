@@ -24,6 +24,10 @@ internal sealed class AthleteDetailsPageMockHandler(
         AgeCategory: "Opinn flokkur",
         LatestWeightCategory: "-83");
 
+    private int _requestCount;
+
+    internal int RequestCount => Volatile.Read(ref _requestCount);
+
     private AthleteDetails ResolvedAthlete => athlete ?? DefaultAthlete;
 
     internal static AthleteDetails AthleteWithPhoto(string filename) =>
@@ -49,6 +53,8 @@ internal sealed class AthleteDetailsPageMockHandler(
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref _requestCount);
+
         if (delay)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);

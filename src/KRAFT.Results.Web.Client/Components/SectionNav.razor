@@ -3,11 +3,18 @@
     {
         <a class="section-nav-link" href="@link.Href">@link.Label</a>
     }
+    @if (Trailing is not null)
+    {
+        <div class="section-nav-trailing">@Trailing</div>
+    }
 </nav>
 
 @code {
     [Parameter, EditorRequired]
     public IReadOnlyList<SectionNavLink> Links { get; set; } = [];
+
+    [Parameter]
+    public RenderFragment? Trailing { get; set; }
 
     public sealed record class SectionNavLink(string Label, string Href);
 }
