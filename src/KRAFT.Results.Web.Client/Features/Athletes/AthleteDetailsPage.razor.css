@@ -56,3 +56,18 @@
     color: var(--switch-active-text);
     box-shadow: var(--shadow-sm);
 }
+
+.progression-section {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.875rem;
+    margin-block: 1.5rem 1rem;
+}
+
+.progression-section ::deep .chart-card {
+    flex: 999 1 35rem;
+}
+
+.progression-section ::deep .gain-cards {
+    flex: 1 1 15rem;
+}

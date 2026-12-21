@@ -1,0 +1,56 @@
+<aside class="gain-cards" aria-label="Framfarir">
+    <div class="gain-card">
+        <h3 class="gain-title">Framför í samtölu</h3>
+        <p class="gain-value">@_totalGain</p>
+        @if (_totalRange is not null)
+        {
+            <p class="gain-range">@_totalRange</p>
+        }
+    </div>
+    <div class="gain-card">
+        <h3 class="gain-title">Framför í IPF GL-stigum</h3>
+        <p class="gain-value">@_pointsGain</p>
+        @if (_pointsRange is not null)
+        {
+            <p class="gain-range">@_pointsRange</p>
+        }
+    </div>
+</aside>
+
+@code {
+    private const string Dash = "–";
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ProgressionPoint> Points { get; set; }
+
+    private string _totalGain = Dash;
+    private string? _totalRange;
+    private string _pointsGain = Dash;
+    private string? _pointsRange;
+
+    protected override void OnParametersSet()
+    {
+        (_totalGain, _totalRange) = Gain(ProgressionMetric.Total, DisplayFormat.Weight, "kg");
+        (_pointsGain, _pointsRange) = Gain(ProgressionMetric.Points, DisplayFormat.Points, "stig");
+    }
+
+    private (string Gain, string? Range) Gain(ProgressionMetric metric, Func<decimal, string> format, string unit)
+    {
+        List<decimal> values = Points
+            .Select(metric.ValueOf)
+            .OfType<decimal>()
+            .ToList();
+
+        if (values.Count < 2)
+        {
+            return (Dash, null);
+        }
+
+        decimal first = values[0];
+        decimal best = values.Max();
+        decimal difference = best - first;
+        string sign = difference > 0 ? "+" : string.Empty;
+
+        return ($"{sign}{format(difference)} {unit}", $"{format(first)} → {format(best)} {unit}");
+    }
+}

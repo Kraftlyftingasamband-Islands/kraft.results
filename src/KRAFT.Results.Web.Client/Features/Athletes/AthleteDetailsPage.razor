@@ -7,6 +7,7 @@
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.BestLifts
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Records
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Career
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Progression
 @using Microsoft.AspNetCore.Components.Routing
 
 @inject HttpClient HttpClient
@@ -14,6 +15,10 @@
 
 <DataLoader T="AthletePageData" Loader="LoadAsync" Noun="keppanda">
     <ChildContent Context="pageData">
+        @{
+            IReadOnlyList<ProgressionPoint> progression = ProgressionPoint.Series(pageData.Participations, _isClassic);
+            bool showProgression = progression.Count >= MinimumProgressionPoints;
+        }
         <AuthorizeView Roles="Admin">
             <div class="admin-actions athlete-admin-row">
                 <a href="/athletes/@Slug/edit" class="btn-action" aria-label="Breyta keppanda">
@@ -43,7 +48,7 @@
 
         @if (pageData.PersonalBests.Count > 0 || pageData.Records.Count > 0 || pageData.Participations.Count > 0)
         {
-            <SectionNav Links="@pageData.NavLinks">
+            <SectionNav Links="@NavLinks(pageData, showProgression)">
                 <Trailing>
                     @if (pageData.HasBothEquipments)
                     {
@@ -94,6 +99,17 @@
             }
         }
 
+        @if (showProgression)
+        {
+            <section class="progression-section" aria-labelledby="throun">
+                <ProgressionChart Points="@progression"
+                                  IsClassic="@_isClassic"
+                                  TableHref="@($"/athletes/{Slug}#ferill")"
+                                  OnShowTable="ShowCareerTable" />
+                <ProgressionSummaryCards Points="@progression" />
+            </section>
+        }
+
         @if (pageData.Records.Count > 0)
         {
             <h2 id="islandsmet">Núverandi íslandsmet (@pageData.Records.Count)</h2>
@@ -126,12 +142,14 @@
         AthleteDetails Athlete,
         IReadOnlyList<AthletePersonalBest> PersonalBests,
         IReadOnlyList<AthleteRecord> Records,
-        IReadOnlyList<AthleteParticipation> Participations,
-        List<SectionNav.SectionNavLink> NavLinks)
+        IReadOnlyList<AthleteParticipation> Participations)
     {
         internal bool HasBothEquipments =>
             PersonalBests.Any(x => x.IsClassic) && PersonalBests.Any(x => !x.IsClassic);
     }
+
+    // A progression line needs a start and an end.
+    private const int MinimumProgressionPoints = 2;
 
     private bool _isClassic = true;
 
@@ -171,15 +189,23 @@
         IReadOnlyList<AthleteRecord> records = await recordsTask ?? [];
         IReadOnlyList<AthleteParticipation> participations = await participationsTask ?? [];
 
-        List<SectionNav.SectionNavLink> navLinks = [];
-        if (personalBests.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Besti árangur", $"/athletes/{Slug}#bestaragangur")); }
-        if (records.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Íslandsmet", $"/athletes/{Slug}#islandsmet")); }
-        if (participations.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Ferill", $"/athletes/{Slug}#ferill")); }
-
         _isClassic = personalBests.Count == 0 || personalBests.Any(x => x.IsClassic);
 
-        return new AthletePageData(athlete, personalBests, records, participations, navLinks);
+        return new AthletePageData(athlete, personalBests, records, participations);
     }
+
+    // Built per render: the progression link follows the equipment switch.
+    private List<SectionNav.SectionNavLink> NavLinks(AthletePageData pageData, bool showProgression)
+    {
+        List<SectionNav.SectionNavLink> navLinks = [];
+        if (pageData.PersonalBests.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Besti árangur", $"/athletes/{Slug}#bestaragangur")); }
+        if (showProgression) { navLinks.Add(new SectionNav.SectionNavLink("Þróun", $"/athletes/{Slug}#throun")); }
+        if (pageData.Records.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Íslandsmet", $"/athletes/{Slug}#islandsmet")); }
+        if (pageData.Participations.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Ferill", $"/athletes/{Slug}#ferill")); }
+        return navLinks;
+    }
+
+    private void ShowCareerTable() => _careerTab = new CareerTab(Constants.Powerlifting, _isClassic);
 
     private async Task ShowDeleteDialog()
     {

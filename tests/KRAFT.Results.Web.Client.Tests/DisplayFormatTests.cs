@@ -25,6 +25,34 @@ public sealed class DisplayFormatTests
     }
 
     [Theory]
+    [InlineData(450.0, "450")]
+    [InlineData(82.5, "82,5")]
+    [InlineData(1050.0, "1050")]
+    public void WhenAxisTickFormatted_DropsTrailingZerosWithCommaAndNoThousandsSeparator(double input, string expected)
+    {
+        // Arrange
+        decimal value = (decimal)input;
+
+        // Act
+        string result = DisplayFormat.AxisTick(value);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(12.345, "12.35")]
+    [InlineData(250.0, "250")]
+    public void WhenSvgNumberFormatted_UsesInvariantDotSeparatorWhateverTheCulture(double input, string expected)
+    {
+        // Act
+        string result = DisplayFormat.SvgNumber(input);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData(82.5, "82,50")]
     [InlineData(82.0, "82,00")]
     public void WhenBodyWeightFormatted_UsesTwoDecimalsWithComma(double input, string expected)

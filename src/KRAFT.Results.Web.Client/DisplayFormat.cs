@@ -15,6 +15,12 @@ public static class DisplayFormat
     public static string Points(decimal value) =>
         value.ToString("0.00", IcelandicCulture);
 
+    public static string AxisTick(decimal value) =>
+        value.ToString("0.##", IcelandicCulture);
+
+    public static string SvgNumber(double value) =>
+        value.ToString("0.##", CultureInfo.InvariantCulture);
+
     public static string Date(DateOnly value) =>
         value.ToString("dd.MM.yyyy", IcelandicCulture);
 
