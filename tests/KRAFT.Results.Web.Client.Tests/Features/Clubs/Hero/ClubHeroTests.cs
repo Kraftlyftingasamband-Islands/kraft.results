@@ -103,6 +103,28 @@ public sealed class ClubHeroTests : IDisposable
     }
 
     [Fact]
+    public void StripShowsCurrentRecordCountWithoutYear_WhenClubHoldsRecords()
+    {
+        // Act
+        IRenderedComponent<ClubHero> cut = Render(Season(), recordCount: 114);
+
+        // Assert
+        IElement cell = cut.FindAll(".stat-strip .stat-cell")[^1];
+        cell.QuerySelector("dt")!.TextContent.ShouldBe("Gildandi Íslandsmet");
+        cell.QuerySelector(".stat-value")!.TextContent.ShouldBe("114");
+    }
+
+    [Fact]
+    public void StripHasNoRecordCell_WhenClubHoldsNoRecords()
+    {
+        // Act
+        IRenderedComponent<ClubHero> cut = Render(Season(), recordCount: 0);
+
+        // Assert
+        cut.FindAll(".stat-strip dt").Select(d => d.TextContent).ShouldNotContain("Gildandi Íslandsmet");
+    }
+
+    [Fact]
     public void HasNoPanelOrStrip_WhenSeasonHasNoResults()
     {
         // Act
@@ -132,8 +154,9 @@ public sealed class ClubHeroTests : IDisposable
     private static ClubSeason Season(params ClubSeasonStanding[] standings) =>
         new(Year, 54, 15, 41, 34, 12, standings, [], [], []);
 
-    private IRenderedComponent<ClubHero> Render(ClubSeason? season) =>
+    private IRenderedComponent<ClubHero> Render(ClubSeason? season, int recordCount = 0) =>
         _context.Render<ClubHero>(p => p
             .Add(c => c.Club, Club)
-            .Add(c => c.Season, season));
+            .Add(c => c.Season, season)
+            .Add(c => c.RecordCount, recordCount));
 }

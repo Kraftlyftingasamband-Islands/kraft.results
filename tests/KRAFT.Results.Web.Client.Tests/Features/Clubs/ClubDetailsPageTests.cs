@@ -485,10 +485,81 @@ public sealed class ClubDetailsPageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ShowsRecordsBetweenSeasonAndMembers_WithMenuLinkAndStripCell()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024), seasonFor: year => SeasonWithResults(year, 12), records: RecordsOf(2, 1));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2024));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("section > h2").Select(h => h.TextContent).ShouldBe(["Tímabilið 2024", "Gildandi Íslandsmet (3)", "Meðlimir (0)"]);
+            IReadOnlyList<IElement> links = cut.FindAll(".section-nav-link");
+            links.Select(a => a.TextContent).ShouldBe(["Tímabil", "Íslandsmet", "Meðlimir (0)"]);
+            links[1].GetAttribute("href").ShouldBe("/teams/thor/2024#islandsmet");
+            cut.FindAll(".stat-strip dt")[^1].TextContent.ShouldBe("Gildandi Íslandsmet");
+            cut.FindAll(".stat-strip .stat-value")[^1].TextContent.ShouldBe("3");
+        });
+    }
+
+    [Fact]
+    public void ShowsRecords_WhenClubHasNoSeasonForRouteYear()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024), records: RecordsOf(1));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2021));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#islandsmet h2").TextContent.ShouldBe("Gildandi Íslandsmet (1)");
+            cut.FindAll(".section-nav-link").Select(a => a.TextContent).ShouldContain("Íslandsmet");
+        });
+    }
+
+    [Fact]
+    public void HasNoRecordsSectionLinkOrStripCell_WhenClubHoldsNoRecords()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024), seasonFor: year => SeasonWithResults(year, 12));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2024));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".stat-strip").ShouldNotBeNull();
+            cut.FindAll(".stat-strip dt").Select(d => d.TextContent).ShouldNotContain("Gildandi Íslandsmet");
+            cut.FindAll("#islandsmet").Count.ShouldBe(0);
+            cut.FindAll(".section-nav-link").Select(a => a.TextContent).ShouldBe(["Tímabil", "Meðlimir (0)"]);
+        });
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
+
+    private static ClubRecords RecordsOf(params int[] recordCounts) =>
+        new([.. recordCounts.Select(Holder)]);
+
+    private static ClubRecordHolder Holder(int recordCount, int index) =>
+        new(
+            $"lifter-{index}",
+            $"Lifter {index}",
+            null,
+            ["Hnébeygja"],
+            [.. Enumerable.Range(0, recordCount).Select(_ => new ClubRecord("Hnébeygja", true, 200m, "83", "Opinn flokkur", new DateOnly(2024, 5, 1), "mot"))]);
 
     private static ClubDetails ClubWithSeasons(params int[] seasonYears) =>
         new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, [.. seasonYears.Select(y => new ClubSeasonYear(y, 12, false))], []);
@@ -507,10 +578,10 @@ public sealed class ClubDetailsPageTests : IDisposable
             [new ClubSeasonMeet(1, "mot", "Mót", new DateOnly(year, 5, 1), true, 1, 0, 0, [])]);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private List<string> RegisterHttpClient(ClubDetails team, bool delay = false, Func<int, ClubSeason>? seasonFor = null, string? pendingSeasonSlug = null)
+    private List<string> RegisterHttpClient(ClubDetails team, bool delay = false, Func<int, ClubSeason>? seasonFor = null, string? pendingSeasonSlug = null, ClubRecords? records = null)
     {
         List<string> requestedPaths = [];
-        ClubDetailsPageMockHandler handler = new(team, requestedPaths, seasonFor ?? (year => new ClubSeason(year, 0, 0, 0, 0, 0, [], [], [], [])), delay, pendingSeasonSlug);
+        ClubDetailsPageMockHandler handler = new(team, requestedPaths, seasonFor ?? (year => new ClubSeason(year, 0, 0, 0, 0, 0, [], [], [], [])), records ?? new ClubRecords([]), delay, pendingSeasonSlug);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.JSInterop.SetupVoid("Kraftresults.scrollTimeline", _ => true);
@@ -550,17 +621,27 @@ public sealed class ClubDetailsPageTests : IDisposable
         _context.Services.AddSingleton(configuration);
     }
 
-    private sealed class ClubDetailsPageMockHandler(ClubDetails team, List<string> requestedPaths, Func<int, ClubSeason> seasonFor, bool delay = false, string? pendingSeasonSlug = null) : HttpMessageHandler
+    // Records about the club and its seasons in requestedPaths; the records request is served but not recorded.
+    private sealed class ClubDetailsPageMockHandler(ClubDetails team, List<string> requestedPaths, Func<int, ClubSeason> seasonFor, ClubRecords records, bool delay = false, string? pendingSeasonSlug = null) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
-            requestedPaths.Add(path);
 
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
             }
+
+            if (path.EndsWith("/records", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(records),
+                };
+            }
+
+            requestedPaths.Add(path);
 
             const string seasonsSegment = "/seasons/";
             int seasonsIndex = path.IndexOf(seasonsSegment, StringComparison.Ordinal);

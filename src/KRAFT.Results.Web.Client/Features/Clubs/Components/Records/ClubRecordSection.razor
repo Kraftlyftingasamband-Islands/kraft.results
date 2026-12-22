@@ -1,0 +1,40 @@
+@using KRAFT.Results.Contracts.Clubs
+
+@inject HttpClient HttpClient
+
+<DataLoader T="ClubRecords" Loader="LoadAsync" Noun="Íslandsmet" OnLoaded="OnLoaded">
+    <ChildContent Context="records">
+        @if (records.RecordCount > 0)
+        {
+            <section id="islandsmet" class="club-records" aria-labelledby="club-records-heading">
+                <h2 id="club-records-heading">Gildandi Íslandsmet (@records.RecordCount)</h2>
+                <div class="club-records-card">
+                    @foreach (ClubRecordHolder holder in _showAll ? records.Holders : records.Holders.Take(VisibleHolderCount))
+                    {
+                        <ClubRecordHolderRow @key="holder.AthleteSlug" Holder="holder" />
+                    }
+                    @if (!_showAll && records.Holders.Count > VisibleHolderCount)
+                    {
+                        <button type="button" class="club-records-all" @onclick="() => _showAll = true">Sýna alla methafa (@records.Holders.Count)</button>
+                    }
+                </div>
+            </section>
+        }
+    </ChildContent>
+</DataLoader>
+
+@code {
+    private const int VisibleHolderCount = 5;
+
+    private bool _showAll;
+
+    [Parameter, EditorRequired]
+    public required string Slug { get; set; }
+
+    // Hands the records to the page so the top card and section menu count them without a second request.
+    [Parameter]
+    public EventCallback<ClubRecords> OnLoaded { get; set; }
+
+    private Task<ClubRecords?> LoadAsync() =>
+        HttpClient.GetFromJsonAsync<ClubRecords>($"/teams/{Slug}/records");
+}

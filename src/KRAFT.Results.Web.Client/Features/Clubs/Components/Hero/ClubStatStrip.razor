@@ -20,11 +20,21 @@
             }
         </dd>
     </div>
+    @if (RecordCount > 0)
+    {
+        <div class="stat-cell">
+            <dt>Gildandi Íslandsmet</dt>
+            <dd class="stat-value">@RecordCount</dd>
+        </div>
+    }
 </dl>
 
 @code {
     [Parameter, EditorRequired]
     public required ClubSeason Season { get; set; }
+
+    [Parameter]
+    public int RecordCount { get; set; }
 
     private (string Modifier, int Count, string Label)[] Medals =>
     [
