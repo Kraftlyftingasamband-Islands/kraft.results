@@ -1,0 +1,52 @@
+@using KRAFT.Results.Contracts.Clubs
+
+@inject HttpClient HttpClient
+
+<section id="timabil" class="club-season" aria-labelledby="club-season-heading">
+    <h2 id="club-season-heading">Tímabilið @Year</h2>
+
+    <DataLoader T="ClubSeason" Loader="LoadAsync" Noun="tímabil">
+        <ChildContent Context="season">
+            @if (season.Meets.Count == 0)
+            {
+                <EmptyState Message="@($"Félagið keppti ekki árið {Year}.")" />
+            }
+            else
+            {
+                @if (season.TopWomen.Count > 0 || season.TopMen.Count > 0)
+                {
+                    <div class="season-top">
+                        @if (season.TopWomen.Count > 0)
+                        {
+                            <ClubSeasonTopList Title="Stigahæstar" Lifters="season.TopWomen" />
+                        }
+                        @if (season.TopMen.Count > 0)
+                        {
+                            <ClubSeasonTopList Title="Stigahæstir" Lifters="season.TopMen" />
+                        }
+                    </div>
+                    <p class="season-note">IPF GL-stig fyrir samtölu í klassískum kraftlyftingum</p>
+                }
+
+                <h3 class="season-subheading">Mót</h3>
+                <div class="season-meets">
+                    @foreach (ClubSeasonMeet meet in season.Meets)
+                    {
+                        <ClubSeasonMeetRow @key="meet.MeetId" Meet="meet" />
+                    }
+                </div>
+            }
+        </ChildContent>
+    </DataLoader>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Slug { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Year { get; set; }
+
+    private Task<ClubSeason?> LoadAsync() =>
+        HttpClient.GetFromJsonAsync<ClubSeason>($"/teams/{Slug}/seasons/{Year}");
+}

@@ -1,0 +1,186 @@
+.season-meet {
+    container-type: inline-size;
+}
+
+.season-meet + .season-meet {
+    border-block-start: 1px solid var(--color-border);
+}
+
+.season-meet-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.375rem;
+    padding: 0.5625rem 1rem;
+    list-style: none;
+    cursor: pointer;
+}
+
+.season-meet-summary::-webkit-details-marker {
+    display: none;
+}
+
+.season-meet-summary:hover {
+    background: var(--color-surface-subtle);
+}
+
+.season-meet-summary:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+}
+
+.season-meet-chevron {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--color-text-muted);
+    transition: transform var(--transition-fast) ease;
+}
+
+.season-meet[open] > .season-meet-summary .season-meet-chevron {
+    transform: rotate(90deg);
+}
+
+.season-meet-date {
+    flex: none;
+    width: 2.75rem;
+    font-size: var(--text-xs);
+    line-height: 1.2;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.season-meet-date b {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    line-height: 1.1;
+    color: var(--color-text);
+}
+
+.season-meet-who {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    font-size: var(--text-base);
+    line-height: 1.35;
+}
+
+.season-meet-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.season-meet-count {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.season-meet-medals {
+    display: inline-flex;
+    flex: none;
+    gap: 0.625rem;
+    font-weight: 600;
+}
+
+.season-meet-body {
+    padding: 0 1rem 0.875rem 2.625rem;
+}
+
+.season-meet-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.season-meet-table th,
+.season-meet-table td {
+    padding: 0.4375rem 0.5rem;
+    border-block-start: 1px solid var(--color-border);
+    font-weight: 400;
+    text-align: start;
+}
+
+.season-meet-table thead th {
+    border: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.season-meet-table tbody th {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.season-meet-table a {
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.season-meet-table a:hover {
+    color: var(--color-primary);
+}
+
+.season-meet-table .col-place {
+    width: 2.75rem;
+    text-align: center;
+}
+
+.season-meet-table .col-number {
+    text-align: end;
+    white-space: nowrap;
+}
+
+.is-disqualified td {
+    color: var(--color-text-muted);
+}
+
+.season-meet-link {
+    display: inline-block;
+    margin: 0.625rem 0.5rem 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+.season-meet-link:hover {
+    text-decoration: underline;
+}
+
+@container (max-width: 600px) {
+    .season-meet-summary {
+        gap: 0.625rem;
+        padding: 0.5625rem 0.75rem;
+    }
+
+    .season-meet-medals {
+        gap: 0.375rem;
+        font-size: var(--text-sm);
+    }
+
+    .season-meet-body {
+        padding: 0 0.5rem 0.75rem;
+    }
+
+    .season-meet-table {
+        font-size: var(--text-xs);
+    }
+
+    .season-meet-table th,
+    .season-meet-table td {
+        padding: 0.4375rem 0.3125rem;
+    }
+
+    .season-meet-table .col-optional {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .season-meet-chevron {
+        transition: none;
+    }
+}

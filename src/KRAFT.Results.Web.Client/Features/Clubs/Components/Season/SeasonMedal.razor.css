@@ -1,0 +1,23 @@
+.season-medal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.season-medal-dot {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+}
+
+.season-medal-dot--gold {
+    background: var(--medal-gold);
+}
+
+.season-medal-dot--silver {
+    background: var(--medal-silver);
+}
+
+.season-medal-dot--bronze {
+    background: var(--medal-bronze);
+}

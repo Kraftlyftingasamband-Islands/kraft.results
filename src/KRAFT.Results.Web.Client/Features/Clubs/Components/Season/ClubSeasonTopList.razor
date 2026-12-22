@@ -1,0 +1,28 @@
+@using KRAFT.Results.Contracts.Clubs
+
+<section class="season-top-list">
+    <h3 class="season-top-title">@Title</h3>
+    <ol class="season-top-rows">
+        @for (int i = 0; i < Lifters.Count; i++)
+        {
+            ClubSeasonTopLifter lifter = Lifters[i];
+            <li class="season-top-row">
+                <span class="season-top-rank">@(i + 1)</span>
+                <AthletePhoto Filename="@lifter.ProfileImageFilename" Alt="@lifter.Name" Size="AthletePhotoSize.Small" />
+                <span class="season-top-who">
+                    <a class="season-top-name" href="@($"/athletes/{lifter.AthleteSlug}")">@lifter.Name</a>
+                    <small class="season-top-detail">@lifter.WeightCategory kg flokkur, samtala @DisplayFormat.Weight(lifter.Total)</small>
+                </span>
+                <b class="season-top-points">@DisplayFormat.Points(lifter.IpfPoints)</b>
+            </li>
+        }
+    </ol>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ClubSeasonTopLifter> Lifters { get; set; }
+}
