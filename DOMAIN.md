@@ -87,7 +87,7 @@ Meet cards render through the shared entity-card layout (`EntityStatCard`) like 
 - **Ghost** (`meet-card--ghost`) — meet with no participants, upcoming or past; dimmed card background. The dimming is the **sole** signal — ghost cards carry no status badge (the former "Væntanlegt" badge was deliberately removed).
 - **Plain** — past meet with participants.
 
-Ghost cards are clickable (and show their zero participant count) only for admins; other users see static text.
+Every meet card links to its meet page for all visitors, and the whole card is clickable. A card with no participants shows no participant count, for admins too.
 
 The dashboard shows a ghost meet without its dashed border (`--meet-card-ghost-border: 0`); the rows are flat inside the widget card.
 

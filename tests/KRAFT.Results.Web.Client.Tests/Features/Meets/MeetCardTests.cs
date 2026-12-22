@@ -250,128 +250,60 @@ public sealed class MeetCardTests : IDisposable
     }
 
     [Fact]
-    public void WhenGhostNonAdmin_TitleIsPlainSpan()
+    public void WhenGhostPastMeet_TitleLinksToMeet()
     {
-        // Arrange
         MeetSummary meet = MakePastMeet(participantCount: 0);
 
-        // Act
         IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
             p => p.Add(c => c.Meet, meet));
 
-        // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.Find("span.esc-name").ShouldNotBeNull();
-            cut.FindAll("a.esc-name").Count.ShouldBe(0);
-        });
+        cut.Find("a.esc-name").GetAttribute("href").ShouldBe($"/meets/{meet.Slug}");
+        cut.FindAll("span.esc-name").Count.ShouldBe(0);
     }
 
     [Fact]
-    public void WhenGhostNonAdmin_NoStatColumn()
+    public void WhenGhostUpcomingMeet_TitleLinksToMeet()
     {
-        // Arrange
-        MeetSummary meet = MakePastMeet(participantCount: 0);
+        MeetSummary meet = MakePastMeet(participantCount: 0) with { IsUpcoming = true };
 
-        // Act
         IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
             p => p.Add(c => c.Meet, meet));
 
-        // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.FindAll(".esc-stat").Count.ShouldBe(0);
-        });
+        cut.Find("a.esc-name").GetAttribute("href").ShouldBe($"/meets/{meet.Slug}");
     }
 
     [Fact]
-    public void WhenGhostNonAdmin_NotClickable()
+    public void WhenGhost_CardIsClickable()
     {
-        // Arrange
         MeetSummary meet = MakePastMeet(participantCount: 0);
 
-        // Act
         IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
             p => p.Add(c => c.Meet, meet));
 
-        // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.FindAll("article.card--clickable").Count.ShouldBe(0);
-        });
+        cut.Find("article.meet-card--ghost.card--clickable").ShouldNotBeNull();
     }
 
     [Fact]
-    public void WhenGhostAdmin_TitleIsLink()
+    public void WhenGhost_NoStatColumn()
     {
-        // Arrange
+        MeetSummary meet = MakePastMeet(participantCount: 0);
+
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet));
+
+        cut.FindAll(".esc-stat").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void WhenGhostAdmin_NoStatColumn()
+    {
         MeetSummary meet = MakePastMeet(participantCount: 0);
         _context.AddAuthorization().SetRoles("Admin");
 
-        // Act
         IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
             p => p.Add(c => c.Meet, meet));
 
-        // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.Find("a.esc-name").ShouldNotBeNull();
-            cut.FindAll("span.esc-name").Count.ShouldBe(0);
-        });
-    }
-
-    [Fact]
-    public void WhenGhostAdmin_StatShowsZero()
-    {
-        // Arrange
-        MeetSummary meet = MakePastMeet(participantCount: 0);
-        _context.AddAuthorization().SetRoles("Admin");
-
-        // Act
-        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
-            p => p.Add(c => c.Meet, meet));
-
-        // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.Find(".esc-value").TextContent.Trim().ShouldBe("0");
-        });
-    }
-
-    [Fact]
-    public void WhenGhostAdmin_IsClickable()
-    {
-        // Arrange
-        MeetSummary meet = MakePastMeet(participantCount: 0);
-        _context.AddAuthorization().SetRoles("Admin");
-
-        // Act
-        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
-            p => p.Add(c => c.Meet, meet));
-
-        // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.Find("article.card--clickable").ShouldNotBeNull();
-        });
-    }
-
-    [Fact]
-    public void WhenGhostAdminPastMeet_StatLabelIsKeppendur()
-    {
-        // Arrange
-        MeetSummary meet = MakePastMeet(participantCount: 0);
-        _context.AddAuthorization().SetRoles("Admin");
-
-        // Act
-        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
-            p => p.Add(c => c.Meet, meet));
-
-        // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.Find(".esc-label").TextContent.Trim().ShouldBe("keppendur");
-        });
+        cut.FindAll(".esc-stat").Count.ShouldBe(0);
     }
 
     [Fact]

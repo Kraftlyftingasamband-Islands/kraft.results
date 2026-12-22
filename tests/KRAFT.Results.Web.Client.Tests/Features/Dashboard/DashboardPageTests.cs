@@ -35,7 +35,7 @@ public sealed class DashboardPageTests : IDisposable
     }
 
     [Fact]
-    public void WhenUpcomingMeetHasNoParticipants_RendersGhostRowWithoutLinkOrCount()
+    public void WhenUpcomingMeetHasNoParticipants_RendersLinkedGhostRowWithoutCount()
     {
         DashboardSummary summary = MakeSummary(upcomingMeets: [MakeMeet("ghost", "Draugamót", upcoming: true, participants: 0)]);
 
@@ -44,7 +44,7 @@ public sealed class DashboardPageTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             cut.FindAll("article.meet-card--ghost").Count.ShouldBe(1);
-            cut.FindAll("article.meet-card--ghost a").Count.ShouldBe(0);
+            cut.FindAll("article.meet-card--ghost a[href='/meets/ghost']").Count.ShouldBe(1);
             cut.FindAll("article.meet-card--ghost .esc-stat").Count.ShouldBe(0);
         });
     }
