@@ -5,6 +5,7 @@
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Members
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Season
+@using KRAFT.Results.Web.Client.Features.Clubs.Components.Timeline
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
@@ -38,6 +39,11 @@
                 </div>
             </AuthorizeView>
         </div>
+
+        @if (team.SeasonYears.Count >= 2)
+        {
+            <ClubSeasonTimeline Slug="@Slug" Years="team.SeasonYears" SelectedYear="SeasonYear(team) ?? 0" />
+        }
 
         <SectionNav Links="NavLinks(team)" />
 
@@ -74,7 +80,7 @@
 
     // A club without results has no season; otherwise the route year, or the latest season.
     private int? SeasonYear(ClubDetails team) =>
-        team.SeasonYears.Count == 0 ? null : Year ?? team.SeasonYears[0];
+        team.SeasonYears.Count == 0 ? null : Year ?? team.SeasonYears[0].Year;
 
     private List<SectionNav.SectionNavLink> NavLinks(ClubDetails team)
     {

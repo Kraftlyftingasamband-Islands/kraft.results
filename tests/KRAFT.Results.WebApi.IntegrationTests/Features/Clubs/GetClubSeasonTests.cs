@@ -147,7 +147,21 @@ public sealed class GetClubSeasonTests(CollectionFixture fixture) : IAsyncLifeti
             $"{BasePath}/{_clubSlug}", CancellationToken.None);
 
         // Assert
-        details.ShouldNotBeNull().SeasonYears.ShouldBe([SeasonYear, EarlierYear]);
+        details.ShouldNotBeNull().SeasonYears.Select(y => y.Year).ShouldBe([SeasonYear, EarlierYear]);
+    }
+
+    [Fact]
+    public async Task DetailsCountDistinctAthletesPerYear_FromPublishedClubResultsOnly()
+    {
+        // Act
+        ClubDetails? details = await _httpClient.GetFromJsonAsync<ClubDetails>(
+            $"{BasePath}/{_clubSlug}", CancellationToken.None);
+
+        // Assert
+        details.ShouldNotBeNull().SeasonYears.ShouldBe([
+            new ClubSeasonYear(SeasonYear, 7),
+            new ClubSeasonYear(EarlierYear, 1),
+        ]);
     }
 
     [Fact]

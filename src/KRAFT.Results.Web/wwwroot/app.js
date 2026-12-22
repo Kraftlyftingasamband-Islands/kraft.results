@@ -41,6 +41,20 @@ window.Kraftresults = {
             }
         });
     },
+    // Scrolls only the list sideways so the page keeps its vertical position.
+    scrollTimeline: function (list) {
+        if (!list) { return; }
+        const selected = list.querySelector('[aria-current="page"]');
+        if (!selected) {
+            list.scrollLeft = list.scrollWidth;
+            return;
+        }
+        const listRect = list.getBoundingClientRect();
+        const selectedRect = selected.getBoundingClientRect();
+        if (selectedRect.left < listRect.left || selectedRect.right > listRect.right) {
+            list.scrollLeft += selectedRect.left - listRect.left - (listRect.width - selectedRect.width) / 2;
+        }
+    },
     closeDialog: function (id) {
         const dialog = document.getElementById(id);
         if (dialog && dialog.open) {

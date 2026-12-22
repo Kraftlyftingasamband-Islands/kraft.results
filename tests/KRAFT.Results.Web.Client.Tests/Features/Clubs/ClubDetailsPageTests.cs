@@ -299,15 +299,55 @@ public sealed class ClubDetailsPageTests : IDisposable
         IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
             p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2024));
         cut.WaitForAssertion(() => requestedPaths.Count.ShouldBe(2));
+        string href = cut.Find(".season-timeline a[aria-label^='2019']").GetAttribute("href")!;
 
         // Act
-        cut.Render(p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2019));
+        cut.Render(p => p.Add(c => c.Slug, "thor").Add(c => c.Year, int.Parse(href.Split('/')[^1], System.Globalization.CultureInfo.InvariantCulture)));
 
         // Assert
         cut.WaitForAssertion(() =>
         {
             cut.Find("#club-season-heading").TextContent.ShouldBe("Tímabilið 2019");
+            cut.Find(".season-timeline a[aria-current='page']").GetAttribute("href").ShouldBe("/teams/thor/2019");
             requestedPaths.ShouldBe(["/teams/thor", "/teams/thor/seasons/2024", "/teams/thor/seasons/2019"]);
+        });
+    }
+
+    [Fact]
+    public void ShowsTimelineAboveSectionNav_WhenClubHasTwoOrMoreSeasons()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024, 2022));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            IElement timeline = cut.Find("section[aria-label='Velja tímabil']");
+            timeline.NextElementSibling.ShouldNotBeNull().ClassList.ShouldContain("section-nav");
+            timeline.QuerySelectorAll(".season-timeline-label").Select(l => l.TextContent).ShouldBe(["2022", "2023", "2024"]);
+            timeline.QuerySelector("a[aria-current='page']").ShouldNotBeNull().GetAttribute("aria-label").ShouldBe("2024, 12 keppendur");
+        });
+    }
+
+    [Fact]
+    public void HasNoTimeline_WhenClubHasOneSeason()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#club-season-heading").ShouldNotBeNull();
+            cut.FindAll(".season-timeline").Count.ShouldBe(0);
         });
     }
 
@@ -358,7 +398,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     }
 
     private static ClubDetails ClubWithSeasons(params int[] seasonYears) =>
-        new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, seasonYears, []);
+        new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, [.. seasonYears.Select(y => new ClubSeasonYear(y, 12))], []);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private List<string> RegisterHttpClient(ClubDetails team, bool delay = false)
@@ -367,6 +407,7 @@ public sealed class ClubDetailsPageTests : IDisposable
         ClubDetailsPageMockHandler handler = new(team, requestedPaths, delay);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
+        _context.JSInterop.SetupVoid("Kraftresults.scrollTimeline", _ => true);
         RegisterConfiguration();
         _context.AddAuthorization();
         return requestedPaths;

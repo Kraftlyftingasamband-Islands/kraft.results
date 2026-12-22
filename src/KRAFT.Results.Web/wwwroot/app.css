@@ -135,6 +135,7 @@
     --tile-delta: var(--color-success-dark);
     --tile-delta-on-total: #86efac;
     --switch-bg: #e4e4e8;
+    --timeline-bar-bg: #b9bdc6;
     --switch-active-bg: var(--color-white);
     --switch-active-text: var(--color-primary);
     --switch-text: var(--color-text-secondary);
