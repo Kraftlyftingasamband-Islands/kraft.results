@@ -10,7 +10,7 @@ public sealed record class AthleteListItem(
     string Name,
     int? YearOfBirth,
     string? Club,
-    IReadOnlyList<string>? RecentWeightCategories,
+    IReadOnlyList<ActiveAthleteWeightCategory>? RecentWeightCategories,
     int ParticipationCount)
 {
     private static readonly CultureInfo Icelandic = CultureInfo.GetCultureInfo("is-IS");

@@ -16,6 +16,12 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Athletes;
 
 public sealed class AthletesIndexTests : IDisposable
 {
+    private static readonly ActiveAthleteWeightCategory F57 = new("57-f", "57", 57m);
+    private static readonly ActiveAthleteWeightCategory F63 = new("63-f", "63", 63m);
+    private static readonly ActiveAthleteWeightCategory M83 = new("83-m", "83", 83m);
+    private static readonly ActiveAthleteWeightCategory M93 = new("93-m", "93", 93m);
+    private static readonly ActiveAthleteWeightCategory M120Plus = new("120-plus-m", "120+", 999m);
+
     private readonly BunitContext _context = new();
     private readonly List<string> _requests = [];
 
@@ -132,7 +138,7 @@ public sealed class AthletesIndexTests : IDisposable
     public void RowShowsBirthYearClubWeightClassesAndMeetCount()
     {
         // Arrange
-        RegisterApi(Overview(Active("jon-jonsson", "Jón Jónsson", 1990, "Ármann", ["93", "83"], 12)));
+        RegisterApi(Overview(Active("jon-jonsson", "Jón Jónsson", 1990, "Ármann", [M93, M83], 12)));
 
         // Act
         IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
@@ -304,7 +310,7 @@ public sealed class AthletesIndexTests : IDisposable
     {
         // Arrange
         RegisterApi(
-            Overview(Active("jon-jonsson", "Jón Jónsson", 1990, "Ármann", ["93"], 12), Active("anna", "Anna")),
+            Overview(Active("jon-jonsson", "Jón Jónsson", 1990, "Ármann", [M93], 12), Active("anna", "Anna")),
             [Summary("jon-eldri", "Jón Eldri", 1950, "Gamla félagið", 3), Summary("jon-jonsson", "Jón Jónsson", 1990, "Ármann", 12)]);
 
         // Act
@@ -386,6 +392,493 @@ public sealed class AthletesIndexTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ShowsAClassChartPerGender_WithEachRecentClassOrderedByWeight()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            IReadOnlyList<AngleSharp.Dom.IElement> charts = cut.FindAll(".athlete-class-chart");
+            charts.Select(c => c.QuerySelector(".athlete-gender-button")!.TextContent.Trim()).ShouldBe(["Konur 2", "Karlar 4"]);
+            charts[0].QuerySelectorAll(".athlete-class-title").Select(x => x.TextContent).ShouldBe(["57", "63"]);
+            charts[1].QuerySelectorAll(".athlete-class-title").Select(x => x.TextContent).ShouldBe(["83", "93", "120+"]);
+        });
+    }
+
+    [Fact]
+    public void ClassChart_CountsAnAthleteInEachOfTheirRecentClasses()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            IReadOnlyList<AngleSharp.Dom.IElement> charts = cut.FindAll(".athlete-class-chart");
+            charts[0].QuerySelectorAll(".athlete-class-count").Select(x => x.TextContent).ShouldBe(["1", "2"]);
+            charts[1].QuerySelectorAll(".athlete-class-count").Select(x => x.TextContent).ShouldBe(["2", "2", "1"]);
+        });
+    }
+
+    [Fact]
+    public void ClassCharts_ShareOneScale()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.FindAll(".athlete-class-bar").Select(x => x.GetAttribute("style")).ShouldBe(
+                ["height: 36%", "height: 72%", "height: 72%", "height: 72%", "height: 36%"]));
+    }
+
+    [Fact]
+    public void ClassButtons_SayGenderClassAndCount()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.FindAll(".athlete-class-button")[0].GetAttribute("aria-label").ShouldBe("Konur 57 kg, 1 keppandi"));
+    }
+
+    [Fact]
+    public void NothingIsPressed_WithoutFilters()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll(".athlete-class-chart button").Select(x => x.GetAttribute("aria-pressed")).ShouldAllBe(x => x == "false");
+            cut.FindAll(".athlete-class-chart button").Select(x => x.GetAttribute("type")).ShouldAllBe(x => x == "button");
+            cut.FindAll(".athletes-clear-filters").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void PressingAGender_PutsItInTheAddress_AddingAHistoryEntry()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+        Navigation.NavigateTo("/athletes");
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+        cut.WaitForAssertion(() => cut.FindAll(".athlete-gender-button").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".athlete-gender-button")[0].Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/athletes?gender=f");
+        Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void GenderFilter_ListsThatGender_AndPressesItsButton()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "f" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".athletes-heading h2").TextContent.ShouldBe("Konur (2)");
+            cut.FindAll(".athlete-name").Select(x => x.TextContent).ShouldBe(["Anna", "Birta"]);
+            cut.FindAll(".athlete-gender-button").Select(x => x.GetAttribute("aria-pressed")).ShouldBe(["true", "false"]);
+        });
+    }
+
+    [Fact]
+    public void PressingAClass_PutsGenderAndClassInTheAddress()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+        Navigation.NavigateTo("/athletes");
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+        cut.WaitForAssertion(() => cut.FindAll(".athlete-class-button").Count.ShouldBe(5));
+
+        // Act
+        cut.FindAll(".athlete-class-button")[3].Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/athletes?gender=m&class=93-m");
+        Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ClassFilter_ListsEveryoneWithThatRecentClass_EvenWithAnotherClass()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "m", ["class"] = "83-m" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".athletes-heading h2").TextContent.ShouldBe("Karlar í 83 kg flokki (2)");
+            cut.FindAll(".athlete-name").Select(x => x.TextContent).ShouldBe(["Ari", "Egill"]);
+        });
+    }
+
+    [Fact]
+    public void ClassFilter_PressesTheClassButNotTheGender()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "m", ["class"] = "93-m" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll(".athlete-gender-button").Select(x => x.GetAttribute("aria-pressed")).ShouldBe(["false", "false"]);
+            cut.FindAll(".athlete-class-button").Select(x => x.GetAttribute("aria-pressed")).ShouldBe(["false", "false", "false", "true", "false"]);
+        });
+    }
+
+    [Fact]
+    public void ClassFilter_HighlightsTheFilteredClassOnEachRow()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "m", ["class"] = "93-m" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement row = cut.FindAll(".athlete-row")[0];
+            row.QuerySelector(".athlete-name")!.TextContent.ShouldBe("Ari");
+            row.QuerySelectorAll(".athlete-class").Select(x => x.ClassList.Contains("athlete-class-filtered")).ShouldBe([true, false]);
+        });
+    }
+
+    [Fact]
+    public void PressingThePressedClass_ClearsIt()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "m", ["class"] = "93-m" });
+        cut.WaitForAssertion(() => cut.FindAll(".athlete-class-button").Count.ShouldBe(5));
+
+        // Act
+        cut.FindAll(".athlete-class-button")[3].Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/athletes");
+        Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void PressingThePressedGender_ClearsIt()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "f" });
+        cut.WaitForAssertion(() => cut.FindAll(".athlete-gender-button").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".athlete-gender-button")[0].Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/athletes");
+    }
+
+    [Fact]
+    public void PressingAGender_WhileItsClassIsChosen_KeepsTheGenderAndDropsTheClass()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "m", ["class"] = "93-m" });
+        cut.WaitForAssertion(() => cut.FindAll(".athlete-gender-button").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".athlete-gender-button")[1].Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/athletes?gender=m");
+    }
+
+    [Fact]
+    public void ChoosingAFilter_KeepsTheOtherFilters()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["club"] = "armann" });
+        cut.WaitForAssertion(() => cut.FindAll(".athlete-gender-button").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".athlete-gender-button")[1].Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/athletes?club=armann&gender=m");
+    }
+
+    [Fact]
+    public void AClassWithoutAGender_TakesTheGenderOfTheClass()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["class"] = "63-f" });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".athletes-heading h2").TextContent.ShouldBe("Konur í 63 kg flokki (2)"));
+    }
+
+    [Fact]
+    public void IgnoresAClassOfTheOtherGender()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "f", ["class"] = "93-m" });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".athletes-heading h2").TextContent.ShouldBe("Konur (2)"));
+    }
+
+    [Fact]
+    public void IgnoresUnknownFilterValues()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "x", ["class"] = "999-m", ["club"] = "nowhere" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".athletes-heading h2").TextContent.ShouldBe("Virkir keppendur (6)");
+            cut.FindAll(".athletes-clear-filters").ShouldBeEmpty();
+            cut.Find("select.athletes-club").GetAttribute("value").ShouldBeNullOrEmpty();
+        });
+    }
+
+    [Fact]
+    public void ClubDropdown_ListsClubsOfActiveAthletesByName()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            IReadOnlyList<AngleSharp.Dom.IElement> options = cut.FindAll("select.athletes-club option");
+            options.Select(x => x.TextContent).ShouldBe(["Öll félög", "Akranes", "Ármann", "Breiðablik"]);
+            options.Select(x => x.GetAttribute("value")).ShouldBe([string.Empty, "akranes", "armann", "breidablik"]);
+        });
+    }
+
+    [Fact]
+    public void ChoosingAClub_PutsItInTheAddress_AddingAHistoryEntry()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+        Navigation.NavigateTo("/athletes");
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+        cut.WaitForAssertion(() => cut.Find("select.athletes-club"));
+
+        // Act
+        cut.Find("select.athletes-club").Change("breidablik");
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/athletes?club=breidablik");
+        Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ClubFilter_ListsThatClub_AndCountsTheChartsForIt()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["club"] = "breidablik" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".athletes-heading h2").TextContent.ShouldBe("Virkir keppendur (2)");
+            cut.FindAll(".athlete-name").Select(x => x.TextContent).ShouldBe(["Birta", "Bjarki"]);
+            cut.FindAll(".athlete-gender-button").Select(x => x.TextContent.Trim()).ShouldBe(["Konur 1", "Karlar 1"]);
+            cut.FindAll(".athlete-class-count").Select(x => x.TextContent).ShouldBe(["1", "1", "0", "1", "0"]);
+        });
+    }
+
+    [Fact]
+    public void ClubFilter_DisablesClassesWithoutAthletes_KeepingThemVisible()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["club"] = "breidablik" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.FindAll(".athlete-class-button").Select(x => x.HasAttribute("disabled")).ShouldBe([false, false, true, false, true]));
+    }
+
+    [Fact]
+    public void ClubFilter_KeepsThePressedClassEnabled_WhenItHasNoAthletes()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["club"] = "breidablik", ["class"] = "83-m" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement pressed = cut.Find(".athlete-class-button[aria-pressed='true']");
+            pressed.QuerySelector(".athlete-class-title")!.TextContent.ShouldBe("83");
+            pressed.HasAttribute("disabled").ShouldBeFalse();
+        });
+    }
+
+    [Fact]
+    public void ClassGenderAndClubCombine()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "m", ["class"] = "93-m", ["club"] = "armann" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".athletes-heading h2").TextContent.ShouldBe("Karlar í 93 kg flokki (1)");
+            cut.FindAll(".athlete-name").Select(x => x.TextContent).ShouldBe(["Ari"]);
+            cut.Find("select.athletes-club").GetAttribute("value").ShouldBe("armann");
+        });
+    }
+
+    [Fact]
+    public void ClearingFilters_DropsGenderClassAndClub_AddingAHistoryEntry()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "m", ["class"] = "93-m", ["club"] = "armann" });
+        cut.WaitForAssertion(() => cut.Find(".athletes-clear-filters").TextContent.ShouldBe("Hreinsa síur"));
+
+        // Act
+        cut.Find(".athletes-clear-filters").Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/athletes");
+        Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void SaysSo_WhenNoActiveAthleteMatchesTheFilters()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["club"] = "akranes", ["gender"] = "f" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".athletes-heading h2").TextContent.ShouldBe("Konur (0)");
+            cut.Find(".athletes-filter-empty").TextContent.ShouldBe("Enginn virkur keppandi passar við síurnar.");
+            cut.FindAll("ul.athlete-list").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void FollowsTheAddress_WhenGoingBack()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+        Navigation.NavigateTo("/athletes");
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+        cut.WaitForAssertion(() => cut.FindAll(".athlete-gender-button").Count.ShouldBe(2));
+        cut.FindAll(".athlete-gender-button")[0].Click();
+        cut.WaitForAssertion(() => cut.Find(".athletes-heading h2").TextContent.ShouldBe("Konur (2)"));
+
+        // Act
+        Navigation.NavigateTo("/athletes");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".athletes-heading h2").TextContent.ShouldBe("Virkir keppendur (6)"));
+    }
+
+    [Fact]
+    public void Search_HidesChartsAndClubDropdown_AndIgnoresTheFilters()
+    {
+        // Arrange
+        RegisterApi(FilterOverview(), [Summary("anna", "Anna"), Summary("ari", "Ari")]);
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["search"] = "an", ["gender"] = "m", ["club"] = "armann" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("h2").Select(x => x.TextContent).ShouldBe(["Virkir (2)"]);
+            cut.FindAll(".athlete-class-chart").ShouldBeEmpty();
+            cut.FindAll("select.athletes-club").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void ClearingTheSearch_RestoresChartsDropdownAndFilters()
+    {
+        // Arrange
+        RegisterApi(FilterOverview(), [Summary("anna", "Anna")]);
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["search"] = "an", ["gender"] = "f" });
+
+        // Act
+        cut.Find("input[type='search']").Input(string.Empty);
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            Navigation.Uri.ShouldBe("http://localhost/athletes?gender=f");
+            cut.FindAll(".athlete-class-chart").Count.ShouldBe(2);
+            cut.FindAll("select.athletes-club").Count.ShouldBe(1);
+            cut.Find(".athletes-heading h2").TextContent.ShouldBe("Konur (2)");
+        });
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -393,11 +886,41 @@ public sealed class AthletesIndexTests : IDisposable
 
     private static AthletesOverview Overview(params ActiveAthlete[] athletes) => new(2025, athletes);
 
-    private static ActiveAthlete Active(string slug, string name, int? yearOfBirth = 1990, string? club = null, IReadOnlyList<string>? weightCategories = null, int participationCount = 1) =>
-        new(slug, name, yearOfBirth, "m", club, club is null ? null : "club", participationCount, weightCategories ?? ["83"]);
+    private static ActiveAthlete Active(string slug, string name, int? yearOfBirth = 1990, string? club = null, IReadOnlyList<ActiveAthleteWeightCategory>? weightCategories = null, int participationCount = 1) =>
+        new(slug, name, yearOfBirth, "m", club, club is null ? null : "club", participationCount, weightCategories ?? [M83]);
+
+    private static ActiveAthlete Man(string slug, string name, string? clubSlug, params ActiveAthleteWeightCategory[] weightCategories) =>
+        new(slug, name, 1990, "m", ClubTitle(clubSlug), clubSlug, 1, weightCategories);
+
+    private static ActiveAthlete Woman(string slug, string name, string? clubSlug, params ActiveAthleteWeightCategory[] weightCategories) =>
+        new(slug, name, 1990, "f", ClubTitle(clubSlug), clubSlug, 1, weightCategories);
+
+    private static string? ClubTitle(string? clubSlug) => clubSlug switch
+    {
+        null => null,
+        "armann" => "Ármann",
+        "breidablik" => "Breiðablik",
+        "akranes" => "Akranes",
+        _ => clubSlug,
+    };
 
     private static AthleteSummary Summary(string slug, string name, int? yearOfBirth = 1990, string? club = null, int participationCount = 1) =>
         new(slug, name, yearOfBirth, "m", ["open"], participationCount, club);
+
+    // Anna and Birta are women; Ari has two recent classes; Egill has no club.
+    private static AthletesOverview FilterOverview() => Overview(
+        Woman("anna", "Anna", "armann", F63),
+        Woman("birta", "Birta", "breidablik", F57, F63),
+        Man("ari", "Ari", "armann", M93, M83),
+        Man("bjarki", "Bjarki", "breidablik", M93),
+        Man("dadi", "Daði", "akranes", M120Plus),
+        Man("egill", "Egill", null, M83));
+
+    private IRenderedComponent<AthletesIndex> RenderAtQuery(Dictionary<string, object?> query)
+    {
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters("/athletes", query));
+        return _context.Render<AthletesIndex>();
+    }
 
     private IRenderedComponent<AthletesIndex> RenderAt(string search)
     {

@@ -165,6 +165,10 @@
     --meet-board-level-4: var(--color-primary);
     --meet-board-level-4-text: var(--color-white);
 
+    /* Athletes page: weight class bar charts, and the chosen class */
+    --athlete-class-bar: color-mix(in oklch, var(--color-primary) 38%, white);
+    --athlete-class-bar-active: var(--color-primary);
+
     /* Meet year page: the line marking today between finished and coming meets */
     --meet-today-line: var(--color-primary);
 }

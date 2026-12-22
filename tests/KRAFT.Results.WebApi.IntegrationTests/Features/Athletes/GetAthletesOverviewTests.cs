@@ -297,7 +297,7 @@ public sealed class GetAthletesOverviewTests(CollectionFixture fixture) : IAsync
 
         // Assert
         overview.Athletes.Single(a => a.Slug == _previousYearSlug)
-            .RecentWeightCategories.ShouldBe(["83", "93"]);
+            .RecentWeightCategories.Select(w => w.Title).ShouldBe(["83", "93"]);
     }
 
     [Fact]
@@ -308,7 +308,7 @@ public sealed class GetAthletesOverviewTests(CollectionFixture fixture) : IAsync
 
         // Assert
         overview.Athletes.Single(a => a.Slug == _icelandicWithForeignClubSlug)
-            .RecentWeightCategories.ShouldBe(["83"]);
+            .RecentWeightCategories.Select(w => w.Title).ShouldBe(["83"]);
     }
 
     [Fact]
@@ -320,6 +320,20 @@ public sealed class GetAthletesOverviewTests(CollectionFixture fixture) : IAsync
         // Assert
         overview.Athletes.Single(a => a.Slug == _onlyDisqualifiedSlug)
             .RecentWeightCategories.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ReturnsEachRecentWeightCategoryWithSlugTitleAndMaxWeightAsOrder()
+    {
+        // Act
+        AthletesOverview overview = await GetOverviewAsync();
+
+        // Assert
+        overview.Athletes.Single(a => a.Slug == _previousYearSlug)
+            .RecentWeightCategories.ShouldBe([
+                new ActiveAthleteWeightCategory("83-m", "83", 83.00m),
+                new ActiveAthleteWeightCategory("93-m", "93", 93.00m),
+            ]);
     }
 
     private async Task<AthletesOverview> GetOverviewAsync()

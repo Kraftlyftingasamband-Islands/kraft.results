@@ -1,0 +1,64 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+
+@{
+    string genderLabel = Classes.Gender.ToGenderGroupLabel();
+    int genderCount = Athletes.Count(a => a.Gender == Classes.Gender);
+    bool genderPressed = Filter.Gender == Classes.Gender && Filter.WeightCategory is null;
+}
+<section class="athlete-class-chart">
+    <button type="button"
+            class="athlete-gender-button"
+            aria-pressed="@(genderPressed ? "true" : "false")"
+            aria-label="@($"{genderLabel}, {DisplayFormat.AthleteCount(genderCount)}")"
+            @onclick="() => FilterChanged.InvokeAsync(Filter.WithGender(Classes.Gender))">
+        @genderLabel <small>@genderCount</small>
+    </button>
+    <div class="athlete-class-cells">
+        @foreach (ActiveAthleteWeightCategory weightCategory in Classes.WeightCategories)
+        {
+            int count = CountIn(Athletes, Classes.Gender, weightCategory);
+            bool pressed = Filter.WeightCategory?.Slug == weightCategory.Slug;
+            <button type="button"
+                    class="athlete-class-button"
+                    aria-pressed="@(pressed ? "true" : "false")"
+                    aria-label="@($"{genderLabel} {weightCategory.Title} kg, {DisplayFormat.AthleteCount(count)}")"
+                    disabled="@(count == 0 && !pressed)"
+                    @onclick="() => FilterChanged.InvokeAsync(Filter.WithWeightCategory(Classes.Gender, weightCategory))">
+                <span class="athlete-class-plot">
+                    <span class="athlete-class-count">@count</span>
+                    <span class="athlete-class-bar" style="@($"height: {BarPercent(count)}%")"></span>
+                </span>
+                <span class="athlete-class-title">@weightCategory.Title</span>
+            </button>
+        }
+    </div>
+</section>
+
+@code {
+    // The tallest bar fills this share of the plot, leaving room for its count above it.
+    private const int TallestBarPercent = 72;
+
+    [Parameter, EditorRequired]
+    public required ActiveAthleteGenderClasses Classes { get; set; }
+
+    // The athletes counted: every active athlete of the chosen club.
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ActiveAthlete> Athletes { get; set; }
+
+    // The largest count across every chart, so all charts share one scale.
+    [Parameter, EditorRequired]
+    public int Scale { get; set; }
+
+    [Parameter, EditorRequired]
+    public required ActiveAthleteFilter Filter { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<ActiveAthleteFilter> FilterChanged { get; set; }
+
+    internal static int CountIn(IReadOnlyList<ActiveAthlete> athletes, string gender, ActiveAthleteWeightCategory weightCategory) =>
+        athletes.Count(a => a.Gender == gender && a.RecentWeightCategories.Any(w => w.Slug == weightCategory.Slug));
+
+    private int BarPercent(int count) =>
+        Scale <= 0 ? 0 : (int)Math.Round(count * (double)TallestBarPercent / Scale, MidpointRounding.AwayFromZero);
+}

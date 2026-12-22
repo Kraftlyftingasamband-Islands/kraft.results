@@ -99,3 +99,8 @@ a.athlete-name:focus-visible {
     font-weight: 600;
     line-height: 1.45;
 }
+
+.athlete-class-filtered {
+    background: var(--athlete-class-bar-active);
+    color: var(--color-white);
+}

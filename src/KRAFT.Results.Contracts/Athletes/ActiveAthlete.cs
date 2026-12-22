@@ -8,4 +8,4 @@ public sealed record class ActiveAthlete(
     string? Club,
     string? ClubSlug,
     int ParticipationCount,
-    IReadOnlyList<string> RecentWeightCategories);
+    IReadOnlyList<ActiveAthleteWeightCategory> RecentWeightCategories);

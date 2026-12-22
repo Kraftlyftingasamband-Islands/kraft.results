@@ -1,3 +1,5 @@
+@using KRAFT.Results.Contracts.Athletes
+
 <li class="athlete-row">
     @if (ShowInitialColumn)
     {
@@ -28,9 +30,9 @@
         {
             <span class="athlete-classes">
                 <span class="visually-hidden">Þyngdarflokkar</span>
-                @foreach (string weightCategory in weightCategories)
+                @foreach (ActiveAthleteWeightCategory weightCategory in weightCategories)
                 {
-                    <span class="athlete-class">@weightCategory</span>
+                    <span class="@(weightCategory.Slug == FilteredWeightCategorySlug ? "athlete-class athlete-class-filtered" : "athlete-class")">@weightCategory.Title</span>
                 }
             </span>
         }
@@ -47,4 +49,7 @@
 
     [Parameter]
     public bool ShowInitialColumn { get; set; }
+
+    [Parameter]
+    public string? FilteredWeightCategorySlug { get; set; }
 }
