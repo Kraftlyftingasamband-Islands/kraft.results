@@ -1,0 +1,58 @@
+@using KRAFT.Results.Contracts.Athletes
+
+<nav class="athlete-letter-nav" aria-label="Velja staf">
+    @if (PreviousLetter is { } previous)
+    {
+        <a class="athlete-letter-arrow" href="@AthleteLetterHref.For(previous)" aria-label="Fyrri stafur">@PreviousIcon</a>
+    }
+    else
+    {
+        <span class="athlete-letter-arrow athlete-letter-arrow-disabled" aria-disabled="true" aria-label="Fyrri stafur">@PreviousIcon</span>
+    }
+
+    <h1 class="athlete-letter-heading">
+        <button type="button" class="athlete-letter-toggle" aria-expanded="@(Expanded ? "true" : "false")" @onclick="OnToggle">
+            Keppendur á @Letter
+            <svg class="athlete-letter-chevron" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="m3 6 5 5 5-5" />
+            </svg>
+        </button>
+    </h1>
+
+    @if (NextLetter is { } next)
+    {
+        <a class="athlete-letter-arrow" href="@AthleteLetterHref.For(next)" aria-label="Næsti stafur">@NextIcon</a>
+    }
+    else
+    {
+        <span class="athlete-letter-arrow athlete-letter-arrow-disabled" aria-disabled="true" aria-label="Næsti stafur">@NextIcon</span>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Letter { get; set; }
+
+    // Null while the letters are loading; both arrows stay disabled until then.
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AthleteLetterCount>? Letters { get; set; }
+
+    [Parameter]
+    public bool Expanded { get; set; }
+
+    [Parameter]
+    public EventCallback OnToggle { get; set; }
+
+    private int Index => Letters?.Select(l => l.Letter).ToList().IndexOf(Letter) ?? -1;
+
+    // A letter missing from the list has no neighbours, so both arrows stay disabled.
+    private string? PreviousLetter => Index > 0 ? Letters![Index - 1].Letter : null;
+
+    private string? NextLetter => Index >= 0 && Index < Letters!.Count - 1 ? Letters[Index + 1].Letter : null;
+
+    private static readonly RenderFragment PreviousIcon =
+        @<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>;
+
+    private static readonly RenderFragment NextIcon =
+        @<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>;
+}

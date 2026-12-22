@@ -1,0 +1,44 @@
+.athletes-letter {
+    container-type: inline-size;
+}
+
+.athletes-letter-board {
+    margin-block-start: 0.75rem;
+}
+
+.athletes-letter-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.125rem 0.625rem;
+    margin-block: 1rem 0.625rem;
+}
+
+.athletes-letter-heading small {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.athletes-letter-back {
+    margin-inline-start: auto;
+    color: var(--color-primary);
+    font-size: var(--text-base);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.athletes-letter-back:hover {
+    text-decoration: underline;
+}
+
+.athletes-letter-back:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.athletes-letter-empty {
+    margin: 0;
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--color-text-muted);
+}

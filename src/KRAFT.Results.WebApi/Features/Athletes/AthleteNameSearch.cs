@@ -6,9 +6,19 @@ namespace KRAFT.Results.WebApi.Features.Athletes;
 
 internal static partial class AthleteNameSearch
 {
+    private static readonly CultureInfo Icelandic = CultureInfo.GetCultureInfo("is-IS");
+
     public static string CollapseWhitespace(string value)
     {
         return WhitespaceRun().Replace(value, " ").Trim();
+    }
+
+    // The letter an athlete is listed under on the letter pages: the first character of the
+    // collapsed name, upper-cased in Icelandic.
+    public static string Initial(string name)
+    {
+        string collapsed = CollapseWhitespace(name);
+        return collapsed.Length == 0 ? string.Empty : Icelandic.TextInfo.ToUpper(collapsed[..1]);
     }
 
     public static string Fold(string value)

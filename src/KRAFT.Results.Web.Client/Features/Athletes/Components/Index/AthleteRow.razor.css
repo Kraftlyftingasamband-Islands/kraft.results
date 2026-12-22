@@ -104,3 +104,8 @@ a.athlete-name:focus-visible {
     background: var(--athlete-class-bar-active);
     color: var(--color-white);
 }
+
+.athlete-active {
+    color: var(--color-success-dark);
+    font-weight: 600;
+}

@@ -338,7 +338,7 @@ public sealed class GlobalSearchTests : IDisposable
     }
 
     private static AthleteSummary Athlete(string? slug, string name, string? club) =>
-        new(slug, name, 1990, "m", ["open"], 1, club);
+        new(slug, name, 1990, "m", ["open"], 1, club, false);
 
     private static MeetSummary Meet(string slug, string title, DateOnly startDate) =>
         new(slug, title, "Reykjavík", startDate, null, "Kraftlyftingar", "Kraftlyftingar", false, false, false, false, 10);

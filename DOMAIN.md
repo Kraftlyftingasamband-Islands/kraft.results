@@ -256,7 +256,7 @@ An athlete is **active** when both hold:
 1. They competed in the current or previous calendar year (UTC), by the rule in § Club members and activity: a participation with at least one attempt, for any club, in a meet with `PublishedResults` whose start date is not in the future. A disqualified result still counts as having competed.
 2. They are Icelandic by nationality (`Athlete.Country`) or their current club's country is Iceland. A foreign guest at an Icelandic meet whose club is foreign, or who has no club, is not active; a foreign national competing for an Icelandic club is.
 
-The "competed" rule is one predicate (`Competed.On`) shared by club member activity and the athletes page, so the two never disagree on the year window. `GET /athletes/overview` returns `ActiveFromYear` (the previous calendar year) and only the active athletes, sorted as in § Name matching, so the athletes page opens on them; former athletes are reached through search.
+The "competed" rule is one predicate (`Competed.On`) shared by club member activity and the athletes page, so the two never disagree on the year window. `GET /athletes/overview` returns `ActiveFromYear` (the previous calendar year) and only the active athletes, sorted as in § Name matching, so the athletes page opens on them; former athletes are reached through search or the letter pages. The rule is one expression (`ActiveAthleteRule.On`) shared by the overview and `GET /athletes`, whose rows carry `AthleteSummary.IsActive`.
 
 ### Recent weight classes
 
@@ -269,6 +269,10 @@ It differs from the **latest weight class**, which is a single category taken fr
 `GET /athletes?search=` matches on the athlete's name, never the slug. Name and query are folded the same way: whitespace collapsed and trimmed, lower-cased, `ð` to `d`, `þ` to `th`, `æ` to `ae`, then accents removed. The query is split on whitespace and every word must occur in the folded name, in any order. A query that folds to nothing counts as blank and returns every athlete.
 
 Names are returned with whitespace collapsed and sorted with an `is-IS` comparer (A, Á, B … Þ, Æ, Ö), then by date of birth (unknown first), then by slug.
+
+### Initial letter
+
+An athlete's **initial letter** is the first character of their name with whitespace collapsed and trimmed, upper-cased in `is-IS`. Á, Í, Ó, Ú, Ý and Ö are letters of their own, apart from A, I, O, U, Y and O. `GET /athletes/overview` returns `AthleteCount` (every athlete in the register, active or not) and `Letters`, the count per initial letter, listing only letters with athletes, in `is-IS` order. `GET /athletes?letter=` keeps the athletes under one letter; the letter is upper-cased in `is-IS` first, and a value that is no initial returns an empty list.
 
 ---
 

@@ -3,6 +3,7 @@
 @using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Index
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Letters
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
@@ -50,7 +51,11 @@
                 <div class="athletes-heading">
                     <h2>@filter.Heading (@items.Count)</h2>
                     <small>kepptu @overview.ActiveFromYear eða @(overview.ActiveFromYear + 1)</small>
-                    @if (!filter.IsEmpty)
+                    @if (filter.IsEmpty)
+                    {
+                        <a class="athletes-all-link" href="/athletes#allir-keppendur">Allir keppendur</a>
+                    }
+                    else
                     {
                         <button type="button" class="athletes-clear-filters" @onclick="() => NavigateTo(ActiveAthleteFilter.None)">Hreinsa síur</button>
                     }
@@ -63,6 +68,14 @@
                 {
                     <p class="athletes-filter-empty" role="status">Enginn virkur keppandi passar við síurnar.</p>
                 }
+
+                <section class="athletes-all" id="allir-keppendur" aria-labelledby="allir-keppendur-heading">
+                    <div class="athletes-heading">
+                        <h2 id="allir-keppendur-heading">Allir keppendur (@DisplayFormat.Count(overview.AthleteCount))</h2>
+                        <small>frá upphafi, eftir upphafsstaf</small>
+                    </div>
+                    <AthleteLetterBoard Letters="overview.Letters" />
+                </section>
             }
         </ChildContent>
     </DataLoader>

@@ -36,6 +36,10 @@
                 }
             </span>
         }
+        @if (Athlete.ActiveLabel is { } activeLabel)
+        {
+            <span class="athlete-active">@activeLabel</span>
+        }
         <span class="athlete-meets">@Athlete.ParticipationCount mót</span>
     </span>
 </li>

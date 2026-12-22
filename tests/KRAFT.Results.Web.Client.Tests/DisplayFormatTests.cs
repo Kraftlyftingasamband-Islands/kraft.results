@@ -243,6 +243,33 @@ public sealed class DisplayFormatTests
     }
 
     [Theory]
+    [InlineData(999, "999")]
+    [InlineData(2114, "2.114")]
+    public void WhenCountFormatted_GroupsThousandsWithADot(int count, string expected)
+    {
+        // Act
+        string result = DisplayFormat.Count(count);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(0, "0 virkir")]
+    [InlineData(1, "1 virkur")]
+    [InlineData(11, "11 virkir")]
+    [InlineData(21, "21 virkur")]
+    [InlineData(111, "111 virkir")]
+    public void WhenActiveAthleteCountFormatted_UsesSingularForNumbersEndingInOneButNotEleven(int count, string expected)
+    {
+        // Act
+        string result = DisplayFormat.ActiveAthleteCount(count);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData(1, "1 skráður")]
     [InlineData(11, "11 skráðir")]
     [InlineData(21, "21 skráður")]

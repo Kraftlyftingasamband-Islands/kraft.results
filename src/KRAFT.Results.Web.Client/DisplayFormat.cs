@@ -40,6 +40,13 @@ public static class DisplayFormat
     public static string AthleteCount(int count) =>
         count % 10 == 1 && count % 100 != 11 ? $"{count} keppandi" : $"{count} keppendur";
 
+    // Whole counts group thousands with a dot, as Icelandic does (2.114).
+    public static string Count(int count) =>
+        count.ToString("N0", IcelandicCulture);
+
+    public static string ActiveAthleteCount(int count) =>
+        count % 10 == 1 && count % 100 != 11 ? $"{count} virkur" : $"{count} virkir";
+
     public static string RegistrationCount(int count) =>
         count % 10 == 1 && count % 100 != 11 ? $"{count} skráður" : $"{count} skráðir";
 

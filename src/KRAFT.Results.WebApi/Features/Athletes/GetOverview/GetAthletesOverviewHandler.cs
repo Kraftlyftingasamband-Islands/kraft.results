@@ -3,7 +3,6 @@ using System.Linq.Expressions;
 
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Features.Participations;
-using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -23,15 +22,12 @@ internal sealed class GetAthletesOverviewHandler
     public async Task<AthletesOverview> Handle(CancellationToken cancellationToken)
     {
         DateTime today = DateTime.UtcNow.Date;
-        int activeFromYear = today.Year - 1;
-        DateTime activeFrom = new(activeFromYear, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        int activeFromYear = ActiveAthleteRule.ActiveFromYear(today);
+        DateTime activeFrom = ActiveAthleteRule.ActiveFrom(today);
         Expression<Func<Participation, bool>> competed = Competed.On(today);
 
-        // Active: competed in the current or previous calendar year, and Icelandic by nationality
-        // or by current club (DOMAIN.md § Active athlete).
         List<ActiveAthleteRow> rows = await _dbContext.Set<Athlete>()
-            .Where(x => x.Country == Country.Iceland || (x.Club != null && x.Club.Country == Country.Iceland))
-            .Where(x => x.Participations.AsQueryable().Where(competed).Any(p => p.Meet.StartDate >= activeFrom))
+            .Where(ActiveAthleteRule.On(today))
             .Select(x => new ActiveAthleteRow(
                 x.Slug,
                 x.Firstname + " " + x.Lastname,
@@ -63,7 +59,19 @@ internal sealed class GetAthletesOverviewHandler
                 RecentWeightCategories(x.RecentResults)))
             .ToList();
 
-        return new AthletesOverview(activeFromYear, athletes);
+        List<string> names = await _dbContext.Set<Athlete>()
+            .Select(x => x.Firstname + " " + x.Lastname)
+            .ToListAsync(cancellationToken);
+
+        List<AthleteLetterCount> letters = names
+            .Select(AthleteNameSearch.Initial)
+            .Where(x => x.Length > 0)
+            .GroupBy(x => x, StringComparer.Ordinal)
+            .OrderBy(g => g.Key, NameComparer)
+            .Select(g => new AthleteLetterCount(g.Key, g.Count()))
+            .ToList();
+
+        return new AthletesOverview(activeFromYear, athletes, names.Count, letters);
     }
 
     private static List<ActiveAthleteWeightCategory> RecentWeightCategories(List<RecentResult> results) =>
