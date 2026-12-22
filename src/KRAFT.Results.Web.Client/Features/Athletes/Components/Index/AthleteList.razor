@@ -3,7 +3,7 @@
     @foreach (AthleteListItem athlete in Athletes)
     {
         string initial = athlete.Initial;
-        <AthleteRow @key="athlete" Athlete="athlete" Initial="@(ShowInitials && initial != previousInitial ? initial : null)" ShowInitialColumn="ShowInitials" />
+        <AthleteRow @key="athlete" Athlete="athlete" Initial="@(ShowInitials && initial != previousInitial ? initial : null)" ShowInitialColumn="ShowInitials" FilteredWeightCategorySlug="@FilteredWeightCategorySlug" />
         previousInitial = initial;
     }
 </ul>
@@ -15,4 +15,8 @@
     // Shows each letter beside the first row whose name starts with it.
     [Parameter]
     public bool ShowInitials { get; set; }
+
+    // The class chosen in the filters, highlighted on each row.
+    [Parameter]
+    public string? FilteredWeightCategorySlug { get; set; }
 }

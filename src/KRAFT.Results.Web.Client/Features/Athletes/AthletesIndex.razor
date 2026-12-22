@@ -10,52 +10,120 @@
 <PageHeader Title="Keppendur" ActionHref="/athletes/create" ActionLabel="Stofna keppanda" />
 
 <div class="athletes-index">
-    <AthleteSearchField Search="@ActiveSearch" OnSearch="OnSearch" />
+    <div class="athletes-tools">
+        <AthleteSearchField Search="@ActiveSearch" OnSearch="OnSearch" />
+        @if (ActiveSearch is null && _options is not null)
+        {
+            <select class="athletes-club" aria-label="Félag" value="@(Filter.Club?.Slug ?? string.Empty)" @onchange="OnClubChanged">
+                <option value="">Öll félög</option>
+                @foreach (AthleteClub club in _options.Clubs)
+                {
+                    <option value="@club.Slug">@club.Title</option>
+                }
+            </select>
+        }
+    </div>
 
-    <DataLoader T="AthletesOverview" Loader="LoadOverviewAsync" Noun="keppendur">
+    <DataLoader T="AthletesOverview" Loader="LoadOverviewAsync" OnLoaded="OnOverviewLoaded" Noun="keppendur">
         <ChildContent Context="overview">
             @if (ActiveSearch is { } query)
             {
                 <AthleteSearchResults @key="query" Query="@query" ActiveAthletes="overview.Athletes" />
             }
-            else
+            else if (_options is not null)
             {
-                <div class="athletes-heading">
-                    <h2>Virkir keppendur (@overview.Athletes.Count)</h2>
-                    <small>kepptu @overview.ActiveFromYear eða @(overview.ActiveFromYear + 1)</small>
+                ActiveAthleteFilter filter = Filter;
+                List<ActiveAthlete> clubAthletes = overview.Athletes.Where(filter.MatchesClub).ToList();
+                int scale = _options.Genders
+                    .SelectMany(g => g.WeightCategories.Select(w => AthleteClassChart.CountIn(clubAthletes, g.Gender, w)))
+                    .DefaultIfEmpty(0)
+                    .Max();
+                List<AthleteListItem> items = FilteredItems(filter);
+
+                <div class="athletes-charts">
+                    @foreach (ActiveAthleteGenderClasses classes in _options.Genders)
+                    {
+                        <AthleteClassChart Classes="classes" Athletes="clubAthletes" Scale="scale" Filter="filter" FilterChanged="NavigateTo" />
+                    }
                 </div>
-                <AthleteList Athletes="ActiveItems(overview)" ShowInitials="true" />
+
+                <div class="athletes-heading">
+                    <h2>@filter.Heading (@items.Count)</h2>
+                    <small>kepptu @overview.ActiveFromYear eða @(overview.ActiveFromYear + 1)</small>
+                    @if (!filter.IsEmpty)
+                    {
+                        <button type="button" class="athletes-clear-filters" @onclick="() => NavigateTo(ActiveAthleteFilter.None)">Hreinsa síur</button>
+                    }
+                </div>
+                @if (items.Count > 0)
+                {
+                    <AthleteList Athletes="items" ShowInitials="true" FilteredWeightCategorySlug="@filter.WeightCategory?.Slug" />
+                }
+                else
+                {
+                    <p class="athletes-filter-empty" role="status">Enginn virkur keppandi passar við síurnar.</p>
+                }
             }
         </ChildContent>
     </DataLoader>
 </div>
 
 @code {
-    private AthletesOverview? _itemsSource;
-    private IReadOnlyList<AthleteListItem> _items = [];
+    private AthletesOverview? _overview;
+    private ActiveAthleteFilterOptions? _options;
+    private List<(ActiveAthlete Athlete, AthleteListItem Item)> _entries = [];
 
     [SupplyParameterFromQuery]
     public string? Search { get; set; }
 
+    [SupplyParameterFromQuery]
+    public string? Gender { get; set; }
+
+    [SupplyParameterFromQuery(Name = "class")]
+    public string? WeightCategory { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Club { get; set; }
+
     private string? ActiveSearch => AthleteSearchField.ActiveSearch(Search);
+
+    private ActiveAthleteFilter Filter => _options?.Resolve(Gender, WeightCategory, Club) ?? ActiveAthleteFilter.None;
 
     private Task<AthletesOverview?> LoadOverviewAsync() =>
         HttpClient.GetFromJsonAsync<AthletesOverview>("/athletes/overview");
 
-    private IReadOnlyList<AthleteListItem> ActiveItems(AthletesOverview overview)
+    private void OnOverviewLoaded(AthletesOverview overview)
     {
-        if (!ReferenceEquals(overview, _itemsSource))
+        if (ReferenceEquals(overview, _overview))
         {
-            _itemsSource = overview;
-            _items = overview.Athletes.Select(AthleteListItem.From).ToList();
+            return;
         }
 
-        return _items;
+        _overview = overview;
+        _options = ActiveAthleteFilterOptions.From(overview.Athletes);
+        _entries = overview.Athletes.Select(a => (a, AthleteListItem.From(a))).ToList();
     }
+
+    // Rows keep their identity across filters, so the list re-renders only the rows that change.
+    private List<AthleteListItem> FilteredItems(ActiveAthleteFilter filter) =>
+        _entries.Where(e => filter.Matches(e.Athlete)).Select(e => e.Item).ToList();
 
     // Typing replaces the history entry, so back leaves the page rather than stepping through keystrokes.
     private void OnSearch(string? search)
     {
         NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter("search", search), replace: true);
+    }
+
+    // Each filter choice is its own history entry, so back returns to the earlier view.
+    private void NavigateTo(ActiveAthleteFilter filter)
+    {
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(filter.ToQuery()));
+    }
+
+    private void OnClubChanged(ChangeEventArgs args)
+    {
+        string? slug = args.Value as string;
+        AthleteClub? club = _options?.Clubs.FirstOrDefault(c => c.Slug == slug);
+        NavigateTo(Filter.WithClub(club));
     }
 }

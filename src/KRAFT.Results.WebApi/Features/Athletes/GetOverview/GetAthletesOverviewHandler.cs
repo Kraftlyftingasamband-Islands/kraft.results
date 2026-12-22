@@ -43,7 +43,7 @@ internal sealed class GetAthletesOverviewHandler
                 x.Participations.AsQueryable()
                     .Where(competed)
                     .Where(p => !p.Disqualified && p.Meet.StartDate >= activeFrom)
-                    .Select(p => new RecentResult(p.WeightCategory.Title, p.Meet.StartDate, p.ParticipationId))
+                    .Select(p => new RecentResult(p.WeightCategory.Slug, p.WeightCategory.Title, p.WeightCategory.MaxWeight, p.Meet.StartDate, p.ParticipationId))
                     .ToList()))
             .ToListAsync(cancellationToken);
 
@@ -66,12 +66,13 @@ internal sealed class GetAthletesOverviewHandler
         return new AthletesOverview(activeFromYear, athletes);
     }
 
-    private static List<string> RecentWeightCategories(List<RecentResult> results) =>
+    private static List<ActiveAthleteWeightCategory> RecentWeightCategories(List<RecentResult> results) =>
         results
-            .GroupBy(r => r.WeightCategory)
+            .GroupBy(r => r.Slug, StringComparer.Ordinal)
             .OrderByDescending(g => g.Max(r => r.StartDate))
             .ThenByDescending(g => g.Max(r => r.ParticipationId))
-            .Select(g => g.Key)
+            .Select(g => g.First())
+            .Select(r => new ActiveAthleteWeightCategory(r.Slug, r.Title, r.MaxWeight))
             .ToList();
 
     private sealed record ActiveAthleteRow(
@@ -84,5 +85,5 @@ internal sealed class GetAthletesOverviewHandler
         int ParticipationCount,
         List<RecentResult> RecentResults);
 
-    private sealed record RecentResult(string WeightCategory, DateTime StartDate, int ParticipationId);
+    private sealed record RecentResult(string Slug, string Title, decimal MaxWeight, DateTime StartDate, int ParticipationId);
 }
