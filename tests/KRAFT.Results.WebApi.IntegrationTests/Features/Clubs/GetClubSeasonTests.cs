@@ -159,8 +159,8 @@ public sealed class GetClubSeasonTests(CollectionFixture fixture) : IAsyncLifeti
 
         // Assert
         details.ShouldNotBeNull().SeasonYears.ShouldBe([
-            new ClubSeasonYear(SeasonYear, 7),
-            new ClubSeasonYear(EarlierYear, 1),
+            new ClubSeasonYear(SeasonYear, 7, false),
+            new ClubSeasonYear(EarlierYear, 1, false),
         ]);
     }
 

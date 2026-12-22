@@ -136,6 +136,8 @@
     --tile-delta-on-total: #86efac;
     --switch-bg: #e4e4e8;
     --timeline-bar-bg: #b9bdc6;
+    --timeline-win-mark: var(--medal-gold);
+    --timeline-win-outline: #8a6a00;
     --switch-active-bg: var(--color-white);
     --switch-active-text: var(--color-primary);
     --switch-text: var(--color-text-secondary);
@@ -761,4 +763,113 @@ h1:focus {
 
 .card-status--active {
     color: var(--color-primary);
+}
+
+/* Profile hero card — shared by the athlete and club pages: identity beside a primary-coloured panel, a stat strip below */
+.hero {
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin-block-end: 1.5rem;
+}
+
+.hero-main {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.hero-identity {
+    flex: 999 1 27.5rem;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.75rem;
+}
+
+.hero-panel {
+    flex: 1 1 21.25rem;
+    min-width: 0;
+    padding: 1.5rem 1.75rem;
+    background: var(--hero-panel-bg);
+    color: var(--hero-panel-text);
+}
+
+@media (max-width: 30rem) {
+    .hero-identity {
+        padding: 1.25rem;
+        gap: 1rem;
+    }
+}
+
+.stat-strip {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    border-block-start: 1px solid var(--color-border);
+}
+
+.stat-cell {
+    padding: 1rem 1.375rem;
+    min-width: 0;
+    /* Draws the divider on every edge a cell shares with its neighbours, whichever row the grid wraps it into; the hero card clips the outer edges. */
+    box-shadow: 1px 0 0 var(--color-border), 0 1px 0 var(--color-border);
+}
+
+.stat-cell dt {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.stat-cell dd {
+    margin: 0;
+}
+
+.stat-cell .stat-value {
+    font-size: var(--text-2xl);
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+/* A year range is wider than the narrowest grid cell; it may break after the en dash instead of crossing the cell divider. */
+.stat-cell .stat-value--span {
+    white-space: normal;
+}
+
+.stat-medals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    font-weight: 600;
+    font-size: var(--text-md);
+}
+
+.stat-cell .stat-medals {
+    margin-block-start: 0.375rem;
+}
+
+.stat-medal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.stat-medal-dot {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: var(--radius-full);
+}
+
+.stat-medal--gold .stat-medal-dot {
+    background: var(--medal-gold);
+}
+
+.stat-medal--silver .stat-medal-dot {
+    background: var(--medal-silver);
+}
+
+.stat-medal--bronze .stat-medal-dot {
+    background: var(--medal-bronze);
 }

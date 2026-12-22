@@ -1,13 +1,8 @@
 .total-panel {
-    flex: 1 1 21.25rem;
-    min-width: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 0.75rem;
-    padding: 1.5rem 1.75rem;
-    background: var(--hero-panel-bg);
-    color: var(--hero-panel-text);
 }
 
 .total-panel-head {

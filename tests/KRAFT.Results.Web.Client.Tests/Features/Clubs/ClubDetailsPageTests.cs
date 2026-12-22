@@ -92,6 +92,82 @@ public sealed class ClubDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsFullTitleAsOnlyHeadingOne_WithShortTitleBelow()
+    {
+        // Arrange
+        ClubDetails team = new("thor", "Þór", "ÞÓR", "Íþróttafélagið Þór", "ISL", null, 2025, [], []);
+        RegisterHttpClient(team);
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("h1").ShouldHaveSingleItem().TextContent.ShouldBe("Íþróttafélagið Þór");
+            cut.Find(".club-hero-short").TextContent.ShouldBe("ÞÓR");
+        });
+    }
+
+    [Fact]
+    public void ShowsSelectedSeasonStandingsAndStrip_InTopCard()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024, 2019), seasonFor: year => SeasonWithResults(year, year - 2000));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2019));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".club-standings-title").TextContent.ShouldBe("Liðakeppni 2019");
+            cut.Find(".club-standings-place").TextContent.ShouldBe("1.");
+            cut.Find(".stat-strip dt").TextContent.ShouldBe("Keppendur 2019");
+            cut.Find(".stat-strip .stat-value").TextContent.ShouldBe("19");
+        });
+    }
+
+    [Fact]
+    public void TopCardFollowsSelectedYear_WithoutRequestingClubAgain()
+    {
+        // Arrange
+        List<string> requestedPaths = RegisterHttpClient(ClubWithSeasons(2024, 2019), seasonFor: year => SeasonWithResults(year, year - 2000));
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2024));
+        cut.WaitForAssertion(() => cut.Find(".club-standings-title").TextContent.ShouldBe("Liðakeppni 2024"));
+
+        // Act
+        cut.Render(p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2019));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".club-standings-title").TextContent.ShouldBe("Liðakeppni 2019");
+            cut.Find(".stat-strip .stat-value").TextContent.ShouldBe("19");
+            requestedPaths.ShouldBe(["/teams/thor", "/teams/thor/seasons/2024", "/teams/thor/seasons/2019"]);
+        });
+    }
+
+    [Fact]
+    public void TopCardHasNoPanelOrStrip_WhenYearHasNoResults()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2021));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".club-season .empty-state").ShouldNotBeNull());
+        cut.FindAll(".club-standings").Count.ShouldBe(0);
+        cut.FindAll(".stat-strip").Count.ShouldBe(0);
+    }
+
+    [Fact]
     public void ShowsMemberRows_WhenTeamHasMembers()
     {
         // Arrange
@@ -398,13 +474,26 @@ public sealed class ClubDetailsPageTests : IDisposable
     }
 
     private static ClubDetails ClubWithSeasons(params int[] seasonYears) =>
-        new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, [.. seasonYears.Select(y => new ClubSeasonYear(y, 12))], []);
+        new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, [.. seasonYears.Select(y => new ClubSeasonYear(y, 12, false))], []);
+
+    private static ClubSeason SeasonWithResults(int year, int athleteCount) =>
+        new(
+            year,
+            athleteCount,
+            1,
+            1,
+            0,
+            0,
+            [new ClubSeasonStanding(ClubSeasonStanding.Men, 1, 4, 24)],
+            [],
+            [],
+            [new ClubSeasonMeet(1, "mot", "Mót", new DateOnly(year, 5, 1), true, 1, 0, 0, [])]);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private List<string> RegisterHttpClient(ClubDetails team, bool delay = false)
+    private List<string> RegisterHttpClient(ClubDetails team, bool delay = false, Func<int, ClubSeason>? seasonFor = null)
     {
         List<string> requestedPaths = [];
-        ClubDetailsPageMockHandler handler = new(team, requestedPaths, delay);
+        ClubDetailsPageMockHandler handler = new(team, requestedPaths, seasonFor ?? (year => new ClubSeason(year, 0, 0, 0, 0, 0, [], [], [], [])), delay);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.JSInterop.SetupVoid("Kraftresults.scrollTimeline", _ => true);
@@ -444,7 +533,7 @@ public sealed class ClubDetailsPageTests : IDisposable
         _context.Services.AddSingleton(configuration);
     }
 
-    private sealed class ClubDetailsPageMockHandler(ClubDetails team, List<string> requestedPaths, bool delay = false) : HttpMessageHandler
+    private sealed class ClubDetailsPageMockHandler(ClubDetails team, List<string> requestedPaths, Func<int, ClubSeason> seasonFor, bool delay = false) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -464,7 +553,7 @@ public sealed class ClubDetailsPageTests : IDisposable
                 int year = int.Parse(path[(seasonsIndex + seasonsSegment.Length)..], System.Globalization.CultureInfo.InvariantCulture);
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = JsonContent.Create(new ClubSeason(year, [], [], [])),
+                    Content = JsonContent.Create(seasonFor(year)),
                 };
             }
 

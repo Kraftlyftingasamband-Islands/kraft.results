@@ -126,12 +126,51 @@ public sealed class ClubSeasonTimelineTests : IDisposable
         _context.JSInterop.VerifyInvoke(ScrollIdentifier, calledTimes: 1);
     }
 
+    [Fact]
+    public void MarksWinningYearInGold_AndNamesTheWin()
+    {
+        // Act
+        IRenderedComponent<ClubSeasonTimeline> cut = Render(2024, Year(2024, 10), WinningYear(2023, 21));
+
+        // Assert
+        IElement winner = cut.Find("a[href='/teams/thor/2023']");
+        winner.GetAttribute("aria-label").ShouldBe("2023, 21 keppandi, sigur í liðakeppni");
+        winner.QuerySelector(".season-timeline-win .season-timeline-star").ShouldNotBeNull();
+        IElement other = cut.Find("a[href='/teams/thor/2024']");
+        other.GetAttribute("aria-label").ShouldBe("2024, 10 keppendur");
+        other.QuerySelector(".season-timeline-star").ShouldBeNull();
+    }
+
+    [Fact]
+    public void ShowsWinLegend_WhenAYearWasWon()
+    {
+        // Act
+        IRenderedComponent<ClubSeasonTimeline> cut = Render(2024, Year(2024, 10), WinningYear(2022, 5));
+
+        // Assert
+        cut.Find(".season-timeline-key").TextContent.ShouldBe("Sigur í liðakeppni");
+        cut.Find(".season-timeline-gap").QuerySelector(".season-timeline-star").ShouldBeNull();
+    }
+
+    [Fact]
+    public void HasNoWinLegendOrMarks_WhenNoYearWasWon()
+    {
+        // Act
+        IRenderedComponent<ClubSeasonTimeline> cut = Render(2024, Year(2024, 10), Year(2023, 5));
+
+        // Assert
+        cut.FindAll(".season-timeline-key").Count.ShouldBe(0);
+        cut.FindAll(".season-timeline-star").Count.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
-    private static ClubSeasonYear Year(int year, int athleteCount) => new(year, athleteCount);
+    private static ClubSeasonYear Year(int year, int athleteCount) => new(year, athleteCount, false);
+
+    private static ClubSeasonYear WinningYear(int year, int athleteCount) => new(year, athleteCount, true);
 
     private IRenderedComponent<ClubSeasonTimeline> Render(int selectedYear, params ClubSeasonYear[] years) =>
         _context.Render<ClubSeasonTimeline>(p => p

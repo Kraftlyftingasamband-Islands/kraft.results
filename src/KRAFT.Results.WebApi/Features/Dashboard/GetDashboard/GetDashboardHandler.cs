@@ -220,22 +220,7 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
     {
         int bestN = TeamStandingsBuilder.GetBestN(year);
 
-        List<TeamStandingsBuilder.TeamPointRow> rows = await dbContext.Set<Participation>()
-            .Where(p => !p.Disqualified)
-            .Where(p => p.Meet.IsInTeamCompetition)
-            .Where(p => p.Meet.StartDate.Year == year)
-            .Where(p => p.ClubId != null)
-            .Where(p => p.TeamPoints != null && p.TeamPoints > 0)
-            .Select(p => new TeamStandingsBuilder.TeamPointRow(
-                p.ClubId!.Value,
-                p.Club!.Title,
-                p.Club.TitleShort,
-                p.Club.Slug,
-                p.Club.LogoImageFilename,
-                p.Athlete.Gender.Value,
-                p.MeetId,
-                p.TeamPoints!.Value))
-            .ToListAsync(cancellationToken);
+        List<TeamStandingsBuilder.TeamPointRow> rows = await TeamPointRows.ForYearsAsync(dbContext, [year], cancellationToken);
 
         List<TeamCompetitionStanding> men = TeamStandingsBuilder
             .BuildStandings(rows.Where(r => r.Gender == "m"), bestN)

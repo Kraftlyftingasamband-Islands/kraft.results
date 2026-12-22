@@ -4,6 +4,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.TeamCompetition;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
@@ -85,11 +86,22 @@ internal sealed class GetClubSeasonHandler(ResultsDbContext dbContext)
                     r.Disqualified)))
             .ToList();
 
+        List<ClubSeasonMeet> meets = Meets(entries);
+        List<ClubSeasonStanding> standings = entries.Count == 0
+            ? []
+            : ClubTeamStandings.For(slug, year, await TeamPointRows.ForYearsAsync(dbContext, [year], cancellationToken));
+
         return new ClubSeason(
             year,
+            entries.Select(e => e.AthleteId).Distinct().Count(),
+            meets.Count,
+            meets.Sum(m => m.GoldCount),
+            meets.Sum(m => m.SilverCount),
+            meets.Sum(m => m.BronzeCount),
+            standings,
             TopLifters(entries, Gender.Female),
             TopLifters(entries, Gender.Male),
-            Meets(entries));
+            meets);
     }
 
     // Best IPF GL points from classic powerlifting totals, one row per athlete.
