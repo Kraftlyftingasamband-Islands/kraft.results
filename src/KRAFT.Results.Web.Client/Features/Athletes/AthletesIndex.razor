@@ -2,131 +2,60 @@
 
 @using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Web.Client.Components
-@using Microsoft.AspNetCore.Components.Routing
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Index
 
-@implements IAsyncDisposable
-
-@inject HttpClient HttpClient;
+@inject HttpClient HttpClient
+@inject NavigationManager NavigationManager
 
 <PageHeader Title="Keppendur" ActionHref="/athletes/create" ActionLabel="Stofna keppanda" />
 
-<DataLoader T="IReadOnlyCollection<AthleteSummary>" Loader="LoadAsync" Noun="keppendur" OnLoaded="HandleDataLoaded">
-    <ChildContent Context="context">
-        @{ InitializeAthletes(context); }
-        <div class="search-container">
-            <input @ref="_searchInput"
-                   type="search"
-                   class="search-input"
-                   placeholder="Finna keppanda..."
-                   aria-label="Finna keppanda"
-                   @bind="_searchTerm"
-                   @bind:event="oninput"
-                   @bind:after="OnSearchInputAsync" />
-        </div>
+<div class="athletes-index">
+    <AthleteSearchField Search="@ActiveSearch" OnSearch="OnSearch" />
 
-        @if (_filteredAthletes.Count > 0)
-        {
-            <div class="card-grid">
-                @foreach (AthleteSummary athlete in _filteredAthletes)
-                {
-                    <Card Clickable="true">
-                        <a href="@($"/athletes/{athlete.Slug}")" aria-hidden="true" tabindex="-1"></a>
-                        <div class="athlete-name">
-                            @(athlete.YearOfBirth is null ? athlete.Name : $"{athlete.Name} ({athlete.YearOfBirth})")
-                        </div>
-                        @if (athlete.Club is not null)
-                        {
-                            <div class="athlete-club">@athlete.Club</div>
-                        }
-                        <div class="athlete-count"
-                             role="group"
-                             aria-label="@($"{athlete.ParticipationCount} mót")"
-                             title="Fjöldi keppnismóta">
-                            <span class="count-value">@athlete.ParticipationCount</span>
-                            <span class="count-label">mót</span>
-                        </div>
-                    </Card>
-                }
-            </div>
-        }
-
-        @if (_filteredAthletes.Count == 0 && _athletes.Count > 0)
-        {
-            <EmptyState Message="Enginn keppandi fannst." />
-        }
-    </ChildContent>
-</DataLoader>
+    <DataLoader T="AthletesOverview" Loader="LoadOverviewAsync" Noun="keppendur">
+        <ChildContent Context="overview">
+            @if (ActiveSearch is { } query)
+            {
+                <AthleteSearchResults @key="query" Query="@query" ActiveAthletes="overview.Athletes" />
+            }
+            else
+            {
+                <div class="athletes-heading">
+                    <h2>Virkir keppendur (@overview.Athletes.Count)</h2>
+                    <small>kepptu @overview.ActiveFromYear eða @(overview.ActiveFromYear + 1)</small>
+                </div>
+                <AthleteList Athletes="ActiveItems(overview)" ShowInitials="true" />
+            }
+        </ChildContent>
+    </DataLoader>
+</div>
 
 @code {
+    private AthletesOverview? _itemsSource;
+    private IReadOnlyList<AthleteListItem> _items = [];
 
-    private IReadOnlyCollection<AthleteSummary> _athletes = [];
-    private string _searchTerm = string.Empty;
-    private bool _shouldFocusSearch;
-    private ElementReference _searchInput;
+    [SupplyParameterFromQuery]
+    public string? Search { get; set; }
 
-    private IReadOnlyCollection<AthleteSummary> _filteredAthletes = [];
+    private string? ActiveSearch => AthleteSearchField.ActiveSearch(Search);
 
-    private CancellationTokenSource _debounceCts = new();
+    private Task<AthletesOverview?> LoadOverviewAsync() =>
+        HttpClient.GetFromJsonAsync<AthletesOverview>("/athletes/overview");
 
-    private void HandleDataLoaded()
+    private IReadOnlyList<AthleteListItem> ActiveItems(AthletesOverview overview)
     {
-        _shouldFocusSearch = true;
-    }
-
-    private void InitializeAthletes(IReadOnlyCollection<AthleteSummary> context)
-    {
-        if (_athletes == context)
+        if (!ReferenceEquals(overview, _itemsSource))
         {
-            return;
+            _itemsSource = overview;
+            _items = overview.Athletes.Select(AthleteListItem.From).ToList();
         }
 
-        _athletes = context;
-        _filteredAthletes = context;
+        return _items;
     }
 
-    private void ApplyFilter()
+    // Typing replaces the history entry, so back leaves the page rather than stepping through keystrokes.
+    private void OnSearch(string? search)
     {
-        _filteredAthletes = string.IsNullOrWhiteSpace(_searchTerm)
-            ? _athletes
-            : _athletes
-                .Where(a => a.Name.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-    }
-
-    private async Task<IReadOnlyCollection<AthleteSummary>?> LoadAsync()
-    {
-        return await HttpClient.GetFromJsonAsync<IReadOnlyCollection<AthleteSummary>>("/athletes");
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_shouldFocusSearch)
-        {
-            _shouldFocusSearch = false;
-            await _searchInput.FocusAsync();
-        }
-    }
-
-    private async Task OnSearchInputAsync()
-    {
-        await _debounceCts.CancelAsync();
-        _debounceCts.Dispose();
-        _debounceCts = new CancellationTokenSource();
-
-        try
-        {
-            await Task.Delay(250, _debounceCts.Token);
-            ApplyFilter();
-        }
-        catch (TaskCanceledException)
-        {
-            // Debounce cancelled by newer keystroke — expected
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await _debounceCts.CancelAsync();
-        _debounceCts.Dispose();
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter("search", search), replace: true);
     }
 }

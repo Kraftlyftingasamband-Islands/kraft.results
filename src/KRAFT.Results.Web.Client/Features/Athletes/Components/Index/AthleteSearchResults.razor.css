@@ -1,0 +1,10 @@
+.athlete-group-heading {
+    margin-block: 1.5rem 0.625rem;
+}
+
+.athlete-search-empty {
+    margin: 1.5rem 0 0;
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--color-text-muted);
+}

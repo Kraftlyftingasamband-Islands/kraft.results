@@ -1,0 +1,78 @@
+@using KRAFT.Results.Contracts.Athletes
+
+@inject HttpClient HttpClient
+
+@if (_failed)
+{
+    <ErrorMessage Message="Villa kom upp við að leita að keppendum. Reyndu aftur síðar." OnRetry="LoadAsync" />
+}
+else if (_results is null)
+{
+    <LoadingSpinner Label="Leita að keppendum..." />
+}
+else if (_active.Count == 0 && _others.Count == 0)
+{
+    <p class="athlete-search-empty" role="status">Enginn keppandi passar við „@Query“.</p>
+}
+else
+{
+    @if (_active.Count > 0)
+    {
+        <h2 class="athlete-group-heading">Virkir (@_active.Count)</h2>
+        <AthleteList Athletes="_active" />
+    }
+    @if (_others.Count > 0)
+    {
+        <h2 class="athlete-group-heading">Aðrir (@_others.Count)</h2>
+        <AthleteList Athletes="_others" />
+    }
+}
+
+@code {
+    private IReadOnlyList<AthleteSummary>? _results;
+    private bool _failed;
+    private List<AthleteListItem> _active = [];
+    private List<AthleteListItem> _others = [];
+
+    // Keyed by the caller, so one instance shows one query.
+    [Parameter, EditorRequired]
+    public required string Query { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ActiveAthlete> ActiveAthletes { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _failed = false;
+        _results = null;
+
+        try
+        {
+            _results = await HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteSummary>>(
+                $"/athletes?search={Uri.EscapeDataString(Query)}") ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            _failed = true;
+            return;
+        }
+
+        // A result is active when it is in the overview; its row then carries the recent weight classes.
+        Dictionary<string, ActiveAthlete> activeBySlug = ActiveAthletes.ToDictionary(a => a.Slug, StringComparer.Ordinal);
+        _active = [];
+        _others = [];
+        foreach (AthleteSummary result in _results)
+        {
+            if (result.Slug is not null && activeBySlug.TryGetValue(result.Slug, out ActiveAthlete? active))
+            {
+                _active.Add(AthleteListItem.From(active));
+            }
+            else
+            {
+                _others.Add(AthleteListItem.From(result));
+            }
+        }
+    }
+}

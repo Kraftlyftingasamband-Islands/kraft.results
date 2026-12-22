@@ -3,6 +3,7 @@ using KRAFT.Results.WebApi.Features.Athletes.Delete;
 using KRAFT.Results.WebApi.Features.Athletes.Get;
 using KRAFT.Results.WebApi.Features.Athletes.GetDetails;
 using KRAFT.Results.WebApi.Features.Athletes.GetEditDetails;
+using KRAFT.Results.WebApi.Features.Athletes.GetOverview;
 using KRAFT.Results.WebApi.Features.Athletes.GetParticipations;
 using KRAFT.Results.WebApi.Features.Athletes.GetPersonalBests;
 using KRAFT.Results.WebApi.Features.Athletes.GetRecords;
@@ -20,6 +21,7 @@ internal static class AthleteEndpoints
         group.MapCreateAthleteEndpoint();
         group.MapDeleteAthleteEndpoint();
         group.MapGetAthletesEndpoint();
+        group.MapGetAthletesOverviewEndpoint();
         group.MapGetAthleteDetailsEndpoint();
         group.MapGetAthleteEditDetailsEndpoint();
         group.MapGetAthletePersonalBestsEndpoint();

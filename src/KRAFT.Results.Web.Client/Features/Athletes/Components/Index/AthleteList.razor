@@ -1,0 +1,18 @@
+<ul class="athlete-list">
+    @{ string? previousInitial = null; }
+    @foreach (AthleteListItem athlete in Athletes)
+    {
+        string initial = athlete.Initial;
+        <AthleteRow @key="athlete" Athlete="athlete" Initial="@(ShowInitials && initial != previousInitial ? initial : null)" ShowInitialColumn="ShowInitials" />
+        previousInitial = initial;
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthleteListItem> Athletes { get; set; }
+
+    // Shows each letter beside the first row whose name starts with it.
+    [Parameter]
+    public bool ShowInitials { get; set; }
+}
