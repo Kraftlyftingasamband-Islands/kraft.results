@@ -17,7 +17,6 @@ internal sealed class UpdateMeetCommandBuilder
     private bool _isInTeamCompetition;
     private bool _showWilks = true;
     private bool _showTeamPoints = true;
-    private bool _showBodyWeight = true;
     private bool _showTeams;
     private bool _recordsPossible = true;
     private bool _isRaw;
@@ -101,12 +100,6 @@ internal sealed class UpdateMeetCommandBuilder
         return this;
     }
 
-    public UpdateMeetCommandBuilder WithShowBodyWeight(bool showBodyWeight)
-    {
-        _showBodyWeight = showBodyWeight;
-        return this;
-    }
-
     public UpdateMeetCommandBuilder WithShowTeams(bool showTeams)
     {
         _showTeams = showTeams;
@@ -146,7 +139,6 @@ internal sealed class UpdateMeetCommandBuilder
             _isInTeamCompetition,
             _showWilks,
             _showTeamPoints,
-            _showBodyWeight,
             _showTeams,
             _recordsPossible,
             _isRaw,

@@ -134,6 +134,10 @@ An international meet, or a meet with `CalcPlaces` off, is never in the team com
 
 ---
 
+### Unknown body weights
+
+For many old meets the lifters' exact body weights are unknown, so the class limit was stored as the body weight. `Meet.ShowBodyWeight` is false only for these meets (192 of them, all from 2008 or earlier); every other meet has it true. When it is false, the public meet page shows only the year of birth under a lifter's name in the results table and phone list, with no body weight. The points ranking is unchanged, since it shows the age and weight class, not the body weight. The results-entry page shows and edits body weight for every meet. No form or endpoint sets it: `POST /meets` always stores true and `PUT /meets/{slug}` keeps the stored value. `GET /meets/{slug}` still returns it. Should real weights turn up for such a meet, the value is changed in the database.
+
 ## Meet Visibility
 
 ### PublishedResults vs. having results

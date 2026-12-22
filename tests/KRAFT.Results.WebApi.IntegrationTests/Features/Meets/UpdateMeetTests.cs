@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
@@ -261,7 +263,6 @@ public sealed class UpdateMeetTests(CollectionFixture fixture)
             .WithIsInTeamCompetition(false)
             .WithShowWilks(false)
             .WithShowTeamPoints(false)
-            .WithShowBodyWeight(false)
             .WithShowTeams(true)
             .WithRecordsPossible(false)
             .WithIsRaw(true)
@@ -272,6 +273,33 @@ public sealed class UpdateMeetTests(CollectionFixture fixture)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task KeepsShowBodyWeightFalse_WhenMeetIsUpdated()
+    {
+        // Arrange
+        string slug = await CreateMeetAsync();
+        await fixture.ExecuteSqlAsync($"UPDATE Meets SET ShowBodyWeight = 0 WHERE Slug = {slug}");
+        JsonObject body = JsonSerializer.SerializeToNode(new UpdateMeetCommandBuilder().WithTitle("Updated Old Meet").Build(), JsonSerializerOptions.Web)!.AsObject();
+        body["showBodyWeight"] = true;
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{slug}", body, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{BasePath}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.Title.ShouldBe("Updated Old Meet");
+            details.ShowBodyWeight.ShouldBeFalse();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+        }
     }
 
     [Theory]

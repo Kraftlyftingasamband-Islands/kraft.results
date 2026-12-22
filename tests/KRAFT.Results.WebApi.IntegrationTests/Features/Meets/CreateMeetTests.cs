@@ -1,5 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
@@ -259,7 +261,6 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
             .WithIsInTeamCompetition(false)
             .WithShowWilks(false)
             .WithShowTeamPoints(false)
-            .WithShowBodyWeight(false)
             .WithShowTeams(true)
             .WithRecordsPossible(false)
             .WithIsRaw(true)
@@ -270,6 +271,32 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task StoresShowBodyWeightAsTrue_WhenRequestAsksToHideIt()
+    {
+        // Arrange
+        JsonObject body = JsonSerializer.SerializeToNode(new CreateMeetCommandBuilder().Build(), JsonSerializerOptions.Web)!.AsObject();
+        body["showBodyWeight"] = false;
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, body, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        string slug = response.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{Path}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.ShowBodyWeight.ShouldBeTrue();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{Path}/{slug}", CancellationToken.None);
+        }
     }
 
     [Fact]

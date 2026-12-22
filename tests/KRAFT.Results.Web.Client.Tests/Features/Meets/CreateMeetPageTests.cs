@@ -217,6 +217,21 @@ public sealed class CreateMeetPageTests : IDisposable
         internationalField.NextElementSibling!.QuerySelector("#is-in-team-competition").ShouldNotBeNull();
     }
 
+    [Fact]
+    public void OffersNoBodyWeightSwitch()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        string[] labels = [.. cut.FindAll(".toggle-label").Select(l => l.TextContent.Trim())];
+        labels.ShouldContain("Liðakeppni");
+        labels.ShouldNotContain("Líkamsþyngd");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
