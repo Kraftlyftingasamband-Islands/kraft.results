@@ -34,6 +34,9 @@ public sealed class MeetParticipationRecordsTests(CollectionFixture fixture) : I
     private int _secondMeetId;
     private string _secondMeetSlug = string.Empty;
     private int _pullParticipationId;
+    private int _weakParticipationId;
+    private int _fourthParticipationId;
+    private string _thirdMeetSlug = string.Empty;
 
     public async ValueTask InitializeAsync()
     {
@@ -62,7 +65,20 @@ public sealed class MeetParticipationRecordsTests(CollectionFixture fixture) : I
         int totalId = await AddParticipantAsync(_secondMeetId, totalSlug, 82.0m, "open");
         await RecordFullTotalAsync(_secondMeetId, totalId, 310.0m, 210.0m, 150.0m);
 
+        // Every lift and the total stay under the open 83 kg records: no record of its own.
+        string weakSlug = await CreateAthleteAsync("Weak", new DateOnly(1990, 1, 1));
+        _weakParticipationId = await AddParticipantAsync(_secondMeetId, weakSlug, 82.0m, "open");
+        await RecordFullTotalAsync(_secondMeetId, _weakParticipationId, 40.0m, 20.0m, 100.0m);
+
+        // Third meet. Rounds 1-3 stay under the records; a good 4th deadlift of 200 beats 170.
+        int thirdMeetId;
+        (thirdMeetId, _thirdMeetSlug) = await CreateMeetAsync(new DateOnly(2026, 3, 10));
+        string fourthSlug = await CreateAthleteAsync("Fourth", new DateOnly(1990, 1, 1));
+        _fourthParticipationId = await AddParticipantAsync(thirdMeetId, fourthSlug, 82.0m, "open");
+        await RecordFullTotalAsync(thirdMeetId, _fourthParticipationId, 40.0m, 20.0m, 100.0m);
+
         await InsertRecordsComputationDoesNotProduceAsync();
+        await InsertFourthAttemptDeadliftRecordAsync();
     }
 
     public async ValueTask DisposeAsync()
@@ -173,6 +189,48 @@ public sealed class MeetParticipationRecordsTests(CollectionFixture fixture) : I
     }
 
     [Fact]
+    public async Task HasRecord_IsTrue_WhenParticipationHoldsOnlyALiftRecord()
+    {
+        // Act
+        MeetParticipation pull = await GetParticipationAsync(_secondMeetSlug, "Pull");
+
+        // Assert
+        pull.HasRecord.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task HasRecord_IsTrue_WhenParticipationHoldsOnlyATotalRecord()
+    {
+        // Act
+        MeetParticipation total = await GetParticipationAsync(_secondMeetSlug, "Total");
+
+        // Assert
+        total.HasRecord.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task HasRecord_IsFalse_WhenParticipationHoldsOnlyStandardAndPointsRecords()
+    {
+        // Act
+        MeetParticipation weak = await GetParticipationAsync(_secondMeetSlug, "Weak");
+
+        // Assert
+        weak.HasRecord.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task HasRecord_IsTrue_WhenOnlyRecordIsOnAGoodFourthAttempt()
+    {
+        // Act
+        MeetParticipation fourth = await GetParticipationAsync(_thirdMeetSlug, "Fourth");
+
+        // Assert
+        fourth.HasRecord.ShouldBeTrue();
+        fourth.IsTotalRecord.ShouldBeFalse();
+        fourth.Attempts.ShouldNotContain(a => a.IsRecord);
+    }
+
+    [Fact]
     public async Task SingleParticipationEndpoint_ReturnsSameRecordData_AsListEndpoint()
     {
         // Arrange
@@ -231,6 +289,12 @@ public sealed class MeetParticipationRecordsTests(CollectionFixture fixture) : I
             .Select(a => a.AttemptId)
             .SingleAsync(CancellationToken.None);
 
+        int weakSquatAttemptId = await dbContext.Set<WebApi.Features.Attempts.Attempt>()
+            .Where(a => a.ParticipationId == _weakParticipationId)
+            .Where(a => a.Discipline == Discipline.Squat)
+            .Select(a => a.AttemptId)
+            .SingleAsync(CancellationToken.None);
+
         // No endpoint produces standards, TotalWilks (7) or TotalIpfPoints (8) records.
         // They use the 105 kg class so they cannot start a chain the lifts above take part in.
         await fixture.ExecuteSqlAsync(
@@ -239,7 +303,24 @@ public sealed class MeetParticipationRecordsTests(CollectionFixture fixture) : I
             VALUES
                 ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.OpenId}, {TestSeedConstants.WeightCategory.Id105Kg}, 1, 40.0, '2026-02-10', 1, {squatAttemptId}, 1, 1, 'test-setup'),
                 ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.OpenId}, {TestSeedConstants.WeightCategory.Id105Kg}, 7, 200.0, '2026-02-10', 0, {squatAttemptId}, 1, 1, 'test-setup'),
-                ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.OpenId}, {TestSeedConstants.WeightCategory.Id105Kg}, 8, 50.0, '2026-02-10', 0, {squatAttemptId}, 1, 1, 'test-setup')
+                ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.OpenId}, {TestSeedConstants.WeightCategory.Id105Kg}, 8, 50.0, '2026-02-10', 0, {squatAttemptId}, 1, 1, 'test-setup'),
+                ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.OpenId}, {TestSeedConstants.WeightCategory.Id105Kg}, 1, 40.0, '2026-02-10', 1, {weakSquatAttemptId}, 0, 1, 'test-setup'),
+                ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.OpenId}, {TestSeedConstants.WeightCategory.Id105Kg}, 7, 160.0, '2026-02-10', 0, {weakSquatAttemptId}, 0, 1, 'test-setup'),
+                ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.OpenId}, {TestSeedConstants.WeightCategory.Id105Kg}, 8, 30.0, '2026-02-10', 0, {weakSquatAttemptId}, 0, 1, 'test-setup')
+            """);
+    }
+
+    // The attempt endpoint accepts rounds 1-3 only, so a legacy 4th attempt and the lift record
+    // the record rebuild gives it are written directly.
+    private async Task InsertFourthAttemptDeadliftRecordAsync()
+    {
+        await fixture.ExecuteSqlAsync(
+            $"""
+            INSERT INTO Attempts (ParticipationId, DisciplineId, Round, Weight, Good, CreatedBy, ModifiedBy)
+            VALUES ({_fourthParticipationId}, {(int)Discipline.Deadlift}, 4, 200.0, 1, 'test-setup', 'test-setup');
+
+            INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
+            VALUES ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.OpenId}, {TestSeedConstants.WeightCategory.Id83Kg}, 3, 200.0, '2026-03-10', 0, SCOPE_IDENTITY(), 0, 1, 'test-setup');
             """);
     }
 

@@ -1,0 +1,60 @@
+<div class="results-filter-bar">
+    @ChildContent
+
+    @if (Options.Genders.Count > 1)
+    {
+        <FilterSegment Label="Kyn"
+                       Class="filter-gender"
+                       Choices="_genders"
+                       Selected="@(Filter.Gender?.Value ?? string.Empty)"
+                       SelectedChanged="value => GenderChanged.InvokeAsync(NullIfAll(value))" />
+    }
+
+    @if (Options.RecordCount > 0)
+    {
+        <button type="button"
+                class="filter-records"
+                aria-pressed="@(Filter.RecordsOnly ? "true" : "false")"
+                @onclick="() => RecordsOnlyChanged.InvokeAsync(!Filter.RecordsOnly)">Met (@Options.RecordCount)</button>
+    }
+
+    @if (Options.AgeCategories.Count > 1)
+    {
+        <FilterSegment Label="Aldursflokkur"
+                       Class="filter-age"
+                       Choices="_ageCategories"
+                       Selected="@(Filter.AgeCategory?.Value ?? string.Empty)"
+                       SelectedChanged="value => AgeCategoryChanged.InvokeAsync(NullIfAll(value))" />
+    }
+</div>
+
+@code {
+    private List<MeetResultsFilterChoice> _genders = [];
+    private List<MeetResultsFilterChoice> _ageCategories = [];
+
+    [Parameter, EditorRequired]
+    public MeetResultsFilterOptions Options { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public MeetResultsFilter Filter { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public EventCallback<string?> GenderChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<string?> AgeCategoryChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<bool> RecordsOnlyChanged { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _genders = [new(string.Empty, "Allir"), .. Options.Genders];
+        _ageCategories = [new(string.Empty, "Allir aldursflokkar"), .. Options.AgeCategories];
+    }
+
+    private static string? NullIfAll(string value) => value.Length == 0 ? null : value;
+}

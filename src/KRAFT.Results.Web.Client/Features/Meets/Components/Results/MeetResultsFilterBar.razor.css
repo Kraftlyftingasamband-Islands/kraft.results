@@ -1,0 +1,25 @@
+.results-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+}
+
+.filter-records {
+    min-height: 2.5rem;
+    padding: 0 0.875rem;
+    border: 1px solid color-mix(in oklch, var(--pill-text-record) 40%, transparent);
+    border-radius: 0.625rem;
+    background: var(--color-white);
+    color: var(--pill-text-record);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.filter-records[aria-pressed="true"] {
+    background: var(--pill-tint-record);
+    box-shadow: inset 0 0 0 1px var(--pill-text-record);
+}

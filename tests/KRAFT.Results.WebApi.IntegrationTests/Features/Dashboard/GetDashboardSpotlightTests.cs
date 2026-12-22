@@ -405,10 +405,10 @@ public sealed class GetDashboardSpotlightTests(CollectionFixture fixture) : IAsy
         DashboardSummary dashboard = await GetDashboardAsync();
 
         // Assert — the masters lifter holds masters1 and open records but counts once.
-        List<MeetRecordEntry> meetRecords = await GetMeetRecordsAsync(meet);
+        List<MeetParticipation> participations = await GetParticipationsAsync(meet);
         DashboardSpotlight spotlight = dashboard.Spotlight.ShouldNotBeNull();
         spotlight.Meet.Slug.ShouldBe(meet.Slug);
-        meetRecords.Select(r => r.AthleteSlug).Distinct().Count().ShouldBe(4);
+        participations.Where(p => p.HasRecord).Select(p => p.AthleteSlug).Distinct().Count().ShouldBe(4);
         spotlight.RecordHolderCount.ShouldBe(4);
         spotlight.RecordHolders.Count(h => h.AthleteSlug == _scenario.Masters).ShouldBe(1);
     }
@@ -503,13 +503,6 @@ public sealed class GetDashboardSpotlightTests(CollectionFixture fixture) : IAsy
     {
         List<MeetParticipation>? result = await _client.GetFromJsonAsync<List<MeetParticipation>>(
             $"{MeetsPath}/{meet.Slug}/participations", CancellationToken.None);
-        return result.ShouldNotBeNull();
-    }
-
-    private async Task<List<MeetRecordEntry>> GetMeetRecordsAsync(Meet meet)
-    {
-        List<MeetRecordEntry>? result = await _client.GetFromJsonAsync<List<MeetRecordEntry>>(
-            $"{MeetsPath}/{meet.Slug}/records", CancellationToken.None);
         return result.ShouldNotBeNull();
     }
 

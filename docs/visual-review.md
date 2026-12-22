@@ -33,7 +33,6 @@ Capture: <http://localhost:5100/meets/visual-review-meet>
 |-------|----------|
 | `GET /meets/visual-review-meet` | `fixtures/meet.json` (`MeetDetails`) |
 | `GET /meets/visual-review-meet/participations` | `fixtures/participations.json` (`MeetParticipation[]`) |
-| `GET /meets/visual-review-meet/records` | `fixtures/records.json` (`MeetRecordEntry[]`) |
 | `GET /meets/visual-review-meet/team-points` | empty standings (not called: `showTeamPoints` is false) |
 | `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
 | anything else | 404 |

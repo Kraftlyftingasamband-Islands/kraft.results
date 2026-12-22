@@ -28,7 +28,7 @@
                 _teamPointsResponse = pageData.TeamPointsResponse;
                 ShowTeamStandings = pageData.ShowTeamStandings;
                 IsPreGenderSplit = pageData.IsPreGenderSplit;
-                _meetRecords = pageData.MeetRecords;
+                _filterOptions = MeetResultsFilterOptions.For(pageData.Participations);
                 _navLinks = pageData.NavLinks;
                 _state = pageData.State;
                 _showUnpublishedNotice = pageData.ShowUnpublishedNotice;
@@ -69,22 +69,40 @@
 
         @if (_state == MeetPageState.Results)
         {
+            MeetResultsFilter filter = MeetResultsFilter.From(_filterOptions, GenderQuery, AgeCategoryQuery, RecordsQuery);
+            List<MeetParticipation> shown = [.. Participations.Where(filter.Matches)];
+            int shownCount = ShowPointsView
+                ? shown.Count(p => p.PointsRank is not null)
+                : shown.Count(p => !string.IsNullOrEmpty(p.AgeCategory));
+
             <h2 id="urslit">Úrslit</h2>
 
-            @if (ShowIpfPointLeaders)
-            {
-                <MeetResultsViewSwitch ShowPoints="ShowPointsView" ShowPointsChanged="SelectView" />
-            }
+            <MeetResultsFilterBar Options="_filterOptions"
+                                  Filter="filter"
+                                  GenderChanged="value => SetQuery(GenderParameter, value)"
+                                  AgeCategoryChanged="value => SetQuery(AgeCategoryParameter, value)"
+                                  RecordsOnlyChanged="on => SetQuery(RecordsParameter, on ? MeetResultsFilter.RecordsOn : null)">
+                @if (ShowIpfPointLeaders)
+                {
+                    <MeetResultsViewSwitch ShowPoints="ShowPointsView" ShowPointsChanged="SelectView" />
+                }
+            </MeetResultsFilterBar>
 
-            @if (ShowPointsView)
+            <p class="results-count" role="status">@ResultsCount(shownCount, Participations.Count)</p>
+
+            @if (shownCount == 0)
             {
-                <MeetPointsSection Participations="Participations"
+                <div class="meet-message">Enginn keppandi passar við valið.</div>
+            }
+            else if (ShowPointsView)
+            {
+                <MeetPointsSection Participations="shown"
                                    IncludedDisciplines="IncludedDisciplines"
                                    ShowClubs="ShowClubs" />
             }
             else
             {
-                <MeetResultsSection Participations="Participations"
+                <MeetResultsSection Participations="shown"
                                     IncludedDisciplines="IncludedDisciplines"
                                     ShowIpfPoints="ShowIpfPoints"
                                     ShowClubs="ShowClubs" />
@@ -143,11 +161,6 @@
             </div>
         }
 
-        @if (_meetRecords.Count > 0)
-        {
-            <MeetRecordsSection Records="_meetRecords" />
-        }
-
         <ConfirmDialog @ref="_deleteDialog"
                        Id="delete-meet-dialog"
                        Title="Eyða móti"
@@ -170,7 +183,6 @@
         MeetTeamPointsResponse? TeamPointsResponse,
         bool ShowTeamStandings,
         bool IsPreGenderSplit,
-        IReadOnlyList<MeetRecordEntry> MeetRecords,
         IReadOnlyList<SectionNav.SectionNavLink> NavLinks,
         MeetPageState State,
         bool ShowUnpublishedNotice);
@@ -185,13 +197,16 @@
     }
 
     private const string PointsView = "points";
+    private const string GenderParameter = "gender";
+    private const string AgeCategoryParameter = "ageCategory";
+    private const string RecordsParameter = "records";
 
     private ConfirmDialog? _deleteDialog;
     private IReadOnlyList<MeetParticipation> _winners = [];
     private bool _isDeleting;
     private string? _deleteErrorMessage;
     private MeetPageData? _lastPageData;
-    private IReadOnlyList<MeetRecordEntry> _meetRecords = [];
+    private MeetResultsFilterOptions _filterOptions = MeetResultsFilterOptions.For([]);
     private IReadOnlyList<SectionNav.SectionNavLink> _navLinks = [];
     private MeetTeamPointsResponse? _teamPointsResponse;
     private MeetPageState _state;
@@ -205,6 +220,15 @@
 
     [SupplyParameterFromQuery(Name = "view")]
     public string? View { get; set; }
+
+    [SupplyParameterFromQuery(Name = GenderParameter)]
+    public string? GenderQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = AgeCategoryParameter)]
+    public string? AgeCategoryQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = RecordsParameter)]
+    public string? RecordsQuery { get; set; }
 
     private bool ShowPointsView => ShowIpfPointLeaders && View == PointsView;
 
@@ -228,13 +252,11 @@
 
         Task<IReadOnlyList<MeetParticipation>?> participationsTask =
             HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations");
-        Task<IReadOnlyList<MeetRecordEntry>?> recordsTask =
-            HttpClient.GetFromJsonAsync<IReadOnlyList<MeetRecordEntry>>($"/meets/{Slug}/records");
         Task<MeetTeamPointsResponse?>? teamPointsTask = meet.ShowTeamPoints
             ? HttpClient.GetFromJsonAsync<MeetTeamPointsResponse>($"/meets/{Slug}/team-points")
             : null;
 
-        await Task.WhenAll(participationsTask, recordsTask, teamPointsTask ?? Task.CompletedTask);
+        await Task.WhenAll(participationsTask, teamPointsTask ?? Task.CompletedTask);
 
         IReadOnlyList<MeetParticipation> participations = await participationsTask ?? [];
 
@@ -258,7 +280,6 @@
                 TeamPointsResponse: null,
                 ShowTeamStandings: false,
                 IsPreGenderSplit: false,
-                MeetRecords: [],
                 messageNavLinks,
                 state,
                 showUnpublishedNotice);
@@ -290,12 +311,9 @@
             isPreGenderSplit = meet.StartDate.Year < 2015;
         }
 
-        IReadOnlyList<MeetRecordEntry> meetRecords = await recordsTask ?? [];
-
         List<SectionNav.SectionNavLink> navLinks = [];
         navLinks.Add(new SectionNav.SectionNavLink("Úrslit", "#urslit"));
         if (showTeamStandings) { navLinks.Add(new SectionNav.SectionNavLink("Liðakeppni", "#lidakeppni")); }
-        if (meetRecords.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Met", "#met")); }
 
         return new MeetPageData(
             meet,
@@ -307,7 +325,6 @@
             teamPointsResponse,
             showTeamStandings,
             isPreGenderSplit,
-            meetRecords,
             navLinks,
             state,
             showUnpublishedNotice);
@@ -321,10 +338,13 @@
         return [.. _navLinks.Select(l => l with { Href = $"/meets/{Slug}{query}{l.Href}" })];
     }
 
-    private void SelectView(bool showPoints) =>
-        NavigationManager.NavigateTo(
-            NavigationManager.GetUriWithQueryParameter("view", showPoints ? PointsView : null),
-            replace: true);
+    private void SelectView(bool showPoints) => SetQuery("view", showPoints ? PointsView : null);
+
+    private void SetQuery(string name, string? value) =>
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter(name, value), replace: true);
+
+    private static string ResultsCount(int shown, int all) =>
+        shown == all ? DisplayFormat.AthleteCount(all) : $"{shown} af {all} keppendum";
 
     // Upcoming wins over unpublished, and unpublished over "no results", so a visitor never
     // learns more about an unpublished meet than its date.

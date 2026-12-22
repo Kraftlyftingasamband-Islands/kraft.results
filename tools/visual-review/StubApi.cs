@@ -19,7 +19,6 @@ IResult Fixture(string name) =>
 
 app.MapGet($"/meets/{MeetSlug}", () => Fixture("meet.json"));
 app.MapGet($"/meets/{MeetSlug}/participations", () => Fixture("participations.json"));
-app.MapGet($"/meets/{MeetSlug}/records", () => Fixture("records.json"));
 app.MapGet($"/meets/{MeetSlug}/team-points", () => Results.Text("{\"women\":[],\"men\":[],\"combined\":[]}", "application/json"));
 app.MapGet("/athletes", () => Results.Text("[]", "application/json"));
 app.MapGet("/meets", () => Results.Text("[]", "application/json"));

@@ -1,13 +1,15 @@
-.results-view-switch {
+.filter-segment {
     display: inline-flex;
     gap: 2px;
-    margin-block-end: 0.75rem;
+    max-width: 100%;
     padding: 3px;
+    overflow-x: auto;
     background: var(--switch-bg);
     border-radius: 0.625rem;
 }
 
-.results-view-switch button {
+.filter-segment button {
+    flex-shrink: 0;
     min-height: 2.25rem;
     padding: 0 0.875rem;
     border: 0;
@@ -17,10 +19,11 @@
     font: inherit;
     font-size: var(--text-sm);
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
 }
 
-.results-view-switch button[aria-pressed="true"] {
+.filter-segment button[aria-pressed="true"] {
     background: var(--switch-active-bg);
     color: var(--switch-active-text);
     box-shadow: var(--shadow-sm);

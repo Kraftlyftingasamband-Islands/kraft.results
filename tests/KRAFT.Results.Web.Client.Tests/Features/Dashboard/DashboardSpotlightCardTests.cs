@@ -67,7 +67,7 @@ public sealed class DashboardSpotlightCardTests : IDisposable
     }
 
     [Fact]
-    public void WhenMoreHoldersThanListed_RendersMoreLinkToRecordsAnchor()
+    public void WhenMoreHoldersThanListed_RendersMoreLinkToMeetWithRecordsFilter()
     {
         DashboardRecordHolder[] holders = [.. Enumerable.Range(0, 3).Select(i => new DashboardRecordHolder($"A{i}", $"a{i}", ["Samtala"]))];
 
@@ -75,7 +75,7 @@ public sealed class DashboardSpotlightCardTests : IDisposable
 
         AngleSharp.Dom.IElement more = cut.Find("a.more");
         more.TextContent.ShouldBe("+1 í viðbót");
-        more.GetAttribute("href").ShouldBe("/meets/evropumot#met");
+        more.GetAttribute("href").ShouldBe("/meets/evropumot?records=true");
     }
 
     [Fact]

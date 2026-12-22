@@ -150,7 +150,7 @@ A meet's **best lifter**, per gender, is the participation with the highest IPF 
 
 ### Record holder
 
-A **record holder** of a meet is an athlete with at least one record set at that meet (the records listed on the meet's records page). An athlete counts once however many record rows they hold (progressive records, several age categories). They are listed with the distinct base lifts: a "(stök grein)" category folds into its base lift, in the order Hnébeygja, Bekkpressa, Réttstöðulyfta, Samtala.
+A **record holder** of a meet is an athlete with at least one record set at that meet (the lifters the meet page's records filter shows). An athlete counts once however many record rows they hold (progressive records, several age categories). They are listed with the distinct base lifts: a "(stök grein)" category folds into its base lift, in the order Hnébeygja, Bekkpressa, Réttstöðulyfta, Samtala.
 
 ---
 

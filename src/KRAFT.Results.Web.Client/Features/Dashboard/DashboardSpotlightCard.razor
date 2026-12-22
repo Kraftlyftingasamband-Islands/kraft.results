@@ -44,7 +44,7 @@
             }
             @if (Spotlight.RecordHolderCount > Spotlight.RecordHolders.Count)
             {
-                <a class="more" href="@(_meetHref + "#met")">+@(Spotlight.RecordHolderCount - Spotlight.RecordHolders.Count) í viðbót</a>
+                <a class="more" href="@(_meetHref + "?records=true")">+@(Spotlight.RecordHolderCount - Spotlight.RecordHolders.Count) í viðbót</a>
             }
         </section>
     }
