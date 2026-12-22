@@ -15,9 +15,9 @@
                 <div class="card-col-headers" style="@($"--grid-template: {ResultsGridTemplate}")" aria-hidden="true">
                     <span></span>
                     <span>Nafn</span>
-                    @if (ShowClubs)
+                    @if (ShowClubs || IsInternational)
                     {
-                        <span class="col-header-center">Félag</span>
+                        <span class="col-header-center">@(IsInternational ? "Land" : "Félag")</span>
                     }
                     @foreach (Discipline disc in IncludedDisciplines.Keys.OrderBy(d => (byte)d))
                     {
@@ -39,6 +39,7 @@
                     <ParticipationCard Participation="p"
                                        ShowIpfPoints="ShowIpfPoints"
                                        ShowClub="ShowClubs"
+                                       IsInternational="IsInternational"
                                        IncludedDisciplines="IncludedDisciplines"
                                        DesktopGridTemplate="@ResultsGridTemplate"
                                        IsAdmin="IsAdmin"
@@ -66,6 +67,9 @@
     public bool ShowClubs { get; set; }
 
     [Parameter]
+    public bool IsInternational { get; set; }
+
+    [Parameter]
     public bool IsAdmin { get; set; }
 
     [Parameter]
@@ -84,7 +88,7 @@
             string discPart = string.Join(" ", IncludedDisciplines.Keys
                 .OrderBy(d => (byte)d)
                 .Select(_ => "1fr"));
-            string clubPart = ShowClubs ? "58px " : string.Empty;
+            string clubPart = ShowClubs || IsInternational ? "58px " : string.Empty;
             return ShowIpfPoints
                 ? $"22px 280px {clubPart}{discPart} 63px 68px"
                 : $"22px 280px {clubPart}{discPart} 63px";

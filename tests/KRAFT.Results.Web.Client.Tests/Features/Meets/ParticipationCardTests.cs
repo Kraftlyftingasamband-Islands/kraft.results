@@ -410,6 +410,49 @@ public sealed class ParticipationCardTests : IDisposable
         cut.Find(".p-pills button.pill-record [role=tooltip]").TextContent.ShouldBe("Met: Opinn flokkur");
     }
 
+    [Fact]
+    public void ShowsFlagAndCode_WhenMeetIsInternational()
+    {
+        // Arrange
+        MeetParticipation participation = MakeParticipationWithClub(
+            "Ármann", "armann", null, [new MeetAttempt(Discipline.Squat, 1, 200m, true)]);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = RenderCard(participation, showClub: true, isInternational: true);
+
+        // Assert
+        cut.Find(".p-club .country-flag-code").TextContent.Trim().ShouldBe("ISL");
+        cut.FindAll("a.p-club").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsFlagAndCode_WhenMeetIsInternationalAndLifterHasNoClub()
+    {
+        // Arrange
+        MeetParticipation participation = MakeParticipation([new MeetAttempt(Discipline.Squat, 1, 200m, true)]);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = RenderCard(participation, showClub: false, isInternational: true);
+
+        // Assert
+        cut.Find(".p-club .country-flag-code").TextContent.Trim().ShouldBe("ISL");
+    }
+
+    [Fact]
+    public void ShowsClubAndNoFlag_WhenMeetIsDomestic()
+    {
+        // Arrange
+        MeetParticipation participation = MakeParticipationWithClub(
+            "Ármann", "armann", null, [new MeetAttempt(Discipline.Squat, 1, 200m, true)]);
+
+        // Act
+        IRenderedComponent<ParticipationCard> cut = RenderCard(participation, showClub: true, isInternational: false);
+
+        // Assert
+        cut.Find("a.p-club").GetAttribute("href").ShouldBe("/teams/armann");
+        cut.FindAll(".country-flag").Count.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -481,6 +524,16 @@ public sealed class ParticipationCardTests : IDisposable
                   .Add(c => c.IncludedDisciplines, new Dictionary<Discipline, bool> { [Discipline.Squat] = true })
                   .Add(c => c.DesktopGridTemplate, "auto")
                   .Add(c => c.IsAdmin, false));
+
+    private IRenderedComponent<ParticipationCard> RenderCard(
+        MeetParticipation participation, bool showClub, bool isInternational) =>
+        _context.Render<ParticipationCard>(
+            p => p.Add(c => c.Participation, participation)
+                  .Add(c => c.ShowIpfPoints, false)
+                  .Add(c => c.ShowClub, showClub)
+                  .Add(c => c.IsInternational, isInternational)
+                  .Add(c => c.IncludedDisciplines, new Dictionary<Discipline, bool> { [Discipline.Squat] = true })
+                  .Add(c => c.DesktopGridTemplate, "auto"));
 
     private sealed class FakeHttpHandler : HttpMessageHandler
     {

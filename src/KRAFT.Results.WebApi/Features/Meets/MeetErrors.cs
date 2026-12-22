@@ -93,6 +93,10 @@ internal static class MeetErrors
         "Meets.TeamSettingsOnInternationalMeet",
         "An international meet cannot be in the team competition or show team points.");
 
+    internal static readonly Error ClubOnInternationalMeet = new(
+        "Meets.ClubOnInternationalMeet",
+        "A participant in an international meet cannot be registered with a club.");
+
     internal static readonly Error TeamSettingsWithoutCalcPlaces = new(
         "Meets.TeamSettingsWithoutCalcPlaces",
         "A meet without automatic places cannot be in the team competition or show team points.");

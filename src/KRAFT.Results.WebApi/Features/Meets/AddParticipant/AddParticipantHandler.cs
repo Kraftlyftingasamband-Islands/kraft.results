@@ -56,6 +56,11 @@ internal sealed class AddParticipantHandler
             return new Result<int>(MeetErrors.MeetNotFound);
         }
 
+        if (meet.IsInternational && command.ClubId is not null)
+        {
+            return new Result<int>(MeetErrors.ClubOnInternationalMeet);
+        }
+
         if (command.ClubId is not null)
         {
             bool clubExists = await _dbContext.Set<Club>()

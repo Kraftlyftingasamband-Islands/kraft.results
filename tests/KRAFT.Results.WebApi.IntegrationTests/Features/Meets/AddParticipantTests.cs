@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
@@ -219,6 +220,52 @@ public sealed class AddParticipantTests(CollectionFixture fixture) : IAsyncLifet
     }
 
     [Fact]
+    public async Task ReturnsBadRequest_WhenClubIdProvidedOnInternationalMeet()
+    {
+        // Arrange
+        (int meetId, string meetSlug) = await CreateInternationalMeetAsync();
+        AddParticipantCommand command = new AddParticipantCommandBuilder()
+            .WithAthleteSlug(Constants.TestAthleteSlug)
+            .WithBodyWeight(82.5m)
+            .WithClubId(ExistingClubId)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(
+            $"/meets/{meetId}/participants", command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error!.Code.ShouldBe("Meets.ClubOnInternationalMeet");
+        MeetParticipation[] participations = (await _authorizedHttpClient.GetFromJsonAsync<MeetParticipation[]>(
+            $"/meets/{meetSlug}/participations", CancellationToken.None))!;
+        participations.ShouldBeEmpty();
+
+        await _authorizedHttpClient.DeleteAsync($"/meets/{meetSlug}", CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task ReturnsCreated_WhenNoClubIdProvidedOnInternationalMeet()
+    {
+        // Arrange
+        (int meetId, string meetSlug) = await CreateInternationalMeetAsync();
+        AddParticipantCommand command = new AddParticipantCommandBuilder()
+            .WithAthleteSlug(Constants.TestAthleteSlug)
+            .WithBodyWeight(82.5m)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(
+            $"/meets/{meetId}/participants", command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        await _authorizedHttpClient.DeleteAsync($"/meets/{meetSlug}", CancellationToken.None);
+    }
+
+    [Fact]
     public async Task ReturnsBadRequest_WhenAgeCategorySlugIsTooLong()
     {
         // Arrange
@@ -253,5 +300,16 @@ public sealed class AddParticipantTests(CollectionFixture fixture) : IAsyncLifet
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    private async Task<(int MeetId, string Slug)> CreateInternationalMeetAsync()
+    {
+        CreateMeetCommand command = new CreateMeetCommandBuilder().WithIsInternational(true).WithShowTeamPoints(false).Build();
+        HttpResponseMessage createResponse = await _authorizedHttpClient.PostAsJsonAsync("/meets", command, CancellationToken.None);
+        createResponse.EnsureSuccessStatusCode();
+        string slug = createResponse.Headers.Location!.ToString().TrimStart('/');
+        MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>(
+            $"/meets/{slug}", CancellationToken.None);
+        return (details!.MeetId, slug);
     }
 }

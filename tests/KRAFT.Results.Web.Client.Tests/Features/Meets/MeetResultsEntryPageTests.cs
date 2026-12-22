@@ -98,6 +98,68 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsClubFieldAndRequestsClubOptions_WhenMeetIsDomestic()
+    {
+        // Arrange
+        List<string> paths = RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".add-participant-form").ShouldNotBeNull());
+        cut.FindAll("#team-input").Count.ShouldBe(1);
+        paths.ShouldContain("/teams/options");
+    }
+
+    [Fact]
+    public void HidesClubFieldAndSkipsClubOptions_WhenMeetIsInternational()
+    {
+        // Arrange
+        List<string> paths = RegisterAdmin([MakeParticipation(1, "Jón Jónsson")], isInternational: true);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".add-participant-form").ShouldNotBeNull());
+        cut.FindAll("#team-input").Count.ShouldBe(0);
+        cut.Markup.ShouldNotContain("Félag");
+        paths.ShouldNotContain("/teams/options");
+    }
+
+    [Fact]
+    public void ShowsFlagAndLandHeader_WhenMeetIsInternationalAndNoLifterHasClub()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")], isInternational: true);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".p-club .country-flag-code").TextContent.Trim().ShouldBe("ISL");
+            cut.Find(".card-col-headers").TextContent.ShouldContain("Land");
+        });
+    }
+
+    [Fact]
+    public void ShowsNoFlagAndFelagHeader_WhenMeetIsDomestic()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".p-card").Count.ShouldBe(1));
+        cut.FindAll(".country-flag").Count.ShouldBe(0);
+    }
+
+    [Fact]
     public void ShowsOnlyAddParticipantForm_WhenMeetHasNoParticipants()
     {
         // Arrange
@@ -277,17 +339,30 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterAdmin(
+    private List<string> RegisterAdmin(
         List<MeetParticipation> participations,
         bool publishedResults = true,
+        bool isInternational = false,
         bool showBodyWeight = true,
         string resultMode = "Standard")
     {
-        MeetDetailsPageMockHandler handler = new(participations, publishedResults: publishedResults, showBodyWeight: showBodyWeight, resultMode: resultMode);
+        List<string> requestedPaths = [];
+        MeetDetailsPageMockHandler mock = new(participations, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode);
+        RecordingHandler handler = new(mock, requestedPaths);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization().SetRoles("Admin");
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        return requestedPaths;
+    }
+
+    private sealed class RecordingHandler(HttpMessageHandler inner, List<string> paths) : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            paths.Add(request.RequestUri?.AbsolutePath ?? string.Empty);
+            return base.SendAsync(request, cancellationToken);
+        }
     }
 
     private sealed class NullMeetHandler : HttpMessageHandler
