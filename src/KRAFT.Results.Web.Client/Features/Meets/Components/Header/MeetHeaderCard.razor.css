@@ -1,0 +1,162 @@
+.meet-header {
+    margin-block-end: 0.75rem;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    container-type: inline-size;
+}
+
+.meet-header-main {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.5rem 1.75rem;
+}
+
+.meet-header-text {
+    flex: 1 1 20rem;
+    min-width: 0;
+}
+
+.meet-header h1 {
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+}
+
+.meet-header-where {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-secondary);
+}
+
+.meet-header-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.meet-tag {
+    padding: 0.2rem 0.7rem;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.meet-tag--classic {
+    background: var(--pill-tint-equipment-classic);
+    color: var(--pill-text-equipment-classic);
+}
+
+.meet-tag--equipped {
+    background: var(--pill-tint-equipment-equipped);
+    color: var(--pill-text-equipment-equipped);
+}
+
+.photo-count-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    transition: color var(--transition-fast) ease;
+}
+
+.photo-count-link:hover {
+    color: var(--color-primary);
+}
+
+.photo-count-icon {
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+}
+
+.admin-actions {
+    flex-wrap: wrap;
+}
+
+.admin-actions .btn-action {
+    white-space: nowrap;
+}
+
+.meet-winners {
+    display: grid;
+    grid-template-columns: 1fr;
+    border-top: 1px solid var(--color-border);
+}
+
+.meet-winner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 1.1rem;
+}
+
+.meet-winner + .meet-winner {
+    border-top: 1px solid var(--color-border);
+}
+
+.meet-winner-who {
+    min-width: 0;
+}
+
+.meet-winner-label {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.meet-winner-who ::deep .meet-winner-name {
+    font-weight: 600;
+    color: var(--color-text);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.meet-winner-who ::deep .meet-winner-name:hover {
+    color: var(--color-primary);
+}
+
+.meet-winner-points {
+    flex-shrink: 0;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+@container (max-width: 37.5rem) {
+    .meet-header-main {
+        padding: 1.1rem;
+    }
+}
+
+@container (min-width: 37.5rem) {
+    .meet-winners {
+        grid-auto-columns: 1fr;
+        grid-auto-flow: column;
+    }
+
+    .meet-winner {
+        padding: 0.8rem 1.75rem;
+    }
+
+    .meet-winner + .meet-winner {
+        border-top: 0;
+        border-left: 1px solid var(--color-border);
+    }
+
+    .meet-winner-points {
+        font-size: 1.5rem;
+    }
+}

@@ -67,6 +67,16 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
             }))
             .ToListAsync(cancellationToken);
 
+        Dictionary<int, int> pointsRanks = rows
+            .Where(r => !r.Disqualified && r.Total > 0)
+            .Select(r => (r.ParticipationId, r.Gender, r.Weight, Points: IpfPoints.ForParticipation(
+                r.Disqualified, r.Category, r.IsRaw, r.Gender, r.Weight, r.Total, r.Benchpress).Value))
+            .GroupBy(r => r.Gender)
+            .SelectMany(g => g
+                .OrderByPointsRank(r => r.Points, r => r.Weight, r => r.ParticipationId)
+                .Select((r, index) => (r.ParticipationId, Rank: index + 1)))
+            .ToDictionary(r => r.ParticipationId, r => r.Rank);
+
         List<MeetParticipation> participations = rows
             .Select(r =>
             {
@@ -111,6 +121,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     attempts)
                 {
                     TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(r.Attempts.Select(a => a.Records), r.Gender),
+                    PointsRank = pointsRanks.TryGetValue(r.ParticipationId, out int pointsRank) ? pointsRank : null,
                 };
             })
             .ToList();

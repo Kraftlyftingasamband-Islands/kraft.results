@@ -146,7 +146,7 @@ The **season year** is chosen by the server: the current year once it has at lea
 
 ### Best lifter
 
-A meet's **best lifter**, per gender, is the participation with the highest IPF points among the meet's participations that are not disqualified and have `Total > 0`. Ties break on lower body weight, then on the earlier participation. IPF points follow the meet page's rule: powerlifting meets score the total, bench meets score the bench press, other meet categories score 0. The dashboard shows it as "Stigahæst" for women and "Stigahæstur" for men. This is not the official IPF best-lifter award, which has its own rules (`docs/ipf-technical-rules-2026.md` § 1.2, item 6).
+A meet's **best lifter**, per gender, is the participation with the highest IPF points among the meet's participations that are not disqualified and have `Total > 0`. Ties break on lower body weight, then on the earlier participation. IPF points follow the meet page's rule: powerlifting meets score the total, bench meets score the bench press, other meet categories score 0. The dashboard shows it as "Stigahæst" for women and "Stigahæstur" for men. The same eligibility and order give each eligible participation its **points rank** within its gender; the best lifter is points rank 1. The meet page shows the rank-1 lifters in its header and ranks everyone in its "Stig" view when the meet calculates places and has IPF points. This is not the official IPF best-lifter award, which has its own rules (`docs/ipf-technical-rules-2026.md` § 1.2, item 6).
 
 ### Record holder
 

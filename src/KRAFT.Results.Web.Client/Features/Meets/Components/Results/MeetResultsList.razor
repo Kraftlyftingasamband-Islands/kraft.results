@@ -2,20 +2,20 @@
 @using KRAFT.Results.Contracts.Meets
 
 <ul class="results-list">
-    @foreach (IGrouping<string, MeetParticipation> weightClass in MeetParticipationGroups.ByWeightCategory(Participations))
+    @foreach ((string weightClass, List<MeetParticipation> lifters) in _groups)
     {
         bool first = true;
-        @foreach (MeetParticipation p in MeetParticipationGroups.InRankOrder(weightClass))
+        @foreach (MeetParticipation p in lifters)
         {
             <li class="@((first ? "class-start " : string.Empty) + (p.Disqualified ? "row-dq" : string.Empty))">
-                @if (first)
+                @if (first && !ByPoints)
                 {
-                    <div class="class-label">@weightClass.Key kg</div>
-                    first = false;
+                    <div class="class-label">@weightClass kg</div>
                 }
+                @{ first = false; }
                 <div class="line-main">
-                    <MeetResultRank Participation="p" />
-                    <div class="line-name"><MeetResultName Participation="p" /></div>
+                    <MeetResultRank Participation="p" ByPoints="ByPoints" />
+                    <div class="line-name"><MeetResultName Participation="p" ByPoints="ByPoints" /></div>
                     <div class="line-total">
                         <strong><MeetResultTotal Participation="p" /></strong>
                         @if (ShowIpfPoints && !p.Disqualified && p.IpfPoints > 0)
@@ -53,4 +53,13 @@
 
     [Parameter]
     public bool ShowClubs { get; init; }
+
+    // Lists the lifters in the given order in one group, without weight-class labels.
+    [Parameter]
+    public bool ByPoints { get; init; }
+
+    private List<(string WeightClass, List<MeetParticipation> Lifters)> _groups = [];
+
+    protected override void OnParametersSet() =>
+        _groups = MeetParticipationGroups.ForResults(Participations, ByPoints);
 }

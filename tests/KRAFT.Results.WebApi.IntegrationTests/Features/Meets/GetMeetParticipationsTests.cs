@@ -186,6 +186,37 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
     }
 
     [Fact]
+    public async Task PointsRank_WhenPointsAndBodyWeightTie_LowerParticipationIdRanksFirst()
+    {
+        // Arrange
+
+        // Act
+        List<MeetParticipation>? participations = await _unauthorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
+            $"/meets/{_meetSlug}/participations", CancellationToken.None);
+
+        // Assert
+        participations.ShouldNotBeNull();
+        participations.ShouldSatisfyAllConditions(
+            () => participations.Single(p => p.ParticipationId == _charlieParticipationId).PointsRank.ShouldBe(1),
+            () => participations.Single(p => p.ParticipationId == _deltaParticipationId).PointsRank.ShouldBe(2),
+            () => participations.Single(p => p.ParticipationId == _bobParticipationId).PointsRank.ShouldBe(3));
+    }
+
+    [Fact]
+    public async Task PointsRank_IsNullForDisqualifiedParticipant()
+    {
+        // Arrange
+
+        // Act
+        List<MeetParticipation>? participations = await _unauthorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
+            $"/meets/{_meetSlug}/participations", CancellationToken.None);
+
+        // Assert
+        participations.ShouldNotBeNull();
+        participations.Single(p => p.ParticipationId == _annaParticipationId).PointsRank.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task ParticipationsAreOrderedByRankAscending()
     {
         // Arrange

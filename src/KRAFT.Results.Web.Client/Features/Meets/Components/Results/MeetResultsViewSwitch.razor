@@ -1,0 +1,12 @@
+<div class="results-view-switch" role="group" aria-label="Röðun">
+    <button type="button" aria-pressed="@(ShowPoints ? "false" : "true")" @onclick="() => ShowPointsChanged.InvokeAsync(false)">Flokkar</button>
+    <button type="button" aria-pressed="@(ShowPoints ? "true" : "false")" @onclick="() => ShowPointsChanged.InvokeAsync(true)">Stig</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public bool ShowPoints { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<bool> ShowPointsChanged { get; set; }
+}
