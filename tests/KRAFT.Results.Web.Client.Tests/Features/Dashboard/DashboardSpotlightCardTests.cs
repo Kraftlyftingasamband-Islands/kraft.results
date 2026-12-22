@@ -100,7 +100,7 @@ public sealed class DashboardSpotlightCardTests : IDisposable
         int count = 0,
         IReadOnlyList<DashboardRecordHolder>? holders = null) =>
         new(
-            new MeetSummary("evropumot", "Evrópumót", "Slóvakía", new DateOnly(2026, 11, 29), null, "Kraftlyftingar", "Kraftlyftingar", true, true, false, 12),
+            new MeetSummary("evropumot", "Evrópumót", "Slóvakía", new DateOnly(2026, 11, 29), null, "Kraftlyftingar", "Kraftlyftingar", true, true, false, false, 12),
             men,
             women,
             count,

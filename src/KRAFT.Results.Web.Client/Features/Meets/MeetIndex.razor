@@ -8,38 +8,58 @@
 
 <PageHeader ActionHref="/meets/create" ActionLabel="Nýtt mót">
     <TitleContent>
-        <YearNav Label="Mótaskrá" Year="@Year" BaseUrl="/meets" />
+        @if (IsOverview)
+        {
+            <h1>Mót</h1>
+        }
+        else
+        {
+            <YearNav Label="Mót" Year="@Year" BaseUrl="/meets" />
+        }
     </TitleContent>
 </PageHeader>
 
-<DataLoader @key="Year" T="IReadOnlyCollection<MeetSummary>" Loader="LoadAsync" Noun="mót">
-    <ChildContent Context="meets">
-        <div class="content-column">
-            @if (meets.Count == 0)
-            {
-                <p class="meet-index-empty">Engin mót skráð árið @Year.</p>
-            }
-            @foreach (IGrouping<string, MeetSummary> group in meets.GroupBy(x => DisplayFormat.MonthName(x.StartDate)))
-            {
-                <MeetMonthPanel @key="group.Key" Month="@group.Key" Meets="group.ToList()" />
-            }
-        </div>
-    </ChildContent>
-</DataLoader>
+@if (IsOverview)
+{
+    @* A loader of its own type, so data kept from the server render never crosses to a year page. *@
+    <DataLoader T="MeetOverview" Loader="LoadOverviewAsync" Noun="mót">
+        <ChildContent Context="overview">
+            <div class="content-column">
+                <MeetOverviewSections Overview="overview" />
+            </div>
+        </ChildContent>
+    </DataLoader>
+}
+else
+{
+    <DataLoader @key="Year" T="IReadOnlyCollection<MeetSummary>" Loader="LoadYearAsync" Noun="mót">
+        <ChildContent Context="meets">
+            <div class="content-column">
+                @if (meets.Count == 0)
+                {
+                    <p class="meet-index-empty">Engin mót skráð árið @Year.</p>
+                }
+                @foreach (IGrouping<string, MeetSummary> group in meets.GroupBy(x => DisplayFormat.MonthName(x.StartDate)))
+                {
+                    <MeetMonthPanel @key="group.Key" Month="@group.Key" Meets="group.ToList()" />
+                }
+            </div>
+        </ChildContent>
+    </DataLoader>
+}
 
 @code {
     [Parameter]
     public int Year { get; set; }
 
-    protected override void OnParametersSet()
+    private bool IsOverview => Year == 0;
+
+    private async Task<MeetOverview?> LoadOverviewAsync()
     {
-        if (Year == 0)
-        {
-            Year = DateTime.Now.Year;
-        }
+        return await HttpClient.GetFromJsonAsync<MeetOverview>("/meets/overview");
     }
 
-    private async Task<IReadOnlyCollection<MeetSummary>?> LoadAsync()
+    private async Task<IReadOnlyCollection<MeetSummary>?> LoadYearAsync()
     {
         return await HttpClient.GetFromJsonAsync<IReadOnlyCollection<MeetSummary>>($"/meets?year={Year}");
     }

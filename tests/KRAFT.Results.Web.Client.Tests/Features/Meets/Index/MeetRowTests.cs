@@ -164,6 +164,26 @@ public sealed class MeetRowTests : IDisposable
         cut.Markup.ShouldNotContain("Skráning opin");
     }
 
+    [Fact]
+    public void WhenMeetIsOngoing_ShowsOngoingBadgeBeforeTitle()
+    {
+        // Act
+        IRenderedComponent<MeetRow> cut = Render(MakeMeet() with { IsOngoing = true });
+
+        // Assert
+        cut.Find(".meet-row-title .meet-row-live").TextContent.ShouldBe("Í gangi");
+    }
+
+    [Fact]
+    public void WhenMeetIsNotOngoing_ShowsNoOngoingBadge()
+    {
+        // Act
+        IRenderedComponent<MeetRow> cut = Render(MakeMeet() with { IsOngoing = false });
+
+        // Assert
+        cut.FindAll(".meet-row-live").ShouldBeEmpty();
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -181,6 +201,7 @@ public sealed class MeetRowTests : IDisposable
             IsClassic: true,
             IsInternational: false,
             IsUpcoming: false,
+            IsOngoing: false,
             ParticipantCount: 38);
 
     private IRenderedComponent<MeetRow> Render(MeetSummary meet) =>

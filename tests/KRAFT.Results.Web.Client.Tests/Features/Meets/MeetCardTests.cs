@@ -149,6 +149,7 @@ public sealed class MeetCardTests : IDisposable
             IsClassic: false,
             IsInternational: false,
             IsUpcoming: false,
+            IsOngoing: false,
             ParticipantCount: 0);
 
         // Act
@@ -174,6 +175,7 @@ public sealed class MeetCardTests : IDisposable
             IsClassic: true,
             IsInternational: false,
             IsUpcoming: false,
+            IsOngoing: false,
             ParticipantCount: 10);
 
         // Act
@@ -397,6 +399,7 @@ public sealed class MeetCardTests : IDisposable
             IsClassic: true,
             IsInternational: false,
             IsUpcoming: false,
+            IsOngoing: false,
             ParticipantCount: participantCount);
 
     private static MeetSummary MakeUpcomingMeet(int participantCount = 0) =>
@@ -411,5 +414,6 @@ public sealed class MeetCardTests : IDisposable
             IsClassic: true,
             IsInternational: false,
             IsUpcoming: true,
+            IsOngoing: false,
             ParticipantCount: participantCount);
 }

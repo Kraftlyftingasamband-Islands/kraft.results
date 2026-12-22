@@ -1,7 +1,14 @@
 @using KRAFT.Results.Contracts.Meets
 
 <section class="meet-month">
-    <h2 class="meet-month-heading">@Month</h2>
+    @if (HeadingLevel == 3)
+    {
+        <h3 class="meet-month-heading">@Month</h3>
+    }
+    else
+    {
+        <h2 class="meet-month-heading">@Month</h2>
+    }
     <ul class="meet-month-panel">
         @foreach (MeetSummary meet in Meets)
         {
@@ -16,4 +23,8 @@
 
     [Parameter, EditorRequired]
     public required IReadOnlyList<MeetSummary> Meets { get; set; }
+
+    // 3 when the panel sits under a section heading.
+    [Parameter]
+    public int HeadingLevel { get; set; } = 2;
 }

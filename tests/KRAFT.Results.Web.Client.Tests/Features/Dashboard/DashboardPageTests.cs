@@ -194,6 +194,7 @@ public sealed class DashboardPageTests : IDisposable
             IsClassic: true,
             IsInternational: false,
             IsUpcoming: upcoming,
+            IsOngoing: false,
             ParticipantCount: participants);
 
     private static DashboardSummary MakeSummary(

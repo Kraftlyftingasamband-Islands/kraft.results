@@ -133,3 +133,15 @@
         display: none;
     }
 }
+
+.meet-row-live {
+    display: inline-block;
+    margin-inline-end: 0.5rem;
+    padding: 0.0625rem 0.5rem;
+    border-radius: var(--radius-xs);
+    background: var(--color-primary);
+    color: var(--color-white);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    vertical-align: 0.0625rem;
+}

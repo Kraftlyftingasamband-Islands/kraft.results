@@ -13,20 +13,23 @@ internal sealed record MeetProjection(
     bool IsInternational,
     int ParticipantCount)
 {
-    internal MeetSummary ToMeetSummary(DateOnly today) =>
+    // An unset end date is stored as 0001-01-01 or as the start date; both mean a one-day meet.
+    private DateOnly LastDay => EndDate > StartDate ? EndDate : StartDate;
 
-        // IsRaw (entity) maps to IsClassic (contract): raw powerlifting = equipment-free = classic style.
-        // An unset end date is stored as 0001-01-01 or as the start date; both mean a one-day meet.
+    // IsRaw (entity) maps to IsClassic (contract): raw powerlifting = equipment-free = classic style.
+    // DOMAIN.md § Upcoming flag and § Ongoing meet.
+    internal MeetSummary ToMeetSummary(DateOnly today) =>
         new(
             Slug,
             Title,
             Location,
             StartDate,
-            EndDate > StartDate ? EndDate : null,
+            LastDay > StartDate ? LastDay : null,
             Category.ToDisplayName(),
             Category.ToShortDisplayName(),
             IsRaw,
             IsInternational,
             StartDate > today,
+            StartDate <= today && today <= LastDay,
             ParticipantCount);
 }
