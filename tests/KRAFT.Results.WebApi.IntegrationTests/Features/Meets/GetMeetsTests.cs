@@ -259,4 +259,180 @@ public sealed class GetMeetsTests(CollectionFixture fixture) : IAsyncLifetime
         // Assert
         withWhitespaceSearch.ShouldNotBeNull().Select(x => x.Slug).ShouldBe(withoutSearch.ShouldNotBeNull().Select(x => x.Slug));
     }
+
+    [Fact]
+    public async Task WhenEndDateIsAfterStartDate_ReturnsEndDate()
+    {
+        // Arrange
+        string slug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2096, 2, 12))
+            .WithEndDate(new DateOnly(2096, 2, 14))
+            .Build());
+
+        try
+        {
+            // Act
+            MeetSummary meet = await GetMeetAsync(2096, slug);
+
+            // Assert
+            meet.EndDate.ShouldBe(new DateOnly(2096, 2, 14));
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhenEndDateIsUnset_EndDateIsNull()
+    {
+        // Arrange
+        string slug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2096, 3, 12))
+            .WithEndDate(null)
+            .Build());
+
+        try
+        {
+            // Act
+            MeetSummary meet = await GetMeetAsync(2096, slug);
+
+            // Assert
+            meet.EndDate.ShouldBeNull();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task WhenEndDateEqualsStartDate_EndDateIsNull()
+    {
+        // Arrange
+        string slug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2096, 4, 12))
+            .WithEndDate(new DateOnly(2096, 4, 12))
+            .Build());
+
+        try
+        {
+            // Act
+            MeetSummary meet = await GetMeetAsync(2096, slug);
+
+            // Assert
+            meet.EndDate.ShouldBeNull();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReturnsIsInternational(bool isInternational)
+    {
+        // Arrange
+        string slug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2096, 5, 12))
+            .WithIsInternational(isInternational)
+            .Build());
+
+        try
+        {
+            // Act
+            MeetSummary meet = await GetMeetAsync(2096, slug);
+
+            // Assert
+            meet.IsInternational.ShouldBe(isInternational);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData(1, "Kraftlyftingar")]
+    [InlineData(2, "Bekkpressa")]
+    [InlineData(3, "Réttstöðulyfta")]
+    public async Task ReturnsTypeShortNameWithoutSingleLiftSuffix(int meetTypeId, string expected)
+    {
+        // Arrange
+        string slug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2096, 6, 12))
+            .WithMeetTypeId(meetTypeId)
+            .Build());
+
+        try
+        {
+            // Act
+            MeetSummary meet = await GetMeetAsync(2096, slug);
+
+            // Assert
+            meet.TypeShortName.ShouldBe(expected);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task MeetsOnTheSameDate_AreOrderedByMeetId()
+    {
+        // Arrange
+        string sharedTitle = $"Sami dagur {Guid.NewGuid()}";
+        DateOnly date = new(2095, 7, 4);
+        List<string> slugs = [];
+
+        try
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                slugs.Add(await CreateMeetAsync(new CreateMeetCommandBuilder()
+                    .WithTitle($"{sharedTitle} {i}")
+                    .WithStartDate(date)
+                    .Build()));
+            }
+
+            List<int> meetIds = [];
+            foreach (string slug in slugs)
+            {
+                MeetDetails? details = await _unauthorizedHttpClient.GetFromJsonAsync<MeetDetails>($"/meets/{slug}", CancellationToken.None);
+                meetIds.Add(details.ShouldNotBeNull().MeetId);
+            }
+
+            List<string> expected = slugs.Zip(meetIds).OrderBy(x => x.Second).Select(x => x.First).ToList();
+
+            // Act
+            IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>(
+                $"{Path}?year=2095&search={Uri.EscapeDataString(sharedTitle)}", CancellationToken.None);
+
+            // Assert
+            response.ShouldNotBeNull().Select(x => x.Slug).ShouldBe(expected);
+        }
+        finally
+        {
+            foreach (string slug in slugs)
+            {
+                await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+            }
+        }
+    }
+
+    private async Task<string> CreateMeetAsync(CreateMeetCommand command)
+    {
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+        return response.Headers.Location!.ToString().TrimStart('/');
+    }
+
+    private async Task<MeetSummary> GetMeetAsync(int year, string slug)
+    {
+        IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>($"{Path}?year={year}", CancellationToken.None);
+        return response.ShouldNotBeNull().Single(x => x.Slug == slug);
+    }
 }

@@ -37,4 +37,13 @@ internal static class MeetCategoryExtensions
         MeetCategory.PushPull => Constants.PushPull,
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, $"Unsupported meet category: {category}"),
     };
+
+    internal static string ToShortDisplayName(this MeetCategory category) => category switch
+    {
+        MeetCategory.Powerlifting => Constants.Powerlifting,
+        MeetCategory.Benchpress => Constants.Bench,
+        MeetCategory.Deadlift => Constants.Deadlift,
+        MeetCategory.PushPull => Constants.PushPull,
+        _ => throw new ArgumentOutOfRangeException(nameof(category), category, $"Unsupported meet category: {category}"),
+    };
 }

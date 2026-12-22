@@ -1,0 +1,70 @@
+@using System.Globalization
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+
+<li class="meet-row-item">
+    <a class="meet-row" href="@($"/meets/{Meet.Slug}")">
+        <span class="meet-row-date">
+            <b class="meet-row-day">@DisplayFormat.DayOfMonth(Meet.StartDate)</b>
+            <small class="meet-row-sub">@_dateSub</small>
+        </span>
+        <span class="meet-row-body">
+            <span class="meet-row-title">@Meet.Title</span>
+            <span class="meet-row-meta">
+                @if (!string.IsNullOrWhiteSpace(Meet.Location))
+                {
+                    <span class="meet-row-place">@Meet.Location</span>
+                }
+                <span class="meet-row-kind">@_kind</span>
+                @if (_count is not null)
+                {
+                    <span class="meet-row-count-inline">@_count</span>
+                }
+                @if (Meet.IsInternational)
+                {
+                    <span class="meet-row-intl">Alþjóðlegt</span>
+                }
+            </span>
+        </span>
+        @if (_count is not null)
+        {
+            <span class="meet-row-count">@_countNumber <span class="meet-row-count-noun">@_countNoun</span></span>
+        }
+    </a>
+</li>
+
+@code {
+    private string _dateSub = string.Empty;
+    private string _kind = string.Empty;
+    private string? _count;
+    private string _countNumber = string.Empty;
+    private string _countNoun = string.Empty;
+
+    [Parameter, EditorRequired]
+    public required MeetSummary Meet { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _dateSub = Meet.EndDate is { } endDate
+            ? $"til {DisplayFormat.DayMonthShort(endDate)}"
+            : DisplayFormat.WeekdayShort(Meet.StartDate);
+
+        string equipment = DisplayNames.EquipmentType(Meet.IsClassic);
+        _kind = $"{Meet.TypeShortName}, {char.ToLower(equipment[0], CultureInfo.CurrentCulture)}{equipment[1..]}";
+
+        if (Meet.ParticipantCount == 0)
+        {
+            _count = null;
+            return;
+        }
+
+        // DOMAIN.md § Registration vs competitor count.
+        _count = Meet.IsUpcoming
+            ? DisplayFormat.RegistrationCount(Meet.ParticipantCount)
+            : DisplayFormat.AthleteCount(Meet.ParticipantCount);
+
+        int split = _count.IndexOf(' ', StringComparison.Ordinal);
+        _countNumber = _count[..split];
+        _countNoun = _count[(split + 1)..];
+    }
+}

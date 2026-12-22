@@ -143,8 +143,11 @@ public sealed class MeetCardTests : IDisposable
             Title: "Equipped Meet",
             Location: "Reykjavík",
             StartDate: new DateOnly(2020, 3, 15),
+            EndDate: null,
             Category: "Kraftlyftingar",
+            TypeShortName: "Kraftlyftingar",
             IsClassic: false,
+            IsInternational: false,
             IsUpcoming: false,
             ParticipantCount: 0);
 
@@ -165,8 +168,11 @@ public sealed class MeetCardTests : IDisposable
             Title: "No Location Meet",
             Location: null,
             StartDate: new DateOnly(2020, 3, 15),
+            EndDate: null,
             Category: "Kraftlyftingar",
+            TypeShortName: "Kraftlyftingar",
             IsClassic: true,
+            IsInternational: false,
             IsUpcoming: false,
             ParticipantCount: 10);
 
@@ -385,8 +391,11 @@ public sealed class MeetCardTests : IDisposable
             Title: "Nationals 2024",
             Location: "Reykjavík",
             StartDate: new DateOnly(2020, 3, 15),
+            EndDate: null,
             Category: "Kraftlyftingar",
+            TypeShortName: "Kraftlyftingar",
             IsClassic: true,
+            IsInternational: false,
             IsUpcoming: false,
             ParticipantCount: participantCount);
 
@@ -396,8 +405,11 @@ public sealed class MeetCardTests : IDisposable
             Title: "Nationals 2030",
             Location: "Reykjavík",
             StartDate: new DateOnly(2030, 3, 15),
+            EndDate: null,
             Category: "Kraftlyftingar",
+            TypeShortName: "Kraftlyftingar",
             IsClassic: true,
+            IsInternational: false,
             IsUpcoming: true,
             ParticipantCount: participantCount);
 }

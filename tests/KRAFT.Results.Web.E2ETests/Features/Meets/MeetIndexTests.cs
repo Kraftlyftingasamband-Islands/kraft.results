@@ -51,7 +51,7 @@ public class MeetIndexTests(PlaywrightFixture fixture)
             TestDataSeeder.SeededMeetYear.ToString(CultureInfo.InvariantCulture),
             new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
-        ILocator meetItems = page.Locator("article.meet-card");
+        ILocator meetItems = page.Locator("a.meet-row");
         await Expect(meetItems.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await Expect(meetItems).Not.ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
