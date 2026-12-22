@@ -73,7 +73,8 @@ internal sealed class UpdateMeetHandler
             command.ShowBodyWeight,
             command.ShowTeams,
             command.RecordsPossible,
-            command.IsRaw);
+            command.IsRaw,
+            command.IsInternational);
 
         if (result.IsFailure)
         {

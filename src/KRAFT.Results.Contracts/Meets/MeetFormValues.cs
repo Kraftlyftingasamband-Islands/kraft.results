@@ -17,4 +17,5 @@ public sealed record MeetFormValues(
     bool ShowBodyWeight,
     bool ShowTeams,
     bool RecordsPossible,
-    bool IsRaw);
+    bool IsRaw,
+    bool IsInternational);

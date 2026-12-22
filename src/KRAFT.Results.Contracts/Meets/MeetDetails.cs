@@ -25,4 +25,5 @@ public sealed record class MeetDetails(
     bool ShowTeamPoints,
     IReadOnlyList<Discipline> Disciplines,
     int PhotoCount,
-    bool IsUpcoming);
+    bool IsUpcoming,
+    bool IsInternational);

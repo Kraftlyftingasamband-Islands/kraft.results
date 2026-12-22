@@ -97,6 +97,12 @@ Every meet card links to its meet page for all visitors, and the whole card is c
 
 The dashboard shows a ghost meet without its dashed border (`--meet-card-ghost-border: 0`); the rows are flat inside the widget card.
 
+### Domestic and international meets
+
+`Meet.IsInternational` says who runs the meet, not where it is held. A meet is **international** when an international body runs it (e.g. IPF, EPF, NPF), wherever it takes place: a Nordic championship held in Iceland is international. Every other meet is **domestic**, the default.
+
+Admins set it with the "Alþjóðlegt mót" switch in the meet form. Existing meets were filled once by the `AddMeetIsInternational` migration, which marks a meet international when its title contains a whole word `IPF`, `EPF`, `NPF`, `WEPF`, `IWGA`, `World`, `European` or `Nordic`; or contains `Heimsmeist`, `Heimsleik`, `Evrópum`, `Norðurlanda`, `Smáþjóð`, `Sheffield`, `Special Olympics` or `Arnold`; or its place contains `Norway`, `Sweden`, `Denmark`, `Danmörk`, `Scotland`, `England`, `USA` or `Kingdom` (all case-insensitive). The rule is a guess; admins correct wrong meets in the form. Restoring the database from the old system replays the fill and drops those corrections.
+
 ---
 
 ## Meet Visibility
