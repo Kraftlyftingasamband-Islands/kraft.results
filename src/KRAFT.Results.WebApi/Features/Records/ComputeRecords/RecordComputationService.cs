@@ -105,7 +105,7 @@ internal sealed class RecordComputationService(
                     .ThenInclude(p => p.AgeCategory)
                 .Where(a => a.Good)
                 .Where(a => a.Weight > 0)
-                .Where(a => a.Participation.Meet.RecordsPossible)
+                .Where(a => a.Participation.Meet.RecordsPossible && a.Participation.Meet.PublishedResults)
                 .Where(a => a.Participation.Athlete.Country == Country.Iceland)
                 .Where(a => weightCategoryIds.Contains(
                     a.Participation.WeightCategoryId))

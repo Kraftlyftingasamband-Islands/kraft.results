@@ -231,6 +231,7 @@ internal sealed class Meet : AggregateRoot
             || StartDate != startDateTime
             || IsRaw != isRaw
             || RecordsPossible != recordsPossible
+            || PublishedResults != publishedResults
             || CalcPlaces != calcPlaces;
 
         Title = title;

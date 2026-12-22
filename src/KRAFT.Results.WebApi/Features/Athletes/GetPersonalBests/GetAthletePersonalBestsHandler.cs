@@ -15,6 +15,7 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
         List<PersonalBest> bestLifts = await dbContext.Set<Attempt>()
             .Where(x => x.Participation.Athlete.Slug == slug)
             .Where(x => !x.Participation.Disqualified)
+            .Where(x => x.Participation.Meet.PublishedResults)
             .Where(x => x.Good)
             .Where(x => x.Weight > 0)
             .GroupBy(x => new
@@ -46,6 +47,7 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
         List<PersonalBest> bestTotals = await dbContext.Set<Participation>()
             .Where(p => p.Athlete.Slug == slug)
             .Where(p => !p.Disqualified)
+            .Where(p => p.Meet.PublishedResults)
             .Where(p => p.Meet.Category == MeetCategory.Powerlifting)
             .GroupBy(p => new
             {
