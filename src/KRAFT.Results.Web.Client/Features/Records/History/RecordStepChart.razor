@@ -1,0 +1,95 @@
+@using KRAFT.Results.Contracts.Records
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Progression
+
+<section class="record-chart" aria-labelledby="throun-metsins">
+    <h2 id="throun-metsins">Þróun metsins</h2>
+    <div class="record-chart-box">
+        @RenderSvg(Wide)
+        @RenderSvg(Narrow)
+    </div>
+</section>
+
+@code {
+    private const decimal MinimumStep = 2.5m;
+    private const double YearLabelSpacing = 40;
+    private const double BandLabelCharWidth = 7;
+    private const double BandLabelPadding = 10;
+    private const double BandTopOffset = 24;
+
+    private static readonly StepChartLayout Wide = new("record-chart-svg record-chart-svg--wide", 640, 262, new PlotArea(48, 34, 626, 236));
+    private static readonly StepChartLayout Narrow = new("record-chart-svg record-chart-svg--narrow", 340, 240, new PlotArea(42, 34, 330, 214));
+
+    /// <summary>The slot's records, oldest first; at least two.</summary>
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<RecordHistoryEntry> Entries { get; set; }
+
+    /// <summary>Where the line ends: today in the current era, the last record in an older one.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly EndDate { get; set; }
+
+    private static string N(double value) => DisplayFormat.SvgNumber(value);
+
+    private static string RunLabel(RecordHolderRun run) =>
+        run.Athlete is null ? "Staðall" : run.Athlete.Split(' ')[0];
+
+    private RenderFragment RenderSvg(StepChartLayout chart)
+    {
+        PlotArea area = chart.Area;
+        List<DateOnly> dates = [.. Entries.Select(e => e.Date), EndDate];
+        ProgressionScale scale = ProgressionScale.Create(
+            dates,
+            Entries.Select(e => e.Weight).ToList(),
+            MinimumStep,
+            area,
+            YearLabelSpacing);
+
+        IEnumerable<string> steps = Entries
+            .Skip(1)
+            .Select(e => $"H{N(scale.X(e.Date))} V{N(scale.Y(e.Weight))}");
+        string path = string.Join(
+            " ",
+            [$"M{N(scale.X(Entries[0].Date))} {N(scale.Y(Entries[0].Weight))}", .. steps, $"H{N(scale.X(EndDate))}"]);
+
+        IReadOnlyList<RecordHolderRun> runs = RecordHolderRun.Split(Entries);
+        string label = $"Metið fór úr {DisplayFormat.Weight(Entries[0].Weight)} í {DisplayFormat.Weight(Entries[^1].Weight)} kg";
+
+        return @<svg class="@chart.CssClass" viewBox="@($"0 0 {N(chart.Width)} {N(chart.Height)}")" role="img" aria-label="@label">
+            @for (int i = 0; i < runs.Count; i++)
+            {
+                double start = scale.X(runs[i].First.Date);
+                double end = i < runs.Count - 1 ? scale.X(runs[i + 1].First.Date) : scale.X(EndDate);
+                string name = RunLabel(runs[i]);
+                <g class="record-chart-band">
+                    <rect class="@(i % 2 == 0 ? "record-chart-run" : "record-chart-run record-chart-run--alt")" x="@N(start)" y="@N(area.Top - BandTopOffset)" width="@N(Math.Max(0, end - start))" height="@N(area.Bottom - area.Top + BandTopOffset)" />
+                    @if (end - start > (name.Length * BandLabelCharWidth) + BandLabelPadding)
+                    {
+                        <g><text class="record-chart-run-label" x="@N(start + 6)" y="@N(area.Top - 9)">@name</text></g>
+                    }
+                </g>
+            }
+            @foreach (decimal tick in scale.Ticks)
+            {
+                double y = scale.Y(tick);
+                <g>
+                    <line class="record-chart-grid" x1="@N(area.Left)" x2="@N(area.Right)" y1="@N(y)" y2="@N(y)" />
+                    <text class="record-chart-axis" x="@N(area.Left - 8)" y="@N(y + 4)" text-anchor="end">@DisplayFormat.AxisTick(tick)</text>
+                </g>
+            }
+            @foreach (YearTick year in scale.YearTicks.Where(t => t.HasLabel))
+            {
+                <g><text class="record-chart-axis" x="@N(year.LabelX)" y="@N(area.Bottom + 20)" text-anchor="middle">@year.Year</text></g>
+            }
+            <path class="record-chart-line" d="@path" />
+            @for (int i = 0; i < Entries.Count; i++)
+            {
+                RecordHistoryEntry entry = Entries[i];
+                string dotClass = entry.IsStandard ? "record-chart-dot record-chart-dot--standard" : "record-chart-dot";
+                <circle class="@dotClass" cx="@N(scale.X(entry.Date))" cy="@N(scale.Y(entry.Weight))" r="@(i == Entries.Count - 1 ? "5.5" : "3.5")">
+                    <title>@($"{DisplayFormat.Weight(entry.Weight)} kg, {entry.Athlete ?? RecordHolderRun.StandardName}, {DisplayFormat.Date(entry.Date)}")</title>
+                </circle>
+            }
+        </svg>;
+    }
+
+    private sealed record StepChartLayout(string CssClass, double Width, double Height, PlotArea Area);
+}

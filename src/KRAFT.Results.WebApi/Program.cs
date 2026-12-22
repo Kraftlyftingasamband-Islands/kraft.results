@@ -50,6 +50,7 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<DomainEventInterceptor>();
 builder.Services.AddScoped<IDomainEventPublisher, DomainEventPublisher>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddDbContext<ResultsDbContext>((IServiceProvider serviceProvider, DbContextOptionsBuilder options) =>
 {

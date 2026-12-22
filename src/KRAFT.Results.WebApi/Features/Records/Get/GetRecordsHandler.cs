@@ -1,7 +1,5 @@
 using KRAFT.Results.Contracts.Records;
 using KRAFT.Results.WebApi.Enums;
-using KRAFT.Results.WebApi.Features.EraWeightCategories;
-using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -20,33 +18,19 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
     ];
 
     public async Task<List<RecordGroup>> Handle(
-        string gender,
-        string ageCategory,
-        string equipmentType,
-        int eraId,
-        DateTime referenceDate,
+        RecordBoardScope scope,
         CancellationToken cancellationToken)
     {
-        bool isClassic = string.Equals(equipmentType, "classic", StringComparison.OrdinalIgnoreCase);
+        if (scope.Era is null)
+        {
+            return [];
+        }
 
-        string genderLower = gender.ToLowerInvariant();
+        int eraId = scope.Era.EraId;
+        bool isClassic = scope.IsClassic;
+        string ageCategory = scope.AgeCategory;
 
-        bool excludeJuniorsOnly = !string.Equals(ageCategory, "junior", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(ageCategory, "subjunior", StringComparison.OrdinalIgnoreCase);
-
-        // Query 1: Fetch all active weight categories for this era/gender/date
-        List<ActiveWeightCategory> activeWeightCategories = await dbContext.Set<EraWeightCategory>()
-            .Where(ewc => ewc.EraId == eraId)
-            .Where(ewc => ewc.FromDate <= referenceDate)
-            .Where(ewc => ewc.ToDate >= referenceDate)
-            .Where(ewc => ewc.WeightCategory.Gender == Gender.Parse(genderLower))
-            .Where(ewc => !excludeJuniorsOnly || !ewc.WeightCategory.JuniorsOnly)
-            .OrderBy(ewc => ewc.WeightCategory.MinWeight)
-            .Select(ewc => new ActiveWeightCategory(
-                ewc.WeightCategoryId,
-                ewc.WeightCategory.Title,
-                ewc.WeightCategory.MinWeight))
-            .ToListAsync(cancellationToken);
+        List<BoardWeightCategory> activeWeightCategories = await scope.ListWeightCategoriesAsync(dbContext, cancellationToken);
 
         if (activeWeightCategories.Count == 0)
         {
@@ -68,7 +52,6 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
                 r.RecordId,
                 r.RecordCategoryId,
                 r.WeightCategoryId,
-                r.WeightCategory.Title,
                 r.Attempt != null ? r.Attempt.Participation.Athlete.Firstname + " " + r.Attempt.Participation.Athlete.Lastname : null,
                 r.Attempt != null ? r.Attempt.Participation.Athlete.Slug : null,
                 r.Attempt != null ? r.Attempt.Participation.Athlete.DateOfBirth!.Value.Year : (int?)null,
@@ -76,7 +59,6 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
                 r.Weight,
                 r.Date,
                 r.Attempt != null ? r.Attempt.Participation.Meet.Slug : null,
-                r.WeightCategory.MinWeight,
                 r.IsStandard))
             .ToListAsync(cancellationToken);
 
@@ -94,6 +76,7 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
         List<RecordGroup> groups = DisplayCategories
             .Select(category => new RecordGroup(
                 category.ToDisplayName(),
+                category.ToLiftSlug(),
                 activeWeightCategories
                     .Select(wc =>
                     {
@@ -103,7 +86,8 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
                         {
                             return new RecordEntry(
                                 record.RecordId,
-                                record.WeightCategory,
+                                wc.Title,
+                                wc.Slug,
                                 record.Athlete,
                                 record.AthleteSlug,
                                 record.BirthYear,
@@ -117,6 +101,7 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
                         return new RecordEntry(
                             0,
                             wc.Title,
+                            wc.Slug,
                             null,
                             null,
                             null,
@@ -132,16 +117,10 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
         return groups;
     }
 
-    private sealed record ActiveWeightCategory(
-        int WeightCategoryId,
-        string Title,
-        decimal MinWeight);
-
     private sealed record RawRecordData(
         int RecordId,
         RecordCategory RecordCategoryId,
         int WeightCategoryId,
-        string WeightCategory,
         string? Athlete,
         string? AthleteSlug,
         int? BirthYear,
@@ -149,6 +128,5 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
         decimal Weight,
         DateOnly Date,
         string? MeetSlug,
-        decimal MinWeight,
         bool IsStandard);
 }

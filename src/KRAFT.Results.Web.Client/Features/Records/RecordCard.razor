@@ -16,6 +16,12 @@
     [Parameter, EditorRequired]
     public required RecordEntry Record { get; set; }
 
+    [Parameter, EditorRequired]
+    public required RecordBoardAddress Board { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Lift { get; set; }
+
     private CardLeading _leading = CardLeading.Badge(string.Empty);
     private string _name = string.Empty;
     private string? _nameHref;
@@ -39,7 +45,7 @@
         }
         else
         {
-            _leading = CardLeading.Badge(Record.WeightCategory, $"/records/{Record.Id}/history", $"Skoða met-sögu fyrir {Record.WeightCategory} kg");
+            _leading = CardLeading.Badge(Record.WeightCategory, Board.RecordHref(Record.WeightCategorySlug, Lift), $"Skoða met-sögu fyrir {Record.WeightCategory} kg");
             _name = Record.Athlete ?? "-";
             _nameHref = Record.AthleteSlug is not null
                 ? SlugSanitizer.SlugHref("/athletes/", Record.AthleteSlug)

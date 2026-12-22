@@ -64,7 +64,7 @@ public sealed class RecordsPageTests : IDisposable
         // Arrange
         List<RecordGroup> groups =
         [
-            new("Squat", [new(1, "83", "Jón Jónsson", "jon-jonsson", null, null, 200m, new DateOnly(2024, 1, 1), null, true)]),
+            new("Squat", "squat", [new(1, "83", "83-m", "Jón Jónsson", "jon-jonsson", null, null, 200m, new DateOnly(2024, 1, 1), null, true)]),
         ];
         RegisterHttpClient(eras: MakeEras(), groups: groups);
 
@@ -79,6 +79,28 @@ public sealed class RecordsPageTests : IDisposable
         {
             cut.FindAll(".record-section").Count.ShouldBe(1);
         });
+    }
+
+    [Fact]
+    public void LinksRecordToItsRecordPage_WithBoardsEquipmentAndEra()
+    {
+        // Arrange
+        List<RecordGroup> groups =
+        [
+            new("Bekkpressa (stök grein)", "bench-single", [new(1, "83", "83-m", "Jón Jónsson", "jon-jonsson", null, null, 200m, new DateOnly(2024, 1, 1), null, false)]),
+        ];
+        RegisterHttpClient(eras: MakeEras(), groups: groups);
+
+        // Act
+        IRenderedComponent<RecordsPage> cut = _context.Render<RecordsPage>(
+            parameters => parameters
+                .Add(p => p.Gender, "m")
+                .Add(p => p.AgeCategory, "open"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.Find("a.esc-leading--badge").GetAttribute("href")
+                .ShouldBe("/records/m/open/83-m/bench-single?equipmentType=classic&era=ipf-era"));
     }
 
     [Fact]

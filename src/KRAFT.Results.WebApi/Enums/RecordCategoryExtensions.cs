@@ -15,6 +15,33 @@ internal static class RecordCategoryExtensions
         _ => string.Empty,
     };
 
+    public static string ToLiftSlug(this RecordCategory category) => category switch
+    {
+        RecordCategory.Squat => "squat",
+        RecordCategory.Bench => "bench",
+        RecordCategory.Deadlift => "deadlift",
+        RecordCategory.Total => "total",
+        RecordCategory.BenchSingle => "bench-single",
+        RecordCategory.DeadliftSingle => "deadlift-single",
+        _ => string.Empty,
+    };
+
+    public static bool TryParseLiftSlug(string slug, out RecordCategory category)
+    {
+        category = slug switch
+        {
+            "squat" => RecordCategory.Squat,
+            "bench" => RecordCategory.Bench,
+            "deadlift" => RecordCategory.Deadlift,
+            "total" => RecordCategory.Total,
+            "bench-single" => RecordCategory.BenchSingle,
+            "deadlift-single" => RecordCategory.DeadliftSingle,
+            _ => RecordCategory.None,
+        };
+
+        return category != RecordCategory.None;
+    }
+
     public static RecordCategory ToBaseLift(this RecordCategory category) => category switch
     {
         RecordCategory.BenchSingle => RecordCategory.Bench,

@@ -30,7 +30,7 @@
                     <h2>@group.Category</h2>
                     @foreach (RecordEntry record in group.Records)
                     {
-                        <RecordCard Record="record" />
+                        <RecordCard Record="record" Board="@Board" Lift="@group.Lift" />
                     }
                 </section>
             }
@@ -60,6 +60,9 @@
     private string _currentEraSlug = "";
     private List<EraSummary>? _eras;
     private EraSummary? _selectedEra;
+
+    private RecordBoardAddress Board =>
+        new(Gender, AgeCategory, _equipmentType, string.IsNullOrEmpty(_eraSlug) ? null : _eraSlug);
 
     private string GenderLabel => Gender is not null ? Gender.ToGenderGroupLabel() : "";
     private string AgeCategoryLabel => AgeCategory is not null ? AgeCategory.ToAgeCategoryLabel(Gender) : "";

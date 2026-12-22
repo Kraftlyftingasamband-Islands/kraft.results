@@ -11,6 +11,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Records;
 
 public sealed class RecordCardTests : IDisposable
 {
+    private static readonly RecordBoardAddress Board = new("m", "open", "equipped", "historical-era");
+
     private readonly BunitContext _context = new();
 
     [Fact]
@@ -20,6 +22,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -31,19 +34,23 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.Find(".esc-leading--badge").TextContent.ShouldBe("83");
     }
 
     [Fact]
-    public void WhenNonStandard_RendersBadgeAsAnchorLinkingToRecordHistory()
+    public void WhenNonStandard_RendersBadgeAsAnchorLinkingToRecordPage()
     {
         // Arrange
         RecordEntry entry = new(
             Id: 42,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -55,11 +62,14 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         AngleSharp.Dom.IElement badgeLink = cut.Find("a.esc-leading--badge");
-        badgeLink.GetAttribute("href").ShouldBe("/records/42/history");
+        badgeLink.GetAttribute("href").ShouldBe("/records/m/open/83-m/bench-single?equipmentType=equipped&era=historical-era");
         badgeLink.TextContent.ShouldBe("83");
     }
 
@@ -70,6 +80,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 7,
             WeightCategory: "-59",
+            WeightCategorySlug: "59-m",
             Athlete: "Anna Sigurðardóttir",
             AthleteSlug: "anna-sigurdardottir",
             BirthYear: null,
@@ -81,7 +92,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         AngleSharp.Dom.IElement badgeLink = cut.Find("a.esc-leading--badge");
@@ -95,6 +109,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 7,
             WeightCategory: "-59",
+            WeightCategorySlug: "59-m",
             Athlete: "Anna Sigurðardóttir",
             AthleteSlug: "anna-sigurdardottir",
             BirthYear: null,
@@ -106,7 +121,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         AngleSharp.Dom.IElement badgeSpan = cut.Find("span.esc-leading--badge");
@@ -120,6 +138,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: null,
@@ -131,7 +150,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.Find("a.esc-value").GetAttribute("aria-label").ShouldBe("120,0 kg, opna mót");
@@ -144,6 +166,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -155,7 +178,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         AngleSharp.Dom.IElement link = cut.Find("a.esc-name");
@@ -170,6 +196,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -181,7 +208,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         System.Collections.Generic.IReadOnlyList<AngleSharp.Dom.IElement> pills = cut.FindAll(".esc-pill");
@@ -197,6 +227,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: null,
@@ -208,7 +239,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.Find(".esc-meta").TextContent.ShouldBe("15.03.2024");
@@ -221,6 +255,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: null,
@@ -232,7 +267,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         AngleSharp.Dom.IElement valueLink = cut.Find("a.esc-value");
@@ -247,6 +285,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: null,
             BirthYear: null,
@@ -258,7 +297,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.FindAll("a.esc-name").Count.ShouldBe(0);
@@ -272,6 +314,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: null,
             AthleteSlug: null,
             BirthYear: null,
@@ -283,7 +326,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.Find("span.esc-name").TextContent.ShouldBe("-");
@@ -296,6 +342,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: null,
@@ -307,7 +354,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.FindAll("a.esc-value").Count.ShouldBe(0);
@@ -321,6 +371,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: null,
@@ -332,7 +383,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         System.Collections.Generic.IReadOnlyList<AngleSharp.Dom.IElement> pills = cut.FindAll(".esc-pill");
@@ -347,6 +401,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -358,7 +413,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         System.Collections.Generic.IReadOnlyList<AngleSharp.Dom.IElement> pills = cut.FindAll(".esc-pill");
@@ -373,6 +431,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -384,7 +443,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.Find(".esc-leading--badge").TextContent.ShouldBe("83");
@@ -397,6 +459,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -408,7 +471,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.Find("span.esc-leading--badge").ShouldNotBeNull();
@@ -422,6 +488,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -433,7 +500,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.FindAll("a.esc-name").Count.ShouldBe(0);
@@ -447,6 +517,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -458,7 +529,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.FindAll(".esc-pill").Count.ShouldBe(0);
@@ -471,6 +545,7 @@ public sealed class RecordCardTests : IDisposable
         RecordEntry entry = new(
             Id: 1,
             WeightCategory: "83",
+            WeightCategorySlug: "83-m",
             Athlete: "Jón Jónsson",
             AthleteSlug: "jon-jonsson",
             BirthYear: 1990,
@@ -482,7 +557,10 @@ public sealed class RecordCardTests : IDisposable
 
         // Act
         IRenderedComponent<RecordCard> cut = _context.Render<RecordCard>(
-            parameters => parameters.Add(p => p.Record, entry));
+            parameters => parameters
+                .Add(p => p.Record, entry)
+                .Add(p => p.Board, Board)
+                .Add(p => p.Lift, "bench-single"));
 
         // Assert
         cut.FindAll("a.esc-value").Count.ShouldBe(0);
