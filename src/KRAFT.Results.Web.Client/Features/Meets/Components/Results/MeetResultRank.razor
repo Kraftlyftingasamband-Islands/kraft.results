@@ -21,6 +21,9 @@ else
     [Parameter]
     public bool ByPoints { get; init; }
 
+    [Parameter]
+    public bool ByAgeCategoryPlace { get; init; }
+
     protected override void OnParametersSet()
     {
         bool isRanked;
@@ -29,6 +32,11 @@ else
         {
             isRanked = Participation.PointsRank is not null;
             _rank = Participation.PointsRank ?? 0;
+        }
+        else if (ByAgeCategoryPlace)
+        {
+            isRanked = Participation.AgeCategoryPlace is not null;
+            _rank = Participation.AgeCategoryPlace ?? 0;
         }
         else
         {

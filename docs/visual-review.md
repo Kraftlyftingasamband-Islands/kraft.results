@@ -23,6 +23,7 @@ Capture:
 - <http://localhost:5100/meets/visual-review-international> — international meet, flags instead of clubs
 - <http://localhost:5100/meets/visual-review-registrations> — upcoming international meet, registered lifters with flags
 - <http://localhost:5100/meets/visual-review-old-meet> — old domestic meet with unknown body weights, year of birth only under each name
+- <http://localhost:5100/meets/visual-review-open-and-age-classes> — meet with open and age classes, everyone in the open class and juniors again in their own class
 
 ## Why these settings
 
@@ -40,7 +41,8 @@ Capture:
 | `GET /meets/visual-review-international` | `fixtures/meet-international.json` (`isInternational` true) |
 | `GET /meets/visual-review-registrations` | `fixtures/meet-registrations.json` (`isInternational` and `isUpcoming` true) |
 | `GET /meets/visual-review-old-meet` | `fixtures/meet-old.json` (`showBodyWeight` false) |
-| `GET /meets/{slug}/participations` | `fixtures/participations.json` (`MeetParticipation[]`), the same for all four meets |
+| `GET /meets/visual-review-open-and-age-classes` | `fixtures/meet-open-and-age-classes.json` (`resultMode` `AgeCategoriesAndOpen`) |
+| `GET /meets/{slug}/participations` | `fixtures/participations.json` (`MeetParticipation[]`), the same for the first four meets; `fixtures/participations-open-and-age-classes.json` for the open-and-age-classes meet |
 | `GET /meets/{slug}/team-points` | empty standings (not called: `showTeamPoints` is false) |
 | `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
 | anything else | 404 |

@@ -138,6 +138,15 @@ An international meet, or a meet with `CalcPlaces` off, is never in the team com
 
 For many old meets the lifters' exact body weights are unknown, so the class limit was stored as the body weight. `Meet.ShowBodyWeight` is false only for these meets (192 of them, all from 2008 or earlier); every other meet has it true. When it is false, the public meet page shows only the year of birth under a lifter's name in the results table and phone list, with no body weight. The points ranking is unchanged, since it shows the age and weight class, not the body weight. The results-entry page shows and edits body weight for every meet. No form or endpoint sets it: `POST /meets` always stores true and `PUT /meets/{slug}` keeps the stored value. `GET /meets/{slug}` still returns it. Should real weights turn up for such a meet, the value is changed in the database.
 
+### Result modes
+
+`Meet.ResultModeId` sets how a meet's age classes are ranked.
+
+- **1, `Normal` ("Venjuleg")**: each age class is ranked on its own. A lifter appears once, in their own age class, with the stored `Place`.
+- **2, `AgeCategoriesAndOpen` ("Opinn flokkur og aldursflokkar")**: everyone competes in the open class, and juniors, masters and sub-juniors are also placed in their own age class. The stored `Place` is the open-class place. The national championships of 2009 to 2014 use this mode.
+
+In mode 2 the public meet page lists, per gender, "Opinn flokkur" first with every lifter of that gender, whatever their age category, ranked by the stored `Place`; it is shown even when nobody is registered in the open category. Each other age class then lists its own lifters again, ranked by their place within gender, age class and weight class: higher total first, then lower body weight, then lower lot number; disqualified lifters and those without a total get no place. `GET /meets/{slug}/participations` computes that place at read time as `AgeCategoryPlace` and stores nothing. The age filter always offers "Opinn flokkur"; choosing it shows only the open class with everyone, and choosing another class shows only that class. The shown count and the points ranking count each lifter once. The results-entry page, athlete pages and medal counts use the stored `Place` in both modes.
+
 ## Meet Visibility
 
 ### PublishedResults vs. having results

@@ -1,14 +1,15 @@
 #:sdk Microsoft.NET.Sdk.Web
 
-// Each meet serves the same participations: a domestic meet with results, an international
+// The first four meets serve the same participations: a domestic meet with results, an international
 // meet with results, an upcoming international meet with registered lifters and an old domestic
-// meet whose body weights are unknown.
-(string Slug, string Fixture)[] meets =
+// meet whose body weights are unknown. The last is a meet with open and age classes.
+(string Slug, string Fixture, string Participations)[] meets =
 [
-    ("visual-review-meet", "meet.json"),
-    ("visual-review-international", "meet-international.json"),
-    ("visual-review-registrations", "meet-registrations.json"),
-    ("visual-review-old-meet", "meet-old.json"),
+    ("visual-review-meet", "meet.json", "participations.json"),
+    ("visual-review-international", "meet-international.json", "participations.json"),
+    ("visual-review-registrations", "meet-registrations.json", "participations.json"),
+    ("visual-review-old-meet", "meet-old.json", "participations.json"),
+    ("visual-review-open-and-age-classes", "meet-open-and-age-classes.json", "participations-open-and-age-classes.json"),
 ];
 
 string fixtures = Path.Combine(AppContext.BaseDirectory, "fixtures");
@@ -26,10 +27,10 @@ WebApplication app = builder.Build();
 IResult Fixture(string name) =>
     Results.Text(File.ReadAllText(Path.Combine(fixtures, name)), "application/json");
 
-foreach ((string slug, string fixture) in meets)
+foreach ((string slug, string fixture, string participations) in meets)
 {
     app.MapGet($"/meets/{slug}", () => Fixture(fixture));
-    app.MapGet($"/meets/{slug}/participations", () => Fixture("participations.json"));
+    app.MapGet($"/meets/{slug}/participations", () => Fixture(participations));
     app.MapGet($"/meets/{slug}/team-points", () => Results.Text("{\"women\":[],\"men\":[],\"combined\":[]}", "application/json"));
 }
 

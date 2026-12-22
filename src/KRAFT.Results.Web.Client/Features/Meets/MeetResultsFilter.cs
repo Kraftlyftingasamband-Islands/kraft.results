@@ -7,11 +7,19 @@ public sealed record MeetResultsFilter
 {
     internal const string RecordsOn = "true";
 
-    private MeetResultsFilter(MeetResultsFilterChoice? gender, MeetResultsFilterChoice? ageCategory, bool recordsOnly)
+    private readonly bool _matchesEveryAgeCategory;
+
+    private MeetResultsFilter(
+        MeetResultsFilterChoice? gender,
+        MeetResultsFilterChoice? ageCategory,
+        bool recordsOnly,
+        bool isOpenAndAgeClasses)
     {
         Gender = gender;
         AgeCategory = ageCategory;
         RecordsOnly = recordsOnly;
+        _matchesEveryAgeCategory = isOpenAndAgeClasses
+            && ageCategory?.Value == MeetParticipationGroups.OpenAgeCategorySlug;
     }
 
     internal MeetResultsFilterChoice? Gender { get; }
@@ -28,11 +36,14 @@ public sealed record MeetResultsFilter
         new(
             Find(options.Genders, gender),
             Find(options.AgeCategories, ageCategory),
-            records == RecordsOn && options.RecordCount > 0);
+            records == RecordsOn && options.RecordCount > 0,
+            options.IsOpenAndAgeClasses);
 
     internal bool Matches(MeetParticipation participation) =>
         (Gender is not { } gender || participation.Gender == gender.Label)
-        && (AgeCategory is not { } ageCategory || participation.AgeCategorySlug == ageCategory.Value)
+        && (AgeCategory is not { } ageCategory
+            || _matchesEveryAgeCategory
+            || participation.AgeCategorySlug == ageCategory.Value)
         && (!RecordsOnly || participation.HasRecord);
 
     private static MeetResultsFilterChoice? Find(IReadOnlyList<MeetResultsFilterChoice> choices, string? value)

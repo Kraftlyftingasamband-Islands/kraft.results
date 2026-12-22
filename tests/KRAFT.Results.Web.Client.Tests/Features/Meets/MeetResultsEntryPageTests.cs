@@ -192,6 +192,28 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public void ListsEachLifterOnceInTheirOwnAgeCategory_AtMeetWithOpenAndAgeClasses()
+    {
+        // Arrange
+        RegisterAdmin(
+        [
+            MakeParticipation(1, "Opinn Maður", ageCategory: "Open", ageCategorySlug: "open"),
+            MakeParticipation(2, "Ungur Maður", ageCategory: "Junior", ageCategorySlug: "junior"),
+        ],
+        resultMode: "AgeCategoriesAndOpen");
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll(".card-section h3").Select(h => h.TextContent).ShouldBe(["M — Junior", "M — Open"]);
+            cut.FindAll(".p-name").Select(n => n.TextContent).ShouldBe(["Ungur Maður", "Opinn Maður"]);
+        });
+    }
+
+    [Fact]
     public void ShowsNotFoundMessage_WhenMeetReturnsNull()
     {
         // Arrange
@@ -255,9 +277,13 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterAdmin(List<MeetParticipation> participations, bool publishedResults = true, bool showBodyWeight = true)
+    private void RegisterAdmin(
+        List<MeetParticipation> participations,
+        bool publishedResults = true,
+        bool showBodyWeight = true,
+        string resultMode = "Standard")
     {
-        MeetDetailsPageMockHandler handler = new(participations, publishedResults: publishedResults, showBodyWeight: showBodyWeight);
+        MeetDetailsPageMockHandler handler = new(participations, publishedResults: publishedResults, showBodyWeight: showBodyWeight, resultMode: resultMode);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization().SetRoles("Admin");

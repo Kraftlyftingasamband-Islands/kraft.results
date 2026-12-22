@@ -18,7 +18,8 @@ internal sealed class MeetDetailsPageMockHandler(
     MeetTeamPointsResponse? teamPoints = null,
     bool isClassic = true,
     bool isInternational = false,
-    bool showBodyWeight = true) : HttpMessageHandler
+    bool showBodyWeight = true,
+    string resultMode = "Standard") : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -30,7 +31,7 @@ internal sealed class MeetDetailsPageMockHandler(
         EndDate: endDate,
         Type: "Powerlifting",
         MeetTypeId: 1,
-        ResultMode: "Standard",
+        ResultMode: resultMode,
         CalculatePlaces: calculatePlaces,
         IsInTeamCompetition: false,
         ShowWilks: false,

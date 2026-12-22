@@ -218,6 +218,20 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
     }
 
     [Fact]
+    public async Task AgeCategoryPlace_IsNull_AtMeetThatRanksEachAgeCategoryAlone()
+    {
+        // Arrange
+
+        // Act
+        List<MeetParticipation>? participations = await _unauthorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
+            $"/meets/{_meetSlug}/participations", CancellationToken.None);
+
+        // Assert
+        participations.ShouldNotBeNull();
+        participations.ShouldAllBe(p => p.AgeCategoryPlace == null);
+    }
+
+    [Fact]
     public async Task ParticipationsAreOrderedByRankAscending()
     {
         // Arrange
