@@ -1,8 +1,11 @@
 using KRAFT.Results.Contracts.Clubs;
 
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.TeamCompetition;
 
 using Microsoft.EntityFrameworkCore;
+
+using static KRAFT.Results.WebApi.Features.TeamCompetition.TeamStandingsBuilder;
 
 namespace KRAFT.Results.WebApi.Features.Clubs.GetDetails;
 
@@ -32,7 +35,7 @@ internal sealed class GetClubDetailsHandler
                 x.Country.Value,
                 x.LogoImageFilename,
                 activeFromYear,
-                new List<int>(),
+                new List<ClubSeasonYear>(),
                 x.Athletes
                     .OrderBy(x => x.Firstname)
                     .ThenBy(x => x.Lastname)
@@ -64,13 +67,33 @@ internal sealed class GetClubDetailsHandler
             return null;
         }
 
-        List<int> seasonYears = await _dbContext.Set<Participation>()
+        var athleteCounts = await _dbContext.Set<Participation>()
             .Where(ClubResults.Of(slug, today))
-            .Select(p => p.Meet.StartDate.Year)
-            .Distinct()
-            .OrderByDescending(y => y)
+            .GroupBy(p => p.Meet.StartDate.Year)
+            .OrderByDescending(g => g.Key)
+            .Select(g => new { Year = g.Key, AthleteCount = g.Select(p => p.AthleteId).Distinct().Count() })
             .ToListAsync(cancellationToken);
+
+        if (athleteCounts.Count == 0)
+        {
+            return details;
+        }
+
+        List<int> years = athleteCounts.Select(y => y.Year).ToList();
+        List<TeamPointRow> rows = await TeamPointRows.ForYearsAsync(_dbContext, years, cancellationToken);
+        HashSet<int> finalYears = await FinalTeamCompetitionSeason.YearsAsync(_dbContext, years, today, cancellationToken);
+        ILookup<int, TeamPointRow> rowsByYear = rows.ToLookup(r => r.Year);
+
+        List<ClubSeasonYear> seasonYears = athleteCounts
+            .Select(y => new ClubSeasonYear(
+                y.Year,
+                y.AthleteCount,
+                finalYears.Contains(y.Year) && IsRankedFirst(slug, y.Year, rowsByYear[y.Year].ToList())))
+            .ToList();
 
         return details with { SeasonYears = seasonYears };
     }
+
+    private static bool IsRankedFirst(string slug, int year, List<TeamPointRow> rows) =>
+        rows.Count > 0 && ClubTeamStandings.For(slug, year, rows).Any(s => s.Rank == 1);
 }

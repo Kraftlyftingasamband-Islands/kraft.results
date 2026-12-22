@@ -5,6 +5,7 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Records;
+using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
@@ -23,6 +24,7 @@ public sealed class MeetResultInputsChangeTests(CollectionFixture fixture) : IAs
     private const string HistoricalEra = "historical-era";
 
     private static readonly DateOnly CurrentEraDate = new(2025, 3, 15);
+    private static readonly DateOnly LaterCurrentEraDate = new(2025, 4, 12);
     private static readonly DateOnly HistoricalEraDate = new(2015, 3, 15);
     private static readonly DateOnly OpenDateOfBirth = new(1995, 1, 1);
 
@@ -170,6 +172,72 @@ public sealed class MeetResultInputsChangeTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task SetsNoRecordsAndLeavesCurrentOnes_WhenMeetIsUnpublished()
+    {
+        // Arrange
+        MeetOptions published = new(CurrentEraDate, PowerliftingMeetTypeId, IsRaw: true, RecordsPossible: true);
+        string previousHolderSlug = await SeedRecordHolderAsync(published);
+        List<string> previousCategories = await HeldOpenRecordCategoriesAsync(previousHolderSlug, "classic", CurrentEra);
+        previousCategories.ShouldContain(RecordCategory.Squat.ToDisplayName());
+        previousCategories.ShouldContain(RecordCategory.Total.ToDisplayName());
+
+        // Act
+        string unpublishedLifterSlug = await SeedRecordHolderAsync(
+            published with { StartDate = LaterCurrentEraDate, PublishedResults = false },
+            extra: 10.0m);
+
+        // Assert
+        (await HeldOpenRecordCategoriesAsync(unpublishedLifterSlug, "classic", CurrentEra)).ShouldBeEmpty();
+        (await HeldOpenRecordCategoriesAsync(previousHolderSlug, "classic", CurrentEra))
+            .ShouldBe(previousCategories, ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task SetsLiftAndTotalRecords_WhenMeetIsPublished()
+    {
+        // Arrange
+        MeetOptions published = new(CurrentEraDate, PowerliftingMeetTypeId, IsRaw: true, RecordsPossible: true);
+        string previousHolderSlug = await SeedRecordHolderAsync(published);
+        List<string> previousCategories = await HeldOpenRecordCategoriesAsync(previousHolderSlug, "classic", CurrentEra);
+        previousCategories.ShouldContain(RecordCategory.Squat.ToDisplayName());
+        previousCategories.ShouldContain(RecordCategory.Total.ToDisplayName());
+
+        MeetOptions unpublished = published with { StartDate = LaterCurrentEraDate, PublishedResults = false };
+        string lifterSlug = await SeedRecordHolderAsync(unpublished, extra: 10.0m);
+
+        // Act
+        await UpdateMeetAsync(_meetSlugs[^1], unpublished with { PublishedResults = true });
+
+        // Assert
+        (await HeldOpenRecordCategoriesAsync(lifterSlug, "classic", CurrentEra))
+            .ShouldBe(previousCategories, ignoreOrder: true);
+        (await HeldOpenRecordCategoriesAsync(previousHolderSlug, "classic", CurrentEra)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RestoresPreviousRecords_WhenMeetIsUnpublished()
+    {
+        // Arrange
+        MeetOptions published = new(CurrentEraDate, PowerliftingMeetTypeId, IsRaw: true, RecordsPossible: true);
+        string previousHolderSlug = await SeedRecordHolderAsync(published);
+        List<string> previousCategories = await HeldOpenRecordCategoriesAsync(previousHolderSlug, "classic", CurrentEra);
+        previousCategories.ShouldContain(RecordCategory.Squat.ToDisplayName());
+        previousCategories.ShouldContain(RecordCategory.Total.ToDisplayName());
+
+        MeetOptions later = published with { StartDate = LaterCurrentEraDate };
+        string lifterSlug = await SeedRecordHolderAsync(later, extra: 10.0m);
+        (await HeldOpenRecordCategoriesAsync(previousHolderSlug, "classic", CurrentEra)).ShouldBeEmpty();
+
+        // Act
+        await UpdateMeetAsync(_meetSlugs[^1], later with { PublishedResults = false });
+
+        // Assert
+        (await HeldOpenRecordCategoriesAsync(lifterSlug, "classic", CurrentEra)).ShouldBeEmpty();
+        (await HeldOpenRecordCategoriesAsync(previousHolderSlug, "classic", CurrentEra))
+            .ShouldBe(previousCategories, ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task RecomputesNothing_WhenNoResultInputChanges()
     {
         // Arrange — a ban inserted without its domain event leaves stored results stale,
@@ -198,18 +266,31 @@ public sealed class MeetResultInputsChangeTests(CollectionFixture fixture) : IAs
         (await HoldsOpenRecordAsync(athleteSlug, "classic", CurrentEra)).ShouldBeTrue();
     }
 
-    private async Task<string> SeedRecordHolderAsync(MeetOptions meet)
+    private async Task<string> SeedRecordHolderAsync(MeetOptions meet, decimal extra = 0.0m)
     {
         (int meetId, string _) = await CreateMeetAsync(meet);
         string athleteSlug = await CreateAthleteAsync(OpenDateOfBirth);
         int participationId = await AddParticipantAsync(meetId, athleteSlug);
 
-        await RecordAttemptAsync(meetId, participationId, Discipline.Squat, 1, 200.0m, good: true);
-        await RecordAttemptAsync(meetId, participationId, Discipline.Bench, 1, 130.0m, good: true);
-        await RecordAttemptAsync(meetId, participationId, Discipline.Deadlift, 1, 250.0m, good: true);
+        await RecordAttemptAsync(meetId, participationId, Discipline.Squat, 1, 200.0m + extra, good: true);
+        await RecordAttemptAsync(meetId, participationId, Discipline.Bench, 1, 130.0m + extra, good: true);
+        await RecordAttemptAsync(meetId, participationId, Discipline.Deadlift, 1, 250.0m + extra, good: true);
         await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 
         return athleteSlug;
+    }
+
+    private async Task<List<string>> HeldOpenRecordCategoriesAsync(string athleteSlug, string equipmentType, string era)
+    {
+        List<RecordGroup>? groups = await _authorizedHttpClient.GetFromJsonAsync<List<RecordGroup>>(
+            $"/records?gender=m&ageCategory=open&equipmentType={equipmentType}&era={era}",
+            CancellationToken.None);
+
+        groups.ShouldNotBeNull();
+        return groups
+            .Where(g => g.Records.Any(r => r.AthleteSlug == athleteSlug))
+            .Select(g => g.Category)
+            .ToList();
     }
 
     private async Task<bool> HoldsOpenRecordAsync(string athleteSlug, string equipmentType, string era)
@@ -245,6 +326,7 @@ public sealed class MeetResultInputsChangeTests(CollectionFixture fixture) : IAs
             .WithMeetTypeId(meet.MeetTypeId)
             .WithIsRaw(meet.IsRaw)
             .WithRecordsPossible(meet.RecordsPossible)
+            .WithPublishedResults(meet.PublishedResults)
             .WithText(text)
             .WithLocation(location)
             .Build();
@@ -266,6 +348,7 @@ public sealed class MeetResultInputsChangeTests(CollectionFixture fixture) : IAs
             .WithMeetTypeId(meet.MeetTypeId)
             .WithIsRaw(meet.IsRaw)
             .WithRecordsPossible(meet.RecordsPossible)
+            .WithPublishedResults(meet.PublishedResults)
             .Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(
@@ -350,5 +433,10 @@ public sealed class MeetResultInputsChangeTests(CollectionFixture fixture) : IAs
             $"INSERT INTO Bans (AthleteId, FromDate, ToDate) SELECT AthleteId, {from}, {to} FROM Athletes WHERE Slug = {athleteSlug}");
     }
 
-    private sealed record class MeetOptions(DateOnly StartDate, int MeetTypeId, bool IsRaw, bool RecordsPossible);
+    private sealed record class MeetOptions(
+        DateOnly StartDate,
+        int MeetTypeId,
+        bool IsRaw,
+        bool RecordsPossible,
+        bool PublishedResults = true);
 }

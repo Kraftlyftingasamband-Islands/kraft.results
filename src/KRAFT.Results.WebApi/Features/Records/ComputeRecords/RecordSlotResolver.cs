@@ -149,6 +149,7 @@ internal sealed class RecordSlotResolver(
         DateOnly meetDate = DateOnly.FromDateTime(meet.StartDate);
 
         if (!meet.RecordsPossible
+            || !meet.PublishedResults
             || !athlete.IsEligibleForRecord(meetDate)
             || athlete.Country != Country.Iceland)
         {

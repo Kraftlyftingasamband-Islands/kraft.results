@@ -37,6 +37,20 @@ A club's **results** are the participations recorded for that club (`Participati
 
 A **club season** is a calendar year in which the club has such results. `GET /teams/{slug}` lists the season years (`SeasonYears`, newest first); `GET /teams/{slug}/seasons/{year}` returns the season: the top five women and men by their best IPF GL points from classic powerlifting totals that year (no nationality filter; disqualified results and totals of 0 excluded; ties go to the lower body weight, then the earlier participation), and one row per meet with the club's lifters there. Medals count non-disqualified places 1 to 3. Place, total and points are those of `GET /meets/{slug}/participations`.
 
+The season also carries the strip counts over those results: athletes (distinct, the same number as the timeline bar), meets (distinct) and the summed medals of its meet rows. Its `Standings` hold the club's place in each team competition table of the year (`f` and `m` from 2015, one `combined` table before), with the rank, the number of ranked clubs and the points exactly as `GET /team-competition/{year}` computes them; a club without team points that year has none.
+
+### Final team competition season
+
+A team competition season is **final** when its calendar year has ended (UTC date), or when every meet counting toward the team competition (`IsInTeamCompetition`) on the year's latest such start date — published or not, past or future — has `PublishedResults` **and** has actual results (see § Has actual results). `PublishedResults` alone is not enough, because it is true from the moment a meet is created. A year without team competition meets is final only once it has ended, as is a year whose last team competition meet was cancelled and left without results.
+
+A club **wins** a year when the season is final and the club is ranked first, shared or alone, in the women's, men's or combined table. `GET /teams/{slug}` flags such years (`IsTeamCompetitionWinner`) and the season timeline marks them in gold. A club leading a season that is not final has a rank but no win.
+
+### Club records
+
+A club's **current records** are the record rows that `GET /athletes/{slug}/records` would show as current (`IsCurrent` and the current era, see § Record slot), set by an attempt whose participation is recorded for that club (`Participation.ClubId`, the club at the time of the meet). A record standard without an attempt has no lifter and belongs to no club; a standard with an attempt counts like any other row. `TotalWilks` and `TotalIpfPoints` rows are left out, as on the records board. There is no year filter: the records section and the "Gildandi Íslandsmet" count ignore the selected season. A record set for a former club stays with that club, so a holder can be missing from the member list.
+
+`GET /teams/{slug}/records` groups the rows by holder: the holder's distinct base lifts (as § Record holder), and every record row, since one lift can hold many record slots (§ Record cascade). Holders are ordered by record count, most first, then by name; a holder's records list classic before equipped, then by lift, weight class and age category.
+
 ---
 
 ## Legacy Image Host
@@ -98,6 +112,12 @@ Every meet card links to its meet page for all visitors, and the whole card is c
 
 The dashboard shows a ghost meet without its dashed border (`--meet-card-ghost-border: 0`); the rows are flat inside the widget card.
 
+### Domestic and international meets
+
+`Meet.IsInternational` says who runs the meet, not where it is held. A meet is **international** when an international body runs it (e.g. IPF, EPF, NPF), wherever it takes place: a Nordic championship held in Iceland is international. Every other meet is **domestic**, the default.
+
+Admins set it with the "Alþjóðlegt mót" switch in the meet form. Existing meets were filled once by the `AddMeetIsInternational` migration, which marks a meet international when its title contains a whole word `IPF`, `EPF`, `NPF`, `WEPF`, `IWGA`, `World`, `European` or `Nordic`; or contains `Heimsmeist`, `Heimsleik`, `Evrópum`, `Norðurlanda`, `Smáþjóð`, `Sheffield`, `Special Olympics` or `Arnold`; or its place contains `Norway`, `Sweden`, `Denmark`, `Danmörk`, `Scotland`, `England`, `USA` or `Kingdom` (all case-insensitive). The rule is a guess; admins correct wrong meets in the form. Restoring the database from the old system replays the fill and drops those corrections.
+
 ---
 
 ## Meet Visibility
@@ -106,7 +126,7 @@ The dashboard shows a ghost meet without its dashed border (`--meet-card-ghost-b
 
 `PublishedResults` is a **manually set flag** on the Meet — an editorial decision to make the meet's results page public. It defaults to `true` at meet creation and says nothing about whether result data exists. A meet can be published yet empty.
 
-For an unpublished meet, `GET /meets/{slug}/participations` and `GET /meets/{slug}/team-points` withhold the results from everyone but admins: they answer 200 with an empty list and empty standings. The meet page then tells visitors "Úrslit hafa ekki verið birt." and shows admins the results under the notice "Úrslit eru ekki birt. Aðeins stjórnendur sjá þau." For visitors an upcoming meet shows its date first, so the upcoming message wins over the unpublished one, and the unpublished one over "Engin úrslit hafa verið skráð." Athlete pages, rankings, records and team competition do not apply the flag yet.
+For an unpublished meet, `GET /meets/{slug}/participations` and `GET /meets/{slug}/team-points` withhold the results from everyone but admins: they answer 200 with an empty list and empty standings. The meet page then tells visitors "Úrslit hafa ekki verið birt." and shows admins the results under the notice "Úrslit eru ekki birt. Aðeins stjórnendur sjá þau." For visitors an upcoming meet shows its date first, so the upcoming message wins over the unpublished one, and the unpublished one over "Engin úrslit hafa verið skráð." Everywhere else the flag applies to every role, admins included: an unpublished meet sets no records, and it is left out of an athlete's participations, personal bests and latest weight class, of rankings and of team competition. Publishing a meet rebuilds the record slots its results reach, so its records appear then; unpublishing removes them and the previous record in each slot is current again. A new public read over participations filters on `Meet.PublishedResults` the same way; reads of record rows need no filter of their own.
 
 ### Has actual results
 

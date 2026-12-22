@@ -122,6 +122,11 @@
                                   Label="Í liðakeppni"
                                   Id="is-in-team-competition"
                                   Disabled="@IsLoading" />
+
+                    <ToggleSwitch @bind-Value="_model.IsInternational"
+                                  Label="Alþjóðlegt mót"
+                                  Id="is-international"
+                                  Disabled="@IsLoading" />
                 </fieldset>
 
                 <fieldset class="form-section">
@@ -230,6 +235,7 @@
             _model.ShowTeams = InitialValues.ShowTeams;
             _model.RecordsPossible = InitialValues.RecordsPossible;
             _model.IsRaw = InitialValues.IsRaw;
+            _model.IsInternational = InitialValues.IsInternational;
             _initialized = true;
             return;
         }
@@ -276,7 +282,8 @@
             _model.ShowBodyWeight,
             _model.ShowTeams,
             _model.RecordsPossible,
-            _model.IsRaw);
+            _model.IsRaw,
+            _model.IsInternational);
 
         await OnSubmit.InvokeAsync(values);
     }
@@ -322,5 +329,7 @@
         public bool RecordsPossible { get; set; } = true;
 
         public bool IsRaw { get; set; }
+
+        public bool IsInternational { get; set; }
     }
 }

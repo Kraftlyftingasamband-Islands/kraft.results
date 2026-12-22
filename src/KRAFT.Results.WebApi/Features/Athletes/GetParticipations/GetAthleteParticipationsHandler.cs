@@ -17,6 +17,7 @@ internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext
         List<ParticipationRow> rows = await dbContext.Set<Participation>()
             .AsNoTracking()
             .Where(x => x.Athlete.Slug == slug)
+            .Where(x => x.Meet.PublishedResults)
             .OrderBy(x => (int)x.Meet.Category)
             .ThenByDescending(x => x.Meet.StartDate)
             .Select(p => new ParticipationRow(

@@ -1,0 +1,107 @@
+@using KRAFT.Results.Contracts.Clubs
+
+@inject IJSRuntime JSRuntime
+
+<section class="season-timeline" aria-label="Velja tímabil">
+    <div class="season-timeline-head">
+        <p class="season-timeline-title">Keppendur eftir árum</p>
+        @if (_hasWinner)
+        {
+            <span class="season-timeline-key"><i class="season-timeline-star" aria-hidden="true"></i>Sigur í liðakeppni</span>
+        }
+    </div>
+    <ol class="season-timeline-years" @ref="_list">
+        @foreach (TimelineColumn column in _columns)
+        {
+            <li class="season-timeline-year">
+                @if (column.Year is { AthleteCount: int count } year)
+                {
+                    bool isSelected = year.Year == SelectedYear;
+                    <a class="season-timeline-bar @(isSelected ? "is-selected" : null)"
+                       href="@($"/teams/{Slug}/{year.Year}")"
+                       aria-label="@AccessibleName(year)"
+                       aria-current="@(isSelected ? "page" : null)">
+                        <span class="season-timeline-count">@count</span>
+                        <i class="season-timeline-fill" style="@($"height: {BarHeight(count)}px")"></i>
+                        @if (_hasWinner)
+                        {
+                            <span class="season-timeline-win">
+                                @if (year.IsTeamCompetitionWinner)
+                                {
+                                    <i class="season-timeline-star" aria-hidden="true"></i>
+                                }
+                            </span>
+                        }
+                        <span class="season-timeline-label">@year.Year</span>
+                    </a>
+                }
+                else
+                {
+                    <span class="season-timeline-gap">
+                        @if (_hasWinner)
+                        {
+                            <span class="season-timeline-win"></span>
+                        }
+                        <span class="season-timeline-label">@column.Number</span>
+                    </span>
+                }
+            </li>
+        }
+    </ol>
+</section>
+
+@code {
+    private const int MaxBarHeight = 72;
+    private const int MinBarHeight = 2;
+
+    private ElementReference _list;
+    private List<TimelineColumn> _columns = [];
+    private int _maxCount;
+    private bool _hasWinner;
+
+    [Parameter, EditorRequired]
+    public required string Slug { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ClubSeasonYear> Years { get; set; }
+
+    [Parameter]
+    public int SelectedYear { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        Dictionary<int, ClubSeasonYear> years = Years.ToDictionary(y => y.Year);
+        int first = years.Keys.Min();
+        int latest = years.Keys.Max();
+
+        _maxCount = Years.Max(y => y.AthleteCount);
+        _hasWinner = Years.Any(y => y.IsTeamCompetitionWinner);
+        _columns = Enumerable.Range(first, latest - first + 1)
+            .Select(number => new TimelineColumn(number, years.GetValueOrDefault(number)))
+            .ToList();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await JSRuntime.InvokeVoidAsync("Kraftresults.scrollTimeline", _list);
+    }
+
+    private int BarHeight(int count)
+    {
+        int height = (int)Math.Round((double)count / _maxCount * MaxBarHeight, MidpointRounding.AwayFromZero);
+        return Math.Max(height, MinBarHeight);
+    }
+
+    private static string AccessibleName(ClubSeasonYear year) =>
+        year.IsTeamCompetitionWinner
+            ? $"{year.Year}, {DisplayFormat.AthleteCount(year.AthleteCount)}, sigur í liðakeppni"
+            : $"{year.Year}, {DisplayFormat.AthleteCount(year.AthleteCount)}";
+
+    // Year is null for a gap: a year in the range without results.
+    private sealed record class TimelineColumn(int Number, ClubSeasonYear? Year);
+}

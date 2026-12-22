@@ -21,6 +21,7 @@ internal sealed class CreateMeetCommandBuilder
     private bool _showTeams;
     private bool _recordsPossible = true;
     private bool _isRaw;
+    private bool _isInternational;
 
     public CreateMeetCommandBuilder WithTitle(string title)
     {
@@ -124,6 +125,12 @@ internal sealed class CreateMeetCommandBuilder
         return this;
     }
 
+    public CreateMeetCommandBuilder WithIsInternational(bool isInternational)
+    {
+        _isInternational = isInternational;
+        return this;
+    }
+
     public CreateMeetCommand Build() =>
         new(
             _title,
@@ -142,5 +149,6 @@ internal sealed class CreateMeetCommandBuilder
             _showBodyWeight,
             _showTeams,
             _recordsPossible,
-            _isRaw);
+            _isRaw,
+            _isInternational);
 }

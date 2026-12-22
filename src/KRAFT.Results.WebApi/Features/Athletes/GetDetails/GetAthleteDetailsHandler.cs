@@ -25,6 +25,7 @@ internal sealed class GetAthleteDetailsHandler(ResultsDbContext dbContext)
                 x.ProfileImageFilename,
                 LatestWeightCategory = x.Participations
                     .Where(p => !p.Disqualified)
+                    .Where(p => p.Meet.PublishedResults)
                     .OrderByDescending(p => p.Meet.StartDate)
                     .ThenByDescending(p => p.ParticipationId)
                     .Select(p => p.WeightCategory.Title)

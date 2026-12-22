@@ -1,0 +1,155 @@
+.record-holder {
+    container-type: inline-size;
+}
+
+.record-holder + .record-holder {
+    border-block-start: 1px solid var(--color-border);
+}
+
+.record-holder-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.375rem;
+    padding: 0.5625rem 1rem;
+    list-style: none;
+    cursor: pointer;
+}
+
+.record-holder-summary::-webkit-details-marker {
+    display: none;
+}
+
+.record-holder-summary:hover {
+    background: var(--color-surface-subtle);
+}
+
+.record-holder-summary:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+}
+
+.record-holder-chevron {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--color-text-muted);
+    transition: transform var(--transition-fast) ease;
+}
+
+.record-holder[open] > .record-holder-summary .record-holder-chevron {
+    transform: rotate(90deg);
+}
+
+.record-holder-who {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.35;
+}
+
+.record-holder-name {
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--color-text);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.record-holder-name:hover {
+    color: var(--color-primary);
+}
+
+.record-holder-name:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.record-holder-lifts {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.record-holder-count {
+    flex: none;
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+}
+
+/* The longest age-category label fits a 390 px phone; should a label outgrow it, the table scrolls inside the card, not the page. */
+.record-holder-body {
+    overflow-x: auto;
+    padding: 0 1rem 0.875rem 2.625rem;
+}
+
+.record-holder-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.record-holder-table th,
+.record-holder-table td {
+    padding: 0.4375rem 0.5rem;
+    border-block-start: 1px solid var(--color-border);
+    font-weight: 400;
+    text-align: start;
+}
+
+.record-holder-table thead th {
+    border: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.record-holder-table tbody th {
+    font-weight: 600;
+}
+
+.record-holder-table .record-holder-group th {
+    padding-block-start: 0.75rem;
+    font-weight: 600;
+    color: var(--color-primary);
+}
+
+.record-holder-table a {
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.record-holder-table a:hover {
+    color: var(--color-primary);
+}
+
+.record-holder-table .col-number {
+    text-align: end;
+    white-space: nowrap;
+}
+
+@container (max-width: 600px) {
+    .record-holder-summary {
+        gap: 0.625rem;
+        padding: 0.5625rem 0.75rem;
+    }
+
+    .record-holder-body {
+        padding: 0 0 0.75rem;
+    }
+
+    .record-holder-table {
+        font-size: var(--text-xs);
+    }
+
+    .record-holder-table th,
+    .record-holder-table td {
+        padding: 0.4375rem 0.1875rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .record-holder-chevron {
+        transition: none;
+    }
+}

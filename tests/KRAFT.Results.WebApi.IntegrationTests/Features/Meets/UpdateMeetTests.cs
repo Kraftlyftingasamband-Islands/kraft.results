@@ -274,6 +274,39 @@ public sealed class UpdateMeetTests(CollectionFixture fixture)
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task StoresIsInternational_WhenChanged(bool createdAsInternational, bool updatedToInternational)
+    {
+        // Arrange
+        CreateMeetCommand createCommand = new CreateMeetCommandBuilder()
+            .WithIsInternational(createdAsInternational)
+            .Build();
+        HttpResponseMessage createResponse = await _authorizedHttpClient.PostAsJsonAsync(BasePath, createCommand, CancellationToken.None);
+        createResponse.EnsureSuccessStatusCode();
+        string slug = createResponse.Headers.Location!.ToString().TrimStart('/');
+        UpdateMeetCommand command = new UpdateMeetCommandBuilder()
+            .WithIsInternational(updatedToInternational)
+            .Build();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{slug}", command, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{BasePath}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.IsInternational.ShouldBe(updatedToInternational);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+        }
+    }
+
     private async Task<string> CreateMeetAsync()
     {
         CreateMeetCommand createCommand = new CreateMeetCommandBuilder().Build();

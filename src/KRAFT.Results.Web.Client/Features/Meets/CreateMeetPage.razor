@@ -61,7 +61,8 @@
                 values.ShowBodyWeight,
                 values.ShowTeams,
                 values.RecordsPossible,
-                values.IsRaw);
+                values.IsRaw,
+                values.IsInternational);
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync("/meets", command);
 
             if (response.StatusCode == HttpStatusCode.Conflict)

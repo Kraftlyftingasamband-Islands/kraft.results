@@ -10,7 +10,7 @@
         </time>
         <span class="season-meet-who">
             <strong class="season-meet-title">@Meet.Title</strong>
-            <small class="season-meet-count">@AthleteCountLabel(Meet.AthleteCount)</small>
+            <small class="season-meet-count">@DisplayFormat.AthleteCount(Meet.AthleteCount)</small>
         </span>
         @if (Meet.GoldCount > 0 || Meet.SilverCount > 0 || Meet.BronzeCount > 0)
         {
@@ -62,10 +62,6 @@
     {
         (_day, _month) = DisplayFormat.DayMonth(Meet.StartDate);
     }
-
-    // Icelandic singular for numbers ending in 1, except those ending in 11.
-    private static string AthleteCountLabel(int count) =>
-        count % 10 == 1 && count % 100 != 11 ? $"{count} keppandi" : $"{count} keppendur";
 
     private static string PlaceLabel(ClubSeasonResult result)
     {

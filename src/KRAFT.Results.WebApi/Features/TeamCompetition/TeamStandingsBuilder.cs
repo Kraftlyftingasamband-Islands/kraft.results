@@ -12,6 +12,22 @@ internal static class TeamStandingsBuilder
     internal static int GetBestN(int year) =>
         year >= BestNThresholdYear ? BestNModern : BestNLegacy;
 
+    internal static TeamStandingsTables BuildTables(int year, IReadOnlyCollection<TeamPointRow> rows)
+    {
+        int bestN = GetBestN(year);
+
+        if (year >= GenderSplitStartYear)
+        {
+            return new TeamStandingsTables(
+                true,
+                BuildStandings(rows.Where(r => r.Gender == "f"), bestN),
+                BuildStandings(rows.Where(r => r.Gender == "m"), bestN),
+                []);
+        }
+
+        return new TeamStandingsTables(false, [], [], BuildStandings(rows, bestN));
+    }
+
     internal static List<TeamCompetitionStanding> BuildStandings(
         IEnumerable<TeamPointRow> rows, int bestN)
     {
@@ -106,8 +122,15 @@ internal static class TeamStandingsBuilder
         string TeamSlug,
         string? LogoImageFilename,
         string Gender,
+        int Year,
         int MeetId,
         int Points);
+
+    internal sealed record TeamStandingsTables(
+        bool IsGenderSplit,
+        List<TeamCompetitionStanding> Women,
+        List<TeamCompetitionStanding> Men,
+        List<TeamCompetitionStanding> Combined);
 
     internal sealed record TeamAggregate(
         string TeamName,

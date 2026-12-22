@@ -1,0 +1,68 @@
+.club-standings {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.club-standings-title {
+    margin: 0 0 0.625rem;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--hero-panel-text-muted);
+}
+
+.club-standings-ranks {
+    display: flex;
+}
+
+.club-standings-rank {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    color: var(--hero-panel-text);
+    text-decoration: none;
+}
+
+.club-standings-rank + .club-standings-rank {
+    padding-inline-start: 1.5rem;
+    border-inline-start: 1px solid var(--hero-panel-divider);
+}
+
+.club-standings-rank:focus-visible {
+    outline: 2px solid var(--hero-panel-text);
+    outline-offset: 2px;
+}
+
+.club-standings-division,
+.club-standings-of,
+.club-standings-points {
+    font-size: var(--text-sm);
+    color: var(--hero-panel-text-muted);
+}
+
+.club-standings-place {
+    margin-block: 0.125rem 0.375rem;
+    font-family: var(--font-heading);
+    font-size: 3.5rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+}
+
+.club-standings-rank:hover .club-standings-place,
+.club-standings-rank:focus-visible .club-standings-place {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+}
+
+@media (max-width: 30rem) {
+    .club-standings {
+        padding: 1.125rem 1.25rem;
+    }
+
+    .club-standings-place {
+        font-size: 2.75rem;
+    }
+}

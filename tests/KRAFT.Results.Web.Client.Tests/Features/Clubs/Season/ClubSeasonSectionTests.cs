@@ -182,7 +182,7 @@ public sealed class ClubSeasonSectionTests : IDisposable
         IReadOnlyList<ClubSeasonTopLifter> women,
         IReadOnlyList<ClubSeasonTopLifter> men,
         IReadOnlyList<ClubSeasonMeet> meets) =>
-        new(Year, women, men, meets);
+        new(Year, 0, meets.Count, 0, 0, 0, [], women, men, meets);
 
     private static ClubSeasonTopLifter Lifter(string name) =>
         new(name.ToLowerInvariant(), name, null, "83", 600m, 90.98m);

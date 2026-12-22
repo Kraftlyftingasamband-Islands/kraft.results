@@ -1,0 +1,56 @@
+@using KRAFT.Results.Contracts.Clubs
+
+<details class="record-holder">
+    <summary class="record-holder-summary">
+        <svg class="record-holder-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <AthletePhoto Filename="@Holder.ProfileImageFilename" Alt="@Holder.Name" Size="AthletePhotoSize.Small" />
+        <span class="record-holder-who">
+            <a class="record-holder-name" href="@($"/athletes/{Holder.AthleteSlug}")">@Holder.Name</a>
+            <small class="record-holder-lifts">@string.Join(", ", Holder.Lifts)</small>
+        </span>
+        <b class="record-holder-count">@Holder.Records.Count<span class="visually-hidden"> met</span></b>
+    </summary>
+    <div class="record-holder-body">
+        <table class="record-holder-table">
+            <thead>
+                <tr>
+                    <th scope="col">Grein</th>
+                    <th scope="col" class="col-number">Þyngd</th>
+                    <th scope="col">Flokkur</th>
+                    <th scope="col">Aldur</th>
+                    <th scope="col" class="col-number">Dags.</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ((string title, List<ClubRecord> records) in Groups)
+                {
+                    <tr class="record-holder-group">
+                        <th colspan="5" scope="colgroup">@title</th>
+                    </tr>
+                    @foreach (ClubRecord record in records)
+                    {
+                        <tr>
+                            <th scope="row">@record.Lift</th>
+                            <td class="col-number"><a href="@($"/meets/{record.MeetSlug}")">@DisplayFormat.Weight(record.Weight)</a></td>
+                            <td>@record.WeightCategory</td>
+                            <td>@record.AgeCategory</td>
+                            <td class="col-number">@DisplayFormat.Date(record.Date)</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired]
+    public required ClubRecordHolder Holder { get; set; }
+
+    private IEnumerable<(string Title, List<ClubRecord> Records)> Groups =>
+        new (string Title, bool IsClassic)[] { ("Klassískt", true), ("Með búnaði", false) }
+            .Select(g => (g.Title, Holder.Records.Where(r => r.IsClassic == g.IsClassic).ToList()))
+            .Where(g => g.Item2.Count > 0);
+}

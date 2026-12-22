@@ -1,0 +1,46 @@
+@using KRAFT.Results.Contracts.Clubs
+@using KRAFT.Results.Web.Client.Components
+
+<section class="hero club-hero" aria-labelledby="club-name">
+    <div class="hero-main">
+        <div class="hero-identity">
+            <ClubLogo Filename="@Club.LogoImageFilename" Alt="@Club.FullTitle" Size="ClubLogoSize.Large" />
+            <div class="club-hero-text">
+                <h1 id="club-name" class="club-hero-name">@Club.FullTitle</h1>
+                <p class="club-hero-short">@Club.ShortTitle</p>
+                @Actions
+            </div>
+        </div>
+        @if (_season is not null && _season.Standings.Count > 0)
+        {
+            <ClubStandingsPanel Year="_season.Year" Standings="_season.Standings" />
+        }
+    </div>
+    @if (_season is not null)
+    {
+        <ClubStatStrip Season="_season" RecordCount="RecordCount" />
+    }
+</section>
+
+@code {
+    private ClubSeason? _season;
+
+    [Parameter, EditorRequired]
+    public required ClubDetails Club { get; set; }
+
+    // The selected year's season; null while it loads or when the club has no results.
+    [Parameter]
+    public ClubSeason? Season { get; set; }
+
+    // The club's current records; they do not depend on the selected year.
+    [Parameter]
+    public int RecordCount { get; set; }
+
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _season = Season is { MeetCount: > 0 } ? Season : null;
+    }
+}

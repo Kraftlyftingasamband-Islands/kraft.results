@@ -107,6 +107,23 @@ public sealed class RaisesMeetResultInputsChangedEventTests
     }
 
     [Fact]
+    public void RaisesEventWithCalcPlacesNotTurnedOff_WhenPublishedResultsChanges()
+    {
+        // Arrange
+        User creator = new UserBuilder().Build();
+        Meet meet = CreateMeet(creator);
+
+        // Act
+        meet.Update(creator, MeetCategory.Powerlifting, title: "Test Meet", startDate: StartDate, publishedResults: false);
+
+        // Assert
+        meet.DomainEvents
+            .OfType<MeetResultInputsChangedEvent>()
+            .ShouldHaveSingleItem()
+            .CalcPlacesTurnedOff.ShouldBeFalse();
+    }
+
+    [Fact]
     public void RaisesOneEvent_WhenSeveralResultInputsChange()
     {
         // Arrange
@@ -141,6 +158,7 @@ public sealed class RaisesMeetResultInputsChangedEventTests
             startDate: StartDate,
             endDate: StartDate.AddDays(2),
             calcPlaces: true,
+            publishedResults: true,
             text: "New text",
             location: "Reykjavík");
 

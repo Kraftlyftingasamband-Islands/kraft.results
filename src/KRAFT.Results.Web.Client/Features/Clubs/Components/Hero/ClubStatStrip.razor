@@ -1,0 +1,45 @@
+@using KRAFT.Results.Contracts.Clubs
+
+<dl class="stat-strip">
+    <div class="stat-cell">
+        <dt>Keppendur @Season.Year</dt>
+        <dd class="stat-value">@Season.AthleteCount</dd>
+    </div>
+    <div class="stat-cell">
+        <dt>Mót @Season.Year</dt>
+        <dd class="stat-value">@Season.MeetCount</dd>
+    </div>
+    <div class="stat-cell">
+        <dt>Verðlaun @Season.Year</dt>
+        <dd class="stat-medals">
+            @foreach ((string modifier, int count, string label) in Medals)
+            {
+                <span class="stat-medal stat-medal--@modifier">
+                    <span class="stat-medal-dot" aria-hidden="true"></span><span class="stat-medal-count">@count</span><span class="visually-hidden"> @label</span>
+                </span>
+            }
+        </dd>
+    </div>
+    @if (RecordCount > 0)
+    {
+        <div class="stat-cell">
+            <dt>Gildandi Íslandsmet</dt>
+            <dd class="stat-value">@RecordCount</dd>
+        </div>
+    }
+</dl>
+
+@code {
+    [Parameter, EditorRequired]
+    public required ClubSeason Season { get; set; }
+
+    [Parameter]
+    public int RecordCount { get; set; }
+
+    private (string Modifier, int Count, string Label)[] Medals =>
+    [
+        ("gold", Season.Gold, "gull"),
+        ("silver", Season.Silver, "silfur"),
+        ("bronze", Season.Bronze, "brons"),
+    ];
+}

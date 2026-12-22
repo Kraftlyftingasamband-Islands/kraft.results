@@ -55,6 +55,8 @@ internal sealed class Meet : AggregateRoot
 
     public bool IsRaw { get; private set; }
 
+    public bool IsInternational { get; private set; }
+
     public DateTime CreatedOn { get; private set; }
 
     public DateTime ModifiedOn { get; private set; }
@@ -88,7 +90,8 @@ internal sealed class Meet : AggregateRoot
         bool showBodyWeight = true,
         bool showTeams = false,
         bool recordsPossible = true,
-        bool isRaw = false)
+        bool isRaw = false,
+        bool isInternational = false)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -152,6 +155,7 @@ internal sealed class Meet : AggregateRoot
             ShowTeams = showTeams,
             RecordsPossible = recordsPossible,
             IsRaw = isRaw,
+            IsInternational = isInternational,
             Slug = BaseSlug(title, startDate).WithFirstFreeSuffix(takenSlugs, SlugMaxLength),
             CreatedOn = DateTime.UtcNow,
             CreatedBy = creator.Username,
@@ -181,7 +185,8 @@ internal sealed class Meet : AggregateRoot
         bool showBodyWeight = true,
         bool showTeams = false,
         bool recordsPossible = true,
-        bool isRaw = false)
+        bool isRaw = false,
+        bool isInternational = false)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -231,6 +236,7 @@ internal sealed class Meet : AggregateRoot
             || StartDate != startDateTime
             || IsRaw != isRaw
             || RecordsPossible != recordsPossible
+            || PublishedResults != publishedResults
             || CalcPlaces != calcPlaces;
 
         Title = title;
@@ -250,6 +256,7 @@ internal sealed class Meet : AggregateRoot
         ShowTeams = showTeams;
         RecordsPossible = recordsPossible;
         IsRaw = isRaw;
+        IsInternational = isInternational;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifier.Username;
 
