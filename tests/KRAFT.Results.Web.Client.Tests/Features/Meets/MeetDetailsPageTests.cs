@@ -11,6 +11,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.TeamCompetition;
 using KRAFT.Results.Web.Client.Features.Meets;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -94,57 +95,278 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
-    public void DoesNotShowIpfPointLeaders_WhenNoIpfPointsPresent()
+    public void HidesWinnersAndViewSwitch_WhenNoIpfPointsPresent()
     {
         // Arrange
-        List<MeetParticipation> participations = [MakeParticipation(ipfPoints: 0m)];
+        List<MeetParticipation> participations = [MakeParticipation(ipfPoints: 0m, pointsRank: 1)];
         RegisterHttpClient(participations: participations, calculatePlaces: true);
 
         // Act
-        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
-            parameters => parameters.Add(p => p.Slug, "test-meet"));
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.FindAll("#stigahaestu").Count.ShouldBe(0);
-        });
+        cut.WaitForAssertion(() => cut.Find("h2#urslit").ShouldNotBeNull());
+        cut.FindAll(".meet-winner").Count.ShouldBe(0);
+        cut.FindAll(".results-view-switch").Count.ShouldBe(0);
     }
 
     [Fact]
-    public void ShowsIpfPointLeaders_WhenCalculatePlacesAndIpfPointsPresent()
+    public void HidesWinnersAndViewSwitch_WhenMeetDoesNotCalculatePlaces()
     {
         // Arrange
-        List<MeetParticipation> participations = [MakeParticipation(ipfPoints: 450.5m)];
-        RegisterHttpClient(participations: participations, calculatePlaces: true);
+        List<MeetParticipation> participations = [MakeParticipation(ipfPoints: 450.5m, pointsRank: 1)];
+        RegisterHttpClient(participations: participations, calculatePlaces: false);
 
         // Act
-        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
-            parameters => parameters.Add(p => p.Slug, "test-meet"));
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.Find("#stigahaestu").ShouldNotBeNull();
-        });
+        cut.WaitForAssertion(() => cut.Find("h2#urslit").ShouldNotBeNull());
+        cut.FindAll(".meet-winner").Count.ShouldBe(0);
+        cut.FindAll(".results-view-switch").Count.ShouldBe(0);
     }
 
     [Fact]
-    public void ShowsGoldMedalBadge_ForTopIpfPointLeader()
+    public void ShowsWinnersAndViewSwitch_WhenCalculatePlacesAndIpfPointsPresent()
     {
         // Arrange
-        List<MeetParticipation> participations = [MakeParticipation(ipfPoints: 450.5m)];
+        List<MeetParticipation> participations = [MakeParticipation(ipfPoints: 450.5m, pointsRank: 1)];
         RegisterHttpClient(participations: participations, calculatePlaces: true);
 
         // Act
-        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
-            parameters => parameters.Add(p => p.Slug, "test-meet"));
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForAssertion(() =>
-        {
-            cut.Find(".leader-medal .medal-badge--gold").TextContent.ShouldBe("1");
-        });
+        cut.WaitForAssertion(() => cut.Find(".meet-winner").ShouldNotBeNull());
+        cut.FindAll(".results-view-switch button").Select(b => b.TextContent.Trim()).ShouldBe(["Flokkar", "Stig"]);
+    }
+
+    [Fact]
+    public void ShowsPointsRankOneOfEachGenderAsWinner_WomenFirst()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(participationId: 1, athlete: "Jón Jónsson", athleteSlug: "jon-jonsson", gender: "Karlar", ipfPoints: 80.25m, pointsRank: 1),
+            MakeParticipation(participationId: 2, athlete: "Páll Pálsson", athleteSlug: "pall-palsson", gender: "Karlar", ipfPoints: 90m, pointsRank: 2),
+            MakeParticipation(participationId: 3, athlete: "Anna Önnudóttir", athleteSlug: "anna-onnudottir", gender: "Konur", ipfPoints: 70.5m, pointsRank: 1),
+        ];
+        RegisterHttpClient(participations: participations, calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".meet-winner").Count.ShouldBe(2));
+        IReadOnlyList<IElement> winners = cut.FindAll(".meet-winner");
+        winners[0].QuerySelector(".meet-winner-label")!.TextContent.ShouldBe("Stigahæst");
+        winners[0].QuerySelector("a")!.GetAttribute("href").ShouldBe("/athletes/anna-onnudottir");
+        winners[0].QuerySelector(".meet-winner-points")!.TextContent.ShouldBe("70,50");
+        winners[1].QuerySelector(".meet-winner-label")!.TextContent.ShouldBe("Stigahæstur");
+        winners[1].QuerySelector("a")!.TextContent.ShouldBe("Jón Jónsson");
+        winners[1].QuerySelector(".meet-winner-points")!.TextContent.ShouldBe("80,25");
+    }
+
+    [Fact]
+    public void ShowsOneWinner_WhenMeetHasOneGender()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(participationId: 1, gender: "Karlar", ipfPoints: 80m, pointsRank: 1),
+            MakeParticipation(participationId: 2, athleteSlug: "pall-palsson", gender: "Karlar", ipfPoints: 70m, pointsRank: 2),
+        ];
+        RegisterHttpClient(participations: participations, calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".meet-winner").Count.ShouldBe(1));
+        cut.Find(".meet-winner-label").TextContent.ShouldBe("Stigahæstur");
+    }
+
+    [Fact]
+    public void ShowsMeetFacts_InHeaderCard()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(participationId: 1),
+            MakeParticipation(participationId: 2, athleteSlug: "pall-palsson"),
+        ];
+        RegisterHttpClient(participations: participations);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-header h1").TextContent.ShouldBe("Test Meet"));
+        cut.Find(".meet-header-where").TextContent.ShouldBe("15.03.2024, Reykjavík");
+        cut.FindAll(".meet-header-tags .meet-tag").Select(t => t.TextContent.Trim())
+            .ShouldBe(["Powerlifting", "Klassískt", "2 keppendur"]);
+    }
+
+    [Fact]
+    public void ShowsEquippedTag_WhenMeetIsNotClassic()
+    {
+        // Arrange
+        RegisterHttpClient(isClassic: false);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-tag--equipped").TextContent.Trim().ShouldBe("Með búnaði"));
+        cut.FindAll(".meet-tag--classic").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsAdminButtonsInHeaderCard_WhenAdmin()
+    {
+        // Arrange
+        RegisterHttpClient(isAdmin: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".meet-header .admin-actions .btn-action").Count.ShouldBe(3));
+    }
+
+    [Fact]
+    public void HidesAdminButtons_WhenVisitor()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-header").ShouldNotBeNull());
+        cut.FindAll(".admin-actions").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsClassView_WhenViewIsUnset()
+    {
+        // Arrange
+        RegisterHttpClient(participations: PointsMeet(), calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-view-switch button[aria-pressed='true']").TextContent.Trim().ShouldBe("Flokkar"));
+        cut.FindAll(".points-results").Count.ShouldBe(0);
+        cut.FindAll(".results-table .class-cell").Count.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public void ShowsClassView_WhenViewIsUnknown()
+    {
+        // Arrange
+        RegisterHttpClient(participations: PointsMeet(), calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "something");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-view-switch button[aria-pressed='true']").TextContent.Trim().ShouldBe("Flokkar"));
+        cut.FindAll(".points-results").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsPointsView_WhenViewIsPoints()
+    {
+        // Arrange
+        RegisterHttpClient(participations: PointsMeet(), calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-view-switch button[aria-pressed='true']").TextContent.Trim().ShouldBe("Stig"));
+        cut.FindAll(".points-results h3").Select(h => h.TextContent).ShouldBe(["Konur", "Karlar"]);
+        cut.FindAll(".results-table .class-cell").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void PointsView_ListsOnlyRankedLiftersInPointsRankOrder()
+    {
+        // Arrange
+        RegisterHttpClient(participations: PointsMeet(), calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".points-results").ShouldNotBeNull());
+        IElement men = cut.FindAll(".points-results .results-group")[1];
+        men.QuerySelectorAll(".results-table .result-name").Select(a => a.TextContent)
+            .ShouldBe(["Jón Jónsson", "Páll Pálsson"]);
+        men.QuerySelectorAll(".results-table .col-rank .medal-badge").Select(m => m.TextContent)
+            .ShouldBe(["1", "2"]);
+    }
+
+    [Fact]
+    public void PointsView_ShowsAgeCategoryAndWeightClassUnderName()
+    {
+        // Arrange
+        RegisterHttpClient(participations: PointsMeet(), calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".points-results").ShouldNotBeNull());
+        cut.Find(".points-results .results-table .result-meta").TextContent.ShouldBe("Opinn flokkur · 63 kg");
+    }
+
+    [Fact]
+    public void ChoosingPoints_StoresViewInAddress()
+    {
+        // Arrange
+        RegisterHttpClient(participations: PointsMeet(), calculatePlaces: true);
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find(".results-view-switch").ShouldNotBeNull());
+
+        // Act
+        cut.FindAll(".results-view-switch button")[1].Click();
+
+        // Assert
+        _context.Services.GetRequiredService<NavigationManager>().Uri.ShouldBe("http://localhost/meets/test-meet?view=points");
+    }
+
+    [Fact]
+    public void ChoosingClasses_RemovesViewFromAddress()
+    {
+        // Arrange
+        RegisterHttpClient(participations: PointsMeet(), calculatePlaces: true);
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+        cut.WaitForAssertion(() => cut.Find(".results-view-switch").ShouldNotBeNull());
+
+        // Act
+        cut.FindAll(".results-view-switch button")[0].Click();
+
+        // Assert
+        _context.Services.GetRequiredService<NavigationManager>().Uri.ShouldBe("http://localhost/meets/test-meet");
+    }
+
+    [Fact]
+    public void SectionLinks_KeepQueryString()
+    {
+        // Arrange
+        RegisterHttpClient(participations: PointsMeet(), calculatePlaces: true, teamPoints: MakeTeamPoints());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".section-nav").ShouldNotBeNull());
+        cut.FindAll(".section-nav-link").Select(a => a.GetAttribute("href"))
+            .ShouldBe(["/meets/test-meet?view=points#urslit", "/meets/test-meet?view=points#lidakeppni"]);
     }
 
     [Fact]
@@ -418,26 +640,49 @@ public sealed class MeetDetailsPageTests : IDisposable
         _context.Dispose();
     }
 
-    private static MeetParticipation MakeParticipation(decimal ipfPoints = 0m, IEnumerable<MeetAttempt>? attempts = null) =>
+    // Óli is disqualified and Sigga has total 0, so the API gives neither a points rank.
+    private static List<MeetParticipation> PointsMeet() =>
+    [
+        MakeParticipation(participationId: 1, athlete: "Páll Pálsson", athleteSlug: "pall-palsson", gender: "Karlar", weightCategory: "93", ipfPoints: 70m, pointsRank: 2),
+        MakeParticipation(participationId: 2, athlete: "Jón Jónsson", athleteSlug: "jon-jonsson", gender: "Karlar", ipfPoints: 80m, pointsRank: 1),
+        MakeParticipation(participationId: 3, athlete: "Óli Ólason", athleteSlug: "oli-olason", gender: "Karlar", ipfPoints: 0m, pointsRank: null, disqualified: true),
+        MakeParticipation(participationId: 4, athlete: "Anna Önnudóttir", athleteSlug: "anna-onnudottir", gender: "Konur", weightCategory: "63", ipfPoints: 60m, pointsRank: 1),
+        MakeParticipation(participationId: 5, athlete: "Sigga Sig", athleteSlug: "sigga-sig", gender: "Konur", weightCategory: "63", ipfPoints: 0m, pointsRank: null, total: 0m),
+    ];
+
+    private static MeetParticipation MakeParticipation(
+        decimal ipfPoints = 0m,
+        IEnumerable<MeetAttempt>? attempts = null,
+        int participationId = 1,
+        string athlete = "Jón Jónsson",
+        string athleteSlug = "jon-jonsson",
+        string gender = "M",
+        string weightCategory = "83",
+        int? pointsRank = null,
+        bool disqualified = false,
+        decimal total = 600m) =>
         new(
-            ParticipationId: 1,
+            ParticipationId: participationId,
             MeetId: 1,
             Rank: 1,
-            Athlete: "Jón Jónsson",
-            AthleteSlug: "jon-jonsson",
-            Gender: "M",
+            Athlete: athlete,
+            AthleteSlug: athleteSlug,
+            Gender: gender,
             YearOfBirth: 1990,
-            AgeCategory: "Open",
+            AgeCategory: "Opinn flokkur",
             AgeCategorySlug: "open",
-            WeightCategory: "83",
+            WeightCategory: weightCategory,
             Club: string.Empty,
             ClubSlug: string.Empty,
             ClubLogoImageFilename: null,
             BodyWeight: 82.5m,
-            Total: 600m,
+            Total: total,
             IpfPoints: ipfPoints,
-            Disqualified: false,
-            Attempts: attempts ?? []);
+            Disqualified: disqualified,
+            Attempts: attempts ?? [])
+        {
+            PointsRank = pointsRank,
+        };
 
     private static MeetRecordEntry MakeRecord() =>
         new("Jón Jónsson", "jon-jonsson", "Hnébeygja", "83", "Opinn flokkur", 200m, true);
@@ -445,8 +690,15 @@ public sealed class MeetDetailsPageTests : IDisposable
     private static MeetTeamPointsResponse MakeTeamPoints() =>
         new(true, [], [new TeamCompetitionStanding(1, "Ármann", "ÁRM", "armann", null, 12)], []);
 
-    private IRenderedComponent<MeetDetailsPage> RenderPage() =>
-        _context.Render<MeetDetailsPage>(parameters => parameters.Add(p => p.Slug, "test-meet"));
+    private IRenderedComponent<MeetDetailsPage> RenderPage(string? view = null)
+    {
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(navigation.GetUriWithQueryParameters(
+            "/meets/test-meet",
+            new Dictionary<string, object?> { ["view"] = view }));
+
+        return _context.Render<MeetDetailsPage>(parameters => parameters.Add(p => p.Slug, "test-meet"));
+    }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(
@@ -460,7 +712,8 @@ public sealed class MeetDetailsPageTests : IDisposable
         bool isUpcoming = false,
         List<MeetRecordEntry>? records = null,
         MeetTeamPointsResponse? teamPoints = null,
-        bool isAdmin = false)
+        bool isAdmin = false,
+        bool isClassic = true)
     {
         MeetDetailsPageMockHandler handler = new(
             participations ?? [],
@@ -472,7 +725,8 @@ public sealed class MeetDetailsPageTests : IDisposable
             publishedResults,
             isUpcoming,
             records,
-            teamPoints);
+            teamPoints,
+            isClassic);
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);

@@ -1,0 +1,27 @@
+.results-view-switch {
+    display: inline-flex;
+    gap: 2px;
+    margin-block-end: 0.75rem;
+    padding: 3px;
+    background: var(--switch-bg);
+    border-radius: 0.625rem;
+}
+
+.results-view-switch button {
+    min-height: 2.25rem;
+    padding: 0 0.875rem;
+    border: 0;
+    border-radius: 0.4375rem;
+    background: transparent;
+    color: var(--switch-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.results-view-switch button[aria-pressed="true"] {
+    background: var(--switch-active-bg);
+    color: var(--switch-active-text);
+    box-shadow: var(--shadow-sm);
+}

@@ -27,5 +27,14 @@ internal static class MeetParticipationGroups
             .ThenBy(x => x.Rank)
             .ThenBy(x => x.Athlete);
 
+    // Women first, as in the class view; the API leaves disqualified and zero-total lifters unranked.
+    internal static IEnumerable<IGrouping<string, MeetParticipation>> ByPointsRank(
+        IEnumerable<MeetParticipation> participations) =>
+        participations
+            .Where(x => x.PointsRank is not null)
+            .OrderBy(x => x.PointsRank)
+            .GroupBy(x => x.Gender)
+            .OrderByDescending(x => x.Key);
+
     internal readonly record struct GenderAgeCategory(string Gender, string AgeCategory, string AgeCategorySlug);
 }

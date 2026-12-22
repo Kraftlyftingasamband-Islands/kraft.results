@@ -3,6 +3,7 @@
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Contracts.TeamCompetition
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Results
 @using KRAFT.Results.Web.Client.Features.TeamCompetition
 
@@ -21,6 +22,9 @@
                 ShowIpfPoints = pageData.ShowIpfPoints;
                 ShowClubs = pageData.ShowClubs;
                 ShowIpfPointLeaders = pageData.ShowIpfPointLeaders;
+                _winners = pageData.ShowIpfPointLeaders
+                    ? [.. pageData.Participations.Where(p => p.PointsRank == 1).OrderByDescending(p => p.Gender)]
+                    : [];
                 _teamPointsResponse = pageData.TeamPointsResponse;
                 ShowTeamStandings = pageData.ShowTeamStandings;
                 IsPreGenderSplit = pageData.IsPreGenderSplit;
@@ -31,54 +35,14 @@
             }
         }
 
-        <div class="page-header">
-            <h1>@Meet?.Title</h1>
-            <AuthorizeView Roles="Admin">
-                <div class="admin-actions">
-                    <a href="/meets/@Slug/results" class="btn-action" aria-label="Skrá úrslit">Skrá úrslit</a>
-                    <a href="/meets/@Slug/edit" class="btn-action" aria-label="Breyta móti">
-                        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
-                            <path d="m15 5 4 4"/>
-                        </svg>
-                        Breyta
-                    </a>
-                    <button class="btn-action btn-danger" aria-label="Eyða móti" @onclick="ShowDeleteDialog">
-                        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 6h18"/>
-                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                            <line x1="10" x2="10" y1="11" y2="17"/>
-                            <line x1="14" x2="14" y1="11" y2="17"/>
-                        </svg>
-                        Eyða
-                    </button>
-                </div>
-            </AuthorizeView>
-        </div>
-        <p>
-            @(Meet is not null ? DisplayFormat.Date(Meet.StartDate) : string.Empty)
-            @if (Meet?.EndDate is DateOnly endDate && endDate != Meet?.StartDate)
-            {
-                <span> - @DisplayFormat.Date(endDate)</span>
-            }
-            <br />
-            @Meet?.Location<br />
-            @if (Meet is { PhotoCount: > 0 })
-            {
-                <a href="/meets/@Slug/gallery" class="photo-count-link" aria-label="@($"{Meet.PhotoCount} myndir af þessu móti")">
-                    <svg class="photo-count-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
-                        <circle cx="12" cy="13" r="3"/>
-                    </svg>
-                    @Meet.PhotoCount myndir
-                </a>
-            }
-        </p>
+        <MeetHeaderCard Meet="pageData.Meet"
+                        ParticipantCount="Participations.Count"
+                        Winners="_winners"
+                        OnDelete="ShowDeleteDialog" />
 
         @if (_navLinks.Count > 0)
         {
-            <SectionNav Links="_navLinks" />
+            <SectionNav Links="NavLinksKeepingQuery()" />
         }
 
         @if (_showUnpublishedNotice)
@@ -103,48 +67,28 @@
                 break;
         }
 
-        @if (_state == MeetPageState.Results && ShowIpfPointLeaders)
-        {
-            <h2 id="stigahaestu">Stigahæstu keppendur</h2>
-            <div class="leaders-section">
-                <div class="leaders-grid">
-                    @foreach (IGrouping<string, MeetParticipation> gender in Participations.GroupBy(x => x.Gender).OrderByDescending(x => x.Key))
-                    {
-                        <div class="leaders-gender-col">
-                            <Card CssClass="card-flush">
-                                <h3 class="leaders-gender-heading">@gender.Key</h3>
-                                <div class="leaders-card-body">
-                                    @foreach (var leader in gender.OrderByDescending(x => x.IpfPoints).Take(3).Select((x, i) => (Participation: x, Index: i)))
-                                    {
-                                        <div class="leader-row">
-                                            <span class="leader-medal" aria-hidden="true">
-                                                <MedalBadge Rank="@(leader.Index + 1)" />
-                                            </span>
-                                            <div class="leader-info">
-                                                <NavLink class="leader-name" href="@($"/athletes/{leader.Participation.AthleteSlug}")">@leader.Participation.Athlete</NavLink>
-                                                <span class="leader-meta">
-                                                    @leader.Participation.YearOfBirth@(!string.IsNullOrWhiteSpace(leader.Participation.Club) ? $" · {leader.Participation.Club}" : string.Empty) · @DisplayFormat.BodyWeight(leader.Participation.BodyWeight) kg
-                                                </span>
-                                            </div>
-                                            <span class="leader-pts">@DisplayFormat.Points(leader.Participation.IpfPoints)</span>
-                                        </div>
-                                    }
-                                </div>
-                            </Card>
-                        </div>
-                    }
-                </div>
-            </div>
-        }
-
         @if (_state == MeetPageState.Results)
         {
             <h2 id="urslit">Úrslit</h2>
 
-            <MeetResultsSection Participations="Participations"
-                                IncludedDisciplines="IncludedDisciplines"
-                                ShowIpfPoints="ShowIpfPoints"
-                                ShowClubs="ShowClubs" />
+            @if (ShowIpfPointLeaders)
+            {
+                <MeetResultsViewSwitch ShowPoints="ShowPointsView" ShowPointsChanged="SelectView" />
+            }
+
+            @if (ShowPointsView)
+            {
+                <MeetPointsSection Participations="Participations"
+                                   IncludedDisciplines="IncludedDisciplines"
+                                   ShowClubs="ShowClubs" />
+            }
+            else
+            {
+                <MeetResultsSection Participations="Participations"
+                                    IncludedDisciplines="IncludedDisciplines"
+                                    ShowIpfPoints="ShowIpfPoints"
+                                    ShowClubs="ShowClubs" />
+            }
         }
 
         @if (ShowTeamStandings && _teamPointsResponse is not null)
@@ -240,7 +184,10 @@
         NoResults,
     }
 
+    private const string PointsView = "points";
+
     private ConfirmDialog? _deleteDialog;
+    private IReadOnlyList<MeetParticipation> _winners = [];
     private bool _isDeleting;
     private string? _deleteErrorMessage;
     private MeetPageData? _lastPageData;
@@ -255,6 +202,11 @@
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
+
+    [SupplyParameterFromQuery(Name = "view")]
+    public string? View { get; set; }
+
+    private bool ShowPointsView => ShowIpfPointLeaders && View == PointsView;
 
     private MeetDetails? Meet;
     private IReadOnlyList<MeetParticipation> Participations = [];
@@ -293,7 +245,7 @@
         if (state != MeetPageState.Results)
         {
             IReadOnlyList<SectionNav.SectionNavLink> messageNavLinks = state == MeetPageState.Registrations
-                ? [new SectionNav.SectionNavLink("Skráðir keppendur", $"/meets/{Slug}#skradir")]
+                ? [new SectionNav.SectionNavLink("Skráðir keppendur", "#skradir")]
                 : [];
 
             return new MeetPageData(
@@ -341,10 +293,9 @@
         IReadOnlyList<MeetRecordEntry> meetRecords = await recordsTask ?? [];
 
         List<SectionNav.SectionNavLink> navLinks = [];
-        if (showIpfPointLeaders) { navLinks.Add(new SectionNav.SectionNavLink("Stigahæstu keppendur", $"/meets/{Slug}#stigahaestu")); }
-        navLinks.Add(new SectionNav.SectionNavLink("Úrslit", $"/meets/{Slug}#urslit"));
-        if (showTeamStandings) { navLinks.Add(new SectionNav.SectionNavLink("Liðakeppni", $"/meets/{Slug}#lidakeppni")); }
-        if (meetRecords.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Met", $"/meets/{Slug}#met")); }
+        navLinks.Add(new SectionNav.SectionNavLink("Úrslit", "#urslit"));
+        if (showTeamStandings) { navLinks.Add(new SectionNav.SectionNavLink("Liðakeppni", "#lidakeppni")); }
+        if (meetRecords.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Met", "#met")); }
 
         return new MeetPageData(
             meet,
@@ -361,6 +312,19 @@
             state,
             showUnpublishedNotice);
     }
+
+    // Nav links hold only their anchor; the page path and the current query (for example
+    // view=points) are added at render so a section link keeps the chosen view.
+    private IReadOnlyList<SectionNav.SectionNavLink> NavLinksKeepingQuery()
+    {
+        string query = new Uri(NavigationManager.Uri).Query;
+        return [.. _navLinks.Select(l => l with { Href = $"/meets/{Slug}{query}{l.Href}" })];
+    }
+
+    private void SelectView(bool showPoints) =>
+        NavigationManager.NavigateTo(
+            NavigationManager.GetUriWithQueryParameter("view", showPoints ? PointsView : null),
+            replace: true);
 
     // Upcoming wins over unpublished, and unpublished over "no results", so a visitor never
     // learns more about an unpublished meet than its date.

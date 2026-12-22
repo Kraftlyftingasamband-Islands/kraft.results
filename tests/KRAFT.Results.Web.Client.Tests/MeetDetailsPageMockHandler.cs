@@ -16,7 +16,8 @@ internal sealed class MeetDetailsPageMockHandler(
     bool publishedResults = true,
     bool isUpcoming = false,
     List<MeetRecordEntry>? records = null,
-    MeetTeamPointsResponse? teamPoints = null) : HttpMessageHandler
+    MeetTeamPointsResponse? teamPoints = null,
+    bool isClassic = true) : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -37,7 +38,7 @@ internal sealed class MeetDetailsPageMockHandler(
         PublishedInCalendar: true,
         PublishedResults: publishedResults,
         RecordsPossible: false,
-        IsClassic: true,
+        IsClassic: isClassic,
         ShowTeamPoints: teamPoints is not null,
         Disciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
         PhotoCount: photoCount,

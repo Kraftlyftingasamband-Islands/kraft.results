@@ -4,7 +4,10 @@
 <table class="results-table">
     <thead>
         <tr>
-            <th scope="col" class="col-class">Flokkur</th>
+            @if (!ByPoints)
+            {
+                <th scope="col" class="col-class">Flokkur</th>
+            }
             <th scope="col" class="col-rank"></th>
             <th scope="col">Nafn</th>
             @if (ShowClubs)
@@ -22,20 +25,19 @@
             }
         </tr>
     </thead>
-    @foreach (IGrouping<string, MeetParticipation> weightClass in MeetParticipationGroups.ByWeightCategory(Participations))
+    @foreach ((string weightClass, List<MeetParticipation> lifters) in _groups)
     {
-        List<MeetParticipation> lifters = MeetParticipationGroups.InRankOrder(weightClass).ToList();
         <tbody>
             @for (int i = 0; i < lifters.Count; i++)
             {
                 MeetParticipation p = lifters[i];
                 <tr class="@(p.Disqualified ? "row-dq" : null)">
-                    @if (i == 0)
+                    @if (i == 0 && !ByPoints)
                     {
-                        <th scope="rowgroup" rowspan="@lifters.Count" class="class-cell">@weightClass.Key kg</th>
+                        <th scope="rowgroup" rowspan="@lifters.Count" class="class-cell">@weightClass kg</th>
                     }
-                    <td class="col-rank"><MeetResultRank Participation="p" /></td>
-                    <td class="col-name"><MeetResultName Participation="p" /></td>
+                    <td class="col-rank"><MeetResultRank Participation="p" ByPoints="ByPoints" /></td>
+                    <td class="col-name"><MeetResultName Participation="p" ByPoints="ByPoints" /></td>
                     @if (ShowClubs)
                     {
                         <td class="col-club"><MeetResultClub Participation="p" /></td>
@@ -71,4 +73,17 @@
 
     [Parameter]
     public bool ShowClubs { get; init; }
+
+    // Lists the lifters in the given order in one group, without weight-class headers.
+    [Parameter]
+    public bool ByPoints { get; init; }
+
+    private List<(string WeightClass, List<MeetParticipation> Lifters)> _groups = [];
+
+    protected override void OnParametersSet() =>
+        _groups = ByPoints
+            ? [(string.Empty, Participations.ToList())]
+            : MeetParticipationGroups.ByWeightCategory(Participations)
+                .Select(g => (g.Key, MeetParticipationGroups.InRankOrder(g).ToList()))
+                .ToList();
 }

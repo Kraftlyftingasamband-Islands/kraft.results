@@ -14,9 +14,7 @@ internal static class DashboardSpotlightSelection
         candidates
             .Where(c => c.Gender == gender)
             .Select(c => (Candidate: c, Points: c.IpfPoints()))
-            .OrderByDescending(x => x.Points)
-            .ThenBy(x => x.Candidate.BodyWeight)
-            .ThenBy(x => x.Candidate.ParticipationId)
+            .OrderByPointsRank(x => x.Points, x => x.Candidate.BodyWeight, x => x.Candidate.ParticipationId)
             .Select(x => new DashboardBestLifter(
                 x.Candidate.AthleteName,
                 x.Candidate.AthleteSlug,

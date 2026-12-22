@@ -23,4 +23,7 @@ public sealed record class MeetParticipation(
     public IReadOnlyList<string> TotalRecordAgeCategories { get; init; } = [];
 
     public bool IsTotalRecord => TotalRecordAgeCategories.Count != 0;
+
+    // 1-based within gender, by DOMAIN.md § Best lifter ordering; null when the participation is not ranked.
+    public int? PointsRank { get; init; }
 }

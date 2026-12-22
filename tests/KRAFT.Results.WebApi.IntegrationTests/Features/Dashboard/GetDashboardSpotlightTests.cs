@@ -290,6 +290,80 @@ public sealed class GetDashboardSpotlightTests(CollectionFixture fixture) : IAsy
     }
 
     [Fact]
+    public async Task PointsRank_RankOneOfEachGenderIsTheBestLifter()
+    {
+        // Arrange
+        Meet meet = await CreateMeetAsync(Today);
+        string weaker = await CreateAthleteAsync("Weak", "m", new DateOnly(1995, 1, 1));
+        string stronger = await CreateAthleteAsync("Strong", "m", new DateOnly(1995, 1, 1));
+        string woman = await CreateAthleteAsync("Woman", "f", new DateOnly(1995, 1, 1));
+        string otherWoman = await CreateAthleteAsync("Other", "f", new DateOnly(1995, 1, 1));
+        await LiftPowerliftingAsync(meet, weaker, 80m, 100m, 100m, 100m);
+        await LiftPowerliftingAsync(meet, stronger, 80m, 150m, 100m, 150m);
+        await LiftPowerliftingAsync(meet, woman, 60m, 100m, 50m, 100m);
+        await LiftPowerliftingAsync(meet, otherWoman, 60m, 80m, 40m, 80m);
+
+        // Act
+        List<MeetParticipation> participations = await GetParticipationsAsync(meet);
+
+        // Assert
+        DashboardSpotlight spotlight = (await GetDashboardAsync()).Spotlight.ShouldNotBeNull();
+        participations.ShouldSatisfyAllConditions(
+            () => participations.Single(p => p.Gender == "Karlar" && p.PointsRank == 1).AthleteSlug
+                .ShouldBe(spotlight.BestLifterMen.ShouldNotBeNull().AthleteSlug),
+            () => participations.Single(p => p.Gender == "Konur" && p.PointsRank == 1).AthleteSlug
+                .ShouldBe(spotlight.BestLifterWomen.ShouldNotBeNull().AthleteSlug),
+            () => participations.Single(p => p.AthleteSlug == weaker).PointsRank.ShouldBe(2),
+            () => participations.Single(p => p.AthleteSlug == otherWoman).PointsRank.ShouldBe(2));
+    }
+
+    [Fact]
+    public async Task PointsRank_WhenPointsTie_LowerBodyWeightRanksFirstAsOnTheDashboard()
+    {
+        // Arrange — a deadlift meet scores 0 IPF points for everyone, so body weight decides.
+        Meet meet = await CreateMeetAsync(Today, DeadliftMeetTypeId);
+        string heavier = await CreateAthleteAsync("Heavy", "m", new DateOnly(1995, 1, 1));
+        string lighter = await CreateAthleteAsync("Light", "m", new DateOnly(1995, 1, 1));
+        int heavierId = await AddParticipantAsync(meet, heavier, 82m);
+        await RecordAttemptAsync(meet, heavierId, Discipline.Deadlift, 250m, good: true);
+        int lighterId = await AddParticipantAsync(meet, lighter, 78m);
+        await RecordAttemptAsync(meet, lighterId, Discipline.Deadlift, 200m, good: true);
+
+        // Act
+        List<MeetParticipation> participations = await GetParticipationsAsync(meet);
+
+        // Assert
+        DashboardBestLifter men = (await GetDashboardAsync()).Spotlight.ShouldNotBeNull().BestLifterMen.ShouldNotBeNull();
+        participations.ShouldSatisfyAllConditions(
+            () => participations.Single(p => p.PointsRank == 1).AthleteSlug.ShouldBe(men.AthleteSlug),
+            () => participations.Single(p => p.AthleteSlug == lighter).PointsRank.ShouldBe(1),
+            () => participations.Single(p => p.AthleteSlug == heavier).PointsRank.ShouldBe(2));
+    }
+
+    [Fact]
+    public async Task PointsRank_IsNullForDisqualifiedAndZeroTotalParticipations()
+    {
+        // Arrange — the banned lifter keeps his Total but is disqualified; the other has no attempts.
+        Meet meet = await CreateMeetAsync(Today);
+        string man = await CreateAthleteAsync("Ranked", "m", new DateOnly(1995, 1, 1));
+        string banned = await CreateAthleteAsync("Banned", "m", new DateOnly(1995, 1, 1));
+        string noLift = await CreateAthleteAsync("NoLift", "m", new DateOnly(1995, 1, 1));
+        await BanAsync(banned, Today.AddDays(-10), Today.AddDays(10));
+        await LiftPowerliftingAsync(meet, man, 80m, 100m, 100m, 100m);
+        await LiftPowerliftingAsync(meet, banned, 80m, 200m, 150m, 250m);
+        await AddParticipantAsync(meet, noLift, 80m);
+
+        // Act
+        List<MeetParticipation> participations = await GetParticipationsAsync(meet);
+
+        // Assert
+        participations.ShouldSatisfyAllConditions(
+            () => participations.Single(p => p.AthleteSlug == man).PointsRank.ShouldBe(1),
+            () => participations.Single(p => p.AthleteSlug == banned).PointsRank.ShouldBeNull(),
+            () => participations.Single(p => p.AthleteSlug == noLift).PointsRank.ShouldBeNull());
+    }
+
+    [Fact]
     public async Task BestLifter_WhenMeetHasOneGender_OtherSideIsNull()
     {
         // Arrange

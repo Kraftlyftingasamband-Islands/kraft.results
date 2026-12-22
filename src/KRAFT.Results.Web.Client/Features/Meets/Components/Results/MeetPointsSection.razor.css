@@ -1,0 +1,7 @@
+.results-wrap {
+    container-type: inline-size;
+}
+
+.results-group {
+    margin-block-end: 1.5rem;
+}
