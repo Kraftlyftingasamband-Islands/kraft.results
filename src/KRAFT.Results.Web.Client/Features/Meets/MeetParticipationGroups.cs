@@ -27,6 +27,16 @@ internal static class MeetParticipationGroups
             .ThenBy(x => x.Rank)
             .ThenBy(x => x.Athlete);
 
+    // In the points view the lifters arrive in rank order and form one group without a weight-class label.
+    internal static List<(string WeightClass, List<MeetParticipation> Lifters)> ForResults(
+        IEnumerable<MeetParticipation> participations,
+        bool byPoints) =>
+        byPoints
+            ? [(string.Empty, participations.ToList())]
+            : ByWeightCategory(participations)
+                .Select(g => (g.Key, InRankOrder(g).ToList()))
+                .ToList();
+
     // Women first, as in the class view; the API leaves disqualified and zero-total lifters unranked.
     internal static IEnumerable<IGrouping<string, MeetParticipation>> ByPointsRank(
         IEnumerable<MeetParticipation> participations) =>

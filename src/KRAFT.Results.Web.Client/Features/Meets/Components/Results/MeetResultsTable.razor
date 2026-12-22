@@ -81,9 +81,5 @@
     private List<(string WeightClass, List<MeetParticipation> Lifters)> _groups = [];
 
     protected override void OnParametersSet() =>
-        _groups = ByPoints
-            ? [(string.Empty, Participations.ToList())]
-            : MeetParticipationGroups.ByWeightCategory(Participations)
-                .Select(g => (g.Key, MeetParticipationGroups.InRankOrder(g).ToList()))
-                .ToList();
+        _groups = MeetParticipationGroups.ForResults(Participations, ByPoints);
 }
