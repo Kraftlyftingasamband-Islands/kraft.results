@@ -5,7 +5,10 @@
 @attribute [Authorize(Roles = "Admin")]
 
 @using KRAFT.Results.Contracts.Users
+@using System.Globalization
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Meets
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Results
 
 @inject HttpClient HttpClient;
 
@@ -15,38 +18,54 @@
     <ChildContent Context="context">
         @if (context.Any())
         {
-            <div class="card-grid">
-                @foreach (UserSummary user in context)
-                {
-                    <Card CssClass="user-card">
-                        <div class="user-body">
-                            <div class="user-name">@user.Name</div>
-                            @if (user.Email is not null)
-                            {
-                                <div class="user-email">@user.Email</div>
-                            }
-                            @if (user.Roles.Count > 0)
-                            {
-                                <div class="user-roles" role="group" aria-label="Hlutverk">
+            <div class="user-filters">
+                <input class="user-search"
+                       type="search"
+                       autocomplete="off"
+                       placeholder="Leita að nafni eða netfangi"
+                       aria-label="Leita"
+                       @bind="_search"
+                       @bind:event="oninput" />
+                <FilterSegment Label="Hlutverk"
+                               Choices="RoleChoices(context)"
+                               Selected="_role"
+                               SelectedChanged="role => _role = role" />
+            </div>
+
+            IReadOnlyList<UserSummary> visible = Filter(context);
+            @if (visible.Count > 0)
+            {
+                <ul class="user-rows">
+                    @foreach (UserSummary user in visible)
+                    {
+                        <li>
+                            <a class="user-row" href="@($"/users/{user.UserId}/edit")" aria-label="@($"Breyta {user.Name}")">
+                                <span class="user-avatar" aria-hidden="true">@Initials(user.Name)</span>
+                                <span class="user-name">@user.Name</span>
+                                @if (user.Email is not null)
+                                {
+                                    <span class="user-email">@user.Email</span>
+                                }
+                                else
+                                {
+                                    <span class="user-email">Ekkert netfang</span>
+                                }
+                                <span class="user-roles">
                                     @foreach (string role in user.Roles)
                                     {
-                                        <span class="badge">@role</span>
+                                        <span class="user-tag @(role == AdminRole ? "user-tag-admin" : null)">@role</span>
                                     }
-                                </div>
-                            }
-                        </div>
-                        <div class="user-footer">
-                            <span class="user-date">@DisplayFormat.Date(user.CreatedOn)</span>
-                            <a href="@($"/users/{user.UserId}/edit")" class="btn-edit" aria-label="@($"Breyta {user.Name}")">
-                                <svg class="btn-edit-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M11.5 1.5l3 3L5 14H2v-3L11.5 1.5z"/>
-                                </svg>
-                                <span>Breyta</span>
+                                </span>
+                                <span class="user-date">@DisplayFormat.Date(user.CreatedOn)</span>
                             </a>
-                        </div>
-                    </Card>
-                }
-            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="user-none">Enginn notandi fannst.</p>
+            }
         }
         else
         {
@@ -56,6 +75,47 @@
 </DataLoader>
 
 @code {
+    private const string AdminRole = "Admin";
+    private static readonly string[] s_roles = [AdminRole, "Editor", "User"];
+
+    private string _search = string.Empty;
+    private string _role = string.Empty;
+
+    private static IReadOnlyList<MeetResultsFilterChoice> RoleChoices(IReadOnlyCollection<UserSummary> users)
+    {
+        List<MeetResultsFilterChoice> choices = [new(string.Empty, $"Allir ({users.Count})")];
+        foreach (string role in s_roles)
+        {
+            choices.Add(new(role, $"{role} ({users.Count(u => u.Roles.Contains(role))})"));
+        }
+
+        return choices;
+    }
+
+    private static string Initials(string name)
+    {
+        string[] words = name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return words.Length switch
+        {
+            0 => string.Empty,
+            1 => char.ToUpper(words[0][0], CultureInfo.CurrentCulture).ToString(),
+            _ => string.Concat(
+                char.ToUpper(words[0][0], CultureInfo.CurrentCulture),
+                char.ToUpper(words[^1][0], CultureInfo.CurrentCulture)),
+        };
+    }
+
+    private IReadOnlyList<UserSummary> Filter(IReadOnlyCollection<UserSummary> users)
+    {
+        string text = _search.Trim();
+        return users
+            .Where(u => _role.Length == 0 || u.Roles.Contains(_role))
+            .Where(u => text.Length == 0
+                || u.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+                || (u.Email?.Contains(text, StringComparison.CurrentCultureIgnoreCase) ?? false))
+            .ToList();
+    }
+
     private async Task<IReadOnlyCollection<UserSummary>?> LoadAsync()
     {
         return await HttpClient.GetFromJsonAsync<IReadOnlyCollection<UserSummary>>("/users");

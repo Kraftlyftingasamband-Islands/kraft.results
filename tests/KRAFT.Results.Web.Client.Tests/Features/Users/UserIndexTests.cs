@@ -61,7 +61,7 @@ public sealed class UserIndexTests : IDisposable
     }
 
     [Fact]
-    public void ShowsUserCards_WhenUsersAreLoaded()
+    public void ShowsUserRows_WhenUsersAreLoaded()
     {
         // Arrange
         List<UserSummary> users =
@@ -77,7 +77,7 @@ public sealed class UserIndexTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll(".card-grid .card").Count.ShouldBe(2);
+            cut.FindAll(".user-row").Count.ShouldBe(2);
         });
     }
 
@@ -101,9 +101,99 @@ public sealed class UserIndexTests : IDisposable
         });
     }
 
+    [Fact]
+    public void FiltersRowsByName_WhenSearchTextEntered()
+    {
+        IRenderedComponent<UserIndex> cut = RenderSample();
+
+        cut.Find(".user-search").Input("ANNA");
+
+        cut.FindAll(".user-row").Count.ShouldBe(1);
+        cut.Find(".user-name").TextContent.ShouldBe("Anna Karlsdottir");
+    }
+
+    [Fact]
+    public void FiltersRowsByEmail_WhenSearchTextEntered()
+    {
+        IRenderedComponent<UserIndex> cut = RenderSample();
+
+        cut.Find(".user-search").Input("jon@");
+
+        cut.FindAll(".user-row").Count.ShouldBe(1);
+        cut.Find(".user-name").TextContent.ShouldBe("Jon Jonsson");
+    }
+
+    [Fact]
+    public void FiltersRowsByRole_WhenRoleButtonClicked()
+    {
+        IRenderedComponent<UserIndex> cut = RenderSample();
+
+        cut.FindAll(".filter-segment button").Single(b => b.TextContent.StartsWith("Editor", StringComparison.Ordinal)).Click();
+
+        cut.FindAll(".user-row").Count.ShouldBe(1);
+        cut.Find(".user-name").TextContent.ShouldBe("Multi Role");
+    }
+
+    [Fact]
+    public void ShowsRoleCounts_CountingMultiRoleUserInEachRole()
+    {
+        IRenderedComponent<UserIndex> cut = RenderSample();
+
+        string[] labels = cut.FindAll(".filter-segment button").Select(b => b.TextContent).ToArray();
+
+        labels.ShouldBe(["Allir (3)", "Admin (2)", "Editor (1)", "User (1)"]);
+    }
+
+    [Fact]
+    public void ShowsNoMatchMessage_WhenNothingMatches()
+    {
+        IRenderedComponent<UserIndex> cut = RenderSample();
+
+        cut.Find(".user-search").Input("zzz");
+
+        cut.FindAll(".user-row").ShouldBeEmpty();
+        cut.Find(".user-none").TextContent.ShouldBe("Enginn notandi fannst.");
+    }
+
+    [Fact]
+    public void ShowsMutedPlaceholder_WhenUserHasNoEmail()
+    {
+        RegisterHttpClient([new(1, "Thor Magnusson", null, DateTime.Today, ["User"])]);
+
+        IRenderedComponent<UserIndex> cut = _context.Render<UserIndex>();
+
+        cut.WaitForAssertion(() => cut.Find(".user-email").TextContent.ShouldBe("Ekkert netfang"));
+    }
+
+    [Fact]
+    public void RowLinksToEditPage_WithInitialsAndAdminTag()
+    {
+        IRenderedComponent<UserIndex> cut = RenderSample();
+
+        AngleSharp.Dom.IElement row = cut.FindAll(".user-row")[0];
+
+        row.GetAttribute("href").ShouldBe("/users/1/edit");
+        row.GetAttribute("aria-label").ShouldBe("Breyta Jon Jonsson");
+        row.QuerySelector(".user-avatar")!.TextContent.ShouldBe("JJ");
+        row.QuerySelector(".user-tag-admin")!.TextContent.ShouldBe("Admin");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
+    }
+
+    private IRenderedComponent<UserIndex> RenderSample()
+    {
+        RegisterHttpClient(
+        [
+            new(1, "Jon Jonsson", "jon@example.com", DateTime.Today, ["Admin"]),
+            new(2, "Anna Karlsdottir", "anna@example.com", DateTime.Today, ["User"]),
+            new(3, "Multi Role", "multi@example.com", DateTime.Today, ["Admin", "Editor"]),
+        ]);
+        IRenderedComponent<UserIndex> cut = _context.Render<UserIndex>();
+        cut.WaitForElement(".user-row");
+        return cut;
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
