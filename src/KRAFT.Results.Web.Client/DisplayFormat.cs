@@ -52,6 +52,9 @@ public static class DisplayFormat
     public static string DayMonthShort(DateOnly value) =>
         value.ToString("d. MMM", IcelandicCulture);
 
+    public static string DayMonthLong(DateOnly value) =>
+        value.ToString("d. MMMM", IcelandicCulture);
+
     public static string MonthName(DateOnly value)
     {
         string name = value.ToString("MMMM", IcelandicCulture);

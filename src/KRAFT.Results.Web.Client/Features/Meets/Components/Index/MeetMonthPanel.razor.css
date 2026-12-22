@@ -20,3 +20,7 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
 }
+
+.meet-month-continued {
+    margin-block-start: 1.25rem;
+}

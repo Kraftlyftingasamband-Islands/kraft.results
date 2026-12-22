@@ -30,6 +30,11 @@
     }
 </section>
 
+<section class="meet-overview-section" aria-labelledby="meet-overview-years">
+    <h2 id="meet-overview-years" class="meet-overview-heading">Öll ár</h2>
+    <MeetYearBoard Years="Years" />
+</section>
+
 @code {
     private const int UpcomingShown = 5;
 
@@ -37,6 +42,9 @@
 
     [Parameter, EditorRequired]
     public required MeetOverview Overview { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<MeetYearCount> Years { get; set; }
 
     private static RenderFragment MonthPanels(IEnumerable<MeetSummary> meets) => __builder =>
     {

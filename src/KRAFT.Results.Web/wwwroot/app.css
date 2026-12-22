@@ -157,6 +157,16 @@
     --chart-tooltip-text-soft: #d4d4d8;
     --chart-tooltip-link: #fca5b5;
     --chart-gain: var(--color-success-dark);
+
+    /* Meet year board: square shading by meet count (1–9, 10–19, 20–29, 30 or more) */
+    --meet-board-level-1: color-mix(in oklch, var(--color-primary) 7%, white);
+    --meet-board-level-2: color-mix(in oklch, var(--color-primary) 20%, white);
+    --meet-board-level-3: color-mix(in oklch, var(--color-primary) 38%, white);
+    --meet-board-level-4: var(--color-primary);
+    --meet-board-level-4-text: var(--color-white);
+
+    /* Meet year page: the line marking today between finished and coming meets */
+    --meet-today-line: var(--color-primary);
 }
 
 *, *::before, *::after {
