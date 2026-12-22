@@ -25,3 +25,19 @@
 .club-hero-text ::deep .admin-actions {
     margin-block-start: 0.5rem;
 }
+
+/* The logo stays beside the name on a phone; only the panel stacks under the identity. */
+.club-hero .hero-identity {
+    flex-wrap: nowrap;
+}
+
+.hero-identity ::deep .team-logo {
+    flex-shrink: 0;
+}
+
+@media (max-width: 30rem) {
+    .hero-identity ::deep .team-logo {
+        width: 3.5rem;
+        height: 3.5rem;
+    }
+}
