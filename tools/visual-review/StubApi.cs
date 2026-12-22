@@ -1,12 +1,14 @@
 #:sdk Microsoft.NET.Sdk.Web
 
 // Each meet serves the same participations: a domestic meet with results, an international
-// meet with results and an upcoming international meet with registered lifters.
+// meet with results, an upcoming international meet with registered lifters and an old domestic
+// meet whose body weights are unknown.
 (string Slug, string Fixture)[] meets =
 [
     ("visual-review-meet", "meet.json"),
     ("visual-review-international", "meet-international.json"),
     ("visual-review-registrations", "meet-registrations.json"),
+    ("visual-review-old-meet", "meet-old.json"),
 ];
 
 string fixtures = Path.Combine(AppContext.BaseDirectory, "fixtures");
