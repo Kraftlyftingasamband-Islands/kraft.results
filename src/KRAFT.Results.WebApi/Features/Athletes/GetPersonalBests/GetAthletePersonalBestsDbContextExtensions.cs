@@ -83,6 +83,7 @@ internal static class GetAthletePersonalBestsDbContextExtensions
             .AsNoTracking()
             .Where(x => x.Participation.Athlete.Slug == slug)
             .Where(x => !x.Participation.Disqualified)
+            .Where(x => x.Participation.Meet.PublishedResults)
             .Where(x => x.Good)
             .Where(x => x.Weight > 0)
             .GroupBy(x => new
@@ -104,6 +105,7 @@ internal static class GetAthletePersonalBestsDbContextExtensions
             .AsNoTracking()
             .Where(p => p.Athlete.Slug == slug)
             .Where(p => !p.Disqualified)
+            .Where(p => p.Meet.PublishedResults)
             .Where(p => p.Meet.Category == MeetCategory.Powerlifting)
             .Where(p => p.Total > 0)
             .GroupBy(p => new

@@ -432,6 +432,42 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
     }
 
     [Fact]
+    public async Task WhenMeetIsUnpublished_BackfillDoesNotCreateRecord()
+    {
+        // Arrange
+        int weightCategoryId = TestSeedConstants.WeightCategory.Id105Kg;
+
+        await ResetRecordSlotAsync(TestSeedConstants.AgeCategory.Masters4Id, weightCategoryId);
+
+        int unpublishedMeetId = await CreateMeetAndGetIdAsync(isRaw: true, publishedResults: false);
+        string athleteSlug = await CreateAthleteAsync("BkfUnpub", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(unpublishedMeetId, athleteSlug, HeavyBodyWeight);
+
+        await RecordAttemptAsync(unpublishedMeetId, participationId, Discipline.Squat, 1, 300.0m);
+        await RecordAttemptAsync(unpublishedMeetId, participationId, Discipline.Bench, 1, 200.0m);
+        await RecordAttemptAsync(unpublishedMeetId, participationId, Discipline.Deadlift, 1, 350.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        IServiceScopeFactory scopeFactory = scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>();
+        using BackfillRecordsJob job = new(scopeFactory, NullLogger<BackfillRecordsJob>.Instance);
+
+        // Act
+        await job.StartAsync(CancellationToken.None);
+        await (job.ExecuteTask ?? Task.CompletedTask);
+
+        // Assert
+        await using AsyncServiceScope assertScope = fixture.Factory.Services.CreateAsyncScope();
+        ResultsDbContext assertDb = assertScope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+
+        List<RecordEntity> records = await assertDb.Set<RecordEntity>()
+            .Where(r => r.Attempt!.ParticipationId == participationId)
+            .ToListAsync(CancellationToken.None);
+
+        records.ShouldBeEmpty("unpublished meets should not get records via backfill");
+    }
+
+    [Fact]
     public async Task WhenBackfillRuns_BenchAndDeadliftFromPowerliftingMeetAlsoCreateSingleLiftRecords()
     {
         // Arrange — a bench attempt from a powerlifting meet should create Bench (Cat=2) and
@@ -1371,11 +1407,13 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
     private async Task<int> CreateMeetAndGetIdAsync(
         bool isRaw,
         int? meetTypeId = null,
-        DateOnly? startDate = null)
+        DateOnly? startDate = null,
+        bool publishedResults = true)
     {
         CreateMeetCommandBuilder builder = new CreateMeetCommandBuilder()
             .WithIsRaw(isRaw)
             .WithRecordsPossible(true)
+            .WithPublishedResults(publishedResults)
             .WithStartDate(startDate ?? new DateOnly(2025, 3, 15));
 
         if (meetTypeId.HasValue)

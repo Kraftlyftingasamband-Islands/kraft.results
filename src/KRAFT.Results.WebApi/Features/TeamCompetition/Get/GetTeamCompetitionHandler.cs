@@ -24,6 +24,7 @@ internal sealed class GetTeamCompetitionHandler
         List<TeamPointRow> rows = await _dbContext.Set<Participation>()
             .Where(p => !p.Disqualified)
             .Where(p => p.Meet.IsInTeamCompetition)
+            .Where(p => p.Meet.PublishedResults)
             .Where(p => p.Meet.StartDate.Year == year)
             .Where(p => p.ClubId != null)
             .Where(p => p.TeamPoints != null && p.TeamPoints > 0)

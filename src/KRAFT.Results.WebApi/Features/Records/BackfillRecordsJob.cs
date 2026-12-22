@@ -65,7 +65,7 @@ internal sealed class BackfillRecordsJob(
                 .Where(a => a.Good)
                 .Where(a => a.Weight > 0)
                 .Where(a => a.Participation.Athlete.Country == Country.Iceland)
-                .Where(a => a.Participation.Meet.RecordsPossible)
+                .Where(a => a.Participation.Meet.RecordsPossible && a.Participation.Meet.PublishedResults)
                 .Where(a => a.Participation.Meet.IsRaw == group.Key.IsRaw)
                 .Where(a => a.Participation.WeightCategoryId == group.Key.WeightCategoryId)
                 .ToListAsync(stoppingToken);
@@ -224,7 +224,7 @@ internal sealed class BackfillRecordsJob(
             .Where(a => a.Good)
             .Where(a => a.Weight > 0)
             .Where(a => a.Participation.Athlete.Country == Country.Iceland)
-            .Where(a => a.Participation.Meet.RecordsPossible)
+            .Where(a => a.Participation.Meet.RecordsPossible && a.Participation.Meet.PublishedResults)
             .Select(a => new AttemptProjection(
                 a.Discipline,
                 a.Participation.Meet.Category,
@@ -295,7 +295,7 @@ internal sealed class BackfillRecordsJob(
         List<TotalProjection> totalProjections = await dbContext.Set<Participation>()
             .AsNoTracking()
             .Where(p => p.Athlete.Country == Country.Iceland)
-            .Where(p => p.Meet.RecordsPossible)
+            .Where(p => p.Meet.RecordsPossible && p.Meet.PublishedResults)
             .Where(p => p.Total > 0)
             .Select(p => new TotalProjection(
                 p.Meet.Category,
