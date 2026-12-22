@@ -15,7 +15,6 @@ internal sealed class MeetDetailsPageMockHandler(
     DateOnly? endDate = null,
     bool publishedResults = true,
     bool isUpcoming = false,
-    List<MeetRecordEntry>? records = null,
     MeetTeamPointsResponse? teamPoints = null,
     bool isClassic = true) : HttpMessageHandler
 {
@@ -67,14 +66,6 @@ internal sealed class MeetDetailsPageMockHandler(
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(participations),
-            };
-        }
-
-        if (path.EndsWith("/records", StringComparison.OrdinalIgnoreCase))
-        {
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(records ?? []),
             };
         }
 

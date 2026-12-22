@@ -51,6 +51,9 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 m.Category,
                 p.Disqualified,
                 GenderDisplay = p.Athlete.Gender == "f" ? "Konur" : "Karlar",
+
+                // Every round counts here, unlike Attempts below: a good 4th attempt can set a lift record.
+                HasRecord = p.Attempts.Any(a => a.Records.AsQueryable().Any(MeetRecordFilter.SetAtMeet)),
                 Attempts = p.Attempts
                     .Where(a => a.Round < 4)
                     .Select(a => new
@@ -122,6 +125,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 {
                     TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(r.Attempts.Select(a => a.Records), r.Gender),
                     PointsRank = pointsRanks.TryGetValue(r.ParticipationId, out int pointsRank) ? pointsRank : null,
+                    HasRecord = r.HasRecord,
                 };
             })
             .ToList();

@@ -370,6 +370,346 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void FilterBar_OffersEveryoneWomenAndMen_WhenMeetHasBothGenders()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-gender").ShouldNotBeNull());
+        cut.FindAll(".filter-gender button").Select(b => b.TextContent.Trim()).ShouldBe(["Allir", "Konur", "Karlar"]);
+        cut.Find(".filter-gender button[aria-pressed='true']").TextContent.Trim().ShouldBe("Allir");
+    }
+
+    [Fact]
+    public void FilterBar_HidesGenderAndAgeChoices_WhenMeetHasOneOfEach()
+    {
+        // Arrange
+        RegisterHttpClient(participations: [MakeParticipation(gender: "Karlar")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#urslit").ShouldNotBeNull());
+        cut.FindAll(".filter-gender").Count.ShouldBe(0);
+        cut.FindAll(".filter-age").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void FilterBar_OffersAllAgeCategoriesFirst_ThenTheMeetsCategoriesInClassOrder()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-age").ShouldNotBeNull());
+        cut.FindAll(".filter-age button").Select(b => b.TextContent.Trim())
+            .ShouldBe(["Allir aldursflokkar", "Unglingaflokkur", "Opinn flokkur", "Öldungaflokkur 1"]);
+    }
+
+    [Fact]
+    public void GenderInAddress_ShowsOnlyThatGender()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(gender: "f");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-gender button[aria-pressed='true']").TextContent.Trim().ShouldBe("Konur"));
+        TableNames(cut).ShouldBe(["Anna Önnudóttir", "Bára Báru"]);
+    }
+
+    [Theory]
+    [InlineData("x")]
+    [InlineData("M")]
+    public void UnknownGenderInAddress_IsTreatedAsUnset(string gender)
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(gender: gender);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-gender button[aria-pressed='true']").TextContent.Trim().ShouldBe("Allir"));
+        TableNames(cut).Count.ShouldBe(6);
+    }
+
+    [Fact]
+    public void GenderTheMeetLacks_IsTreatedAsUnset()
+    {
+        // Arrange
+        RegisterHttpClient(participations: [MakeParticipation(gender: "Karlar")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(gender: "f");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-count").TextContent.Trim().ShouldBe("1 keppandi"));
+        TableNames(cut).ShouldBe(["Jón Jónsson"]);
+    }
+
+    [Fact]
+    public void AgeCategoryInAddress_ShowsOnlyThatAgeCategory()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(ageCategory: "masters1");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-age button[aria-pressed='true']").TextContent.Trim().ShouldBe("Öldungaflokkur 1"));
+        TableNames(cut).ShouldBe(["Bára Báru", "Einar Einarsson", "Gunnar Gunnarsson"]);
+    }
+
+    [Theory]
+    [InlineData("masters4")]
+    [InlineData("nonsense")]
+    public void AgeCategoryTheMeetLacks_IsTreatedAsUnset(string ageCategory)
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(ageCategory: ageCategory);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-age button[aria-pressed='true']").TextContent.Trim().ShouldBe("Allir aldursflokkar"));
+        TableNames(cut).Count.ShouldBe(6);
+    }
+
+    [Fact]
+    public void RecordsButton_CountsLiftersWithARecord_WhateverTheOtherFilters()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(gender: "f", ageCategory: "open");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-records").TextContent.Trim().ShouldBe("Met (3)"));
+        cut.Find(".filter-records").GetAttribute("aria-pressed").ShouldBe("false");
+    }
+
+    [Fact]
+    public void RecordsButton_IsHidden_WhenNoLifterHasARecord()
+    {
+        // Arrange
+        RegisterHttpClient(participations: PointsMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#urslit").ShouldNotBeNull());
+        cut.FindAll(".filter-records").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void RecordsInAddress_ShowsExactlyTheLiftersWithARecord_DisqualifiedIncluded()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(records: "true");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-records").GetAttribute("aria-pressed").ShouldBe("true"));
+        TableNames(cut).ShouldBe(["Anna Önnudóttir", "Einar Einarsson", "Gunnar Gunnarsson"]);
+    }
+
+    [Fact]
+    public void RecordsValueOtherThanTrue_IsTreatedAsUnset()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(records: "yes");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-records").GetAttribute("aria-pressed").ShouldBe("false"));
+        TableNames(cut).Count.ShouldBe(6);
+    }
+
+    [Fact]
+    public void Filters_Combine()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(gender: "m", ageCategory: "masters1", records: "true");
+
+        // Assert
+        cut.WaitForAssertion(() => TableNames(cut).ShouldBe(["Einar Einarsson", "Gunnar Gunnarsson"]));
+    }
+
+    [Fact]
+    public void PointsView_FilteredList_KeepsWholeMeetRank()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet(), calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points", gender: "m", ageCategory: "masters1");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".points-results").ShouldNotBeNull());
+        TableNames(cut).ShouldBe(["Einar Einarsson"]);
+        cut.FindAll(".points-results .results-table .col-rank .medal-badge").Select(m => m.TextContent).ShouldBe(["2"]);
+    }
+
+    [Fact]
+    public void Status_CountsEveryLifter_WhenNothingIsFiltered()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-count").TextContent.Trim().ShouldBe("6 keppendur"));
+        cut.Find(".results-count").GetAttribute("role").ShouldBe("status");
+    }
+
+    [Fact]
+    public void Status_CountsShownOfAllLifters_WhenFiltered()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(gender: "f");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-count").TextContent.Trim().ShouldBe("2 af 6 keppendum"));
+    }
+
+    [Fact]
+    public void Status_CountsOnlyRankedLifters_InPointsView()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet(), calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-count").TextContent.Trim().ShouldBe("5 af 6 keppendum"));
+    }
+
+    [Fact]
+    public void ShowsNoMatchMessage_WhenNoLifterPassesTheFilters()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(gender: "f", ageCategory: "junior");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-count").TextContent.Trim().ShouldBe("0 af 6 keppendum"));
+        cut.Find(".meet-message").TextContent.Trim().ShouldBe("Enginn keppandi passar við valið.");
+        cut.FindAll(".results-table").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Filters_DoNotAffectTeamStandings()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet(), teamPoints: MakeTeamPoints());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(gender: "f", ageCategory: "junior");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#lidakeppni").ShouldNotBeNull());
+        cut.FindAll(".standings-list li").Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(".filter-gender", 1, "http://localhost/meets/test-meet?gender=f")]
+    [InlineData(".filter-gender", 2, "http://localhost/meets/test-meet?gender=m")]
+    [InlineData(".filter-age", 3, "http://localhost/meets/test-meet?ageCategory=masters1")]
+    public void ChoosingAFilter_StoresItInAddress(string group, int index, string expected)
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find(group).ShouldNotBeNull());
+
+        // Act
+        cut.FindAll($"{group} button")[index].Click();
+
+        // Assert
+        _context.Services.GetRequiredService<NavigationManager>().Uri.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(".filter-gender")]
+    [InlineData(".filter-age")]
+    public void ChoosingAll_RemovesFilterFromAddress(string group)
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(gender: "f", ageCategory: "open");
+        cut.WaitForAssertion(() => cut.Find(group).ShouldNotBeNull());
+
+        // Act
+        cut.FindAll($"{group} button")[0].Click();
+
+        // Assert
+        string uri = _context.Services.GetRequiredService<NavigationManager>().Uri;
+        uri.ShouldBe(group == ".filter-gender"
+            ? "http://localhost/meets/test-meet?ageCategory=open"
+            : "http://localhost/meets/test-meet?gender=f");
+    }
+
+    [Fact]
+    public void TogglingRecords_StoresItInAddress()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find(".filter-records").ShouldNotBeNull());
+
+        // Act
+        cut.Find(".filter-records").Click();
+
+        // Assert
+        _context.Services.GetRequiredService<NavigationManager>().Uri.ShouldBe("http://localhost/meets/test-meet?records=true");
+    }
+
+    [Fact]
+    public void TogglingRecordsOff_RemovesItFromAddress()
+    {
+        // Arrange
+        RegisterHttpClient(participations: FilterMeet());
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(records: "true");
+        cut.WaitForAssertion(() => cut.Find(".filter-records").ShouldNotBeNull());
+
+        // Act
+        cut.Find(".filter-records").Click();
+
+        // Assert
+        _context.Services.GetRequiredService<NavigationManager>().Uri.ShouldBe("http://localhost/meets/test-meet");
+    }
+
+    [Fact]
     public void ShowsPhotoCountLink_WhenPhotoCountIsGreaterThanZero()
     {
         // Arrange
@@ -536,7 +876,6 @@ public sealed class MeetDetailsPageTests : IDisposable
         // Arrange
         RegisterHttpClient(
             publishedResults: false,
-            records: [MakeRecord()],
             teamPoints: MakeTeamPoints());
 
         // Act
@@ -588,7 +927,6 @@ public sealed class MeetDetailsPageTests : IDisposable
         RegisterHttpClient(
             participations: participations,
             publishedResults: false,
-            records: [MakeRecord()],
             teamPoints: MakeTeamPoints(),
             isAdmin: true);
 
@@ -599,7 +937,6 @@ public sealed class MeetDetailsPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".unpublished-notice").TextContent.Trim().ShouldBe("Úrslit eru ekki birt. Aðeins stjórnendur sjá þau."));
         cut.Find("h2#urslit").ShouldNotBeNull();
         cut.Find("h2#lidakeppni").ShouldNotBeNull();
-        cut.Find("#met").ShouldNotBeNull();
         cut.Find(".results-table").ShouldNotBeNull();
         cut.FindAll(".meet-message").Count.ShouldBe(0);
     }
@@ -650,6 +987,20 @@ public sealed class MeetDetailsPageTests : IDisposable
         MakeParticipation(participationId: 5, athlete: "Sigga Sig", athleteSlug: "sigga-sig", gender: "Konur", weightCategory: "63", ipfPoints: 0m, pointsRank: null, total: 0m),
     ];
 
+    // Two genders, two age categories; Gunnar is disqualified but set a record before bombing out.
+    private static List<MeetParticipation> FilterMeet() =>
+    [
+        MakeParticipation(participationId: 1, athlete: "Anna Önnudóttir", gender: "Konur", weightCategory: "63", ipfPoints: 60m, pointsRank: 2, hasRecord: true),
+        MakeParticipation(participationId: 2, athlete: "Bára Báru", gender: "Konur", weightCategory: "63", ipfPoints: 65m, pointsRank: 1, ageCategory: "Öldungaflokkur 1", ageCategorySlug: "masters1"),
+        MakeParticipation(participationId: 3, athlete: "Davíð Davíðsson", gender: "Karlar", ipfPoints: 80m, pointsRank: 1),
+        MakeParticipation(participationId: 4, athlete: "Einar Einarsson", gender: "Karlar", ipfPoints: 70m, pointsRank: 2, ageCategory: "Öldungaflokkur 1", ageCategorySlug: "masters1", hasRecord: true),
+        MakeParticipation(participationId: 5, athlete: "Gunnar Gunnarsson", gender: "Karlar", ipfPoints: 0m, ageCategory: "Öldungaflokkur 1", ageCategorySlug: "masters1", disqualified: true, hasRecord: true),
+        MakeParticipation(participationId: 6, athlete: "Jón Jónsson", gender: "Karlar", weightCategory: "93", ipfPoints: 60m, pointsRank: 3, ageCategory: "Unglingaflokkur", ageCategorySlug: "junior"),
+    ];
+
+    private static List<string> TableNames(IRenderedComponent<MeetDetailsPage> cut) =>
+        [.. cut.FindAll(".results-table .result-name").Select(a => a.TextContent)];
+
     private static MeetParticipation MakeParticipation(
         decimal ipfPoints = 0m,
         IEnumerable<MeetAttempt>? attempts = null,
@@ -660,7 +1011,10 @@ public sealed class MeetDetailsPageTests : IDisposable
         string weightCategory = "83",
         int? pointsRank = null,
         bool disqualified = false,
-        decimal total = 600m) =>
+        decimal total = 600m,
+        string ageCategory = "Opinn flokkur",
+        string ageCategorySlug = "open",
+        bool hasRecord = false) =>
         new(
             ParticipationId: participationId,
             MeetId: 1,
@@ -669,8 +1023,8 @@ public sealed class MeetDetailsPageTests : IDisposable
             AthleteSlug: athleteSlug,
             Gender: gender,
             YearOfBirth: 1990,
-            AgeCategory: "Opinn flokkur",
-            AgeCategorySlug: "open",
+            AgeCategory: ageCategory,
+            AgeCategorySlug: ageCategorySlug,
             WeightCategory: weightCategory,
             Club: string.Empty,
             ClubSlug: string.Empty,
@@ -682,20 +1036,28 @@ public sealed class MeetDetailsPageTests : IDisposable
             Attempts: attempts ?? [])
         {
             PointsRank = pointsRank,
+            HasRecord = hasRecord,
         };
-
-    private static MeetRecordEntry MakeRecord() =>
-        new("Jón Jónsson", "jon-jonsson", "Hnébeygja", "83", "Opinn flokkur", 200m, true);
 
     private static MeetTeamPointsResponse MakeTeamPoints() =>
         new(true, [], [new TeamCompetitionStanding(1, "Ármann", "ÁRM", "armann", null, 12)], []);
 
-    private IRenderedComponent<MeetDetailsPage> RenderPage(string? view = null)
+    private IRenderedComponent<MeetDetailsPage> RenderPage(
+        string? view = null,
+        string? gender = null,
+        string? ageCategory = null,
+        string? records = null)
     {
         NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo(navigation.GetUriWithQueryParameters(
             "/meets/test-meet",
-            new Dictionary<string, object?> { ["view"] = view }));
+            new Dictionary<string, object?>
+            {
+                ["view"] = view,
+                ["gender"] = gender,
+                ["ageCategory"] = ageCategory,
+                ["records"] = records,
+            }));
 
         return _context.Render<MeetDetailsPage>(parameters => parameters.Add(p => p.Slug, "test-meet"));
     }
@@ -710,7 +1072,6 @@ public sealed class MeetDetailsPageTests : IDisposable
         DateOnly? endDate = null,
         bool publishedResults = true,
         bool isUpcoming = false,
-        List<MeetRecordEntry>? records = null,
         MeetTeamPointsResponse? teamPoints = null,
         bool isAdmin = false,
         bool isClassic = true)
@@ -724,7 +1085,6 @@ public sealed class MeetDetailsPageTests : IDisposable
             endDate,
             publishedResults,
             isUpcoming,
-            records,
             teamPoints,
             isClassic);
 

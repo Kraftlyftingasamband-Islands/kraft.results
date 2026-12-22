@@ -26,4 +26,7 @@ public sealed record class MeetParticipation(
 
     // 1-based within gender, by DOMAIN.md § Best lifter ordering; null when the participation is not ranked.
     public int? PointsRank { get; init; }
+
+    // True when any attempt, a 4th attempt included, set a record at this meet (lift, single-lift or total).
+    public bool HasRecord { get; init; }
 }

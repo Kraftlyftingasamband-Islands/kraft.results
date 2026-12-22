@@ -1,0 +1,25 @@
+<div class="filter-segment @Class" role="group" aria-label="@Label">
+    @foreach (MeetResultsFilterChoice choice in Choices)
+    {
+        <button type="button"
+                aria-pressed="@(choice.Value == Selected ? "true" : "false")"
+                @onclick="() => SelectedChanged.InvokeAsync(choice.Value)">@choice.Label</button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MeetResultsFilterChoice> Choices { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Selected { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public EventCallback<string> SelectedChanged { get; set; }
+}

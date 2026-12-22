@@ -10,9 +10,12 @@ internal static class MeetParticipationGroups
         participations
             .Where(x => !string.IsNullOrEmpty(x.AgeCategory))
             .GroupBy(x => new GenderAgeCategory(x.Gender, x.AgeCategory, x.AgeCategorySlug))
-            .OrderBy(x => Array.IndexOf(Constants.AgeCategoryOrder, x.Key.AgeCategorySlug.Length > 0 ? char.ToUpperInvariant(x.Key.AgeCategorySlug[0]) : ' '))
+            .OrderBy(x => AgeCategoryRank(x.Key.AgeCategorySlug))
             .ThenBy(x => x.Key.AgeCategorySlug)
             .ThenByDescending(x => x.Key.Gender);
+
+    internal static int AgeCategoryRank(string ageCategorySlug) =>
+        Array.IndexOf(Constants.AgeCategoryOrder, ageCategorySlug.Length > 0 ? char.ToUpperInvariant(ageCategorySlug[0]) : ' ');
 
     internal static IEnumerable<IGrouping<string, MeetParticipation>> ByWeightCategory(
         IEnumerable<MeetParticipation> participations) =>

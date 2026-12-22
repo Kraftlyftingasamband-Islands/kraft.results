@@ -8,3 +8,11 @@
     text-align: center;
     color: var(--color-text-secondary);
 }
+
+/* ===== Result filters ===== */
+
+.results-count {
+    margin: 0.625rem 0 0.75rem;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}

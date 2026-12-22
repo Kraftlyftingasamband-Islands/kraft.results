@@ -1,9 +1,18 @@
-<div class="results-view-switch" role="group" aria-label="Röðun">
-    <button type="button" aria-pressed="@(ShowPoints ? "false" : "true")" @onclick="() => ShowPointsChanged.InvokeAsync(false)">Flokkar</button>
-    <button type="button" aria-pressed="@(ShowPoints ? "true" : "false")" @onclick="() => ShowPointsChanged.InvokeAsync(true)">Stig</button>
-</div>
+<FilterSegment Label="Röðun"
+               Class="results-view-switch"
+               Choices="s_choices"
+               Selected="@(ShowPoints ? PointsValue : string.Empty)"
+               SelectedChanged="value => ShowPointsChanged.InvokeAsync(value == PointsValue)" />
 
 @code {
+    private const string PointsValue = "points";
+
+    private static readonly MeetResultsFilterChoice[] s_choices =
+    [
+        new(string.Empty, "Flokkar"),
+        new(PointsValue, "Stig"),
+    ];
+
     [Parameter, EditorRequired]
     public bool ShowPoints { get; set; }
 
