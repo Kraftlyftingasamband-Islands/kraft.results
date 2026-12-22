@@ -13,6 +13,11 @@
     "club": "Test Club",
     "clubSlug": "test-club",
     "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
     "bodyWeight": 62.5,
     "total": 402.5,
     "ipfPoints": 85.12,
@@ -115,6 +120,11 @@
     "club": "Test Club",
     "clubSlug": "test-club",
     "clubLogoImageFilename": null,
+    "country": {
+      "code": "NOR",
+      "alpha2Code": "NO",
+      "name": "Noregur"
+    },
     "bodyWeight": 63,
     "total": 350,
     "ipfPoints": 74.3,
@@ -211,6 +221,11 @@
     "club": "Test Club",
     "clubSlug": "test-club",
     "clubLogoImageFilename": null,
+    "country": {
+      "code": "SWE",
+      "alpha2Code": "SE",
+      "name": "Svíþjóð"
+    },
     "bodyWeight": 92,
     "total": 650,
     "ipfPoints": 95.4,
@@ -311,6 +326,11 @@
     "club": "Test Club",
     "clubSlug": "test-club",
     "clubLogoImageFilename": null,
+    "country": {
+      "code": "DNK",
+      "alpha2Code": "DK",
+      "name": "Danmörk"
+    },
     "bodyWeight": 91,
     "total": 600,
     "ipfPoints": 88,
@@ -407,6 +427,11 @@
     "club": "Test Club",
     "clubSlug": "test-club",
     "clubLogoImageFilename": null,
+    "country": {
+      "code": "ANT",
+      "alpha2Code": "AN",
+      "name": "Hollensku Antillur"
+    },
     "bodyWeight": 92.5,
     "total": 0,
     "ipfPoints": 0,
