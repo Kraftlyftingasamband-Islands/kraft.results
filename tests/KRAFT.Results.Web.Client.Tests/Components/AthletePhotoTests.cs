@@ -233,6 +233,59 @@ public sealed class AthletePhotoTests : IDisposable
         img.GetAttribute("src").ShouldStartWith(ImageBaseUrl);
     }
 
+    [Fact]
+    public void RendersSilhouette_WhenInitialsAreNotRequested()
+    {
+        // Arrange
+
+        // Act
+        IRenderedComponent<AthletePhoto> cut = _context.Render<AthletePhoto>(
+            p => p
+                .Add(c => c.Alt, "Jón Jónsson")
+                .Add(c => c.Size, AthletePhotoSize.Small));
+
+        // Assert
+        cut.FindAll(".athlete-photo-initials").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Kristín Lára Þórhallsdóttir", "KÞ")]
+    [InlineData("ásta  björk", "ÁB")]
+    [InlineData("Jón", "J")]
+    public void RendersInitials_WhenNoPhotoAndInitialsAreRequested(string name, string expected)
+    {
+        // Arrange
+
+        // Act
+        IRenderedComponent<AthletePhoto> cut = _context.Render<AthletePhoto>(
+            p => p
+                .Add(c => c.Alt, name)
+                .Add(c => c.Size, AthletePhotoSize.Small)
+                .Add(c => c.ShowInitials, true));
+
+        // Assert
+        cut.Find(".athlete-photo-initials").TextContent.ShouldBe(expected);
+        cut.FindAll(".athlete-photo svg").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepsInitialsHiddenBehindPhoto_UntilThePhotoFailsToLoad()
+    {
+        // Arrange
+
+        // Act
+        IRenderedComponent<AthletePhoto> cut = _context.Render<AthletePhoto>(
+            p => p
+                .Add(c => c.Filename, "jondoe.jpg")
+                .Add(c => c.Alt, "Jón Jónsson")
+                .Add(c => c.Size, AthletePhotoSize.Small)
+                .Add(c => c.ShowInitials, true));
+
+        // Assert
+        cut.Find(".athlete-photo img").GetAttribute("onerror").ShouldNotBeNull();
+        cut.Find(".athlete-photo-initials").GetAttribute("style").ShouldBe("display:none");
+    }
+
     public void Dispose()
     {
         _context.Dispose();

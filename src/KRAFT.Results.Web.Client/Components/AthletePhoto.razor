@@ -10,11 +10,18 @@
              loading="lazy"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
     }
-    <div class="athlete-photo-placeholder" style="@(_isValidFilename ? "display:none" : "")" aria-hidden="true">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
-        </svg>
-    </div>
+    @if (ShowInitials)
+    {
+        <div class="athlete-photo-initials" style="@(_isValidFilename ? "display:none" : null)" aria-hidden="true">@_initials</div>
+    }
+    else
+    {
+        <div class="athlete-photo-placeholder" style="@(_isValidFilename ? "display:none" : "")" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
+            </svg>
+        </div>
+    }
 </div>
 
 @code {
@@ -32,10 +39,15 @@
     [Parameter, EditorRequired]
     public AthletePhotoSize Size { get; set; }
 
+    // Shows the initials of Alt, the athlete's name, in place of the silhouette.
+    [Parameter]
+    public bool ShowInitials { get; set; }
+
     private string _imageBaseUrl = "";
     private string _sizeClass = "";
     private string _sizeQuery = "";
     private bool _isValidFilename;
+    private string _initials = "";
 
     protected override void OnInitialized()
     {
@@ -57,6 +69,8 @@
             _ => SmallQuery,
         };
 
+        _initials = ShowInitials ? InitialsOf(Alt) : "";
+
         _isValidFilename = !string.IsNullOrEmpty(Filename)
             && !Filename.Contains('/')
             && !Filename.Contains('\\')
@@ -66,5 +80,22 @@
             && !Filename.Contains(',')
             && !Filename.Contains(' ')
             && !Filename.Contains('%');
+    }
+
+    // The first letter of the first word and of the last word.
+    private static string InitialsOf(string name)
+    {
+        string[] words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (words.Length == 0)
+        {
+            return "";
+        }
+
+        string initials = words.Length == 1
+            ? words[0][..1]
+            : string.Concat(words[0][..1], words[^1][..1]);
+
+        return initials.ToUpperInvariant();
     }
 }

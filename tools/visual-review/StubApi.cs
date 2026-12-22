@@ -77,6 +77,36 @@ app.MapGet("/images/{file}", async (string file, int width, int height, Cancella
 });
 
 app.MapGet("/meets/types", () => Fixture("meet-types.json"));
+
+// GET /rankings: a fictional ranking of 40 lifters, paged as the real API pages it. The year is the
+// one asked for, null for 'all', and 2026 standing in for the season year when none is given.
+app.MapGet("/rankings", (int? page, int? pageSize, string? year) =>
+{
+    System.Text.Json.Nodes.JsonArray all = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(Path.Combine(fixtures, "rankings.json")))!.AsArray();
+    int size = Math.Clamp(pageSize ?? 50, 1, 100);
+    int current = Math.Max(1, page ?? 1);
+    System.Text.Json.Nodes.JsonArray items = [.. all.Skip((current - 1) * size).Take(size).Select(e => e!.DeepClone())];
+    int? shownYear = year switch
+    {
+        null => 2026,
+        "all" => null,
+        _ => int.Parse(year, System.Globalization.CultureInfo.InvariantCulture),
+    };
+    System.Text.Json.Nodes.JsonObject response = new()
+    {
+        ["entries"] = new System.Text.Json.Nodes.JsonObject
+        {
+            ["items"] = items,
+            ["page"] = current,
+            ["pageSize"] = size,
+            ["totalCount"] = all.Count,
+        },
+        ["year"] = shownYear,
+    };
+    return Results.Text(response.ToJsonString(), "application/json");
+});
+
 app.MapGet("/athletes", () => Results.Text("[]", "application/json"));
 app.MapGet("/meets", () => Results.Text("[]", "application/json"));
 app.MapFallback(() => Results.NotFound());

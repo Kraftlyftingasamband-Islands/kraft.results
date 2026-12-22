@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Dashboard;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Rankings;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
@@ -146,6 +147,33 @@ public sealed class GetDashboardTests(CollectionFixture fixture) : IAsyncLifetim
         result.ShouldNotBeNull().SeasonYear.ShouldBe(today.Year);
     }
 
+    [Fact]
+    public async Task TopRankingEntryCarriesResultAndMeet()
+    {
+        // Arrange
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        string meetSlug = await CreateMeetSlugAsync(today);
+        int meetId = await GetMeetIdAsync(meetSlug);
+        int participationId = await AddParticipantAsync(meetId);
+        _participations.Add((meetId, participationId));
+        await RecordAttemptAsync(meetId, participationId, Discipline.Squat, 100.0m);
+        await RecordAttemptAsync(meetId, participationId, Discipline.Bench, 60.0m);
+        await RecordAttemptAsync(meetId, participationId, Discipline.Deadlift, 120.0m);
+
+        // Act
+        DashboardSummary? result = await _client.GetFromJsonAsync<DashboardSummary>(Path, CancellationToken.None);
+
+        // Assert
+        RankingEntry entry = result.ShouldNotBeNull().TopRankingsMen
+            .Concat(result.TopRankingsWomen)
+            .Single(e => e.MeetSlug == meetSlug);
+        entry.Result.ShouldBe(280.0m);
+        entry.MeetDate.ShouldBe(today);
+        entry.MeetTitle.ShouldNotBeNullOrWhiteSpace();
+        entry.BodyWeight.ShouldNotBeNull();
+        entry.IsClassic.ShouldBeTrue();
+    }
+
     private async Task<string> CreateMeetSlugAsync(DateOnly startDate)
     {
         CreateMeetCommand command = new CreateMeetCommandBuilder()
@@ -194,6 +222,20 @@ public sealed class GetDashboardTests(CollectionFixture fixture) : IAsyncLifetim
 
         HttpResponseMessage response = await _recordClient.PutAsJsonAsync(
             $"{MeetsPath}/{meetId}/participants/{participationId}/attempts/{(int)Discipline.Squat}/1",
+            command,
+            CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task RecordAttemptAsync(int meetId, int participationId, Discipline discipline, decimal weight)
+    {
+        RecordAttemptCommand command = new RecordAttemptCommandBuilder()
+            .WithWeight(weight)
+            .Build();
+
+        HttpResponseMessage response = await _recordClient.PutAsJsonAsync(
+            $"{MeetsPath}/{meetId}/participants/{participationId}/attempts/{(int)discipline}/1",
             command,
             CancellationToken.None);
         response.EnsureSuccessStatusCode();

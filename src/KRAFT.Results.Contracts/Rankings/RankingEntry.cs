@@ -4,6 +4,13 @@ public sealed record class RankingEntry(
     int Rank,
     string Athlete,
     string AthleteSlug,
-    decimal BodyWeight,
+    string? ProfileImageFilename,
+    string? Club,
+    int? BirthYear,
+    decimal Result,
+    decimal? BodyWeight,
     decimal? IpfPoints,
-    string MeetSlug);
+    bool IsClassic,
+    string MeetSlug,
+    string MeetTitle,
+    DateOnly MeetDate);

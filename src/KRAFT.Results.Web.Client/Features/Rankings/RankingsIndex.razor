@@ -3,98 +3,193 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Rankings
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Components.Cards
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 
 <PageTitle>Stigatöflur</PageTitle>
 
-<h1>Stigatöflur</h1>
+<h1>@Heading</h1>
 
-<div class="filter-bar">
-    <div class="filter-group">
-        <label class="filter-label" for="discipline">Grein</label>
-        <select id="discipline" class="filter-select" @bind="Discipline" @bind:after="OnFilterChanged">
-            <option value="total">@Constants.Total</option>
-            <option value="squat">@Constants.Squat</option>
-            <option value="bench">@Constants.Bench</option>
-            <option value="deadlift">@Constants.Deadlift</option>
-        </select>
+<div class="rankings-filters">
+    <div class="switch-seg" role="group" aria-label="Grein">
+        @foreach ((string key, string label) in Disciplines)
+        {
+            <button type="button"
+                    aria-pressed="@Pressed(key == _discipline)"
+                    disabled="@(!RendererInfo.IsInteractive)"
+                    @onclick="@(() => Go(discipline: key))">
+                @label
+            </button>
+        }
     </div>
-
-    <div class="filter-group">
-        <label class="filter-label" for="year">Ár</label>
-        <select id="year" class="filter-select" @bind="Year" @bind:after="OnFilterChanged">
-            <option value="">Öll ár</option>
-            @for (int y = DateTime.Now.Year; y >= 1985; y--)
-            {
-                <option value="@y">@y</option>
-            }
-        </select>
+    <div class="switch-seg" role="group" aria-label="Kyn">
+        @foreach ((string key, string label) in Genders)
+        {
+            <button type="button"
+                    aria-pressed="@Pressed(key == _gender)"
+                    disabled="@(!RendererInfo.IsInteractive)"
+                    @onclick="@(() => Go(gender: key))">
+                @label
+            </button>
+        }
     </div>
-
-    <div class="filter-group">
-        <label class="filter-label" for="equipmentType">Flokkur</label>
-        <select id="equipmentType" class="filter-select" @bind="EquipmentType" @bind:after="OnFilterChanged">
-            <option value="">Allir</option>
-            <option value="classic">@DisplayNames.EquipmentType(true)</option>
-            <option value="equipped">@DisplayNames.EquipmentType(false)</option>
-        </select>
+    <div class="switch-seg" role="group" aria-label="Búnaður">
+        @foreach ((string key, string label) in EquipmentTypes)
+        {
+            <button type="button"
+                    aria-pressed="@Pressed(key == _equipmentType)"
+                    disabled="@(!RendererInfo.IsInteractive)"
+                    @onclick="@(() => Go(equipmentType: key))">
+                @label
+            </button>
+        }
     </div>
-
-    <div class="filter-group">
-        <label class="filter-label" for="gender">Kyn</label>
-        <select id="gender" class="filter-select" @bind="Gender" @bind:after="OnFilterChanged">
-            <option value="">Allir</option>
-            <option value="m">@("m".ToGenderGroupLabel())</option>
-            <option value="f">@("f".ToGenderGroupLabel())</option>
-        </select>
-    </div>
+    <select class="rankings-year" aria-label="Ár" value="@SelectedYear" disabled="@(!RendererInfo.IsInteractive)" @onchange="OnYearChanged">
+        @if (SelectedYear.Length == 0)
+        {
+            <option value=""></option>
+        }
+        <option value="@AllYears">Öll ár</option>
+        @for (int y = DateTime.Now.Year; y >= FirstYear; y--)
+        {
+            <option value="@y">@y</option>
+        }
+    </select>
 </div>
 
-<DataLoader @key="FilterKey" T="PagedResponse<RankingEntry>" Loader="LoadAsync" Noun="stigatöflur">
-    <ChildContent Context="response">
-        @if (response.Items.Count > 0)
+@if (IsShareOfTotal)
+{
+    <p class="rankings-note">Hluti lyftunnar í IPF stigum samtölunnar</p>
+}
+
+<DataLoader @key="FilterKey" T="RankingsResponse" Loader="LoadAsync" OnLoaded="OnLoaded" Noun="stigatöflur">
+    <ChildContent>
+        @if (_entries.Count == 0)
         {
-            int totalPages = response.TotalCount == 0
-                ? 1
-                : (int)Math.Ceiling((double)response.TotalCount / PageSize);
-
-            <div class="content-column rankings-list">
-                @foreach (RankingEntry entry in response.Items)
-                {
-                    <RankingCard Entry="entry" />
-                }
-            </div>
-
-            if (totalPages > 1)
-            {
-                <div class="pagination">
-                    <button class="page-btn" disabled="@(_page <= 1)" @onclick="OnPreviousPage" aria-label="Fyrri síða">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/>
-                        </svg>
-                    </button>
-
-                    <span class="page-info">Síða @_page af @totalPages</span>
-
-                    <button class="page-btn" disabled="@(_page >= totalPages)" @onclick="() => OnNextPage(totalPages)" aria-label="Næsta síða">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/>
-                        </svg>
-                    </button>
-                </div>
-            }
+            <EmptyState Message="Engar niðurstöður fundust." />
         }
         else
         {
-            <EmptyState Message="Engar niðurstöður fundust." />
+            <ol class="rankings-podium">
+                @foreach (RankingEntry entry in _entries.Take(PodiumSize))
+                {
+                    <li class="rankings-podium-card @(entry.Rank == 1 ? "rankings-podium-card--first" : null)">
+                        <div class="rankings-podium-photo">
+                            <AthletePhoto Filename="@entry.ProfileImageFilename" Alt="@entry.Athlete" Size="AthletePhotoSize.Small" ShowInitials="true" />
+                            <MedalBadge Rank="entry.Rank" />
+                        </div>
+                        <div class="rankings-podium-text">
+                            <a class="rankings-podium-name" href="@SlugSanitizer.SlugHref("/athletes/", entry.AthleteSlug)">@entry.Athlete</a>
+                            <span class="rankings-podium-lift">@LiftLine(entry)</span>
+                            @if (MarksEquipped(entry))
+                            {
+                                <Pill Value="EquippedPill" />
+                            }
+                        </div>
+                        <div class="rankings-podium-score">
+                            <span class="rankings-podium-points">@Points(entry)</span>
+                            <span class="rankings-podium-label">@PointsLabel</span>
+                        </div>
+                    </li>
+                }
+            </ol>
+
+            @if (_entries.Count > PodiumSize)
+            {
+                <div class="rankings-table">
+                    <div class="rankings-row rankings-row--head" aria-hidden="true">
+                        <span class="rankings-rank">#</span>
+                        <span class="rankings-name">Nafn</span>
+                        <span class="rankings-result">@DisciplineLabel</span>
+                        <span class="rankings-bodyweight">Líkamsþ.</span>
+                        <span class="rankings-meet">Mót</span>
+                        <span class="rankings-points">@PointsLabel</span>
+                    </div>
+                    <ol class="rankings-rows" start="@(PodiumSize + 1)">
+                        @foreach (RankingEntry entry in _entries.Skip(PodiumSize))
+                        {
+                            string? clubAndYear = ClubAndYear(entry);
+                            <li class="rankings-row">
+                                <span class="rankings-rank">@entry.Rank</span>
+                                <span class="rankings-name">
+                                    <a href="@SlugSanitizer.SlugHref("/athletes/", entry.AthleteSlug)">@entry.Athlete</a>
+                                    @if (MarksEquipped(entry))
+                                    {
+                                        <Pill Value="EquippedPill" />
+                                    }
+                                    @if (clubAndYear is not null)
+                                    {
+                                        <small>@clubAndYear</small>
+                                    }
+                                </span>
+                                <span class="rankings-result">@DisplayFormat.Weight(entry.Result)</span>
+                                <span class="rankings-bodyweight">@(entry.BodyWeight is decimal bodyWeight ? DisplayFormat.BodyWeight(bodyWeight) : null)</span>
+                                <span class="rankings-meet">
+                                    <a href="@SlugSanitizer.SlugHref("/meets/", entry.MeetSlug)">@entry.MeetTitle</a>
+                                    <small>@DisplayFormat.Date(entry.MeetDate)</small>
+                                </span>
+                                <span class="rankings-points">@Points(entry)</span>
+                            </li>
+                        }
+                    </ol>
+                </div>
+            }
+
+            @if (!_showingAll && _totalCount > FirstPageSize)
+            {
+                <div class="rankings-more">
+                    <button type="button"
+                            class="rankings-show-all"
+                            disabled="@(_loadingRest || !RendererInfo.IsInteractive)"
+                            @onclick="ShowAllAsync">
+                        Sýna alla @_totalCount
+                    </button>
+                    @if (_loadRestFailed)
+                    {
+                        <p class="rankings-more-error" role="alert">Ekki tókst að sækja fleiri. Reyndu aftur.</p>
+                    }
+                </div>
+            }
         }
     </ChildContent>
 </DataLoader>
 
 @code {
-    private const int PageSize = 50;
+    private const int PodiumSize = 3;
+    private const int FirstPageSize = 25;
+    private const int RestPageSize = 100;
+    private const int FirstYear = 1985;
+    private const string AllYears = "all";
+    private const string DefaultDiscipline = "total";
+    private const string AllGenders = "";
+    private const string ClassicEquipment = "classic";
+    private const string AllEquipment = "all";
+
+    private static readonly (string Key, string Label)[] Disciplines =
+    [
+        ("total", Constants.Total),
+        ("squat", Constants.Squat),
+        ("bench", Constants.Bench),
+        ("deadlift", Constants.Deadlift),
+    ];
+
+    private static readonly (string Key, string Label)[] Genders =
+    [
+        (AllGenders, "Allir"),
+        ("f", "f".ToGenderGroupLabel()),
+        ("m", "m".ToGenderGroupLabel()),
+    ];
+
+    private static readonly (string Key, string Label)[] EquipmentTypes =
+    [
+        (ClassicEquipment, DisplayNames.EquipmentType(true)),
+        ("equipped", DisplayNames.EquipmentType(false)),
+        (AllEquipment, "Allt"),
+    ];
+
+    private static readonly MetaPill EquippedPill = new(PillKind.EquipmentEquipped, DisplayNames.EquipmentType(false));
 
     [SupplyParameterFromQuery]
     public string? Discipline { get; set; }
@@ -108,81 +203,160 @@
     [SupplyParameterFromQuery]
     public string? Gender { get; set; }
 
-    [SupplyParameterFromQuery(Name = "page")]
-    public int? PageParam { get; set; }
+    private string _discipline = DefaultDiscipline;
+    private string? _year;
+    private string _equipmentType = ClassicEquipment;
+    private string _gender = AllGenders;
 
-    private int _page = 1;
+    private List<RankingEntry> _entries = [];
+    private int _totalCount;
+    private int? _shownYear;
+    private bool _loaded;
+    private bool _showingAll;
+    private bool _loadingRest;
+    private bool _loadRestFailed;
 
-    private string FilterKey => $"{Discipline}|{Year}|{EquipmentType}|{Gender}|{_page}";
+    private string FilterKey => $"{_discipline}|{_year}|{_equipmentType}|{_gender}";
 
-    protected override void OnInitialized()
+    private bool IsShareOfTotal => _discipline is "squat" or "deadlift";
+
+    private string PointsLabel => IsShareOfTotal ? "Stig úr samtölu" : "IPF stig";
+
+    private string DisciplineLabel => Disciplines.First(d => d.Key == _discipline).Label;
+
+    private string Heading => _loaded && _shownYear is int year ? $"Stigatöflur {year}" : "Stigatöflur";
+
+    private string SelectedYear => _year ?? (_loaded ? _shownYear?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? AllYears : "");
+
+    protected override void OnParametersSet()
     {
-        Discipline ??= "total";
-        Year ??= DateTime.Now.Year.ToString();
-        EquipmentType ??= "classic";
-        _page = PageParam ?? 1;
+        _discipline = Disciplines.Any(d => d.Key == Discipline) ? Discipline! : DefaultDiscipline;
+        _gender = Gender is "f" or "m" ? Gender : AllGenders;
+        _equipmentType = EquipmentTypes.Any(e => e.Key == EquipmentType) ? EquipmentType! : ClassicEquipment;
+        _year = string.IsNullOrEmpty(Year) ? null : Year;
     }
 
-    private void OnFilterChanged()
+    private void Go(string? discipline = null, string? gender = null, string? equipmentType = null, string? year = null)
     {
-        _page = 1;
-        UpdateUrl();
-        StateHasChanged();
-    }
+        _discipline = discipline ?? _discipline;
+        _gender = gender ?? _gender;
+        _equipmentType = equipmentType ?? _equipmentType;
+        _year = year ?? _year;
+        _loaded = false;
 
-    private void OnPreviousPage()
-    {
-        if (_page > 1)
-        {
-            _page--;
-            UpdateUrl();
-            StateHasChanged();
-        }
-    }
-
-    private void OnNextPage(int totalPages)
-    {
-        if (_page < totalPages)
-        {
-            _page++;
-            UpdateUrl();
-            StateHasChanged();
-        }
-    }
-
-    private void UpdateUrl()
-    {
         string url = NavigationManager.GetUriWithQueryParameters("/rankings", new Dictionary<string, object?>
         {
-            ["discipline"] = Discipline,
-            ["year"] = string.IsNullOrEmpty(Year) ? null : Year,
-            ["equipmentType"] = string.IsNullOrEmpty(EquipmentType) ? null : EquipmentType,
-            ["gender"] = string.IsNullOrEmpty(Gender) ? null : Gender,
-            ["page"] = _page > 1 ? _page : null,
+            ["discipline"] = _discipline == DefaultDiscipline ? null : _discipline,
+            ["year"] = _year,
+            ["equipmentType"] = _equipmentType == ClassicEquipment ? null : _equipmentType,
+            ["gender"] = _gender == AllGenders ? null : _gender,
         });
 
         NavigationManager.NavigateTo(url, replace: true);
     }
 
-    private async Task<PagedResponse<RankingEntry>?> LoadAsync()
+    private void OnYearChanged(ChangeEventArgs args)
     {
-        string url = $"/rankings?discipline={Uri.EscapeDataString(Discipline ?? "total")}&page={_page}&pageSize={PageSize}";
+        string? value = args.Value?.ToString();
 
-        if (!string.IsNullOrEmpty(Year))
+        if (string.IsNullOrEmpty(value))
         {
-            url += $"&year={Uri.EscapeDataString(Year)}";
+            return;
         }
 
-        if (!string.IsNullOrEmpty(EquipmentType))
-        {
-            url += $"&equipmentType={Uri.EscapeDataString(EquipmentType)}";
-        }
-
-        if (!string.IsNullOrEmpty(Gender))
-        {
-            url += $"&gender={Uri.EscapeDataString(Gender)}";
-        }
-
-        return await HttpClient.GetFromJsonAsync<PagedResponse<RankingEntry>>(url);
+        Go(year: value);
     }
+
+    private void OnLoaded(RankingsResponse response)
+    {
+        _entries = response.Entries.Items.ToList();
+        _totalCount = response.Entries.TotalCount;
+        _shownYear = response.Year;
+        _loaded = true;
+        _showingAll = false;
+        _loadRestFailed = false;
+    }
+
+    private async Task<RankingsResponse?> LoadAsync() =>
+        await HttpClient.GetFromJsonAsync<RankingsResponse>(RankingsUrl(1, FirstPageSize));
+
+    // The API caps a page at 100, so the rest arrives in pages of 100 counted from the first lifter.
+    private async Task ShowAllAsync()
+    {
+        string key = FilterKey;
+        _loadingRest = true;
+        _loadRestFailed = false;
+
+        try
+        {
+            int pages = (int)Math.Ceiling(_totalCount / (double)RestPageSize);
+            for (int page = 1; page <= pages; page++)
+            {
+                RankingsResponse? response = await HttpClient.GetFromJsonAsync<RankingsResponse>(RankingsUrl(page, RestPageSize));
+                if (key != FilterKey || response is null)
+                {
+                    return;
+                }
+
+                int shown = _entries.Count;
+                _entries.AddRange(response.Entries.Items.Where(e => e.Rank > shown));
+            }
+
+            _showingAll = true;
+        }
+        catch (HttpRequestException)
+        {
+            _loadRestFailed = true;
+        }
+        finally
+        {
+            _loadingRest = false;
+        }
+    }
+
+    private string RankingsUrl(int page, int pageSize)
+    {
+        string url = $"/rankings?discipline={Uri.EscapeDataString(_discipline)}&equipmentType={Uri.EscapeDataString(_equipmentType)}&page={page}&pageSize={pageSize}";
+
+        if (_year is not null)
+        {
+            url += $"&year={Uri.EscapeDataString(_year)}";
+        }
+
+        if (_gender != AllGenders)
+        {
+            url += $"&gender={Uri.EscapeDataString(_gender)}";
+        }
+
+        return url;
+    }
+
+    private bool MarksEquipped(RankingEntry entry) => _equipmentType == AllEquipment && !entry.IsClassic;
+
+    private static string Points(RankingEntry entry) =>
+        entry.IpfPoints is decimal points ? DisplayFormat.Points(points) : "-";
+
+    private static string LiftLine(RankingEntry entry) =>
+        entry.BodyWeight is decimal bodyWeight
+            ? $"{DisplayFormat.Weight(entry.Result)} kg við {DisplayFormat.BodyWeight(bodyWeight)} kg"
+            : $"{DisplayFormat.Weight(entry.Result)} kg";
+
+    private static string? ClubAndYear(RankingEntry entry)
+    {
+        List<string> parts = [];
+
+        if (!string.IsNullOrEmpty(entry.Club))
+        {
+            parts.Add(entry.Club);
+        }
+
+        if (entry.BirthYear is int birthYear)
+        {
+            parts.Add(birthYear.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    private static string Pressed(bool pressed) => pressed ? "true" : "false";
 }

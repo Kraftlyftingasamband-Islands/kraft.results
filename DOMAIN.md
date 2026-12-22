@@ -148,7 +148,7 @@ An international meet, or a meet with `CalcPlaces` off, is never in the team com
 
 ### Unknown body weights
 
-For many old meets the lifters' exact body weights are unknown, so the class limit was stored as the body weight. `Meet.ShowBodyWeight` is false only for these meets (192 of them, all from 2008 or earlier); every other meet has it true. When it is false, the public meet page shows only the year of birth under a lifter's name in the results table and phone list, with no body weight. The points ranking is unchanged, since it shows the age and weight class, not the body weight. The results-entry page shows and edits body weight for every meet. No form or endpoint sets it: `POST /meets` always stores true and `PUT /meets/{slug}` keeps the stored value. `GET /meets/{slug}` still returns it. Should real weights turn up for such a meet, the value is changed in the database.
+For many old meets the lifters' exact body weights are unknown, so the class limit was stored as the body weight. `Meet.ShowBodyWeight` is false only for these meets (192 of them, all from 2008 or earlier); every other meet has it true. When it is false, the public meet page shows only the year of birth under a lifter's name in the results table and phone list, with no body weight. The points ranking is unchanged, since it shows the age and weight class, not the body weight. The rankings page (`/rankings`) shows no body weight for these results: `GET /rankings` returns `BodyWeight` null for them, while their points are still calculated from the stored weight, as before. The results-entry page shows and edits body weight for every meet. No form or endpoint sets it: `POST /meets` always stores true and `PUT /meets/{slug}` keeps the stored value. `GET /meets/{slug}` still returns it. Should real weights turn up for such a meet, the value is changed in the database.
 
 ### Result modes
 
@@ -183,7 +183,7 @@ The same rule selects the **spotlight meet** (the newest eligible meet) and the 
 
 ### Season year
 
-The **season year** is chosen by the server: the current year once it has at least one eligible past meet (see above), otherwise the previous year. The dashboard's season stats, top rankings and team standings all use it, so in early January they show the previous year until the first meet of the new year has results. The client does no date logic; it renders the year it receives.
+The **season year** is chosen by the server: the current year once it has at least one eligible past meet (see above), otherwise the previous year. The dashboard's season stats, top rankings and team standings all use it, so in early January they show the previous year until the first meet of the new year has results. The client does no date logic; it renders the year it receives. The rankings page uses it too: with no year in its address, `GET /rankings` ranks the season year and returns it, and the page names it in its heading ("Stigatöflur 2026"). `year=all` ranks every year and returns no year.
 
 ### Best lifter
 
@@ -339,6 +339,14 @@ A **personal best** is the athlete's best result per equipment × discipline × 
 ### Current record disciplines (of a participation)
 
 **Current record disciplines (of a participation)**: the disciplines (the total = `Discipline.None`) in which a participation's attempts hold a current, current-era record slot. The API computes them (`AthleteParticipation.CurrentRecordDisciplines`); the list is empty for disqualified or superseded results. The athlete career table highlights these lifts as "Íslandsmet sett á mótinu, enn í gildi".
+
+---
+
+## Rankings
+
+### Points per discipline
+
+The rankings page (`/rankings`) ranks each Icelandic lifter once, by their best IPF points in the chosen discipline, year, equipment and gender. Total uses the IPF GL powerlifting formula on the total, and bench press the bench-press formula, both labelled "IPF stig". The IPF publishes no formula for squat or deadlift alone, so these two rankings score the lift's share of the total's IPF points: the powerlifting formula applied to the single lift. They are labelled "Stig úr samtölu" with the line "Hluti lyftunnar í IPF stigum samtölunnar". results.kraft.is lists the totals in its squat and deadlift rankings; that is deliberately not followed, so this is an exception to matching the live site's values.
 
 ---
 
