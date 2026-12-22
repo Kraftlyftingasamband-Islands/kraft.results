@@ -1537,7 +1537,6 @@ public sealed class MeetDetailsPageTests : IDisposable
                     ResultMode: "Standard",
                     CalculatePlaces: false,
                     IsInTeamCompetition: false,
-                    ShowWilks: false,
                     ShowBodyWeight: true,
                     PublishedInCalendar: true,
                     PublishedResults: true,
