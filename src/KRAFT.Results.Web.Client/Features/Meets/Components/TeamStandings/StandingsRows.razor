@@ -13,7 +13,7 @@
             {
                 <span class="standings-rank">@standing.Rank</span>
             }
-            <ClubLogo Filename="@standing.LogoImageFilename" Size="ClubLogoSize.Small" Alt="" />
+            <ClubLogo Filename="@standing.LogoImageFilename" Size="ClubLogoSize.Small" Alt="" FallbackText="@standing.TeamTitleShort" Shield="true" />
             @if (string.IsNullOrEmpty(standing.TeamSlug))
             {
                 <span class="standings-name">@standing.TeamName</span>

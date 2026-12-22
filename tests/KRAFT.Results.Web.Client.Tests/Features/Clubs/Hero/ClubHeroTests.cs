@@ -29,7 +29,7 @@ public sealed class ClubHeroTests : IDisposable
     }
 
     [Fact]
-    public void ShowsLogoPlaceholderFullTitleAndShortTitle()
+    public void ShowsShortNameShieldFullTitleAndShortTitle()
     {
         // Act
         IRenderedComponent<ClubHero> cut = Render(season: null);
@@ -37,7 +37,7 @@ public sealed class ClubHeroTests : IDisposable
         // Assert
         cut.Find("h1").TextContent.ShouldBe("Glímufélagið Ármann");
         cut.Find(".club-hero-short").TextContent.ShouldBe("ÁRM");
-        cut.Find(".team-logo svg").ShouldNotBeNull();
+        cut.Find(".team-logo--shield .team-logo-fallback-text").TextContent.ShouldBe("ÁRM");
     }
 
     [Fact]

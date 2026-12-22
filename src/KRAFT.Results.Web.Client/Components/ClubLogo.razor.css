@@ -80,3 +80,28 @@
     font-size: var(--text-xl);
     color: var(--color-text-muted);
 }
+
+.team-logo--shield {
+    overflow: hidden;
+}
+
+.team-logo--shield .team-logo-placeholder {
+    width: 92%;
+    height: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-border);
+    border-radius: 6px 6px 16px 16px;
+    opacity: 1;
+    overflow: hidden;
+    font-weight: 700;
+    font-size: var(--text-2xs);
+    color: var(--color-text-secondary);
+}
+
+.team-logo--shield.team-logo--lg .team-logo-placeholder {
+    border-radius: 10px 10px 28px 28px;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+}

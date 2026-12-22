@@ -20,7 +20,7 @@ A club's logo is **optional** — `LogoImageFilename` holds a blob filename reso
 
 - **Meet result tables** (public results on the meet page) — the club short name as text, linking to the club page when the club has a slug, with no logo. No club → empty cell. On an international meet the result tables, the points ranking and the registration list show the athlete's nationality instead of the club: the `CountryFlag` component's flag, centered under the column header "Land" (see *Domestic and international meets*).
 - **Participation cards** (`ParticipationCard`, only on the results-entry page) — logo when available, otherwise the club short name as text. Any unusable logo (missing, unsafe filename, or runtime 404) degrades to the short name.
-- **Club-centric views** (clubs index, club details, team-competition standings) — logo shown beside the name; a shield-icon placeholder stands in when no logo exists.
+- **Club-centric views** (clubs index, club details, team-competition standings) — logo shown beside the name; with no logo, or when the logo fails to load, a shield-shaped placeholder holding the club short name stands in (`ClubLogo` with `Shield`); with an empty short name, the shield icon.
 - **Athlete-centric views** (athlete details hero) — the club appears as a pill under the athlete's name: one link to the club page holding the small logo (the pinned `?width=64&height=64&crop=auto` variant, scaled by CSS) or, without a logo, the club short name as a round monogram, followed by the club's full name. A club without a slug renders the same pill as plain text, not a link. No club → no pill. The logo never replaces the name.
 
 ### Club members and activity

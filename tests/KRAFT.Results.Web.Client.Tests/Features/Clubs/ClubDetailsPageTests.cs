@@ -259,7 +259,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     }
 
     [Fact]
-    public void RendersSvgPlaceholder_WhenTeamHasNoLogo()
+    public void RendersShortNameShield_WhenTeamHasNoLogo()
     {
         // Arrange
         ClubDetails team = new("kr", "KR", "KR", "Kraftlyftingafélag Reykjavíkur", "ISL", null, 2025, [], []);
@@ -272,7 +272,7 @@ public sealed class ClubDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".team-logo svg").ShouldNotBeNull();
+            cut.Find(".team-logo--shield .team-logo-fallback-text").TextContent.ShouldBe("KR");
             cut.FindAll(".team-logo img").Count.ShouldBe(0);
         });
     }

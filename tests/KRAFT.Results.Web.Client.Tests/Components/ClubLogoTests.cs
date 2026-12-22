@@ -367,6 +367,57 @@ public sealed class ClubLogoTests : IDisposable
         cut.FindAll(".team-logo img").Count.ShouldBe(0);
     }
 
+    [Fact]
+    public void WhenShieldAndNoLogo_RendersShortNameInShield()
+    {
+        // Arrange
+
+        // Act
+        IRenderedComponent<ClubLogo> cut = _context.Render<ClubLogo>(
+            p => p
+                .Add(c => c.Size, ClubLogoSize.Medium)
+                .Add(c => c.FallbackText, "KFR")
+                .Add(c => c.Shield, true));
+
+        // Assert
+        cut.Find(".team-logo.team-logo--shield .team-logo-fallback-text").TextContent.ShouldBe("KFR");
+        cut.FindAll(".team-logo.team-logo--text").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void WhenShieldAndLogoFails_PlaceholderIsImgNextSibling()
+    {
+        // Arrange
+
+        // Act
+        IRenderedComponent<ClubLogo> cut = _context.Render<ClubLogo>(
+            p => p
+                .Add(c => c.Filename, "thor.png")
+                .Add(c => c.Size, ClubLogoSize.Small)
+                .Add(c => c.FallbackText, "THO")
+                .Add(c => c.Shield, true));
+
+        // Assert
+        cut.Find(".team-logo img").NextElementSibling!.TextContent.Trim().ShouldBe("THO");
+    }
+
+    [Fact]
+    public void WhenShieldAndEmptyShortName_RendersSvgPlaceholder()
+    {
+        // Arrange
+
+        // Act
+        IRenderedComponent<ClubLogo> cut = _context.Render<ClubLogo>(
+            p => p
+                .Add(c => c.Size, ClubLogoSize.Medium)
+                .Add(c => c.FallbackText, string.Empty)
+                .Add(c => c.Shield, true));
+
+        // Assert
+        cut.Find(".team-logo svg").ShouldNotBeNull();
+        cut.FindAll(".team-logo--shield").Count.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
