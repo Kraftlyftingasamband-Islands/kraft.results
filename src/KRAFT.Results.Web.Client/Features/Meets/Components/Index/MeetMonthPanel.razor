@@ -1,0 +1,19 @@
+@using KRAFT.Results.Contracts.Meets
+
+<section class="meet-month">
+    <h2 class="meet-month-heading">@Month</h2>
+    <ul class="meet-month-panel">
+        @foreach (MeetSummary meet in Meets)
+        {
+            <MeetRow @key="meet.Slug" Meet="meet" />
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Month { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<MeetSummary> Meets { get; set; }
+}

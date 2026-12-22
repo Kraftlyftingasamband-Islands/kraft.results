@@ -3,3 +3,8 @@
     margin-block-end: 1rem;
 }
 
+
+.meet-index-empty {
+    margin: 1rem 0 0;
+    color: var(--color-text-secondary);
+}

@@ -23,13 +23,16 @@ internal sealed class GetMeetsHandler(ResultsDbContext dbContext)
 
         List<MeetProjection> raw = await query
             .OrderBy(x => x.StartDate)
+            .ThenBy(x => x.MeetId)
             .Select(x => new MeetProjection(
                 x.Slug,
                 x.Title,
                 x.Location,
                 DateOnly.FromDateTime(x.StartDate),
+                DateOnly.FromDateTime(x.EndDate),
                 x.Category,
                 x.IsRaw,
+                x.IsInternational,
                 x.Participations.Count))
             .ToListAsync(cancellationToken);
 

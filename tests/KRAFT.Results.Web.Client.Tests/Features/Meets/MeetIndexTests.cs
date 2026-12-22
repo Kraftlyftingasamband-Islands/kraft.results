@@ -55,7 +55,7 @@ public sealed class MeetIndexTests : IDisposable
         // Arrange
         List<MeetSummary> meets =
         [
-            new("nationals-2024", "Nationals 2024", "Reykjavik", new DateOnly(2024, 3, 15), "Kraftlyftingar", false, false, 0),
+            Meet("nationals-2024", new DateOnly(2024, 3, 15)),
         ];
         RegisterHttpClient(meets);
 
@@ -66,18 +66,18 @@ public sealed class MeetIndexTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find("h2").TextContent.Trim().ShouldBe("Mars");
+            cut.Find("h2.meet-month-heading").TextContent.Trim().ShouldBe("Mars");
         });
     }
 
     [Fact]
-    public void ShowsMeetCards_WhenMeetsAreLoaded()
+    public void ShowsMeetRows_WhenMeetsAreLoaded()
     {
         // Arrange
         List<MeetSummary> meets =
         [
-            new("nationals-2024", "Nationals 2024", "Reykjavik", new DateOnly(2024, 3, 15), "Kraftlyftingar", false, false, 0),
-            new("spring-cup-2024", "Spring Cup 2024", "Akureyri", new DateOnly(2024, 4, 20), "Kraftlyftingar", false, false, 0),
+            Meet("nationals-2024", new DateOnly(2024, 3, 15)),
+            Meet("spring-cup-2024", new DateOnly(2024, 4, 20)),
         ];
         RegisterHttpClient(meets);
 
@@ -88,7 +88,8 @@ public sealed class MeetIndexTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll(".meet-card").Count.ShouldBe(2);
+            cut.FindAll("a.meet-row").Count.ShouldBe(2);
+            cut.FindAll(".meet-card").ShouldBeEmpty();
         });
     }
 
@@ -106,10 +107,57 @@ public sealed class MeetIndexTests : IDisposable
         cut.Find(".year-nav").ShouldNotBeNull();
     }
 
+    [Fact]
+    public void GroupsMeetsUnderMonthHeadingsInResponseOrder()
+    {
+        // Arrange
+        List<MeetSummary> meets =
+        [
+            Meet("jan-b", new DateOnly(2024, 1, 18)),
+            Meet("jan-a", new DateOnly(2024, 1, 18)),
+            Meet("feb", new DateOnly(2024, 2, 1)),
+            Meet("des", new DateOnly(2024, 12, 5)),
+        ];
+        RegisterHttpClient(meets);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
+            parameters => parameters.Add(p => p.Year, 2024));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll(".meet-month-heading").Select(x => x.TextContent).ShouldBe(["Janúar", "Febrúar", "Desember"]);
+            cut.FindAll(".meet-month")[0].QuerySelectorAll("a.meet-row").Select(x => x.GetAttribute("href"))
+                .ShouldBe(["/meets/jan-b", "/meets/jan-a"]);
+        });
+    }
+
+    [Fact]
+    public void WhenYearHasNoMeets_ShowsEmptyMessage()
+    {
+        // Arrange
+        RegisterHttpClient([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
+            parameters => parameters.Add(p => p.Year, 2031));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".meet-index-empty").TextContent.ShouldBe("Engin mót skráð árið 2031.");
+            cut.FindAll(".meet-month").ShouldBeEmpty();
+        });
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
+
+    private static MeetSummary Meet(string slug, DateOnly startDate) =>
+        new(slug, slug, "Reykjavík", startDate, null, "Kraftlyftingar", "Kraftlyftingar", false, false, false, 0);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(List<MeetSummary> meets, bool delay = false)

@@ -81,8 +81,10 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
                 m.Title,
                 m.Location,
                 DateOnly.FromDateTime(m.StartDate),
+                DateOnly.FromDateTime(m.EndDate),
                 m.Category,
                 m.IsRaw,
+                m.IsInternational,
                 m.Participations.Count))
             .ToListAsync(cancellationToken);
 

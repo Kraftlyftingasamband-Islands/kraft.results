@@ -92,6 +92,8 @@ A meet's **category** (`MeetCategory` — e.g. powerlifting, bench-only) classif
 
 A meet carries a single `ParticipantCount`, but its meaning follows the meet's timing: for an **upcoming** meet it counts registrations (labeled "skráðir"); for a past meet it counts competitors (labeled "keppendur"). Same field, two domain readings — the label switches on the upcoming flag.
 
+The meet list (`/meets` and `/meets/{year}`) shows the count on each row as "n keppendur" or, for an upcoming meet, "n skráðir", with the singular "keppandi" / "skráður" when n ends in 1 but not 11 (`DisplayFormat.AthleteCount` and `DisplayFormat.RegistrationCount`). A row shows no count at zero.
+
 On the meet page, an upcoming meet with registrations lists them under **"Skráðir keppendur"** (registered athletes), grouped by gender, age category and weight class, with no attempts, totals, ranks or points.
 
 "Nomination" is a current synonym for registration: a participation on an upcoming meet. A separate club-admin nomination stage may come later (#257).
@@ -101,6 +103,8 @@ On the meet page, an upcoming meet with registrations lists them under **"Skrá�
 Whether a meet is upcoming is **server-derived** (`MeetSummary.IsUpcoming` and `MeetDetails.IsUpcoming`, computed as `StartDate > today` at query time in the projection). The client performs no date comparison — this keeps the meets index, dashboard split, and card states on one source of truth.
 
 ### Meet card states
+
+The meet list (`/meets` and `/meets/{year}`) no longer uses card states: it shows calendar rows (`MeetRow`) in one panel per month, and an upcoming meet or a meet without participants is neither dimmed nor badged there. The states below apply to the dashboard's `MeetCard`.
 
 Meet cards render through the shared entity-card layout (`EntityStatCard`) like every other entity card. A meet card is in one of three states derived from `(IsUpcoming, has participants)`:
 

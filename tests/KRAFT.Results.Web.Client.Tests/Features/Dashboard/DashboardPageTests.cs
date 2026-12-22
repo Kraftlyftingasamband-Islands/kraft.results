@@ -188,8 +188,11 @@ public sealed class DashboardPageTests : IDisposable
             Title: title,
             Location: "Reykjavík",
             StartDate: date ?? new DateOnly(2024, 3, 15),
+            EndDate: null,
             Category: "Kraftlyftingar",
+            TypeShortName: "Kraftlyftingar",
             IsClassic: true,
+            IsInternational: false,
             IsUpcoming: upcoming,
             ParticipantCount: participants);
 

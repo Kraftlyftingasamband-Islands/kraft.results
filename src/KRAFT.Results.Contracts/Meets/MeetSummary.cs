@@ -5,7 +5,10 @@ public sealed record class MeetSummary(
     string Title,
     string? Location,
     DateOnly StartDate,
+    DateOnly? EndDate,
     string Category,
+    string TypeShortName,
     bool IsClassic,
+    bool IsInternational,
     bool IsUpcoming,
     int ParticipantCount);

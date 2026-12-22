@@ -2,7 +2,7 @@
 
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Web.Client.Components
-@using KRAFT.Results.Web.Client.Features.Meets.Components
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Index
 
 @inject HttpClient HttpClient
 
@@ -15,13 +15,13 @@
 <DataLoader @key="Year" T="IReadOnlyCollection<MeetSummary>" Loader="LoadAsync" Noun="mót">
     <ChildContent Context="meets">
         <div class="content-column">
+            @if (meets.Count == 0)
+            {
+                <p class="meet-index-empty">Engin mót skráð árið @Year.</p>
+            }
             @foreach (IGrouping<string, MeetSummary> group in meets.GroupBy(x => DisplayFormat.MonthName(x.StartDate)))
             {
-                <h2>@group.Key</h2>
-                @foreach (MeetSummary meet in group)
-                {
-                    <MeetCard @key="meet.Slug" Meet="meet" />
-                }
+                <MeetMonthPanel @key="group.Key" Month="@group.Key" Meets="group.ToList()" />
             }
         </div>
     </ChildContent>
