@@ -1,0 +1,20 @@
+[
+  {
+    "athleteName": "Anna Record",
+    "athleteSlug": "anna-record",
+    "discipline": "Total",
+    "weightCategory": "63 kg",
+    "ageCategory": "Opinn flokkur",
+    "weight": 402.5,
+    "isClassic": false
+  },
+  {
+    "athleteName": "Jón Record",
+    "athleteSlug": "jon-record",
+    "discipline": "Total",
+    "weightCategory": "93 kg",
+    "ageCategory": "Opinn flokkur",
+    "weight": 650,
+    "isClassic": false
+  }
+]

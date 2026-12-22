@@ -18,6 +18,9 @@ dotnet test
 # Run locally (starts SQL Server container, migrates DB, seeds data)
 dotnet run --project src/KRAFT.Results.AppHost
 
+# Render the meet page for screenshots without Docker (stub API + styled Web host)
+# See docs/visual-review.md
+
 # Run single test (repo uses xunit under Microsoft.Testing.Platform — VSTest --filter syntax does not apply)
 dotnet test tests/KRAFT.Results.WebApi.IntegrationTests/KRAFT.Results.WebApi.IntegrationTests.csproj -- --filter-method "*CreateAthleteTests.ReturnsCreated_WhenSuccessful"
 

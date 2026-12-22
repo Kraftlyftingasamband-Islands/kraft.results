@@ -1,0 +1,482 @@
+[
+  {
+    "participationId": 1,
+    "meetId": 1,
+    "rank": 1,
+    "athlete": "Anna Record",
+    "athleteSlug": "anna-record",
+    "gender": "Female",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "63 kg",
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "bodyWeight": 62.5,
+    "total": 402.5,
+    "ipfPoints": 85.12,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 140,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 145,
+        "isGood": true,
+        "recordAgeCategories": [
+          "Opinn flokkur"
+        ],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 150,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 80,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 85,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 90,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 152.5,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 157.5,
+        "isGood": true,
+        "recordAgeCategories": [
+          "Opinn flokkur"
+        ],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 162.5,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": [
+      "Opinn flokkur"
+    ]
+  },
+  {
+    "participationId": 2,
+    "meetId": 1,
+    "rank": 2,
+    "athlete": "Birna Test",
+    "athleteSlug": "birna-test",
+    "gender": "Female",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "63 kg",
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "bodyWeight": 63,
+    "total": 350,
+    "ipfPoints": 74.3,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 120,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 125,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 130,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 70,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 75,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 80,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 135,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 140,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 145,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": []
+  },
+  {
+    "participationId": 3,
+    "meetId": 1,
+    "rank": 1,
+    "athlete": "Jón Record",
+    "athleteSlug": "jon-record",
+    "gender": "Male",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "93 kg",
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "bodyWeight": 92,
+    "total": 650,
+    "ipfPoints": 95.4,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 230,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 235,
+        "isGood": true,
+        "recordAgeCategories": [
+          "Opinn flokkur"
+        ],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 240,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 150,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 155,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 160,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 260,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 265,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 270,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": [
+      "Opinn flokkur"
+    ]
+  },
+  {
+    "participationId": 4,
+    "meetId": 1,
+    "rank": 2,
+    "athlete": "Páll Test",
+    "athleteSlug": "pall-test",
+    "gender": "Male",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "93 kg",
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "bodyWeight": 91,
+    "total": 600,
+    "ipfPoints": 88,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 210,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 215,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 220,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 140,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 145,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 150,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 240,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 245,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 250,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": []
+  },
+  {
+    "participationId": 5,
+    "meetId": 1,
+    "rank": 3,
+    "athlete": "Dagur DQ",
+    "athleteSlug": "dagur-dq",
+    "gender": "Male",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "93 kg",
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "bodyWeight": 92.5,
+    "total": 0,
+    "ipfPoints": 0,
+    "disqualified": true,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 200,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 205,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 210,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 130,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 135,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 140,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 230,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 235,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 240,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": []
+  }
+]
