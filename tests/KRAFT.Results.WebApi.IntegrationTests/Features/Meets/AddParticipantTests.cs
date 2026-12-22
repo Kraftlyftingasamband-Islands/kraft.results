@@ -261,6 +261,11 @@ public sealed class AddParticipantTests(CollectionFixture fixture) : IAsyncLifet
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        MeetParticipation[] participations = (await _authorizedHttpClient.GetFromJsonAsync<MeetParticipation[]>(
+            $"/meets/{meetSlug}/participations", CancellationToken.None))!;
+        MeetParticipation participation = participations.ShouldHaveSingleItem();
+        participation.AthleteSlug.ShouldBe(Constants.TestAthleteSlug);
+        participation.ClubSlug.ShouldBeEmpty();
 
         await _authorizedHttpClient.DeleteAsync($"/meets/{meetSlug}", CancellationToken.None);
     }

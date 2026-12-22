@@ -11,6 +11,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -149,7 +150,13 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     public void ShowsNoFlagAndFelagHeader_WhenMeetIsDomestic()
     {
         // Arrange
-        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        MeetParticipation participation = MakeParticipation(1, "Jón Jónsson") with
+        {
+            Club = "Ármann",
+            ClubSlug = "armann",
+        };
+        RegisterAdmin([participation]);
+        RegisterConfiguration();
 
         // Act
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
@@ -157,6 +164,8 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".p-card").Count.ShouldBe(1));
         cut.FindAll(".country-flag").Count.ShouldBe(0);
+        cut.Find(".card-col-headers .col-header-center").TextContent.Trim().ShouldBe("Félag");
+        cut.Find("a.p-club").GetAttribute("href").ShouldBe("/teams/armann");
     }
 
     [Fact]
@@ -328,6 +337,17 @@ public sealed class MeetResultsEntryPageTests : IDisposable
 
     private IRenderedComponent<MeetResultsEntryPage> RenderPage() =>
         _context.Render<MeetResultsEntryPage>(parameters => parameters.Add(p => p.Slug, "test-meet"));
+
+    private void RegisterConfiguration()
+    {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ImageBaseUrl"] = "https://images.example.com",
+            })
+            .Build();
+        _context.Services.AddSingleton(configuration);
+    }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterNullMeetHttpClient()
