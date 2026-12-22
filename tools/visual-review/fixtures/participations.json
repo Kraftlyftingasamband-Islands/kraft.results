@@ -5,7 +5,7 @@
     "rank": 1,
     "athlete": "Anna Record",
     "athleteSlug": "anna-record",
-    "gender": "Female",
+    "gender": "Konur",
     "yearOfBirth": 1995,
     "ageCategory": "Opinn flokkur",
     "ageCategorySlug": "open",
@@ -97,7 +97,9 @@
     ],
     "totalRecordAgeCategories": [
       "Opinn flokkur"
-    ]
+    ],
+    "hasRecord": true,
+    "pointsRank": 1
   },
   {
     "participationId": 2,
@@ -105,7 +107,7 @@
     "rank": 2,
     "athlete": "Birna Test",
     "athleteSlug": "birna-test",
-    "gender": "Female",
+    "gender": "Konur",
     "yearOfBirth": 1995,
     "ageCategory": "Opinn flokkur",
     "ageCategorySlug": "open",
@@ -191,7 +193,9 @@
         "singleLiftRecordAgeCategories": []
       }
     ],
-    "totalRecordAgeCategories": []
+    "totalRecordAgeCategories": [],
+    "hasRecord": false,
+    "pointsRank": 2
   },
   {
     "participationId": 3,
@@ -199,7 +203,7 @@
     "rank": 1,
     "athlete": "Jón Record",
     "athleteSlug": "jon-record",
-    "gender": "Male",
+    "gender": "Karlar",
     "yearOfBirth": 1995,
     "ageCategory": "Opinn flokkur",
     "ageCategorySlug": "open",
@@ -289,7 +293,9 @@
     ],
     "totalRecordAgeCategories": [
       "Opinn flokkur"
-    ]
+    ],
+    "hasRecord": true,
+    "pointsRank": 1
   },
   {
     "participationId": 4,
@@ -297,7 +303,7 @@
     "rank": 2,
     "athlete": "Páll Test",
     "athleteSlug": "pall-test",
-    "gender": "Male",
+    "gender": "Karlar",
     "yearOfBirth": 1995,
     "ageCategory": "Opinn flokkur",
     "ageCategorySlug": "open",
@@ -383,7 +389,9 @@
         "singleLiftRecordAgeCategories": []
       }
     ],
-    "totalRecordAgeCategories": []
+    "totalRecordAgeCategories": [],
+    "hasRecord": false,
+    "pointsRank": 2
   },
   {
     "participationId": 5,
@@ -391,10 +399,10 @@
     "rank": 3,
     "athlete": "Dagur DQ",
     "athleteSlug": "dagur-dq",
-    "gender": "Male",
+    "gender": "Karlar",
     "yearOfBirth": 1995,
-    "ageCategory": "Opinn flokkur",
-    "ageCategorySlug": "open",
+    "ageCategory": "Öldungaflokkur 1",
+    "ageCategorySlug": "masters1",
     "weightCategory": "93 kg",
     "club": "Test Club",
     "clubSlug": "test-club",
@@ -477,6 +485,7 @@
         "singleLiftRecordAgeCategories": []
       }
     ],
-    "totalRecordAgeCategories": []
+    "totalRecordAgeCategories": [],
+    "hasRecord": false
   }
 ]

@@ -37,7 +37,7 @@ Capture: <http://localhost:5100/meets/visual-review-meet>
 | `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
 | anything else | 404 |
 
-The fixture has record-setting attempts (rendered with `pill-record`, `AttemptPill.razor.css`) and record totals (rendered with `total-record`, `MeetResultTotal.razor.css`). Property names follow the `Contracts` records in camelCase.
+The fixture has two genders, two age categories, `hasRecord` lifters for the "Met" filter, record-setting attempts (rendered with `pill-record`, `AttemptPill.razor.css`) and record totals (rendered with `total-record`, `MeetResultTotal.razor.css`). Property names follow the `Contracts` records in camelCase.
 
 ## Alternative
 
