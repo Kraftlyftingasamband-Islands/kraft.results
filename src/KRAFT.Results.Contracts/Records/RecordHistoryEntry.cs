@@ -10,4 +10,4 @@ public sealed record class RecordHistoryEntry(
     string? MeetSlug,
     bool IsCurrent,
     bool IsStandard,
-    decimal? Delta);
+    decimal? Gain);
