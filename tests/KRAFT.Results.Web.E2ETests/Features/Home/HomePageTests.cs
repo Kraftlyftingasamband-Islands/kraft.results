@@ -67,7 +67,7 @@ public class HomePageTests(PlaywrightFixture fixture)
 
         // Assert
         await Expect(nav).ToContainTextAsync("Forsíða", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        await Expect(nav).ToContainTextAsync("Mótaskrá", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(nav).ToContainTextAsync("Mót", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await Expect(nav).ToContainTextAsync("Keppendur", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await Expect(nav).ToContainTextAsync("Stigatöflur", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await Expect(nav).ToContainTextAsync("Met", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });

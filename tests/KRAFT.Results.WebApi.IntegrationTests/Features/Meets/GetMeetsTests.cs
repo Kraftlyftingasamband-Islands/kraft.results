@@ -146,6 +146,38 @@ public sealed class GetMeetsTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenMeetRunsToday_IsOngoingOnTheYearList()
+    {
+        // Arrange
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithStartDate(today.AddDays(-1))
+            .WithEndDate(today)
+            .Build();
+
+        HttpResponseMessage createResponse = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+        createResponse.EnsureSuccessStatusCode();
+        string ongoingSlug = createResponse.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            // Act
+            IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>(
+                $"{Path}?year={today.AddDays(-1).Year}", CancellationToken.None);
+
+            // Assert
+            MeetSummary meet = response.ShouldNotBeNull().First(x => x.Slug == ongoingSlug);
+            meet.ShouldSatisfyAllConditions(
+                () => meet.IsOngoing.ShouldBeTrue(),
+                () => meet.IsUpcoming.ShouldBeFalse());
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{ongoingSlug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task OnlyReturnsMeetsWithSpecifiedYear()
     {
         // Arrange

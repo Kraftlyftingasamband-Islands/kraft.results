@@ -64,6 +64,9 @@ public static class DisplayFormat
         return IcelandicCulture.TextInfo.ToUpper(name[0]) + name[1..];
     }
 
+    public static string MonthNameYear(DateOnly value) =>
+        $"{MonthName(value)} {value.ToString("yyyy", IcelandicCulture)}";
+
     /// <summary>
     /// Attempts to parse a weight value from user input.
     /// Accepts both comma (<c>,</c>) and dot (<c>.</c>) as the decimal separator.

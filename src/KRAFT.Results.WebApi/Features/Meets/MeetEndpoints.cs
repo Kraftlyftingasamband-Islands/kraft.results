@@ -4,6 +4,7 @@ using KRAFT.Results.WebApi.Features.Meets.Delete;
 using KRAFT.Results.WebApi.Features.Meets.Get;
 using KRAFT.Results.WebApi.Features.Meets.GetDetails;
 using KRAFT.Results.WebApi.Features.Meets.GetMeetTypes;
+using KRAFT.Results.WebApi.Features.Meets.GetOverview;
 using KRAFT.Results.WebApi.Features.Meets.GetParticipation;
 using KRAFT.Results.WebApi.Features.Meets.GetParticipations;
 using KRAFT.Results.WebApi.Features.Meets.GetPhotos;
@@ -26,6 +27,7 @@ internal static class MeetEndpoints
         group.MapAddParticipantEndpoint();
         group.MapCreateMeetEndpoint();
         group.MapGetMeetTypesEndpoint();
+        group.MapGetMeetOverviewEndpoint();
         group.MapGetMeetsEndpoint();
         group.MapGetMeetDetailsEndpoint();
         group.MapGetMeetPhotosEndpoint();

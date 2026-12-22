@@ -11,4 +11,5 @@ public sealed record class MeetSummary(
     bool IsClassic,
     bool IsInternational,
     bool IsUpcoming,
+    bool IsOngoing,
     int ParticipantCount);

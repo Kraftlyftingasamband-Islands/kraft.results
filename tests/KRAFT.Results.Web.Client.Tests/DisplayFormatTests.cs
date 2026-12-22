@@ -170,6 +170,21 @@ public sealed class DisplayFormatTests
     }
 
     [Theory]
+    [InlineData(1, 2027, "Janúar 2027")]
+    [InlineData(10, 2026, "Október 2026")]
+    public void WhenMonthNameYearFormatted_UsesCapitalisedMonthAndYear(int month, int year, string expected)
+    {
+        // Arrange
+        DateOnly date = new(year, month, 15);
+
+        // Act
+        string result = DisplayFormat.MonthNameYear(date);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData("147,5", true, 147.5)]
     [InlineData("147.5", true, 147.5)]
     [InlineData("1057,5", true, 1057.5)]

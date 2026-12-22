@@ -102,6 +102,12 @@ On the meet page, an upcoming meet with registrations lists them under **"Skrá�
 
 Whether a meet is upcoming is **server-derived** (`MeetSummary.IsUpcoming` and `MeetDetails.IsUpcoming`, computed as `StartDate > today` at query time in the projection). The client performs no date comparison — this keeps the meets index, dashboard split, and card states on one source of truth.
 
+### Ongoing meet
+
+A meet is **ongoing** from its start date through its last day: its end date, or its start date when the end date is unset (stored as `0001-01-01` or as the start date). Like the upcoming flag it is **server-derived** (`MeetSummary.IsOngoing`, computed in the projection against the server's UTC date, which is Icelandic time), and a meet is never both ongoing and upcoming. A single-day meet is ongoing on its day only. The meet list marks an ongoing row "Í gangi", on `/meets` and on year pages. An ongoing meet's count reads "keppendur", because it is not upcoming.
+
+`/meets` opens on two lists from `GET /meets/overview`. **"Framundan"** holds the ongoing and upcoming meets that are published in the calendar (`PublishedInCalendar`), ongoing first, then by start date and meet id; it shows five and a button reveals the rest. **"Nýjustu úrslit"** holds the ten newest meets whose last day is before today and that meet the rule in § Dashboard eligibility for past meets, newest first.
+
 ### Meet card states
 
 The meet list (`/meets` and `/meets/{year}`) no longer uses card states: it shows calendar rows (`MeetRow`) in one panel per month, and an upcoming meet or a meet without participants is neither dimmed nor badged there. The states below apply to the dashboard's `MeetCard`.
@@ -141,6 +147,8 @@ The strictness ladder, for reference: has participants (registrations only) < ha
 ### Dashboard eligibility for past meets
 
 The dashboard's recent-meets list shows only past meets (`StartDate <= today`) that are published (`PublishedResults`) **and** have actual results. The filter is role-agnostic — admins see the same list; empty past meets remain reachable via the meets index, which deliberately lists all meets.
+
+The meets page's **"Nýjustu úrslit"** uses the same published-and-has-actual-results rule and order, with its own date filter: the meet's last day is before today (§ Ongoing meet). So the dashboard can already show a multi-day meet's results while `/meets` still marks it "Í gangi".
 
 The same rule selects the **spotlight meet** (the newest eligible meet) and the **previous meets** (the next three). Eligible meets are ordered by `StartDate` descending, then `MeetId` descending, so two meets on the same date have a stable order.
 

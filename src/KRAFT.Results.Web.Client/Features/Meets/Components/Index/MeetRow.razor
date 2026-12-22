@@ -9,7 +9,13 @@
             <small class="meet-row-sub">@_dateSub</small>
         </span>
         <span class="meet-row-body">
-            <span class="meet-row-title">@Meet.Title</span>
+            <span class="meet-row-title">
+                @if (Meet.IsOngoing)
+                {
+                    <span class="meet-row-live">Í gangi</span>
+                }
+                @Meet.Title
+            </span>
             <span class="meet-row-meta">
                 @if (!string.IsNullOrWhiteSpace(Meet.Location))
                 {

@@ -29,10 +29,9 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
 
         DashboardSeasonStats stats = await GetSeasonStatsAsync(seasonYear, cancellationToken);
 
-        List<MeetSummary> latestMeets = await ProjectMeetsAsync(
-            EligiblePastMeets(today).Take(LatestMeetCount),
-            todayDate,
-            cancellationToken);
+        List<MeetSummary> latestMeets = await EligiblePastMeets(today)
+            .Take(LatestMeetCount)
+            .ToMeetSummariesAsync(todayDate, cancellationToken);
 
         DashboardSpotlight? spotlight = latestMeets.Count == 0
             ? null
@@ -40,14 +39,12 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
 
         List<MeetSummary> previousMeets = latestMeets.Skip(1).ToList();
 
-        List<MeetSummary> upcomingMeets = await ProjectMeetsAsync(
-            dbContext.Set<Meet>()
-                .Where(m => m.PublishedInCalendar)
-                .Where(m => m.StartDate > today)
-                .OrderBy(m => m.StartDate)
-                .Take(3),
-            todayDate,
-            cancellationToken);
+        List<MeetSummary> upcomingMeets = await dbContext.Set<Meet>()
+            .Where(m => m.PublishedInCalendar)
+            .Where(m => m.StartDate > today)
+            .OrderBy(m => m.StartDate)
+            .Take(3)
+            .ToMeetSummariesAsync(todayDate, cancellationToken);
 
         List<RankingEntry> rankingsMen = await GetTopRankingsAsync("m", seasonYear, cancellationToken);
         List<RankingEntry> rankingsWomen = await GetTopRankingsAsync("f", seasonYear, cancellationToken);
@@ -70,37 +67,10 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
     internal static int ChooseSeasonYear(int currentYear, bool currentYearHasEligibleMeet) =>
         currentYearHasEligibleMeet ? currentYear : currentYear - 1;
 
-    private static async Task<List<MeetSummary>> ProjectMeetsAsync(
-        IQueryable<Meet> query,
-        DateOnly today,
-        CancellationToken cancellationToken)
-    {
-        List<MeetProjection> raw = await query
-            .Select(m => new MeetProjection(
-                m.Slug,
-                m.Title,
-                m.Location,
-                DateOnly.FromDateTime(m.StartDate),
-                DateOnly.FromDateTime(m.EndDate),
-                m.Category,
-                m.IsRaw,
-                m.IsInternational,
-                m.Participations.Count))
-            .ToListAsync(cancellationToken);
-
-        return raw
-            .Select(m => m.ToMeetSummary(today))
-            .ToList();
-    }
-
-    // DOMAIN.md § Dashboard eligibility for past meets.
     private IQueryable<Meet> EligiblePastMeets(DateTime today) =>
         dbContext.Set<Meet>()
-            .Where(m => m.PublishedResults)
             .Where(m => m.StartDate <= today)
-            .Where(m => m.Participations.Any(p => p.Attempts.Count > 0))
-            .OrderByDescending(m => m.StartDate)
-            .ThenByDescending(m => m.MeetId);
+            .NewestWithPublishedResults();
 
     private async Task<DashboardSpotlight> GetSpotlightAsync(MeetSummary meet, CancellationToken cancellationToken)
     {

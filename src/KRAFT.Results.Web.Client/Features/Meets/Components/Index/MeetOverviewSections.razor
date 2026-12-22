@@ -1,0 +1,53 @@
+@using KRAFT.Results.Contracts.Meets
+
+<section class="meet-overview-section" aria-labelledby="meet-overview-upcoming">
+    <h2 id="meet-overview-upcoming" class="meet-overview-heading">Framundan</h2>
+    @if (Overview.Upcoming.Count == 0)
+    {
+        <p class="meet-overview-empty">Engin mót skráð í dagatal</p>
+    }
+    else
+    {
+        @MonthPanels(_showAllUpcoming ? Overview.Upcoming : Overview.Upcoming.Take(UpcomingShown))
+        @if (!_showAllUpcoming && Overview.Upcoming.Count > UpcomingShown)
+        {
+            <button type="button" class="meet-overview-more" @onclick="ShowAllUpcoming">Sýna öll @Overview.Upcoming.Count mótin</button>
+        }
+    }
+</section>
+
+<section class="meet-overview-section" aria-labelledby="meet-overview-results">
+    <h2 id="meet-overview-results" class="meet-overview-heading">Nýjustu úrslit</h2>
+    @if (Overview.LatestResults.Count == 0)
+    {
+        <p class="meet-overview-empty">Engin úrslit skráð</p>
+    }
+    else
+    {
+        int year = Overview.LatestResults[0].StartDate.Year;
+        @MonthPanels(Overview.LatestResults)
+        <a class="meet-overview-more" href="@($"/meets/{year}")">Öll mót @year</a>
+    }
+</section>
+
+@code {
+    private const int UpcomingShown = 5;
+
+    private bool _showAllUpcoming;
+
+    [Parameter, EditorRequired]
+    public required MeetOverview Overview { get; set; }
+
+    private static RenderFragment MonthPanels(IEnumerable<MeetSummary> meets) => __builder =>
+    {
+        foreach (IGrouping<string, MeetSummary> group in meets.GroupBy(x => DisplayFormat.MonthNameYear(x.StartDate)))
+        {
+            <MeetMonthPanel @key="group.Key" Month="@group.Key" Meets="group.ToList()" HeadingLevel="3" />
+        }
+    };
+
+    private void ShowAllUpcoming()
+    {
+        _showAllUpcoming = true;
+    }
+}
