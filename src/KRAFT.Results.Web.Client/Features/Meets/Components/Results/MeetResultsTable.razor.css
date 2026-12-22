@@ -40,6 +40,7 @@
 .col-class { width: 80px; }
 .col-rank { width: 40px; padding-inline-end: 0; }
 .col-club { width: 60px; }
+.col-country { width: 76px; }
 .col-lift { width: 156px; text-align: center; }
 .col-num { width: 72px; text-align: right; }
 .col-total { font-weight: 700; }

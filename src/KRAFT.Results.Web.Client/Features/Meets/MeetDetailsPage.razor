@@ -57,7 +57,7 @@
                 break;
             case MeetPageState.Registrations:
                 <h2 id="skradir">Skráðir keppendur</h2>
-                <MeetRegistrations Participations="Participations" />
+                <MeetRegistrations Participations="Participations" IsInternational="pageData.Meet.IsInternational" />
                 break;
             case MeetPageState.Unpublished:
                 <div class="meet-message">Úrslit hafa ekki verið birt.</div>
@@ -98,14 +98,16 @@
             {
                 <MeetPointsSection Participations="shown"
                                    IncludedDisciplines="IncludedDisciplines"
-                                   ShowClubs="ShowClubs" />
+                                   ShowClubs="ShowClubs"
+                                   IsInternational="pageData.Meet.IsInternational" />
             }
             else
             {
                 <MeetResultsSection Participations="shown"
                                     IncludedDisciplines="IncludedDisciplines"
                                     ShowIpfPoints="ShowIpfPoints"
-                                    ShowClubs="ShowClubs" />
+                                    ShowClubs="ShowClubs"
+                                    IsInternational="pageData.Meet.IsInternational" />
             }
         }
 

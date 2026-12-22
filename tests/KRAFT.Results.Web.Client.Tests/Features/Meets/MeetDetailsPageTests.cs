@@ -7,6 +7,7 @@ using Bunit;
 using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.TeamCompetition;
 using KRAFT.Results.Web.Client.Features.Meets;
@@ -22,6 +23,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 public sealed class MeetDetailsPageTests : IDisposable
 {
     private const string SectionHeadings = "h2:not(.confirm-dialog-title)";
+
+    private static readonly ParticipationCountry Norway = new("NOR", "NO", "Noregur");
 
     private readonly BunitContext _context = new();
 
@@ -972,6 +975,132 @@ public sealed class MeetDetailsPageTests : IDisposable
         cut.FindAll(".unpublished-notice").Count.ShouldBe(0);
     }
 
+    [Fact]
+    public void ShowsCountryColumnNamedLand_AndNoClub_WhenMeetIsInternational()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [MakeParticipation(club: "ISL", country: Norway)];
+        RegisterHttpClient(participations: participations, isInternational: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
+        cut.FindAll(".results-table thead th").Select(h => h.TextContent.Trim()).ShouldContain("Land");
+        cut.FindAll(".results-table thead th").Select(h => h.TextContent.Trim()).ShouldNotContain("Félag");
+        cut.Find(".results-table td.col-country .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find(".results-list .line-club .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.FindAll(".result-club").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsCountry_WhenMeetIsInternationalAndNoLifterHasAClub()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [MakeParticipation(country: Norway)];
+        RegisterHttpClient(participations: participations, isInternational: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
+        cut.Find(".results-table td.col-country .country-flag-code").TextContent.ShouldBe("NOR");
+    }
+
+    [Fact]
+    public void PointsView_ShowsCountry_AndNoClub_WhenMeetIsInternational()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(ipfPoints: 80m, pointsRank: 1, club: "ISL", country: Norway),
+        ];
+        RegisterHttpClient(participations: participations, calculatePlaces: true, isInternational: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".points-results").ShouldNotBeNull());
+        cut.FindAll(".points-results .results-table thead th").Select(h => h.TextContent.Trim()).ShouldContain("Land");
+        cut.Find(".points-results .results-table td.col-country .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find(".points-results .results-list .line-club .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.FindAll(".points-results .result-club").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsClubAndNoCountry_WhenMeetIsDomestic()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(ipfPoints: 80m, pointsRank: 1, club: "KFR", country: Norway),
+        ];
+        RegisterHttpClient(participations: participations, calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
+        cut.FindAll(".results-table thead th").Select(h => h.TextContent.Trim()).ShouldContain("Félag");
+        cut.Find(".results-table td.col-club").TextContent.Trim().ShouldBe("KFR");
+        cut.FindAll(".country-flag").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void PointsView_ShowsClubAndNoCountry_WhenMeetIsDomestic()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(ipfPoints: 80m, pointsRank: 1, club: "KFR", country: Norway),
+        ];
+        RegisterHttpClient(participations: participations, calculatePlaces: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".points-results").ShouldNotBeNull());
+        cut.Find(".points-results .results-table td.col-club").TextContent.Trim().ShouldBe("KFR");
+        cut.FindAll(".country-flag").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Registrations_ShowCountry_AndNoClub_WhenMeetIsInternational()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [MakeParticipation(club: "ISL", country: Norway)];
+        RegisterHttpClient(participations: participations, isUpcoming: true, isInternational: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#skradir").ShouldNotBeNull());
+        cut.Find(".registration-meta .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find(".registration-meta").TextContent.ShouldNotContain("ISL");
+    }
+
+    [Fact]
+    public void Registrations_ShowClubAndNoCountry_WhenMeetIsDomestic()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [MakeParticipation(club: "KFR", country: Norway)];
+        RegisterHttpClient(participations: participations, isUpcoming: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#skradir").ShouldNotBeNull());
+        cut.Find(".registration-meta").TextContent.Trim().ShouldBe("1990, KFR");
+        cut.FindAll(".country-flag").Count.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -1014,7 +1143,9 @@ public sealed class MeetDetailsPageTests : IDisposable
         decimal total = 600m,
         string ageCategory = "Opinn flokkur",
         string ageCategorySlug = "open",
-        bool hasRecord = false) =>
+        bool hasRecord = false,
+        string club = "",
+        ParticipationCountry? country = null) =>
         new(
             ParticipationId: participationId,
             MeetId: 1,
@@ -1026,9 +1157,10 @@ public sealed class MeetDetailsPageTests : IDisposable
             AgeCategory: ageCategory,
             AgeCategorySlug: ageCategorySlug,
             WeightCategory: weightCategory,
-            Club: string.Empty,
+            Club: club,
             ClubSlug: string.Empty,
             ClubLogoImageFilename: null,
+            Country: country ?? new ParticipationCountry("ISL", "IS", "Ísland"),
             BodyWeight: 82.5m,
             Total: total,
             IpfPoints: ipfPoints,
@@ -1074,7 +1206,8 @@ public sealed class MeetDetailsPageTests : IDisposable
         bool isUpcoming = false,
         MeetTeamPointsResponse? teamPoints = null,
         bool isAdmin = false,
-        bool isClassic = true)
+        bool isClassic = true,
+        bool isInternational = false)
     {
         MeetDetailsPageMockHandler handler = new(
             participations ?? [],
@@ -1086,7 +1219,8 @@ public sealed class MeetDetailsPageTests : IDisposable
             publishedResults,
             isUpcoming,
             teamPoints,
-            isClassic);
+            isClassic,
+            isInternational);
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);

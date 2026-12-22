@@ -148,6 +148,8 @@ internal sealed class Country : ValueObject<string>
             .ToList();
     }
 
+    internal ParticipationCountry ToParticipationCountry() => new(Alpha3, Alpha2, IcelandicName);
+
     private static CountrySummary ToSummary(string alpha3, string fallbackEnglishName)
     {
         string name = IcelandicNames.TryGetValue(alpha3, out string? icelandicName)

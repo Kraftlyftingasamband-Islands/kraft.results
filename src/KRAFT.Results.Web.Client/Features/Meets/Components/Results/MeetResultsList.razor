@@ -24,7 +24,11 @@
                         }
                     </div>
                 </div>
-                @if (ShowClubs && !string.IsNullOrWhiteSpace(p.Club))
+                @if (IsInternational)
+                {
+                    <div class="line-club"><CountryFlag Country="p.Country" /></div>
+                }
+                else if (ShowClubs && !string.IsNullOrWhiteSpace(p.Club))
                 {
                     <div class="line-club"><MeetResultClub Participation="p" /></div>
                 }
@@ -53,6 +57,10 @@
 
     [Parameter]
     public bool ShowClubs { get; init; }
+
+    // Lifters at international meets compete for their countries, so the country replaces the club.
+    [Parameter]
+    public bool IsInternational { get; init; }
 
     // Lists the lifters in the given order in one group, without weight-class labels.
     [Parameter]

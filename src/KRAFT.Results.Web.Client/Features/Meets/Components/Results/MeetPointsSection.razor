@@ -10,11 +10,13 @@
                               Disciplines="_disciplines"
                               ShowIpfPoints="true"
                               ShowClubs="ShowClubs"
+                              IsInternational="IsInternational"
                               ByPoints="true" />
             <MeetResultsList Participations="gender"
                              Disciplines="_disciplines"
                              ShowIpfPoints="true"
                              ShowClubs="ShowClubs"
+                             IsInternational="IsInternational"
                              ByPoints="true" />
         </section>
     }
@@ -32,6 +34,9 @@
 
     [Parameter, EditorRequired]
     public bool ShowClubs { get; set; }
+
+    [Parameter, EditorRequired]
+    public bool IsInternational { get; set; }
 
     protected override void OnParametersSet()
     {
