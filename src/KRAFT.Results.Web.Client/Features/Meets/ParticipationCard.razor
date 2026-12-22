@@ -96,8 +96,12 @@
                                 .FirstOrDefault(a => a.Discipline == d && a.Round == r);
 
                             MeetAttempt displayAttempt = _savedAttempts.TryGetValue((d, r), out (decimal W, bool G) saved)
-                                ? new MeetAttempt(d, r, saved.W, saved.G, attempt?.IsRecord ?? false, attempt?.RecordAgeCategory)
-                                : attempt ?? new MeetAttempt(d, r, 0, false, false);
+                                ? new MeetAttempt(d, r, saved.W, saved.G)
+                                {
+                                    RecordAgeCategories = attempt?.RecordAgeCategories ?? [],
+                                    SingleLiftRecordAgeCategories = attempt?.SingleLiftRecordAgeCategories ?? [],
+                                }
+                                : attempt ?? new MeetAttempt(d, r, 0, false);
 
                             @if (_editingAttempt.GetValueOrDefault((d, r)))
                             {
@@ -115,7 +119,7 @@
                             else
                             {
                                 <AttemptPill Attempt="displayAttempt"
-                                             RecordContext="@BuildRecordContext(attempt)"
+                                             TooltipAlign="@GetTooltipAlign(d)"
                                              OnClick="() => StartEdit(d, r, displayAttempt)" />
                             }
 
@@ -145,11 +149,11 @@
                             @if (attempt is not null)
                             {
                                 <AttemptPill Attempt="attempt"
-                                             RecordContext="@BuildRecordContext(attempt)" />
+                                             TooltipAlign="@GetTooltipAlign(d)" />
                             }
                             else
                             {
-                                <AttemptPill Attempt="new MeetAttempt(d, r, 0, false, false)" />
+                                <AttemptPill Attempt="new MeetAttempt(d, r, 0, false)" />
                             }
                         }
                     </div>
@@ -161,7 +165,24 @@
     <div class="p-footer-row">
         <div class="p-total">
             <span class="p-footer-label">Samtala</span>
-            @if (!Participation.Disqualified && DisplayTotal > 0)
+            @if (!Participation.Disqualified && DisplayTotal > 0 && DisplayParticipation.IsTotalRecord)
+            {
+                <button type="button"
+                        class="p-total-record"
+                        aria-label="@($"{DisplayFormat.Weight(DisplayTotal)} kg – Met")"
+                        aria-describedby="@_totalTooltip.Id"
+                        aria-expanded="@_totalTooltip.AriaExpanded"
+                        @onclick="_totalTooltip.Toggle"
+                        @onblur="_totalTooltip.Reset"
+                        @onkeydown="_totalTooltip.HandleKeyDown">
+                    @DisplayFormat.Weight(DisplayTotal)
+                    <RecordTooltip Id="@_totalTooltip.Id"
+                                   Lines="RecordTooltipLines.ForTotal(DisplayParticipation)"
+                                   Align="TooltipAlign.Start"
+                                   Open="_totalTooltip.Open" />
+                </button>
+            }
+            else if (!Participation.Disqualified && DisplayTotal > 0)
             {
                 @DisplayFormat.Weight(DisplayTotal)
             }
@@ -204,6 +225,7 @@
                IsLoading="_isRemoving" />
 
 @code {
+    private readonly RecordTooltipState _totalTooltip = new();
     private EditBodyWeightDialog? _editDialog;
     private ConfirmDialog? _removeDialog;
     private bool _isSaving;
@@ -250,9 +272,11 @@
     private string _rankClass = string.Empty;
     private bool _isMedal;
 
-    private decimal DisplayTotal => _freshParticipation?.Total ?? Participation.Total;
+    private MeetParticipation DisplayParticipation => _freshParticipation ?? Participation;
 
-    private decimal DisplayIpfPoints => _freshParticipation?.IpfPoints ?? Participation.IpfPoints;
+    private decimal DisplayTotal => DisplayParticipation.Total;
+
+    private decimal DisplayIpfPoints => DisplayParticipation.IpfPoints;
 
     protected override void OnParametersSet()
     {
@@ -297,16 +321,8 @@
         _metaLine = string.Join(" · ", metaParts);
     }
 
-    private string? BuildRecordContext(MeetAttempt? attempt)
-    {
-        if (attempt is null || !attempt.IsRecord || !attempt.IsGood)
-        {
-            return null;
-        }
-
-        string ageCategory = attempt.RecordAgeCategory ?? Participation.AgeCategory;
-        return $"Met: {Participation.Gender} · {ageCategory} · {Participation.WeightCategory} kg";
-    }
+    private TooltipAlign GetTooltipAlign(Discipline discipline) =>
+        IncludedDisciplines.Keys.Min(d => (byte)d) == (byte)discipline ? TooltipAlign.Start : TooltipAlign.End;
 
     private async Task RefreshParticipation()
     {

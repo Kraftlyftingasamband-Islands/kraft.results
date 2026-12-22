@@ -3,51 +3,63 @@
 
 @if (OnClick.HasDelegate)
 {
-    <button class="@_classes pill-clickable" tabindex="0" aria-label="@_ariaLabel" aria-describedby="@_tooltipId" @onclick="OnClick" @onmousedown:preventDefault>
+    <button class="@_classes pill-clickable" tabindex="0" aria-label="@_ariaLabel" aria-describedby="@(_isGold ? _tooltip.Id : null)" @onclick="OnClick" @onmousedown:preventDefault>
         @_value
-        @if (Attempt.IsRecord && Attempt.IsGood && RecordContext is not null)
+        @if (_isGold)
         {
-            <span id="@_tooltipId" class="tip" role="tooltip">@RecordContext</span>
+            <RecordTooltip Id="@_tooltip.Id" Lines="_lines" Align="TooltipAlign" />
         }
+    </button>
+}
+else if (_isGold)
+{
+    <button type="button"
+            class="@_classes"
+            aria-label="@_ariaLabel"
+            aria-describedby="@_tooltip.Id"
+            aria-expanded="@_tooltip.AriaExpanded"
+            @onclick="_tooltip.Toggle"
+            @onblur="_tooltip.Reset"
+            @onkeydown="_tooltip.HandleKeyDown">
+        @_value
+        <RecordTooltip Id="@_tooltip.Id" Lines="_lines" Align="TooltipAlign" Open="_tooltip.Open" />
     </button>
 }
 else
 {
-    <span class="@_classes" tabindex="@_tabIndex" role="@_role" aria-label="@_ariaLabel" aria-describedby="@_tooltipId">
-        @_value
-        @if (Attempt.IsRecord && Attempt.IsGood && RecordContext is not null)
-        {
-            <span id="@_tooltipId" class="tip" role="tooltip">@RecordContext</span>
-        }
-    </span>
+    <span class="@_classes" role="@_role" aria-label="@_ariaLabel">@_value</span>
 }
 
 @code {
+    private readonly RecordTooltipState _tooltip = new();
+
     [Parameter, EditorRequired]
     public required MeetAttempt Attempt { get; init; }
 
     [Parameter]
-    public string? RecordContext { get; init; }
+    public TooltipAlign TooltipAlign { get; init; } = TooltipAlign.Center;
 
     [Parameter]
     public EventCallback OnClick { get; set; }
 
     private string _classes = string.Empty;
     private string _value = "–";
-    private string? _tabIndex;
     private string? _role;
     private string? _ariaLabel;
-    private string? _tooltipId;
+    private bool _isGold;
+    private IReadOnlyList<string> _lines = [];
 
     protected override void OnParametersSet()
     {
+        _isGold = false;
+        _lines = [];
+
         if (Attempt.Weight == 0)
         {
+            _value = "–";
             _classes = "pill pill-skipped";
-            _tabIndex = null;
             _role = null;
             _ariaLabel = null;
-            _tooltipId = null;
             return;
         }
 
@@ -55,27 +67,23 @@ else
 
         if (Attempt.IsGood && Attempt.IsRecord)
         {
+            _isGold = true;
+            _lines = RecordTooltipLines.ForAttempt(Attempt);
             _classes = "pill pill-record";
-            _tabIndex = "0";
-            _role = "img";
+            _role = null;
             _ariaLabel = $"{_value} kg – Met";
-            _tooltipId = $"tip-{Guid.NewGuid():N}";
         }
         else if (Attempt.IsGood)
         {
             _classes = "pill pill-good";
-            _tabIndex = null;
             _role = null;
             _ariaLabel = null;
-            _tooltipId = null;
         }
         else
         {
             _classes = "pill pill-bad";
-            _tabIndex = null;
             _role = "img";
             _ariaLabel = $"{_value} kg – ógilt";
-            _tooltipId = null;
         }
     }
 }

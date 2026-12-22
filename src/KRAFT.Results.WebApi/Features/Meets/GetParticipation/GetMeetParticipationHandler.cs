@@ -1,6 +1,7 @@
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Features.Attempts;
+using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
@@ -47,8 +48,10 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
                             a.Round,
                             a.Weight,
                             a.Good,
-                            IsRecord = a.Records.Count != 0,
-                            RecordAgeCategorySlugs = a.Records.Select(r => r.AgeCategory.Slug),
+                            Records = a.Records.AsQueryable()
+                                .Where(MeetRecordFilter.SetAtMeet)
+                                .Select(MeetAttemptRecords.ToRow)
+                                .ToList(),
                         }),
                 }))
             .FirstOrDefaultAsync(cancellationToken);
@@ -72,21 +75,9 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
             row.Total,
             row.Benchpress).Value;
 
-        IEnumerable<MeetAttempt> attempts = row.Attempts
-            .Select(a =>
-            {
-                string? recordAgeCategory = a.IsRecord
-                    ? RecordAgeCategorySelector.SelectBestLabel(a.RecordAgeCategorySlugs, row.Gender)
-                    : null;
-
-                return new MeetAttempt(
-                    a.Discipline,
-                    a.Round,
-                    a.Weight,
-                    a.Good,
-                    a.IsRecord,
-                    recordAgeCategory);
-            });
+        List<MeetAttempt> attempts = row.Attempts
+            .Select(a => MeetAttemptRecords.ToMeetAttempt(a.Discipline, a.Round, a.Weight, a.Good, a.Records, row.Gender))
+            .ToList();
 
         IReadOnlyList<Discipline> disciplines = row.Category.GetDisciplines();
         decimal displayTotal = row.Disqualified ? 0m : ComputeDisplayTotal(disciplines, attempts);
@@ -109,7 +100,10 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
             displayTotal,
             ipfPoints,
             row.Disqualified,
-            attempts);
+            attempts)
+        {
+            TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(row.Attempts.Select(a => a.Records), row.Gender),
+        };
     }
 
     private static decimal ComputeDisplayTotal(IReadOnlyList<Discipline> disciplines, IEnumerable<MeetAttempt> attempts)

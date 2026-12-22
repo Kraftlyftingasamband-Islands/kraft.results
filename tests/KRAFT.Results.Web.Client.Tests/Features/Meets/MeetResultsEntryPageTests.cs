@@ -106,7 +106,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     public async Task ShowsInlineAttemptInput_WhenAttemptPillClicked()
     {
         // Arrange
-        RegisterAdmin([MakeParticipation(1, "Jón Jónsson", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true, false)])]);
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)])]);
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
         await cut.WaitForAssertionAsync(() => cut.FindAll("button.pill-clickable").Count.ShouldBeGreaterThan(0));
 

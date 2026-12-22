@@ -131,7 +131,7 @@ Age-category **display fields in DTOs carry the finished Icelandic label, transl
 
 ### Slug cascade
 
-A record set in a more specific category can also count in broader ones. `AgeCategory.GetCascadeSlugs` expands a biological slug (from `AgeCategory.ResolveSlug(dateOfBirth, meetDate)`, per IPF age bands) into all categories the lift competes in; `RecordAgeCategorySelector.SelectBestLabel` picks the most specific non-`open` slug when labeling a record.
+A record set in a more specific category can also count in broader ones. `AgeCategory.GetCascadeSlugs` expands a biological slug (from `AgeCategory.ResolveSlug(dateOfBirth, meetDate)`, per IPF age bands) into all categories the lift competes in; the meet results list every category a lift or total set a record in (`MeetAttemptRecords`), open first.
 
 ---
 

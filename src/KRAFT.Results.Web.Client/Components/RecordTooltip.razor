@@ -1,0 +1,41 @@
+<span id="@Id" class="@_classes" role="tooltip">
+    @foreach (string line in Lines)
+    {
+        <span class="tip-line">@line</span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Id { get; init; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<string> Lines { get; init; }
+
+    [Parameter]
+    public TooltipAlign Align { get; init; } = TooltipAlign.Center;
+
+    [Parameter]
+    public bool? Open { get; init; }
+
+    private string _classes = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        string align = Align switch
+        {
+            TooltipAlign.Start => "tip-start",
+            TooltipAlign.End => "tip-end",
+            _ => "tip-center",
+        };
+
+        string state = Open switch
+        {
+            true => " tip-open",
+            false => " tip-closed",
+            null => string.Empty,
+        };
+
+        _classes = $"tip {align}{state}";
+    }
+}
