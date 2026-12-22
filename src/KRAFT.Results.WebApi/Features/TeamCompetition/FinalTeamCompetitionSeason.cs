@@ -32,13 +32,13 @@ internal static class FinalTeamCompetitionSeason
         }
 
         return years
-            .Where(y => IsFinal(y, today.Year, latestMeets.Where(m => m.Year == y).Select(m => m.HasPublishedResults).ToList()))
+            .Where(y => IsFinal(y, today.Year, latestMeets.Where(m => m.Year == y).Select(m => m.IsPublishedWithResults).ToList()))
             .ToHashSet();
     }
 
-    // latestMeetsHavePublishedResults holds, for each team competition meet on the year's latest such
+    // latestMeetsArePublishedWithResults holds, for each team competition meet on the year's latest such
     // start date, whether it is published and has actual results.
-    internal static bool IsFinal(int year, int currentYear, IReadOnlyCollection<bool> latestMeetsHavePublishedResults)
+    internal static bool IsFinal(int year, int currentYear, IReadOnlyCollection<bool> latestMeetsArePublishedWithResults)
     {
         if (year < currentYear)
         {
@@ -50,8 +50,8 @@ internal static class FinalTeamCompetitionSeason
             return false;
         }
 
-        return latestMeetsHavePublishedResults.Count > 0 && latestMeetsHavePublishedResults.All(published => published);
+        return latestMeetsArePublishedWithResults.Count > 0 && latestMeetsArePublishedWithResults.All(isPublishedWithResults => isPublishedWithResults);
     }
 
-    private sealed record class LatestMeet(int Year, bool HasPublishedResults);
+    private sealed record class LatestMeet(int Year, bool IsPublishedWithResults);
 }

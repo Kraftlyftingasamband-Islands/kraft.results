@@ -152,6 +152,23 @@ public sealed class ClubDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void TopCardDropsPreviousClubSeason_WhenClubChanges()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024), seasonFor: year => SeasonWithResults(year, 12), pendingSeasonSlug: "ka");
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2024));
+        cut.WaitForAssertion(() => cut.Find(".club-standings-title").TextContent.ShouldBe("Liðakeppni 2024"));
+
+        // Act
+        cut.Render(p => p.Add(c => c.Slug, "ka").Add(c => c.Year, 2024));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-standings").Count.ShouldBe(0));
+        cut.FindAll(".stat-strip").Count.ShouldBe(0);
+    }
+
+    [Fact]
     public void TopCardHasNoPanelOrStrip_WhenYearHasNoResults()
     {
         // Arrange
@@ -490,10 +507,10 @@ public sealed class ClubDetailsPageTests : IDisposable
             [new ClubSeasonMeet(1, "mot", "Mót", new DateOnly(year, 5, 1), true, 1, 0, 0, [])]);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private List<string> RegisterHttpClient(ClubDetails team, bool delay = false, Func<int, ClubSeason>? seasonFor = null)
+    private List<string> RegisterHttpClient(ClubDetails team, bool delay = false, Func<int, ClubSeason>? seasonFor = null, string? pendingSeasonSlug = null)
     {
         List<string> requestedPaths = [];
-        ClubDetailsPageMockHandler handler = new(team, requestedPaths, seasonFor ?? (year => new ClubSeason(year, 0, 0, 0, 0, 0, [], [], [], [])), delay);
+        ClubDetailsPageMockHandler handler = new(team, requestedPaths, seasonFor ?? (year => new ClubSeason(year, 0, 0, 0, 0, 0, [], [], [], [])), delay, pendingSeasonSlug);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.JSInterop.SetupVoid("Kraftresults.scrollTimeline", _ => true);
@@ -533,7 +550,7 @@ public sealed class ClubDetailsPageTests : IDisposable
         _context.Services.AddSingleton(configuration);
     }
 
-    private sealed class ClubDetailsPageMockHandler(ClubDetails team, List<string> requestedPaths, Func<int, ClubSeason> seasonFor, bool delay = false) : HttpMessageHandler
+    private sealed class ClubDetailsPageMockHandler(ClubDetails team, List<string> requestedPaths, Func<int, ClubSeason> seasonFor, bool delay = false, string? pendingSeasonSlug = null) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -550,6 +567,11 @@ public sealed class ClubDetailsPageTests : IDisposable
 
             if (seasonsIndex >= 0)
             {
+                if (pendingSeasonSlug is not null && path.StartsWith($"/teams/{pendingSeasonSlug}/", StringComparison.Ordinal))
+                {
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                }
+
                 int year = int.Parse(path[(seasonsIndex + seasonsSegment.Length)..], System.Globalization.CultureInfo.InvariantCulture);
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {

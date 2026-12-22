@@ -11,7 +11,7 @@
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 
-<DataLoader T="ClubDetails" Loader="LoadAsync" Noun="félag">
+<DataLoader @key="Slug" T="ClubDetails" Loader="LoadAsync" Noun="félag">
     <ChildContent Context="team">
         <ClubHero Club="team" Season="SelectedSeason(team)">
             <Actions>
@@ -69,12 +69,23 @@
     private bool _isDeleting;
     private string? _deleteErrorMessage;
     private ClubSeason? _season;
+    private string? _seasonSlug;
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
     [Parameter]
     public int? Year { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // Blazor reuses this page when the route moves to another club; the old club's season must not show.
+        if (_seasonSlug != Slug)
+        {
+            _season = null;
+            _seasonSlug = Slug;
+        }
+    }
 
     private string PagePath => Year is int year ? $"/teams/{Slug}/{year}" : $"/teams/{Slug}";
 
