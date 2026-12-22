@@ -10,5 +10,6 @@ CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("is-IS");
 WebAssemblyHostBuilder builder = WebAssemblyHostBuilder.CreateDefault(args);
 
 builder.Services.AddAuthServices();
+builder.Services.AddSingleton(TimeProvider.System);
 
 await builder.Build().RunAsync();

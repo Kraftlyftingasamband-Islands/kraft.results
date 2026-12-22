@@ -56,6 +56,13 @@
     --lightbox-nav-hover-bg: rgba(255, 255, 255, 0.22);
     --lightbox-nav-mobile-bg: rgba(0, 0, 0, 0.45);
     --lightbox-nav-mobile-border: rgba(255, 255, 255, 0.15);
+    --lightbox-viewer-bg: #0c0c0f;
+
+    /* Meet gallery: the dark contact sheet */
+    --gallery-sheet-bg: #17171c;
+    --gallery-sheet-text: #f4f4f5;
+    --gallery-sheet-text-muted: #c4c6cd;
+    --gallery-thumb-bg: #26262d;
 
     --font-heading: "Space Grotesk", system-ui, -apple-system, sans-serif;
     --font-body: "Inter", system-ui, -apple-system, sans-serif;

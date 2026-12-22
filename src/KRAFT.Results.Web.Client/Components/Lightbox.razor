@@ -1,17 +1,8 @@
 @using KRAFT.Results.Web.Client.Features.Meets
+@implements IDisposable
 
-<div aria-live="polite" aria-atomic="true">
-    @if (IsOpen && Photos.Count > 0)
-    {
-        <div class="lightbox-info">
-            <span class="lightbox-counter">@(_currentIndex + 1) / @Photos.Count</span>
-            @if (CurrentPhoto.Photographer is not null)
-            {
-                <span class="lightbox-photographer">Mynd: @CurrentPhoto.Photographer</span>
-            }
-        </div>
-    }
-</div>
+@inject TimeProvider TimeProvider
+@inject IJSRuntime JSRuntime
 
 @if (IsOpen && Photos.Count > 0)
 {
@@ -22,21 +13,28 @@
          tabindex="-1"
          @ref="_backdropRef"
          @onkeydown="HandleKeyDown"
-         @onkeydown:preventDefault="true"
-         @onclick="HandleBackdropClick">
+         @onkeydown:preventDefault="true">
         <div class="lightbox-content"
-             @onclick:stopPropagation="true"
              @ontouchstart="HandleTouchStart"
              @ontouchend="HandleTouchEnd">
-            <button class="lightbox-close"
-                    @ref="_closeRef"
-                    @onclick="HandleClose"
-                    aria-label="Loka">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-            </button>
+            <header class="lightbox-header">
+                <div class="lightbox-info" aria-live="polite" aria-atomic="true">
+                    <span class="lightbox-counter">@(_currentIndex + 1) / @Photos.Count</span>
+                    @if (CurrentPhoto.Photographer is not null)
+                    {
+                        <span class="lightbox-photographer">Mynd: @CurrentPhoto.Photographer</span>
+                    }
+                </div>
+                <button class="lightbox-close"
+                        @ref="_closeRef"
+                        @onclick="HandleClose"
+                        aria-label="Loka">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+            </header>
 
             <div class="lightbox-image-area">
                 @if (Photos.Count > 1)
@@ -51,20 +49,23 @@
                     </button>
                 }
 
-                <div class="lightbox-image-container @(_imageLoaded ? "is-loaded" : "") @(_imageError ? "has-error" : "")">
-                    @if (_imageError)
+                <div class="lightbox-picture">
+                    <img class="lightbox-image @(_largePhoto == LargePhotoState.Loaded ? "is-large" : "")"
+                         src="@(_largePhoto == LargePhotoState.Loaded ? CurrentPhoto.DisplayUrl : CurrentPhoto.ThumbnailUrl)"
+                         alt=""
+                         @onerror="() => ReportFailed(CurrentPhoto)" />
+                    @if (_largePhoto == LargePhotoState.Loading)
                     {
-                        <p class="lightbox-error-message">Ekki tókst að hlaða mynd</p>
-                    }
-                    else
-                    {
-                        <img @key="CurrentImageUrl"
-                             class="lightbox-image"
-                             src="@CurrentImageUrl"
+                        GalleryPhoto loading = CurrentPhoto;
+                        <img @key="_largePhotoAttempt"
+                             class="lightbox-preload"
+                             src="@loading.DisplayUrl"
                              alt=""
-                             @onload="HandleImageLoaded"
-                             @onerror="HandleImageError" />
+                             hidden
+                             @onload="() => HandleLargeLoaded(loading)"
+                             @onerror="() => HandleLargeUnavailable(loading)" />
                     }
+                    <p class="lightbox-status" role="status">@StatusText</p>
                 </div>
 
                 @if (Photos.Count > 1)
@@ -79,27 +80,57 @@
                     </button>
                 }
             </div>
+
+            @if (Photos.Count > 1)
+            {
+                <div class="lightbox-strip" @ref="_stripRef">
+                    @for (int position = 0; position < StripCount; position++)
+                    {
+                        int stripPosition = position;
+                        int photoIndex = StripStart + position;
+                        GalleryPhoto photo = Photos[photoIndex];
+                        <button @key="photoIndex"
+                                class="lightbox-strip-thumb"
+                                @ref="_stripRefs[stripPosition]"
+                                @onclick="() => NavigateTo(photoIndex)"
+                                aria-current="@(photoIndex == _currentIndex ? "true" : null)"
+                                aria-label="@($"Mynd {photoIndex + 1} af {Photos.Count}")">
+                            <img src="@photo.ThumbnailUrl" alt="" @onerror="() => ReportFailed(photo)" />
+                        </button>
+                    }
+                </div>
+            }
         </div>
     </div>
 }
 
 @code {
     private const double SwipeThreshold = 50.0;
+    private const int StripReach = 12;
+    private const int NavigationTrapElementCount = 3;
+    private const int NoTrapElement = -1;
 
+    private static readonly TimeSpan LargePhotoTimeout = TimeSpan.FromSeconds(5);
+
+    private enum LargePhotoState { Loading, Loaded, Unavailable }
+
+    private readonly ElementReference[] _stripRefs = new ElementReference[(StripReach * 2) + 1];
     private ElementReference _backdropRef;
     private ElementReference _closeRef;
     private ElementReference _prevRef;
     private ElementReference _nextRef;
+    private ElementReference _stripRef;
     private int _currentIndex;
-    private int _focusTrapIndex;
+    private GalleryPhoto? _current;
+    private int _focusTrapIndex = NoTrapElement;
     private bool _wasOpen;
-    private bool _shouldFocus;
-    private bool _imageLoaded;
-    private bool _imageError;
-    private bool _useFallback;
+    private bool _shouldFocusDialog;
+    private bool _shouldFocusCurrentStripPhoto;
+    private bool _shouldRevealCurrent;
+    private LargePhotoState _largePhoto;
+    private int _largePhotoAttempt;
+    private CancellationTokenSource? _largePhotoTimeout;
     private double _touchStartX;
-
-    private int FocusTrapElementCount => Photos.Count > 1 ? 3 : 1;
 
     [Parameter, EditorRequired]
     public IReadOnlyList<GalleryPhoto> Photos { get; set; } = [];
@@ -113,37 +144,194 @@
     [Parameter]
     public EventCallback OnClose { get; set; }
 
+    [Parameter]
+    public EventCallback<GalleryPhoto> OnPhotoFailed { get; set; }
+
     private GalleryPhoto CurrentPhoto => Photos[_currentIndex];
 
-    private string CurrentImageUrl => _useFallback
-        ? CurrentPhoto.ThumbnailUrl
-        : CurrentPhoto.DisplayUrl;
+    private int StripStart => Math.Max(0, _currentIndex - StripReach);
+
+    private int StripCount => Math.Min(Photos.Count - 1, _currentIndex + StripReach) - StripStart + 1;
+
+    private int FocusTrapElementCount => Photos.Count > 1 ? NavigationTrapElementCount + StripCount : 1;
+
+    private string StatusText => _largePhoto switch
+    {
+        LargePhotoState.Loading => "Sæki stærri mynd…",
+        LargePhotoState.Unavailable => "Stærri útgáfa er ekki til",
+        _ => string.Empty,
+    };
 
     protected override void OnParametersSet()
     {
-        if (IsOpen && !_wasOpen)
+        if (!IsOpen || Photos.Count == 0)
         {
-            _currentIndex = StartIndex;
-            _focusTrapIndex = 0;
-            _shouldFocus = true;
-            _imageLoaded = false;
-            _imageError = false;
-            _useFallback = false;
+            if (_wasOpen)
+            {
+                CancelLargePhotoTimeout();
+            }
+
+            _wasOpen = false;
+            return;
         }
 
-        _wasOpen = IsOpen;
+        if (!_wasOpen)
+        {
+            _wasOpen = true;
+            _focusTrapIndex = NoTrapElement;
+            _shouldFocusDialog = true;
+            ShowPhoto(Math.Clamp(StartIndex, 0, Photos.Count - 1));
+            return;
+        }
+
+        FollowCurrentPhoto();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_shouldFocus && IsOpen && Photos.Count > 0)
+        if (!IsOpen || Photos.Count == 0)
         {
-            _shouldFocus = false;
+            return;
+        }
+
+        if (_shouldFocusDialog)
+        {
+            _shouldFocusDialog = false;
             await _backdropRef.FocusAsync();
+        }
+
+        if (_shouldFocusCurrentStripPhoto)
+        {
+            _shouldFocusCurrentStripPhoto = false;
+            _focusTrapIndex = NavigationTrapElementCount + (_currentIndex - StripStart);
+            await _stripRefs[_currentIndex - StripStart].FocusAsync();
+        }
+
+        if (_shouldRevealCurrent && Photos.Count > 1)
+        {
+            _shouldRevealCurrent = false;
+            await JSRuntime.InvokeVoidAsync("Kraftresults.revealCurrent", _stripRef);
         }
     }
 
-    private async Task HandleKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
+    public void Dispose()
+    {
+        CancelLargePhotoTimeout();
+    }
+
+    // Photos whose thumbnail failed are taken out of the list while the viewer is open.
+    private void FollowCurrentPhoto()
+    {
+        if (_current is not null && _currentIndex < Photos.Count && Photos[_currentIndex] == _current)
+        {
+            return;
+        }
+
+        int index = _current is null ? -1 : IndexOf(_current);
+        if (index >= 0)
+        {
+            _currentIndex = index;
+            _shouldRevealCurrent = true;
+            return;
+        }
+
+        ShowPhoto(Math.Min(_currentIndex, Photos.Count - 1));
+    }
+
+    private int IndexOf(GalleryPhoto photo)
+    {
+        for (int i = 0; i < Photos.Count; i++)
+        {
+            if (Photos[i] == photo)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void ShowPhoto(int index)
+    {
+        _currentIndex = index;
+        _current = Photos[index];
+        _shouldRevealCurrent = true;
+        StartLoadingLargePhoto();
+    }
+
+    private void StartLoadingLargePhoto()
+    {
+        CancelLargePhotoTimeout();
+        _largePhoto = LargePhotoState.Loading;
+        _largePhotoAttempt++;
+        CancellationTokenSource timeout = new();
+        _largePhotoTimeout = timeout;
+        _ = GiveUpOnLargePhotoAsync(_current!, timeout.Token);
+    }
+
+    private async Task GiveUpOnLargePhotoAsync(GalleryPhoto photo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(LargePhotoTimeout, TimeProvider, cancellationToken);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        await InvokeAsync(() =>
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            HandleLargeUnavailable(photo);
+            StateHasChanged();
+        });
+    }
+
+    private void CancelLargePhotoTimeout()
+    {
+        if (_largePhotoTimeout is null)
+        {
+            return;
+        }
+
+        _largePhotoTimeout.Cancel();
+        _largePhotoTimeout.Dispose();
+        _largePhotoTimeout = null;
+    }
+
+    private void HandleLargeLoaded(GalleryPhoto photo)
+    {
+        if (photo != _current || _largePhoto != LargePhotoState.Loading)
+        {
+            return;
+        }
+
+        CancelLargePhotoTimeout();
+        _largePhoto = LargePhotoState.Loaded;
+    }
+
+    private void HandleLargeUnavailable(GalleryPhoto photo)
+    {
+        if (photo != _current || _largePhoto != LargePhotoState.Loading)
+        {
+            return;
+        }
+
+        CancelLargePhotoTimeout();
+        _largePhoto = LargePhotoState.Unavailable;
+    }
+
+    private async Task ReportFailed(GalleryPhoto photo)
+    {
+        await OnPhotoFailed.InvokeAsync(photo);
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs args)
     {
         switch (args.Key)
         {
@@ -162,6 +350,32 @@
             case "Tab":
                 await FocusNextTrapElement();
                 break;
+            case "Enter" or " ":
+                await ActivateFocusedTrapElement();
+                break;
+        }
+    }
+
+    // Keydown default is prevented on the dialog, so Enter and Space no longer click the
+    // focused button; the focus trap index says which one holds focus.
+    private async Task ActivateFocusedTrapElement()
+    {
+        switch (_focusTrapIndex)
+        {
+            case NoTrapElement:
+                return;
+            case 0:
+                await HandleClose();
+                return;
+            case 1 when Photos.Count > 1:
+                NavigatePrevious();
+                return;
+            case 2 when Photos.Count > 1:
+                NavigateNext();
+                return;
+            case >= NavigationTrapElementCount when Photos.Count > 1:
+                NavigateTo(StripStart + _focusTrapIndex - NavigationTrapElementCount);
+                return;
         }
     }
 
@@ -173,7 +387,9 @@
 
     private async Task FocusPreviousTrapElement()
     {
-        _focusTrapIndex = (_focusTrapIndex - 1 + FocusTrapElementCount) % FocusTrapElementCount;
+        _focusTrapIndex = _focusTrapIndex <= 0
+            ? FocusTrapElementCount - 1
+            : _focusTrapIndex - 1;
         await FocusTrapElement(_focusTrapIndex);
     }
 
@@ -182,51 +398,36 @@
         ElementReference target = index switch
         {
             0 => _closeRef,
-            1 when Photos.Count > 1 => _prevRef,
-            _ when Photos.Count > 1 => _nextRef,
-            _ => _closeRef,
+            _ when Photos.Count == 1 => _closeRef,
+            1 => _prevRef,
+            2 => _nextRef,
+            _ => _stripRefs[index - NavigationTrapElementCount],
         };
         await target.FocusAsync();
     }
 
     private void NavigatePrevious()
     {
-        _currentIndex = (_currentIndex - 1 + Photos.Count) % Photos.Count;
-        _focusTrapIndex = 0;
-        ResetImageState();
+        NavigateTo((_currentIndex - 1 + Photos.Count) % Photos.Count);
     }
 
     private void NavigateNext()
     {
-        _currentIndex = (_currentIndex + 1) % Photos.Count;
-        _focusTrapIndex = 0;
-        ResetImageState();
+        NavigateTo((_currentIndex + 1) % Photos.Count);
     }
 
-    private void ResetImageState()
+    // The strip window moves with the current photo, so focus in the strip follows it there.
+    private void NavigateTo(int index)
     {
-        _imageLoaded = false;
-        _imageError = false;
-        _useFallback = false;
-    }
-
-    private void HandleImageLoaded()
-    {
-        _imageLoaded = true;
-    }
-
-    private void HandleImageError()
-    {
-        if (!_useFallback)
+        if (_focusTrapIndex >= NavigationTrapElementCount)
         {
-            _useFallback = true;
-            return;
+            _shouldFocusCurrentStripPhoto = true;
         }
 
-        _imageError = true;
+        ShowPhoto(index);
     }
 
-    private void HandleTouchStart(Microsoft.AspNetCore.Components.Web.TouchEventArgs args)
+    private void HandleTouchStart(TouchEventArgs args)
     {
         if (args.ChangedTouches.Length > 0)
         {
@@ -234,7 +435,7 @@
         }
     }
 
-    private void HandleTouchEnd(Microsoft.AspNetCore.Components.Web.TouchEventArgs args)
+    private void HandleTouchEnd(TouchEventArgs args)
     {
         if (args.ChangedTouches.Length == 0)
         {
@@ -255,11 +456,7 @@
 
     private async Task HandleClose()
     {
+        CancelLargePhotoTimeout();
         await OnClose.InvokeAsync();
-    }
-
-    private async Task HandleBackdropClick()
-    {
-        await HandleClose();
     }
 }

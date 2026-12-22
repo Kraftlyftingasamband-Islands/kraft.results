@@ -7,44 +7,59 @@
 @inject HttpClient HttpClient
 @inject IConfiguration Configuration
 
-<DataLoader T="GalleryData" Loader="LoadAsync" Noun="myndir" OnLoaded="PrepareThumbnailRefs">
+<DataLoader T="GalleryData" Loader="LoadAsync" Noun="myndir">
     <ChildContent Context="data">
-        <div class="page-header">
-            <h1>@data.MeetPhotos.MeetTitle — Myndir</h1>
-            <a href="/meets/@Slug" class="btn-cancel">Til baka</a>
-        </div>
-
-        @if (data.GalleryPhotos.Count > 0)
-        {
-            <div class="gallery-grid">
-                @for (int i = 0; i < data.GalleryPhotos.Count; i++)
-                {
-                    int index = i;
-                    GalleryPhoto photo = data.GalleryPhotos[i];
-                    <button class="gallery-thumb"
-                            @ref="_thumbRefs[index]"
-                            @onclick="() => OpenLightbox(index)"
-                            aria-label="@($"Opna mynd {index + 1} af {data.GalleryPhotos.Count}")">
-                        <img src="@photo.ThumbnailUrl" alt="" loading="lazy" width="75" height="75" />
-                    </button>
-                }
-            </div>
+        @{
+            IReadOnlyList<GalleryPhoto> photos = data.GalleryPhotos.Where(p => !_failedPhotos.Contains(p)).ToList();
         }
-        else
-        {
-            <EmptyState Message="Engar myndir fundust." />
-        }
+        <PageTitle>@data.MeetPhotos.MeetTitle — Myndir</PageTitle>
 
-        <Lightbox Photos="data.GalleryPhotos" StartIndex="_lightboxIndex" IsOpen="_lightboxOpen" OnClose="CloseLightbox" />
+        <section class="gallery-sheet @(photos.Count < FewPhotosLimit ? "gallery-sheet--few" : "")">
+            <h1>@data.MeetPhotos.MeetTitle</h1>
+            <p class="gallery-meta">@HeaderLine(data.MeetPhotos, photos)</p>
+            <p class="gallery-back"><a class="gallery-meet-link" href="/meets/@Slug">Sjá mótið</a></p>
+
+            @if (photos.Count > 0)
+            {
+                <div class="gallery-grid">
+                    @for (int i = 0; i < photos.Count; i++)
+                    {
+                        int index = i;
+                        GalleryPhoto photo = photos[i];
+                        <button class="gallery-thumb"
+                                @ref="_thumbRefs[photo]"
+                                @onclick="() => OpenLightbox(photo, index)"
+                                aria-label="@($"Opna mynd {index + 1} af {photos.Count}")">
+                            <img src="@photo.ThumbnailUrl" alt="" loading="lazy" width="75" height="75" @onerror="() => MarkFailed(photo)" />
+                        </button>
+                    }
+                </div>
+            }
+            else
+            {
+                <EmptyState Message="Engar myndir fundust." />
+            }
+        </section>
+
+        <Lightbox Photos="photos"
+                  StartIndex="_lightboxIndex"
+                  IsOpen="_lightboxOpen && photos.Count > 0"
+                  OnClose="CloseLightbox"
+                  OnPhotoFailed="MarkFailed" />
     </ChildContent>
 </DataLoader>
 
 @code {
+    // Below this many photos the sheet shrinks to its content instead of spanning the page.
+    private const int FewPhotosLimit = 8;
+
     private sealed record GalleryData(MeetPhotos MeetPhotos, IReadOnlyList<GalleryPhoto> GalleryPhotos);
 
+    private readonly HashSet<GalleryPhoto> _failedPhotos = [];
+    private readonly Dictionary<GalleryPhoto, ElementReference> _thumbRefs = [];
     private bool _lightboxOpen;
     private int _lightboxIndex;
-    private Dictionary<int, ElementReference> _thumbRefs = [];
+    private GalleryPhoto? _openedPhoto;
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
@@ -71,13 +86,41 @@
         return new GalleryData(meetPhotos, galleryPhotos);
     }
 
-    private void PrepareThumbnailRefs(GalleryData data) =>
-        _thumbRefs = Enumerable
-            .Range(0, data.GalleryPhotos.Count)
-            .ToDictionary(i => i, _ => new ElementReference());
-
-    private void OpenLightbox(int index)
+    private static string HeaderLine(MeetPhotos meet, IReadOnlyList<GalleryPhoto> photos)
     {
+        List<string> parts = [DisplayFormat.Date(meet.StartDate)];
+
+        if (meet.Location is not null)
+        {
+            parts.Add(meet.Location);
+        }
+
+        parts.Add($"{photos.Count} myndir");
+
+        List<string> photographers = photos
+            .Select(p => p.Photographer?.Trim())
+            .OfType<string>()
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (photographers.Count > 0)
+        {
+            parts.Add($"Myndir: {string.Join(", ", photographers)}");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private void MarkFailed(GalleryPhoto photo)
+    {
+        _failedPhotos.Add(photo);
+        _thumbRefs.Remove(photo);
+    }
+
+    private void OpenLightbox(GalleryPhoto photo, int index)
+    {
+        _openedPhoto = photo;
         _lightboxIndex = index;
         _lightboxOpen = true;
     }
@@ -86,7 +129,7 @@
     {
         _lightboxOpen = false;
 
-        if (_thumbRefs.TryGetValue(_lightboxIndex, out ElementReference thumbRef))
+        if (_openedPhoto is not null && _thumbRefs.TryGetValue(_openedPhoto, out ElementReference thumbRef))
         {
             await thumbRef.FocusAsync();
         }

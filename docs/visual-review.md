@@ -1,6 +1,6 @@
 # Visual review: running the Web host with styles and a stub API
 
-Use this to render the public meet page for screenshots without Docker or SQL Server.
+Use this to render the public meet page and the meet gallery for screenshots without Docker or SQL Server.
 
 ## Steps
 
@@ -13,7 +13,7 @@ dotnet run tools/visual-review/StubApi.cs
 Terminal 2 — the Web host, pointed at the stub:
 
 ```bash
-ASPNETCORE_ENVIRONMENT=Development API__BaseAddress=http://localhost:5199 \
+ASPNETCORE_ENVIRONMENT=Development API__BaseAddress=http://localhost:5199 ImageBaseUrl=http://localhost:5199/images \
   dotnet run --project src/KRAFT.Results.Web --no-launch-profile --urls http://localhost:5100
 ```
 
@@ -24,11 +24,15 @@ Capture:
 - <http://localhost:5100/meets/visual-review-registrations> — upcoming international meet, registered lifters with flags
 - <http://localhost:5100/meets/visual-review-old-meet> — old domestic meet with unknown body weights, year of birth only under each name
 - <http://localhost:5100/meets/visual-review-open-and-age-classes> — meet with open and age classes, everyone in the open class and juniors again in their own class
+- <http://localhost:5100/meets/visual-review-meet/gallery> — gallery with 40 photos and two photographers; one thumbnail fails and one large photo never arrives in time
+- <http://localhost:5100/meets/visual-review-international/gallery> — gallery with three photos and no place, the sheet fits its content
+- <http://localhost:5100/meets/visual-review-old-meet/gallery> — gallery with no photos, the empty state
 
 ## Why these settings
 
 - `ASPNETCORE_ENVIRONMENT=Development` is required. `src/KRAFT.Results.Web` serves assets through `MapStaticAssets`, and the scoped CSS bundles from `Web.Client` (`*.styles.css`) are only resolved in Development. Without it the page renders unstyled.
 - `API__BaseAddress` (config key `API:BaseAddress`) overrides the default in `appsettings.Development.json`, which points at the real WebApi. The host throws at startup if it is missing.
+- `ImageBaseUrl` points photos at the stub's placeholder images instead of the external image host.
 - `--no-launch-profile` keeps `launchSettings.json` from overriding the environment and URLs.
 
 ## The stub API
@@ -43,6 +47,10 @@ Capture:
 | `GET /meets/visual-review-old-meet` | `fixtures/meet-old.json` (`showBodyWeight` false) |
 | `GET /meets/visual-review-open-and-age-classes` | `fixtures/meet-open-and-age-classes.json` (`resultMode` `AgeCategoriesAndOpen`) |
 | `GET /meets/{slug}/participations` | `fixtures/participations.json` (`MeetParticipation[]`), the same for the first four meets; `fixtures/participations-open-and-age-classes.json` for the open-and-age-classes meet |
+| `GET /meets/visual-review-meet/photos` | `fixtures/photos.json` (`MeetPhotos`, 40 photos, a `broken-` and a `slow-` file) |
+| `GET /meets/visual-review-international/photos` | `fixtures/photos-few.json` (three photos, no place) |
+| `GET /meets/visual-review-old-meet/photos` | `fixtures/photos-empty.json` (no photos) |
+| `GET /images/{file}` | an SVG placeholder of the requested size; `broken-` files return 404 and the large variant of `slow-` files waits 30 seconds |
 | `GET /meets/{slug}/team-points` | empty standings (not called: `showTeamPoints` is false) |
 | `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
 | anything else | 404 |

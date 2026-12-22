@@ -1,3 +1,3 @@
 namespace KRAFT.Results.Contracts.Meets;
 
-public sealed record MeetPhotos(string MeetTitle, IReadOnlyList<PhotoSummary> Photos);
+public sealed record MeetPhotos(string MeetTitle, DateOnly StartDate, string? Location, IReadOnlyList<PhotoSummary> Photos);

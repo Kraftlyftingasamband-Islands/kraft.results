@@ -24,6 +24,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddAuthentication();
 builder.Services.AddAuthServices();
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, BlazorAuthorizationMiddlewareResultHandler>();
 
 Uri apiBaseAddress = builder.Configuration.GetValue<Uri>("API:BaseAddress")
