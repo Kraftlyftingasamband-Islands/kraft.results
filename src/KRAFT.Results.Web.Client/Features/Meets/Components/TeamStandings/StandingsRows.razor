@@ -1,0 +1,33 @@
+@using KRAFT.Results.Contracts.TeamCompetition
+@using KRAFT.Results.Web.Client.Components
+
+<ol class="standings-rows">
+    @foreach (TeamCompetitionStanding standing in Standings)
+    {
+        <li class="standings-row">
+            @if (standing.Rank is >= 1 and <= 3)
+            {
+                <MedalBadge Rank="standing.Rank" />
+            }
+            else
+            {
+                <span class="standings-rank">@standing.Rank</span>
+            }
+            <ClubLogo Filename="@standing.LogoImageFilename" Size="ClubLogoSize.Small" Alt="" />
+            @if (string.IsNullOrEmpty(standing.TeamSlug))
+            {
+                <span class="standings-name">@standing.TeamName</span>
+            }
+            else
+            {
+                <a class="standings-name" href="@SlugSanitizer.SlugHref("/teams/", standing.TeamSlug)">@standing.TeamName</a>
+            }
+            <span class="standings-points">@standing.TotalPoints</span>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<TeamCompetitionStanding> Standings { get; init; }
+}
