@@ -21,6 +21,7 @@ public sealed class AthletesIndexTests : IDisposable
     private static readonly ActiveAthleteWeightCategory M83 = new("83-m", "83", 83m);
     private static readonly ActiveAthleteWeightCategory M93 = new("93-m", "93", 93m);
     private static readonly ActiveAthleteWeightCategory M120Plus = new("120-plus-m", "120+", 999m);
+    private static readonly IReadOnlyList<AthleteLetterCount> Letters = [new("A", 184), new("Á", 49), new("Þ", 64), new("Ö", 6)];
 
     private readonly BunitContext _context = new();
     private readonly List<string> _requests = [];
@@ -879,12 +880,137 @@ public sealed class AthletesIndexTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ShowsAllAthletesHeading_WithTheRegisterTotal_UnderTheList()
+    {
+        // Arrange
+        RegisterApi(Overview(Active("a", "Anna")));
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement section = cut.Find("#allir-keppendur");
+            section.QuerySelector("h2")!.TextContent.ShouldBe("Allir keppendur (2.114)");
+            section.QuerySelector("small")!.TextContent.ShouldBe("frá upphafi, eftir upphafsstaf");
+            cut.FindAll("ul.athlete-list, #allir-keppendur").Select(x => x.TagName).ShouldBe(["UL", "SECTION"]);
+        });
+    }
+
+    [Fact]
+    public void AllAthletesHeading_IsNotAListHeading()
+    {
+        // Arrange
+        RegisterApi(Overview(Active("a", "Anna")));
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#allir-keppendur h2").ShouldNotBeNull();
+            cut.FindAll(".athletes-heading h2").Select(x => x.TextContent).ShouldBe(["Virkir keppendur (1)"]);
+        });
+    }
+
+    [Fact]
+    public void ShowsALetterBoard_WithOneSquarePerLetter_LinkingToItsPage()
+    {
+        // Arrange
+        RegisterApi(Overview(Active("a", "Anna")));
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("#allir-keppendur .athlete-board-square").Select(x => x.GetAttribute("href"))
+                .ShouldBe(["/athletes/letter/A", "/athletes/letter/%C3%81", "/athletes/letter/%C3%9E", "/athletes/letter/%C3%96"]);
+            cut.FindAll("#allir-keppendur [aria-current]").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void ShowsTheBoard_WhenNoActiveAthleteMatchesTheFilters()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["club"] = "akranes", ["gender"] = "f" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".athletes-filter-empty").ShouldNotBeNull();
+            cut.FindAll("#allir-keppendur .athlete-board-square").Count.ShouldBe(Letters.Count);
+        });
+    }
+
+    [Fact]
+    public void ListHeading_LinksToTheBoard_WithoutFilters()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement link = cut.Find(".athletes-heading .athletes-all-link");
+            link.TextContent.ShouldBe("Allir keppendur");
+            link.GetAttribute("href").ShouldBe("/athletes#allir-keppendur");
+            cut.FindAll(".athletes-clear-filters").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void ClearFilters_TakesThePlaceOfTheBoardLink_WhileFiltered()
+    {
+        // Arrange
+        RegisterApi(FilterOverview());
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAtQuery(new() { ["gender"] = "f" });
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".athletes-heading .athletes-clear-filters").TextContent.ShouldBe("Hreinsa síur");
+            cut.FindAll(".athletes-all-link").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void Search_HidesTheBoard()
+    {
+        // Arrange
+        RegisterApi(Overview(Active("jon-jonsson", "Jón Jónsson")), [Summary("jon-jonsson", "Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = RenderAt("jon");
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".athlete-row").ShouldNotBeNull();
+            cut.FindAll("#allir-keppendur").ShouldBeEmpty();
+            cut.FindAll(".athlete-board").ShouldBeEmpty();
+        });
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
-    private static AthletesOverview Overview(params ActiveAthlete[] athletes) => new(2025, athletes);
+    private static AthletesOverview Overview(params ActiveAthlete[] athletes) => new(2025, athletes, 2114, Letters);
 
     private static ActiveAthlete Active(string slug, string name, int? yearOfBirth = 1990, string? club = null, IReadOnlyList<ActiveAthleteWeightCategory>? weightCategories = null, int participationCount = 1) =>
         new(slug, name, yearOfBirth, "m", club, club is null ? null : "club", participationCount, weightCategories ?? [M83]);
@@ -905,7 +1031,7 @@ public sealed class AthletesIndexTests : IDisposable
     };
 
     private static AthleteSummary Summary(string slug, string name, int? yearOfBirth = 1990, string? club = null, int participationCount = 1) =>
-        new(slug, name, yearOfBirth, "m", ["open"], participationCount, club);
+        new(slug, name, yearOfBirth, "m", ["open"], participationCount, club, false);
 
     // Anna and Birta are women; Ari has two recent classes; Egill has no club.
     private static AthletesOverview FilterOverview() => Overview(

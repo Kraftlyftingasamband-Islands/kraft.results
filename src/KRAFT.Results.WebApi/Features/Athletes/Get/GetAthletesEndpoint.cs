@@ -14,15 +14,16 @@ internal static class GetAthletesEndpoint
             [FromServices] GetAthletesHandler handler,
             [FromQuery] string? search,
             [FromQuery] DateOnly? meetDate,
+            [FromQuery] string? letter,
             CancellationToken cancellationToken) =>
         {
-            IReadOnlyList<AthleteSummary> result = await handler.Handle(search, meetDate, cancellationToken);
+            IReadOnlyList<AthleteSummary> result = await handler.Handle(search, meetDate, letter, cancellationToken);
 
             return result;
         })
         .WithName(Name)
         .WithSummary("Gets athletes")
-        .WithDescription("Gets a list of all athletes")
+        .WithDescription("Gets a list of all athletes, optionally only those whose name starts with a letter, each marked active or not")
         .Produces<IReadOnlyList<AthleteSummary>>()
         .ProducesProblem(StatusCodes.Status500InternalServerError);
 

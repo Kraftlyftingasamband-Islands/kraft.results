@@ -42,6 +42,7 @@ public sealed class GetAthletesOverviewTests(CollectionFixture fixture) : IAsync
     private string _foreignWithIcelandicClubSlug = string.Empty;
     private string _icelandicWithForeignClubSlug = string.Empty;
     private string _onlyDisqualifiedSlug = string.Empty;
+    private string _neverCompetedSlug = string.Empty;
 
     public async ValueTask InitializeAsync()
     {
@@ -62,6 +63,7 @@ public sealed class GetAthletesOverviewTests(CollectionFixture fixture) : IAsync
         _foreignWithIcelandicClubSlug = await CreateAthleteAsync("Örn", "NOR", icelandicClubId);
         _icelandicWithForeignClubSlug = await CreateAthleteAsync("Ari", "ISL", foreignClubId);
         _onlyDisqualifiedSlug = await CreateAthleteAsync("Bombed", "ISL", icelandicClubId);
+        _neverCompetedSlug = await CreateAthleteAsync("Ásta", "ISL", icelandicClubId, "f");
 
         int olderMeetId = await CreateMeetAsync(new DateOnly(PreviousYear - 1, 6, 1), publishedResults: true);
         int previousYearMeetId = await CreateMeetAsync(new DateOnly(PreviousYear, 6, 1), publishedResults: true);
@@ -334,6 +336,149 @@ public sealed class GetAthletesOverviewTests(CollectionFixture fixture) : IAsync
                 new ActiveAthleteWeightCategory("83-m", "83", 83.00m),
                 new ActiveAthleteWeightCategory("93-m", "93", 93.00m),
             ]);
+    }
+
+    [Fact]
+    public async Task CountsEveryAthleteInTheRegister_ActiveOrNot()
+    {
+        // Arrange
+        List<AthleteSummary> all = await GetAthletesAsync(string.Empty);
+
+        // Act
+        AthletesOverview overview = await GetOverviewAsync();
+
+        // Assert
+        overview.AthleteCount.ShouldBe(all.Count);
+    }
+
+    [Fact]
+    public async Task LetterCounts_AddUpToTheAthleteCount()
+    {
+        // Act
+        AthletesOverview overview = await GetOverviewAsync();
+
+        // Assert
+        overview.Letters.Sum(l => l.AthleteCount).ShouldBe(overview.AthleteCount);
+    }
+
+    [Fact]
+    public async Task LetterCount_MatchesTheAthletesUnderThatLetter()
+    {
+        // Arrange
+        List<AthleteSummary> underAccentedA = await GetAthletesAsync("?letter=%C3%81");
+
+        // Act
+        AthletesOverview overview = await GetOverviewAsync();
+
+        // Assert
+        overview.Letters.Single(l => l.Letter == "Á").AthleteCount.ShouldBe(underAccentedA.Count);
+    }
+
+    [Fact]
+    public async Task Letters_FollowIcelandicOrder_WithAccentedLettersSeparate()
+    {
+        // Act
+        AthletesOverview overview = await GetOverviewAsync();
+
+        // Assert
+        List<string> letters = overview.Letters.Select(l => l.Letter).ToList();
+        string[] ours = ["A", "Á", "Z", "Þ", "Ö"];
+        letters.Where(ours.Contains).ShouldBe(ours);
+        letters.ShouldBeUnique();
+    }
+
+    [Fact]
+    public async Task Letters_LeaveOutLettersWithoutAthletes()
+    {
+        // Act
+        AthletesOverview overview = await GetOverviewAsync();
+
+        // Assert
+        overview.Letters.ShouldAllBe(l => l.AthleteCount > 0);
+    }
+
+    [Fact]
+    public async Task GetAthletesByLetter_ReturnsAthletesUnderThatLetterOnly()
+    {
+        // Act
+        List<AthleteSummary> underAccentedA = await GetAthletesAsync("?letter=%C3%81");
+        List<AthleteSummary> underA = await GetAthletesAsync("?letter=A");
+
+        // Assert
+        underAccentedA.ShouldContain(a => a.Slug == _neverCompetedSlug);
+        underAccentedA.ShouldAllBe(a => a.Name.StartsWith('Á'));
+        underA.ShouldContain(a => a.Slug == _icelandicWithForeignClubSlug);
+        underA.ShouldNotContain(a => a.Slug == _neverCompetedSlug);
+    }
+
+    [Fact]
+    public async Task GetAthletesByLetter_TreatsALowerCaseLetterAsItsUpperCaseForm()
+    {
+        // Act
+        List<AthleteSummary> athletes = await GetAthletesAsync("?letter=%C3%BE");
+
+        // Assert
+        athletes.ShouldContain(a => a.Slug == _previousYearSlug);
+    }
+
+    [Fact]
+    public async Task GetAthletesByLetter_ReturnsEmptyList_WhenLetterIsNotAnInitial()
+    {
+        // Act
+        List<AthleteSummary> athletes = await GetAthletesAsync("?letter=ZZ");
+
+        // Assert
+        athletes.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task GetAthletesByLetter_SortsAsGetAthletesSorts()
+    {
+        // Arrange
+        List<AthleteSummary> all = await GetAthletesAsync(string.Empty);
+
+        // Act
+        List<AthleteSummary> underZ = await GetAthletesAsync("?letter=Z");
+
+        // Assert
+        underZ.Select(a => a.Slug).ShouldBe(all.Where(a => a.Name.StartsWith('Z')).Select(a => a.Slug));
+    }
+
+    [Fact]
+    public async Task GetAthletes_MarksActiveAthletesByTheOverviewRule()
+    {
+        // Arrange
+        AthletesOverview overview = await GetOverviewAsync();
+
+        // Act
+        List<AthleteSummary> all = await GetAthletesAsync(string.Empty);
+
+        // Assert
+        HashSet<string> activeSlugs = overview.Athletes.Select(a => a.Slug).ToHashSet();
+        all.Where(a => a.IsActive).Select(a => a.Slug).ShouldBe(all.Where(a => activeSlugs.Contains(a.Slug!)).Select(a => a.Slug));
+        all.Single(a => a.Slug == _currentYearSlug).IsActive.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("?letter=G")]
+    [InlineData("?letter=L")]
+    [InlineData("?letter=%C3%81")]
+    public async Task GetAthletesByLetter_DoesNotMarkForeignGuestsLapsedOrNeverCompetedAthletesActive(string query)
+    {
+        // Act
+        List<AthleteSummary> athletes = await GetAthletesAsync(query);
+
+        // Assert
+        string[] inactive = [_foreignGuestSlug, _lapsedSlug, _neverCompetedSlug];
+        athletes.Where(a => inactive.Contains(a.Slug)).ShouldNotBeEmpty();
+        athletes.Where(a => inactive.Contains(a.Slug)).ShouldAllBe(a => !a.IsActive);
+    }
+
+    private async Task<List<AthleteSummary>> GetAthletesAsync(string query)
+    {
+        List<AthleteSummary>? athletes = await _httpClient.GetFromJsonAsync<List<AthleteSummary>>($"/athletes{query}", CancellationToken.None);
+
+        return athletes.ShouldNotBeNull();
     }
 
     private async Task<AthletesOverview> GetOverviewAsync()

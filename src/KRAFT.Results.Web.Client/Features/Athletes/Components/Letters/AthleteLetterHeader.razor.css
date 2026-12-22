@@ -1,0 +1,70 @@
+.athlete-letter-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-inline-size: 0;
+}
+
+.athlete-letter-arrow {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+}
+
+a.athlete-letter-arrow:hover,
+.athlete-letter-toggle:hover {
+    background: var(--switch-bg);
+}
+
+.athlete-letter-arrow:focus-visible,
+.athlete-letter-toggle:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.athlete-letter-arrow-disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.athlete-letter-heading {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.625rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+.athlete-letter-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.athlete-letter-chevron {
+    transition: transform var(--transition-fast) ease;
+}
+
+.athlete-letter-toggle[aria-expanded="true"] .athlete-letter-chevron {
+    transform: rotate(180deg);
+}
+
+@media (min-width: 640px) {
+    .athlete-letter-heading {
+        font-size: 2rem;
+    }
+}

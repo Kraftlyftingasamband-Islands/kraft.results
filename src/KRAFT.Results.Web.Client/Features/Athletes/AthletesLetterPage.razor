@@ -1,0 +1,95 @@
+@page "/athletes/letter/{Letter}"
+
+@using System.Globalization
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Index
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Letters
+
+@inject HttpClient HttpClient
+
+<PageHeader ActionHref="/athletes/create" ActionLabel="Stofna keppanda">
+    <TitleContent>
+        <AthleteLetterHeader Letter="@ShownLetter" Letters="_letters" Expanded="_boardOpen" OnToggle="ToggleBoard" />
+    </TitleContent>
+</PageHeader>
+
+<div class="athletes-letter">
+    @* Keyed per letter, so data kept from the server render never crosses to another letter. *@
+    <DataLoader @key="ShownLetter" T="AthleteLetterData" Loader="LoadAsync" OnLoaded="OnLoaded" Noun="keppendur">
+        <ChildContent Context="page">
+            @if (page.Athletes.Count == 0)
+            {
+                <p class="athletes-letter-empty" role="status">Enginn keppandi á @ShownLetter.</p>
+            }
+            @if (_boardOpen)
+            {
+                <div class="athletes-letter-board">
+                    <AthleteLetterBoard Letters="page.Overview.Letters" SelectedLetter="@ShownLetter" />
+                </div>
+            }
+            @if (page.Athletes.Count > 0)
+            {
+                <div class="athletes-letter-heading">
+                    <small>@DisplayFormat.AthleteCount(page.Athletes.Count), þar af @DisplayFormat.ActiveAthleteCount(page.Athletes.Count(a => a.IsActive))</small>
+                    <a class="athletes-letter-back" href="/athletes">Virkir keppendur</a>
+                </div>
+                <AthleteList Athletes="_items" />
+            }
+        </ChildContent>
+    </DataLoader>
+</div>
+
+@code {
+    private static readonly CultureInfo Icelandic = CultureInfo.GetCultureInfo("is-IS");
+
+    private IReadOnlyList<AthleteLetterCount>? _letters;
+    private List<AthleteListItem> _items = [];
+    private bool _boardOpen;
+    private string? _letterShown;
+
+    [Parameter]
+    public string Letter { get; set; } = string.Empty;
+
+    // A lower-case letter in the address shows its upper-case form.
+    private string ShownLetter => Letter.ToUpper(Icelandic);
+
+    protected override void OnParametersSet()
+    {
+        if (ShownLetter == _letterShown)
+        {
+            return;
+        }
+
+        _letterShown = ShownLetter;
+        _letters = null;
+        _items = [];
+        _boardOpen = false;
+    }
+
+    private async Task<AthleteLetterData?> LoadAsync()
+    {
+        Task<AthletesOverview?> overview = HttpClient.GetFromJsonAsync<AthletesOverview>("/athletes/overview");
+        Task<List<AthleteSummary>?> athletes = HttpClient.GetFromJsonAsync<List<AthleteSummary>>(
+            $"/athletes?letter={Uri.EscapeDataString(ShownLetter)}");
+        await Task.WhenAll(overview, athletes);
+
+        return await overview is { } loadedOverview && await athletes is { } athleteList
+            ? new AthleteLetterData(loadedOverview, athleteList)
+            : null;
+    }
+
+    private void OnLoaded(AthleteLetterData page)
+    {
+        _letters = page.Overview.Letters;
+        _items = page.Athletes.Select(a => AthleteListItem.From(a)).ToList();
+
+        // A letter without athletes opens the board under its message, so the way on is one tap away.
+        _boardOpen = page.Athletes.Count == 0;
+    }
+
+    private void ToggleBoard()
+    {
+        _boardOpen = !_boardOpen;
+    }
+}

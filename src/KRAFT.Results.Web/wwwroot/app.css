@@ -158,12 +158,12 @@
     --chart-tooltip-link: #fca5b5;
     --chart-gain: var(--color-success-dark);
 
-    /* Meet year board: square shading by meet count (1–9, 10–19, 20–29, 30 or more) */
-    --meet-board-level-1: color-mix(in oklch, var(--color-primary) 7%, white);
-    --meet-board-level-2: color-mix(in oklch, var(--color-primary) 20%, white);
-    --meet-board-level-3: color-mix(in oklch, var(--color-primary) 38%, white);
-    --meet-board-level-4: var(--color-primary);
-    --meet-board-level-4-text: var(--color-white);
+    /* Count boards (meet years, athlete letters): four shading steps, each board sets its own thresholds */
+    --board-level-1: color-mix(in oklch, var(--color-primary) 7%, white);
+    --board-level-2: color-mix(in oklch, var(--color-primary) 20%, white);
+    --board-level-3: color-mix(in oklch, var(--color-primary) 38%, white);
+    --board-level-4: var(--color-primary);
+    --board-level-4-text: var(--color-white);
 
     /* Athletes page: weight class bar charts, and the chosen class */
     --athlete-class-bar: color-mix(in oklch, var(--color-primary) 38%, white);

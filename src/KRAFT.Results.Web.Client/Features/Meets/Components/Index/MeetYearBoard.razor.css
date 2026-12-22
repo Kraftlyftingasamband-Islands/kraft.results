@@ -51,20 +51,20 @@
 }
 
 .meet-board-level-1 {
-    background: var(--meet-board-level-1);
+    background: var(--board-level-1);
 }
 
 .meet-board-level-2 {
-    background: var(--meet-board-level-2);
+    background: var(--board-level-2);
 }
 
 .meet-board-level-3 {
-    background: var(--meet-board-level-3);
+    background: var(--board-level-3);
 }
 
 .meet-board-level-4 {
-    background: var(--meet-board-level-4);
-    color: var(--meet-board-level-4-text);
+    background: var(--board-level-4);
+    color: var(--board-level-4-text);
 }
 
 .meet-board-legend {

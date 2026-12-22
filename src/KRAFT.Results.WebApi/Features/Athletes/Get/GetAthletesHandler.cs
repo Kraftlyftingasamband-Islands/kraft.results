@@ -9,7 +9,8 @@ namespace KRAFT.Results.WebApi.Features.Athletes.Get;
 
 internal sealed class GetAthletesHandler
 {
-    private static readonly StringComparer NameComparer = StringComparer.Create(new CultureInfo("is-IS"), ignoreCase: false);
+    private static readonly CultureInfo Icelandic = CultureInfo.GetCultureInfo("is-IS");
+    private static readonly StringComparer NameComparer = StringComparer.Create(Icelandic, ignoreCase: false);
 
     private readonly ResultsDbContext _dbContext;
 
@@ -18,10 +19,17 @@ internal sealed class GetAthletesHandler
         _dbContext = dbContext;
     }
 
-    public async Task<List<AthleteSummary>> Handle(string? search, DateOnly? meetDate, CancellationToken cancellationToken)
+    public async Task<List<AthleteSummary>> Handle(string? search, DateOnly? meetDate, string? letter, CancellationToken cancellationToken)
     {
+        HashSet<int> activeIds = (await _dbContext.Set<Athlete>()
+            .Where(ActiveAthleteRule.On(DateTime.UtcNow.Date))
+            .Select(x => x.AthleteId)
+            .ToListAsync(cancellationToken))
+            .ToHashSet();
+
         List<AthleteRow> rows = await _dbContext.Set<Athlete>()
             .Select(x => new AthleteRow(
+                x.AthleteId,
                 x.Slug,
                 x.Firstname + " " + x.Lastname,
                 x.DateOfBirth != null && x.DateOfBirth.Value.Year > 1 ? (int?)x.DateOfBirth.Value.Year : null,
@@ -45,6 +53,12 @@ internal sealed class GetAthletesHandler
             });
         }
 
+        if (letter is not null)
+        {
+            string initial = Icelandic.TextInfo.ToUpper(letter);
+            matching = matching.Where(x => AthleteNameSearch.Initial(x.Name) == initial);
+        }
+
         return matching
             .OrderBy(x => x.Name, NameComparer)
             .ThenBy(x => x.DateOfBirth)
@@ -56,7 +70,8 @@ internal sealed class GetAthletesHandler
                 x.Gender,
                 ResolveEligibleSlugs(x.DateOfBirth, meetDate),
                 x.ParticipationCount,
-                x.Club))
+                x.Club,
+                activeIds.Contains(x.AthleteId)))
             .ToList();
     }
 
@@ -67,5 +82,5 @@ internal sealed class GetAthletesHandler
             : ["open"];
     }
 
-    private sealed record AthleteRow(string? Slug, string Name, int? YearOfBirth, DateOnly? DateOfBirth, string Gender, int ParticipationCount, string? Club);
+    private sealed record AthleteRow(int AthleteId, string? Slug, string Name, int? YearOfBirth, DateOnly? DateOfBirth, string Gender, int ParticipationCount, string? Club);
 }

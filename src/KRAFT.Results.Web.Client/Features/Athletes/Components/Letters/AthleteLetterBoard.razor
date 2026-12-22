@@ -1,0 +1,36 @@
+@using KRAFT.Results.Contracts.Athletes
+
+@if (Letters.Count > 0)
+{
+    <nav class="athlete-board" aria-label="Velja staf">
+        @foreach (AthleteLetterCount letter in Letters)
+        {
+            string name = $"{letter.Letter}, {DisplayFormat.AthleteCount(letter.AthleteCount)}";
+            <a class="athlete-board-square athlete-board-level-@Level(letter.AthleteCount)"
+               href="@AthleteLetterHref.For(letter.Letter)"
+               aria-label="@name"
+               title="@name"
+               aria-current="@(letter.Letter == SelectedLetter ? "page" : null)">
+                @letter.Letter
+                <small>@letter.AthleteCount</small>
+            </a>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthleteLetterCount> Letters { get; set; }
+
+    // The letter whose page shows the board; null on the athletes page.
+    [Parameter]
+    public string? SelectedLetter { get; set; }
+
+    private static int Level(int count) => count switch
+    {
+        >= 150 => 4,
+        >= 75 => 3,
+        >= 25 => 2,
+        _ => 1,
+    };
+}

@@ -37,7 +37,8 @@
     margin-top: 0.75rem;
 }
 
-.athletes-heading {
+.athletes-heading,
+.athletes-all-heading {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -45,13 +46,36 @@
     margin-block: 1.5rem 0.625rem;
 }
 
-.athletes-heading h2 {
+.athletes-heading h2,
+.athletes-all-heading h2 {
     margin: 0;
 }
 
-.athletes-heading small {
+.athletes-heading small,
+.athletes-all-heading small {
     font-size: var(--text-sm);
     color: var(--color-text-muted);
+}
+
+.athletes-all-link {
+    margin-inline-start: auto;
+    color: var(--color-primary);
+    font-size: var(--text-base);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.athletes-all-link:hover {
+    text-decoration: underline;
+}
+
+.athletes-all-link:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.athletes-all {
+    scroll-margin-block-start: 1rem;
 }
 
 .athletes-clear-filters {

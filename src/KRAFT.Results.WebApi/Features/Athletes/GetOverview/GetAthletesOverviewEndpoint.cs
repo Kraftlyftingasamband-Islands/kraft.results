@@ -20,7 +20,7 @@ internal static class GetAthletesOverviewEndpoint
         })
         .WithName(Name)
         .WithSummary("Gets the athletes overview")
-        .WithDescription("Gets the active athletes, sorted by name, with their recent weight classes")
+        .WithDescription("Gets the active athletes, sorted by name, with their recent weight classes, and the number of athletes in the register in total and per initial letter")
         .Produces<AthletesOverview>()
         .ProducesProblem(StatusCodes.Status500InternalServerError);
 
