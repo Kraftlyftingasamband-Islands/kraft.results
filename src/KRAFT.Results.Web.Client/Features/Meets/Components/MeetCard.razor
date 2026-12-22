@@ -1,7 +1,6 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Web.Client.Components.Cards
-@using Microsoft.AspNetCore.Components.Authorization
 
 <EntityStatCard Leading="@_leading"
                 Name="@Meet.Title"
@@ -11,15 +10,12 @@
                 MetaContent="@_metaContent"
                 Label="@_label"
                 Value="@_value"
-                Clickable="@_isLinked"
+                Clickable="true"
                 CssClass="@_cssClass" />
 
 @code {
     [Parameter, EditorRequired]
     public required MeetSummary Meet { get; set; }
-
-    [CascadingParameter]
-    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
     [Parameter]
     public bool ShowDateTile { get; set; }
@@ -34,12 +30,10 @@
     private RenderFragment? _metaContent;
     private string? _label;
     private string? _value;
-    private bool _isLinked;
-    private string _cssClass = string.Empty;
+        private string _cssClass = string.Empty;
 
-    protected override async Task OnParametersSetAsync()
+    protected override void OnParametersSet()
     {
-        // Synchronous (non-auth) computations first — assigned before the first render
         bool hasParticipants = Meet.ParticipantCount > 0;
 
         string variant = (Meet.IsUpcoming, hasParticipants) switch
@@ -88,46 +82,8 @@
             _metaText = locationText;
         }
 
-        // Auth-dependent fields — resolved after the await
-        if (hasParticipants)
-        {
-            _isLinked = true;
-            _nameHref = $"/meets/{Meet.Slug}";
-            _label = statLabel;
-            _value = ShowStat ? Meet.ParticipantCount.ToString() : null;
-            return;
-        }
-
-        // Reset auth-gated fields to ghost-non-admin sentinels before the await so any
-        // intermediate render frame (e.g. when Blazor reuses this instance with new parameters)
-        // always shows a valid ghost-non-admin card rather than stale values from the previous meet.
-        _isLinked = false;
-        _nameHref = null;
-        _label = null;
-        _value = null;
-
-        bool isAdmin = false;
-        if (AuthenticationStateTask is not null)
-        {
-            AuthenticationState authState = await AuthenticationStateTask;
-            isAdmin = authState.User.IsInRole("Admin");
-        }
-
-        if (isAdmin)
-        {
-            // Ghost admin: clickable, shows 0, label explicit
-            _isLinked = true;
-            _nameHref = $"/meets/{Meet.Slug}";
-            _label = statLabel;
-            _value = ShowStat ? "0" : null;
-        }
-        else
-        {
-            // Ghost non-admin: plain span, no link, no stat column
-            _isLinked = false;
-            _nameHref = null;
-            _label = null;
-            _value = null;
-        }
+        _nameHref = $"/meets/{Meet.Slug}";
+        _label = hasParticipants ? statLabel : null;
+        _value = hasParticipants && ShowStat ? Meet.ParticipantCount.ToString() : null;
     }
 }

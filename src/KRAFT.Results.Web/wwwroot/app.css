@@ -735,8 +735,6 @@ h1:focus {
     --card-border: var(--meet-card-ghost-border, 1px dashed var(--color-border));
     --card-bg: transparent;
     --card-shadow: none;
-    --card-hover-bg: transparent;
-    --card-hover-border-color: transparent;
 }
 /* Dim the title in both link and plain-span forms */
 .meet-card--ghost .esc-name,
