@@ -1,0 +1,45 @@
+# Visual review: running the Web host with styles and a stub API
+
+Use this to render the public meet page for screenshots without Docker or SQL Server.
+
+## Steps
+
+Terminal 1 — the stub meet API (serves `tools/visual-review/fixtures/*.json` on `http://localhost:5199`):
+
+```bash
+dotnet run tools/visual-review/StubApi.cs
+```
+
+Terminal 2 — the Web host, pointed at the stub:
+
+```bash
+ASPNETCORE_ENVIRONMENT=Development API__BaseAddress=http://localhost:5199 \
+  dotnet run --project src/KRAFT.Results.Web --no-launch-profile --urls http://localhost:5100
+```
+
+Capture: <http://localhost:5100/meets/visual-review-meet>
+
+## Why these settings
+
+- `ASPNETCORE_ENVIRONMENT=Development` is required. `src/KRAFT.Results.Web` serves assets through `MapStaticAssets`, and the scoped CSS bundles from `Web.Client` (`*.styles.css`) are only resolved in Development. Without it the page renders unstyled.
+- `API__BaseAddress` (config key `API:BaseAddress`) overrides the default in `appsettings.Development.json`, which points at the real WebApi. The host throws at startup if it is missing.
+- `--no-launch-profile` keeps `launchSettings.json` from overriding the environment and URLs.
+
+## The stub API
+
+`tools/visual-review/StubApi.cs` is a file-based .NET minimal API (outside the solution). It answers:
+
+| Route | Response |
+|-------|----------|
+| `GET /meets/visual-review-meet` | `fixtures/meet.json` (`MeetDetails`) |
+| `GET /meets/visual-review-meet/participations` | `fixtures/participations.json` (`MeetParticipation[]`) |
+| `GET /meets/visual-review-meet/records` | `fixtures/records.json` (`MeetRecordEntry[]`) |
+| `GET /meets/visual-review-meet/team-points` | empty standings (not called: `showTeamPoints` is false) |
+| `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
+| anything else | 404 |
+
+The fixture has record-setting attempts (rendered with `pill-record`, `AttemptPill.razor.css`) and record totals (rendered with `total-record`, `MeetResultTotal.razor.css`). Property names follow the `Contracts` records in camelCase.
+
+## Alternative
+
+When Docker is available, the full stack runs with `dotnet run --project src/KRAFT.Results.AppHost` (the same Aspire setup the E2E fixture in `tests/KRAFT.Results.Web.E2ETests/PlaywrightFixture.cs` starts).
