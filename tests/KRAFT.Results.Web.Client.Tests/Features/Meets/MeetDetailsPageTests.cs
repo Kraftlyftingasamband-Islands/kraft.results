@@ -1096,8 +1096,12 @@ public sealed class MeetDetailsPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
         cut.FindAll(".results-table thead th").Select(h => h.TextContent.Trim()).ShouldContain("Land");
         cut.FindAll(".results-table thead th").Select(h => h.TextContent.Trim()).ShouldNotContain("Félag");
-        cut.Find(".results-table td.col-country .country-flag-code").TextContent.ShouldBe("NOR");
-        cut.Find(".results-list .line-club .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find(".results-table td.col-country .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find(".results-table td.col-country .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
+        cut.FindAll(".results-table td.col-country .country-flag-code").Count.ShouldBe(0);
+        cut.Find(".results-list .line-club .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find(".results-list .line-club .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
+        cut.FindAll(".results-list .line-club .country-flag-code").Count.ShouldBe(0);
         cut.FindAll(".result-club").Count.ShouldBe(0);
     }
 
@@ -1113,7 +1117,9 @@ public sealed class MeetDetailsPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
-        cut.Find(".results-table td.col-country .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find(".results-table td.col-country .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find(".results-table td.col-country .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
+        cut.FindAll(".results-table td.col-country .country-flag-code").Count.ShouldBe(0);
     }
 
     [Fact]
@@ -1164,8 +1170,12 @@ public sealed class MeetDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".points-results").ShouldNotBeNull());
         cut.FindAll(".points-results .results-table thead th").Select(h => h.TextContent.Trim()).ShouldContain("Land");
-        cut.Find(".points-results .results-table td.col-country .country-flag-code").TextContent.ShouldBe("NOR");
-        cut.Find(".points-results .results-list .line-club .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find(".points-results .results-table td.col-country .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find(".points-results .results-table td.col-country .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
+        cut.FindAll(".points-results .results-table td.col-country .country-flag-code").Count.ShouldBe(0);
+        cut.Find(".points-results .results-list .line-club .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find(".points-results .results-list .line-club .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
+        cut.FindAll(".points-results .results-list .line-club .country-flag-code").Count.ShouldBe(0);
         cut.FindAll(".points-results .result-club").Count.ShouldBe(0);
     }
 
@@ -1220,7 +1230,9 @@ public sealed class MeetDetailsPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("h2#skradir").ShouldNotBeNull());
-        cut.Find(".registration-meta .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find(".registration-meta .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find(".registration-meta .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
+        cut.FindAll(".registration-meta .country-flag-code").Count.ShouldBe(0);
         cut.Find(".registration-meta").TextContent.ShouldNotContain("ISL");
     }
 
