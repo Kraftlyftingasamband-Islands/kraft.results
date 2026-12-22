@@ -1,0 +1,17 @@
+.team-standings {
+    container-type: inline-size;
+    margin-block: 1rem 2rem;
+}
+
+.team-standings-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.5rem 1.5rem;
+}
+
+@container (min-width: 600px) {
+    .team-standings-grid {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+    }
+}

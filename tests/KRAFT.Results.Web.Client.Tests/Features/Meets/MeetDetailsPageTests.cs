@@ -638,7 +638,7 @@ public sealed class MeetDetailsPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("h2#lidakeppni").ShouldNotBeNull());
-        cut.FindAll(".standings-list li").Count.ShouldBe(1);
+        cut.FindAll(".standings-row").Count.ShouldBe(1);
     }
 
     [Theory]

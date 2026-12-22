@@ -1,0 +1,43 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.TeamCompetition
+@using KRAFT.Results.Web.Client.Components
+
+<div class="team-standings">
+    @if (IsPreGenderSplit)
+    {
+        <StandingsRows Standings="Standings.Combined" />
+    }
+    else if (Standings.Women.Count == 0 && Standings.Men.Count == 0)
+    {
+        <div class="empty-section">Engar niðurstöður.</div>
+    }
+    else
+    {
+        <div class="team-standings-grid">
+            @if (Standings.Women.Count > 0)
+            {
+                <section>
+                    <h3>@("f".ToGenderGroupLabel())</h3>
+                    <StandingsRows Standings="Standings.Women" />
+                </section>
+            }
+
+            @if (Standings.Men.Count > 0)
+            {
+                <section>
+                    <h3>@("m".ToGenderGroupLabel())</h3>
+                    <StandingsRows Standings="Standings.Men" />
+                </section>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required MeetTeamPointsResponse Standings { get; init; }
+
+    [Parameter]
+    public bool IsPreGenderSplit { get; init; }
+}
