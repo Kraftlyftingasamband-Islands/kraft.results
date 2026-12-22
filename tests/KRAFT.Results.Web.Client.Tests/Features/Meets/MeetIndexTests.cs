@@ -7,6 +7,7 @@ using Bunit.TestDoubles;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -18,6 +19,9 @@ public sealed class MeetIndexTests : IDisposable
     private static readonly MeetYears Years = new([new(2022, 32), new(2024, 32), new(2026, 38)], new DateOnly(2026, 12, 21));
 
     private readonly BunitContext _context = new();
+    private readonly List<string> _requests = [];
+
+    private BunitNavigationManager Navigation => _context.Services.GetRequiredService<BunitNavigationManager>();
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -470,13 +474,435 @@ public sealed class MeetIndexTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2024)]
+    public void ShowsSearchFieldAndScopeSwitch_WithAllPressed(int year)
+    {
+        // Arrange
+        RegisterOverview(new MeetOverview([], []));
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(parameters => parameters.Add(p => p.Year, year));
+
+        // Assert
+        cut.Find("input[type='search']").GetAttribute("placeholder").ShouldBe("Finna mót eða stað…");
+        cut.FindAll("[role='group'] button").Select(x => $"{x.TextContent}:{x.GetAttribute("aria-pressed")}")
+            .ShouldBe(["Öll:true", "Innanlands:false", "Alþjóðleg:false"]);
+    }
+
+    [Fact]
+    public void TypingTwoCharacters_AddsTheSearchToTheAddress_AsANewHistoryEntry()
+    {
+        // Arrange
+        RegisterOverview(new MeetOverview([], []));
+        Navigation.NavigateTo("/meets/2024");
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(parameters => parameters.Add(p => p.Year, 2024));
+
+        // Act
+        cut.Find("input[type='search']").Input(" ak ");
+
+        // Assert
+        cut.WaitForAssertion(() => Navigation.Uri.ShouldBe("http://localhost/meets/2024?search=ak"));
+        Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task TypingOneCharacter_DoesNotSearch()
+    {
+        // Arrange
+        RegisterOverview(new MeetOverview([], []));
+        Navigation.NavigateTo("/meets");
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>();
+        int entries = Navigation.History.Count;
+
+        // Act
+        await cut.Find("input[type='search']").InputAsync(new ChangeEventArgs { Value = "a" });
+
+        // Assert
+        await Task.Delay(400, Xunit.TestContext.Current.CancellationToken);
+        Navigation.History.Count.ShouldBe(entries);
+        Navigation.Uri.ShouldBe("http://localhost/meets");
+    }
+
+    [Fact]
+    public void RefiningASearch_ReplacesTheHistoryEntry()
+    {
+        // Arrange
+        RegisterSearch([]);
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("search", "akur"));
+
+        // Act
+        cut.Find("input[type='search']").Input("akureyri");
+
+        // Assert
+        cut.WaitForAssertion(() => Navigation.Uri.ShouldBe("http://localhost/meets?search=akureyri"));
+        Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ClearingTheField_DropsTheSearchFromTheAddress_AsANewHistoryEntry()
+    {
+        // Arrange
+        RegisterSearch([]);
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("search", "akur"), ("scope", "domestic"));
+
+        // Act
+        cut.Find("input[type='search']").Input(string.Empty);
+
+        // Assert
+        cut.WaitForAssertion(() => Navigation.Uri.ShouldBe("http://localhost/meets?scope=domestic"));
+        Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Search_ReplacesTheYearPage_WithMatchesFromAllYearsUnderYearHeadings()
+    {
+        // Arrange
+        RegisterSearch(
+            [Meet("a-2010", new DateOnly(2010, 12, 31)), Meet("b-2010", new DateOnly(2010, 9, 25)), Meet("c-2009", new DateOnly(2009, 4, 25))],
+            yearMeets: [Meet("year-meet", new DateOnly(2024, 3, 1))]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(2024, ("search", "akureyrarmót"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".meet-search-count").TextContent.ShouldBe("3 mót");
+            cut.FindAll(".meet-month-heading").Select(x => x.TextContent).ShouldBe(["2010", "2009"]);
+            cut.FindAll("a.meet-row").Select(x => x.GetAttribute("href")).ShouldBe(["/meets/a-2010", "/meets/b-2010", "/meets/c-2009"]);
+            cut.Find("h1 > button").TextContent.Trim().ShouldBe("Mót 2024");
+        });
+        _requests.ShouldContain("/meets?search=akureyrarm%C3%B3t");
+    }
+
+    [Fact]
+    public void Search_ReplacesTheOverviewSections()
+    {
+        // Arrange
+        RegisterSearch([Meet("match", new DateOnly(2010, 12, 31))], overview: new MeetOverview([Meet("next", new DateOnly(2027, 1, 23))], []));
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("search", "akur"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("a.meet-row").Select(x => x.GetAttribute("href")).ShouldBe(["/meets/match"]);
+            cut.FindAll(".meet-overview-section").ShouldBeEmpty();
+            cut.FindAll(".meet-board").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void SearchRows_ShowTheMonthUnderTheDay_UnlessTheMeetHasARange()
+    {
+        // Arrange
+        RegisterSearch([Meet("single", new DateOnly(2010, 12, 31)), Meet("range", new DateOnly(2010, 10, 11), endDate: new DateOnly(2010, 10, 18))]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("search", "akur"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.FindAll(".meet-row-sub").Select(x => x.TextContent).ShouldBe(["des.", "til 18. okt."]));
+    }
+
+    [Fact]
+    public void SearchFieldShowsTheSearchFromTheAddress()
+    {
+        // Arrange
+        RegisterSearch([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("search", "akur"));
+
+        // Assert
+        cut.Find("input[type='search']").GetAttribute("value").ShouldBe("akur");
+    }
+
+    [Fact]
+    public void WhenTheAddressLosesTheSearch_RestoresThePageAndEmptiesTheField()
+    {
+        // Arrange
+        RegisterSearch([Meet("match", new DateOnly(2010, 12, 31))], yearMeets: [Meet("year-meet", new DateOnly(2024, 3, 1))]);
+        IRenderedComponent<MeetIndex> cut = RenderAt(2024, ("search", "akur"));
+        cut.WaitForAssertion(() => cut.Find("a[href='/meets/match']"));
+
+        // Act
+        Navigation.NavigateTo("/meets/2024");
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("a.meet-row").Select(x => x.GetAttribute("href")).ShouldBe(["/meets/year-meet"]);
+            cut.Find("input[type='search']").GetAttribute("value").ShouldBe(string.Empty);
+        });
+    }
+
+    [Fact]
+    public void WhitespaceSearchInTheAddress_IsNoSearch()
+    {
+        // Arrange
+        RegisterSearch([Meet("match", new DateOnly(2010, 12, 31))], yearMeets: [Meet("year-meet", new DateOnly(2024, 3, 1))]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(2024, ("search", "   "));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("a.meet-row").Select(x => x.GetAttribute("href")).ShouldBe(["/meets/year-meet"]));
+    }
+
+    [Fact]
+    public void Search_WithNoMatch_SaysSo()
+    {
+        // Arrange
+        RegisterSearch([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("search", "akureyrarmót"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".meet-search-empty p").TextContent.ShouldBe("Ekkert mót passar við „akureyrarmót“.");
+            cut.FindAll(".meet-search-all").ShouldBeEmpty();
+        });
+    }
+
+    [Theory]
+    [InlineData("domestic", "Ekkert mót passar við „akureyrarmót“ í innlendum mótum.")]
+    [InlineData("international", "Ekkert mót passar við „akureyrarmót“ í alþjóðlegum mótum.")]
+    public void Search_WithNoMatchInANarrowedScope_NamesTheScopeAndOffersAllMeets(string scope, string expected)
+    {
+        // Arrange
+        RegisterSearch([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("search", "akureyrarmót"), ("scope", scope));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".meet-search-empty p").TextContent.ShouldBe(expected);
+            cut.Find(".meet-search-all").TextContent.ShouldBe("Leita í öllum mótum");
+        });
+    }
+
+    [Fact]
+    public void SearchAllMeetsButton_DropsTheScopeFromTheAddress()
+    {
+        // Arrange
+        RegisterSearch([]);
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("search", "akur"), ("scope", "international"));
+        cut.WaitForAssertion(() => cut.Find(".meet-search-all"));
+
+        // Act
+        cut.Find(".meet-search-all").Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/meets?search=akur");
+    }
+
+    [Fact]
+    public void ScopeSwitch_PutsTheScopeInTheAddress_AsANewHistoryEntry()
+    {
+        // Arrange
+        RegisterOverview(new MeetOverview([], []));
+        Navigation.NavigateTo("/meets/2024");
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(parameters => parameters.Add(p => p.Year, 2024));
+
+        // Act
+        cut.FindAll("[role='group'] button")[1].Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/meets/2024?scope=domestic");
+        Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ScopeSwitch_ToAll_LeavesTheScopeOutOfTheAddress()
+    {
+        // Arrange
+        RegisterOverview(new MeetOverview([], []));
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("scope", "international"));
+
+        // Act
+        cut.FindAll("[role='group'] button")[0].Click();
+
+        // Assert
+        Navigation.Uri.ShouldBe("http://localhost/meets");
+    }
+
+    [Theory]
+    [InlineData("international", "Alþjóðleg")]
+    [InlineData("domestic", "Innanlands")]
+    [InlineData("abroad", "Öll")]
+    public void ScopeInTheAddress_PressesItsButton(string scope, string pressed)
+    {
+        // Arrange
+        RegisterOverview(new MeetOverview([], []));
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("scope", scope));
+
+        // Assert
+        cut.Find("[role='group'] button[aria-pressed='true']").TextContent.ShouldBe(pressed);
+    }
+
+    [Theory]
+    [InlineData(0, null, "/meets/overview?scope=domestic")]
+    [InlineData(2024, null, "/meets?year=2024&scope=domestic")]
+    [InlineData(2024, "akur", "/meets?search=akur&scope=domestic")]
+    public void Scope_NarrowsTheLoadedMeets(int year, string? search, string expectedRequest)
+    {
+        // Arrange
+        RegisterSearch([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(year, ("search", search), ("scope", "domestic"));
+
+        // Assert
+        cut.WaitForAssertion(() => _requests.ShouldContain(expectedRequest));
+    }
+
+    [Fact]
+    public void Overview_WhenTheScopeEmptiesBothSections_SaysNoMeetsFound()
+    {
+        // Arrange
+        RegisterOverview(new MeetOverview([], []));
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("scope", "international"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.FindAll(".meet-overview-empty").Select(x => x.TextContent).ShouldBe(["Engin mót fundust.", "Engin mót fundust."]));
+    }
+
+    [Fact]
+    public void YearPage_WhenTheScopeEmptiesAYearWithMeets_SaysNoMeetsFoundAndOpensTheBoard()
+    {
+        // Arrange
+        RegisterHttpClient([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(2024, ("scope", "international"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".meet-index-empty").TextContent.ShouldBe("Engin mót fundust.");
+            cut.Find(".meet-index-empty + .meet-board").ShouldNotBeNull();
+        });
+    }
+
+    [Fact]
+    public void YearPage_WhenAYearHasNoMeetsAtAll_KeepsItsMessageUnderAScope()
+    {
+        // Arrange
+        RegisterHttpClient([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(2031, ("scope", "international"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-index-empty").TextContent.ShouldBe("Engin mót skráð árið 2031."));
+    }
+
+    [Fact]
+    public void YearPage_YearLinksKeepTheScope_AndTheBoardCountsAllMeets()
+    {
+        // Arrange
+        RegisterHttpClient([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(2024, ("scope", "domestic"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("a[aria-label='Fyrra ár']").GetAttribute("href").ShouldBe("/meets/2022?scope=domestic");
+            cut.Find("a[aria-label='Næsta ár']").GetAttribute("href").ShouldBe("/meets/2026?scope=domestic");
+            cut.FindAll(".meet-board a").Select(x => $"{x.GetAttribute("href")} {x.GetAttribute("aria-label")}")
+                .ShouldBe(["/meets/2022?scope=domestic 2022, 32 mót", "/meets/2024?scope=domestic 2024, 32 mót", "/meets/2026?scope=domestic 2026, 38 mót"]);
+        });
+    }
+
+    [Fact]
+    public void YearPage_DuringASearch_ArrowsKeepTheScopeAndDropTheSearch()
+    {
+        // Arrange
+        RegisterSearch([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(2024, ("search", "akur"), ("scope", "international"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.Find("a[aria-label='Fyrra ár']").GetAttribute("href").ShouldBe("/meets/2022?scope=international"));
+    }
+
+    [Fact]
+    public void Overview_YearLinkKeepsTheScope()
+    {
+        // Arrange
+        RegisterOverview(new MeetOverview([], [Meet("newest", new DateOnly(2026, 11, 29))]));
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(0, ("scope", "international"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("a.meet-overview-more").GetAttribute("href").ShouldBe("/meets/2026?scope=international"));
+    }
+
+    [Fact]
+    public void MovingFromYearToSearch_NeverShowsKeptYearData()
+    {
+        // Arrange
+        RegisterSearch([Meet("match", new DateOnly(2010, 12, 31))], yearMeets: [Meet("year-meet", new DateOnly(2024, 3, 1))]);
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        IRenderedComponent<MeetIndex> prerendered = _context.Render<MeetIndex>(parameters => parameters.Add(p => p.Year, 2024));
+        prerendered.WaitForAssertion(() => prerendered.Find("a[href='/meets/year-meet']"));
+        state.TriggerOnPersisting();
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(2024, ("search", "akur"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("a.meet-row").Select(x => x.GetAttribute("href")).ShouldBe(["/meets/match"]);
+            cut.Markup.ShouldNotContain("year-meet");
+        });
+    }
+
+    [Fact]
+    public void ChangingTheScope_NeverShowsKeptDataOfAnotherScope()
+    {
+        // Arrange
+        RegisterHttpClient([Meet("year-meet", new DateOnly(2024, 3, 1))]);
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        IRenderedComponent<MeetIndex> prerendered = _context.Render<MeetIndex>(parameters => parameters.Add(p => p.Year, 2024));
+        prerendered.WaitForAssertion(() => prerendered.Find("a[href='/meets/year-meet']"));
+        state.TriggerOnPersisting();
+        _requests.Clear();
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = RenderAt(2024, ("scope", "domestic"));
+
+        // Assert
+        cut.WaitForAssertion(() => _requests.ShouldContain("/meets?year=2024&scope=domestic"));
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
-    private static MeetSummary Meet(string slug, DateOnly startDate, bool isUpcoming = false) =>
-        new(slug, slug, "Reykjavík", startDate, null, "Kraftlyftingar", "Kraftlyftingar", false, false, isUpcoming, false, 0);
+    private static MeetSummary Meet(string slug, DateOnly startDate, bool isUpcoming = false, DateOnly? endDate = null) =>
+        new(slug, slug, "Reykjavík", startDate, endDate, "Kraftlyftingar", "Kraftlyftingar", false, false, isUpcoming, false, 0);
 
     private static List<MeetSummary> UpcomingMeets(int count) =>
         Enumerable.Range(1, count)
@@ -489,10 +915,17 @@ public sealed class MeetIndexTests : IDisposable
     private static AngleSharp.Dom.IElement ResultsSection(IRenderedComponent<MeetIndex> cut) =>
         cut.FindAll("section.meet-overview-section")[1];
 
+    private IRenderedComponent<MeetIndex> RenderAt(int year, params (string Name, string? Value)[] query)
+    {
+        string path = year == 0 ? "/meets" : $"/meets/{year}";
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(path, query.ToDictionary(x => x.Name, x => (object?)x.Value)));
+        return _context.Render<MeetIndex>(parameters => parameters.Add(p => p.Year, year));
+    }
+
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(List<MeetSummary> meets, bool delay = false)
     {
-        MeetsApiHandler handler = new(new MeetOverview([], []), meets, delay);
+        MeetsApiHandler handler = new(new MeetOverview([], []), meets, delay, [], _requests);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -501,7 +934,7 @@ public sealed class MeetIndexTests : IDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterOverview(MeetOverview overview, List<MeetSummary>? yearMeets = null)
     {
-        MeetsApiHandler handler = new(overview, yearMeets ?? [], delay: false);
+        MeetsApiHandler handler = new(overview, yearMeets ?? [], delay: false, [], _requests);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -516,19 +949,34 @@ public sealed class MeetIndexTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class MeetsApiHandler(MeetOverview overview, List<MeetSummary> yearMeets, bool delay) : HttpMessageHandler
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterSearch(List<MeetSummary> searchMeets, List<MeetSummary>? yearMeets = null, MeetOverview? overview = null)
+    {
+        MeetsApiHandler handler = new(overview ?? new MeetOverview([], []), yearMeets ?? [], delay: false, searchMeets, _requests);
+        HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
+        _context.Services.AddSingleton(httpClient);
+        _context.AddAuthorization();
+    }
+
+    private sealed class MeetsApiHandler(MeetOverview overview, List<MeetSummary> yearMeets, bool delay, List<MeetSummary> searchMeets, List<string> requests) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            lock (requests)
+            {
+                requests.Add(request.RequestUri!.PathAndQuery);
+            }
+
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
-            JsonContent content = request.RequestUri!.AbsolutePath switch
+            JsonContent content = request.RequestUri.AbsolutePath switch
             {
                 "/meets/overview" => JsonContent.Create(overview),
                 "/meets/years" => JsonContent.Create(Years),
+                _ when request.RequestUri.Query.Contains("search=", StringComparison.Ordinal) => JsonContent.Create(searchMeets),
                 _ => JsonContent.Create(yearMeets),
             };
 

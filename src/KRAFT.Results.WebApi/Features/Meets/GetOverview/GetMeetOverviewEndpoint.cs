@@ -11,10 +11,11 @@ internal static class GetMeetOverviewEndpoint
     internal static RouteGroupBuilder MapGetMeetOverviewEndpoint(this RouteGroupBuilder endpoints)
     {
         endpoints.MapGet("/overview", static async (
+            [FromQuery] string? scope,
             [FromServices] GetMeetOverviewHandler handler,
             CancellationToken cancellationToken) =>
         {
-            MeetOverview result = await handler.Handle(cancellationToken);
+            MeetOverview result = await handler.Handle(MeetScopeParser.Parse(scope), cancellationToken);
 
             return result;
         })

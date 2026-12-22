@@ -15,6 +15,14 @@ internal static class MeetQueries
             .OrderByDescending(m => m.StartDate)
             .ThenByDescending(m => m.MeetId);
 
+    // DOMAIN.md § Domestic and international meets.
+    internal static IQueryable<Meet> InScope(this IQueryable<Meet> meets, MeetScope scope) => scope switch
+    {
+        MeetScope.Domestic => meets.Where(m => !m.IsInternational),
+        MeetScope.International => meets.Where(m => m.IsInternational),
+        _ => meets,
+    };
+
     internal static async Task<List<MeetSummary>> ToMeetSummariesAsync(
         this IQueryable<Meet> meets,
         DateOnly today,

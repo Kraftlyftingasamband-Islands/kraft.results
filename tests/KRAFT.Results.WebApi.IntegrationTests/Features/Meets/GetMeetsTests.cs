@@ -441,10 +441,10 @@ public sealed class GetMeetsTests(CollectionFixture fixture) : IAsyncLifetime
 
             // Act
             IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>(
-                $"{Path}?year=2095&search={Uri.EscapeDataString(sharedTitle)}", CancellationToken.None);
+                $"{Path}?year=2095", CancellationToken.None);
 
             // Assert
-            response.ShouldNotBeNull().Select(x => x.Slug).ShouldBe(expected);
+            response.ShouldNotBeNull().Select(x => x.Slug).Where(slugs.Contains).ShouldBe(expected);
         }
         finally
         {
@@ -453,6 +453,223 @@ public sealed class GetMeetsTests(CollectionFixture fixture) : IAsyncLifetime
                 await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
             }
         }
+    }
+
+    [Fact]
+    public async Task Search_ReturnsMeetWhosePlaceContainsSearchText()
+    {
+        // Arrange
+        string place = $"Staður {Guid.NewGuid():N}";
+        string slug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2094, 3, 1))
+            .WithLocation(place)
+            .Build());
+
+        try
+        {
+            // Act
+            IReadOnlyList<MeetSummary> meets = await SearchAsync(place[3..20]);
+
+            // Assert
+            meets.Select(x => x.Slug).ShouldBe([slug]);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task Search_WithoutIcelandicLetters_FindsTitleWithThem()
+    {
+        // Arrange
+        string token = Guid.NewGuid().ToString("N");
+        string slug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithTitle($"Íslandsmeistaramót {token}")
+            .WithStartDate(new DateOnly(2094, 4, 1))
+            .Build());
+
+        try
+        {
+            // Act
+            IReadOnlyList<MeetSummary> meets = await SearchAsync($"islandsmeistaramot {token}");
+
+            // Assert
+            meets.Select(x => x.Slug).ShouldBe([slug]);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task Search_WithUpperCaseIcelandicLetters_FindsTitleByItsSlug()
+    {
+        // Arrange
+        string token = Guid.NewGuid().ToString("N");
+        string slug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithTitle($"Gardar {token}")
+            .WithStartDate(new DateOnly(2094, 5, 1))
+            .Build());
+
+        try
+        {
+            // Act
+            IReadOnlyList<MeetSummary> meets = await SearchAsync($"GARÐAR {token}");
+
+            // Assert
+            meets.Select(x => x.Slug).ShouldBe([slug]);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task Search_ThatSlugifiesToNothing_AddsNoSlugMatch()
+    {
+        // Arrange
+
+        // Act
+        IReadOnlyList<MeetSummary> meets = await SearchAsync("?!");
+
+        // Assert
+        meets.ShouldNotContain(x => x.Slug == _meetSlug);
+    }
+
+    [Fact]
+    public async Task Search_ListsNewestFirst_ThenHigherMeetIdFirst()
+    {
+        // Arrange
+        string sharedTitle = $"Röð {Guid.NewGuid()}";
+        List<string> slugs = [];
+
+        try
+        {
+            slugs.Add(await CreateMeetAsync(new CreateMeetCommandBuilder().WithTitle($"{sharedTitle} a").WithStartDate(new DateOnly(2093, 1, 1)).Build()));
+            slugs.Add(await CreateMeetAsync(new CreateMeetCommandBuilder().WithTitle($"{sharedTitle} b").WithStartDate(new DateOnly(2094, 6, 1)).Build()));
+            slugs.Add(await CreateMeetAsync(new CreateMeetCommandBuilder().WithTitle($"{sharedTitle} c").WithStartDate(new DateOnly(2094, 6, 1)).Build()));
+
+            // Act
+            IReadOnlyList<MeetSummary> meets = await SearchAsync(sharedTitle);
+
+            // Assert
+            meets.Select(x => x.Slug).ShouldBe([slugs[2], slugs[1], slugs[0]]);
+        }
+        finally
+        {
+            foreach (string slug in slugs)
+            {
+                await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("domestic", false)]
+    [InlineData("international", true)]
+    [InlineData("INTERNATIONAL", true)]
+    public async Task Scope_ReturnsOnlyMeetsInThatScope(string scope, bool expectedInternational)
+    {
+        // Arrange
+        (string domesticSlug, string internationalSlug, string search) = await CreateDomesticAndInternationalAsync();
+
+        try
+        {
+            // Act
+            IReadOnlyList<MeetSummary> meets = await SearchAsync(search, scope);
+
+            // Assert
+            meets.Select(x => x.Slug).ShouldBe([expectedInternational ? internationalSlug : domesticSlug]);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{domesticSlug}", CancellationToken.None);
+            await _authorizedHttpClient.DeleteAsync($"/meets/{internationalSlug}", CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData("all")]
+    [InlineData("abroad")]
+    [InlineData("")]
+    public async Task Scope_OtherValue_IsIgnored(string scope)
+    {
+        // Arrange
+        (string domesticSlug, string internationalSlug, string search) = await CreateDomesticAndInternationalAsync();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _unauthorizedHttpClient.GetAsync(
+                $"{Path}?search={Uri.EscapeDataString(search)}&scope={Uri.EscapeDataString(scope)}", CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            IReadOnlyList<MeetSummary>? meets = await response.Content.ReadFromJsonAsync<IReadOnlyList<MeetSummary>>(CancellationToken.None);
+            meets.ShouldNotBeNull().Select(x => x.Slug).ShouldBe([domesticSlug, internationalSlug], ignoreOrder: true);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{domesticSlug}", CancellationToken.None);
+            await _authorizedHttpClient.DeleteAsync($"/meets/{internationalSlug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task ScopeAndYear_ReturnsOnlyMeetsMatchingBoth()
+    {
+        // Arrange
+        (string domesticSlug, string internationalSlug, _) = await CreateDomesticAndInternationalAsync();
+
+        try
+        {
+            // Act
+            IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>(
+                $"{Path}?year=2092&scope=international", CancellationToken.None);
+
+            // Assert
+            IReadOnlyList<MeetSummary> meets = response.ShouldNotBeNull();
+            meets.ShouldContain(x => x.Slug == internationalSlug);
+            meets.ShouldNotContain(x => x.Slug == domesticSlug);
+            meets.ShouldAllBe(x => x.IsInternational && x.StartDate.Year == 2092);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{domesticSlug}", CancellationToken.None);
+            await _authorizedHttpClient.DeleteAsync($"/meets/{internationalSlug}", CancellationToken.None);
+        }
+    }
+
+    private async Task<(string DomesticSlug, string InternationalSlug, string Search)> CreateDomesticAndInternationalAsync()
+    {
+        string search = $"Umfang {Guid.NewGuid()}";
+        string domesticSlug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithTitle($"{search} innanlands")
+            .WithStartDate(new DateOnly(2092, 2, 1))
+            .WithIsInternational(false)
+            .Build());
+        string internationalSlug = await CreateMeetAsync(new CreateMeetCommandBuilder()
+            .WithTitle($"{search} erlendis")
+            .WithStartDate(new DateOnly(2092, 3, 1))
+            .WithIsInternational(true)
+            .Build());
+
+        return (domesticSlug, internationalSlug, search);
+    }
+
+    private async Task<IReadOnlyList<MeetSummary>> SearchAsync(string search, string? scope = null)
+    {
+        string path = $"{Path}?search={Uri.EscapeDataString(search)}";
+        if (scope is not null)
+        {
+            path += $"&scope={Uri.EscapeDataString(scope)}";
+        }
+
+        IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>(path, CancellationToken.None);
+        return response.ShouldNotBeNull();
     }
 
     private async Task<string> CreateMeetAsync(CreateMeetCommand command)

@@ -4,7 +4,7 @@
     <h2 id="meet-overview-upcoming" class="meet-overview-heading">Framundan</h2>
     @if (Overview.Upcoming.Count == 0)
     {
-        <p class="meet-overview-empty">Engin mót skráð í dagatal</p>
+        <p class="meet-overview-empty">@(Scope == MeetScope.All ? "Engin mót skráð í dagatal" : NoneFound)</p>
     }
     else
     {
@@ -20,23 +20,24 @@
     <h2 id="meet-overview-results" class="meet-overview-heading">Nýjustu úrslit</h2>
     @if (Overview.LatestResults.Count == 0)
     {
-        <p class="meet-overview-empty">Engin úrslit skráð</p>
+        <p class="meet-overview-empty">@(Scope == MeetScope.All ? "Engin úrslit skráð" : NoneFound)</p>
     }
     else
     {
         int year = Overview.LatestResults[0].StartDate.Year;
         @MonthPanels(Overview.LatestResults)
-        <a class="meet-overview-more" href="@($"/meets/{year}")">Öll mót @year</a>
+        <a class="meet-overview-more" href="@MeetScopeQuery.YearHref(year, Scope)">Öll mót @year</a>
     }
 </section>
 
 <section class="meet-overview-section" aria-labelledby="meet-overview-years">
     <h2 id="meet-overview-years" class="meet-overview-heading">Öll ár</h2>
-    <MeetYearBoard Years="Years" />
+    <MeetYearBoard Years="Years" Scope="Scope" />
 </section>
 
 @code {
     private const int UpcomingShown = 5;
+    private const string NoneFound = "Engin mót fundust.";
 
     private bool _showAllUpcoming;
 
@@ -45,6 +46,10 @@
 
     [Parameter, EditorRequired]
     public required IReadOnlyList<MeetYearCount> Years { get; set; }
+
+    // Narrows both lists; the board always counts all meets.
+    [Parameter]
+    public MeetScope Scope { get; set; }
 
     private static RenderFragment MonthPanels(IEnumerable<MeetSummary> meets) => __builder =>
     {

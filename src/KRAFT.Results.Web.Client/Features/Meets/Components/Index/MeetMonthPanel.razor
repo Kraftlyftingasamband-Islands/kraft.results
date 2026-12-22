@@ -12,7 +12,7 @@
     <ul class="meet-month-panel">
         @foreach (MeetSummary meet in Meets)
         {
-            <MeetRow @key="meet.Slug" Meet="meet" />
+            <MeetRow @key="meet.Slug" Meet="meet" ShowMonth="ShowMonth" />
         }
     </ul>
 </section>
@@ -31,4 +31,8 @@
     // False for the rest of a month split by the today line, whose heading is above the first part.
     [Parameter]
     public bool ShowHeading { get; set; } = true;
+
+    // True where the heading is a year, so a row without a range names its month.
+    [Parameter]
+    public bool ShowMonth { get; set; }
 }

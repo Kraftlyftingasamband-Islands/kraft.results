@@ -1,0 +1,100 @@
+@implements IDisposable
+
+<div class="meet-toolbar">
+    <input class="meet-toolbar-search"
+           type="search"
+           autocomplete="off"
+           placeholder="Finna mót eða stað…"
+           aria-label="Finna mót eða stað"
+           @bind="_text"
+           @bind:event="oninput"
+           @bind:after="OnInputAsync" />
+    <div class="switch-seg meet-toolbar-scope" role="group" aria-label="Sýna mót">
+        @ScopeButton(MeetScope.All, "Öll")
+        @ScopeButton(MeetScope.Domestic, "Innanlands")
+        @ScopeButton(MeetScope.International, "Alþjóðleg")
+    </div>
+</div>
+
+@code {
+    internal const int MinQueryLength = 2;
+    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(250);
+
+    private string _text = string.Empty;
+    private string? _shownSearch;
+    private CancellationTokenSource? _debounceCts;
+
+    // The active search, or null; at least MinQueryLength characters, trimmed.
+    [Parameter]
+    public string? Search { get; set; }
+
+    [Parameter]
+    public MeetScope Scope { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> OnSearch { get; set; }
+
+    [Parameter]
+    public EventCallback<MeetScope> OnScope { get; set; }
+
+    internal static string? ActiveSearch(string? text)
+    {
+        string? trimmed = text?.Trim();
+        return trimmed is { Length: >= MinQueryLength } ? trimmed : null;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Search == _shownSearch)
+        {
+            return;
+        }
+
+        // A search from the address (a link or the back button) replaces the text. The search this
+        // toolbar sent comes back equal to _shownSearch, so typing ahead of it is never overwritten.
+        _shownSearch = Search;
+        CancelDebounce();
+        _text = Search ?? string.Empty;
+    }
+
+    private async Task OnInputAsync()
+    {
+        CancelDebounce();
+        CancellationTokenSource cts = new();
+        _debounceCts = cts;
+
+        try
+        {
+            await Task.Delay(Debounce, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Newer input or disposal superseded this one.
+            return;
+        }
+
+        string? search = ActiveSearch(_text);
+        if (search == _shownSearch)
+        {
+            return;
+        }
+
+        _shownSearch = search;
+        await OnSearch.InvokeAsync(search);
+    }
+
+    private void CancelDebounce()
+    {
+        _debounceCts?.Cancel();
+        _debounceCts?.Dispose();
+        _debounceCts = null;
+    }
+
+    private RenderFragment ScopeButton(MeetScope scope, string label) =>
+        @<button type="button" aria-pressed="@(Scope == scope ? "true" : "false")" @onclick="() => OnScope.InvokeAsync(scope)">@label</button>;
+
+    public void Dispose()
+    {
+        CancelDebounce();
+    }
+}

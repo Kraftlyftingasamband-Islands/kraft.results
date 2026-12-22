@@ -20,7 +20,7 @@
                     {
                         string name = $"{year}, {count} mót";
                         <a class="meet-board-cell meet-board-square meet-board-level-@Level(count)"
-                           href="@($"/meets/{year}")"
+                           href="@MeetScopeQuery.YearHref(year, Scope)"
                            aria-label="@name"
                            title="@name"
                            aria-current="@(year == SelectedYear ? "page" : null)">@((year % 100).ToString("00", System.Globalization.CultureInfo.InvariantCulture))</a>
@@ -51,6 +51,9 @@
     // The year whose page shows the board; null on the overview.
     [Parameter]
     public int? SelectedYear { get; set; }
+
+    [Parameter]
+    public MeetScope Scope { get; set; }
 
     private int FirstDecade => Years.Min(y => y.Year) / 10 * 10;
 

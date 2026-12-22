@@ -49,11 +49,18 @@
     [Parameter, EditorRequired]
     public required MeetSummary Meet { get; set; }
 
+    // Shows the month instead of the weekday under the day, for lists headed by year.
+    [Parameter]
+    public bool ShowMonth { get; set; }
+
     protected override void OnParametersSet()
     {
-        _dateSub = Meet.EndDate is { } endDate
-            ? $"til {DisplayFormat.DayMonthShort(endDate)}"
-            : DisplayFormat.WeekdayShort(Meet.StartDate);
+        _dateSub = Meet.EndDate switch
+        {
+            { } endDate => $"til {DisplayFormat.DayMonthShort(endDate)}",
+            null when ShowMonth => DisplayFormat.DayMonth(Meet.StartDate).Month,
+            null => DisplayFormat.WeekdayShort(Meet.StartDate),
+        };
 
         string equipment = DisplayNames.EquipmentType(Meet.IsClassic);
         _kind = $"{Meet.TypeShortName}, {char.ToLower(equipment[0], CultureInfo.CurrentCulture)}{equipment[1..]}";
