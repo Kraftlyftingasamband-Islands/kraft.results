@@ -241,6 +241,12 @@ When a ban is added through the Athlete aggregate root (`Athlete.AddBan`), a dom
 
 An athlete's **latest weight class** (`AthleteDetails.LatestWeightCategory`) is the weight category of their most recent non-disqualified participation, by meet start date. It is resolved on the API and shown verbatim in the athlete hero; it is `null` when the athlete has no valid participation.
 
+### Name matching
+
+`GET /athletes?search=` matches on the athlete's name, never the slug. Name and query are folded the same way: whitespace collapsed and trimmed, lower-cased, `ð` to `d`, `þ` to `th`, `æ` to `ae`, then accents removed. The query is split on whitespace and every word must occur in the folded name, in any order. A query that folds to nothing counts as blank and returns every athlete.
+
+Names are returned with whitespace collapsed and sorted with an `is-IS` comparer (A, Á, B … Þ, Æ, Ö), then by date of birth (unknown first), then by slug.
+
 ---
 
 ## Records

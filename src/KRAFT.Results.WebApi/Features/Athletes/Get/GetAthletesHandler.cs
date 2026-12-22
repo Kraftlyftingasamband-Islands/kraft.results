@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 
@@ -7,6 +9,8 @@ namespace KRAFT.Results.WebApi.Features.Athletes.Get;
 
 internal sealed class GetAthletesHandler
 {
+    private static readonly StringComparer NameComparer = StringComparer.Create(new CultureInfo("is-IS"), ignoreCase: false);
+
     private readonly ResultsDbContext _dbContext;
 
     public GetAthletesHandler(ResultsDbContext dbContext)
@@ -16,17 +20,7 @@ internal sealed class GetAthletesHandler
 
     public async Task<List<AthleteSummary>> Handle(string? search, DateOnly? meetDate, CancellationToken cancellationToken)
     {
-        IQueryable<Athlete> query = _dbContext.Set<Athlete>();
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query = query.Where(a => (a.Firstname + " " + a.Lastname).Contains(search));
-        }
-
-        List<AthleteRow> rows = await query
-            .OrderBy(x => x.Firstname)
-            .ThenBy(x => x.Lastname)
-            .ThenBy(x => x.DateOfBirth)
+        List<AthleteRow> rows = await _dbContext.Set<Athlete>()
             .Select(x => new AthleteRow(
                 x.Slug,
                 x.Firstname + " " + x.Lastname,
@@ -37,7 +31,24 @@ internal sealed class GetAthletesHandler
                 x.Club != null ? x.Club.Title : null))
             .ToListAsync(cancellationToken);
 
-        return rows
+        IEnumerable<AthleteRow> matching = rows
+            .Select(x => x with { Name = AthleteNameSearch.CollapseWhitespace(x.Name) });
+
+        string[] words = AthleteNameSearch.Fold(search ?? string.Empty)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length > 0)
+        {
+            matching = matching.Where(x =>
+            {
+                string folded = AthleteNameSearch.Fold(x.Name);
+                return words.All(w => folded.Contains(w, StringComparison.Ordinal));
+            });
+        }
+
+        return matching
+            .OrderBy(x => x.Name, NameComparer)
+            .ThenBy(x => x.DateOfBirth)
+            .ThenBy(x => x.Slug ?? string.Empty, StringComparer.Ordinal)
             .Select(x => new AthleteSummary(
                 x.Slug,
                 x.Name,
