@@ -210,6 +210,14 @@ An athlete's **latest weight class** (`AthleteDetails.LatestWeightCategory`) is 
 
 A **record slot** is one current-record position keyed by equipment era × discipline (record category) × age category × weight category. `IsCurrent` marks the row holding the slot; superseded rows are retained as history. The athlete details page shows only current-era slots (`Era.EndDate` in the future) the athlete currently holds.
 
+### Record standard
+
+A **record standard** (`Record.IsStandard`) is the weight a lift in that record slot must exceed to set a record. The federation sets it, with or without a lifter: a standard with a lifter credits that lifter's attempt; one without a lifter reads as "Íslenski staðallinn". A **0 kg standard** is a placeholder and reads as no record: the slot shows "Ekkert met", and the record page lists no entry for it.
+
+### Record page
+
+A **record page** shows one record slot at a lasting address, `/records/{gender}/{ageCategory}/{weightClass}/{lift}` with `equipmentType` and `era` (omitted for the current era), where `{weightClass}` is the `WeightCategory.Slug` and `{lift}` is `squat`, `bench`, `deadlift`, `total`, `bench-single` or `deadlift-single`. It shows the record the board shows for the slot (heaviest row, then latest `RecordId`) and every row above 0 kg, ordered by date, then weight. The address never uses a `RecordId`, because record recomputation can delete rows.
+
 ### Record cascade
 
 A **single successful attempt can set multiple records at once**. Two axes cascade independently:

@@ -1,0 +1,72 @@
+@using KRAFT.Results.Contracts.Records
+
+<section class="record-history" aria-labelledby="saga-metsins">
+    <h2 id="saga-metsins">Saga metsins</h2>
+
+    @foreach (RecordHolderRun run in Runs.Reverse())
+    {
+        <article class="record-run">
+            <header class="record-run-head">
+                <h3>
+                    @if (run.AthleteSlug is not null)
+                    {
+                        <a href="@SlugSanitizer.SlugHref("/athletes/", run.AthleteSlug)">@run.HolderName</a>
+                    }
+                    else
+                    {
+                        @run.HolderName
+                    }
+                </h3>
+                <span class="record-run-span">@Summary(run)</span>
+            </header>
+            <ol class="record-run-entries" reversed>
+                @foreach (RecordHistoryEntry entry in run.Entries.Reverse())
+                {
+                    <li class="@(entry.IsCurrent ? "record-entry record-entry--current" : "record-entry")">
+                        <b class="record-entry-weight">@DisplayFormat.Weight(entry.Weight)</b>
+                        <span class="record-entry-gain">@(entry.Gain is decimal gain && gain > 0 ? $"+{DisplayFormat.Weight(gain)}" : null)</span>
+                        <span class="record-entry-meet">
+                            @if (entry.IsStandard)
+                            {
+                                <span class="record-entry-standard">@(entry.Athlete ?? RecordHolderRun.StandardName)</span>
+                            }
+                            @if (entry.Meet is not null && entry.MeetSlug is not null)
+                            {
+                                <a href="@SlugSanitizer.SlugHref("/meets/", entry.MeetSlug)">@entry.Meet</a>
+                            }
+                            else if (entry.Meet is not null)
+                            {
+                                @entry.Meet
+                            }
+                        </span>
+                        <time class="record-entry-date" datetime="@DisplayFormat.IsoDate(entry.Date)">@DisplayFormat.Date(entry.Date)</time>
+                    </li>
+                }
+            </ol>
+        </article>
+    }
+</section>
+
+@code {
+    /// <summary>The slot's records, oldest first.</summary>
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<RecordHistoryEntry> Entries { get; set; }
+
+    private IReadOnlyList<RecordHolderRun> Runs { get; set; } = [];
+
+    protected override void OnParametersSet()
+    {
+        Runs = RecordHolderRun.Split(Entries);
+    }
+
+    private static string Summary(RecordHolderRun run)
+    {
+        int firstYear = run.First.Date.Year;
+        int lastYear = run.Last.Date.Year;
+        string years = firstYear == lastYear ? $"{firstYear}" : $"{firstYear}–{lastYear}";
+
+        return run.Entries.Count > 1
+            ? $"{years}, {DisplayFormat.Weight(run.First.Weight)} → {DisplayFormat.Weight(run.Last.Weight)}"
+            : years;
+    }
+}

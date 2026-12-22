@@ -1,0 +1,57 @@
+@using KRAFT.Results.Contracts.Records
+
+<section class="record-current" aria-label="@Label">
+    <p class="record-current-label">@Label</p>
+    <p class="record-current-weight">@DisplayFormat.Weight(Current.Weight)<small>kg</small></p>
+    <p class="record-current-holder">
+        @if (Current.AthleteSlug is not null)
+        {
+            <a href="@SlugSanitizer.SlugHref("/athletes/", Current.AthleteSlug)">@HolderName</a>
+        }
+        else
+        {
+            @HolderName
+        }
+    </p>
+    @if (Current.Meet is not null)
+    {
+        <p class="record-current-meet">
+            @if (Current.MeetSlug is not null)
+            {
+                <a href="@SlugSanitizer.SlugHref("/meets/", Current.MeetSlug)">@Current.Meet</a>
+            }
+            else
+            {
+                @Current.Meet
+            }
+        </p>
+    }
+    <p class="record-current-date">
+        @DisplayFormat.Date(Current.Date)@if (Current.BodyWeight is decimal bodyWeight)
+        {
+            @($", líkamsþyngd {DisplayFormat.BodyWeight(bodyWeight)} kg")
+        }
+    </p>
+    @if (ShowsDuration)
+    {
+        <p class="record-current-stood">Metið hefur staðið í <b>@StandingDuration.Describe(Current.Date, Today)</b></p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required RecordHistoryEntry Current { get; set; }
+
+    [Parameter, EditorRequired]
+    public bool IsCurrentEra { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    private string Label => IsCurrentEra ? "Gildandi Íslandsmet" : "Met tímabilsins";
+
+    private string HolderName => Current.Athlete ?? RecordHolderRun.StandardName;
+
+    // A standard without a lifter was set by the federation, not broken at a meet, so it has not "stood".
+    private bool ShowsDuration => IsCurrentEra && Current.Athlete is not null;
+}

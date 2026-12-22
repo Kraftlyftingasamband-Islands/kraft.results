@@ -1,0 +1,64 @@
+.record-current {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 1.375rem 1.5rem;
+    border-radius: var(--radius-lg);
+    background: var(--hero-panel-bg);
+    color: var(--hero-panel-text);
+}
+
+.record-current p {
+    margin: 0;
+    font-size: var(--text-base);
+    color: var(--hero-panel-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.record-current a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--hero-panel-divider);
+    text-underline-offset: 0.2em;
+}
+
+.record-current a:hover {
+    color: var(--hero-panel-text);
+    text-decoration-color: currentColor;
+}
+
+.record-current .record-current-weight {
+    margin-block: 0.5rem 0.875rem;
+    font-family: var(--font-heading);
+    font-size: 3.5rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--hero-panel-text);
+}
+
+.record-current-weight small {
+    margin-inline-start: 0.375rem;
+    font-size: 1.25rem;
+    letter-spacing: 0;
+}
+
+.record-current .record-current-holder {
+    margin-block-end: 0.25rem;
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--hero-panel-text);
+}
+
+.record-current .record-current-stood {
+    margin-block-start: auto;
+    padding-block-start: 0.875rem;
+}
+
+.record-current-stood b {
+    display: block;
+    font-size: var(--text-md);
+    color: var(--hero-panel-text);
+}

@@ -710,9 +710,6 @@ h1:focus {
 
 /* Card state overrides — modifier classes applied via CssClass to Card's article */
 .sc-card-first { --card-bg: color-mix(in oklch, var(--color-primary) 2%, transparent); }
-.rhc-current {
-    --card-bg: color-mix(in oklch, var(--color-primary) 6%, transparent);
-}
 .p-card-dq { --card-bg: color-mix(in oklch, var(--color-text-muted) 8%, transparent); }
 .card-flush { --card-padding: 0; overflow: hidden; }
 .card-container { container-type: inline-size; }
@@ -720,7 +717,7 @@ h1:focus {
 @media (max-width: 600px) { .card-half { flex: 1 1 auto; } }
 .card-spaced { margin-block-end: 6px; }
 
-/* Total PB card — subtle emphasis over lift PBs (matches .rhc-current tint recipe) */
+/* Total PB card — subtle emphasis over lift PBs */
 .esc-total {
     --card-bg: color-mix(in oklch, var(--color-primary) 5%, transparent);
     border-inline-start: 3px solid var(--color-primary);
@@ -765,10 +762,4 @@ h1:focus {
 
 .card-status--active {
     color: var(--color-primary);
-}
-
-.rhc-delta {
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-success-dark);
 }

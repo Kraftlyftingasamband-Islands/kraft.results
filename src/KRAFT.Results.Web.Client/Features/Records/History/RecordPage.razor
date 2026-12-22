@@ -1,0 +1,138 @@
+@page "/records/{Gender}/{AgeCategory}/{WeightClass}/{Lift}"
+
+@using System.Globalization
+@using System.Net
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Records
+
+@inject HttpClient HttpClient
+
+<DataLoader @key="@SlotKey" T="RecordHistoryResponse" Loader="LoadAsync" Noun="met">
+    <ChildContent Context="history">
+        @{
+            RecordLift lift = RecordLift.Find(history.Lift) ?? RecordLift.Total;
+            RecordBoardAddress board = new(history.Gender, history.AgeCategory, history.EquipmentType, history.Era);
+            string weightClass = history.WeightClass.Slug;
+            string heading = $"{lift.Name} í {history.WeightClass.Title} kg flokki";
+        }
+        <PageTitle>@heading - Íslandsmet</PageTitle>
+
+        <p class="record-crumb">
+            <a href="@board.Href">Íslandsmet: @BoardLabel(history)</a>
+        </p>
+
+        <h1>@heading</h1>
+
+        <div class="record-nav">
+            <nav class="record-seg record-lifts" aria-label="Grein">
+                @foreach (RecordLift tab in RecordLift.Tabs)
+                {
+                    <a href="@board.RecordHref(weightClass, tab.Slug)" aria-current="@(tab.Slug == lift.BaseSlug ? "page" : null)">
+                        <span class="record-lift-name">@tab.Name</span><span class="record-lift-short">@tab.ShortName</span>
+                    </a>
+                }
+            </nav>
+
+            @if (lift.HasSingle)
+            {
+                <nav class="record-seg" aria-label="Keppnisgrein">
+                    <a href="@board.RecordHref(weightClass, lift.BaseSlug)" aria-current="@(lift.IsSingle ? null : "page")">Í kraftlyftingum</a>
+                    <a href="@board.RecordHref(weightClass, lift.SingleSlug)" aria-current="@(lift.IsSingle ? "page" : null)">Stök grein</a>
+                </nav>
+            }
+
+            <nav class="record-pn" aria-label="Þyngdarflokkar">
+                @if (history.PreviousWeightClass is { } previous)
+                {
+                    <a href="@board.RecordHref(previous.Slug, lift.Slug)" rel="prev">‹ @previous.Title kg</a>
+                }
+                else
+                {
+                    <span aria-disabled="true">‹</span>
+                }
+
+                @if (history.NextWeightClass is { } next)
+                {
+                    <a href="@board.RecordHref(next.Slug, lift.Slug)" rel="next">@next.Title kg ›</a>
+                }
+                else
+                {
+                    <span aria-disabled="true">›</span>
+                }
+            </nav>
+        </div>
+
+        @if (history.Current is null)
+        {
+            <EmptyState Message="Ekkert met" />
+        }
+        else
+        {
+            bool isCurrentEra = history.Era is null;
+            bool hasChart = history.Entries.Count >= 2;
+
+            <div class="@(hasChart ? "record-hero" : "record-hero record-hero--single")">
+                <RecordCurrentCard Current="history.Current" IsCurrentEra="isCurrentEra" Today="history.Today" />
+
+                @if (hasChart)
+                {
+                    <RecordStepChart Entries="history.Entries" EndDate="@(isCurrentEra ? history.Today : history.Entries[^1].Date)" />
+                }
+            </div>
+
+            <RecordHistoryList Entries="history.Entries" />
+        }
+    </ChildContent>
+</DataLoader>
+
+@code {
+    [Parameter]
+    public string Gender { get; set; } = string.Empty;
+
+    [Parameter]
+    public string AgeCategory { get; set; } = string.Empty;
+
+    [Parameter]
+    public string WeightClass { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Lift { get; set; } = string.Empty;
+
+    [SupplyParameterFromQuery(Name = "equipmentType")]
+    public string? EquipmentType { get; set; }
+
+    [SupplyParameterFromQuery(Name = "era")]
+    public string? Era { get; set; }
+
+    private string SlotKey => $"{Gender}|{AgeCategory}|{WeightClass}|{Lift}|{EquipmentType}|{Era}";
+
+    private static string BoardLabel(RecordHistoryResponse history)
+    {
+        CultureInfo culture = CultureInfo.CurrentCulture;
+        string ageCategory = history.AgeCategory.ToAgeCategoryLabel(history.Gender).ToLower(culture);
+        string equipment = DisplayNames.EquipmentType(history.EquipmentType == "classic").ToLower(culture);
+
+        return $"{history.Gender.ToGenderGroupLabel()}, {ageCategory}, {equipment}";
+    }
+
+    private async Task<RecordHistoryResponse?> LoadAsync()
+    {
+        string url = $"/records/{Uri.EscapeDataString(Gender)}/{Uri.EscapeDataString(AgeCategory)}/{Uri.EscapeDataString(WeightClass)}/{Uri.EscapeDataString(Lift)}/history?equipmentType={Uri.EscapeDataString(EquipmentType ?? "classic")}";
+
+        if (!string.IsNullOrEmpty(Era))
+        {
+            url += $"&era={Uri.EscapeDataString(Era)}";
+        }
+
+        using HttpResponseMessage response = await HttpClient.GetAsync(url);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<RecordHistoryResponse>();
+    }
+}
