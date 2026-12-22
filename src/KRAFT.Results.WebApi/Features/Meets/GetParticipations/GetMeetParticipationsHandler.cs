@@ -4,19 +4,29 @@ using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Records;
+using KRAFT.Results.WebApi.Services;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Meets.GetParticipations;
 
-internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext)
+internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, IHttpContextService httpContextService)
 {
     public async Task<List<MeetParticipation>> Handle(string slug, CancellationToken cancellationToken)
     {
+        Meet? meet = await dbContext.Set<Meet>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Slug == slug, cancellationToken);
+
+        if (meet is null || meet.WithholdsResultsFrom(httpContextService.IsInRole("Admin")))
+        {
+            return [];
+        }
+
         var rows = await dbContext.Set<Meet>()
-            .Where(meet => meet.Slug == slug)
-            .SelectMany(meet => meet.Participations.Select(p => new
+            .Where(m => m.Slug == slug)
+            .SelectMany(m => m.Participations.Select(p => new
             {
                 p.ParticipationId,
                 p.MeetId,
@@ -37,8 +47,8 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext)
                 Weight = p.Weight.Value,
                 p.Total,
                 p.Benchpress,
-                IsRaw = meet.IsRaw,
-                meet.Category,
+                IsRaw = m.IsRaw,
+                m.Category,
                 p.Disqualified,
                 GenderDisplay = p.Athlete.Gender == "f" ? "Konur" : "Karlar",
                 Attempts = p.Attempts

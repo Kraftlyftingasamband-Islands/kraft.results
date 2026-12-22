@@ -261,6 +261,9 @@ internal sealed class Meet : AggregateRoot
         return Result.Success();
     }
 
+    // Unpublished results stay visible to admins so they can review them before publishing.
+    internal bool WithholdsResultsFrom(bool isAdmin) => !PublishedResults && !isAdmin;
+
     private static bool IsValidResultMode(int resultModeId) =>
         resultModeId != (int)ResultMode.None && Enum.IsDefined(typeof(ResultMode), resultModeId);
 

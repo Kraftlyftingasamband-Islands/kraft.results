@@ -141,7 +141,8 @@ public sealed class EditMeetPageTests : IDisposable
             IsClassic: false,
             ShowTeamPoints: false,
             Disciplines: [],
-            PhotoCount: 0);
+            PhotoCount: 0,
+            IsUpcoming: false);
 
         private readonly List<MeetTypeSummary> _meetTypes =
         [
