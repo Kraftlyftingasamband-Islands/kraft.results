@@ -2,20 +2,13 @@
 @using KRAFT.Results.Contracts.Meets
 
 <div class="results-container">
-    @foreach (var genderAgeAgeCategory in Participations
-        .Where(x => !string.IsNullOrEmpty(x.AgeCategory))
-        .GroupBy(x => new { x.Gender, x.AgeCategory, x.AgeCategorySlug })
-        .OrderBy(x => Array.IndexOf(Constants.AgeCategoryOrder, x.Key.AgeCategorySlug.Length > 0 ? char.ToUpperInvariant(x.Key.AgeCategorySlug[0]) : ' '))
-        .ThenBy(x => x.Key.AgeCategorySlug)
-        .ThenByDescending(x => x.Key.Gender))
+    @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> genderAgeAgeCategory in MeetParticipationGroups.ByGenderAndAgeCategory(Participations))
     {
         <section class="card-section">
             <h3>@genderAgeAgeCategory.Key.Gender — @genderAgeAgeCategory.Key.AgeCategory</h3>
             <br />
 
-            @foreach (IGrouping<string, MeetParticipation> weightCategory in genderAgeAgeCategory
-                .GroupBy(x => x.WeightCategory)
-                .OrderBy(x => x.Max(y => y.BodyWeight)))
+            @foreach (IGrouping<string, MeetParticipation> weightCategory in MeetParticipationGroups.ByWeightCategory(genderAgeAgeCategory))
             {
                 <h4>@weightCategory.Key kg</h4>
 

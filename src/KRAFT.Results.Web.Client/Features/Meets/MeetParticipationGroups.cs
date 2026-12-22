@@ -1,0 +1,24 @@
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Meets;
+
+namespace KRAFT.Results.Web.Client.Features.Meets;
+
+internal static class MeetParticipationGroups
+{
+    internal static IEnumerable<IGrouping<GenderAgeCategory, MeetParticipation>> ByGenderAndAgeCategory(
+        IEnumerable<MeetParticipation> participations) =>
+        participations
+            .Where(x => !string.IsNullOrEmpty(x.AgeCategory))
+            .GroupBy(x => new GenderAgeCategory(x.Gender, x.AgeCategory, x.AgeCategorySlug))
+            .OrderBy(x => Array.IndexOf(Constants.AgeCategoryOrder, x.Key.AgeCategorySlug.Length > 0 ? char.ToUpperInvariant(x.Key.AgeCategorySlug[0]) : ' '))
+            .ThenBy(x => x.Key.AgeCategorySlug)
+            .ThenByDescending(x => x.Key.Gender);
+
+    internal static IEnumerable<IGrouping<string, MeetParticipation>> ByWeightCategory(
+        IEnumerable<MeetParticipation> participations) =>
+        participations
+            .GroupBy(x => x.WeightCategory)
+            .OrderBy(x => x.Max(y => y.BodyWeight));
+
+    internal readonly record struct GenderAgeCategory(string Gender, string AgeCategory, string AgeCategorySlug);
+}

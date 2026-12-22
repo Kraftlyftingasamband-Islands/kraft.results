@@ -32,6 +32,11 @@
 
         <p class="meet-line">@Meet?.Title, @(Meet is not null ? DisplayFormat.Date(Meet.StartDate) : string.Empty)</p>
 
+        @if (Meet is { PublishedResults: false })
+        {
+            <UnpublishedResultsNotice />
+        }
+
         @if (Meet is not null)
         {
             <AddParticipantForm MeetId="Meet.MeetId"
