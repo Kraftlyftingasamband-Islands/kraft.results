@@ -44,6 +44,12 @@ A team competition season is **final** when its calendar year has ended (UTC dat
 
 A club **wins** a year when the season is final and the club is ranked first, shared or alone, in the women's, men's or combined table. `GET /teams/{slug}` flags such years (`IsTeamCompetitionWinner`) and the season timeline marks them in gold. A club leading a season that is not final has a rank but no win.
 
+### Club records
+
+A club's **current records** are the record rows that `GET /athletes/{slug}/records` would show as current (`IsCurrent` and the current era, see § Record slot), set by an attempt whose participation is recorded for that club (`Participation.ClubId`, the club at the time of the meet). A record standard without an attempt has no lifter and belongs to no club; a standard with an attempt counts like any other row. `TotalWilks` and `TotalIpfPoints` rows are left out, as on the records board. There is no year filter: the records section and the "Gildandi Íslandsmet" count ignore the selected season. A record set for a former club stays with that club, so a holder can be missing from the member list.
+
+`GET /teams/{slug}/records` groups the rows by holder: the holder's distinct base lifts (as § Record holder), and every record row, since one lift can hold many record slots (§ Record cascade). Holders are ordered by record count, most first, then by name; a holder's records list classic before equipped, then by lift, weight class and age category.
+
 ---
 
 ## Legacy Image Host

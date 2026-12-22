@@ -18,7 +18,7 @@
     </div>
     @if (_season is not null)
     {
-        <ClubStatStrip Season="_season" />
+        <ClubStatStrip Season="_season" RecordCount="RecordCount" />
     }
 </section>
 
@@ -31,6 +31,10 @@
     // The selected year's season; null while it loads or when the club has no results.
     [Parameter]
     public ClubSeason? Season { get; set; }
+
+    // The club's current records; they do not depend on the selected year.
+    [Parameter]
+    public int RecordCount { get; set; }
 
     [Parameter]
     public RenderFragment? Actions { get; set; }

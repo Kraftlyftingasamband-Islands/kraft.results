@@ -5,6 +5,7 @@
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Hero
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Members
+@using KRAFT.Results.Web.Client.Features.Clubs.Components.Records
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Season
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Timeline
 
@@ -13,7 +14,7 @@
 
 <DataLoader @key="Slug" T="ClubDetails" Loader="LoadAsync" Noun="félag">
     <ChildContent Context="team">
-        <ClubHero Club="team" Season="SelectedSeason(team)">
+        <ClubHero Club="team" Season="SelectedSeason(team)" RecordCount="RecordCount">
             <Actions>
                 <AuthorizeView Roles="Admin">
                     <div class="admin-actions">
@@ -51,6 +52,8 @@
             <ClubSeasonSection @key="seasonYear" Slug="@Slug" Year="seasonYear" OnLoaded="season => _season = season" />
         }
 
+        <ClubRecordSection Slug="@Slug" OnLoaded="records => SetRecords(team.Slug, records)" />
+
         <ClubMemberSection Members="team.Members" ActiveFromYear="team.ActiveFromYear" />
 
         <ConfirmDialog @ref="_deleteDialog"
@@ -69,7 +72,8 @@
     private bool _isDeleting;
     private string? _deleteErrorMessage;
     private ClubSeason? _season;
-    private string? _seasonSlug;
+    private ClubRecords? _records;
+    private string? _shownSlug;
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
@@ -79,11 +83,12 @@
 
     protected override void OnParametersSet()
     {
-        // Blazor reuses this page when the route moves to another club; the old club's season must not show.
-        if (_seasonSlug != Slug)
+        // Blazor reuses this page when the route moves to another club; the old club's season and records must not show.
+        if (_shownSlug != Slug)
         {
             _season = null;
-            _seasonSlug = Slug;
+            _records = null;
+            _shownSlug = Slug;
         }
     }
 
@@ -97,6 +102,17 @@
     private ClubSeason? SelectedSeason(ClubDetails team) =>
         _season is not null && _season.Year == SeasonYear(team) ? _season : null;
 
+    private int RecordCount => _records?.RecordCount ?? 0;
+
+    // A previous club's records arriving after the route moved on must not count for this club.
+    private void SetRecords(string slug, ClubRecords records)
+    {
+        if (slug == Slug)
+        {
+            _records = records;
+        }
+    }
+
     private List<SectionNav.SectionNavLink> NavLinks(ClubDetails team)
     {
         List<SectionNav.SectionNavLink> links = [];
@@ -104,6 +120,11 @@
         if (team.SeasonYears.Count > 0)
         {
             links.Add(new SectionNav.SectionNavLink("Tímabil", $"{PagePath}#timabil"));
+        }
+
+        if (RecordCount > 0)
+        {
+            links.Add(new SectionNav.SectionNavLink("Íslandsmet", $"{PagePath}#islandsmet"));
         }
 
         links.Add(new SectionNav.SectionNavLink($"Meðlimir ({team.Members.Count})", $"{PagePath}#medlimir"));
