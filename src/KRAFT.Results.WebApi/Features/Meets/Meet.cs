@@ -134,6 +134,11 @@ internal sealed class Meet : AggregateRoot
             return MeetErrors.TextTooLong;
         }
 
+        if (ContradictingTeamSettings(isInternational, calcPlaces, isInTeamCompetition, showTeamPoints) is Error teamSettingsError)
+        {
+            return teamSettingsError;
+        }
+
         DateTime startDateTime = startDate.ToDateTime(TimeOnly.MinValue);
 
         Meet meet = new()
@@ -229,6 +234,11 @@ internal sealed class Meet : AggregateRoot
             return MeetErrors.TextTooLong;
         }
 
+        if (ContradictingTeamSettings(isInternational, calcPlaces, isInTeamCompetition, showTeamPoints) is Error teamSettingsError)
+        {
+            return teamSettingsError;
+        }
+
         DateTime startDateTime = startDate.ToDateTime(TimeOnly.MinValue);
 
         bool calcPlacesTurnedOff = CalcPlaces && !calcPlaces;
@@ -270,6 +280,22 @@ internal sealed class Meet : AggregateRoot
 
     // Unpublished results stay visible to admins so they can review them before publishing.
     internal bool WithholdsResultsFrom(bool isAdmin) => !PublishedResults && !isAdmin;
+
+    // Team standings come from automatic places, and an international meet is not part of the Icelandic team competition.
+    private static Error? ContradictingTeamSettings(bool isInternational, bool calcPlaces, bool isInTeamCompetition, bool showTeamPoints)
+    {
+        if (!isInTeamCompetition && !showTeamPoints)
+        {
+            return null;
+        }
+
+        if (isInternational)
+        {
+            return MeetErrors.TeamSettingsOnInternationalMeet;
+        }
+
+        return calcPlaces ? null : MeetErrors.TeamSettingsWithoutCalcPlaces;
+    }
 
     private static bool IsValidResultMode(int resultModeId) =>
         resultModeId != (int)ResultMode.None && Enum.IsDefined(typeof(ResultMode), resultModeId);

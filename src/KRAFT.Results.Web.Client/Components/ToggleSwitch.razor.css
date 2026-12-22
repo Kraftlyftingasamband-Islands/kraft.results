@@ -58,3 +58,7 @@
     cursor: not-allowed;
     pointer-events: none;
 }
+
+.toggle-hint {
+    margin-block: -0.5rem 0.6rem;
+}

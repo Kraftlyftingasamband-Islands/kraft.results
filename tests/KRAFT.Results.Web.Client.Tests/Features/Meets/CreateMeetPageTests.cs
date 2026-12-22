@@ -16,7 +16,13 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 
 public sealed class CreateMeetPageTests : IDisposable
 {
+    private const string InternationalReason = "Á ekki við um alþjóðleg mót";
+    private const string CalcPlacesReason = "Krefst sjálfvirkra úrslita";
+
+    private static readonly string[] TeamSwitchSelectors = ["#is-in-team-competition", "#show-team-points"];
+
     private readonly BunitContext _context = new();
+
     private CreateMeetCommand? _sentCommand;
 
     [Fact]
@@ -56,9 +62,180 @@ public sealed class CreateMeetPageTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData("#is-in-team-competition")]
+    [InlineData("#show-team-points")]
+    public void LocksTeamSwitchWithInternationalReason_WhenInternationalIsOn(string switchSelector)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#is-international").Click();
+
+        // Assert
+        AssertLocked(cut, switchSelector, InternationalReason);
+    }
+
+    [Theory]
+    [InlineData("#is-in-team-competition")]
+    [InlineData("#show-team-points")]
+    public void LocksTeamSwitchWithCalcPlacesReason_WhenCalcPlacesIsOff(string switchSelector)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#calc-places").Click();
+
+        // Assert
+        AssertLocked(cut, switchSelector, CalcPlacesReason);
+    }
+
+    [Theory]
+    [InlineData("#is-in-team-competition")]
+    [InlineData("#show-team-points")]
+    public void ShowsInternationalReason_WhenBothCausesApply(string switchSelector)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#calc-places").Click();
+        cut.Find("#is-international").Click();
+
+        // Assert
+        AssertLocked(cut, switchSelector, InternationalReason);
+    }
+
+    [Theory]
+    [InlineData("#is-international")]
+    [InlineData("#calc-places")]
+    public void RestoresTeamSwitches_WhenCauseIsUndone(string causeSelector)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#is-in-team-competition").Click();
+        cut.Find(causeSelector).Click();
+
+        // Act
+        cut.Find(causeSelector).Click();
+
+        // Assert
+        foreach (string switchSelector in TeamSwitchSelectors)
+        {
+            IElement toggle = cut.Find(switchSelector);
+            toggle.GetAttribute("aria-checked").ShouldBe("true");
+            toggle.HasAttribute("disabled").ShouldBeFalse();
+            toggle.HasAttribute("aria-describedby").ShouldBeFalse();
+        }
+
+        cut.FindAll(".form-hint").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("#is-international")]
+    [InlineData("#calc-places")]
+    public void SendsTeamSettingsAsFalse_WhenLocked(string causeSelector)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        cut.Find("#is-in-team-competition").Click();
+
+        // Act
+        cut.Find(causeSelector).Click();
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.IsInTeamCompetition.ShouldBeFalse();
+            _sentCommand.ShowTeamPoints.ShouldBeFalse();
+        });
+    }
+
+    [Fact]
+    public void SendsTeamSettings_WhenNotLocked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+
+        // Act
+        cut.Find("#is-in-team-competition").Click();
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.IsInTeamCompetition.ShouldBeTrue();
+            _sentCommand.ShowTeamPoints.ShouldBeTrue();
+        });
+    }
+
+    [Fact]
+    public void KeepsCalcPlaces_WhenInternationalIsSwitchedOn()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+
+        // Act
+        cut.Find("#is-international").Click();
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.Find("#calc-places").GetAttribute("aria-checked").ShouldBe("true");
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.CalcPlaces.ShouldBeTrue();
+        });
+    }
+
+    [Fact]
+    public void PlacesInternationalSwitchDirectlyAboveTeamCompetition()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        IElement internationalField = cut.Find("#is-international").Closest(".toggle-field")!;
+        internationalField.NextElementSibling!.QuerySelector("#is-in-team-competition").ShouldNotBeNull();
+    }
+
     public void Dispose()
     {
         _context.Dispose();
+    }
+
+    private static void AssertLocked(IRenderedComponent<CreateMeetPage> cut, string switchSelector, string reason)
+    {
+        IElement toggle = cut.Find(switchSelector);
+        toggle.GetAttribute("aria-checked").ShouldBe("false");
+        toggle.HasAttribute("disabled").ShouldBeTrue();
+        string? hintId = toggle.GetAttribute("aria-describedby");
+        hintId.ShouldNotBeNull();
+        cut.Find($"#{hintId}").TextContent.ShouldBe(reason);
+    }
+
+    private static void FillRequiredFields(IRenderedComponent<CreateMeetPage> cut)
+    {
+        cut.Find("#title").Change("Bikarmót");
+        cut.Find("#start-date").Change("2025-06-15");
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]

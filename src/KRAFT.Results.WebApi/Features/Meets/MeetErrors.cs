@@ -89,6 +89,14 @@ internal static class MeetErrors
         "Meets.TextTooLong",
         $"Text cannot exceed {Meet.TextMaxLength} characters.");
 
+    internal static readonly Error TeamSettingsOnInternationalMeet = new(
+        "Meets.TeamSettingsOnInternationalMeet",
+        "An international meet cannot be in the team competition or show team points.");
+
+    internal static readonly Error TeamSettingsWithoutCalcPlaces = new(
+        "Meets.TeamSettingsWithoutCalcPlaces",
+        "A meet without automatic places cannot be in the team competition or show team points.");
+
     internal static Error InvalidStartDate(DateOnly startDate) => new(
         "Meets.InvalidStartDate",
         $"Start date '{startDate:yyyy-MM-dd}' is invalid. The year must be 1900 or later.");

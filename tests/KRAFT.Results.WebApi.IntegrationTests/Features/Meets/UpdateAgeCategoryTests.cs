@@ -138,7 +138,7 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
 
     private async Task<(int MeetId, string MeetSlug)> CreateMeetAsync(bool calcPlaces)
     {
-        CreateMeetCommand command = new CreateMeetCommandBuilder().WithCalcPlaces(calcPlaces).Build();
+        CreateMeetCommand command = new CreateMeetCommandBuilder().WithCalcPlaces(calcPlaces).WithShowTeamPoints(calcPlaces).Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync("/meets", command, CancellationToken.None);
         response.EnsureSuccessStatusCode();

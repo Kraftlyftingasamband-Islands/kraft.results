@@ -355,6 +355,7 @@ public sealed class GetMeetOverviewTests(CollectionFixture fixture) : IAsyncLife
             .WithPublishedResults(publishedResults)
             .WithPublishedInCalendar(publishedInCalendar)
             .WithIsInternational(isInternational)
+            .WithShowTeamPoints(!isInternational)
             .Build();
 
         HttpResponseMessage response = await _authorizedClient.PostAsJsonAsync(MeetsPath, command, CancellationToken.None);

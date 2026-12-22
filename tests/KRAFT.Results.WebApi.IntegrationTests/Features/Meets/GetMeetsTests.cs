@@ -370,6 +370,7 @@ public sealed class GetMeetsTests(CollectionFixture fixture) : IAsyncLifetime
         string slug = await CreateMeetAsync(new CreateMeetCommandBuilder()
             .WithStartDate(new DateOnly(2096, 5, 12))
             .WithIsInternational(isInternational)
+            .WithShowTeamPoints(!isInternational)
             .Build());
 
         try
@@ -655,6 +656,7 @@ public sealed class GetMeetsTests(CollectionFixture fixture) : IAsyncLifetime
             .WithTitle($"{search} erlendis")
             .WithStartDate(new DateOnly(2092, 3, 1))
             .WithIsInternational(true)
+            .WithShowTeamPoints(false)
             .Build());
 
         return (domesticSlug, internationalSlug, search);

@@ -20,7 +20,7 @@ public sealed class RaisesMeetResultInputsChangedEventTests
         ParticipationTestHelper.SetProperty(meet, nameof(Meet.MeetId), 42);
 
         // Act
-        meet.Update(creator, MeetCategory.Powerlifting, title: "Test Meet", startDate: StartDate, calcPlaces: false);
+        meet.Update(creator, MeetCategory.Powerlifting, title: "Test Meet", startDate: StartDate, calcPlaces: false, showTeamPoints: false);
 
         // Assert
         MeetResultInputsChangedEvent raisedEvent = meet.DomainEvents
@@ -196,5 +196,6 @@ public sealed class RaisesMeetResultInputsChangedEventTests
             title: "Test Meet",
             startDate: StartDate,
             takenSlugs: new HashSet<string>(),
-            calcPlaces: calcPlaces).FromResult();
+            calcPlaces: calcPlaces,
+            showTeamPoints: calcPlaces).FromResult();
 }
