@@ -9,9 +9,13 @@
 {
     <small class="result-meta">@Participation.AgeCategory · @Participation.WeightCategory kg</small>
 }
-else
+else if (ShowBodyWeight)
 {
     <small class="result-meta">@Participation.YearOfBirth · @DisplayFormat.BodyWeight(Participation.BodyWeight) kg</small>
+}
+else
+{
+    <small class="result-meta">@Participation.YearOfBirth</small>
 }
 
 @code {
@@ -20,4 +24,7 @@ else
 
     [Parameter]
     public bool ByPoints { get; init; }
+
+    [Parameter]
+    public bool ShowBodyWeight { get; init; } = true;
 }

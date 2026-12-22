@@ -202,6 +202,34 @@ public sealed class MeetResultsSectionTests : IDisposable
         cut.FindAll(".country-flag").Count.ShouldBe(0);
     }
 
+    [Fact]
+    public void ShowsOnlyYearOfBirthUnderName_InTableAndPhoneList_WhenBodyWeightIsHidden()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [Make("Anna", "Karlar", "open", "90", bodyWeight: 90m)];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, showBodyWeight: false);
+
+        // Assert
+        cut.Find("table.results-table .result-meta").TextContent.ShouldBe("1990");
+        cut.Find("ul.results-list .result-meta").TextContent.ShouldBe("1990");
+    }
+
+    [Fact]
+    public void ShowsYearOfBirthAndBodyWeightUnderName_InTableAndPhoneList_WhenBodyWeightIsShown()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [Make("Anna", "Karlar", "open", "90", bodyWeight: 89.5m)];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations);
+
+        // Assert
+        cut.Find("table.results-table .result-meta").TextContent.ShouldBe("1990 · 89,50 kg");
+        cut.Find("ul.results-list .result-meta").TextContent.ShouldBe("1990 · 89,50 kg");
+    }
+
     public void Dispose() => _context.Dispose();
 
     private static MeetParticipation Make(
@@ -240,11 +268,13 @@ public sealed class MeetResultsSectionTests : IDisposable
         List<MeetParticipation> participations,
         Dictionary<Discipline, bool>? disciplines = null,
         bool isInternational = false,
-        bool showClubs = true) =>
+        bool showClubs = true,
+        bool showBodyWeight = true) =>
         _context.Render<MeetResultsSection>(parameters => parameters
             .Add(p => p.Participations, participations)
             .Add(p => p.IncludedDisciplines, disciplines ?? AllDisciplines)
             .Add(p => p.ShowIpfPoints, true)
             .Add(p => p.ShowClubs, showClubs)
-            .Add(p => p.IsInternational, isInternational));
+            .Add(p => p.IsInternational, isInternational)
+            .Add(p => p.ShowBodyWeight, showBodyWeight));
 }

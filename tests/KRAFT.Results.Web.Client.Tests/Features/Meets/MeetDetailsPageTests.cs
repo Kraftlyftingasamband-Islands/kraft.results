@@ -1010,6 +1010,38 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsOnlyYearOfBirthUnderName_WhenMeetHidesBodyWeight()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [MakeParticipation()];
+        RegisterHttpClient(participations: participations, showBodyWeight: false);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
+        cut.Find(".results-table .result-meta").TextContent.ShouldBe("1990");
+        cut.Find(".results-list .result-meta").TextContent.ShouldBe("1990");
+    }
+
+    [Fact]
+    public void ShowsYearOfBirthAndBodyWeightUnderName_WhenMeetShowsBodyWeight()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [MakeParticipation()];
+        RegisterHttpClient(participations: participations);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
+        cut.Find(".results-table .result-meta").TextContent.ShouldBe("1990 · 82,50 kg");
+        cut.Find(".results-list .result-meta").TextContent.ShouldBe("1990 · 82,50 kg");
+    }
+
+    [Fact]
     public void PointsView_ShowsCountry_AndNoClub_WhenMeetIsInternational()
     {
         // Arrange
@@ -1207,7 +1239,8 @@ public sealed class MeetDetailsPageTests : IDisposable
         MeetTeamPointsResponse? teamPoints = null,
         bool isAdmin = false,
         bool isClassic = true,
-        bool isInternational = false)
+        bool isInternational = false,
+        bool showBodyWeight = true)
     {
         MeetDetailsPageMockHandler handler = new(
             participations ?? [],
@@ -1220,7 +1253,8 @@ public sealed class MeetDetailsPageTests : IDisposable
             isUpcoming,
             teamPoints,
             isClassic,
-            isInternational);
+            isInternational,
+            showBodyWeight);
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
