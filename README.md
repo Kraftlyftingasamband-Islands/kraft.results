@@ -17,3 +17,9 @@
     dotnet run --project src/KRAFT.Results.AppHost
     KRAFT_DOCKER_HOST= ./restore-db.sh
     ```
+
+# Deploy
+
+`deploy.sh` builds and starts the `api` and `web` containers.
+The API applies any pending EF migrations at startup, before it serves requests, so a deploy needs no manual migration step.
+A failed migration stops the API from starting.
