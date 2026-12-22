@@ -12,6 +12,7 @@ internal sealed class Meet : AggregateRoot
     internal const int LocationMaxLength = 50;
     internal const int TextMaxLength = 8000;
     internal const int StartDateMinimumYear = 1900;
+    internal const int SlugMaxLength = 100;
 
     // For EF core
     private Meet()
@@ -73,6 +74,7 @@ internal sealed class Meet : AggregateRoot
         MeetCategory category,
         string title,
         DateOnly startDate,
+        IReadOnlySet<string> takenSlugs,
         DateOnly? endDate = null,
         bool calcPlaces = true,
         string? text = null,
@@ -150,13 +152,16 @@ internal sealed class Meet : AggregateRoot
             ShowTeams = showTeams,
             RecordsPossible = recordsPossible,
             IsRaw = isRaw,
-            Slug = ValueObjects.Slug.Create($"{title} {startDate.Year}"),
+            Slug = BaseSlug(title, startDate).WithFirstFreeSuffix(takenSlugs, SlugMaxLength),
             CreatedOn = DateTime.UtcNow,
             CreatedBy = creator.Username,
         };
 
         return meet;
     }
+
+    internal static ValueObjects.Slug BaseSlug(string title, DateOnly startDate) =>
+        ValueObjects.Slug.Create($"{title} {startDate.Year}");
 
     internal Result Update(
         User modifier,

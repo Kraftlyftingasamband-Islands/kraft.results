@@ -3,12 +3,15 @@ using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Meets.Create;
 
 internal sealed class CreateMeetHandler
 {
+    private const string SlugIndexName = "IX_Meets_Slug_Unique";
+
     private readonly ILogger<CreateMeetHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly IHttpContextService _httpContextService;
@@ -45,11 +48,14 @@ internal sealed class CreateMeetHandler
             return MeetErrors.MeetTypeNotFound;
         }
 
+        IReadOnlySet<string> takenSlugs = await GetTakenSlugsAsync(command.Title, command.StartDate, cancellationToken);
+
         Result<Meet> result = Meet.Create(
             creator,
             category,
             command.Title,
             command.StartDate,
+            takenSlugs,
             command.EndDate,
             command.CalcPlaces,
             command.Text,
@@ -74,9 +80,31 @@ internal sealed class CreateMeetHandler
 
         _dbContext.Set<Meet>().Add(meet);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 } sqlEx
+            && sqlEx.Message.Contains(SlugIndexName, StringComparison.Ordinal))
+        {
+            _logger.LogWarning(ex, "Another meet took the slug '{Slug}' while this one was being created.", meet.Slug);
+            return MeetErrors.SlugExists;
+        }
 
         return meet.Slug;
+    }
+
+    private async Task<IReadOnlySet<string>> GetTakenSlugsAsync(string title, DateOnly startDate, CancellationToken cancellationToken)
+    {
+        string prefix = Meet.BaseSlug(title, startDate).SuffixedPrefix(Meet.SlugMaxLength);
+
+        List<string> slugs = await _dbContext.Set<Meet>()
+            .Where(x => x.Slug.StartsWith(prefix))
+            .Select(x => x.Slug)
+            .ToListAsync(cancellationToken);
+
+        // The unique index compares slugs under the database's case-insensitive collation.
+        return slugs.ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     private Task<bool> IsDuplicateAsync(string title, DateOnly startDate, CancellationToken cancellationToken) =>

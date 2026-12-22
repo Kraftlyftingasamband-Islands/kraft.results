@@ -50,6 +50,34 @@ internal sealed partial class Slug : ValueObject<string>
         return new Slug(cleaned);
     }
 
+    internal Slug WithFirstFreeSuffix(IReadOnlySet<string> takenSlugs, int maxLength)
+    {
+        if (!takenSlugs.Contains(Value))
+        {
+            return this;
+        }
+
+        int number = 2;
+        string candidate = WithSuffix(number, maxLength);
+
+        while (takenSlugs.Contains(candidate))
+        {
+            number++;
+            candidate = WithSuffix(number, maxLength);
+        }
+
+        return new Slug(candidate);
+    }
+
+    // Every slug WithFirstFreeSuffix can return starts with this, so it is the filter for loading the taken ones.
+    internal string SuffixedPrefix(int maxLength)
+    {
+        // "-" and the 10 digits of int.MaxValue
+        const int longestSuffixLength = 11;
+
+        return ShortenTo(maxLength - longestSuffixLength);
+    }
+
     [GeneratedRegex(@"[^a-z0-9\s-]")]
     private static partial Regex NonAlphanumercsSpacesAndHyphens();
 
@@ -58,4 +86,14 @@ internal sealed partial class Slug : ValueObject<string>
 
     [GeneratedRegex(@"-+")]
     private static partial Regex MultipleHyphens();
+
+    private string WithSuffix(int number, int maxLength)
+    {
+        string suffix = string.Create(CultureInfo.InvariantCulture, $"-{number}");
+
+        return ShortenTo(maxLength - suffix.Length) + suffix;
+    }
+
+    private string ShortenTo(int length) =>
+        Value.Length <= length ? Value : Value[..length].TrimEnd('-');
 }

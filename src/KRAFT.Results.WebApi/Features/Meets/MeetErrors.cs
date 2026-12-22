@@ -9,6 +9,8 @@ internal static class MeetErrors
 
     internal const string MeetExistsCode = "Meets.AlreadyExists";
 
+    internal const string SlugExistsCode = "Meets.SlugExists";
+
     internal const string MeetHasParticipationsCode = "Meets.HasParticipations";
 
     internal const string ParticipationNotFoundCode = "Meets.ParticipationNotFound";
@@ -34,6 +36,10 @@ internal static class MeetErrors
     internal static readonly Error TitleTooLong = new(
         "Meets.TitleTooLong",
         $"Title cannot exceed {Meet.TitleMaxLength} characters.");
+
+    internal static readonly Error SlugExists = new(
+        SlugExistsCode,
+        "A meet with this slug already exists.");
 
     internal static readonly Error MeetHasParticipations = new(
         MeetHasParticipationsCode,

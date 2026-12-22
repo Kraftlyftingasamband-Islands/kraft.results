@@ -177,5 +177,6 @@ public sealed class RaisesMeetResultInputsChangedEventTests
             MeetCategory.Powerlifting,
             title: "Test Meet",
             startDate: StartDate,
+            takenSlugs: new HashSet<string>(),
             calcPlaces: calcPlaces).FromResult();
 }

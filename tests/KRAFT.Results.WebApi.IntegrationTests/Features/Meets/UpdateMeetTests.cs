@@ -36,6 +36,27 @@ public sealed class UpdateMeetTests(CollectionFixture fixture)
     }
 
     [Fact]
+    public async Task KeepsSlug_WhenTitleAndStartDateChange()
+    {
+        // Arrange
+        string slug = await CreateMeetAsync();
+        UpdateMeetCommand command = new UpdateMeetCommandBuilder()
+            .WithTitle($"Renamed {Guid.NewGuid():N}")
+            .WithStartDate(new DateOnly(2001, 1, 1))
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{slug}", command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{BasePath}/{slug}", CancellationToken.None);
+        details.ShouldNotBeNull();
+        details.Slug.ShouldBe(slug);
+        details.StartDate.ShouldBe(new DateOnly(2001, 1, 1));
+    }
+
+    [Fact]
     public async Task ReturnsNotFound_WithErrorCode_WhenMeetDoesNotExist()
     {
         // Arrange
