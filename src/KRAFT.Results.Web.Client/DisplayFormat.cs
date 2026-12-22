@@ -36,6 +36,10 @@ public static class DisplayFormat
     public static string IsoDate(DateOnly value) =>
         value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    // Icelandic singular for numbers ending in 1, except those ending in 11.
+    public static string AthleteCount(int count) =>
+        count % 10 == 1 && count % 100 != 11 ? $"{count} keppandi" : $"{count} keppendur";
+
     public static string MonthName(DateOnly value)
     {
         string name = value.ToString("MMMM", IcelandicCulture);

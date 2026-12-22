@@ -1,0 +1,80 @@
+@using KRAFT.Results.Contracts.Clubs
+
+@inject IJSRuntime JSRuntime
+
+<section class="season-timeline" aria-label="Velja tímabil">
+    <p class="season-timeline-title">Keppendur eftir árum</p>
+    <ol class="season-timeline-years" @ref="_list">
+        @foreach (TimelineColumn column in _columns)
+        {
+            <li class="season-timeline-year">
+                @if (column.AthleteCount is int count)
+                {
+                    bool isSelected = column.Year == SelectedYear;
+                    <a class="season-timeline-bar @(isSelected ? "is-selected" : null)"
+                       href="@($"/teams/{Slug}/{column.Year}")"
+                       aria-label="@($"{column.Year}, {DisplayFormat.AthleteCount(count)}")"
+                       aria-current="@(isSelected ? "page" : null)">
+                        <span class="season-timeline-count">@count</span>
+                        <i class="season-timeline-fill" style="@($"height: {BarHeight(count)}px")"></i>
+                        <span class="season-timeline-label">@column.Year</span>
+                    </a>
+                }
+                else
+                {
+                    <span class="season-timeline-gap">
+                        <span class="season-timeline-label">@column.Year</span>
+                    </span>
+                }
+            </li>
+        }
+    </ol>
+</section>
+
+@code {
+    private const int MaxBarHeight = 72;
+    private const int MinBarHeight = 2;
+
+    private ElementReference _list;
+    private List<TimelineColumn> _columns = [];
+    private int _maxCount;
+
+    [Parameter, EditorRequired]
+    public required string Slug { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ClubSeasonYear> Years { get; set; }
+
+    [Parameter]
+    public int SelectedYear { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        Dictionary<int, int> counts = Years.ToDictionary(y => y.Year, y => y.AthleteCount);
+        int first = counts.Keys.Min();
+        int latest = counts.Keys.Max();
+
+        _maxCount = counts.Values.Max();
+        _columns = Enumerable.Range(first, latest - first + 1)
+            .Select(year => new TimelineColumn(year, counts.TryGetValue(year, out int count) ? count : null))
+            .ToList();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await JSRuntime.InvokeVoidAsync("Kraftresults.scrollTimeline", _list);
+    }
+
+    private int BarHeight(int count)
+    {
+        int height = (int)Math.Round((double)count / _maxCount * MaxBarHeight, MidpointRounding.AwayFromZero);
+        return Math.Max(height, MinBarHeight);
+    }
+
+    private sealed record class TimelineColumn(int Year, int? AthleteCount);
+}

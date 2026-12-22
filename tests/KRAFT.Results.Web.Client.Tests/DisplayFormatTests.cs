@@ -211,4 +211,19 @@ public sealed class DisplayFormatTests
         success.ShouldBeFalse();
         parsed.ShouldBe(0m);
     }
+
+    [Theory]
+    [InlineData(1, "1 keppandi")]
+    [InlineData(11, "11 keppendur")]
+    [InlineData(21, "21 keppandi")]
+    [InlineData(111, "111 keppendur")]
+    [InlineData(18, "18 keppendur")]
+    public void WhenAthleteCountFormatted_UsesSingularForNumbersEndingInOneButNotEleven(int count, string expected)
+    {
+        // Act
+        string result = DisplayFormat.AthleteCount(count);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
 }

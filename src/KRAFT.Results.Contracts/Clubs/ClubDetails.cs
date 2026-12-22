@@ -8,5 +8,5 @@ public sealed record class ClubDetails(
     string CountryCode,
     string? LogoImageFilename,
     int ActiveFromYear,
-    IReadOnlyList<int> SeasonYears,
+    IReadOnlyList<ClubSeasonYear> SeasonYears,
     IReadOnlyList<ClubMember> Members);

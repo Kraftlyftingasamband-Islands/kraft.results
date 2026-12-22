@@ -32,7 +32,7 @@ internal sealed class GetClubDetailsHandler
                 x.Country.Value,
                 x.LogoImageFilename,
                 activeFromYear,
-                new List<int>(),
+                new List<ClubSeasonYear>(),
                 x.Athletes
                     .OrderBy(x => x.Firstname)
                     .ThenBy(x => x.Lastname)
@@ -64,11 +64,11 @@ internal sealed class GetClubDetailsHandler
             return null;
         }
 
-        List<int> seasonYears = await _dbContext.Set<Participation>()
+        List<ClubSeasonYear> seasonYears = await _dbContext.Set<Participation>()
             .Where(ClubResults.Of(slug, today))
-            .Select(p => p.Meet.StartDate.Year)
-            .Distinct()
-            .OrderByDescending(y => y)
+            .GroupBy(p => p.Meet.StartDate.Year)
+            .OrderByDescending(g => g.Key)
+            .Select(g => new ClubSeasonYear(g.Key, g.Select(p => p.AthleteId).Distinct().Count()))
             .ToListAsync(cancellationToken);
 
         return details with { SeasonYears = seasonYears };
