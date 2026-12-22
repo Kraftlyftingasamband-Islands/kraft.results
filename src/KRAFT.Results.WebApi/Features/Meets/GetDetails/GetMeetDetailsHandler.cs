@@ -45,13 +45,16 @@ internal sealed class GetMeetDetailsHandler(ResultsDbContext dbContext)
             return null;
         }
 
+        DateOnly startDate = DateOnly.FromDateTime(raw.StartDate);
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+
         return new MeetDetails(
             raw.MeetId,
             raw.Title,
             raw.Slug,
             raw.Location,
             raw.Text,
-            DateOnly.FromDateTime(raw.StartDate),
+            startDate,
             DateOnly.FromDateTime(raw.EndDate),
             raw.Category.ToDisplayName(),
             (int)raw.Category,
@@ -67,6 +70,7 @@ internal sealed class GetMeetDetailsHandler(ResultsDbContext dbContext)
             raw.IsRaw,
             raw.ShowTeamPoints,
             raw.Category.GetDisciplines(),
-            raw.PhotoCount);
+            raw.PhotoCount,
+            startDate > today);
     }
 }

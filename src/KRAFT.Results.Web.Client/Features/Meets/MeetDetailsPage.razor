@@ -25,6 +25,8 @@
                 IsPreGenderSplit = pageData.IsPreGenderSplit;
                 _meetRecords = pageData.MeetRecords;
                 _navLinks = pageData.NavLinks;
+                _state = pageData.State;
+                _showUnpublishedNotice = pageData.ShowUnpublishedNotice;
             }
         }
 
@@ -73,9 +75,34 @@
             }
         </p>
 
-        <SectionNav Links="_navLinks" />
+        @if (_navLinks.Count > 0)
+        {
+            <SectionNav Links="_navLinks" />
+        }
 
-        @if (ShowIpfPointLeaders)
+        @if (_showUnpublishedNotice)
+        {
+            <UnpublishedResultsNotice />
+        }
+
+        @switch (_state)
+        {
+            case MeetPageState.Upcoming:
+                <div class="meet-message">Mótið fer fram @(Meet is not null ? DisplayFormat.Date(Meet.StartDate) : string.Empty).</div>
+                break;
+            case MeetPageState.Registrations:
+                <h2 id="skradir">Skráðir keppendur</h2>
+                <MeetRegistrations Participations="Participations" />
+                break;
+            case MeetPageState.Unpublished:
+                <div class="meet-message">Úrslit hafa ekki verið birt.</div>
+                break;
+            case MeetPageState.NoResults:
+                <div class="meet-message">Engin úrslit hafa verið skráð.</div>
+                break;
+        }
+
+        @if (_state == MeetPageState.Results && ShowIpfPointLeaders)
         {
             <h2 id="stigahaestu">Stigahæstu keppendur</h2>
             <div class="leaders-section">
@@ -110,12 +137,15 @@
             <br />
         }
 
-        <h2 id="urslit">Úrslit</h2>
+        @if (_state == MeetPageState.Results)
+        {
+            <h2 id="urslit">Úrslit</h2>
 
-        <MeetResultsGroups Participations="Participations"
-                           IncludedDisciplines="IncludedDisciplines"
-                           ShowIpfPoints="ShowIpfPoints"
-                           ShowClubs="ShowClubs" />
+            <MeetResultsGroups Participations="Participations"
+                               IncludedDisciplines="IncludedDisciplines"
+                               ShowIpfPoints="ShowIpfPoints"
+                               ShowClubs="ShowClubs" />
+        }
 
         @if (ShowTeamStandings && _teamPointsResponse is not null)
         {
@@ -197,7 +227,18 @@
         bool ShowTeamStandings,
         bool IsPreGenderSplit,
         IReadOnlyList<MeetRecordEntry> MeetRecords,
-        IReadOnlyList<SectionNav.SectionNavLink> NavLinks);
+        IReadOnlyList<SectionNav.SectionNavLink> NavLinks,
+        MeetPageState State,
+        bool ShowUnpublishedNotice);
+
+    private enum MeetPageState
+    {
+        Results,
+        Upcoming,
+        Registrations,
+        Unpublished,
+        NoResults,
+    }
 
     private ConfirmDialog? _deleteDialog;
     private bool _isDeleting;
@@ -206,6 +247,11 @@
     private IReadOnlyList<MeetRecordEntry> _meetRecords = [];
     private IReadOnlyList<SectionNav.SectionNavLink> _navLinks = [];
     private MeetTeamPointsResponse? _teamPointsResponse;
+    private MeetPageState _state;
+    private bool _showUnpublishedNotice;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
@@ -230,6 +276,32 @@
 
         IReadOnlyList<MeetParticipation> participations =
             await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
+
+        bool isAdmin = await IsAdminAsync();
+        MeetPageState state = DetermineState(meet, participations.Count > 0, isAdmin);
+        bool showUnpublishedNotice = isAdmin && !meet.PublishedResults;
+
+        if (state != MeetPageState.Results)
+        {
+            IReadOnlyList<SectionNav.SectionNavLink> messageNavLinks = state == MeetPageState.Registrations
+                ? [new SectionNav.SectionNavLink("Skráðir keppendur", $"/meets/{Slug}#skradir")]
+                : [];
+
+            return new MeetPageData(
+                meet,
+                participations,
+                [],
+                ShowIpfPoints: false,
+                ShowClubs: false,
+                ShowIpfPointLeaders: false,
+                TeamPointsResponse: null,
+                ShowTeamStandings: false,
+                IsPreGenderSplit: false,
+                MeetRecords: [],
+                messageNavLinks,
+                state,
+                showUnpublishedNotice);
+        }
 
         Dictionary<Discipline, bool> attemptWeights = participations
             .SelectMany(p => p.Attempts)
@@ -277,7 +349,37 @@
             showTeamStandings,
             isPreGenderSplit,
             meetRecords,
-            navLinks);
+            navLinks,
+            state,
+            showUnpublishedNotice);
+    }
+
+    // Upcoming wins over unpublished, and unpublished over "no results", so a visitor never
+    // learns more about an unpublished meet than its date.
+    private static MeetPageState DetermineState(MeetDetails meet, bool hasParticipants, bool isAdmin)
+    {
+        if (meet.IsUpcoming)
+        {
+            return hasParticipants ? MeetPageState.Registrations : MeetPageState.Upcoming;
+        }
+
+        if (!meet.PublishedResults && !isAdmin)
+        {
+            return MeetPageState.Unpublished;
+        }
+
+        return hasParticipants ? MeetPageState.Results : MeetPageState.NoResults;
+    }
+
+    private async Task<bool> IsAdminAsync()
+    {
+        if (AuthenticationState is null)
+        {
+            return false;
+        }
+
+        AuthenticationState authenticationState = await AuthenticationState;
+        return authenticationState.User.IsInRole("Admin");
     }
 
     private async Task ShowDeleteDialog()

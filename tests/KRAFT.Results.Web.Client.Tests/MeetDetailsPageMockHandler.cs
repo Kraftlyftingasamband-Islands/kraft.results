@@ -12,7 +12,11 @@ internal sealed class MeetDetailsPageMockHandler(
     bool delay = false,
     int photoCount = 0,
     DateOnly? startDate = null,
-    DateOnly? endDate = null) : HttpMessageHandler
+    DateOnly? endDate = null,
+    bool publishedResults = true,
+    bool isUpcoming = false,
+    List<MeetRecordEntry>? records = null,
+    MeetTeamPointsResponse? teamPoints = null) : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -31,12 +35,13 @@ internal sealed class MeetDetailsPageMockHandler(
         ShowTeams: false,
         ShowBodyWeight: true,
         PublishedInCalendar: true,
-        PublishedResults: true,
+        PublishedResults: publishedResults,
         RecordsPossible: false,
         IsClassic: true,
-        ShowTeamPoints: false,
+        ShowTeamPoints: teamPoints is not null,
         Disciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
-        PhotoCount: photoCount);
+        PhotoCount: photoCount,
+        IsUpcoming: isUpcoming);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -67,7 +72,7 @@ internal sealed class MeetDetailsPageMockHandler(
         {
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(new List<MeetRecordEntry>()),
+                Content = JsonContent.Create(records ?? []),
             };
         }
 
@@ -75,7 +80,7 @@ internal sealed class MeetDetailsPageMockHandler(
         {
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create<MeetTeamPointsResponse?>(null),
+                Content = JsonContent.Create(teamPoints),
             };
         }
 

@@ -2,6 +2,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.TeamCompetition;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.TeamCompetition;
+using KRAFT.Results.WebApi.Services;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +10,7 @@ using static KRAFT.Results.WebApi.Features.TeamCompetition.TeamStandingsBuilder;
 
 namespace KRAFT.Results.WebApi.Features.Meets.GetTeamPoints;
 
-internal sealed class GetMeetTeamPointsHandler(ResultsDbContext dbContext)
+internal sealed class GetMeetTeamPointsHandler(ResultsDbContext dbContext, IHttpContextService httpContextService)
 {
     public async Task<MeetTeamPointsResponse?> Handle(string slug, CancellationToken cancellationToken)
     {
@@ -25,6 +26,11 @@ internal sealed class GetMeetTeamPointsHandler(ResultsDbContext dbContext)
         int year = meet.StartDate.Year;
         bool isGenderSplit = year >= GenderSplitStartYear;
         int bestN = GetBestN(year);
+
+        if (meet.WithholdsResultsFrom(httpContextService.IsInRole("Admin")))
+        {
+            return new MeetTeamPointsResponse(isGenderSplit, [], [], []);
+        }
 
         List<TeamPointRow> rows = await dbContext.Set<Participation>()
             .Where(p => p.Meet.Slug == slug)

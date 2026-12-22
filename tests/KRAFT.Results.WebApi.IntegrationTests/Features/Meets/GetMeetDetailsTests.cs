@@ -94,4 +94,48 @@ public sealed class GetMeetDetailsTests(CollectionFixture fixture) : IAsyncLifet
         result.ShouldNotBeNull();
         result.PhotoCount.ShouldBe(1);
     }
+
+    [Fact]
+    public async Task IsNotUpcoming_WhenMeetStartsToday()
+    {
+        // Arrange — the meet from InitializeAsync starts today (UTC)
+
+        // Act
+        MeetDetails? result = await _httpClient.GetFromJsonAsync<MeetDetails>(
+            $"{BasePath}/{_meetSlug}",
+            CancellationToken.None);
+
+        // Assert
+        result.ShouldNotBeNull();
+        result.IsUpcoming.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task IsUpcoming_WhenMeetStartsTomorrow()
+    {
+        // Arrange
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithStartDate(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1))
+            .Build();
+        HttpResponseMessage createResponse = await _authorizedClient.PostAsJsonAsync(
+            "/meets", command, CancellationToken.None);
+        createResponse.EnsureSuccessStatusCode();
+        string slug = createResponse.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            // Act
+            MeetDetails? result = await _httpClient.GetFromJsonAsync<MeetDetails>(
+                $"{BasePath}/{slug}",
+                CancellationToken.None);
+
+            // Assert
+            result.ShouldNotBeNull();
+            result.IsUpcoming.ShouldBeTrue();
+        }
+        finally
+        {
+            await _authorizedClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
 }

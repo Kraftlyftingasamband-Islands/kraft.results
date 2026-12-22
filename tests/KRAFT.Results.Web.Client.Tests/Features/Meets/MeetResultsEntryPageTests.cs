@@ -51,6 +51,34 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsUnpublishedNotice_WhenMeetIsUnpublished()
+    {
+        // Arrange
+        RegisterAdmin([], publishedResults: false);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.Find(".unpublished-notice").TextContent.Trim().ShouldBe("Úrslit eru ekki birt. Aðeins stjórnendur sjá þau."));
+    }
+
+    [Fact]
+    public void HidesUnpublishedNotice_WhenMeetIsPublished()
+    {
+        // Arrange
+        RegisterAdmin([]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-line").ShouldNotBeNull());
+        cut.FindAll(".unpublished-notice").Count.ShouldBe(0);
+    }
+
+    [Fact]
     public void ShowsBackLinkToMeetPage()
     {
         // Arrange
@@ -208,9 +236,9 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterAdmin(List<MeetParticipation> participations)
+    private void RegisterAdmin(List<MeetParticipation> participations, bool publishedResults = true)
     {
-        MeetDetailsPageMockHandler handler = new(participations);
+        MeetDetailsPageMockHandler handler = new(participations, publishedResults: publishedResults);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization().SetRoles("Admin");

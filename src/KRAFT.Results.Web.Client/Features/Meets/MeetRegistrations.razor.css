@@ -1,0 +1,67 @@
+.registrations {
+    max-width: 1100px;
+    margin-inline: auto;
+    margin-block-end: 1.5rem;
+}
+
+.registration-group h3 {
+    margin-block: 1.25rem 0.5rem;
+}
+
+.registration-card {
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+
+.registration-class {
+    display: flex;
+    gap: 1rem;
+    padding: 0.6rem 1rem;
+    border-block-start: 1px solid var(--color-border);
+}
+
+.registration-class:first-child {
+    border-block-start: 0;
+}
+
+.registration-class-label {
+    flex: 0 0 4.5rem;
+    font-family: var(--font-heading);
+    font-weight: 700;
+    color: var(--color-primary);
+    white-space: nowrap;
+}
+
+.registration-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.registration-list li {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+}
+
+.registration-name {
+    font-weight: 600;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+}
+
+.registration-name:hover {
+    color: var(--color-primary);
+}
+
+.registration-meta {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
