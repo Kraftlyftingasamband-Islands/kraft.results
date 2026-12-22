@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
@@ -13,7 +14,9 @@ using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Shouldly;
@@ -1191,6 +1194,49 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
         slotRecords[0].IsCurrent.ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task LogsErrorAndDoesNotFault_WhenQueriesFail()
+    {
+        // Arrange
+        InvalidOperationException failure = new("query failed");
+        CapturingLogger logger = new();
+        await using ServiceProvider provider = BuildProvider(new ThrowingInterceptor(failure));
+        using BackfillRecordsJob job = new(provider.GetRequiredService<IServiceScopeFactory>(), logger);
+
+        // Act
+        await job.StartAsync(CancellationToken.None);
+        await job.ExecuteTask!;
+
+        // Assert
+        job.ExecuteTask.IsFaulted.ShouldBeFalse();
+        job.ExecuteTask.IsCanceled.ShouldBeFalse();
+        (LogLevel Level, Exception? Exception) entry = logger.Entries.ShouldHaveSingleItem();
+        entry.Level.ShouldBe(LogLevel.Error);
+        entry.Exception.ShouldNotBeNull();
+        ((entry.Exception as InvalidOperationException) ?? entry.Exception.InnerException).ShouldBeSameAs(failure);
+    }
+
+    [Fact]
+    public async Task RethrowsCancellationWithoutLoggingError_WhenHostIsStopping()
+    {
+        // Arrange
+        CapturingLogger logger = new();
+        BlockingInterceptor interceptor = new();
+        await using ServiceProvider provider = BuildProvider(interceptor);
+        using BackfillRecordsJob job = new(provider.GetRequiredService<IServiceScopeFactory>(), logger);
+
+        await job.StartAsync(CancellationToken.None);
+        await interceptor.Started.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        // Act
+        await job.StopAsync(CancellationToken.None);
+
+        // Assert
+        job.ExecuteTask!.IsCanceled.ShouldBeTrue();
+        job.ExecuteTask.IsFaulted.ShouldBeFalse();
+        logger.Entries.ShouldNotContain(e => e.Level == LogLevel.Error);
+    }
+
     private static async Task<int> GetAttemptIdByRoundAsync(
         ResultsDbContext dbContext,
         int participationId,
@@ -1472,5 +1518,68 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
             CancellationToken.None);
 
         response.EnsureSuccessStatusCode();
+    }
+
+    private ServiceProvider BuildProvider(DbCommandInterceptor interceptor)
+    {
+        string connectionString;
+        using (IServiceScope scope = fixture.Factory!.Services.CreateScope())
+        {
+            connectionString = scope.ServiceProvider.GetRequiredService<ResultsDbContext>()
+                .Database.GetConnectionString()!;
+        }
+
+        ServiceCollection services = new();
+        services.AddDbContext<ResultsDbContext>(o => o
+            .UseSqlServer(connectionString)
+            .AddInterceptors(interceptor));
+        return services.BuildServiceProvider();
+    }
+
+    private sealed class CapturingLogger : ILogger<BackfillRecordsJob>
+    {
+        public List<(LogLevel Level, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) => Entries.Add((logLevel, exception));
+    }
+
+    private sealed class ThrowingInterceptor(Exception failure) : DbCommandInterceptor
+    {
+        public override InterceptionResult<DbDataReader> ReaderExecuting(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result) => throw failure;
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default) => throw failure;
+    }
+
+    private sealed class BlockingInterceptor : DbCommandInterceptor
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return result;
+        }
     }
 }

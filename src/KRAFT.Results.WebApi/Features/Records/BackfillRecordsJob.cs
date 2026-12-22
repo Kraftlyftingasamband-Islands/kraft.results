@@ -26,7 +26,28 @@ internal sealed class BackfillRecordsJob(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
+        try
+        {
+            await BackfillAsync(_scopeFactory, _logger, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // Backfill failure must not stop the host
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Records backfill failed");
+        }
+#pragma warning restore CA1031
+    }
+
+    private static async Task BackfillAsync(
+        IServiceScopeFactory scopeFactory,
+        ILogger<BackfillRecordsJob> logger,
+        CancellationToken stoppingToken)
+    {
+        await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
         ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
 
         List<Era> eras = await dbContext.Set<Era>()
@@ -195,7 +216,7 @@ internal sealed class BackfillRecordsJob(
             recordsDeleted += groupRecordsDeleted;
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Backfill complete: {DivisionsProcessed} divisions processed, {RecordsCreated} records created, {RecordsDeleted} records deleted",
             divisionsProcessed,
             recordsCreated,
