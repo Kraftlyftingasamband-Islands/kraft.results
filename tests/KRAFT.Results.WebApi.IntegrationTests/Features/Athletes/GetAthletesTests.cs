@@ -165,4 +165,114 @@ public sealed class GetAthletesTests(CollectionFixture fixture) : IAsyncLifetime
         newAthlete.ShouldNotBeNull();
         newAthlete.Club.ShouldBeNull();
     }
+
+    [Theory]
+    [InlineData("thora thordardottir")]
+    [InlineData("Þóra Þórðardóttir")]
+    [InlineData("þórðardóttir þóra")]
+    [InlineData("  THORA   dottir ")]
+    public async Task Search_FindsDoubleSpacedAthlete_ByFoldedWordsInAnyOrder(string search)
+    {
+        // Arrange
+        string slug = await CreateAthleteAsync("Þóra ", "Þórðardóttir");
+
+        try
+        {
+            // Act
+            List<AthleteSummary>? response = await _authorizedHttpClient.GetFromJsonAsync<List<AthleteSummary>>(
+                $"{Path}?search={Uri.EscapeDataString(search)}",
+                CancellationToken.None);
+
+            // Assert
+            AthleteSummary match = response!.Single(x => x.Slug == slug);
+            match.Name.ShouldBe("Þóra Þórðardóttir");
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/athletes/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task Search_ExcludesAthlete_WhenAWordDoesNotMatch()
+    {
+        // Arrange
+        string slug = await CreateAthleteAsync("Þóra ", "Þórðardóttir");
+
+        try
+        {
+            // Act
+            List<AthleteSummary>? response = await _authorizedHttpClient.GetFromJsonAsync<List<AthleteSummary>>(
+                $"{Path}?search=thora+zzzz",
+                CancellationToken.None);
+
+            // Assert
+            response!.ShouldNotContain(x => x.Slug == slug);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"/athletes/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task Search_ReturnsEveryAthlete_WhenQueryIsWhitespace()
+    {
+        // Arrange
+
+        // Act
+        List<AthleteSummary>? all = await _authorizedHttpClient.GetFromJsonAsync<List<AthleteSummary>>(Path, CancellationToken.None);
+        List<AthleteSummary>? blank = await _authorizedHttpClient.GetFromJsonAsync<List<AthleteSummary>>($"{Path}?search=%20%20", CancellationToken.None);
+
+        // Assert
+        blank!.Count.ShouldBe(all!.Count);
+    }
+
+    [Fact]
+    public async Task ReturnsAthletes_SortedWithIcelandicAlphabet()
+    {
+        // Arrange
+        string[] firstNames = ["Zzsorta", "Zzsortb", "Zzsortá", "Zzsortþ", "Zzsortæ", "Zzsortö"];
+        List<string> slugs = [];
+        foreach (string firstName in firstNames)
+        {
+            slugs.Add(await CreateAthleteAsync(firstName, "Sorttest" + slugs.Count));
+        }
+
+        try
+        {
+            // Act
+            List<AthleteSummary>? response = await _authorizedHttpClient.GetFromJsonAsync<List<AthleteSummary>>(Path, CancellationToken.None);
+
+            // Assert
+            List<string> order = response!
+                .Where(x => x.Slug != null && slugs.Contains(x.Slug))
+                .Select(x => x.Name)
+                .ToList();
+            order.ShouldBe(["Zzsorta Sorttest0", "Zzsortá Sorttest2", "Zzsortb Sorttest1", "Zzsortþ Sorttest3", "Zzsortæ Sorttest4", "Zzsortö Sorttest5"]);
+        }
+        finally
+        {
+            foreach (string slug in slugs)
+            {
+                await _authorizedHttpClient.DeleteAsync($"/athletes/{slug}", CancellationToken.None);
+            }
+        }
+    }
+
+    private async Task<string> CreateAthleteAsync(string firstName, string lastName)
+    {
+        CreateAthleteCommand command = new CreateAthleteCommandBuilder()
+            .WithFirstName(firstName)
+            .WithLastName(lastName)
+            .Build();
+        HttpResponseMessage created = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        List<AthleteSummary>? athletes = await _authorizedHttpClient.GetFromJsonAsync<List<AthleteSummary>>(
+            $"{Path}?search={Uri.EscapeDataString(lastName)}",
+            CancellationToken.None);
+
+        return athletes!.Single().Slug!;
+    }
 }
