@@ -2,6 +2,10 @@
     container-type: inline-size;
 }
 
+.meet-overview-section:first-child {
+    margin-block-start: 1.75rem;
+}
+
 .meet-overview-section + .meet-overview-section {
     margin-block-start: 2.5rem;
 }

@@ -263,9 +263,80 @@ public sealed class GetMeetOverviewTests(CollectionFixture fixture) : IAsyncLife
         overview.LatestResults.Select(m => m.Slug).ShouldBe([second.Slug, first.Slug]);
     }
 
-    private async Task<MeetOverview> GetOverviewAsync()
+    [Theory]
+    [InlineData("domestic", false)]
+    [InlineData("international", true)]
+    public async Task Upcoming_WithScope_ListsOnlyMeetsInThatScope(string scope, bool expectedInternational)
     {
-        MeetOverview? overview = await _client.GetFromJsonAsync<MeetOverview>(Path, CancellationToken.None);
+        // Arrange
+        Meet domestic = await CreateMeetAsync(Today.AddDays(10));
+        Meet international = await CreateMeetAsync(Today.AddDays(11), isInternational: true);
+
+        // Act
+        MeetOverview overview = await GetOverviewAsync(scope);
+
+        // Assert
+        overview.Upcoming.Select(m => m.Slug).ShouldBe([expectedInternational ? international.Slug : domestic.Slug]);
+    }
+
+    [Theory]
+    [InlineData("domestic", false)]
+    [InlineData("international", true)]
+    public async Task LatestResults_WithScope_ListsOnlyMeetsInThatScope(string scope, bool expectedInternational)
+    {
+        // Arrange
+        Meet domestic = await CreateMeetAsync(Today.AddDays(-2));
+        await RecordSquatAsync(domestic);
+        Meet international = await CreateMeetAsync(Today.AddDays(-1), isInternational: true);
+        await RecordSquatAsync(international);
+
+        // Act
+        MeetOverview overview = await GetOverviewAsync(scope);
+
+        // Assert
+        overview.LatestResults.Select(m => m.Slug).ShouldBe([expectedInternational ? international.Slug : domestic.Slug]);
+    }
+
+    [Fact]
+    public async Task LatestResults_WithScope_AreTheTenNewestInThatScope()
+    {
+        // Arrange
+        List<string> domesticSlugs = [];
+        for (int daysAgo = 2; daysAgo <= 12; daysAgo++)
+        {
+            Meet meet = await CreateMeetAsync(Today.AddDays(-daysAgo));
+            await RecordSquatAsync(meet);
+            domesticSlugs.Add(meet.Slug);
+        }
+
+        Meet international = await CreateMeetAsync(Today.AddDays(-1), isInternational: true);
+        await RecordSquatAsync(international);
+
+        // Act
+        MeetOverview overview = await GetOverviewAsync("domestic");
+
+        // Assert
+        overview.LatestResults.Select(m => m.Slug).ShouldBe(domesticSlugs.Take(10));
+    }
+
+    [Fact]
+    public async Task UnknownScope_IsIgnored()
+    {
+        // Arrange
+        Meet domestic = await CreateMeetAsync(Today.AddDays(10));
+        Meet international = await CreateMeetAsync(Today.AddDays(11), isInternational: true);
+
+        // Act
+        MeetOverview overview = await GetOverviewAsync("abroad");
+
+        // Assert
+        overview.Upcoming.Select(m => m.Slug).ShouldBe([domestic.Slug, international.Slug]);
+    }
+
+    private async Task<MeetOverview> GetOverviewAsync(string? scope = null)
+    {
+        string path = scope is null ? Path : $"{Path}?scope={Uri.EscapeDataString(scope)}";
+        MeetOverview? overview = await _client.GetFromJsonAsync<MeetOverview>(path, CancellationToken.None);
         return overview.ShouldNotBeNull();
     }
 
@@ -273,7 +344,8 @@ public sealed class GetMeetOverviewTests(CollectionFixture fixture) : IAsyncLife
         DateOnly startDate,
         DateOnly? endDate = null,
         bool publishedInCalendar = true,
-        bool publishedResults = true)
+        bool publishedResults = true,
+        bool isInternational = false)
     {
         CreateMeetCommand command = new CreateMeetCommandBuilder()
             .WithStartDate(startDate)
@@ -282,6 +354,7 @@ public sealed class GetMeetOverviewTests(CollectionFixture fixture) : IAsyncLife
             .WithIsRaw(true)
             .WithPublishedResults(publishedResults)
             .WithPublishedInCalendar(publishedInCalendar)
+            .WithIsInternational(isInternational)
             .Build();
 
         HttpResponseMessage response = await _authorizedClient.PostAsJsonAsync(MeetsPath, command, CancellationToken.None);

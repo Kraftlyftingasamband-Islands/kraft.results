@@ -3,7 +3,7 @@
 <nav class="meet-year-nav" aria-label="Velja ár">
     @if (PreviousYear is int previous)
     {
-        <a class="meet-year-arrow" href="@($"/meets/{previous}")" aria-label="Fyrra ár">@PreviousIcon</a>
+        <a class="meet-year-arrow" href="@MeetScopeQuery.YearHref(previous, Scope)" aria-label="Fyrra ár">@PreviousIcon</a>
     }
     else
     {
@@ -21,7 +21,7 @@
 
     @if (NextYear is int next)
     {
-        <a class="meet-year-arrow" href="@($"/meets/{next}")" aria-label="Næsta ár">@NextIcon</a>
+        <a class="meet-year-arrow" href="@MeetScopeQuery.YearHref(next, Scope)" aria-label="Næsta ár">@NextIcon</a>
     }
     else
     {
@@ -39,6 +39,9 @@
 
     [Parameter]
     public bool Expanded { get; set; }
+
+    [Parameter]
+    public MeetScope Scope { get; set; }
 
     [Parameter]
     public EventCallback OnToggle { get; set; }
