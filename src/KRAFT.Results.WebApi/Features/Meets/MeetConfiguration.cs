@@ -9,7 +9,8 @@ internal sealed class MeetConfiguration : IEntityTypeConfiguration<Meet>
     {
         builder.ToTable("Meets", "dbo");
 
-        builder.HasIndex(e => e.Slug, "IX_Meets_Slug_Unique");
+        builder.HasIndex(e => e.Slug, "IX_Meets_Slug_Unique")
+            .IsUnique();
 
         builder.HasIndex(e => e.PublishedResults, "nci_wi_Meets_096AE4AB-BAC9-480E-99C7-F2591AA73EF9");
 
@@ -70,7 +71,7 @@ internal sealed class MeetConfiguration : IEntityTypeConfiguration<Meet>
             .HasDefaultValue(true, "DF_Meets_ShowWilks");
 
         builder.Property(e => e.Slug)
-            .HasMaxLength(100);
+            .HasMaxLength(Meet.SlugMaxLength);
 
         builder.Property(e => e.StartDate)
             .HasColumnType("datetime");

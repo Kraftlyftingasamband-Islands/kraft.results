@@ -17,7 +17,7 @@ namespace KRAFT.Results.WebApi.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -584,7 +584,8 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.HasIndex("IsRaw", "Category")
                         .HasDatabaseName("nci_wi_Meets_B4C6AEB59052E88F812BB1BBA9EB448F");
 
-                    b.HasIndex(new[] { "Slug" }, "IX_Meets_Slug_Unique");
+                    b.HasIndex(new[] { "Slug" }, "IX_Meets_Slug_Unique")
+                        .IsUnique();
 
                     b.HasIndex(new[] { "PublishedResults" }, "nci_wi_Meets_096AE4AB-BAC9-480E-99C7-F2591AA73EF9");
 

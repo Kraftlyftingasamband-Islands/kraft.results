@@ -25,6 +25,7 @@ internal static class CreateMeetEndpoint
                 failure: error => error.Code switch
                 {
                     MeetErrors.MeetExistsCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+                    MeetErrors.SlugExistsCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     UserErrors.UserNameClaimMissingCode => TypedResults.Unauthorized(),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                 });
