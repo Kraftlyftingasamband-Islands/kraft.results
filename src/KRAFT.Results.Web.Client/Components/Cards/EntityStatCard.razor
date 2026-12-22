@@ -17,14 +17,6 @@
                 case CardLeading.RankLeading rank:
                     <span class="esc-leading esc-leading--rank">@rank.Display</span>
                     break;
-                case CardLeading.BadgeLeading badge when IsRelativeHref(badge.Href):
-                    <a class="esc-leading esc-leading--badge"
-                       href="@badge.Href"
-                       aria-label="@(string.IsNullOrEmpty(badge.AriaLabel) ? null : badge.AriaLabel)">@badge.Text</a>
-                    break;
-                case CardLeading.BadgeLeading badge:
-                    <span class="esc-leading esc-leading--badge">@badge.Text</span>
-                    break;
                 case CardLeading.DateLeading date:
                     (string day, string month) = DisplayFormat.DayMonth(date.Value);
                     <time class="esc-leading esc-leading--date @(date.Upcoming ? "esc-leading--date-upcoming" : "esc-leading--date-past")"

@@ -48,7 +48,7 @@ public sealed class RecordPageTests : IDisposable
     }
 
     [Fact]
-    public void LinksBreadcrumbToTheBoard_WithSameEquipmentAndEra()
+    public void LinksBreadcrumbToTheBoard_WithSameEquipmentEraAndLift()
     {
         // Arrange
         Register(HttpStatusCode.OK, MakeResponse(era: "fyrir-isi", equipmentType: "equipped"));
@@ -61,8 +61,22 @@ public sealed class RecordPageTests : IDisposable
         {
             AngleSharp.Dom.IElement crumb = cut.Find(".record-crumb a");
             crumb.TextContent.ShouldBe("Íslandsmet: Karlar, opinn flokkur, með búnaði");
-            crumb.GetAttribute("href").ShouldBe("/records/m/open?equipmentType=equipped&era=fyrir-isi");
+            crumb.GetAttribute("href").ShouldBe("/records/m/open?equipmentType=equipped&era=fyrir-isi&lift=squat");
         });
+    }
+
+    [Fact]
+    public void LinksBreadcrumbToTheFullMeetTab_FromASingleLiftRecord()
+    {
+        // Arrange
+        Register(HttpStatusCode.OK, MakeResponse(lift: "deadlift-single"));
+
+        // Act
+        IRenderedComponent<RecordPage> cut = RenderPage("deadlift-single");
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.Find(".record-crumb a").GetAttribute("href").ShouldBe("/records/m/open?equipmentType=classic&lift=deadlift"));
     }
 
     [Fact]

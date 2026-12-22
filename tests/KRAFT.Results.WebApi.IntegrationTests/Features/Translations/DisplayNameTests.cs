@@ -115,7 +115,7 @@ public sealed class DisplayNameTests
     }
 
     [Theory]
-    [InlineData("open", "")]
+    [InlineData("open", "allir")]
     [InlineData("subjunior", "14-18 ára")]
     [InlineData("junior", "19-23 ára")]
     [InlineData("masters1", "40+ ára")]
@@ -123,7 +123,7 @@ public sealed class DisplayNameTests
     [InlineData("masters3", "60+ ára")]
     [InlineData("masters4", "70+ ára")]
     [InlineData("unknown", "")]
-    [InlineData("OPEN", "")]
+    [InlineData("OPEN", "allir")]
     [InlineData("Junior", "19-23 ára")]
     [InlineData("Masters2", "50+ ára")]
     [InlineData("SUBJUNIOR", "14-18 ára")]
