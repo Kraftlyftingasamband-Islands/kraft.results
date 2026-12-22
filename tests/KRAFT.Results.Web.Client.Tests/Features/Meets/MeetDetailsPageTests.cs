@@ -281,7 +281,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".meet-message").TextContent.Trim().ShouldBe("Mótið fer fram 23.01.2027."));
         cut.FindAll(SectionHeadings).Count.ShouldBe(0);
-        cut.FindAll(".section-nav-link").Count.ShouldBe(0);
+        cut.FindAll(".section-nav").Count.ShouldBe(0);
     }
 
     [Fact]
@@ -323,7 +323,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".meet-message").TextContent.Trim().ShouldBe("Úrslit hafa ekki verið birt."));
         cut.FindAll(SectionHeadings).Count.ShouldBe(0);
-        cut.FindAll(".section-nav-link").Count.ShouldBe(0);
+        cut.FindAll(".section-nav").Count.ShouldBe(0);
         cut.FindAll(".unpublished-notice").Count.ShouldBe(0);
     }
 
@@ -352,7 +352,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".meet-message").TextContent.Trim().ShouldBe("Engin úrslit hafa verið skráð."));
         cut.FindAll(SectionHeadings).Count.ShouldBe(0);
-        cut.FindAll(".section-nav-link").Count.ShouldBe(0);
+        cut.FindAll(".section-nav").Count.ShouldBe(0);
     }
 
     [Fact]
@@ -395,7 +395,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".unpublished-notice").ShouldNotBeNull());
         cut.Find(".meet-message").TextContent.Trim().ShouldBe("Engin úrslit hafa verið skráð.");
         cut.FindAll(SectionHeadings).Count.ShouldBe(0);
-        cut.FindAll(".section-nav-link").Count.ShouldBe(0);
+        cut.FindAll(".section-nav").Count.ShouldBe(0);
     }
 
     [Fact]

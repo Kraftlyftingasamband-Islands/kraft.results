@@ -75,7 +75,10 @@
             }
         </p>
 
-        <SectionNav Links="_navLinks" />
+        @if (_navLinks.Count > 0)
+        {
+            <SectionNav Links="_navLinks" />
+        }
 
         @if (_showUnpublishedNotice)
         {
