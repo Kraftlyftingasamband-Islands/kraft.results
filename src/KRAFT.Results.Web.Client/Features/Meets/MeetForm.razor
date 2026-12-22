@@ -134,11 +134,6 @@
                 <fieldset class="form-section">
                     <legend class="form-section-title">Birtingarstillingar</legend>
 
-                    <ToggleSwitch @bind-Value="_model.ShowWilks"
-                                  Label="Einstaklingsstig"
-                                  Id="show-wilks"
-                                  Disabled="@IsLoading" />
-
                     <ToggleSwitch Value="@(!TeamSettingsLocked && _model.ShowTeamPoints)"
                                   ValueChanged="@((bool value) => _model.ShowTeamPoints = value)"
                                   Label="Liðakeppni"
@@ -234,7 +229,6 @@
             _model.PublishedResults = InitialValues.PublishedResults;
             _model.PublishedInCalendar = InitialValues.PublishedInCalendar;
             _model.IsInTeamCompetition = InitialValues.IsInTeamCompetition;
-            _model.ShowWilks = InitialValues.ShowWilks;
             _model.ShowTeamPoints = InitialValues.ShowTeamPoints;
             _model.RecordsPossible = InitialValues.RecordsPossible;
             _model.IsRaw = InitialValues.IsRaw;
@@ -280,7 +274,6 @@
             _model.PublishedResults,
             _model.PublishedInCalendar,
             _model.IsInTeamCompetition && !TeamSettingsLocked,
-            _model.ShowWilks,
             _model.ShowTeamPoints && !TeamSettingsLocked,
             _model.RecordsPossible,
             _model.IsRaw,
@@ -318,8 +311,6 @@
         public bool PublishedInCalendar { get; set; } = true;
 
         public bool IsInTeamCompetition { get; set; }
-
-        public bool ShowWilks { get; set; } = true;
 
         public bool ShowTeamPoints { get; set; } = true;
 

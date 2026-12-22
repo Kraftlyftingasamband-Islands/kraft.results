@@ -34,7 +34,6 @@ internal sealed class MeetDetailsPageMockHandler(
         ResultMode: resultMode,
         CalculatePlaces: calculatePlaces,
         IsInTeamCompetition: false,
-        ShowWilks: false,
         ShowBodyWeight: showBodyWeight,
         PublishedInCalendar: true,
         PublishedResults: publishedResults,

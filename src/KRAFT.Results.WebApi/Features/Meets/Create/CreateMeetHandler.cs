@@ -64,7 +64,6 @@ internal sealed class CreateMeetHandler
             command.ResultModeId,
             command.PublishedInCalendar,
             command.IsInTeamCompetition,
-            command.ShowWilks,
             command.ShowTeamPoints,
             command.RecordsPossible,
             command.IsRaw,

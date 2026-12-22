@@ -12,7 +12,6 @@ public sealed record MeetFormValues(
     bool PublishedResults,
     bool PublishedInCalendar,
     bool IsInTeamCompetition,
-    bool ShowWilks,
     bool ShowTeamPoints,
     bool RecordsPossible,
     bool IsRaw,

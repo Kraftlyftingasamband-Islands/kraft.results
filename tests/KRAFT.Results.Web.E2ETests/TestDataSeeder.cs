@@ -206,7 +206,6 @@ internal static class TestDataSeeder
             ResultModeId: DefaultResultModeId,
             PublishedInCalendar: true,
             IsInTeamCompetition: false,
-            ShowWilks: true,
             ShowTeamPoints: false,
             RecordsPossible: true,
             IsRaw: isRaw);

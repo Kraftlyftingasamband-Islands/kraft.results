@@ -70,9 +70,6 @@ internal sealed class MeetConfiguration : IEntityTypeConfiguration<Meet>
         builder.Property(e => e.ShowTeamPoints)
             .HasDefaultValue(true, "DF_Meets_ShowTeamPoints");
 
-        builder.Property(e => e.ShowWilks)
-            .HasDefaultValue(true, "DF_Meets_ShowWilks");
-
         builder.Property(e => e.Slug)
             .HasMaxLength(Meet.SlugMaxLength);
 
