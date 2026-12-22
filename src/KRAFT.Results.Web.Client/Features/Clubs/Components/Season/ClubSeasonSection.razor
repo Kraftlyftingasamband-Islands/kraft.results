@@ -5,7 +5,7 @@
 <section id="timabil" class="club-season" aria-labelledby="club-season-heading">
     <h2 id="club-season-heading">Tímabilið @Year</h2>
 
-    <DataLoader T="ClubSeason" Loader="LoadAsync" Noun="tímabil">
+    <DataLoader T="ClubSeason" Loader="LoadAsync" Noun="tímabil" OnLoaded="OnLoaded">
         <ChildContent Context="season">
             @if (season.Meets.Count == 0)
             {
@@ -46,6 +46,10 @@
 
     [Parameter, EditorRequired]
     public int Year { get; set; }
+
+    // Hands the loaded season to the page so the top card shows it without a second request.
+    [Parameter]
+    public EventCallback<ClubSeason> OnLoaded { get; set; }
 
     private Task<ClubSeason?> LoadAsync() =>
         HttpClient.GetFromJsonAsync<ClubSeason>($"/teams/{Slug}/seasons/{Year}");

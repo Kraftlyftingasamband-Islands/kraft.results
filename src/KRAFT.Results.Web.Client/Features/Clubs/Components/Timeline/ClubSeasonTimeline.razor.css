@@ -7,10 +7,40 @@
     background: var(--color-white);
 }
 
+.season-timeline-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    font-size: var(--text-sm);
+}
+
 .season-timeline-title {
     margin: 0;
-    font-size: var(--text-sm);
     font-weight: 600;
+}
+
+.season-timeline-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+}
+
+.season-timeline-win {
+    display: flex;
+    align-items: center;
+    height: 1rem;
+}
+
+.season-timeline-star {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--timeline-win-mark);
+    box-shadow: 0 0 0 1px var(--timeline-win-outline);
+    transform: rotate(45deg);
 }
 
 .season-timeline-years {

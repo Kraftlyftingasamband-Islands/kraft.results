@@ -1,0 +1,31 @@
+@using KRAFT.Results.Contracts.Clubs
+
+<div class="hero-panel club-standings">
+    <p class="club-standings-title">Liðakeppni @Year</p>
+    <div class="club-standings-ranks">
+        @foreach (ClubSeasonStanding standing in Standings)
+        {
+            <a class="club-standings-rank" href="@($"/team-competition/{Year}")">
+                <span class="club-standings-division">@DivisionLabel(standing.Division)</span>
+                <b class="club-standings-place">@($"{standing.Rank}.")</b>
+                <small class="club-standings-of">@($"sæti af {standing.RankedClubCount}")</small>
+                <small class="club-standings-points">@($"{standing.Points} stig")</small>
+            </a>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public int Year { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<ClubSeasonStanding> Standings { get; set; }
+
+    private static string DivisionLabel(string division) => division switch
+    {
+        ClubSeasonStanding.Women => "Konur",
+        ClubSeasonStanding.Men => "Karlar",
+        _ => "Samanlagt",
+    };
+}

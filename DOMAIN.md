@@ -36,6 +36,14 @@ A club's **results** are the participations recorded for that club (`Participati
 
 A **club season** is a calendar year in which the club has such results. `GET /teams/{slug}` lists the season years (`SeasonYears`, newest first); `GET /teams/{slug}/seasons/{year}` returns the season: the top five women and men by their best IPF GL points from classic powerlifting totals that year (no nationality filter; disqualified results and totals of 0 excluded; ties go to the lower body weight, then the earlier participation), and one row per meet with the club's lifters there. Medals count non-disqualified places 1 to 3. Place, total and points are those of `GET /meets/{slug}/participations`.
 
+The season also carries the strip counts over those results: athletes (distinct, the same number as the timeline bar), meets (distinct) and the summed medals of its meet rows. Its `Standings` hold the club's place in each team competition table of the year (`f` and `m` from 2015, one `combined` table before), with the rank, the number of ranked clubs and the points exactly as `GET /team-competition/{year}` computes them; a club without team points that year has none.
+
+### Final team competition season
+
+A team competition season is **final** when its calendar year has ended (UTC date), or when every meet counting toward the team competition (`IsInTeamCompetition`) on the year's latest such start date — published or not, past or future — has `PublishedResults` **and** has actual results (see § Has actual results). `PublishedResults` alone is not enough, because it is true from the moment a meet is created. A year without team competition meets is final only once it has ended, as is a year whose last team competition meet was cancelled and left without results.
+
+A club **wins** a year when the season is final and the club is ranked first, shared or alone, in the women's, men's or combined table. `GET /teams/{slug}` flags such years (`IsTeamCompetitionWinner`) and the season timeline marks them in gold. A club leading a season that is not final has a rank but no win.
+
 ---
 
 ## Legacy Image Host

@@ -3,6 +3,7 @@
 
 @using KRAFT.Results.Contracts.Clubs
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Clubs.Components.Hero
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Members
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Season
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Timeline
@@ -10,35 +11,33 @@
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 
-<DataLoader T="ClubDetails" Loader="LoadAsync" Noun="félag">
+<DataLoader @key="Slug" T="ClubDetails" Loader="LoadAsync" Noun="félag">
     <ChildContent Context="team">
-        <div class="page-header">
-            <div class="team-detail-header">
-                <ClubLogo Filename="@team.LogoImageFilename" Alt="@team.FullTitle" Size="ClubLogoSize.Large" />
-                <h1>@team.FullTitle (@team.ShortTitle)</h1>
-            </div>
-            <AuthorizeView Roles="Admin">
-                <div class="admin-actions">
-                    <a href="/teams/@Slug/edit" class="btn-action" aria-label="Breyta félagi">
-                        <svg class="btn-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
-                            <path d="m15 5 4 4"/>
-                        </svg>
-                        Breyta
-                    </a>
-                    <button class="btn-action btn-danger" aria-label="Eyða félagi" @onclick="ShowDeleteDialog">
-                        <svg class="btn-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 6h18"/>
-                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                            <line x1="10" x2="10" y1="11" y2="17"/>
-                            <line x1="14" x2="14" y1="11" y2="17"/>
-                        </svg>
-                        Eyða
-                    </button>
-                </div>
-            </AuthorizeView>
-        </div>
+        <ClubHero Club="team" Season="SelectedSeason(team)">
+            <Actions>
+                <AuthorizeView Roles="Admin">
+                    <div class="admin-actions">
+                        <a href="/teams/@Slug/edit" class="btn-action" aria-label="Breyta félagi">
+                            <svg class="btn-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                                <path d="m15 5 4 4"/>
+                            </svg>
+                            Breyta
+                        </a>
+                        <button class="btn-action btn-danger" aria-label="Eyða félagi" @onclick="ShowDeleteDialog">
+                            <svg class="btn-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 6h18"/>
+                                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                                <line x1="10" x2="10" y1="11" y2="17"/>
+                                <line x1="14" x2="14" y1="11" y2="17"/>
+                            </svg>
+                            Eyða
+                        </button>
+                    </div>
+                </AuthorizeView>
+            </Actions>
+        </ClubHero>
 
         @if (team.SeasonYears.Count >= 2)
         {
@@ -49,7 +48,7 @@
 
         @if (SeasonYear(team) is int seasonYear)
         {
-            <ClubSeasonSection @key="seasonYear" Slug="@Slug" Year="seasonYear" />
+            <ClubSeasonSection @key="seasonYear" Slug="@Slug" Year="seasonYear" OnLoaded="season => _season = season" />
         }
 
         <ClubMemberSection Members="team.Members" ActiveFromYear="team.ActiveFromYear" />
@@ -69,6 +68,8 @@
     private ConfirmDialog? _deleteDialog;
     private bool _isDeleting;
     private string? _deleteErrorMessage;
+    private ClubSeason? _season;
+    private string? _seasonSlug;
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
@@ -76,11 +77,25 @@
     [Parameter]
     public int? Year { get; set; }
 
+    protected override void OnParametersSet()
+    {
+        // Blazor reuses this page when the route moves to another club; the old club's season must not show.
+        if (_seasonSlug != Slug)
+        {
+            _season = null;
+            _seasonSlug = Slug;
+        }
+    }
+
     private string PagePath => Year is int year ? $"/teams/{Slug}/{year}" : $"/teams/{Slug}";
 
     // A club without results has no season; otherwise the route year, or the latest season.
     private int? SeasonYear(ClubDetails team) =>
         team.SeasonYears.Count == 0 ? null : Year ?? team.SeasonYears[0].Year;
+
+    // The season the section loaded, once it is the selected year's; a year change hides the old one.
+    private ClubSeason? SelectedSeason(ClubDetails team) =>
+        _season is not null && _season.Year == SeasonYear(team) ? _season : null;
 
     private List<SectionNav.SectionNavLink> NavLinks(ClubDetails team)
     {

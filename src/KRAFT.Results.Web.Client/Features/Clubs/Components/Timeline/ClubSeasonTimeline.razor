@@ -3,27 +3,46 @@
 @inject IJSRuntime JSRuntime
 
 <section class="season-timeline" aria-label="Velja tímabil">
-    <p class="season-timeline-title">Keppendur eftir árum</p>
+    <div class="season-timeline-head">
+        <p class="season-timeline-title">Keppendur eftir árum</p>
+        @if (_hasWinner)
+        {
+            <span class="season-timeline-key"><i class="season-timeline-star" aria-hidden="true"></i>Sigur í liðakeppni</span>
+        }
+    </div>
     <ol class="season-timeline-years" @ref="_list">
         @foreach (TimelineColumn column in _columns)
         {
             <li class="season-timeline-year">
-                @if (column.AthleteCount is int count)
+                @if (column.Year is { AthleteCount: int count } year)
                 {
-                    bool isSelected = column.Year == SelectedYear;
+                    bool isSelected = year.Year == SelectedYear;
                     <a class="season-timeline-bar @(isSelected ? "is-selected" : null)"
-                       href="@($"/teams/{Slug}/{column.Year}")"
-                       aria-label="@($"{column.Year}, {DisplayFormat.AthleteCount(count)}")"
+                       href="@($"/teams/{Slug}/{year.Year}")"
+                       aria-label="@AccessibleName(year)"
                        aria-current="@(isSelected ? "page" : null)">
                         <span class="season-timeline-count">@count</span>
                         <i class="season-timeline-fill" style="@($"height: {BarHeight(count)}px")"></i>
-                        <span class="season-timeline-label">@column.Year</span>
+                        @if (_hasWinner)
+                        {
+                            <span class="season-timeline-win">
+                                @if (year.IsTeamCompetitionWinner)
+                                {
+                                    <i class="season-timeline-star" aria-hidden="true"></i>
+                                }
+                            </span>
+                        }
+                        <span class="season-timeline-label">@year.Year</span>
                     </a>
                 }
                 else
                 {
                     <span class="season-timeline-gap">
-                        <span class="season-timeline-label">@column.Year</span>
+                        @if (_hasWinner)
+                        {
+                            <span class="season-timeline-win"></span>
+                        }
+                        <span class="season-timeline-label">@column.Number</span>
                     </span>
                 }
             </li>
@@ -38,6 +57,7 @@
     private ElementReference _list;
     private List<TimelineColumn> _columns = [];
     private int _maxCount;
+    private bool _hasWinner;
 
     [Parameter, EditorRequired]
     public required string Slug { get; set; }
@@ -50,13 +70,14 @@
 
     protected override void OnParametersSet()
     {
-        Dictionary<int, int> counts = Years.ToDictionary(y => y.Year, y => y.AthleteCount);
-        int first = counts.Keys.Min();
-        int latest = counts.Keys.Max();
+        Dictionary<int, ClubSeasonYear> years = Years.ToDictionary(y => y.Year);
+        int first = years.Keys.Min();
+        int latest = years.Keys.Max();
 
-        _maxCount = counts.Values.Max();
+        _maxCount = Years.Max(y => y.AthleteCount);
+        _hasWinner = Years.Any(y => y.IsTeamCompetitionWinner);
         _columns = Enumerable.Range(first, latest - first + 1)
-            .Select(year => new TimelineColumn(year, counts.TryGetValue(year, out int count) ? count : null))
+            .Select(number => new TimelineColumn(number, years.GetValueOrDefault(number)))
             .ToList();
     }
 
@@ -76,5 +97,11 @@
         return Math.Max(height, MinBarHeight);
     }
 
-    private sealed record class TimelineColumn(int Year, int? AthleteCount);
+    private static string AccessibleName(ClubSeasonYear year) =>
+        year.IsTeamCompetitionWinner
+            ? $"{year.Year}, {DisplayFormat.AthleteCount(year.AthleteCount)}, sigur í liðakeppni"
+            : $"{year.Year}, {DisplayFormat.AthleteCount(year.AthleteCount)}";
+
+    // Year is null for a gap: a year in the range without results.
+    private sealed record class TimelineColumn(int Number, ClubSeasonYear? Year);
 }

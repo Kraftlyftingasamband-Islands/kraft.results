@@ -44,6 +44,7 @@ internal sealed class GetMeetTeamPointsHandler(ResultsDbContext dbContext, IHttp
                 p.Club.Slug,
                 p.Club.LogoImageFilename,
                 p.Athlete.Gender.Value,
+                p.Meet.StartDate.Year,
                 p.MeetId,
                 p.TeamPoints!.Value))
             .ToListAsync(cancellationToken);
