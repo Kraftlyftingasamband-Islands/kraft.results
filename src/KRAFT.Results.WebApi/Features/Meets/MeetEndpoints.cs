@@ -9,6 +9,7 @@ using KRAFT.Results.WebApi.Features.Meets.GetParticipation;
 using KRAFT.Results.WebApi.Features.Meets.GetParticipations;
 using KRAFT.Results.WebApi.Features.Meets.GetPhotos;
 using KRAFT.Results.WebApi.Features.Meets.GetTeamPoints;
+using KRAFT.Results.WebApi.Features.Meets.GetYears;
 using KRAFT.Results.WebApi.Features.Meets.RecordAttempt;
 using KRAFT.Results.WebApi.Features.Meets.RemoveParticipant;
 using KRAFT.Results.WebApi.Features.Meets.Update;
@@ -28,6 +29,7 @@ internal static class MeetEndpoints
         group.MapCreateMeetEndpoint();
         group.MapGetMeetTypesEndpoint();
         group.MapGetMeetOverviewEndpoint();
+        group.MapGetMeetYearsEndpoint();
         group.MapGetMeetsEndpoint();
         group.MapGetMeetDetailsEndpoint();
         group.MapGetMeetPhotosEndpoint();

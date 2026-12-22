@@ -294,4 +294,17 @@ public sealed class DisplayFormatTests
         // Assert
         result.ShouldBe(expected);
     }
+
+    [Theory]
+    [InlineData(2026, 12, 21, "21. desember")]
+    [InlineData(2026, 5, 1, "1. maí")]
+    [InlineData(2027, 2, 9, "9. febrúar")]
+    public void WhenDayMonthLongFormatted_ReturnsDayAndFullLowercaseMonth(int year, int month, int day, string expected)
+    {
+        // Act
+        string result = DisplayFormat.DayMonthLong(new DateOnly(year, month, day));
+
+        // Assert
+        result.ShouldBe(expected);
+    }
 }
