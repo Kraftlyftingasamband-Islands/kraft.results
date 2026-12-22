@@ -71,11 +71,13 @@ A meet's **category** (`MeetCategory` — e.g. powerlifting, bench-only) classif
 
 A meet carries a single `ParticipantCount`, but its meaning follows the meet's timing: for an **upcoming** meet it counts registrations (labeled "skráðir"); for a past meet it counts competitors (labeled "keppendur"). Same field, two domain readings — the label switches on the upcoming flag.
 
+On the meet page, an upcoming meet with registrations lists them under **"Skráðir keppendur"** (registered athletes), grouped by gender, age category and weight class, with no attempts, totals, ranks or points.
+
 "Nomination" is a current synonym for registration: a participation on an upcoming meet. A separate club-admin nomination stage may come later (#257).
 
 ### Upcoming flag
 
-Whether a meet is upcoming is **server-derived** (`MeetSummary.IsUpcoming`, computed as `StartDate > today` at query time in the projection). The client performs no date comparison — this keeps the meets index, dashboard split, and card states on one source of truth.
+Whether a meet is upcoming is **server-derived** (`MeetSummary.IsUpcoming` and `MeetDetails.IsUpcoming`, computed as `StartDate > today` at query time in the projection). The client performs no date comparison — this keeps the meets index, dashboard split, and card states on one source of truth.
 
 ### Meet card states
 
@@ -96,6 +98,8 @@ The dashboard shows a ghost meet without its dashed border (`--meet-card-ghost-b
 ### PublishedResults vs. having results
 
 `PublishedResults` is a **manually set flag** on the Meet — an editorial decision to make the meet's results page public. It defaults to `true` at meet creation and says nothing about whether result data exists. A meet can be published yet empty.
+
+For an unpublished meet, `GET /meets/{slug}/participations` and `GET /meets/{slug}/team-points` withhold the results from everyone but admins: they answer 200 with an empty list and empty standings. The meet page then tells visitors "Úrslit hafa ekki verið birt." and shows admins the results under the notice "Úrslit eru ekki birt. Aðeins stjórnendur sjá þau." For visitors an upcoming meet shows its date first, so the upcoming message wins over the unpublished one, and the unpublished one over "Engin úrslit hafa verið skráð." Athlete pages, rankings, records and team competition do not apply the flag yet.
 
 ### Has actual results
 
