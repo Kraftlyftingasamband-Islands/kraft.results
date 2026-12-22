@@ -80,6 +80,7 @@ public static class DisplayNames
 
         return normalized switch
         {
+            "open" => "allir",
             "subjunior" => "14-18 ára",
             "junior" => "19-23 ára",
             "masters1" => "40+ ára",

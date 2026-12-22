@@ -1,0 +1,159 @@
+@using KRAFT.Results.Contracts.Records
+@using KRAFT.Results.Web.Client.Features.Records.History
+
+<div class="board-card board-desktop">
+    <table class="board-table">
+        <thead>
+            <tr>
+                <th scope="col" class="board-class-col">Flokkur</th>
+                @foreach (RecordLift tab in RecordLift.Tabs)
+                {
+                    <th scope="col" class="@ColumnClass(tab)">@tab.Name</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (RecordBoardRow row in Rows)
+            {
+                <tr>
+                    <th scope="row" class="board-class">@row.WeightClass</th>
+                    @foreach (RecordBoardSlot slot in row.Slots)
+                    {
+                        <td class="@ColumnClass(slot.Lift)">@Cell(row, slot)</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="board-phone">
+    <div class="switch-seg board-lifts" role="group" aria-label="Grein">
+        @foreach (RecordLift tab in RecordLift.Tabs)
+        {
+            <button type="button"
+                    aria-pressed="@(tab == SelectedLift ? "true" : "false")"
+                    disabled="@Disabled"
+                    @onclick="@(() => OnLiftSelected.InvokeAsync(tab))">
+                @tab.ShortName
+            </button>
+        }
+    </div>
+
+    <div class="board-card board-rows">
+        @foreach (RecordBoardRow row in Rows)
+        {
+            RecordBoardSlot slot = row.Slot(SelectedLift);
+            <div class="board-row">
+                <span class="board-class">@row.WeightClass</span>
+                <div class="board-row-who">
+                    @if (slot.Record is null)
+                    {
+                        <span class="board-date">Ekkert met</span>
+                    }
+                    else if (slot.IsStandard)
+                    {
+                        <span class="board-holder board-muted">Íslenski staðallinn</span>
+                    }
+                    else
+                    {
+                        <span class="board-holder">@Holder(slot.Record)</span>
+                        <span class="board-date">@DisplayFormat.Date(slot.Record.Date)</span>
+                    }
+                    @if (slot.SingleLift is { } singleLift)
+                    {
+                        <span class="board-single">
+                            <a href="@Board.RecordHref(row.WeightClassSlug, slot.Lift.SingleSlug)">Stök grein @DisplayFormat.Weight(singleLift.Weight)</a>, @SingleHolder(singleLift)
+                        </span>
+                    }
+                </div>
+                <div class="board-weight">@Weight(row, slot)</div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="board-notes">
+    <p>
+        Þyngdir í kg.
+        @if (IsCurrentEra)
+        {
+            <span><span class="board-new">Nýtt</span> sett á síðustu þremur mánuðum.</span>
+        }
+    </p>
+    <p>Stök grein birtist aðeins þegar metið er annað en í kraftlyftingum.</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<RecordBoardRow> Rows { get; set; }
+
+    [Parameter, EditorRequired]
+    public required RecordBoardAddress Board { get; set; }
+
+    [Parameter, EditorRequired]
+    public required RecordLift SelectedLift { get; set; }
+
+    [Parameter]
+    public bool IsCurrentEra { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public EventCallback<RecordLift> OnLiftSelected { get; set; }
+
+    private static string? ColumnClass(RecordLift lift) => lift == RecordLift.Total ? "board-total" : null;
+
+    private RenderFragment Cell(RecordBoardRow row, RecordBoardSlot slot) => @<text>
+        <div class="board-weight">@Weight(row, slot)</div>
+        @if (slot.Record is null)
+        {
+            <div class="board-date">Ekkert met</div>
+        }
+        else if (slot.IsStandard)
+        {
+            <div class="board-holder board-muted">Íslenski staðallinn</div>
+        }
+        else
+        {
+            <div class="board-holder">@Holder(slot.Record)</div>
+            <div class="board-date">@DisplayFormat.Date(slot.Record.Date)</div>
+        }
+        @if (slot.SingleLift is { } singleLift)
+        {
+            <div class="board-single">
+                <a href="@Board.RecordHref(row.WeightClassSlug, slot.Lift.SingleSlug)">Stök grein @DisplayFormat.Weight(singleLift.Weight)</a><br />
+                @SingleHolder(singleLift), @DisplayFormat.Date(singleLift.Date)
+            </div>
+        }
+    </text>;
+
+    private RenderFragment Weight(RecordBoardRow row, RecordBoardSlot slot) => @<text>
+        @if (slot.Record is null)
+        {
+            <span class="board-muted">–</span>
+        }
+        else
+        {
+            if (slot.Record.IsNew)
+            {
+                <span class="board-new">Nýtt</span>
+            }
+            <a class="@(slot.IsStandard ? "board-standard" : null)" href="@Board.RecordHref(row.WeightClassSlug, slot.Lift.Slug)">@DisplayFormat.Weight(slot.Record.Weight)</a>
+        }
+    </text>;
+
+    private static RenderFragment Holder(RecordEntry record) => @<text>
+        @if (record.AthleteSlug is not null)
+        {
+            <a href="@SlugSanitizer.SlugHref("/athletes/", record.AthleteSlug)">@record.Athlete</a>
+        }
+        else
+        {
+            @record.Athlete
+        }
+    </text>;
+
+    private static string SingleHolder(RecordEntry singleLift) => singleLift.Athlete ?? "Íslenski staðallinn";
+}

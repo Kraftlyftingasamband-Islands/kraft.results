@@ -1,0 +1,263 @@
+@page "/records"
+@page "/records/{Gender}/{AgeCategory}"
+
+@using System.Globalization
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Eras
+@using KRAFT.Results.Contracts.Records
+@using KRAFT.Results.Web.Client.Features.Records.History
+
+@inject HttpClient HttpClient
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<PageTitle>@PageTitleText</PageTitle>
+
+<div class="board-top">
+    <h1>Íslandsmet</h1>
+    @if (_eras is { Count: > 1 })
+    {
+        <select class="board-era" aria-label="Tímabil" value="@_selectedEra?.Slug" disabled="@(!RendererInfo.IsInteractive)" @onchange="SelectEra">
+            @foreach (EraSummary era in _eras)
+            {
+                <option value="@era.Slug">@EraLabel(era)</option>
+            }
+        </select>
+    }
+</div>
+
+@if (_erasLoadFailed)
+{
+    <p class="era-load-error">Ekki tókst að sækja tímabilsgögn.</p>
+}
+
+<div class="board-controls">
+    <div class="switch-seg" role="group" aria-label="Kyn">
+        @foreach (string gender in Genders)
+        {
+            <button type="button"
+                    aria-pressed="@Pressed(gender == _gender)"
+                    disabled="@(!RendererInfo.IsInteractive)"
+                    @onclick="@(() => Go(_address with { Gender = gender }))">
+                @gender.ToGenderGroupLabel()
+            </button>
+        }
+    </div>
+    @if (_showEquipmentSwitch)
+    {
+        <div class="switch-seg" role="group" aria-label="Tegund búnaðar">
+            @foreach (string equipmentType in EquipmentTypes)
+            {
+                <button type="button"
+                        aria-pressed="@Pressed(equipmentType == _equipmentType)"
+                        disabled="@(!RendererInfo.IsInteractive)"
+                        @onclick="@(() => Go(_address with { EquipmentType = equipmentType }))">
+                    @DisplayNames.EquipmentType(equipmentType == ClassicEquipment)
+                </button>
+            }
+        </div>
+    }
+</div>
+
+<div class="board-ages" role="group" aria-label="Aldursflokkur" @ref="_ageStrip">
+    @foreach (string ageCategory in AgeCategories)
+    {
+        <button type="button"
+                aria-pressed="@Pressed(ageCategory == _ageCategory)"
+                disabled="@(!RendererInfo.IsInteractive)"
+                @onclick="@(() => Go(_address with { AgeCategory = ageCategory }))">
+            @ageCategory.ToAgeCategoryLabel(_gender)
+            <small>@ageCategory.ToAgeCategoryAgeRange()</small>
+        </button>
+    }
+</div>
+
+@if (_selectedEra is not null && !_isCurrentEra)
+{
+    <div class="board-old">
+        Þetta eru met frá eldra tímabili, @_selectedEra.Title, @EquipmentLabelLower.
+        <button type="button" disabled="@(!RendererInfo.IsInteractive)" @onclick="ShowCurrentEra">Sýna gildandi met</button>
+    </div>
+}
+
+@if (_erasResolved)
+{
+    <DataLoader @key="@BoardKey" T="List<RecordGroup>" Loader="LoadAsync" Noun="met">
+        <ChildContent Context="groups">
+            @if (groups.Count > 0 && groups[0].Records.Count > 0)
+            {
+                <RecordBoard Rows="@RecordBoardRow.FromGroups(groups)"
+                             Board="@_address"
+                             SelectedLift="@_lift"
+                             IsCurrentEra="@_isCurrentEra"
+                             Disabled="@(!RendererInfo.IsInteractive)"
+                             OnLiftSelected="@(lift => Go(_address with { Lift = lift.Slug }))" />
+            }
+            else
+            {
+                <EmptyState Message="Engin met fundust." />
+            }
+        </ChildContent>
+    </DataLoader>
+}
+
+@code {
+    private const string ClassicEquipment = "classic";
+    private const string EquippedEquipment = "equipped";
+
+    private static readonly string[] Genders = ["m", "f"];
+    private static readonly string[] EquipmentTypes = [ClassicEquipment, EquippedEquipment];
+    private static readonly string[] AgeCategories = ["open", "subjunior", "junior", "masters1", "masters2", "masters3", "masters4"];
+
+    private List<EraSummary>? _eras;
+    private bool _erasResolved;
+    private bool _erasLoadFailed;
+    private string _gender = "m";
+    private string _ageCategory = "open";
+    private string _equipmentType = ClassicEquipment;
+    private EraSummary? _selectedEra;
+    private bool _isCurrentEra = true;
+    private bool _showEquipmentSwitch = true;
+    private RecordLift _lift = RecordLift.Total;
+    private RecordBoardAddress _address = new("m", "open", ClassicEquipment, null);
+    private ElementReference _ageStrip;
+    private string? _revealedAgeCategory;
+
+    [Parameter]
+    public string? Gender { get; set; }
+
+    [Parameter]
+    public string? AgeCategory { get; set; }
+
+    [SupplyParameterFromQuery(Name = "equipmentType")]
+    public string? EquipmentType { get; set; }
+
+    [SupplyParameterFromQuery(Name = "era")]
+    public string? Era { get; set; }
+
+    [SupplyParameterFromQuery(Name = "lift")]
+    public string? Lift { get; set; }
+
+    private string BoardKey => $"{_gender}|{_ageCategory}|{_equipmentType}|{_address.Era}";
+
+    private string PageTitleText
+    {
+        get
+        {
+            string era = _selectedEra is not null && !_isCurrentEra ? $"{_selectedEra.Title} - " : string.Empty;
+            return $"Íslandsmet - {era}{_gender.ToGenderGroupLabel()} - {_ageCategory.ToAgeCategoryLabel(_gender)}";
+        }
+    }
+
+    private string EquipmentLabelLower =>
+        DisplayNames.EquipmentType(_equipmentType == ClassicEquipment).ToLower(CultureInfo.CurrentCulture);
+
+    protected override async Task OnInitializedAsync()
+    {
+        ResolveBoard();
+
+        try
+        {
+            _eras = await HttpClient.GetFromJsonAsync<List<EraSummary>>("/eras");
+        }
+        catch
+        {
+            _eras = null;
+            _erasLoadFailed = true;
+        }
+
+        _erasResolved = true;
+    }
+
+    protected override void OnParametersSet() => ResolveBoard();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_revealedAgeCategory == _ageCategory)
+        {
+            return;
+        }
+
+        _revealedAgeCategory = _ageCategory;
+        await JSRuntime.InvokeVoidAsync("Kraftresults.revealPressed", _ageStrip);
+    }
+
+    private void ResolveBoard()
+    {
+        _gender = Gender ?? "m";
+        _ageCategory = AgeCategory ?? "open";
+
+        EraSummary? currentEra = _eras is { Count: > 0 } ? _eras[^1] : null;
+        _isCurrentEra = Era is null || Era == currentEra?.Slug;
+        _selectedEra = _isCurrentEra ? currentEra : _eras?.Find(e => e.Slug == Era);
+
+        string? forcedEquipment = ForcedEquipment(_selectedEra);
+        _showEquipmentSwitch = forcedEquipment is null;
+        _equipmentType = forcedEquipment ?? EquipmentType ?? ClassicEquipment;
+
+        RecordLift? tab = Lift is null ? null : RecordLift.Tabs.FirstOrDefault(t => t.Slug == Lift);
+        _lift = tab ?? RecordLift.Total;
+
+        _address = new RecordBoardAddress(
+            _gender,
+            _ageCategory,
+            _equipmentType,
+            _isCurrentEra ? null : Era,
+            Lift is null ? null : _lift.Slug);
+    }
+
+    private static string? ForcedEquipment(EraSummary? era) => era switch
+    {
+        { HasClassicRecords: true, HasEquippedRecords: false } => ClassicEquipment,
+        { HasClassicRecords: false, HasEquippedRecords: true } => EquippedEquipment,
+        _ => null,
+    };
+
+    private string EraLabel(EraSummary era)
+    {
+        bool isCurrent = era == _eras![^1];
+        return isCurrent
+            ? $"{era.Title}, {era.StartDate.Year}–"
+            : $"{era.Title}, {era.StartDate.Year}–{era.EndDate.Year}";
+    }
+
+    private void SelectEra(ChangeEventArgs args)
+    {
+        string slug = args.Value?.ToString() ?? string.Empty;
+        EraSummary? era = _eras?.Find(e => e.Slug == slug);
+
+        if (era is null)
+        {
+            return;
+        }
+
+        bool isCurrent = era == _eras![^1];
+        Go(_address with
+        {
+            Era = isCurrent ? null : era.Slug,
+            EquipmentType = ForcedEquipment(era) ?? _equipmentType,
+        });
+    }
+
+    private void ShowCurrentEra()
+    {
+        EraSummary? currentEra = _eras is { Count: > 0 } ? _eras[^1] : null;
+        Go(_address with { Era = null, EquipmentType = ForcedEquipment(currentEra) ?? _equipmentType });
+    }
+
+    private void Go(RecordBoardAddress address) => NavigationManager.NavigateTo(address.Href, replace: true);
+
+    private static string Pressed(bool pressed) => pressed ? "true" : "false";
+
+    private async Task<List<RecordGroup>?> LoadAsync()
+    {
+        string url = $"/records?gender={Uri.EscapeDataString(_gender)}&ageCategory={Uri.EscapeDataString(_ageCategory)}&equipmentType={Uri.EscapeDataString(_equipmentType)}";
+
+        if (_address.Era is not null)
+        {
+            url += $"&era={Uri.EscapeDataString(_address.Era)}";
+        }
+
+        return await HttpClient.GetFromJsonAsync<List<RecordGroup>>(url);
+    }
+}

@@ -1,0 +1,180 @@
+.board-card {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-white);
+}
+
+.board-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.board-table th,
+.board-table td {
+    padding: 0.75rem 0.875rem;
+    border-top: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.board-table thead th {
+    border: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.board-class-col {
+    width: 5.25rem;
+}
+
+.board-class {
+    color: var(--color-primary);
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.board-total {
+    background: color-mix(in oklch, var(--color-primary) 3%, var(--color-white));
+}
+
+.board-weight {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+.board-weight a {
+    color: var(--color-text);
+}
+
+.board-weight a:hover {
+    color: var(--color-primary);
+}
+
+.board-weight a.board-standard,
+.board-muted {
+    color: var(--color-text-muted);
+}
+
+.board-desktop .board-new {
+    order: 1;
+}
+
+.board-holder {
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}
+
+.board-holder a {
+    color: var(--color-text);
+}
+
+.board-holder a:hover {
+    color: var(--color-primary);
+}
+
+.board-date {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}
+
+.board-new {
+    padding: 0.125rem 0.4375rem;
+    border-radius: var(--radius-full);
+    background: var(--pill-tint-record);
+    color: var(--pill-text-record);
+    font-family: var(--font-body);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.board-single {
+    margin-top: 0.375rem;
+    padding-top: 0.375rem;
+    border-top: 1px dashed var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+}
+
+.board-single a {
+    color: var(--color-single-lift);
+    font-weight: 600;
+}
+
+.board-notes {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.75rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+.board-notes p {
+    margin: 0;
+}
+
+.board-phone {
+    display: none;
+}
+
+.board-lifts {
+    display: flex;
+    margin-bottom: 0.625rem;
+}
+
+.board-lifts button {
+    flex: 1;
+    padding-inline: 0.25rem;
+    text-align: center;
+}
+
+.board-row {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.6875rem 0.875rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.board-row:first-child {
+    border-top: 0;
+}
+
+.board-row-who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.board-row-who .board-holder {
+    font-weight: 600;
+}
+
+.board-row .board-single {
+    margin: 0;
+    padding: 0.125rem 0 0;
+    border: 0;
+}
+
+@container (max-width: 680px) {
+    .board-desktop {
+        display: none;
+    }
+
+    .board-phone {
+        display: block;
+    }
+}

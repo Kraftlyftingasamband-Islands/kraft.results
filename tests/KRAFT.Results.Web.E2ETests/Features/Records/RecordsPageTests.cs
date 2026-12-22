@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 
 using Microsoft.Playwright;
 
+using Shouldly;
+
 using static Microsoft.Playwright.Assertions;
 
 namespace KRAFT.Results.Web.E2ETests.Features.Records;
@@ -11,71 +13,65 @@ public class RecordsPageTests(PlaywrightFixture fixture)
     private readonly PlaywrightFixture _fixture = fixture;
 
     [Fact]
-    public async Task LoadsRecordsForGenderAndAge()
+    public async Task OpensOnTheMenOpenClassicBoard()
     {
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/records/m/open");
-        ILocator heading = page.Locator("h1");
-        await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await page.GotoAsync($"{_fixture.BaseUrl}/records");
 
         // Assert
-        await Expect(heading).ToContainTextAsync("Karlar", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        await Expect(heading).ToContainTextAsync("Opinn flokkur", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("h1")).ToHaveTextAsync("Íslandsmet", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("[aria-label='Kyn'] button[aria-pressed='true']")).ToHaveTextAsync("Karlar", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("[aria-label='Tegund búnaðar'] button[aria-pressed='true']")).ToHaveTextAsync("Án búnaðar", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
-        ILocator recordCards = page.Locator(".record-section .card");
-        await Expect(recordCards.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        await Expect(recordCards).Not.ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        ILocator rows = page.Locator(".board-table tbody tr");
+        await Expect(rows.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator(".board-table thead th")).ToHaveTextAsync(
+            ["Flokkur", "Hnébeygja", "Bekkpressa", "Réttstöðulyfta", "Samtala"],
+            new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 
     [Fact]
-    public async Task LoadsRecordsForHistoricalEra()
+    public async Task EraMenu_ListsEveryEra_WithTheCurrentEraSelected()
     {
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/records/m/open?equipmentType=equipped&era=historical-era");
-        ILocator heading = page.Locator("h1");
-        await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        ILocator eraMenu = page.Locator("select.board-era");
+        await Expect(eraMenu).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Assert
-        ILocator recordCards = page.Locator(".record-section .card");
-        await Expect(recordCards.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        await Expect(recordCards).Not.ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(eraMenu.Locator("option")).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(eraMenu).ToHaveValueAsync("current-era", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 
     [Fact]
-    public async Task SwitchingEras_ShowsCorrectWeightCategories()
+    public async Task ChoosingAnOlderEra_UpdatesTheAddress_AndShowsTheNotice()
     {
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
-
-        await page.GotoAsync($"{_fixture.BaseUrl}/records/m/open?equipmentType=equipped&era=historical-era");
-        ILocator eraSelector = page.Locator(".era-selector");
-        await Expect(eraSelector).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        ILocator eraMenu = page.Locator("select.board-era:enabled");
+        await Expect(eraMenu).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Act
-        ILocator currentEraButton = eraSelector.Locator("button", new LocatorLocatorOptions { HasText = "Current Era" });
-        await currentEraButton.ClickAsync();
+        await eraMenu.SelectOptionAsync("historical-era");
 
         // Assert
-        await Expect(page).ToHaveURLAsync(
-            new Regex("era=current-era"),
-            new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
-
-        ILocator recordCards = page.Locator(".record-section .card");
-        await Expect(recordCards.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        await Expect(recordCards).Not.ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page).ToHaveURLAsync(new Regex("/records/m/open\\?equipmentType=equipped&era=historical-era$"), new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator(".board-old")).ToContainTextAsync("Historical Era", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator(".board-table tbody tr").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 
     [Fact]
-    public async Task PageTitle_IncludesEraTitle_WhenHistoricalEra()
+    public async Task LoadsAnOlderEraBoard_FromItsAddress()
     {
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
@@ -84,10 +80,65 @@ public class RecordsPageTests(PlaywrightFixture fixture)
         // Act
         await page.GotoAsync($"{_fixture.BaseUrl}/records/m/open?equipmentType=equipped&era=historical-era");
 
-        // Wait for era data to load — era selector appears only after /eras API call completes
-        await Expect(page.Locator(".era-selector")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        // Assert
+        await Expect(page.Locator(".board-table tbody tr").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("select.board-era")).ToHaveValueAsync("historical-era", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page).ToHaveTitleAsync(new Regex("Historical Era"), new PageAssertionsToHaveTitleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
+    [Fact]
+    public async Task GenderSwitch_ReplacesTheAddress()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        ILocator women = page.Locator("[aria-label='Kyn'] button:enabled", new PageLocatorOptions { HasText = "Konur" });
+        await Expect(women).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // Act
+        await women.ClickAsync();
 
         // Assert
-        await Expect(page).ToHaveTitleAsync(new System.Text.RegularExpressions.Regex("Historical Era"), new PageAssertionsToHaveTitleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page).ToHaveURLAsync(new Regex("/records/f/open\\?equipmentType=classic$"), new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("[aria-label='Kyn'] button[aria-pressed='true']")).ToHaveTextAsync("Konur", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
+    [Fact]
+    public async Task Phone_OpensOnTheTotalTab_WithoutSidewaysScroll()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.SetViewportSizeAsync(390, 844);
+
+        // Act
+        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        await Expect(page.Locator(".board-rows .board-row").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // Assert
+        await Expect(page.Locator(".board-table")).ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator(".board-lifts button[aria-pressed='true']")).ToHaveTextAsync("Samtala", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        int overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
+        overflow.ShouldBeLessThanOrEqualTo(0);
+    }
+
+    [Fact]
+    public async Task Phone_LiftTab_IsKeptInTheAddress()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.SetViewportSizeAsync(390, 844);
+        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        ILocator squatTab = page.Locator(".board-lifts button:enabled", new PageLocatorOptions { HasText = "Beygja" });
+        await Expect(squatTab).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // Act
+        await squatTab.ClickAsync();
+
+        // Assert
+        await Expect(page).ToHaveURLAsync(new Regex("lift=squat"), new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator(".board-lifts button[aria-pressed='true']")).ToHaveTextAsync("Beygja", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 }

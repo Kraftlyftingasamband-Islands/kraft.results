@@ -5,8 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Records.Get;
 
-internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
+internal sealed class GetRecordsHandler(ResultsDbContext dbContext, TimeProvider timeProvider)
 {
+    private const int NewRecordMonths = 3;
+
     private static readonly RecordCategory[] DisplayCategories =
     [
         RecordCategory.Squat,
@@ -27,6 +29,9 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
         }
 
         int eraId = scope.Era.EraId;
+        DateOnly? newSince = scope.IsCurrentEra
+            ? DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime).AddMonths(-NewRecordMonths)
+            : null;
         bool isClassic = scope.IsClassic;
         string ageCategory = scope.AgeCategory;
 
@@ -95,7 +100,8 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
                                 record.Weight,
                                 record.Date,
                                 record.MeetSlug,
-                                record.Athlete is null);
+                                record.Athlete is null,
+                                IsNew(record, newSince));
                         }
 
                         return new RecordEntry(
@@ -109,6 +115,7 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
                             0m,
                             default,
                             null,
+                            false,
                             false);
                     })
                     .ToList()))
@@ -116,6 +123,10 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext)
 
         return groups;
     }
+
+    // A 0 kg standard is a placeholder that reads as no record, so it is never new.
+    private static bool IsNew(RawRecordData record, DateOnly? newSince) =>
+        newSince is not null && record.Weight > 0 && record.Date >= newSince;
 
     private sealed record RawRecordData(
         int RecordId,

@@ -11,4 +11,5 @@ public sealed record class RecordEntry(
     decimal Weight,
     DateOnly Date,
     string? MeetSlug,
-    bool IsStandard);
+    bool IsStandard,
+    bool IsNew);

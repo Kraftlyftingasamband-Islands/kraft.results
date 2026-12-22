@@ -873,3 +873,42 @@ h1:focus {
 .stat-medal--bronze .stat-medal-dot {
     background: var(--medal-bronze);
 }
+
+/* Segmented switch — a row of pressed/unpressed buttons (records board switches and lift tabs) */
+.switch-seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--switch-bg);
+    border-radius: 0.625rem;
+}
+
+.switch-seg button {
+    padding: 0.5rem 0.875rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--switch-text);
+    font: inherit;
+    font-size: var(--text-base);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.switch-seg button[aria-pressed="true"] {
+    background: var(--switch-active-bg);
+    color: var(--switch-active-text);
+    box-shadow: var(--shadow-sm);
+}
+
+.switch-seg button:disabled {
+    cursor: default;
+}
+
+@container (max-width: 680px) {
+    .switch-seg button {
+        padding-inline: 0.6875rem;
+        font-size: var(--text-sm);
+    }
+}

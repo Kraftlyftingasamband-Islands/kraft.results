@@ -12,13 +12,14 @@
         @{
             RecordLift lift = RecordLift.Find(history.Lift) ?? RecordLift.Total;
             RecordBoardAddress board = new(history.Gender, history.AgeCategory, history.EquipmentType, history.Era);
+            RecordBoardAddress boardOnLift = board with { Lift = lift.BaseSlug };
             string weightClass = history.WeightClass.Slug;
             string heading = $"{lift.Name} í {history.WeightClass.Title} kg flokki";
         }
         <PageTitle>@heading - Íslandsmet</PageTitle>
 
         <p class="record-crumb">
-            <a href="@board.Href">Íslandsmet: @BoardLabel(history)</a>
+            <a href="@boardOnLift.Href">Íslandsmet: @BoardLabel(history)</a>
         </p>
 
         <h1>@heading</h1>

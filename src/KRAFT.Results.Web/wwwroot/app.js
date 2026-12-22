@@ -55,6 +55,21 @@ window.Kraftresults = {
             list.scrollLeft += selectedRect.left - listRect.left - (listRect.width - selectedRect.width) / 2;
         }
     },
+    revealPressed: function (container) {
+        // Scrolls a sideways strip so its pressed button is in view, without scrolling the page.
+        // Waits for web fonts, which change the buttons' widths.
+        if (!container) { return; }
+        document.fonts.ready.then(function () {
+            const pressed = container.querySelector('[aria-pressed="true"]');
+            if (!pressed) { return; }
+            // The strip is positioned, so offsetLeft is measured from its padding edge.
+            const start = pressed.offsetLeft;
+            const end = start + pressed.offsetWidth;
+            if (start < container.scrollLeft || end > container.scrollLeft + container.clientWidth) {
+                container.scrollLeft = start - (container.clientWidth - pressed.offsetWidth) / 2;
+            }
+        });
+    },
     closeDialog: function (id) {
         const dialog = document.getElementById(id);
         if (dialog && dialog.open) {

@@ -5,10 +5,14 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Records;
+using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.ValueObjects;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
 
@@ -31,6 +35,12 @@ public sealed class GetRecordsByEraTests(CollectionFixture fixture) : IAsyncLife
     private const decimal HistoricalBenchWeight = 100.0m;
     private const decimal HistoricalDeadliftWeight = 200.0m;
 
+    // The current-era meets and the 0 kg standard are dated so that these clocks fall inside or just outside three months
+    private const string TestCreatedBy = "records-by-era-test";
+    private static readonly DateOnly CurrentMeetDate = new(2025, 3, 15);
+    private static readonly DateOnly HistoricalMeet105Date = new(2018, 3, 10);
+    private static readonly DateOnly ZeroKgStandardDate = new(2025, 5, 1);
+
     private readonly HttpClient _httpClient = fixture.Factory!.CreateClient();
     private readonly string _suffix = UniqueShortCode.Next();
     private readonly List<string> _athleteSlugs = [];
@@ -46,12 +56,12 @@ public sealed class GetRecordsByEraTests(CollectionFixture fixture) : IAsyncLife
         string athleteSlug = await CreateAthleteAsync("EraA", "m", new DateOnly(1985, 7, 2));
 
         // Current era meets (2019+)
-        int currentMeet83Id = await CreateMeetAndGetIdAsync(new DateOnly(2025, 3, 15), isRaw: false);
+        int currentMeet83Id = await CreateMeetAndGetIdAsync(CurrentMeetDate, isRaw: false);
         int currentMeet93Id = await CreateMeetAndGetIdAsync(new DateOnly(2025, 3, 15), isRaw: false);
 
         // Historical era meets (2011-2018)
         int historicalMeet83Id = await CreateMeetAndGetIdAsync(new DateOnly(2017, 6, 15), isRaw: false);
-        int historicalMeet105Id = await CreateMeetAndGetIdAsync(new DateOnly(2018, 3, 10), isRaw: false);
+        int historicalMeet105Id = await CreateMeetAndGetIdAsync(HistoricalMeet105Date, isRaw: false);
 
         // Current era, 83kg (body weight 80.5 -> 83kg category)
         int p1Id = await AddParticipantAsync(currentMeet83Id, athleteSlug, 80.5m);
@@ -84,10 +94,19 @@ public sealed class GetRecordsByEraTests(CollectionFixture fixture) : IAsyncLife
         await RecordAttemptAsync(historicalMeet105Id, p4Id, Discipline.Bench, 1, HistoricalBenchWeight);
         await RecordAttemptAsync(historicalMeet105Id, p4Id, Discipline.Deadlift, 1, HistoricalDeadliftWeight);
         await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        // Standards have no write endpoint, so they are seeded with SQL.
+        await fixture.ExecuteSqlAsync(
+            $"""
+            INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
+            VALUES ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.OpenId}, {TestSeedConstants.WeightCategory.Id63Kg}, 1, 0, {ZeroKgStandardDate}, 1, NULL, 1, 1, {TestCreatedBy})
+            """);
     }
 
     public async ValueTask DisposeAsync()
     {
+        await fixture.ExecuteSqlAsync($"DELETE FROM Records WHERE CreatedBy = {TestCreatedBy}");
+
         foreach ((int meetId, int participationId) in _participations)
         {
             await _authorizedHttpClient.DeleteAsync(
@@ -222,6 +241,78 @@ public sealed class GetRecordsByEraTests(CollectionFixture fixture) : IAsyncLife
         allRecords.ShouldNotContain(r => r.WeightCategory == "105");
     }
 
+    [Fact]
+    public async Task MarksRecordAsNew_WhenSetExactlyThreeMonthsAgoInTheCurrentEra()
+    {
+        // Arrange
+        DateOnly today = CurrentMeetDate.AddMonths(3);
+
+        // Act
+        RecordEntry squat = await GetSquatAsync(today, "gender=m&ageCategory=open&equipmentType=equipped", "83");
+
+        // Assert
+        squat.Weight.ShouldBe(CurrentSquatWeight83);
+        squat.IsNew.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task DoesNotMarkRecordAsNew_WhenSetMoreThanThreeMonthsAgo()
+    {
+        // Arrange
+        DateOnly today = CurrentMeetDate.AddMonths(3).AddDays(1);
+
+        // Act
+        RecordEntry squat = await GetSquatAsync(today, "gender=m&ageCategory=open&equipmentType=equipped", "83");
+
+        // Assert
+        squat.Weight.ShouldBe(CurrentSquatWeight83);
+        squat.IsNew.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task DoesNotMarkRecordAsNew_InAnOlderEra()
+    {
+        // Arrange
+        DateOnly today = HistoricalMeet105Date.AddDays(14);
+
+        // Act
+        RecordEntry squat = await GetSquatAsync(today, "gender=m&ageCategory=open&equipmentType=equipped&era=historical-era", "105");
+
+        // Assert
+        squat.Weight.ShouldBe(HistoricalSquatWeight105);
+        squat.IsNew.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task DoesNotMarkZeroKgStandardAsNew_WhenDatedRecently()
+    {
+        // Arrange
+        DateOnly today = ZeroKgStandardDate.AddDays(14);
+
+        // Act
+        RecordEntry squat = await GetSquatAsync(today, "gender=f&ageCategory=open&equipmentType=classic", "63");
+
+        // Assert
+        squat.Date.ShouldBe(ZeroKgStandardDate);
+        squat.Weight.ShouldBe(0m);
+        squat.IsNew.ShouldBeFalse();
+    }
+
+    private async Task<RecordEntry> GetSquatAsync(DateOnly today, string query, string weightClass)
+    {
+        FixedTimeProvider clock = new(new DateTimeOffset(today.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero));
+        await using WebApplicationFactory<Program> clockFactory = fixture.Factory!.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using HttpClient client = clockFactory.CreateClient();
+
+        List<RecordGroup>? groups = await client.GetFromJsonAsync<List<RecordGroup>>(
+            $"{RecordsPath}?{query}",
+            CancellationToken.None);
+
+        groups.ShouldNotBeNull();
+        return groups.First(g => g.Lift == "squat").Records.Single(r => r.WeightCategory == weightClass);
+    }
+
     private async Task<string> CreateAthleteAsync(string prefix, string gender, DateOnly dateOfBirth)
     {
         string firstName = $"{prefix}{_suffix}";
@@ -297,5 +388,10 @@ public sealed class GetRecordsByEraTests(CollectionFixture fixture) : IAsyncLife
             CancellationToken.None);
 
         response.EnsureSuccessStatusCode();
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 }
