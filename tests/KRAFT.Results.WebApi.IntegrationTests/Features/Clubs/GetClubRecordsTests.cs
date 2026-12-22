@@ -26,6 +26,8 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
     private const string TestCreatedBy = "club-records-test";
     private const decimal StandardWithLifterWeight = 222.5m;
     private const decimal StandardWithoutLifterWeight = 240.0m;
+    private const decimal TotalWilksWeight = 345.67m;
+    private const decimal TotalIpfPointsWeight = 456.78m;
 
     private static readonly int MeetYear = DateTime.UtcNow.Year - 2;
 
@@ -44,6 +46,9 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
     private string _transferredSlug = string.Empty;
     private string _supersededSlug = string.Empty;
     private string _otherClubLifterSlug = string.Empty;
+    private string _tieClubSlug = string.Empty;
+    private string _tieFirstByNameSlug = string.Empty;
+    private string _tieSecondByNameSlug = string.Empty;
     private int _transferredParticipationId;
 
     public async ValueTask InitializeAsync()
@@ -76,7 +81,18 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
         int otherParticipationId = await AddParticipantAsync(laterMeetId, _otherClubLifterSlug, otherClubId, 92m);
         await RecordFullTotalAsync(laterMeetId, otherParticipationId, 190m, 90m, 190m);
 
+        // Two holders with equal record counts, in equipped slots no other lifter here holds.
+        int tieClubId;
+        (_tieClubSlug, tieClubId) = await CreateClubAsync();
+        _tieSecondByNameSlug = await CreateAthleteAsync("Zeta", tieClubId);
+        int zetaParticipationId = await AddParticipantAsync(equippedMeetId, _tieSecondByNameSlug, tieClubId, 90m);
+        await RecordFullTotalAsync(equippedMeetId, zetaParticipationId, 250m, 160m, 280m);
+        _tieFirstByNameSlug = await CreateAthleteAsync("Alfa", tieClubId, gender: "f");
+        int alfaParticipationId = await AddParticipantAsync(equippedMeetId, _tieFirstByNameSlug, tieClubId, 60m);
+        await RecordFullTotalAsync(equippedMeetId, alfaParticipationId, 150m, 90m, 180m);
+
         await SeedStandardsAsync(_transferredParticipationId);
+        await SeedPointsRecordsAsync(supersededParticipationId);
     }
 
     public async ValueTask DisposeAsync()
@@ -210,6 +226,29 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
         records.Holders[0].Records.Count.ShouldBeGreaterThan(records.Holders[1].Records.Count);
     }
 
+    [Fact]
+    public async Task OrdersHoldersWithEqualRecordCountsByName()
+    {
+        // Act
+        ClubRecords records = await GetRecordsAsync(_tieClubSlug);
+
+        // Assert
+        records.Holders.Select(h => h.Records.Count).Distinct().Count().ShouldBe(1);
+        records.Holders.Select(h => h.AthleteSlug).ShouldBe([_tieFirstByNameSlug, _tieSecondByNameSlug]);
+    }
+
+    [Fact]
+    public async Task ExcludesTotalWilksAndTotalIpfPointsRecords()
+    {
+        // Act
+        ClubRecords records = await GetRecordsAsync(_clubSlug);
+
+        // Assert
+        List<decimal> weights = records.Holders.SelectMany(h => h.Records).Select(r => r.Weight).ToList();
+        weights.ShouldNotContain(TotalWilksWeight);
+        weights.ShouldNotContain(TotalIpfPointsWeight);
+    }
+
     private static int LiftOrder(string lift) =>
         lift switch
         {
@@ -260,6 +299,35 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
             """);
     }
 
+    private async Task SeedPointsRecordsAsync(int participationId)
+    {
+        // Points records exist only in legacy data; record computation never writes them.
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+
+        int deadliftAttemptId = await dbContext.Set<Attempt>()
+            .Where(a => a.ParticipationId == participationId)
+            .Where(a => a.Discipline == Discipline.Deadlift)
+            .Select(a => a.AttemptId)
+            .SingleAsync(CancellationToken.None);
+
+        int era = TestSeedConstants.Era.CurrentId;
+        int open = TestSeedConstants.AgeCategory.OpenId;
+        int weight93 = TestSeedConstants.WeightCategory.Id93Kg;
+        string date = $"{MeetYear}-03-15";
+
+        await fixture.ExecuteSqlAsync(
+            $"""
+            INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
+            VALUES ({era}, {open}, {weight93}, 7, {TotalWilksWeight}, {date}, 0, {deadliftAttemptId}, 1, 1, {TestCreatedBy})
+            """);
+        await fixture.ExecuteSqlAsync(
+            $"""
+            INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
+            VALUES ({era}, {open}, {weight93}, 8, {TotalIpfPointsWeight}, {date}, 0, {deadliftAttemptId}, 1, 1, {TestCreatedBy})
+            """);
+    }
+
     private async Task<(string Slug, int ClubId)> CreateClubAsync()
     {
         CreateClubCommand command = new CreateClubCommandBuilder().Build();
@@ -276,7 +344,7 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
         return (club.Slug, clubId);
     }
 
-    private async Task<string> CreateAthleteAsync(string prefix, int clubId)
+    private async Task<string> CreateAthleteAsync(string prefix, int clubId, string gender = "m")
     {
         string firstName = $"{prefix}{_suffix}";
         string lastName = "Clubrec";
@@ -284,7 +352,7 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
         CreateAthleteCommand command = new CreateAthleteCommandBuilder()
             .WithFirstName(firstName)
             .WithLastName(lastName)
-            .WithGender("m")
+            .WithGender(gender)
             .WithDateOfBirth(new DateOnly(1990, 6, 15))
             .WithClubId(clubId)
             .Build();
