@@ -1,11 +1,11 @@
 @using KRAFT.Results.Contracts.Meets
 
-<section class="meet-month">
-    @if (HeadingLevel == 3)
+<section class="@(ShowHeading ? "meet-month" : "meet-month meet-month-continued")">
+    @if (ShowHeading && HeadingLevel == 3)
     {
         <h3 class="meet-month-heading">@Month</h3>
     }
-    else
+    else if (ShowHeading)
     {
         <h2 class="meet-month-heading">@Month</h2>
     }
@@ -27,4 +27,8 @@
     // 3 when the panel sits under a section heading.
     [Parameter]
     public int HeadingLevel { get; set; } = 2;
+
+    // False for the rest of a month split by the today line, whose heading is above the first part.
+    [Parameter]
+    public bool ShowHeading { get; set; } = true;
 }

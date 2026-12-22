@@ -1,0 +1,71 @@
+@using KRAFT.Results.Contracts.Meets
+
+@if (Years.Count > 0)
+{
+    <nav class="meet-board" aria-label="Velja ár">
+        <div class="meet-board-grid meet-board-digits" aria-hidden="true">
+            <span></span>
+            @for (int digit = 0; digit < 10; digit++)
+            {
+                <span>@digit</span>
+            }
+        </div>
+        @for (int decade = FirstDecade; decade <= LastDecade; decade += 10)
+        {
+            <div class="meet-board-grid meet-board-row">
+                <span class="meet-board-decade">@decade</span>
+                @for (int year = decade; year < decade + 10; year++)
+                {
+                    @if (_counts.TryGetValue(year, out int count))
+                    {
+                        string name = $"{year}, {count} mót";
+                        <a class="meet-board-cell meet-board-square meet-board-level-@Level(count)"
+                           href="@($"/meets/{year}")"
+                           aria-label="@name"
+                           title="@name"
+                           aria-current="@(year == SelectedYear ? "page" : null)">@((year % 100).ToString("00", System.Globalization.CultureInfo.InvariantCulture))</a>
+                    }
+                    else
+                    {
+                        <span class="meet-board-cell"></span>
+                    }
+                }
+            </div>
+        }
+        <p class="meet-board-legend">
+            Fjöldi móta:
+            <span class="meet-board-legend-step"><i class="meet-board-swatch meet-board-level-1"></i>1–9</span>
+            <span class="meet-board-legend-step"><i class="meet-board-swatch meet-board-level-2"></i>10–19</span>
+            <span class="meet-board-legend-step"><i class="meet-board-swatch meet-board-level-3"></i>20–29</span>
+            <span class="meet-board-legend-step"><i class="meet-board-swatch meet-board-level-4"></i>30 eða fleiri</span>
+        </p>
+    </nav>
+}
+
+@code {
+    private Dictionary<int, int> _counts = [];
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<MeetYearCount> Years { get; set; }
+
+    // The year whose page shows the board; null on the overview.
+    [Parameter]
+    public int? SelectedYear { get; set; }
+
+    private int FirstDecade => Years.Min(y => y.Year) / 10 * 10;
+
+    private int LastDecade => Years.Max(y => y.Year) / 10 * 10;
+
+    protected override void OnParametersSet()
+    {
+        _counts = Years.ToDictionary(y => y.Year, y => y.MeetCount);
+    }
+
+    private static int Level(int count) => count switch
+    {
+        >= 30 => 4,
+        >= 20 => 3,
+        >= 10 => 2,
+        _ => 1,
+    };
+}

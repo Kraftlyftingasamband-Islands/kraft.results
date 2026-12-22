@@ -14,7 +14,7 @@
         }
         else
         {
-            <YearNav Label="Mót" Year="@Year" BaseUrl="/meets" />
+            <MeetYearHeader Year="@Year" Years="_page?.Years.Years" Expanded="_boardOpen" OnToggle="ToggleBoard" />
         }
     </TitleContent>
 </PageHeader>
@@ -22,26 +22,30 @@
 @if (IsOverview)
 {
     @* A loader of its own type, so data kept from the server render never crosses to a year page. *@
-    <DataLoader T="MeetOverview" Loader="LoadOverviewAsync" Noun="mót">
-        <ChildContent Context="overview">
+    <DataLoader T="MeetOverviewPage" Loader="LoadOverviewAsync" Noun="mót">
+        <ChildContent Context="page">
             <div class="content-column">
-                <MeetOverviewSections Overview="overview" />
+                <MeetOverviewSections Overview="page.Overview" Years="page.Years.Years" />
             </div>
         </ChildContent>
     </DataLoader>
 }
 else
 {
-    <DataLoader @key="Year" T="IReadOnlyCollection<MeetSummary>" Loader="LoadYearAsync" Noun="mót">
-        <ChildContent Context="meets">
+    <DataLoader @key="Year" T="MeetYearPage" Loader="LoadYearAsync" OnLoaded="OnYearLoaded" Noun="mót">
+        <ChildContent Context="page">
             <div class="content-column">
-                @if (meets.Count == 0)
+                @if (page.Meets.Count == 0)
                 {
                     <p class="meet-index-empty">Engin mót skráð árið @Year.</p>
                 }
-                @foreach (IGrouping<string, MeetSummary> group in meets.GroupBy(x => DisplayFormat.MonthName(x.StartDate)))
+                @if (_boardOpen)
                 {
-                    <MeetMonthPanel @key="group.Key" Month="@group.Key" Meets="group.ToList()" />
+                    <MeetYearBoard Years="page.Years.Years" SelectedYear="Year" />
+                }
+                @if (page.Meets.Count > 0)
+                {
+                    <MeetYearList Meets="page.Meets" Today="@(page.Years.Today.Year == Year ? page.Years.Today : null)" />
                 }
             </div>
         </ChildContent>
@@ -49,18 +53,62 @@ else
 }
 
 @code {
+    private MeetYearPage? _page;
+    private bool _boardOpen;
+    private int _shownYear;
+
     [Parameter]
     public int Year { get; set; }
 
     private bool IsOverview => Year == 0;
 
-    private async Task<MeetOverview?> LoadOverviewAsync()
+    protected override void OnParametersSet()
     {
-        return await HttpClient.GetFromJsonAsync<MeetOverview>("/meets/overview");
+        if (Year == _shownYear)
+        {
+            return;
+        }
+
+        _shownYear = Year;
+        _page = null;
+        _boardOpen = false;
     }
 
-    private async Task<IReadOnlyCollection<MeetSummary>?> LoadYearAsync()
+    private async Task<MeetOverviewPage?> LoadOverviewAsync()
     {
-        return await HttpClient.GetFromJsonAsync<IReadOnlyCollection<MeetSummary>>($"/meets?year={Year}");
+        Task<MeetOverview?> overview = HttpClient.GetFromJsonAsync<MeetOverview>("/meets/overview");
+        Task<MeetYears?> years = LoadYearsAsync();
+        await Task.WhenAll(overview, years);
+
+        return await overview is { } loadedOverview && await years is { } yearCounts
+            ? new MeetOverviewPage(loadedOverview, yearCounts)
+            : null;
+    }
+
+    private Task<MeetYears?> LoadYearsAsync() =>
+        HttpClient.GetFromJsonAsync<MeetYears>("/meets/years");
+
+    private async Task<MeetYearPage?> LoadYearAsync()
+    {
+        Task<List<MeetSummary>?> meets = HttpClient.GetFromJsonAsync<List<MeetSummary>>($"/meets?year={Year}");
+        Task<MeetYears?> years = LoadYearsAsync();
+        await Task.WhenAll(meets, years);
+
+        return await meets is { } meetList && await years is { } yearCounts
+            ? new MeetYearPage(meetList, yearCounts)
+            : null;
+    }
+
+    private void OnYearLoaded(MeetYearPage page)
+    {
+        _page = page;
+
+        // A year without meets opens the board under its message, so the way on is one tap away.
+        _boardOpen = page.Meets.Count == 0;
+    }
+
+    private void ToggleBoard()
+    {
+        _boardOpen = !_boardOpen;
     }
 }

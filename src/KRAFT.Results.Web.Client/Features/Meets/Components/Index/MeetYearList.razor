@@ -1,0 +1,75 @@
+@using KRAFT.Results.Contracts.Meets
+
+@for (int i = 0; i < _months.Count; i++)
+{
+    MonthGroup month = _months[i];
+    int split = _todayIndex - month.Start;
+    bool lineBefore = split == 0;
+    bool lineInside = split > 0 && split < month.Meets.Count;
+    bool lineAfterLast = i == _months.Count - 1 && split == month.Meets.Count;
+
+    @if (lineBefore)
+    {
+        @TodayLine
+    }
+    @if (lineInside)
+    {
+        <MeetMonthPanel Month="@month.Name" Meets="month.Meets.Take(split).ToList()" />
+        @TodayLine
+        <MeetMonthPanel Month="@month.Name" Meets="month.Meets.Skip(split).ToList()" ShowHeading="false" />
+    }
+    else
+    {
+        <MeetMonthPanel Month="@month.Name" Meets="month.Meets" />
+    }
+    @if (lineAfterLast)
+    {
+        @TodayLine
+    }
+}
+
+@code {
+    private List<MonthGroup> _months = [];
+
+    // Index of the meet the today line goes before; -1 when there is no line.
+    private int _todayIndex = -1;
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<MeetSummary> Meets { get; set; }
+
+    // Set only on the current year's page.
+    [Parameter]
+    public DateOnly? Today { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _months = [];
+        int start = 0;
+        foreach (IGrouping<string, MeetSummary> group in Meets.GroupBy(x => DisplayFormat.MonthName(x.StartDate)))
+        {
+            List<MeetSummary> meets = group.ToList();
+            _months.Add(new MonthGroup(group.Key, meets, start));
+            start += meets.Count;
+        }
+
+        _todayIndex = Today is null ? -1 : FirstUnfinishedIndex();
+    }
+
+    // Upcoming and ongoing come from the server; the client compares no dates (DOMAIN.md § Upcoming flag).
+    private int FirstUnfinishedIndex()
+    {
+        for (int i = 0; i < Meets.Count; i++)
+        {
+            if (Meets[i].IsUpcoming || Meets[i].IsOngoing)
+            {
+                return i;
+            }
+        }
+
+        return Meets.Count;
+    }
+
+    private RenderFragment TodayLine => @<p class="meet-today"><span>Í dag, @DisplayFormat.DayMonthLong(Today!.Value)</span></p>;
+
+    private sealed record MonthGroup(string Name, List<MeetSummary> Meets, int Start);
+}

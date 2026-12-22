@@ -15,6 +15,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 
 public sealed class MeetIndexTests : IDisposable
 {
+    private static readonly MeetYears Years = new([new(2022, 32), new(2024, 32), new(2026, 38)], new DateOnly(2026, 12, 21));
+
     private readonly BunitContext _context = new();
 
     [Fact]
@@ -95,7 +97,7 @@ public sealed class MeetIndexTests : IDisposable
     }
 
     [Fact]
-    public void YearNavRemainsVisible_WhileLoading()
+    public void YearHeadingRemainsVisible_WhileLoading()
     {
         // Arrange
         RegisterHttpClient([], delay: true);
@@ -104,8 +106,8 @@ public sealed class MeetIndexTests : IDisposable
         IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
             parameters => parameters.Add(p => p.Year, 2024));
 
-        // Assert — YearNav is outside DataLoader and always renders
-        cut.Find(".year-nav").ShouldNotBeNull();
+        // Assert
+        cut.Find("h1 > button").TextContent.Trim().ShouldBe("Mót 2024");
     }
 
     [Fact]
@@ -153,17 +155,129 @@ public sealed class MeetIndexTests : IDisposable
     }
 
     [Fact]
-    public void YearPage_LabelsYearNavMot()
+    public void WhenYearHasNoMeets_ShowsTheBoardBelowTheMessage()
     {
         // Arrange
-        RegisterHttpClient([], delay: true);
+        RegisterHttpClient([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
+            parameters => parameters.Add(p => p.Year, 2031));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".meet-index-empty + .meet-board").ShouldNotBeNull();
+            cut.FindAll(".meet-board").Count.ShouldBe(1);
+            cut.Find("a[aria-label='Fyrra ár']").GetAttribute("href").ShouldBe("/meets/2026");
+        });
+    }
+
+    [Fact]
+    public void YearPage_BoardStartsClosed()
+    {
+        // Arrange
+        RegisterHttpClient([Meet("nationals-2024", new DateOnly(2024, 3, 15))]);
 
         // Act
         IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
             parameters => parameters.Add(p => p.Year, 2024));
 
         // Assert
-        cut.Find(".year-label").TextContent.ShouldBe("Mót");
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("a.meet-row");
+            cut.Find("h1 > button").GetAttribute("aria-expanded").ShouldBe("false");
+            cut.FindAll(".meet-board").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void YearPage_HeadingOpensTheBoard_WithTheYearMarkedCurrent()
+    {
+        // Arrange
+        RegisterHttpClient([Meet("nationals-2024", new DateOnly(2024, 3, 15))]);
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
+            parameters => parameters.Add(p => p.Year, 2024));
+        cut.WaitForAssertion(() => cut.Find("a.meet-row"));
+
+        // Act
+        cut.Find("h1 > button").Click();
+
+        // Assert
+        cut.Find("h1 > button").GetAttribute("aria-expanded").ShouldBe("true");
+        cut.Find(".meet-board [aria-current='page']").GetAttribute("href").ShouldBe("/meets/2024");
+    }
+
+    [Fact]
+    public void YearPage_HeadingClosesAnOpenBoard()
+    {
+        // Arrange
+        RegisterHttpClient([Meet("nationals-2024", new DateOnly(2024, 3, 15))]);
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
+            parameters => parameters.Add(p => p.Year, 2024));
+        cut.WaitForAssertion(() => cut.Find("a.meet-row"));
+        cut.Find("h1 > button").Click();
+
+        // Act
+        cut.Find("h1 > button").Click();
+
+        // Assert
+        cut.Find("h1 > button").GetAttribute("aria-expanded").ShouldBe("false");
+        cut.FindAll(".meet-board").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void YearPage_ArrowsSkipYearsWithoutMeets()
+    {
+        // Arrange
+        RegisterHttpClient([Meet("nationals-2024", new DateOnly(2024, 3, 15))]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
+            parameters => parameters.Add(p => p.Year, 2024));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("a[aria-label='Fyrra ár']").GetAttribute("href").ShouldBe("/meets/2022");
+            cut.Find("a[aria-label='Næsta ár']").GetAttribute("href").ShouldBe("/meets/2026");
+        });
+    }
+
+    [Fact]
+    public void CurrentYear_ShowsTodayLineAfterFinishedMeets()
+    {
+        // Arrange
+        RegisterHttpClient([Meet("finished", new DateOnly(2026, 11, 29)), Meet("next", new DateOnly(2026, 12, 28), isUpcoming: true)]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
+            parameters => parameters.Add(p => p.Year, 2026));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.FindAll("a.meet-row, .meet-today")
+                .Select(x => x.ClassList.Contains("meet-today") ? x.TextContent.Trim() : x.GetAttribute("href"))
+                .ShouldBe(["/meets/finished", "Í dag, 21. desember", "/meets/next"]));
+    }
+
+    [Fact]
+    public void OtherYear_ShowsNoTodayLine()
+    {
+        // Arrange
+        RegisterHttpClient([Meet("nationals-2024", new DateOnly(2024, 3, 15))]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
+            parameters => parameters.Add(p => p.Year, 2024));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("a.meet-row");
+            cut.FindAll(".meet-today").ShouldBeEmpty();
+        });
     }
 
     [Fact]
@@ -191,7 +305,7 @@ public sealed class MeetIndexTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() =>
-            cut.FindAll("h2").Select(x => x.TextContent).ShouldBe(["Framundan", "Nýjustu úrslit"]));
+            cut.FindAll("h2").Select(x => x.TextContent).ShouldBe(["Framundan", "Nýjustu úrslit", "Öll ár"]));
     }
 
     [Fact]
@@ -315,6 +429,26 @@ public sealed class MeetIndexTests : IDisposable
     }
 
     [Fact]
+    public void Overview_ShowsTheBoardUnderOllAr_WithNoCurrentYear()
+    {
+        // Arrange
+        RegisterOverview(new MeetOverview([], []));
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement section = cut.FindAll("section.meet-overview-section")[2];
+            section.QuerySelector("h2")!.TextContent.ShouldBe("Öll ár");
+            section.QuerySelectorAll(".meet-board a").Select(x => x.GetAttribute("href"))
+                .ShouldBe(["/meets/2022", "/meets/2024", "/meets/2026"]);
+            section.QuerySelectorAll("[aria-current]").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
     public void MovingFromOverviewToYear_NeverShowsKeptOverviewData()
     {
         // Arrange
@@ -341,8 +475,8 @@ public sealed class MeetIndexTests : IDisposable
         _context.Dispose();
     }
 
-    private static MeetSummary Meet(string slug, DateOnly startDate) =>
-        new(slug, slug, "Reykjavík", startDate, null, "Kraftlyftingar", "Kraftlyftingar", false, false, false, false, 0);
+    private static MeetSummary Meet(string slug, DateOnly startDate, bool isUpcoming = false) =>
+        new(slug, slug, "Reykjavík", startDate, null, "Kraftlyftingar", "Kraftlyftingar", false, false, isUpcoming, false, 0);
 
     private static List<MeetSummary> UpcomingMeets(int count) =>
         Enumerable.Range(1, count)
@@ -358,7 +492,7 @@ public sealed class MeetIndexTests : IDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(List<MeetSummary> meets, bool delay = false)
     {
-        MockHttpMessageHandler<MeetSummary> handler = new(meets, delay);
+        MeetsApiHandler handler = new(new MeetOverview([], []), meets, delay);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -367,7 +501,7 @@ public sealed class MeetIndexTests : IDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterOverview(MeetOverview overview, List<MeetSummary>? yearMeets = null)
     {
-        OverviewHttpMessageHandler handler = new(overview, yearMeets ?? []);
+        MeetsApiHandler handler = new(overview, yearMeets ?? [], delay: false);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -382,15 +516,23 @@ public sealed class MeetIndexTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class OverviewHttpMessageHandler(MeetOverview overview, List<MeetSummary> yearMeets) : HttpMessageHandler
+    private sealed class MeetsApiHandler(MeetOverview overview, List<MeetSummary> yearMeets, bool delay) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            JsonContent content = request.RequestUri!.AbsolutePath == "/meets/overview"
-                ? JsonContent.Create(overview)
-                : JsonContent.Create(yearMeets);
+            if (delay)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            JsonContent content = request.RequestUri!.AbsolutePath switch
+            {
+                "/meets/overview" => JsonContent.Create(overview),
+                "/meets/years" => JsonContent.Create(Years),
+                _ => JsonContent.Create(yearMeets),
+            };
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         }
     }
 }

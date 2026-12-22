@@ -1,0 +1,61 @@
+@using KRAFT.Results.Contracts.Meets
+
+<nav class="meet-year-nav" aria-label="Velja ár">
+    @if (PreviousYear is int previous)
+    {
+        <a class="meet-year-arrow" href="@($"/meets/{previous}")" aria-label="Fyrra ár">@PreviousIcon</a>
+    }
+    else
+    {
+        <span class="meet-year-arrow meet-year-arrow-disabled" aria-disabled="true" aria-label="Fyrra ár">@PreviousIcon</span>
+    }
+
+    <h1 class="meet-year-heading">
+        <button type="button" class="meet-year-toggle" aria-expanded="@(Expanded ? "true" : "false")" @onclick="OnToggle">
+            Mót @Year
+            <svg class="meet-year-chevron" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="m3 6 5 5 5-5" />
+            </svg>
+        </button>
+    </h1>
+
+    @if (NextYear is int next)
+    {
+        <a class="meet-year-arrow" href="@($"/meets/{next}")" aria-label="Næsta ár">@NextIcon</a>
+    }
+    else
+    {
+        <span class="meet-year-arrow meet-year-arrow-disabled" aria-disabled="true" aria-label="Næsta ár">@NextIcon</span>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired]
+    public int Year { get; set; }
+
+    // Null while the years are loading; both arrows stay disabled until then.
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MeetYearCount>? Years { get; set; }
+
+    [Parameter]
+    public bool Expanded { get; set; }
+
+    [Parameter]
+    public EventCallback OnToggle { get; set; }
+
+    private int? PreviousYear => Years?
+        .Where(y => y.Year < Year)
+        .Select(y => (int?)y.Year)
+        .Max();
+
+    private int? NextYear => Years?
+        .Where(y => y.Year > Year)
+        .Select(y => (int?)y.Year)
+        .Min();
+
+    private static readonly RenderFragment PreviousIcon =
+        @<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>;
+
+    private static readonly RenderFragment NextIcon =
+        @<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>;
+}
