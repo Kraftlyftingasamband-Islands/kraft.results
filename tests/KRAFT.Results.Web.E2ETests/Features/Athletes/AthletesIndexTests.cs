@@ -14,7 +14,7 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
 {
     private const int MaxSearchAttempts = 20;
 
-    private static readonly string SeededAthleteName = $"{TestSeedConstants.Athlete.FirstName} {TestSeedConstants.Athlete.LastName}";
+    private const string SeededAthleteName = $"{TestSeedConstants.Athlete.FirstName} {TestSeedConstants.Athlete.LastName}";
 
     private readonly PlaywrightFixture _fixture = fixture;
 
