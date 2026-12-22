@@ -3,6 +3,8 @@
 // The first four meets serve the same participations: a domestic meet with results, an international
 // meet with results, an upcoming international meet with registered lifters and an old domestic
 // meet whose body weights are unknown. The last is a meet with open and age classes.
+// The gallery serves many photos for the domestic meet, three for the international meet and
+// none for the old meet; /images stands in for the external image host.
 (string Slug, string Fixture, string Participations)[] meets =
 [
     ("visual-review-meet", "meet.json", "participations.json"),
@@ -10,6 +12,13 @@
     ("visual-review-registrations", "meet-registrations.json", "participations.json"),
     ("visual-review-old-meet", "meet-old.json", "participations.json"),
     ("visual-review-open-and-age-classes", "meet-open-and-age-classes.json", "participations-open-and-age-classes.json"),
+];
+
+(string Slug, string Photos)[] galleries =
+[
+    ("visual-review-meet", "photos.json"),
+    ("visual-review-international", "photos-few.json"),
+    ("visual-review-old-meet", "photos-empty.json"),
 ];
 
 string fixtures = Path.Combine(AppContext.BaseDirectory, "fixtures");
@@ -33,6 +42,39 @@ foreach ((string slug, string fixture, string participations) in meets)
     app.MapGet($"/meets/{slug}/participations", () => Fixture(participations));
     app.MapGet($"/meets/{slug}/team-points", () => Results.Text("{\"women\":[],\"men\":[],\"combined\":[]}", "application/json"));
 }
+
+foreach ((string slug, string photos) in galleries)
+{
+    app.MapGet($"/meets/{slug}/photos", () => Fixture(photos));
+}
+
+// A placeholder photo letterboxed in the requested box, like the image host's resized variants.
+// "broken-" files answer 404 and the large variant of "slow-" files never arrives in time.
+app.MapGet("/images/{file}", async (string file, int width, int height, CancellationToken cancellationToken) =>
+{
+    if (file.StartsWith("broken-", StringComparison.Ordinal))
+    {
+        return Results.NotFound();
+    }
+
+    if (file.StartsWith("slow-", StringComparison.Ordinal) && width > 75)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+    }
+
+    int hue = (file.Sum(c => c) * 37) % 360;
+    int photoHeight = Math.Min(height, width * 3 / 4);
+    int top = (height - photoHeight) / 2;
+    string svg = $"""
+        <svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
+          <rect width="{width}" height="{height}" fill="#000"/>
+          <rect y="{top}" width="{width}" height="{photoHeight}" fill="hsl({hue} 35% 45%)"/>
+          <circle cx="{width / 2}" cy="{top + (photoHeight * 2 / 5)}" r="{photoHeight / 6}" fill="hsl({hue} 30% 75%)"/>
+          <rect x="{width / 4}" y="{top + (photoHeight * 3 / 5)}" width="{width / 2}" height="{photoHeight / 3}" rx="{width / 20}" fill="hsl({hue} 30% 70%)"/>
+        </svg>
+        """;
+    return Results.Text(svg, "image/svg+xml");
+});
 
 app.MapGet("/athletes", () => Results.Text("[]", "application/json"));
 app.MapGet("/meets", () => Results.Text("[]", "application/json"));

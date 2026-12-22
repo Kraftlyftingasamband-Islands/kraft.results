@@ -13,6 +13,9 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Meets;
 public sealed class GetMeetPhotosTests(CollectionFixture fixture) : IAsyncLifetime
 {
     private const string BasePath = "/meets";
+    private const string MeetLocation = "Laugardalshöll";
+
+    private static readonly DateOnly MeetStartDate = new(2004, 4, 24);
 
     private readonly HttpClient _httpClient = fixture.Factory!.CreateClient();
     private readonly HttpClient _authorizedClient = fixture.CreateAuthorizedHttpClient();
@@ -22,7 +25,10 @@ public sealed class GetMeetPhotosTests(CollectionFixture fixture) : IAsyncLifeti
 
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
-        CreateMeetCommand meetCommand = new CreateMeetCommandBuilder().Build();
+        CreateMeetCommand meetCommand = new CreateMeetCommandBuilder()
+            .WithStartDate(MeetStartDate)
+            .WithLocation(MeetLocation)
+            .Build();
 
         HttpResponseMessage createMeetResponse = await _authorizedClient.PostAsJsonAsync(
             "/meets",
@@ -199,5 +205,45 @@ public sealed class GetMeetPhotosTests(CollectionFixture fixture) : IAsyncLifeti
         MeetPhotos? result = await response.Content.ReadFromJsonAsync<MeetPhotos>(CancellationToken.None);
         result.ShouldNotBeNull();
         result.MeetTitle.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task Always_ReturnsMeetStartDateAndLocation()
+    {
+        // Arrange & Act
+        MeetPhotos? result = await _httpClient.GetFromJsonAsync<MeetPhotos>(
+            $"{BasePath}/{_meetSlug}/photos",
+            CancellationToken.None);
+
+        // Assert
+        result.ShouldNotBeNull();
+        result.StartDate.ShouldBe(MeetStartDate);
+        result.Location.ShouldBe(MeetLocation);
+    }
+
+    [Fact]
+    public async Task WhenMeetHasNoLocation_ReturnsNullLocation()
+    {
+        // Arrange
+        CreateMeetCommand meetCommand = new CreateMeetCommandBuilder().WithLocation(null).Build();
+        HttpResponseMessage createMeetResponse = await _authorizedClient.PostAsJsonAsync("/meets", meetCommand, CancellationToken.None);
+        createMeetResponse.EnsureSuccessStatusCode();
+        string slug = createMeetResponse.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            // Act
+            MeetPhotos? result = await _httpClient.GetFromJsonAsync<MeetPhotos>(
+                $"{BasePath}/{slug}/photos",
+                CancellationToken.None);
+
+            // Assert
+            result.ShouldNotBeNull();
+            result.Location.ShouldBeNull();
+        }
+        finally
+        {
+            await _authorizedClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
     }
 }

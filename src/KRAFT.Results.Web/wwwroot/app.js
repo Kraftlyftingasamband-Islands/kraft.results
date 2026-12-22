@@ -70,6 +70,13 @@ window.Kraftresults = {
             }
         });
     },
+    revealCurrent: function (strip) {
+        // Centres the current photo in the viewer's sideways strip, without scrolling the page.
+        if (!strip) { return; }
+        const current = strip.querySelector('[aria-current="true"]');
+        if (!current) { return; }
+        strip.scrollLeft = current.offsetLeft - strip.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+    },
     closeDialog: function (id) {
         const dialog = document.getElementById(id);
         if (dialog && dialog.open) {

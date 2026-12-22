@@ -9,12 +9,12 @@ internal sealed class GetMeetPhotosHandler(ResultsDbContext dbContext)
 {
     public async Task<MeetPhotos?> Handle(string slug, CancellationToken cancellationToken)
     {
-        string? meetTitle = await dbContext.Set<Meet>()
+        MeetHeader? meet = await dbContext.Set<Meet>()
             .Where(m => m.Slug == slug)
-            .Select(m => m.Title)
+            .Select(m => new MeetHeader(m.Title, m.StartDate, m.Location))
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (meetTitle is null)
+        if (meet is null)
         {
             return null;
         }
@@ -27,6 +27,11 @@ internal sealed class GetMeetPhotosHandler(ResultsDbContext dbContext)
             .Select(p => new PhotoSummary(p.ImageFilename!, p.Photographer))
             .ToListAsync(cancellationToken);
 
-        return new MeetPhotos(meetTitle, photos);
+        // The Location column defaults to an empty string, which means the meet has no place.
+        string? location = string.IsNullOrWhiteSpace(meet.Location) ? null : meet.Location;
+
+        return new MeetPhotos(meet.Title, DateOnly.FromDateTime(meet.StartDate), location, photos);
     }
+
+    private sealed record MeetHeader(string Title, DateTime StartDate, string? Location);
 }
