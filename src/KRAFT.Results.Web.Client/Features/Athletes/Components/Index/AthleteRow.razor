@@ -1,0 +1,50 @@
+<li class="athlete-row">
+    @if (ShowInitialColumn)
+    {
+        <span class="athlete-initial" aria-hidden="true">@Initial</span>
+    }
+    <span class="athlete-who">
+        @if (Athlete.Slug is not null)
+        {
+            <a class="athlete-name" href="@($"/athletes/{Athlete.Slug}")">@Athlete.Name</a>
+        }
+        else
+        {
+            <span class="athlete-name">@Athlete.Name</span>
+        }
+        <span class="athlete-meta">
+            @if (Athlete.YearOfBirth is int yearOfBirth)
+            {
+                <span class="athlete-born">f. @yearOfBirth</span>
+            }
+            @if (Athlete.Club is not null)
+            {
+                <span class="athlete-club">@Athlete.Club</span>
+            }
+        </span>
+    </span>
+    <span class="athlete-end">
+        @if (Athlete.RecentWeightCategories is { Count: > 0 } weightCategories)
+        {
+            <span class="athlete-classes">
+                <span class="visually-hidden">Þyngdarflokkar</span>
+                @foreach (string weightCategory in weightCategories)
+                {
+                    <span class="athlete-class">@weightCategory</span>
+                }
+            </span>
+        }
+        <span class="athlete-meets">@Athlete.ParticipationCount mót</span>
+    </span>
+</li>
+
+@code {
+    [Parameter, EditorRequired]
+    public required AthleteListItem Athlete { get; set; }
+
+    [Parameter]
+    public string? Initial { get; set; }
+
+    [Parameter]
+    public bool ShowInitialColumn { get; set; }
+}

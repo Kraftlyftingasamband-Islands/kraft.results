@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 using KRAFT.Results.Contracts.Clubs;
 
 using KRAFT.Results.WebApi.Features.Participations;
@@ -22,9 +24,8 @@ internal sealed class GetClubDetailsHandler
     {
         DateTime today = DateTime.UtcNow.Date;
         int activeFromYear = today.Year - 1;
+        Expression<Func<Participation, bool>> competed = Competed.On(today);
 
-        // A member competed when they have a participation with attempts, for any club,
-        // in a meet with published results that has started (DOMAIN.md § Club).
         ClubDetails? details = await _dbContext.Set<Club>()
             .Where(x => x.Slug == slug)
             .Select(x => new ClubDetails(
@@ -48,7 +49,8 @@ internal sealed class GetClubDetailsHandler
                         ParticipationCount = a.Participations.Count,
                         a.ProfileImageFilename,
                         LastCompetedYear = a.Participations
-                            .Where(p => p.Attempts.Count > 0 && p.Meet.PublishedResults && p.Meet.StartDate <= today)
+                            .AsQueryable()
+                            .Where(competed)
                             .Max(p => (int?)p.Meet.StartDate.Year),
                     })
                     .Select(m => new ClubMember(

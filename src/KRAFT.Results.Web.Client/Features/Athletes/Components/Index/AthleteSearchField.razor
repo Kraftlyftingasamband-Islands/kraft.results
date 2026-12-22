@@ -1,0 +1,84 @@
+@implements IDisposable
+
+<input class="athlete-search"
+       type="search"
+       autocomplete="off"
+       placeholder="Finna keppanda, virkan eða fyrrverandi"
+       aria-label="Finna keppanda"
+       @bind="_text"
+       @bind:event="oninput"
+       @bind:after="OnInputAsync" />
+
+@code {
+    internal const int MinQueryLength = 2;
+    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(250);
+
+    private string _text = string.Empty;
+    private string? _shownSearch;
+    private CancellationTokenSource? _debounceCts;
+
+    // The active search, or null; at least MinQueryLength characters, trimmed.
+    [Parameter]
+    public string? Search { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> OnSearch { get; set; }
+
+    internal static string? ActiveSearch(string? text)
+    {
+        string? trimmed = text?.Trim();
+        return trimmed is { Length: >= MinQueryLength } ? trimmed : null;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Search == _shownSearch)
+        {
+            return;
+        }
+
+        // A search from the address replaces the text. The search this field sent comes back
+        // equal to _shownSearch, so typing ahead of it is never overwritten.
+        _shownSearch = Search;
+        CancelDebounce();
+        _text = Search ?? string.Empty;
+    }
+
+    private async Task OnInputAsync()
+    {
+        CancelDebounce();
+        CancellationTokenSource cts = new();
+        _debounceCts = cts;
+
+        try
+        {
+            await Task.Delay(Debounce, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Newer input or disposal superseded this one.
+            return;
+        }
+
+        string? search = ActiveSearch(_text);
+        if (search == _shownSearch)
+        {
+            return;
+        }
+
+        _shownSearch = search;
+        await OnSearch.InvokeAsync(search);
+    }
+
+    private void CancelDebounce()
+    {
+        _debounceCts?.Cancel();
+        _debounceCts?.Dispose();
+        _debounceCts = null;
+    }
+
+    public void Dispose()
+    {
+        CancelDebounce();
+    }
+}

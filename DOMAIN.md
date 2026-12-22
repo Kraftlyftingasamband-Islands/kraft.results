@@ -243,6 +243,21 @@ When a ban is added through the Athlete aggregate root (`Athlete.AddBan`), a dom
 
 An athlete's **latest weight class** (`AthleteDetails.LatestWeightCategory`) is the weight category of their most recent non-disqualified participation, by meet start date. It is resolved on the API and shown verbatim in the athlete hero; it is `null` when the athlete has no valid participation.
 
+### Active athlete
+
+An athlete is **active** when both hold:
+
+1. They competed in the current or previous calendar year (UTC), by the rule in § Club members and activity: a participation with at least one attempt, for any club, in a meet with `PublishedResults` whose start date is not in the future. A disqualified result still counts as having competed.
+2. They are Icelandic by nationality (`Athlete.Country`) or their current club's country is Iceland. A foreign guest at an Icelandic meet whose club is foreign, or who has no club, is not active; a foreign national competing for an Icelandic club is.
+
+The "competed" rule is one predicate (`Competed.On`) shared by club member activity and the athletes page, so the two never disagree on the year window. `GET /athletes/overview` returns `ActiveFromYear` (the previous calendar year) and only the active athletes, sorted as in § Name matching, so the athletes page opens on them; former athletes are reached through search.
+
+### Recent weight classes
+
+An active athlete's **recent weight classes** (`ActiveAthlete.RecentWeightCategories`) are the distinct weight categories of their non-disqualified participations with at least one attempt, in started meets with published results, since 1 January of `ActiveFromYear`, most recent first (by meet start date, then participation). The list can be empty, for an athlete whose recent results were all disqualified.
+
+It differs from the **latest weight class**, which is a single category taken from the athlete's whole career, needs no attempt and has no date window. A weight class belongs to a result, not an athlete, so an athlete who moved between classes has several recent ones.
+
 ### Name matching
 
 `GET /athletes?search=` matches on the athlete's name, never the slug. Name and query are folded the same way: whitespace collapsed and trimmed, lower-cased, `ð` to `d`, `þ` to `th`, `æ` to `ae`, then accents removed. The query is split on whitespace and every word must occur in the folded name, in any order. A query that folds to nothing counts as blank and returns every athlete.
