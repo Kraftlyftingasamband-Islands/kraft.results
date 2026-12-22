@@ -70,7 +70,6 @@ internal sealed class UpdateMeetHandler
             command.IsInTeamCompetition,
             command.ShowWilks,
             command.ShowTeamPoints,
-            command.ShowBodyWeight,
             command.ShowTeams,
             command.RecordsPossible,
             command.IsRaw,

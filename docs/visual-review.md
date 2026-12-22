@@ -22,6 +22,7 @@ Capture:
 - <http://localhost:5100/meets/visual-review-meet> — domestic meet, clubs
 - <http://localhost:5100/meets/visual-review-international> — international meet, flags instead of clubs
 - <http://localhost:5100/meets/visual-review-registrations> — upcoming international meet, registered lifters with flags
+- <http://localhost:5100/meets/visual-review-old-meet> — old domestic meet with unknown body weights, year of birth only under each name
 
 ## Why these settings
 
@@ -38,7 +39,8 @@ Capture:
 | `GET /meets/visual-review-meet` | `fixtures/meet.json` (`MeetDetails`) |
 | `GET /meets/visual-review-international` | `fixtures/meet-international.json` (`isInternational` true) |
 | `GET /meets/visual-review-registrations` | `fixtures/meet-registrations.json` (`isInternational` and `isUpcoming` true) |
-| `GET /meets/{slug}/participations` | `fixtures/participations.json` (`MeetParticipation[]`), the same for all three meets |
+| `GET /meets/visual-review-old-meet` | `fixtures/meet-old.json` (`showBodyWeight` false) |
+| `GET /meets/{slug}/participations` | `fixtures/participations.json` (`MeetParticipation[]`), the same for all four meets |
 | `GET /meets/{slug}/team-points` | empty standings (not called: `showTeamPoints` is false) |
 | `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
 | anything else | 404 |

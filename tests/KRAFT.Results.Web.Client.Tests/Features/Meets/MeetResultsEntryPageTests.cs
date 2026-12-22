@@ -132,6 +132,23 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsAndEditsBodyWeight_WhenMeetHidesBodyWeight()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")], showBodyWeight: false);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".p-meta").TextContent.ShouldContain("1990 · 82,50 kg");
+            cut.FindAll("button.btn-edit-weight").Count.ShouldBe(1);
+        });
+    }
+
+    [Fact]
     public async Task ShowsInlineAttemptInput_WhenAttemptPillClicked()
     {
         // Arrange
@@ -238,9 +255,9 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterAdmin(List<MeetParticipation> participations, bool publishedResults = true)
+    private void RegisterAdmin(List<MeetParticipation> participations, bool publishedResults = true, bool showBodyWeight = true)
     {
-        MeetDetailsPageMockHandler handler = new(participations, publishedResults: publishedResults);
+        MeetDetailsPageMockHandler handler = new(participations, publishedResults: publishedResults, showBodyWeight: showBodyWeight);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization().SetRoles("Admin");

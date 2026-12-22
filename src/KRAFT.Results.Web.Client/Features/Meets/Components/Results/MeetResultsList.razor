@@ -15,7 +15,7 @@
                 @{ first = false; }
                 <div class="line-main">
                     <MeetResultRank Participation="p" ByPoints="ByPoints" />
-                    <div class="line-name"><MeetResultName Participation="p" ByPoints="ByPoints" /></div>
+                    <div class="line-name"><MeetResultName Participation="p" ByPoints="ByPoints" ShowBodyWeight="ShowBodyWeight" /></div>
                     <div class="line-total">
                         <strong><MeetResultTotal Participation="p" /></strong>
                         @if (ShowIpfPoints && !p.Disqualified && p.IpfPoints > 0)
@@ -61,6 +61,9 @@
     // Lifters at international meets compete for their countries, so the country replaces the club.
     [Parameter]
     public bool IsInternational { get; init; }
+
+    [Parameter]
+    public bool ShowBodyWeight { get; init; } = true;
 
     // Lists the lifters in the given order in one group, without weight-class labels.
     [Parameter]

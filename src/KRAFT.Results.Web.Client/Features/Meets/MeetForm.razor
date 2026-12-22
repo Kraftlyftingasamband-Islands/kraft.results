@@ -146,11 +146,6 @@
                                   Hint="@TeamSettingsLockReason"
                                   Disabled="@(IsLoading || TeamSettingsLocked)" />
 
-                    <ToggleSwitch @bind-Value="_model.ShowBodyWeight"
-                                  Label="Líkamsþyngd"
-                                  Id="show-body-weight"
-                                  Disabled="@IsLoading" />
-
                     <ToggleSwitch @bind-Value="_model.ShowTeams"
                                   Label="Lið keppanda"
                                   Id="show-teams"
@@ -246,7 +241,6 @@
             _model.IsInTeamCompetition = InitialValues.IsInTeamCompetition;
             _model.ShowWilks = InitialValues.ShowWilks;
             _model.ShowTeamPoints = InitialValues.ShowTeamPoints;
-            _model.ShowBodyWeight = InitialValues.ShowBodyWeight;
             _model.ShowTeams = InitialValues.ShowTeams;
             _model.RecordsPossible = InitialValues.RecordsPossible;
             _model.IsRaw = InitialValues.IsRaw;
@@ -294,7 +288,6 @@
             _model.IsInTeamCompetition && !TeamSettingsLocked,
             _model.ShowWilks,
             _model.ShowTeamPoints && !TeamSettingsLocked,
-            _model.ShowBodyWeight,
             _model.ShowTeams,
             _model.RecordsPossible,
             _model.IsRaw,
@@ -336,8 +329,6 @@
         public bool ShowWilks { get; set; } = true;
 
         public bool ShowTeamPoints { get; set; } = true;
-
-        public bool ShowBodyWeight { get; set; } = true;
 
         public bool ShowTeams { get; set; }
 

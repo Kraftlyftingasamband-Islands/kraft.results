@@ -41,7 +41,7 @@
                         <th scope="rowgroup" rowspan="@lifters.Count" class="class-cell">@weightClass kg</th>
                     }
                     <td class="col-rank"><MeetResultRank Participation="p" ByPoints="ByPoints" /></td>
-                    <td class="col-name"><MeetResultName Participation="p" ByPoints="ByPoints" /></td>
+                    <td class="col-name"><MeetResultName Participation="p" ByPoints="ByPoints" ShowBodyWeight="ShowBodyWeight" /></td>
                     @if (IsInternational)
                     {
                         <td class="col-country"><CountryFlag Country="p.Country" /></td>
@@ -85,6 +85,9 @@
     // Lifters at international meets compete for their countries, so the country replaces the club.
     [Parameter]
     public bool IsInternational { get; init; }
+
+    [Parameter]
+    public bool ShowBodyWeight { get; init; } = true;
 
     // Lists the lifters in the given order in one group, without weight-class headers.
     [Parameter]

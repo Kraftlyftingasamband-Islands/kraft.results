@@ -10,12 +10,14 @@
                               Disciplines="_disciplines"
                               ShowIpfPoints="ShowIpfPoints"
                               ShowClubs="ShowClubs"
-                              IsInternational="IsInternational" />
+                              IsInternational="IsInternational"
+                              ShowBodyWeight="ShowBodyWeight" />
             <MeetResultsList Participations="group"
                              Disciplines="_disciplines"
                              ShowIpfPoints="ShowIpfPoints"
                              ShowClubs="ShowClubs"
-                             IsInternational="IsInternational" />
+                             IsInternational="IsInternational"
+                             ShowBodyWeight="ShowBodyWeight" />
         </section>
     }
 </div>
@@ -37,6 +39,9 @@
 
     [Parameter, EditorRequired]
     public bool IsInternational { get; set; }
+
+    [Parameter]
+    public bool ShowBodyWeight { get; init; } = true;
 
     protected override void OnParametersSet() =>
         _disciplines = [.. IncludedDisciplines.Keys.OrderBy(d => (byte)d)];
