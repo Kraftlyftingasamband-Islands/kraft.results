@@ -22,6 +22,14 @@ A club's logo is **optional** — `LogoImageFilename` holds a blob filename reso
 - **Club-centric views** (clubs index, club details, team-competition standings) — logo shown beside the name; a shield-icon placeholder stands in when no logo exists.
 - **Athlete-centric views** (athlete details hero) — the club appears as a pill under the athlete's name: one link to the club page holding the small logo (the pinned `?width=64&height=64&crop=auto` variant, scaled by CSS) or, without a logo, the club short name as a round monogram, followed by the club's full name. A club without a slug renders the same pill as plain text, not a link. No club → no pill. The logo never replaces the name.
 
+### Club members and activity
+
+A club's **members** are the athletes whose current club it is (`Athlete.ClubId`).
+
+A member **competed** in a year when they have a participation with at least one attempt, for **any** club, in a meet with `PublishedResults` whose start date is not in the future (UTC date). A registration for an upcoming meet, a participation without attempts and a meet with unpublished results do not count. A member who transferred clubs keeps their results from other clubs for this purpose: the member list is about the person, not the club the results were recorded for.
+
+A member is **active** when they competed in the current or previous calendar year. The server decides activity: `GET /teams/{slug}` returns each member's last year competed (`LastCompetedYear`, null when never) and `IsActive`, plus `ActiveFromYear` (the previous calendar year) for the "kepptu {ActiveFromYear} eða {ActiveFromYear + 1}" caption. The member meet count (`ParticipationCount`) stays the number of participations, counted without these filters.
+
 ---
 
 ## Legacy Image Host
