@@ -28,7 +28,8 @@
                 _teamPointsResponse = pageData.TeamPointsResponse;
                 ShowTeamStandings = pageData.ShowTeamStandings;
                 IsPreGenderSplit = pageData.IsPreGenderSplit;
-                _filterOptions = MeetResultsFilterOptions.For(pageData.Participations);
+                _isOpenAndAgeClasses = pageData.Meet.ResultMode == OpenAndAgeClassesResultMode;
+                _filterOptions = MeetResultsFilterOptions.For(pageData.Participations, _isOpenAndAgeClasses);
                 _navLinks = pageData.NavLinks;
                 _state = pageData.State;
                 _showUnpublishedNotice = pageData.ShowUnpublishedNotice;
@@ -108,7 +109,9 @@
                                     ShowIpfPoints="ShowIpfPoints"
                                     ShowClubs="ShowClubs"
                                     IsInternational="pageData.Meet.IsInternational"
-                                    ShowBodyWeight="pageData.Meet.ShowBodyWeight" />
+                                    ShowBodyWeight="pageData.Meet.ShowBodyWeight"
+                                    IsOpenAndAgeClasses="_isOpenAndAgeClasses"
+                                    SelectedAgeCategorySlug="@filter.AgeCategory?.Value" />
             }
         }
 
@@ -159,6 +162,9 @@
     private const string AgeCategoryParameter = "ageCategory";
     private const string RecordsParameter = "records";
 
+    // MeetDetails.ResultMode carries the enum name; this mode is "Opinn flokkur og aldursflokkar".
+    private const string OpenAndAgeClassesResultMode = "AgeCategoriesAndOpen";
+
     private ConfirmDialog? _deleteDialog;
     private IReadOnlyList<MeetParticipation> _winners = [];
     private bool _isDeleting;
@@ -169,6 +175,7 @@
     private MeetTeamPointsResponse? _teamPointsResponse;
     private MeetPageState _state;
     private bool _showUnpublishedNotice;
+    private bool _isOpenAndAgeClasses;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }

@@ -2,17 +2,19 @@
 @using KRAFT.Results.Contracts.Meets
 
 <div class="results-wrap">
-    @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(Participations))
+    @foreach (MeetParticipationGroups.AgeClassResults group in _classes)
     {
         <section class="results-group">
-            <h3>@group.Key.Gender — @group.Key.AgeCategory</h3>
-            <MeetResultsTable Participations="group"
+            <h3>@group.Gender — @group.AgeCategory</h3>
+            <MeetResultsTable Participations="group.Lifters"
+                              ByAgeCategoryPlace="group.RankedByAgeCategoryPlace"
                               Disciplines="_disciplines"
                               ShowIpfPoints="ShowIpfPoints"
                               ShowClubs="ShowClubs"
                               IsInternational="IsInternational"
                               ShowBodyWeight="ShowBodyWeight" />
-            <MeetResultsList Participations="group"
+            <MeetResultsList Participations="group.Lifters"
+                             ByAgeCategoryPlace="group.RankedByAgeCategoryPlace"
                              Disciplines="_disciplines"
                              ShowIpfPoints="ShowIpfPoints"
                              ShowClubs="ShowClubs"
@@ -24,6 +26,7 @@
 
 @code {
     private IReadOnlyList<Discipline> _disciplines = [];
+    private List<MeetParticipationGroups.AgeClassResults> _classes = [];
 
     [Parameter, EditorRequired]
     public IReadOnlyList<MeetParticipation> Participations { get; set; } = [];
@@ -43,6 +46,19 @@
     [Parameter]
     public bool ShowBodyWeight { get; init; } = true;
 
-    protected override void OnParametersSet() =>
+    // At a meet with open and age classes, everyone is listed in the open class and again in their own age class.
+    [Parameter]
+    public bool IsOpenAndAgeClasses { get; init; }
+
+    [Parameter]
+    public string? SelectedAgeCategorySlug { get; init; }
+
+    protected override void OnParametersSet()
+    {
         _disciplines = [.. IncludedDisciplines.Keys.OrderBy(d => (byte)d)];
+        _classes = IsOpenAndAgeClasses
+            ? MeetParticipationGroups.ForOpenAndAgeClasses(Participations, SelectedAgeCategorySlug)
+            : [.. MeetParticipationGroups.ByGenderAndAgeCategory(Participations)
+                .Select(g => new MeetParticipationGroups.AgeClassResults(g.Key.Gender, g.Key.AgeCategory, [.. g], RankedByAgeCategoryPlace: false))];
+    }
 }

@@ -14,7 +14,7 @@
                 }
                 @{ first = false; }
                 <div class="line-main">
-                    <MeetResultRank Participation="p" ByPoints="ByPoints" />
+                    <MeetResultRank Participation="p" ByPoints="ByPoints" ByAgeCategoryPlace="ByAgeCategoryPlace" />
                     <div class="line-name"><MeetResultName Participation="p" ByPoints="ByPoints" ShowBodyWeight="ShowBodyWeight" /></div>
                     <div class="line-total">
                         <strong><MeetResultTotal Participation="p" /></strong>
@@ -69,8 +69,12 @@
     [Parameter]
     public bool ByPoints { get; init; }
 
+    // Ranks and orders the lifters by their place within their age class instead of the stored place.
+    [Parameter]
+    public bool ByAgeCategoryPlace { get; init; }
+
     private List<(string WeightClass, List<MeetParticipation> Lifters)> _groups = [];
 
     protected override void OnParametersSet() =>
-        _groups = MeetParticipationGroups.ForResults(Participations, ByPoints);
+        _groups = MeetParticipationGroups.ForResults(Participations, ByPoints, ByAgeCategoryPlace);
 }

@@ -22,6 +22,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 
 public sealed class MeetDetailsPageTests : IDisposable
 {
+    private const string OpenAndAgeClasses = "AgeCategoriesAndOpen";
     private const string SectionHeadings = "h2:not(.confirm-dialog-title)";
 
     private static readonly ParticipationCountry Norway = new("NOR", "NO", "Noregur");
@@ -616,6 +617,112 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void OpenAndAgeClasses_ListsEveryoneInOpenClass_AndJuniorsAgainInTheirClass()
+    {
+        // Arrange
+        RegisterHttpClient(participations: OpenAndAgeClassesMeet(), resultMode: OpenAndAgeClasses);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
+        cut.FindAll(".results-group h3").Select(h => h.TextContent).ShouldBe(["Karlar — Opinn flokkur", "Karlar — Unglingaflokkur"]);
+        TableNames(cut).ShouldBe(["Bjarni Opni", "Ásgeir Miðjuson", "Gunnar Ungi", "Gunnar Ungi"]);
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_FilterBar_OffersOpenClass_WhenNobodyIsRegisteredAsOpen()
+    {
+        // Arrange
+        RegisterHttpClient(
+            participations: [MakeParticipation(athlete: "Gunnar Ungi", ageCategory: "Unglingaflokkur", ageCategorySlug: "junior", ageCategoryPlace: 1)],
+            resultMode: OpenAndAgeClasses);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-age").ShouldNotBeNull());
+        cut.FindAll(".filter-age button").Select(b => b.TextContent.Trim())
+            .ShouldBe(["Allir aldursflokkar", "Unglingaflokkur", "Opinn flokkur"]);
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_OpenClassInAddress_ShowsOnlyTheOpenClassWithEveryone()
+    {
+        // Arrange
+        RegisterHttpClient(participations: OpenAndAgeClassesMeet(), resultMode: OpenAndAgeClasses);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(ageCategory: "open");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-age button[aria-pressed='true']").TextContent.Trim().ShouldBe("Opinn flokkur"));
+        cut.FindAll(".results-group h3").Select(h => h.TextContent).ShouldBe(["Karlar — Opinn flokkur"]);
+        TableNames(cut).ShouldBe(["Bjarni Opni", "Ásgeir Miðjuson", "Gunnar Ungi"]);
+        cut.Find(".results-count").TextContent.Trim().ShouldBe("3 keppendur");
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_AgeClassInAddress_ShowsOnlyThatClassWithItsOwnPlaces()
+    {
+        // Arrange
+        RegisterHttpClient(participations: OpenAndAgeClassesMeet(), resultMode: OpenAndAgeClasses);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(ageCategory: "junior");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".filter-age button[aria-pressed='true']").TextContent.Trim().ShouldBe("Unglingaflokkur"));
+        cut.FindAll(".results-group h3").Select(h => h.TextContent).ShouldBe(["Karlar — Unglingaflokkur"]);
+        TableNames(cut).ShouldBe(["Gunnar Ungi"]);
+        cut.Find(".results-table .col-rank .medal-badge").TextContent.ShouldBe("1");
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_Status_CountsEachLifterOnce()
+    {
+        // Arrange
+        RegisterHttpClient(participations: OpenAndAgeClassesMeet(), resultMode: OpenAndAgeClasses);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-count").TextContent.Trim().ShouldBe("3 keppendur"));
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_PointsView_ListsEachLifterOnce()
+    {
+        // Arrange
+        RegisterHttpClient(participations: OpenAndAgeClassesMeet(), calculatePlaces: true, resultMode: OpenAndAgeClasses);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".points-results").ShouldNotBeNull());
+        TableNames(cut).ShouldBe(["Bjarni Opni", "Ásgeir Miðjuson", "Gunnar Ungi"]);
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_IsIgnored_AtMeetThatRanksEachAgeCategoryAlone()
+    {
+        // Arrange
+        RegisterHttpClient(participations: OpenAndAgeClassesMeet());
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
+        cut.FindAll(".results-group h3").Select(h => h.TextContent).ShouldBe(["Karlar — Unglingaflokkur", "Karlar — Opinn flokkur"]);
+        TableNames(cut).ShouldBe(["Gunnar Ungi", "Bjarni Opni", "Ásgeir Miðjuson"]);
+    }
+
+    [Fact]
     public void ShowsNoMatchMessage_WhenNoLifterPassesTheFilters()
     {
         // Arrange
@@ -1159,6 +1266,14 @@ public sealed class MeetDetailsPageTests : IDisposable
         MakeParticipation(participationId: 6, athlete: "Jón Jónsson", gender: "Karlar", weightCategory: "93", ipfPoints: 60m, pointsRank: 3, ageCategory: "Unglingaflokkur", ageCategorySlug: "junior"),
     ];
 
+    // Gunnar is a junior who is third in the open class and first among juniors.
+    private static List<MeetParticipation> OpenAndAgeClassesMeet() =>
+    [
+        MakeParticipation(participationId: 1, athlete: "Bjarni Opni", gender: "Karlar", weightCategory: "105", ipfPoints: 88m, pointsRank: 1, rank: 1, ageCategoryPlace: 1),
+        MakeParticipation(participationId: 2, athlete: "Ásgeir Miðjuson", gender: "Karlar", weightCategory: "105", ipfPoints: 83m, pointsRank: 2, rank: 2, ageCategoryPlace: 2),
+        MakeParticipation(participationId: 3, athlete: "Gunnar Ungi", gender: "Karlar", weightCategory: "105", ipfPoints: 78m, pointsRank: 3, rank: 3, ageCategoryPlace: 1, ageCategory: "Unglingaflokkur", ageCategorySlug: "junior"),
+    ];
+
     private static List<string> TableNames(IRenderedComponent<MeetDetailsPage> cut) =>
         [.. cut.FindAll(".results-table .result-name").Select(a => a.TextContent)];
 
@@ -1177,11 +1292,13 @@ public sealed class MeetDetailsPageTests : IDisposable
         string ageCategorySlug = "open",
         bool hasRecord = false,
         string club = "",
-        ParticipationCountry? country = null) =>
+        ParticipationCountry? country = null,
+        int rank = 1,
+        int? ageCategoryPlace = null) =>
         new(
             ParticipationId: participationId,
             MeetId: 1,
-            Rank: 1,
+            Rank: rank,
             Athlete: athlete,
             AthleteSlug: athleteSlug,
             Gender: gender,
@@ -1201,6 +1318,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         {
             PointsRank = pointsRank,
             HasRecord = hasRecord,
+            AgeCategoryPlace = ageCategoryPlace,
         };
 
     private static MeetTeamPointsResponse MakeTeamPoints() =>
@@ -1240,7 +1358,8 @@ public sealed class MeetDetailsPageTests : IDisposable
         bool isAdmin = false,
         bool isClassic = true,
         bool isInternational = false,
-        bool showBodyWeight = true)
+        bool showBodyWeight = true,
+        string resultMode = "Standard")
     {
         MeetDetailsPageMockHandler handler = new(
             participations ?? [],
@@ -1254,7 +1373,8 @@ public sealed class MeetDetailsPageTests : IDisposable
             teamPoints,
             isClassic,
             isInternational,
-            showBodyWeight);
+            showBodyWeight,
+            resultMode);
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);

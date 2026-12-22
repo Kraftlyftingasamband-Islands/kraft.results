@@ -31,6 +31,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 p.ParticipationId,
                 p.MeetId,
                 p.Place,
+                p.LotNo,
                 p.AgeCategoryId,
                 p.WeightCategoryId,
                 Athlete = p.Athlete.Firstname + " " + p.Athlete.Lastname,
@@ -81,6 +82,20 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 .Select((r, index) => (r.ParticipationId, Rank: index + 1)))
             .ToDictionary(r => r.ParticipationId, r => r.Rank);
 
+        // At meets with open and age classes the stored place is the open-class place; the place within
+        // each age class follows from the totals in the order automatic ranking uses.
+        Dictionary<int, int> ageCategoryPlaces = meet.ResultModeId != (int)ResultMode.AgeCategoriesAndOpen
+            ? []
+            : rows
+                .Where(r => !r.Disqualified && r.Total > 0)
+                .GroupBy(r => (r.Gender, r.WeightCategoryId, r.AgeCategoryId))
+                .SelectMany(g => g
+                    .OrderByDescending(r => r.Total)
+                    .ThenBy(r => r.Weight)
+                    .ThenBy(r => r.LotNo)
+                    .Select((r, index) => (r.ParticipationId, Place: index + 1)))
+                .ToDictionary(r => r.ParticipationId, r => r.Place);
+
         List<MeetParticipation> participations = rows
             .Select(r =>
             {
@@ -127,6 +142,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 {
                     TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(r.Attempts.Select(a => a.Records), r.Gender),
                     PointsRank = pointsRanks.TryGetValue(r.ParticipationId, out int pointsRank) ? pointsRank : null,
+                    AgeCategoryPlace = ageCategoryPlaces.TryGetValue(r.ParticipationId, out int ageCategoryPlace) ? ageCategoryPlace : null,
                     HasRecord = r.HasRecord,
                 };
             })

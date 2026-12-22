@@ -230,7 +230,120 @@ public sealed class MeetResultsSectionTests : IDisposable
         cut.Find("ul.results-list .result-meta").TextContent.ShouldBe("1990 · 89,50 kg");
     }
 
+    [Fact]
+    public void OpenAndAgeClasses_ListsEveryoneInTheOpenClassByStoredPlace_ThenEachAgeClassByItsOwnPlace()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            Make("Bjarni", "Karlar", "open", "105", rank: 1, bodyWeight: 103m, ageCategoryPlace: 1),
+            Make("Gunnar", "Karlar", "junior", "105", rank: 3, bodyWeight: 101m, ageCategoryPlace: 1),
+            Make("Ásgeir", "Karlar", "open", "105", rank: 2, bodyWeight: 102m, ageCategoryPlace: 2),
+        ];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, isOpenAndAgeClasses: true);
+
+        // Assert
+        IElement[] groups = [.. cut.FindAll("section.results-group")];
+        groups.Select(g => g.QuerySelector("h3")!.TextContent).ShouldBe(["Karlar — Opinn flokkur", "Karlar — junior"]);
+        RankedNames(groups[0], "table.results-table tbody tr").ShouldBe(["1 Bjarni", "2 Ásgeir", "3 Gunnar"]);
+        RankedNames(groups[1], "table.results-table tbody tr").ShouldBe(["1 Gunnar"]);
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_RanksPhoneListLikeTheTable()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            Make("Bjarni", "Karlar", "open", "105", rank: 1, ageCategoryPlace: 1),
+            Make("Gunnar", "Karlar", "junior", "105", rank: 2, ageCategoryPlace: 1),
+        ];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, isOpenAndAgeClasses: true);
+
+        // Assert
+        IElement[] groups = [.. cut.FindAll("section.results-group")];
+        RankedNames(groups[0], "ul.results-list > li").ShouldBe(["1 Bjarni", "2 Gunnar"]);
+        RankedNames(groups[1], "ul.results-list > li").ShouldBe(["1 Gunnar"]);
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_ListsUnplacedLifterLastInAgeClass_WithDashRank()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            Make("Atli", "Karlar", "junior", "105", rank: 0, disqualified: true),
+            Make("Gunnar", "Karlar", "junior", "105", rank: 3, ageCategoryPlace: 1),
+        ];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, isOpenAndAgeClasses: true);
+
+        // Assert
+        IElement juniors = cut.FindAll("section.results-group")[1];
+        RankedNames(juniors, "table.results-table tbody tr").ShouldBe(["1 Gunnar", "– Atli"]);
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_ShowsOpenClassPerGender_WhenNobodyIsRegisteredAsOpen()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            Make("Anna", "Konur", "junior", "63", ageCategoryPlace: 1),
+            Make("Gunnar", "Karlar", "junior", "105", ageCategoryPlace: 1),
+        ];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, isOpenAndAgeClasses: true);
+
+        // Assert
+        cut.FindAll("section.results-group h3").Select(h => h.TextContent)
+            .ShouldBe(["Konur — Opinn flokkur", "Karlar — Opinn flokkur", "Konur — junior", "Karlar — junior"]);
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_ShowsOnlyTheOpenClass_WhenOpenClassIsSelected()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            Make("Bjarni", "Karlar", "open", "105", rank: 1, ageCategoryPlace: 1),
+            Make("Gunnar", "Karlar", "junior", "105", rank: 2, ageCategoryPlace: 1),
+        ];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, isOpenAndAgeClasses: true, selectedAgeCategorySlug: "open");
+
+        // Assert
+        cut.FindAll("section.results-group h3").Select(h => h.TextContent).ShouldBe(["Karlar — Opinn flokkur"]);
+        cut.FindAll("table.results-table .result-name").Select(n => n.TextContent).ShouldBe(["Bjarni", "Gunnar"]);
+    }
+
+    [Fact]
+    public void OpenAndAgeClasses_ShowsOnlyTheSelectedAgeClass_WhenAnotherClassIsSelected()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [Make("Gunnar", "Karlar", "junior", "105", rank: 2, ageCategoryPlace: 1)];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, isOpenAndAgeClasses: true, selectedAgeCategorySlug: "junior");
+
+        // Assert
+        cut.FindAll("section.results-group h3").Select(h => h.TextContent).ShouldBe(["Karlar — junior"]);
+        RankedNames(cut.Find("section.results-group"), "table.results-table tbody tr").ShouldBe(["1 Gunnar"]);
+    }
+
     public void Dispose() => _context.Dispose();
+
+    private static List<string> RankedNames(IElement group, string rowSelector) =>
+        group.QuerySelectorAll(rowSelector)
+            .Select(row => $"{row.QuerySelector(".result-rank, .medal-badge")!.TextContent.Trim()} {row.QuerySelector(".result-name")!.TextContent}")
+            .ToList();
 
     private static MeetParticipation Make(
         string name,
@@ -242,7 +355,8 @@ public sealed class MeetResultsSectionTests : IDisposable
         bool disqualified = false,
         string club = "",
         string clubSlug = "",
-        ParticipationCountry? country = null) =>
+        ParticipationCountry? country = null,
+        int? ageCategoryPlace = null) =>
         new(
             ParticipationId: 1,
             MeetId: 1,
@@ -262,15 +376,22 @@ public sealed class MeetResultsSectionTests : IDisposable
             Total: 600m,
             IpfPoints: 80m,
             Disqualified: disqualified,
-            Attempts: []);
+            Attempts: [])
+        {
+            AgeCategoryPlace = ageCategoryPlace,
+        };
 
     private IRenderedComponent<MeetResultsSection> Render(
         List<MeetParticipation> participations,
         Dictionary<Discipline, bool>? disciplines = null,
         bool isInternational = false,
         bool showClubs = true,
-        bool showBodyWeight = true) =>
+        bool showBodyWeight = true,
+        bool isOpenAndAgeClasses = false,
+        string? selectedAgeCategorySlug = null) =>
         _context.Render<MeetResultsSection>(parameters => parameters
+            .Add(p => p.IsOpenAndAgeClasses, isOpenAndAgeClasses)
+            .Add(p => p.SelectedAgeCategorySlug, selectedAgeCategorySlug)
             .Add(p => p.Participations, participations)
             .Add(p => p.IncludedDisciplines, disciplines ?? AllDisciplines)
             .Add(p => p.ShowIpfPoints, true)

@@ -5,6 +5,8 @@ namespace KRAFT.Results.Web.Client.Features.Meets;
 
 internal static class MeetParticipationGroups
 {
+    internal const string OpenAgeCategorySlug = "open";
+
     internal static IEnumerable<IGrouping<GenderAgeCategory, MeetParticipation>> ByGenderAndAgeCategory(
         IEnumerable<MeetParticipation> participations) =>
         participations
@@ -13,6 +15,31 @@ internal static class MeetParticipationGroups
             .OrderBy(x => AgeCategoryRank(x.Key.AgeCategorySlug))
             .ThenBy(x => x.Key.AgeCategorySlug)
             .ThenByDescending(x => x.Key.Gender);
+
+    // At a meet with open and age classes everyone competes in the open class, ranked by the stored place, and
+    // each other age class lists its own lifters again, ranked by their place within that class.
+    // A selected open class shows only the open classes; another selected slug only its own classes.
+    internal static List<AgeClassResults> ForOpenAndAgeClasses(
+        IEnumerable<MeetParticipation> participations,
+        string? selectedAgeCategorySlug)
+    {
+        List<MeetParticipation> classified = [.. participations.Where(x => !string.IsNullOrEmpty(x.AgeCategory))];
+
+        IEnumerable<AgeClassResults> openClasses = classified
+            .GroupBy(x => x.Gender)
+            .OrderByDescending(x => x.Key)
+            .Select(x => new AgeClassResults(x.Key, OpenAgeCategorySlug.ToAgeCategoryLabel(), [.. x], RankedByAgeCategoryPlace: false));
+
+        IEnumerable<AgeClassResults> ownClasses = ByGenderAndAgeCategory(classified.Where(x => x.AgeCategorySlug != OpenAgeCategorySlug))
+            .Select(x => new AgeClassResults(x.Key.Gender, x.Key.AgeCategory, [.. x], RankedByAgeCategoryPlace: true));
+
+        return selectedAgeCategorySlug switch
+        {
+            null => [.. openClasses, .. ownClasses],
+            OpenAgeCategorySlug => [.. openClasses],
+            _ => [.. ownClasses],
+        };
+    }
 
     internal static int AgeCategoryRank(string ageCategorySlug) =>
         Array.IndexOf(Constants.AgeCategoryOrder, ageCategorySlug.Length > 0 ? char.ToUpperInvariant(ageCategorySlug[0]) : ' ');
@@ -30,14 +57,21 @@ internal static class MeetParticipationGroups
             .ThenBy(x => x.Rank)
             .ThenBy(x => x.Athlete);
 
+    internal static IEnumerable<MeetParticipation> InAgeCategoryPlaceOrder(IEnumerable<MeetParticipation> participations) =>
+        participations
+            .OrderBy(x => x.AgeCategoryPlace is null)
+            .ThenBy(x => x.AgeCategoryPlace)
+            .ThenBy(x => x.Athlete);
+
     // In the points view the lifters arrive in rank order and form one group without a weight-class label.
     internal static List<(string WeightClass, List<MeetParticipation> Lifters)> ForResults(
         IEnumerable<MeetParticipation> participations,
-        bool byPoints) =>
+        bool byPoints,
+        bool byAgeCategoryPlace = false) =>
         byPoints
             ? [(string.Empty, participations.ToList())]
             : ByWeightCategory(participations)
-                .Select(g => (g.Key, InRankOrder(g).ToList()))
+                .Select(g => (g.Key, (byAgeCategoryPlace ? InAgeCategoryPlaceOrder(g) : InRankOrder(g)).ToList()))
                 .ToList();
 
     // Women first, as in the class view; the API leaves disqualified and zero-total lifters unranked.
@@ -50,4 +84,10 @@ internal static class MeetParticipationGroups
             .OrderByDescending(x => x.Key);
 
     internal readonly record struct GenderAgeCategory(string Gender, string AgeCategory, string AgeCategorySlug);
+
+    internal sealed record AgeClassResults(
+        string Gender,
+        string AgeCategory,
+        IReadOnlyList<MeetParticipation> Lifters,
+        bool RankedByAgeCategoryPlace);
 }

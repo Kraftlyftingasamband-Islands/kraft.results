@@ -1,0 +1,30 @@
+{
+  "meetId": 1,
+  "title": "Visual review open and age classes",
+  "slug": "visual-review-open-and-age-classes",
+  "location": "Reykjavík",
+  "text": "Fixture meet where everyone competes in the open class and juniors also in their own class.",
+  "startDate": "2013-04-20",
+  "endDate": null,
+  "type": "Íslandsmót",
+  "meetTypeId": 1,
+  "resultMode": "AgeCategoriesAndOpen",
+  "calculatePlaces": true,
+  "isInTeamCompetition": false,
+  "showWilks": false,
+  "showTeams": true,
+  "showBodyWeight": true,
+  "publishedInCalendar": true,
+  "publishedResults": true,
+  "recordsPossible": true,
+  "isClassic": false,
+  "showTeamPoints": false,
+  "disciplines": [
+    1,
+    2,
+    3
+  ],
+  "photoCount": 0,
+  "isUpcoming": false,
+  "isInternational": false
+}

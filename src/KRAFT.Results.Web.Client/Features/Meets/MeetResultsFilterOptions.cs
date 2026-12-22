@@ -12,7 +12,10 @@ public sealed record MeetResultsFilterOptions(
 {
     private static readonly string[] GenderOrder = ["f", "m"];
 
-    internal static MeetResultsFilterOptions For(IReadOnlyList<MeetParticipation> participations)
+    // True at a meet with open and age classes, where everyone is also in the open class.
+    internal bool IsOpenAndAgeClasses { get; private init; }
+
+    internal static MeetResultsFilterOptions For(IReadOnlyList<MeetParticipation> participations, bool isOpenAndAgeClasses = false)
     {
         HashSet<string> genderLabels = [.. participations.Select(p => p.Gender)];
 
@@ -21,14 +24,24 @@ public sealed record MeetResultsFilterOptions(
             .Where(choice => genderLabels.Contains(choice.Label))
             .ToList();
 
-        List<MeetResultsFilterChoice> ageCategories = participations
+        IEnumerable<MeetResultsFilterChoice> registered = participations
             .Where(p => !string.IsNullOrEmpty(p.AgeCategorySlug) && !string.IsNullOrEmpty(p.AgeCategory))
-            .DistinctBy(p => p.AgeCategorySlug)
-            .OrderBy(p => MeetParticipationGroups.AgeCategoryRank(p.AgeCategorySlug))
-            .ThenBy(p => p.AgeCategorySlug, StringComparer.Ordinal)
-            .Select(p => new MeetResultsFilterChoice(p.AgeCategorySlug, p.AgeCategory))
+            .Select(p => new MeetResultsFilterChoice(p.AgeCategorySlug, p.AgeCategory));
+
+        MeetResultsFilterChoice openClass = new(
+            MeetParticipationGroups.OpenAgeCategorySlug,
+            MeetParticipationGroups.OpenAgeCategorySlug.ToAgeCategoryLabel());
+
+        List<MeetResultsFilterChoice> ageCategories = registered
+            .Concat(isOpenAndAgeClasses ? [openClass] : [])
+            .DistinctBy(c => c.Value)
+            .OrderBy(c => MeetParticipationGroups.AgeCategoryRank(c.Value))
+            .ThenBy(c => c.Value, StringComparer.Ordinal)
             .ToList();
 
-        return new MeetResultsFilterOptions(genders, ageCategories, participations.Count(p => p.HasRecord));
+        return new MeetResultsFilterOptions(genders, ageCategories, participations.Count(p => p.HasRecord))
+        {
+            IsOpenAndAgeClasses = isOpenAndAgeClasses,
+        };
     }
 }

@@ -1,0 +1,410 @@
+[
+  {
+    "participationId": 1,
+    "meetId": 1,
+    "rank": 1,
+    "athlete": "Bjarni Opni",
+    "athleteSlug": "bjarni-opni",
+    "gender": "Karlar",
+    "yearOfBirth": 1973,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "105",
+    "club": "A",
+    "clubSlug": "a",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 103.2,
+    "total": 705,
+    "ipfPoints": 88.1,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 240,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 250,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 260,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 160,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 170,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 175,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 260,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 275,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 280,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": [],
+    "pointsRank": 1,
+    "hasRecord": false,
+    "ageCategoryPlace": 1
+  },
+  {
+    "participationId": 2,
+    "meetId": 1,
+    "rank": 2,
+    "athlete": "Ásgeir Miðjuson",
+    "athleteSlug": "ásgeir-miðjuson",
+    "gender": "Karlar",
+    "yearOfBirth": 1989,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "105",
+    "club": "B",
+    "clubSlug": "b",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 102.1,
+    "total": 662.5,
+    "ipfPoints": 83.4,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 230,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 240,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 250,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 155,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 162.5,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 165,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 250,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 260,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 270,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": [],
+    "pointsRank": 2,
+    "hasRecord": false,
+    "ageCategoryPlace": 2
+  },
+  {
+    "participationId": 3,
+    "meetId": 1,
+    "rank": 3,
+    "athlete": "Gunnar Ungi",
+    "athleteSlug": "gunnar-ungi",
+    "gender": "Karlar",
+    "yearOfBirth": 1993,
+    "ageCategory": "Unglingaflokkur",
+    "ageCategorySlug": "junior",
+    "weightCategory": "105",
+    "club": "C",
+    "clubSlug": "c",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 101.5,
+    "total": 620,
+    "ipfPoints": 78.3,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 210,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 220,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 230,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 140,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 150,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 155,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 240,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 250,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 260,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": [],
+    "pointsRank": 3,
+    "hasRecord": false,
+    "ageCategoryPlace": 1
+  },
+  {
+    "participationId": 4,
+    "meetId": 1,
+    "rank": 4,
+    "athlete": "Atli Yngri",
+    "athleteSlug": "atli-yngri",
+    "gender": "Karlar",
+    "yearOfBirth": 1994,
+    "ageCategory": "Unglingaflokkur",
+    "ageCategorySlug": "junior",
+    "weightCategory": "105",
+    "club": "C",
+    "clubSlug": "c",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 99.8,
+    "total": 365,
+    "ipfPoints": 46.2,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 120,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 130,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 140,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 80,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 85,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 90,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 140,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 150,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 160,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": [],
+    "pointsRank": 4,
+    "hasRecord": false,
+    "ageCategoryPlace": 2
+  }
+]
