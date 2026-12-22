@@ -42,7 +42,7 @@ services:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
-      - API__BaseAddress=https://kraft-api.karirafn.is
+      - API__BaseAddress=http://api:8080
     depends_on:
       api:
         condition: service_started
