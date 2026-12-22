@@ -145,11 +145,6 @@
                                   Id="show-team-points"
                                   Hint="@TeamSettingsLockReason"
                                   Disabled="@(IsLoading || TeamSettingsLocked)" />
-
-                    <ToggleSwitch @bind-Value="_model.ShowTeams"
-                                  Label="Lið keppanda"
-                                  Id="show-teams"
-                                  Disabled="@IsLoading" />
                 </fieldset>
 
                 <fieldset class="form-section">
@@ -241,7 +236,6 @@
             _model.IsInTeamCompetition = InitialValues.IsInTeamCompetition;
             _model.ShowWilks = InitialValues.ShowWilks;
             _model.ShowTeamPoints = InitialValues.ShowTeamPoints;
-            _model.ShowTeams = InitialValues.ShowTeams;
             _model.RecordsPossible = InitialValues.RecordsPossible;
             _model.IsRaw = InitialValues.IsRaw;
             _model.IsInternational = InitialValues.IsInternational;
@@ -288,7 +282,6 @@
             _model.IsInTeamCompetition && !TeamSettingsLocked,
             _model.ShowWilks,
             _model.ShowTeamPoints && !TeamSettingsLocked,
-            _model.ShowTeams,
             _model.RecordsPossible,
             _model.IsRaw,
             _model.IsInternational);
@@ -329,8 +322,6 @@
         public bool ShowWilks { get; set; } = true;
 
         public bool ShowTeamPoints { get; set; } = true;
-
-        public bool ShowTeams { get; set; }
 
         public bool RecordsPossible { get; set; } = true;
 

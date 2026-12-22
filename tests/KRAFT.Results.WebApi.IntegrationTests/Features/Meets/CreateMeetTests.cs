@@ -261,7 +261,6 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
             .WithIsInTeamCompetition(false)
             .WithShowWilks(false)
             .WithShowTeamPoints(false)
-            .WithShowTeams(true)
             .WithRecordsPossible(false)
             .WithIsRaw(true)
             .Build();

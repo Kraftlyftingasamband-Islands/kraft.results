@@ -49,8 +49,6 @@ internal sealed class Meet : AggregateRoot
 
     public bool ShowBodyWeight { get; private set; }
 
-    public bool ShowTeams { get; private set; }
-
     public bool RecordsPossible { get; private set; }
 
     public bool IsRaw { get; private set; }
@@ -87,7 +85,6 @@ internal sealed class Meet : AggregateRoot
         bool isInTeamCompetition = false,
         bool showWilks = true,
         bool showTeamPoints = true,
-        bool showTeams = false,
         bool recordsPossible = true,
         bool isRaw = false,
         bool isInternational = false)
@@ -156,7 +153,6 @@ internal sealed class Meet : AggregateRoot
             ShowWilks = showWilks,
             ShowTeamPoints = showTeamPoints,
             ShowBodyWeight = true,
-            ShowTeams = showTeams,
             RecordsPossible = recordsPossible,
             IsRaw = isRaw,
             IsInternational = isInternational,
@@ -186,7 +182,6 @@ internal sealed class Meet : AggregateRoot
         bool isInTeamCompetition = false,
         bool showWilks = true,
         bool showTeamPoints = true,
-        bool showTeams = false,
         bool recordsPossible = true,
         bool isRaw = false,
         bool isInternational = false)
@@ -260,7 +255,6 @@ internal sealed class Meet : AggregateRoot
         IsInTeamCompetition = isInTeamCompetition;
         ShowWilks = showWilks;
         ShowTeamPoints = showTeamPoints;
-        ShowTeams = showTeams;
         RecordsPossible = recordsPossible;
         IsRaw = isRaw;
         IsInternational = isInternational;

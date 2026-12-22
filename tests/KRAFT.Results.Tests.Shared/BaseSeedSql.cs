@@ -101,8 +101,8 @@ public static class BaseSeedSql
     public static string SeedMeet() =>
         $"""
         SET IDENTITY_INSERT Meets ON;
-        INSERT INTO Meets (MeetId, Title, Slug, StartDate, EndDate, CalcPlaces, PublishedResults, ResultModeId, IsRaw, MeetTypeId, IsInTeamCompetition, ShowWilks, ShowTeamPoints, ShowBodyWeight, ShowTeams, RecordsPossible, PublishedInCalendar)
-        VALUES ({TestSeedConstants.Meet.Id}, '{TestSeedConstants.Meet.Title}', '{TestSeedConstants.Meet.Slug}', '2025-03-15', '2025-03-15', 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1);
+        INSERT INTO Meets (MeetId, Title, Slug, StartDate, EndDate, CalcPlaces, PublishedResults, ResultModeId, IsRaw, MeetTypeId, IsInTeamCompetition, ShowWilks, ShowTeamPoints, ShowBodyWeight, RecordsPossible, PublishedInCalendar)
+        VALUES ({TestSeedConstants.Meet.Id}, '{TestSeedConstants.Meet.Title}', '{TestSeedConstants.Meet.Slug}', '2025-03-15', '2025-03-15', 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1);
         SET IDENTITY_INSERT Meets OFF;
         """;
 
