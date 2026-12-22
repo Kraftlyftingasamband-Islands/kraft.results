@@ -1,0 +1,38 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+
+<div class="results-wrap">
+    @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(Participations))
+    {
+        <section class="results-group">
+            <h3>@group.Key.Gender — @group.Key.AgeCategory</h3>
+            <MeetResultsTable Participations="group"
+                              Disciplines="_disciplines"
+                              ShowIpfPoints="ShowIpfPoints"
+                              ShowClubs="ShowClubs" />
+            <MeetResultsList Participations="group"
+                             Disciplines="_disciplines"
+                             ShowIpfPoints="ShowIpfPoints"
+                             ShowClubs="ShowClubs" />
+        </section>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<Discipline> _disciplines = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MeetParticipation> Participations { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Dictionary<Discipline, bool> IncludedDisciplines { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public bool ShowIpfPoints { get; set; }
+
+    [Parameter, EditorRequired]
+    public bool ShowClubs { get; set; }
+
+    protected override void OnParametersSet() =>
+        _disciplines = [.. IncludedDisciplines.Keys.OrderBy(d => (byte)d)];
+}

@@ -1,0 +1,15 @@
+@using KRAFT.Results.Contracts.Meets
+
+@if (!string.IsNullOrWhiteSpace(Participation.Club) && string.IsNullOrWhiteSpace(Participation.ClubSlug))
+{
+    @Participation.Club
+}
+else if (!string.IsNullOrWhiteSpace(Participation.Club))
+{
+    <NavLink class="result-club" href="@($"/teams/{Participation.ClubSlug}")">@Participation.Club</NavLink>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required MeetParticipation Participation { get; init; }
+}

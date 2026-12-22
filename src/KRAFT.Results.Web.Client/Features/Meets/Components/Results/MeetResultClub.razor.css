@@ -1,0 +1,8 @@
+.result-club {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+}
+
+.result-club:hover {
+    text-decoration: underline;
+}

@@ -1,0 +1,56 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+
+<ul class="results-list">
+    @foreach (IGrouping<string, MeetParticipation> weightClass in MeetParticipationGroups.ByWeightCategory(Participations))
+    {
+        bool first = true;
+        @foreach (MeetParticipation p in MeetParticipationGroups.InRankOrder(weightClass))
+        {
+            <li class="@((first ? "class-start " : string.Empty) + (p.Disqualified ? "row-dq" : string.Empty))">
+                @if (first)
+                {
+                    <div class="class-label">@weightClass.Key kg</div>
+                    first = false;
+                }
+                <div class="line-main">
+                    <MeetResultRank Participation="p" />
+                    <div class="line-name"><MeetResultName Participation="p" /></div>
+                    <div class="line-total">
+                        <strong><MeetResultTotal Participation="p" /></strong>
+                        @if (ShowIpfPoints && !p.Disqualified && p.IpfPoints > 0)
+                        {
+                            <small>@DisplayFormat.Points(p.IpfPoints)</small>
+                        }
+                    </div>
+                </div>
+                @if (ShowClubs && !string.IsNullOrWhiteSpace(p.Club))
+                {
+                    <div class="line-club"><MeetResultClub Participation="p" /></div>
+                }
+                <div class="line-attempts">
+                    @foreach (Discipline discipline in Disciplines)
+                    {
+                        <MeetResultAttempts Participation="p"
+                                            Discipline="discipline"
+                                            TooltipAlign="@(discipline == Disciplines[0] ? TooltipAlign.Start : TooltipAlign.End)" />
+                    }
+                </div>
+            </li>
+        }
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IEnumerable<MeetParticipation> Participations { get; init; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Discipline> Disciplines { get; init; }
+
+    [Parameter]
+    public bool ShowIpfPoints { get; init; }
+
+    [Parameter]
+    public bool ShowClubs { get; init; }
+}

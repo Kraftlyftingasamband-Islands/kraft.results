@@ -18,7 +18,8 @@ A club has a full title and a **short name** (`TitleShort` on the entity). The s
 
 A club's logo is **optional** — `LogoImageFilename` holds a blob filename resolved against the configured `ImageBaseUrl` (rendered by the `ClubLogo` component using a pinned legacy image variant — see *Legacy image host*). Display fallback rules:
 
-- **Participation cards** (`ParticipationCard`, the per-lifter row on meet results) — logo when available, otherwise the club short name as text. Any unusable logo (missing, unsafe filename, or runtime 404) degrades to the short name.
+- **Meet result tables** (public results on the meet page) — the club short name as text, linking to the club page when the club has a slug, with no logo. No club → empty cell.
+- **Participation cards** (`ParticipationCard`, only on the results-entry page) — logo when available, otherwise the club short name as text. Any unusable logo (missing, unsafe filename, or runtime 404) degrades to the short name.
 - **Club-centric views** (clubs index, club details, team-competition standings) — logo shown beside the name; a shield-icon placeholder stands in when no logo exists.
 - **Athlete-centric views** (athlete details hero) — the club appears as a pill under the athlete's name: one link to the club page holding the small logo (the pinned `?width=64&height=64&crop=auto` variant, scaled by CSS) or, without a logo, the club short name as a round monogram, followed by the club's full name. A club without a slug renders the same pill as plain text, not a link. No club → no pill. The logo never replaces the name.
 

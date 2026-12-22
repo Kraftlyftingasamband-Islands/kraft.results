@@ -1,0 +1,13 @@
+@using KRAFT.Results.Contracts.Meets
+
+<NavLink class="result-name" href="@($"/athletes/{Participation.AthleteSlug}")">@Participation.Athlete</NavLink>
+@if (Participation.Disqualified)
+{
+    <span class="result-dq">Úr leik</span>
+}
+<small class="result-meta">@Participation.YearOfBirth · @DisplayFormat.BodyWeight(Participation.BodyWeight) kg</small>
+
+@code {
+    [Parameter, EditorRequired]
+    public required MeetParticipation Participation { get; init; }
+}

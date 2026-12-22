@@ -1,0 +1,74 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+
+<table class="results-table">
+    <thead>
+        <tr>
+            <th scope="col" class="col-class">Flokkur</th>
+            <th scope="col" class="col-rank"></th>
+            <th scope="col">Nafn</th>
+            @if (ShowClubs)
+            {
+                <th scope="col" class="col-club">Félag</th>
+            }
+            @foreach (Discipline discipline in Disciplines)
+            {
+                <th scope="col" class="col-lift">@discipline.ToDisplayName()</th>
+            }
+            <th scope="col" class="col-num">@Constants.Total</th>
+            @if (ShowIpfPoints)
+            {
+                <th scope="col" class="col-num">IPF stig</th>
+            }
+        </tr>
+    </thead>
+    @foreach (IGrouping<string, MeetParticipation> weightClass in MeetParticipationGroups.ByWeightCategory(Participations))
+    {
+        List<MeetParticipation> lifters = MeetParticipationGroups.InRankOrder(weightClass).ToList();
+        <tbody>
+            @for (int i = 0; i < lifters.Count; i++)
+            {
+                MeetParticipation p = lifters[i];
+                <tr class="@(p.Disqualified ? "row-dq" : null)">
+                    @if (i == 0)
+                    {
+                        <th scope="rowgroup" rowspan="@lifters.Count" class="class-cell">@weightClass.Key kg</th>
+                    }
+                    <td class="col-rank"><MeetResultRank Participation="p" /></td>
+                    <td class="col-name"><MeetResultName Participation="p" /></td>
+                    @if (ShowClubs)
+                    {
+                        <td class="col-club"><MeetResultClub Participation="p" /></td>
+                    }
+                    @foreach (Discipline discipline in Disciplines)
+                    {
+                        <td class="col-lift">
+                            <MeetResultAttempts Participation="p"
+                                                Discipline="discipline"
+                                                TooltipAlign="@(discipline == Disciplines[0] ? TooltipAlign.Start : TooltipAlign.End)" />
+                        </td>
+                    }
+                    <td class="col-num col-total"><MeetResultTotal Participation="p" /></td>
+                    @if (ShowIpfPoints)
+                    {
+                        <td class="col-num">@(!p.Disqualified && p.IpfPoints > 0 ? DisplayFormat.Points(p.IpfPoints) : string.Empty)</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    }
+</table>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IEnumerable<MeetParticipation> Participations { get; init; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Discipline> Disciplines { get; init; }
+
+    [Parameter]
+    public bool ShowIpfPoints { get; init; }
+
+    [Parameter]
+    public bool ShowClubs { get; init; }
+}
