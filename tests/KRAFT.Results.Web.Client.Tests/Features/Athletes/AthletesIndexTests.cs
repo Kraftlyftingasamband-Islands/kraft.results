@@ -900,6 +900,23 @@ public sealed class AthletesIndexTests : IDisposable
     }
 
     [Fact]
+    public void AllAthletesHeading_IsNotAListHeading()
+    {
+        // Arrange
+        RegisterApi(Overview(Active("a", "Anna")));
+
+        // Act
+        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#allir-keppendur h2").ShouldNotBeNull();
+            cut.FindAll(".athletes-heading h2").Select(x => x.TextContent).ShouldBe(["Virkir keppendur (1)"]);
+        });
+    }
+
+    [Fact]
     public void ShowsALetterBoard_WithOneSquarePerLetter_LinkingToItsPage()
     {
         // Arrange

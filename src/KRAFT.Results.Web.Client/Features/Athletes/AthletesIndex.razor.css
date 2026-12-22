@@ -37,7 +37,8 @@
     margin-top: 0.75rem;
 }
 
-.athletes-heading {
+.athletes-heading,
+.athletes-all-heading {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -45,11 +46,13 @@
     margin-block: 1.5rem 0.625rem;
 }
 
-.athletes-heading h2 {
+.athletes-heading h2,
+.athletes-all-heading h2 {
     margin: 0;
 }
 
-.athletes-heading small {
+.athletes-heading small,
+.athletes-all-heading small {
     font-size: var(--text-sm);
     color: var(--color-text-muted);
 }
