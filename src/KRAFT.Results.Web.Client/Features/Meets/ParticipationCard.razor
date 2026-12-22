@@ -59,7 +59,11 @@
                 </AuthorizeView>
             </span>
         </div>
-        @if (ShowClub)
+        @if (IsInternational)
+        {
+            <span class="p-club"><CountryFlag Country="Participation.Country" /></span>
+        }
+        else if (ShowClub)
         {
             @if (!string.IsNullOrWhiteSpace(Participation.Club) && !string.IsNullOrWhiteSpace(Participation.ClubSlug))
             {
@@ -248,6 +252,9 @@
 
     [Parameter, EditorRequired]
     public bool ShowClub { get; init; }
+
+    [Parameter]
+    public bool IsInternational { get; init; }
 
     [Parameter, EditorRequired]
     public Dictionary<Discipline, bool> IncludedDisciplines { get; init; } = new();

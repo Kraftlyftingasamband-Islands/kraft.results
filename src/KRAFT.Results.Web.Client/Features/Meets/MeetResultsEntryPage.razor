@@ -42,6 +42,7 @@
             <AddParticipantForm MeetId="Meet.MeetId"
                                 IncludedDisciplines="IncludedDisciplines"
                                 MeetStartDate="Meet.StartDate"
+                                IsInternational="Meet.IsInternational"
                                 RegisteredAthletes="@Participations.Select(p => p.AthleteSlug).ToHashSet()"
                                 OnParticipantAdded="ReloadParticipations" />
         }
@@ -50,6 +51,7 @@
                            IncludedDisciplines="IncludedDisciplines"
                            ShowIpfPoints="ShowIpfPoints"
                            ShowClubs="ShowClubs"
+                           IsInternational="Meet?.IsInternational ?? false"
                            IsAdmin="true"
                            OnParticipantRemoved="ReloadParticipations"
                            OnBodyWeightUpdated="ReloadParticipations"

@@ -63,44 +63,47 @@
                        @oninput="(e) => _bodyWeightText = e.Value?.ToString() ?? string.Empty" />
             </div>
 
-            <div class="field field-team">
-                <label class="form-label" for="team-input">Félag</label>
-                <div class="team-typeahead">
-                    <input id="team-input"
-                           class="form-input"
-                           type="text"
-                           autocomplete="off"
-                           placeholder="Leita..."
-                           disabled="@(string.IsNullOrEmpty(_selectedAthleteSlug))"
-                           role="combobox"
-                           aria-autocomplete="list"
-                           aria-controls="club-listbox"
-                           aria-expanded="@_showClubDropdown.ToString().ToLowerInvariant()"
-                           aria-activedescendant="@(_showClubDropdown && _filteredClubs.Count > 0 ? $"club-option-{_highlightedClubIndex}" : "")"
-                           value="@_clubSearchText"
-                           @oninput="HandleClubSearchInput"
-                           @onfocus="() => _showClubDropdown = true"
-                           @onblur="HandleClubBlur"
-                           @onkeydown="HandleClubKeyDown"
-                           @onkeydown:preventDefault="@_preventDefaultOnClubInput" />
-                    @if (_showClubDropdown && _filteredClubs.Count > 0)
-                    {
-                        <ul id="club-listbox" class="typeahead-dropdown" role="listbox">
-                            @for (int i = 0; i < _filteredClubs.Count; i++)
-                            {
-                                int index = i;
-                                <li id="club-option-@index"
-                                    role="option"
-                                    aria-selected="@((index == _highlightedClubIndex).ToString().ToLowerInvariant())"
-                                    class="@(index == _highlightedClubIndex ? "highlighted" : "")"
-                                    @onmousedown="() => SelectClub(_filteredClubs[index])">
-                                    @_filteredClubs[index].Title
-                                </li>
-                            }
-                        </ul>
-                    }
+            @if (!IsInternational)
+            {
+                <div class="field field-team">
+                    <label class="form-label" for="team-input">Félag</label>
+                    <div class="team-typeahead">
+                        <input id="team-input"
+                               class="form-input"
+                               type="text"
+                               autocomplete="off"
+                               placeholder="Leita..."
+                               disabled="@(string.IsNullOrEmpty(_selectedAthleteSlug))"
+                               role="combobox"
+                               aria-autocomplete="list"
+                               aria-controls="club-listbox"
+                               aria-expanded="@_showClubDropdown.ToString().ToLowerInvariant()"
+                               aria-activedescendant="@(_showClubDropdown && _filteredClubs.Count > 0 ? $"club-option-{_highlightedClubIndex}" : "")"
+                               value="@_clubSearchText"
+                               @oninput="HandleClubSearchInput"
+                               @onfocus="() => _showClubDropdown = true"
+                               @onblur="HandleClubBlur"
+                               @onkeydown="HandleClubKeyDown"
+                               @onkeydown:preventDefault="@_preventDefaultOnClubInput" />
+                        @if (_showClubDropdown && _filteredClubs.Count > 0)
+                        {
+                            <ul id="club-listbox" class="typeahead-dropdown" role="listbox">
+                                @for (int i = 0; i < _filteredClubs.Count; i++)
+                                {
+                                    int index = i;
+                                    <li id="club-option-@index"
+                                        role="option"
+                                        aria-selected="@((index == _highlightedClubIndex).ToString().ToLowerInvariant())"
+                                        class="@(index == _highlightedClubIndex ? "highlighted" : "")"
+                                        @onmousedown="() => SelectClub(_filteredClubs[index])">
+                                        @_filteredClubs[index].Title
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
                 </div>
-            </div>
+            }
 
             <div class="field field-age-category">
                 <label class="form-label" for="age-category-select">Aldursflokkur</label>
@@ -214,6 +217,9 @@
     public DateOnly MeetStartDate { get; set; }
 
     [Parameter]
+    public bool IsInternational { get; set; }
+
+    [Parameter]
     public IReadOnlyCollection<string> RegisteredAthletes { get; set; } = [];
 
     [Parameter]
@@ -261,6 +267,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (IsInternational)
+        {
+            InitializeAttemptValues();
+            return;
+        }
+
         try
         {
             _clubs = await HttpClient.GetFromJsonAsync<List<ClubOption>>("/teams/options") ?? [];
