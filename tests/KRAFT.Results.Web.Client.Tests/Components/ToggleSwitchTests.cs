@@ -95,6 +95,33 @@ public sealed class ToggleSwitchTests : IDisposable
         button.GetAttribute("aria-label").ShouldBe("Test");
     }
 
+    [Fact]
+    public void RendersHintLinkedToButton_WhenHintIsSet()
+    {
+        // Arrange & Act
+        IRenderedComponent<ToggleSwitch> cut = _context.Render<ToggleSwitch>(
+            p => p.Add(c => c.Id, "my-toggle")
+                  .Add(c => c.Hint, "Ástæða"));
+
+        // Assert
+        AngleSharp.Dom.IElement hint = cut.Find(".form-hint");
+        hint.TextContent.ShouldBe("Ástæða");
+        hint.GetAttribute("id").ShouldBe("my-toggle-hint");
+        cut.Find("button").GetAttribute("aria-describedby").ShouldBe("my-toggle-hint");
+    }
+
+    [Fact]
+    public void RendersNoHint_WhenHintIsNotSet()
+    {
+        // Arrange & Act
+        IRenderedComponent<ToggleSwitch> cut = _context.Render<ToggleSwitch>(
+            p => p.Add(c => c.Id, "my-toggle"));
+
+        // Assert
+        cut.FindAll(".form-hint").ShouldBeEmpty();
+        cut.Find("button").HasAttribute("aria-describedby").ShouldBeFalse();
+    }
+
     public void Dispose()
     {
         _context.Dispose();

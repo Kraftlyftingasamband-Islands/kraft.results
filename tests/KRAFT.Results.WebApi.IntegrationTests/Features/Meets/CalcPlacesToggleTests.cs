@@ -67,6 +67,7 @@ public sealed class CalcPlacesToggleTests(CollectionFixture fixture) : IAsyncLif
         // Act — toggle CalcPlaces to false; this triggers RecomputeMeetAsync(calcPlaces: false)
         UpdateMeetCommand updateCommand = new UpdateMeetCommandBuilder()
             .WithCalcPlaces(false)
+            .WithShowTeamPoints(false)
             .Build();
 
         HttpResponseMessage updateResponse = await _authorizedHttpClient.PutAsJsonAsync(
@@ -140,6 +141,7 @@ public sealed class CalcPlacesToggleTests(CollectionFixture fixture) : IAsyncLif
         // Act — toggle CalcPlaces to false on an empty meet
         UpdateMeetCommand updateCommand = new UpdateMeetCommandBuilder()
             .WithCalcPlaces(false)
+            .WithShowTeamPoints(false)
             .Build();
 
         // Assert — the update succeeds without error
@@ -200,6 +202,7 @@ public sealed class CalcPlacesToggleTests(CollectionFixture fixture) : IAsyncLif
     {
         CreateMeetCommand command = new CreateMeetCommandBuilder()
             .WithCalcPlaces(calcPlaces)
+            .WithShowTeamPoints(calcPlaces)
             .Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(

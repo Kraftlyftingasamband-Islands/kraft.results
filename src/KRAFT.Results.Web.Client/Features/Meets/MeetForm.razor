@@ -118,15 +118,17 @@
                                   Id="is-raw"
                                   Disabled="@IsLoading" />
 
-                    <ToggleSwitch @bind-Value="_model.IsInTeamCompetition"
-                                  Label="Í liðakeppni"
-                                  Id="is-in-team-competition"
-                                  Disabled="@IsLoading" />
-
                     <ToggleSwitch @bind-Value="_model.IsInternational"
                                   Label="Alþjóðlegt mót"
                                   Id="is-international"
                                   Disabled="@IsLoading" />
+
+                    <ToggleSwitch Value="@(!TeamSettingsLocked && _model.IsInTeamCompetition)"
+                                  ValueChanged="@((bool value) => _model.IsInTeamCompetition = value)"
+                                  Label="Í liðakeppni"
+                                  Id="is-in-team-competition"
+                                  Hint="@TeamSettingsLockReason"
+                                  Disabled="@(IsLoading || TeamSettingsLocked)" />
                 </fieldset>
 
                 <fieldset class="form-section">
@@ -137,10 +139,12 @@
                                   Id="show-wilks"
                                   Disabled="@IsLoading" />
 
-                    <ToggleSwitch @bind-Value="_model.ShowTeamPoints"
+                    <ToggleSwitch Value="@(!TeamSettingsLocked && _model.ShowTeamPoints)"
+                                  ValueChanged="@((bool value) => _model.ShowTeamPoints = value)"
                                   Label="Liðakeppni"
                                   Id="show-team-points"
-                                  Disabled="@IsLoading" />
+                                  Hint="@TeamSettingsLockReason"
+                                  Disabled="@(IsLoading || TeamSettingsLocked)" />
 
                     <ToggleSwitch @bind-Value="_model.ShowBodyWeight"
                                   Label="Líkamsþyngd"
@@ -209,6 +213,17 @@
 
     private bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 
+    // An international meet is not part of the Icelandic team competition, and team standings need automatic places.
+    // The admin's own values stay in the model so they come back when the cause is undone.
+    private string? TeamSettingsLockReason => _model switch
+    {
+        { IsInternational: true } => "Á ekki við um alþjóðleg mót",
+        { CalcPlaces: false } => "Krefst sjálfvirkra úrslita",
+        _ => null,
+    };
+
+    private bool TeamSettingsLocked => TeamSettingsLockReason is not null;
+
     private string GetAriaDescribedBy(string fieldErrorId)
     {
         return HasError ? $"{fieldErrorId} meet-form-error" : fieldErrorId;
@@ -276,9 +291,9 @@
             _model.ResultModeId,
             _model.PublishedResults,
             _model.PublishedInCalendar,
-            _model.IsInTeamCompetition,
+            _model.IsInTeamCompetition && !TeamSettingsLocked,
             _model.ShowWilks,
-            _model.ShowTeamPoints,
+            _model.ShowTeamPoints && !TeamSettingsLocked,
             _model.ShowBodyWeight,
             _model.ShowTeams,
             _model.RecordsPossible,

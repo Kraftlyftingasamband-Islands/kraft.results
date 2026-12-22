@@ -15,6 +15,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 
 public sealed class EditMeetPageTests : IDisposable
 {
+    private static readonly string[] TeamSwitchSelectors = ["#is-in-team-competition", "#show-team-points"];
+
     private readonly BunitContext _context = new();
     private UpdateMeetCommand? _sentCommand;
 
@@ -123,15 +125,76 @@ public sealed class EditMeetPageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void LocksTeamSwitches_WhenStoredMeetIsInternational()
+    {
+        // Arrange
+        RegisterHttpClient(isInternational: true);
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            foreach (string switchSelector in TeamSwitchSelectors)
+            {
+                AngleSharp.Dom.IElement toggle = cut.Find(switchSelector);
+                toggle.HasAttribute("disabled").ShouldBeTrue();
+                cut.Find($"#{toggle.GetAttribute("aria-describedby")}").TextContent.ShouldBe("Á ekki við um alþjóðleg mót");
+            }
+        });
+    }
+
+    [Fact]
+    public void KeepsStoredTeamSettingsOff_WhenCauseIsUndone()
+    {
+        // Arrange
+        RegisterHttpClient(isInternational: true);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("#is-international").Click();
+
+        // Assert
+        foreach (string switchSelector in TeamSwitchSelectors)
+        {
+            AngleSharp.Dom.IElement toggle = cut.Find(switchSelector);
+            toggle.GetAttribute("aria-checked").ShouldBe("false");
+            toggle.HasAttribute("disabled").ShouldBeFalse();
+        }
+    }
+
+    [Fact]
+    public void RestoresStoredTeamSettings_WhenInternationalIsSwitchedOnAndOff()
+    {
+        // Arrange
+        RegisterHttpClient(teamSettingsOn: true);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#is-international").Click();
+
+        // Act
+        cut.Find("#is-international").Click();
+
+        // Assert
+        cut.Find("#is-in-team-competition").GetAttribute("aria-checked").ShouldBe("true");
+        cut.Find("#show-team-points").GetAttribute("aria-checked").ShouldBe("true");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, bool isInternational = false)
+    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false)
     {
-        EditMeetPageMockHandler handler = new(delay, isInternational, command => _sentCommand = command);
+        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, command => _sentCommand = command);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -155,7 +218,7 @@ public sealed class EditMeetPageTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class EditMeetPageMockHandler(bool delay = false, bool isInternational = false, Action<UpdateMeetCommand>? onPut = null) : HttpMessageHandler
+    private sealed class EditMeetPageMockHandler(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, Action<UpdateMeetCommand>? onPut = null) : HttpMessageHandler
     {
         private readonly MeetDetails _meet = new(
             MeetId: 1,
@@ -169,7 +232,7 @@ public sealed class EditMeetPageTests : IDisposable
             MeetTypeId: 1,
             ResultMode: "Open",
             CalculatePlaces: true,
-            IsInTeamCompetition: false,
+            IsInTeamCompetition: teamSettingsOn,
             ShowWilks: false,
             ShowTeams: false,
             ShowBodyWeight: false,
@@ -177,7 +240,7 @@ public sealed class EditMeetPageTests : IDisposable
             PublishedResults: false,
             RecordsPossible: false,
             IsClassic: false,
-            ShowTeamPoints: false,
+            ShowTeamPoints: teamSettingsOn,
             Disciplines: [],
             PhotoCount: 0,
             IsUpcoming: false,

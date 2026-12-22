@@ -256,7 +256,7 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
             .WithPublishedResults(false)
             .WithResultModeId(2)
             .WithPublishedInCalendar(false)
-            .WithIsInTeamCompetition(true)
+            .WithIsInTeamCompetition(false)
             .WithShowWilks(false)
             .WithShowTeamPoints(false)
             .WithShowBodyWeight(false)
@@ -278,6 +278,7 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
         // Arrange
         CreateMeetCommand command = new CreateMeetCommandBuilder()
             .WithIsInternational(true)
+            .WithShowTeamPoints(false)
             .Build();
 
         // Act
@@ -321,6 +322,94 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
             MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{Path}/{slug}", CancellationToken.None);
             details.ShouldNotBeNull();
             details.IsInternational.ShouldBeFalse();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{Path}/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true, true, false, "Meets.TeamSettingsOnInternationalMeet")]
+    [InlineData(true, true, false, true, "Meets.TeamSettingsOnInternationalMeet")]
+    [InlineData(true, false, true, true, "Meets.TeamSettingsOnInternationalMeet")]
+    [InlineData(false, false, true, false, "Meets.TeamSettingsWithoutCalcPlaces")]
+    [InlineData(false, false, false, true, "Meets.TeamSettingsWithoutCalcPlaces")]
+    public async Task ReturnsBadRequest_WhenTeamSettingsContradictMeet(
+        bool isInternational,
+        bool calcPlaces,
+        bool isInTeamCompetition,
+        bool showTeamPoints,
+        string expectedCode)
+    {
+        // Arrange
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithIsInternational(isInternational)
+            .WithCalcPlaces(calcPlaces)
+            .WithIsInTeamCompetition(isInTeamCompetition)
+            .WithShowTeamPoints(showTeamPoints)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe(expectedCode);
+    }
+
+    [Fact]
+    public async Task StoresShowTeamPoints_WhenMeetIsOutsideTeamCompetition()
+    {
+        // Arrange
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithIsInTeamCompetition(false)
+            .WithShowTeamPoints(true)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        string slug = response.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{Path}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.ShowTeamPoints.ShouldBeTrue();
+            details.IsInTeamCompetition.ShouldBeFalse();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{Path}/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task KeepsCalcPlaces_WhenMeetIsInternational()
+    {
+        // Arrange
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithIsInternational(true)
+            .WithShowTeamPoints(false)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        string slug = response.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{Path}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.CalculatePlaces.ShouldBeTrue();
         }
         finally
         {

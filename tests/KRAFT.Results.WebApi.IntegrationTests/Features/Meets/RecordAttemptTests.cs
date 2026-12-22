@@ -353,7 +353,7 @@ public sealed class RecordAttemptTests(CollectionFixture fixture) : IAsyncLifeti
     {
         // Arrange
         (int meetId, string meetSlug) = await CreateMeetAsync(
-            new CreateMeetCommandBuilder().WithCalcPlaces(false));
+            new CreateMeetCommandBuilder().WithCalcPlaces(false).WithShowTeamPoints(false));
 
         (int participation1Id, string athlete1Slug) = await AddParticipantToMeetAsync(meetId);
         (int participation2Id, string athlete2Slug) = await AddParticipantToMeetAsync(meetId);
