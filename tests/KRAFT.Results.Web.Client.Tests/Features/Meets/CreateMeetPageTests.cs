@@ -247,6 +247,21 @@ public sealed class CreateMeetPageTests : IDisposable
         labels.ShouldNotContain("Lið keppanda");
     }
 
+    [Fact]
+    public void OffersNoIndividualPointsSwitch()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        string[] labels = [.. cut.FindAll(".toggle-label").Select(l => l.TextContent.Trim())];
+        labels.ShouldContain("Liðakeppni");
+        labels.ShouldNotContain("Einstaklingsstig");
+    }
+
     public void Dispose()
     {
         _context.Dispose();

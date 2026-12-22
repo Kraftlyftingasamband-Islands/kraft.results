@@ -15,7 +15,6 @@ internal sealed class UpdateMeetCommandBuilder
     private int _resultModeId = 1;
     private bool _publishedInCalendar = true;
     private bool _isInTeamCompetition;
-    private bool _showWilks = true;
     private bool _showTeamPoints = true;
     private bool _recordsPossible = true;
     private bool _isRaw;
@@ -87,12 +86,6 @@ internal sealed class UpdateMeetCommandBuilder
         return this;
     }
 
-    public UpdateMeetCommandBuilder WithShowWilks(bool showWilks)
-    {
-        _showWilks = showWilks;
-        return this;
-    }
-
     public UpdateMeetCommandBuilder WithShowTeamPoints(bool showTeamPoints)
     {
         _showTeamPoints = showTeamPoints;
@@ -130,7 +123,6 @@ internal sealed class UpdateMeetCommandBuilder
             _resultModeId,
             _publishedInCalendar,
             _isInTeamCompetition,
-            _showWilks,
             _showTeamPoints,
             _recordsPossible,
             _isRaw,

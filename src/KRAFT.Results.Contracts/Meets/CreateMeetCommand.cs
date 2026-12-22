@@ -17,7 +17,6 @@ public sealed record class CreateMeetCommand(
     int ResultModeId = 1,
     bool PublishedInCalendar = true,
     bool IsInTeamCompetition = false,
-    bool ShowWilks = true,
     bool ShowTeamPoints = true,
     bool RecordsPossible = true,
     bool IsRaw = false,

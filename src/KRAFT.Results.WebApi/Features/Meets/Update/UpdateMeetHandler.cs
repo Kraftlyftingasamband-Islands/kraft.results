@@ -68,7 +68,6 @@ internal sealed class UpdateMeetHandler
             command.ResultModeId,
             command.PublishedInCalendar,
             command.IsInTeamCompetition,
-            command.ShowWilks,
             command.ShowTeamPoints,
             command.RecordsPossible,
             command.IsRaw,

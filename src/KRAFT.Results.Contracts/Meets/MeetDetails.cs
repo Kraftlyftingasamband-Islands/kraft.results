@@ -15,7 +15,6 @@ public sealed record class MeetDetails(
     string ResultMode,
     bool CalculatePlaces,
     bool IsInTeamCompetition,
-    bool ShowWilks,
     bool ShowBodyWeight,
     bool PublishedInCalendar,
     bool PublishedResults,
