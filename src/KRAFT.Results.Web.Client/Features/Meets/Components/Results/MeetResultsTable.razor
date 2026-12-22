@@ -10,7 +10,11 @@
             }
             <th scope="col" class="col-rank"></th>
             <th scope="col">Nafn</th>
-            @if (ShowClubs)
+            @if (IsInternational)
+            {
+                <th scope="col" class="col-country">Land</th>
+            }
+            else if (ShowClubs)
             {
                 <th scope="col" class="col-club">Félag</th>
             }
@@ -38,7 +42,11 @@
                     }
                     <td class="col-rank"><MeetResultRank Participation="p" ByPoints="ByPoints" /></td>
                     <td class="col-name"><MeetResultName Participation="p" ByPoints="ByPoints" /></td>
-                    @if (ShowClubs)
+                    @if (IsInternational)
+                    {
+                        <td class="col-country"><CountryFlag Country="p.Country" /></td>
+                    }
+                    else if (ShowClubs)
                     {
                         <td class="col-club"><MeetResultClub Participation="p" /></td>
                     }
@@ -73,6 +81,10 @@
 
     [Parameter]
     public bool ShowClubs { get; init; }
+
+    // Lifters at international meets compete for their countries, so the country replaces the club.
+    [Parameter]
+    public bool IsInternational { get; init; }
 
     // Lists the lifters in the given order in one group, without weight-class headers.
     [Parameter]

@@ -1,0 +1,24 @@
+@using KRAFT.Results.Contracts.Countries
+
+<span class="country-flag" title="@Country.Name">
+    @if (HasFlagImage)
+    {
+        <img class="country-flag-image" src="@($"/images/flags/{Country.Alpha2Code.ToLowerInvariant()}.svg")" alt="" width="20" height="15" loading="lazy" />
+    }
+    else
+    {
+        <span class="country-flag-image" aria-hidden="true"></span>
+    }
+    <span class="country-flag-code" aria-hidden="true">@Country.Code</span>
+    <span class="visually-hidden">@Country.Name</span>
+</span>
+
+@code {
+    // Countries in Country.GetAll() with no file under wwwroot/images/flags.
+    private static readonly HashSet<string> CodesWithoutFlagImage = ["ANT", "XEA", "001"];
+
+    [Parameter, EditorRequired]
+    public required ParticipationCountry Country { get; init; }
+
+    private bool HasFlagImage => !CodesWithoutFlagImage.Contains(Country.Code);
+}

@@ -1,6 +1,13 @@
 #:sdk Microsoft.NET.Sdk.Web
 
-const string MeetSlug = "visual-review-meet";
+// Each meet serves the same participations: a domestic meet with results, an international
+// meet with results and an upcoming international meet with registered lifters.
+(string Slug, string Fixture)[] meets =
+[
+    ("visual-review-meet", "meet.json"),
+    ("visual-review-international", "meet-international.json"),
+    ("visual-review-registrations", "meet-registrations.json"),
+];
 
 string fixtures = Path.Combine(AppContext.BaseDirectory, "fixtures");
 if (!Directory.Exists(fixtures))
@@ -17,9 +24,13 @@ WebApplication app = builder.Build();
 IResult Fixture(string name) =>
     Results.Text(File.ReadAllText(Path.Combine(fixtures, name)), "application/json");
 
-app.MapGet($"/meets/{MeetSlug}", () => Fixture("meet.json"));
-app.MapGet($"/meets/{MeetSlug}/participations", () => Fixture("participations.json"));
-app.MapGet($"/meets/{MeetSlug}/team-points", () => Results.Text("{\"women\":[],\"men\":[],\"combined\":[]}", "application/json"));
+foreach ((string slug, string fixture) in meets)
+{
+    app.MapGet($"/meets/{slug}", () => Fixture(fixture));
+    app.MapGet($"/meets/{slug}/participations", () => Fixture("participations.json"));
+    app.MapGet($"/meets/{slug}/team-points", () => Results.Text("{\"women\":[],\"men\":[],\"combined\":[]}", "application/json"));
+}
+
 app.MapGet("/athletes", () => Results.Text("[]", "application/json"));
 app.MapGet("/meets", () => Results.Text("[]", "application/json"));
 app.MapFallback(() => Results.NotFound());

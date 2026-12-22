@@ -1,4 +1,6 @@
-﻿namespace KRAFT.Results.Contracts.Meets;
+﻿using KRAFT.Results.Contracts.Countries;
+
+namespace KRAFT.Results.Contracts.Meets;
 
 public sealed record class MeetParticipation(
     int ParticipationId,
@@ -14,6 +16,7 @@ public sealed record class MeetParticipation(
     string Club,
     string ClubSlug,
     string? ClubLogoImageFilename,
+    ParticipationCountry Country,
     decimal BodyWeight,
     decimal Total,
     decimal IpfPoints,

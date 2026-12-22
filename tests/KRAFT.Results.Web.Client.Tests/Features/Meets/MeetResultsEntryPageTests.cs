@@ -6,6 +6,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
@@ -217,6 +218,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
             Club: string.Empty,
             ClubSlug: string.Empty,
             ClubLogoImageFilename: null,
+            Country: new ParticipationCountry("ISL", "IS", "Ísland"),
             BodyWeight: bodyWeight,
             Total: 0m,
             IpfPoints: 0m,

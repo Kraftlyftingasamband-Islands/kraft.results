@@ -13,10 +13,16 @@
                         <ul class="registration-list">
                             @foreach (MeetParticipation p in weightCategory.OrderBy(x => x.Athlete, StringComparer.CurrentCulture))
                             {
-                                string meta = Meta(p);
                                 <li>
                                     <a class="registration-name" href="@($"/athletes/{p.AthleteSlug}")">@p.Athlete</a>
-                                    @if (meta.Length > 0)
+                                    @if (IsInternational)
+                                    {
+                                        <span class="registration-meta registration-meta-country">
+                                            <CountryFlag Country="p.Country" />
+                                            @BirthYear(p)
+                                        </span>
+                                    }
+                                    else if (DomesticMeta(p) is { Length: > 0 } meta)
                                     {
                                         <span class="registration-meta">@meta</span>
                                     }
@@ -34,11 +40,14 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<MeetParticipation> Participations { get; set; } = [];
 
+    // Lifters at international meets compete for their countries, so the country replaces the club.
+    [Parameter]
+    public bool IsInternational { get; set; }
+
     // YearOfBirth is 0 when the athlete's date of birth is unknown.
-    private static string Meta(MeetParticipation participation) =>
-        string.Join(", ", new[]
-        {
-            participation.YearOfBirth > 0 ? participation.YearOfBirth.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Empty,
-            participation.Club,
-        }.Where(part => !string.IsNullOrWhiteSpace(part)));
+    private static string BirthYear(MeetParticipation participation) =>
+        participation.YearOfBirth > 0 ? participation.YearOfBirth.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
+
+    private static string DomesticMeta(MeetParticipation participation) =>
+        string.Join(", ", new[] { BirthYear(participation), participation.Club }.Where(part => !string.IsNullOrWhiteSpace(part)));
 }

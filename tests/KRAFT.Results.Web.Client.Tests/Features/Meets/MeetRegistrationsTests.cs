@@ -1,7 +1,8 @@
-using AngleSharp.Dom;
+﻿using AngleSharp.Dom;
 
 using Bunit;
 
+using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
@@ -11,6 +12,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 
 public sealed class MeetRegistrationsTests : IDisposable
 {
+    private static readonly ParticipationCountry Norway = new("NOR", "NO", "Noregur");
+
     private readonly BunitContext _context = new();
 
     [Fact]
@@ -91,6 +94,58 @@ public sealed class MeetRegistrationsTests : IDisposable
     }
 
     [Fact]
+    public void ShowsFlagBeforeBirthYear_AndNoClub_WhenMeetIsInternational()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(1, "Konur", "Opinn flokkur", "open", "57", club: "ISL", yearOfBirth: 1998, country: Norway),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(participations, isInternational: true);
+
+        // Assert
+        IElement meta = cut.Find(".registration-meta");
+        meta.FirstElementChild!.ClassList.ShouldContain("country-flag");
+        meta.QuerySelector(".country-flag-code")!.TextContent.ShouldBe("NOR");
+        meta.TextContent.ShouldNotContain("ISL");
+        meta.TextContent.Trim().ShouldEndWith("1998");
+    }
+
+    [Fact]
+    public void ShowsFlag_WhenMeetIsInternationalAndBirthYearIsUnknown()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(1, "Konur", "Opinn flokkur", "open", "57", yearOfBirth: 0, country: Norway),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(participations, isInternational: true);
+
+        // Assert
+        cut.Find(".registration-meta .country-flag-code").TextContent.ShouldBe("NOR");
+    }
+
+    [Fact]
+    public void ShowsNoFlag_WhenMeetIsDomestic()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR", country: Norway),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(participations);
+
+        // Assert
+        cut.FindAll(".country-flag").Count.ShouldBe(0);
+    }
+
+    [Fact]
     public void ShowsNoAttemptsTotalRankOrPoints()
     {
         // Arrange
@@ -127,7 +182,8 @@ public sealed class MeetRegistrationsTests : IDisposable
         string weightCategory,
         decimal bodyWeight = 0m,
         string club = "",
-        int yearOfBirth = 1990) =>
+        int yearOfBirth = 1990,
+        ParticipationCountry? country = null) =>
         new(
             ParticipationId: id,
             MeetId: 1,
@@ -142,12 +198,15 @@ public sealed class MeetRegistrationsTests : IDisposable
             Club: club,
             ClubSlug: string.Empty,
             ClubLogoImageFilename: null,
+            Country: country ?? new ParticipationCountry("ISL", "IS", "Ísland"),
             BodyWeight: bodyWeight,
             Total: 0m,
             IpfPoints: 0m,
             Disqualified: false,
             Attempts: []);
 
-    private IRenderedComponent<MeetRegistrations> Render(List<MeetParticipation> participations) =>
-        _context.Render<MeetRegistrations>(parameters => parameters.Add(p => p.Participations, participations));
+    private IRenderedComponent<MeetRegistrations> Render(List<MeetParticipation> participations, bool isInternational = false) =>
+        _context.Render<MeetRegistrations>(parameters => parameters
+            .Add(p => p.Participations, participations)
+            .Add(p => p.IsInternational, isInternational));
 }

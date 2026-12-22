@@ -9,11 +9,13 @@
             <MeetResultsTable Participations="group"
                               Disciplines="_disciplines"
                               ShowIpfPoints="ShowIpfPoints"
-                              ShowClubs="ShowClubs" />
+                              ShowClubs="ShowClubs"
+                              IsInternational="IsInternational" />
             <MeetResultsList Participations="group"
                              Disciplines="_disciplines"
                              ShowIpfPoints="ShowIpfPoints"
-                             ShowClubs="ShowClubs" />
+                             ShowClubs="ShowClubs"
+                             IsInternational="IsInternational" />
         </section>
     }
 </div>
@@ -32,6 +34,9 @@
 
     [Parameter, EditorRequired]
     public bool ShowClubs { get; set; }
+
+    [Parameter, EditorRequired]
+    public bool IsInternational { get; set; }
 
     protected override void OnParametersSet() =>
         _disciplines = [.. IncludedDisciplines.Keys.OrderBy(d => (byte)d)];

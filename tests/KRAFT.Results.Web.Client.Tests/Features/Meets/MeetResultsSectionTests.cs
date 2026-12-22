@@ -3,6 +3,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets.Components.Results;
 
@@ -153,6 +154,54 @@ public sealed class MeetResultsSectionTests : IDisposable
         cut.FindAll("ul.results-list > li")[0].QuerySelectorAll(".line-attempts .pill").Length.ShouldBe(9);
     }
 
+    [Fact]
+    public void ShowsCountryInPlaceOfClub_InTableAndPhoneList_WhenInternational()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            Make("Kari", "Konur", "open", "63", club: "ISL", clubSlug: "iceland", country: new ParticipationCountry("NOR", "NO", "Noregur")),
+        ];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, isInternational: true);
+
+        // Assert
+        string[] headers = [.. cut.FindAll("table.results-table thead th").Select(h => h.TextContent.Trim())];
+        headers.ShouldBe(["Flokkur", string.Empty, "Nafn", "Land", Discipline.Squat.ToDisplayName(), Discipline.Bench.ToDisplayName(), Discipline.Deadlift.ToDisplayName(), Constants.Total, "IPF stig"]);
+        cut.Find("table.results-table td.col-country .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find("ul.results-list .line-club .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.FindAll(".result-club").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsCountry_WhenInternationalAndNoLifterHasAClub()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [Make("Kari", "Konur", "open", "63")];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, isInternational: true, showClubs: false);
+
+        // Assert
+        cut.Find("table.results-table td.col-country .country-flag-code").TextContent.ShouldBe("ISL");
+        cut.Find("ul.results-list .line-club .country-flag-code").TextContent.ShouldBe("ISL");
+    }
+
+    [Fact]
+    public void ShowsNoClubOrCountryColumn_WhenDomesticAndNoLifterHasAClub()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [Make("Anna", "Karlar", "open", "83")];
+
+        // Act
+        IRenderedComponent<MeetResultsSection> cut = Render(participations, showClubs: false);
+
+        // Assert
+        cut.FindAll("table.results-table td.col-club, table.results-table td.col-country").Count.ShouldBe(0);
+        cut.FindAll(".country-flag").Count.ShouldBe(0);
+    }
+
     public void Dispose() => _context.Dispose();
 
     private static MeetParticipation Make(
@@ -164,7 +213,8 @@ public sealed class MeetResultsSectionTests : IDisposable
         decimal bodyWeight = 82.5m,
         bool disqualified = false,
         string club = "",
-        string clubSlug = "") =>
+        string clubSlug = "",
+        ParticipationCountry? country = null) =>
         new(
             ParticipationId: 1,
             MeetId: 1,
@@ -179,6 +229,7 @@ public sealed class MeetResultsSectionTests : IDisposable
             Club: club,
             ClubSlug: clubSlug,
             ClubLogoImageFilename: null,
+            Country: country ?? new ParticipationCountry("ISL", "IS", "Ísland"),
             BodyWeight: bodyWeight,
             Total: 600m,
             IpfPoints: 80m,
@@ -187,10 +238,13 @@ public sealed class MeetResultsSectionTests : IDisposable
 
     private IRenderedComponent<MeetResultsSection> Render(
         List<MeetParticipation> participations,
-        Dictionary<Discipline, bool>? disciplines = null) =>
+        Dictionary<Discipline, bool>? disciplines = null,
+        bool isInternational = false,
+        bool showClubs = true) =>
         _context.Render<MeetResultsSection>(parameters => parameters
             .Add(p => p.Participations, participations)
             .Add(p => p.IncludedDisciplines, disciplines ?? AllDisciplines)
             .Add(p => p.ShowIpfPoints, true)
-            .Add(p => p.ShowClubs, true));
+            .Add(p => p.ShowClubs, showClubs)
+            .Add(p => p.IsInternational, isInternational));
 }

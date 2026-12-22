@@ -3,6 +3,7 @@ using System.Net;
 using Bunit;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
@@ -439,6 +440,7 @@ public sealed class ParticipationCardTests : IDisposable
             Club: string.Empty,
             ClubSlug: string.Empty,
             ClubLogoImageFilename: null,
+            Country: new ParticipationCountry("ISL", "IS", "Ísland"),
             BodyWeight: 82.5m,
             Total: 0m,
             IpfPoints: 0m,
@@ -464,6 +466,7 @@ public sealed class ParticipationCardTests : IDisposable
             Club: club,
             ClubSlug: clubSlug,
             ClubLogoImageFilename: clubLogoImageFilename,
+            Country: new ParticipationCountry("ISL", "IS", "Ísland"),
             BodyWeight: 82.5m,
             Total: 0m,
             IpfPoints: 0m,

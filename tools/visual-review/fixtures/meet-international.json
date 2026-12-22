@@ -1,0 +1,30 @@
+{
+  "meetId": 1,
+  "title": "Visual review international meet",
+  "slug": "visual-review-international",
+  "location": "Reykjavík",
+  "text": "Fixture meet for visual review.",
+  "startDate": "2025-03-15",
+  "endDate": null,
+  "type": "Alþjóðlegt mót",
+  "meetTypeId": 1,
+  "resultMode": "Total",
+  "calculatePlaces": true,
+  "isInTeamCompetition": false,
+  "showWilks": false,
+  "showTeams": true,
+  "showBodyWeight": true,
+  "publishedInCalendar": true,
+  "publishedResults": true,
+  "recordsPossible": true,
+  "isClassic": false,
+  "showTeamPoints": false,
+  "disciplines": [
+    1,
+    2,
+    3
+  ],
+  "photoCount": 0,
+  "isUpcoming": false,
+  "isInternational": true
+}

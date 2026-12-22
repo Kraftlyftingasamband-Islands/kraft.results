@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
@@ -362,12 +363,82 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
         noLogoParticipation.ClubLogoImageFilename.ShouldBeNull();
     }
 
-    private async Task<string> CreateAthleteAsync(string firstName, string lastName)
+    [Fact]
+    public async Task Country_IsTheAthletesCountry()
+    {
+        // Arrange — athletes seeded in InitializeAsync use the default country, Iceland
+
+        // Act
+        List<MeetParticipation>? participations = await _unauthorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
+            $"/meets/{_meetSlug}/participations", CancellationToken.None);
+
+        // Assert
+        participations.ShouldNotBeNull();
+        MeetParticipation charlie = participations.Single(p => p.Athlete == _charlieFullName);
+        charlie.Country.ShouldBe(new ParticipationCountry("ISL", "IS", "Ísland"));
+    }
+
+    [Fact]
+    public async Task Country_IsTheAthletesCountry_WhenTheClubIsFromAnotherCountry()
+    {
+        // Arrange
+        int participationId = await AddNorwegianParticipantForIcelandicClubAsync();
+
+        // Act
+        List<MeetParticipation>? participations = await _unauthorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
+            $"/meets/{_meetSlug}/participations", CancellationToken.None);
+
+        // Assert
+        participations.ShouldNotBeNull();
+        MeetParticipation norwegian = participations.Single(p => p.ParticipationId == participationId);
+        norwegian.Club.ShouldBe(TestSeedConstants.Club.TitleShort);
+        norwegian.Country.ShouldBe(new ParticipationCountry("NOR", "NO", "Noregur"));
+    }
+
+    [Fact]
+    public async Task SingleParticipation_Country_IsTheAthletesCountry_WhenTheClubIsFromAnotherCountry()
+    {
+        // Arrange
+        int participationId = await AddNorwegianParticipantForIcelandicClubAsync();
+
+        // Act
+        MeetParticipation? participation = await _authorizedHttpClient.GetFromJsonAsync<MeetParticipation>(
+            $"/meets/{_meetId}/participations/{participationId}", CancellationToken.None);
+
+        // Assert
+        participation.ShouldNotBeNull();
+        participation.Club.ShouldBe(TestSeedConstants.Club.TitleShort);
+        participation.Country.ShouldBe(new ParticipationCountry("NOR", "NO", "Noregur"));
+    }
+
+    private async Task<int> AddNorwegianParticipantForIcelandicClubAsync()
+    {
+        string athleteSlug = await CreateAthleteAsync("Kari", $"Norway{_suffix}", "NOR");
+
+        AddParticipantCommand command = new AddParticipantCommandBuilder()
+            .WithAthleteSlug(athleteSlug)
+            .WithBodyWeight(82.0m)
+            .WithClubId(TestSeedConstants.Club.Id)
+            .WithAgeCategorySlug("open")
+            .Build();
+
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(
+            $"/meets/{_meetId}/participants", command, CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+
+        AddParticipantResponse? result = await response.Content
+            .ReadFromJsonAsync<AddParticipantResponse>(CancellationToken.None);
+
+        return result!.ParticipationId;
+    }
+
+    private async Task<string> CreateAthleteAsync(string firstName, string lastName, string countryCode = "ISL")
     {
         CreateAthleteCommand command = new CreateAthleteCommandBuilder()
             .WithFirstName(firstName)
             .WithLastName(lastName)
             .WithDateOfBirth(new DateOnly(1990, 1, 1))
+            .WithCountryCode(countryCode)
             .Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(

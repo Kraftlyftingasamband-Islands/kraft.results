@@ -1,0 +1,26 @@
+.country-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    vertical-align: middle;
+    white-space: nowrap;
+    color: var(--color-text-secondary);
+}
+
+/* An empty box of the same size stands in for a missing flag, so the codes stay in one column. */
+.country-flag-image {
+    display: block;
+    flex: none;
+    width: 20px;
+    height: 15px;
+    border-radius: 2px;
+}
+
+img.country-flag-image {
+    box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.country-flag-code {
+    width: 2.4em;
+    text-align: start;
+}

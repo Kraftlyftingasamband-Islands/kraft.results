@@ -17,7 +17,11 @@ ASPNETCORE_ENVIRONMENT=Development API__BaseAddress=http://localhost:5199 \
   dotnet run --project src/KRAFT.Results.Web --no-launch-profile --urls http://localhost:5100
 ```
 
-Capture: <http://localhost:5100/meets/visual-review-meet>
+Capture:
+
+- <http://localhost:5100/meets/visual-review-meet> — domestic meet, clubs
+- <http://localhost:5100/meets/visual-review-international> — international meet, flags instead of clubs
+- <http://localhost:5100/meets/visual-review-registrations> — upcoming international meet, registered lifters with flags
 
 ## Why these settings
 
@@ -32,8 +36,10 @@ Capture: <http://localhost:5100/meets/visual-review-meet>
 | Route | Response |
 |-------|----------|
 | `GET /meets/visual-review-meet` | `fixtures/meet.json` (`MeetDetails`) |
-| `GET /meets/visual-review-meet/participations` | `fixtures/participations.json` (`MeetParticipation[]`) |
-| `GET /meets/visual-review-meet/team-points` | empty standings (not called: `showTeamPoints` is false) |
+| `GET /meets/visual-review-international` | `fixtures/meet-international.json` (`isInternational` true) |
+| `GET /meets/visual-review-registrations` | `fixtures/meet-registrations.json` (`isInternational` and `isUpcoming` true) |
+| `GET /meets/{slug}/participations` | `fixtures/participations.json` (`MeetParticipation[]`), the same for all three meets |
+| `GET /meets/{slug}/team-points` | empty standings (not called: `showTeamPoints` is false) |
 | `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
 | anything else | 404 |
 

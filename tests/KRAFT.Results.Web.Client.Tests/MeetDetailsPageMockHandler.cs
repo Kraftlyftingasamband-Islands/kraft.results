@@ -16,7 +16,8 @@ internal sealed class MeetDetailsPageMockHandler(
     bool publishedResults = true,
     bool isUpcoming = false,
     MeetTeamPointsResponse? teamPoints = null,
-    bool isClassic = true) : HttpMessageHandler
+    bool isClassic = true,
+    bool isInternational = false) : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -42,7 +43,7 @@ internal sealed class MeetDetailsPageMockHandler(
         Disciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
         PhotoCount: photoCount,
         IsUpcoming: isUpcoming,
-        IsInternational: false);
+        IsInternational: isInternational);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
