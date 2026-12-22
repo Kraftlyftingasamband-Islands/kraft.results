@@ -208,7 +208,6 @@ internal static class TestDataSeeder
             IsInTeamCompetition: false,
             ShowWilks: true,
             ShowTeamPoints: false,
-            ShowTeams: false,
             RecordsPossible: true,
             IsRaw: isRaw);
 

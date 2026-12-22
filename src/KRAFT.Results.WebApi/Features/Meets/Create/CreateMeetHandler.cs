@@ -66,7 +66,6 @@ internal sealed class CreateMeetHandler
             command.IsInTeamCompetition,
             command.ShowWilks,
             command.ShowTeamPoints,
-            command.ShowTeams,
             command.RecordsPossible,
             command.IsRaw,
             command.IsInternational);

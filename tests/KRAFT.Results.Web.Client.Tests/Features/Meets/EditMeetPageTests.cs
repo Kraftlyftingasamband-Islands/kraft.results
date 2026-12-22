@@ -234,7 +234,6 @@ public sealed class EditMeetPageTests : IDisposable
             CalculatePlaces: true,
             IsInTeamCompetition: teamSettingsOn,
             ShowWilks: false,
-            ShowTeams: false,
             ShowBodyWeight: false,
             PublishedInCalendar: false,
             PublishedResults: false,

@@ -17,7 +17,6 @@ internal sealed class CreateMeetCommandBuilder
     private bool _isInTeamCompetition;
     private bool _showWilks = true;
     private bool _showTeamPoints = true;
-    private bool _showTeams;
     private bool _recordsPossible = true;
     private bool _isRaw;
     private bool _isInternational;
@@ -100,12 +99,6 @@ internal sealed class CreateMeetCommandBuilder
         return this;
     }
 
-    public CreateMeetCommandBuilder WithShowTeams(bool showTeams)
-    {
-        _showTeams = showTeams;
-        return this;
-    }
-
     public CreateMeetCommandBuilder WithRecordsPossible(bool recordsPossible)
     {
         _recordsPossible = recordsPossible;
@@ -139,7 +132,6 @@ internal sealed class CreateMeetCommandBuilder
             _isInTeamCompetition,
             _showWilks,
             _showTeamPoints,
-            _showTeams,
             _recordsPossible,
             _isRaw,
             _isInternational);

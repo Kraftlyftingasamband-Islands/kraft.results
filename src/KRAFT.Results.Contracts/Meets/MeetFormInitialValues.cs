@@ -14,7 +14,6 @@ public sealed record MeetFormInitialValues(
     bool IsInTeamCompetition,
     bool ShowWilks,
     bool ShowTeamPoints,
-    bool ShowTeams,
     bool RecordsPossible,
     bool IsRaw,
     bool IsInternational);

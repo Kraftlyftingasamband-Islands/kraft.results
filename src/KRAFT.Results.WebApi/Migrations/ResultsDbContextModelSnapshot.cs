@@ -554,9 +554,6 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true, "DF_Meets_ShowTeamPoints");
 
-                    b.Property<bool>("ShowTeams")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("ShowWilks")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")

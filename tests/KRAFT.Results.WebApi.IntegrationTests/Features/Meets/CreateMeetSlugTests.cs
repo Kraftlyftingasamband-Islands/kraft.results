@@ -169,8 +169,8 @@ public sealed class CreateMeetSlugTests(CollectionFixture fixture) : IAsyncDispo
                 await connection.OpenAsync(cancellationToken);
                 await using SqlCommand command = new(
                     """
-                    INSERT INTO Meets (Title, Slug, StartDate, EndDate, CalcPlaces, PublishedResults, ResultModeId, IsRaw, MeetTypeId, IsInTeamCompetition, ShowWilks, ShowTeamPoints, ShowBodyWeight, ShowTeams, RecordsPossible, PublishedInCalendar)
-                    VALUES (@title, @slug, '2025-01-01', '2025-01-01', 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1);
+                    INSERT INTO Meets (Title, Slug, StartDate, EndDate, CalcPlaces, PublishedResults, ResultModeId, IsRaw, MeetTypeId, IsInTeamCompetition, ShowWilks, ShowTeamPoints, ShowBodyWeight, RecordsPossible, PublishedInCalendar)
+                    VALUES (@title, @slug, '2025-01-01', '2025-01-01', 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1);
                     """,
                     connection);
                 command.Parameters.AddWithValue("@title", meet.Title);
