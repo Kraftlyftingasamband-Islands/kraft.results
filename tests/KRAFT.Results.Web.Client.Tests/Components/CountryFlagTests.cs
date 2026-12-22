@@ -29,7 +29,7 @@ public sealed class CountryFlagTests : IDisposable
     }
 
     [Fact]
-    public void ShowsAlpha3Code_HiddenFromScreenReaders()
+    public void ShowsNoAlpha3Code()
     {
         // Arrange
         ParticipationCountry norway = new("NOR", "NO", "Noregur");
@@ -38,9 +38,8 @@ public sealed class CountryFlagTests : IDisposable
         IRenderedComponent<CountryFlag> cut = Render(norway);
 
         // Assert
-        IElement code = cut.Find(".country-flag .country-flag-code");
-        code.TextContent.ShouldBe("NOR");
-        code.GetAttribute("aria-hidden").ShouldBe("true");
+        cut.FindAll(".country-flag-code").Count.ShouldBe(0);
+        cut.Find(".country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
     }
 
     [Fact]
@@ -61,7 +60,7 @@ public sealed class CountryFlagTests : IDisposable
     [InlineData("ANT", "AN")]
     [InlineData("XEA", "EA")]
     [InlineData("001", "001")]
-    public void ShowsCodeWithoutImage_WhenNoFlagFileExists(string code, string alpha2Code)
+    public void ShowsOutlinedBoxWithoutImage_WhenNoFlagFileExists(string code, string alpha2Code)
     {
         // Arrange
         ParticipationCountry country = new(code, alpha2Code, "Land án fána");
@@ -71,7 +70,10 @@ public sealed class CountryFlagTests : IDisposable
 
         // Assert
         cut.FindAll(".country-flag img").Count.ShouldBe(0);
-        cut.Find(".country-flag .country-flag-code").TextContent.ShouldBe(code);
+        cut.FindAll(".country-flag span.country-flag-image").Count.ShouldBe(1);
+        cut.FindAll(".country-flag-code").Count.ShouldBe(0);
+        cut.Find(".country-flag").GetAttribute("title").ShouldBe("Land án fána");
+        cut.Find(".country-flag .visually-hidden").TextContent.ShouldBe("Land án fána");
     }
 
     public void Dispose() => _context.Dispose();

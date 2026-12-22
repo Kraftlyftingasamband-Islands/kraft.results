@@ -50,6 +50,11 @@
     padding-inline: 0.2rem;
 }
 
+.results-table td.col-country,
+.results-table thead th.col-country {
+    text-align: center;
+}
+
 .results-table td.col-num,
 .results-table thead th.col-num {
     text-align: right;

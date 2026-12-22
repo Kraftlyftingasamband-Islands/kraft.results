@@ -169,8 +169,12 @@ public sealed class MeetResultsSectionTests : IDisposable
         // Assert
         string[] headers = [.. cut.FindAll("table.results-table thead th").Select(h => h.TextContent.Trim())];
         headers.ShouldBe(["Flokkur", string.Empty, "Nafn", "Land", Discipline.Squat.ToDisplayName(), Discipline.Bench.ToDisplayName(), Discipline.Deadlift.ToDisplayName(), Constants.Total, "IPF stig"]);
-        cut.Find("table.results-table td.col-country .country-flag-code").TextContent.ShouldBe("NOR");
-        cut.Find("ul.results-list .line-club .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find("table.results-table td.col-country .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find("table.results-table td.col-country .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
+        cut.FindAll("table.results-table td.col-country .country-flag-code").Count.ShouldBe(0);
+        cut.Find("ul.results-list .line-club .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find("ul.results-list .line-club .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
+        cut.FindAll("ul.results-list .line-club .country-flag-code").Count.ShouldBe(0);
         cut.FindAll(".result-club").Count.ShouldBe(0);
     }
 
@@ -184,8 +188,12 @@ public sealed class MeetResultsSectionTests : IDisposable
         IRenderedComponent<MeetResultsSection> cut = Render(participations, isInternational: true, showClubs: false);
 
         // Assert
-        cut.Find("table.results-table td.col-country .country-flag-code").TextContent.ShouldBe("ISL");
-        cut.Find("ul.results-list .line-club .country-flag-code").TextContent.ShouldBe("ISL");
+        cut.Find("table.results-table td.col-country .country-flag").GetAttribute("title").ShouldBe("Ísland");
+        cut.Find("table.results-table td.col-country .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/is.svg");
+        cut.FindAll("table.results-table td.col-country .country-flag-code").Count.ShouldBe(0);
+        cut.Find("ul.results-list .line-club .country-flag").GetAttribute("title").ShouldBe("Ísland");
+        cut.Find("ul.results-list .line-club .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/is.svg");
+        cut.FindAll("ul.results-list .line-club .country-flag-code").Count.ShouldBe(0);
     }
 
     [Fact]

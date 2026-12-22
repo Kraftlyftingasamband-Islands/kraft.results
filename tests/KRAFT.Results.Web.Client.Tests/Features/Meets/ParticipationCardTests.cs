@@ -421,7 +421,9 @@ public sealed class ParticipationCardTests : IDisposable
         IRenderedComponent<ParticipationCard> cut = RenderCard(participation, showClub: true, isInternational: true);
 
         // Assert
-        cut.Find(".p-club .country-flag-code").TextContent.Trim().ShouldBe("ISL");
+        cut.Find(".p-club .country-flag").GetAttribute("title").ShouldBe("Ísland");
+        cut.Find(".p-club .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/is.svg");
+        cut.FindAll(".p-club .country-flag-code").Count.ShouldBe(0);
         cut.FindAll("a.p-club").Count.ShouldBe(0);
     }
 
@@ -435,7 +437,9 @@ public sealed class ParticipationCardTests : IDisposable
         IRenderedComponent<ParticipationCard> cut = RenderCard(participation, showClub: false, isInternational: true);
 
         // Assert
-        cut.Find(".p-club .country-flag-code").TextContent.Trim().ShouldBe("ISL");
+        cut.Find(".p-club .country-flag").GetAttribute("title").ShouldBe("Ísland");
+        cut.Find(".p-club .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/is.svg");
+        cut.FindAll(".p-club .country-flag-code").Count.ShouldBe(0);
     }
 
     [Fact]

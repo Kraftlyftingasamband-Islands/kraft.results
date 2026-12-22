@@ -141,7 +141,9 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".p-club .country-flag-code").TextContent.Trim().ShouldBe("ISL");
+            cut.Find(".p-club .country-flag").GetAttribute("title").ShouldBe("Ísland");
+            cut.Find(".p-club .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/is.svg");
+            cut.FindAll(".p-club .country-flag-code").Count.ShouldBe(0);
             cut.Find(".card-col-headers").TextContent.ShouldContain("Land");
         });
     }

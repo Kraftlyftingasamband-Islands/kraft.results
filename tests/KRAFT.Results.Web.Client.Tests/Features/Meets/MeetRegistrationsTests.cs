@@ -108,7 +108,8 @@ public sealed class MeetRegistrationsTests : IDisposable
         // Assert
         IElement meta = cut.Find(".registration-meta");
         meta.FirstElementChild!.ClassList.ShouldContain("country-flag");
-        meta.QuerySelector(".country-flag-code")!.TextContent.ShouldBe("NOR");
+        meta.QuerySelector(".country-flag")!.GetAttribute("title").ShouldBe("Noregur");
+        meta.QuerySelectorAll(".country-flag-code").Length.ShouldBe(0);
         meta.TextContent.ShouldNotContain("ISL");
         meta.TextContent.Trim().ShouldEndWith("1998");
     }
@@ -126,7 +127,9 @@ public sealed class MeetRegistrationsTests : IDisposable
         IRenderedComponent<MeetRegistrations> cut = Render(participations, isInternational: true);
 
         // Assert
-        cut.Find(".registration-meta .country-flag-code").TextContent.ShouldBe("NOR");
+        cut.Find(".registration-meta .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find(".registration-meta .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/no.svg");
+        cut.FindAll(".registration-meta .country-flag-code").Count.ShouldBe(0);
     }
 
     [Fact]
