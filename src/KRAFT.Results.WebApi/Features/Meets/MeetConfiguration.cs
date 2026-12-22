@@ -49,6 +49,9 @@ internal sealed class MeetConfiguration : IEntityTypeConfiguration<Meet>
             .HasDefaultValueSql("(getdate())", "DF_Meets_ModifiedOn")
             .HasColumnType("datetime");
 
+        builder.Property(e => e.IsInternational)
+            .HasDefaultValue(false, "DF_Meets_IsInternational");
+
         builder.Property(e => e.PublishedInCalendar)
             .HasDefaultValue(true, "DF_Meets_PublishedInCalendar");
 

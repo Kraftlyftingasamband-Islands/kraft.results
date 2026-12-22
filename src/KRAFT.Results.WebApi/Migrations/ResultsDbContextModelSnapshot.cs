@@ -498,6 +498,11 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<bool>("IsInTeamCompetition")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsInternational")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false, "DF_Meets_IsInternational");
+
                     b.Property<bool>("IsRaw")
                         .HasColumnType("bit");
 

@@ -68,7 +68,8 @@
             meet.ShowTeams,
             meet.RecordsPossible,
             // IsClassic carries the IsRaw value (naming mismatch in MeetDetails — see issue tracker)
-            meet.IsClassic);
+            meet.IsClassic,
+            meet.IsInternational);
 
         return new EditMeetData(initialValues, meetTypes);
     }
@@ -106,7 +107,8 @@
                 values.ShowBodyWeight,
                 values.ShowTeams,
                 values.RecordsPossible,
-                values.IsRaw);
+                values.IsRaw,
+                values.IsInternational);
             HttpResponseMessage response = await HttpClient.PutAsJsonAsync($"/meets/{Slug}", command);
 
             if (response.StatusCode == HttpStatusCode.NotFound)

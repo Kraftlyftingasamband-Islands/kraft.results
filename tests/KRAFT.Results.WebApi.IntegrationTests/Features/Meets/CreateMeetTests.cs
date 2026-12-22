@@ -271,4 +271,60 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
+
+    [Fact]
+    public async Task StoresIsInternational_WhenSet()
+    {
+        // Arrange
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithIsInternational(true)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        string slug = response.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{Path}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.IsInternational.ShouldBeTrue();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{Path}/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task StoresDomestic_WhenIsInternationalIsOmitted()
+    {
+        // Arrange
+        object command = new
+        {
+            Title = Guid.NewGuid().ToString(),
+            StartDate = new DateOnly(2025, 6, 15),
+        };
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        string slug = response.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{Path}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.IsInternational.ShouldBeFalse();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{Path}/{slug}", CancellationToken.None);
+        }
+    }
 }

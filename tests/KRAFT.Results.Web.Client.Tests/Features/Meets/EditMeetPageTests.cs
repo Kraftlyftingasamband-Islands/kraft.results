@@ -16,6 +16,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 public sealed class EditMeetPageTests : IDisposable
 {
     private readonly BunitContext _context = new();
+    private UpdateMeetCommand? _sentCommand;
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -85,15 +86,52 @@ public sealed class EditMeetPageTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShowsStoredIsInternational_WhenLoaded(bool isInternational)
+    {
+        // Arrange
+        RegisterHttpClient(isInternational: isInternational);
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.Find("#is-international").GetAttribute("aria-checked").ShouldBe(isInternational ? "true" : "false"));
+    }
+
+    [Fact]
+    public void KeepsStoredIsInternational_WhenSaved()
+    {
+        // Arrange
+        RegisterHttpClient(isInternational: true);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.IsInternational.ShouldBeTrue();
+        });
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false)
+    private void RegisterHttpClient(bool delay = false, bool isInternational = false)
     {
-        EditMeetPageMockHandler handler = new(delay);
+        EditMeetPageMockHandler handler = new(delay, isInternational, command => _sentCommand = command);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -117,7 +155,7 @@ public sealed class EditMeetPageTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class EditMeetPageMockHandler(bool delay = false) : HttpMessageHandler
+    private sealed class EditMeetPageMockHandler(bool delay = false, bool isInternational = false, Action<UpdateMeetCommand>? onPut = null) : HttpMessageHandler
     {
         private readonly MeetDetails _meet = new(
             MeetId: 1,
@@ -142,7 +180,8 @@ public sealed class EditMeetPageTests : IDisposable
             ShowTeamPoints: false,
             Disciplines: [],
             PhotoCount: 0,
-            IsUpcoming: false);
+            IsUpcoming: false,
+            IsInternational: isInternational);
 
         private readonly List<MeetTypeSummary> _meetTypes =
         [
@@ -157,6 +196,12 @@ public sealed class EditMeetPageTests : IDisposable
             }
 
             string path = request.RequestUri?.AbsolutePath ?? string.Empty;
+
+            if (request.Method == HttpMethod.Put)
+            {
+                onPut?.Invoke((await request.Content!.ReadFromJsonAsync<UpdateMeetCommand>(cancellationToken))!);
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
 
             if (path.StartsWith("/meets/types", StringComparison.OrdinalIgnoreCase))
             {

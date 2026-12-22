@@ -41,7 +41,8 @@ internal sealed class MeetDetailsPageMockHandler(
         ShowTeamPoints: teamPoints is not null,
         Disciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
         PhotoCount: photoCount,
-        IsUpcoming: isUpcoming);
+        IsUpcoming: isUpcoming,
+        IsInternational: false);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

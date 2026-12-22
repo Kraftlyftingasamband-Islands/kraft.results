@@ -22,4 +22,5 @@ public sealed record class CreateMeetCommand(
     bool ShowBodyWeight = true,
     bool ShowTeams = false,
     bool RecordsPossible = true,
-    bool IsRaw = false);
+    bool IsRaw = false,
+    bool IsInternational = false);
