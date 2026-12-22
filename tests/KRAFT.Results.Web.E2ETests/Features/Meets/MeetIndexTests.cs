@@ -2,6 +2,8 @@ using System.Globalization;
 
 using Microsoft.Playwright;
 
+using Shouldly;
+
 using static Microsoft.Playwright.Assertions;
 
 namespace KRAFT.Results.Web.E2ETests.Features.Meets;
@@ -29,7 +31,7 @@ public class MeetIndexTests(PlaywrightFixture fixture)
 
         ILocator sectionHeadings = page.Locator("h2.meet-overview-heading");
         await Expect(sectionHeadings).ToHaveTextAsync(
-            ["Framundan", "Nýjustu úrslit"],
+            ["Framundan", "Nýjustu úrslit", "Öll ár"],
             new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 
@@ -42,21 +44,42 @@ public class MeetIndexTests(PlaywrightFixture fixture)
 
         // Act
         await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetYear}");
-        ILocator yearValue = page.Locator(".year-value");
-        await Expect(yearValue).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        ILocator headingButton = page.Locator(".page-header h1 > button");
+        await Expect(headingButton).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Assert
-        await Expect(yearValue).ToHaveTextAsync(
-            TestDataSeeder.SeededMeetYear.ToString(CultureInfo.InvariantCulture),
+        string year = TestDataSeeder.SeededMeetYear.ToString(CultureInfo.InvariantCulture);
+        await Expect(headingButton).ToHaveTextAsync(
+            $"Mót {year}",
             new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
-
-        ILocator yearLabel = page.Locator(".year-label");
-        await Expect(yearLabel).ToHaveTextAsync(
-            "Mót",
-            new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(headingButton).ToHaveAttributeAsync("aria-expanded", "false");
 
         ILocator meetItems = page.Locator("a.meet-row");
         await Expect(meetItems.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await Expect(meetItems).Not.ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        await headingButton.ClickAsync();
+        ILocator currentSquare = page.Locator(".meet-board [aria-current='page']");
+        await Expect(currentSquare).ToHaveAttributeAsync(
+            "href",
+            $"/meets/{year}",
+            new LocatorAssertionsToHaveAttributeOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
+    [Fact]
+    public async Task YearBoard_DoesNotScrollPageSideways_OnPhone()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.SetViewportSizeAsync(390, 844);
+
+        // Act
+        await page.GotoAsync($"{_fixture.BaseUrl}/meets");
+        await Expect(page.Locator(".meet-board a").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // Assert
+        int overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
+        overflow.ShouldBeLessThanOrEqualTo(0);
     }
 }
