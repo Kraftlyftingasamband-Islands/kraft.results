@@ -3,6 +3,7 @@ using KRAFT.Results.WebApi.Features.Clubs.Delete;
 using KRAFT.Results.WebApi.Features.Clubs.Get;
 using KRAFT.Results.WebApi.Features.Clubs.GetDetails;
 using KRAFT.Results.WebApi.Features.Clubs.GetOptions;
+using KRAFT.Results.WebApi.Features.Clubs.GetSeason;
 using KRAFT.Results.WebApi.Features.Clubs.Update;
 
 namespace KRAFT.Results.WebApi.Features.Clubs;
@@ -18,6 +19,7 @@ internal static class ClubEndpoints
         group.MapGetClubsEndpoint();
         group.MapGetClubOptionsEndpoint();
         group.MapGetClubDetailsEndpoint();
+        group.MapGetClubSeasonEndpoint();
         group.MapUpdateClubEndpoint();
         group.MapDeleteClubEndpoint();
 

@@ -1,0 +1,34 @@
+.club-season {
+    container-type: inline-size;
+    scroll-margin-block-start: 4rem;
+}
+
+.season-top {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.season-note {
+    margin: 0.5rem 0 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.season-subheading {
+    margin-block: 1.25rem 0.625rem;
+    font-size: var(--text-lg);
+}
+
+.season-meets {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-white);
+}
+
+@container (max-width: 700px) {
+    .season-top {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

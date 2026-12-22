@@ -25,7 +25,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void ShowsLoadingStateInitially()
     {
         // Arrange
-        RegisterHttpClient(new ClubDetails("thor", "Þór", "Þór", "Þór IF", "ISL", null, 2025, []), delay: true);
+        RegisterHttpClient(new ClubDetails("thor", "Þór", "Þór", "Þór IF", "ISL", null, 2025, [], []), delay: true);
 
         // Act
         IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
@@ -77,7 +77,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void ShowsTeamTitle_WhenLoaded()
     {
         // Arrange
-        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, []);
+        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, [], []);
         RegisterHttpClient(team);
 
         // Act
@@ -103,6 +103,7 @@ public sealed class ClubDetailsPageTests : IDisposable
             "ISL",
             null,
             2025,
+            [],
             [new ClubMember("jon-jonsson", "Jon Jonsson", 1990, 5, null, 2026, true)]);
         RegisterHttpClient(team);
 
@@ -128,7 +129,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void ShowsEmptyMembersMessage_WhenTeamHasNoMembers()
     {
         // Arrange
-        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, []);
+        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, [], []);
         RegisterHttpClient(team);
 
         // Act
@@ -147,7 +148,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void RendersLogoImg_WhenTeamHasLogo()
     {
         // Arrange
-        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", "thor.png", 2025, []);
+        ClubDetails team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", "thor.png", 2025, [], []);
         RegisterHttpClient(team);
 
         // Act
@@ -168,7 +169,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     public void RendersSvgPlaceholder_WhenTeamHasNoLogo()
     {
         // Arrange
-        ClubDetails team = new("kr", "KR", "KR", "Kraftlyftingafélag Reykjavíkur", "ISL", null, 2025, []);
+        ClubDetails team = new("kr", "KR", "KR", "Kraftlyftingafélag Reykjavíkur", "ISL", null, 2025, [], []);
         RegisterHttpClient(team);
 
         // Act
@@ -195,6 +196,7 @@ public sealed class ClubDetailsPageTests : IDisposable
             "ISL",
             null,
             2025,
+            [],
             [new ClubMember("jon-jonsson", "Jon Jonsson", 1990, 5, "jon.jpg", 2026, true)]);
         RegisterHttpClient(team);
 
@@ -222,6 +224,7 @@ public sealed class ClubDetailsPageTests : IDisposable
             "ISL",
             null,
             2025,
+            [],
             [new ClubMember("jon-jonsson", "Jon Jonsson", 1990, 5, null, 2026, true)]);
         RegisterHttpClient(team);
 
@@ -237,19 +240,136 @@ public sealed class ClubDetailsPageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ShowsLatestSeason_WhenRouteHasNoYear()
+    {
+        // Arrange
+        List<string> requestedPaths = RegisterHttpClient(ClubWithSeasons(2024, 2019));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#club-season-heading").TextContent.ShouldBe("Tímabilið 2024");
+            requestedPaths.ShouldContain("/teams/thor/seasons/2024");
+        });
+    }
+
+    [Fact]
+    public void ShowsRouteYearSeason_WhenRouteHasYear()
+    {
+        // Arrange
+        List<string> requestedPaths = RegisterHttpClient(ClubWithSeasons(2024, 2019));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2019));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#club-season-heading").TextContent.ShouldBe("Tímabilið 2019");
+            requestedPaths.ShouldBe(["/teams/thor", "/teams/thor/seasons/2019"]);
+        });
+    }
+
+    [Fact]
+    public void ShowsNoResultsMessage_WhenClubDidNotCompeteInRouteYear()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2021));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.Find(".club-season .empty-state").TextContent.ShouldBe("Félagið keppti ekki árið 2021."));
+    }
+
+    [Fact]
+    public void ReloadsOnlySeason_WhenYearChanges()
+    {
+        // Arrange
+        List<string> requestedPaths = RegisterHttpClient(ClubWithSeasons(2024, 2019));
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2024));
+        cut.WaitForAssertion(() => requestedPaths.Count.ShouldBe(2));
+
+        // Act
+        cut.Render(p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2019));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#club-season-heading").TextContent.ShouldBe("Tímabilið 2019");
+            requestedPaths.ShouldBe(["/teams/thor", "/teams/thor/seasons/2024", "/teams/thor/seasons/2019"]);
+        });
+    }
+
+    [Fact]
+    public void HasNoSeasonSection_WhenClubHasNoResults()
+    {
+        // Arrange
+        List<string> requestedPaths = RegisterHttpClient(ClubWithSeasons());
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2024));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("h1").ShouldNotBeNull();
+            cut.FindAll(".club-season").Count.ShouldBe(0);
+            cut.FindAll(".section-nav-link").Select(a => a.TextContent).ShouldBe(["Meðlimir (0)"]);
+            requestedPaths.ShouldBe(["/teams/thor"]);
+        });
+    }
+
+    [Fact]
+    public void SectionNav_LinksSeasonAndMembers()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(2024));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2024));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            IReadOnlyList<IElement> links = cut.FindAll(".section-nav-link");
+            links.Select(a => a.TextContent).ShouldBe(["Tímabil", "Meðlimir (0)"]);
+            links.Select(a => a.GetAttribute("href")).ShouldBe(["/teams/thor/2024#timabil", "/teams/thor/2024#medlimir"]);
+            cut.Find("#timabil").ShouldNotBeNull();
+            cut.Find("#medlimir").ShouldNotBeNull();
+        });
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
+    private static ClubDetails ClubWithSeasons(params int[] seasonYears) =>
+        new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, seasonYears, []);
+
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(ClubDetails team, bool delay = false)
+    private List<string> RegisterHttpClient(ClubDetails team, bool delay = false)
     {
-        ClubDetailsPageMockHandler handler = new(team, delay);
+        List<string> requestedPaths = [];
+        ClubDetailsPageMockHandler handler = new(team, requestedPaths, delay);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         RegisterConfiguration();
         _context.AddAuthorization();
+        return requestedPaths;
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
@@ -283,13 +403,28 @@ public sealed class ClubDetailsPageTests : IDisposable
         _context.Services.AddSingleton(configuration);
     }
 
-    private sealed class ClubDetailsPageMockHandler(ClubDetails team, bool delay = false) : HttpMessageHandler
+    private sealed class ClubDetailsPageMockHandler(ClubDetails team, List<string> requestedPaths, bool delay = false) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            string path = request.RequestUri!.AbsolutePath;
+            requestedPaths.Add(path);
+
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            const string seasonsSegment = "/seasons/";
+            int seasonsIndex = path.IndexOf(seasonsSegment, StringComparison.Ordinal);
+
+            if (seasonsIndex >= 0)
+            {
+                int year = int.Parse(path[(seasonsIndex + seasonsSegment.Length)..], System.Globalization.CultureInfo.InvariantCulture);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new ClubSeason(year, [], [], [])),
+                };
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)

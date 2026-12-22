@@ -1,5 +1,7 @@
 using KRAFT.Results.Contracts.Clubs;
 
+using KRAFT.Results.WebApi.Features.Participations;
+
 using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Clubs.GetDetails;
@@ -13,14 +15,14 @@ internal sealed class GetClubDetailsHandler
         _dbContext = dbContext;
     }
 
-    public Task<ClubDetails?> Handle(string slug, CancellationToken cancellationToken)
+    public async Task<ClubDetails?> Handle(string slug, CancellationToken cancellationToken)
     {
         DateTime today = DateTime.UtcNow.Date;
         int activeFromYear = today.Year - 1;
 
         // A member competed when they have a participation with attempts, for any club,
         // in a meet with published results that has started (DOMAIN.md § Club).
-        return _dbContext.Set<Club>()
+        ClubDetails? details = await _dbContext.Set<Club>()
             .Where(x => x.Slug == slug)
             .Select(x => new ClubDetails(
                 x.Slug,
@@ -30,6 +32,7 @@ internal sealed class GetClubDetailsHandler
                 x.Country.Value,
                 x.LogoImageFilename,
                 activeFromYear,
+                new List<int>(),
                 x.Athletes
                     .OrderBy(x => x.Firstname)
                     .ThenBy(x => x.Lastname)
@@ -55,5 +58,19 @@ internal sealed class GetClubDetailsHandler
                         m.LastCompetedYear != null && m.LastCompetedYear >= activeFromYear))
                     .ToList()))
             .FirstOrDefaultAsync(cancellationToken);
+
+        if (details is null)
+        {
+            return null;
+        }
+
+        List<int> seasonYears = await _dbContext.Set<Participation>()
+            .Where(ClubResults.Of(slug, today))
+            .Select(p => p.Meet.StartDate.Year)
+            .Distinct()
+            .OrderByDescending(y => y)
+            .ToListAsync(cancellationToken);
+
+        return details with { SeasonYears = seasonYears };
     }
 }

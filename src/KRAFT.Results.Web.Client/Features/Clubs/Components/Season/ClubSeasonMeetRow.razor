@@ -1,0 +1,79 @@
+@using KRAFT.Results.Contracts.Clubs
+
+<details class="season-meet">
+    <summary class="season-meet-summary">
+        <svg class="season-meet-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <time class="season-meet-date" datetime="@DisplayFormat.IsoDate(Meet.StartDate)">
+            <b>@_day</b>@_month
+        </time>
+        <span class="season-meet-who">
+            <strong class="season-meet-title">@Meet.Title</strong>
+            <small class="season-meet-count">@AthleteCountLabel(Meet.AthleteCount)</small>
+        </span>
+        @if (Meet.GoldCount > 0 || Meet.SilverCount > 0 || Meet.BronzeCount > 0)
+        {
+            <span class="season-meet-medals">
+                <SeasonMedal Count="Meet.GoldCount" Modifier="gold" Label="gull" />
+                <SeasonMedal Count="Meet.SilverCount" Modifier="silver" Label="silfur" />
+                <SeasonMedal Count="Meet.BronzeCount" Modifier="bronze" Label="brons" />
+            </span>
+        }
+    </summary>
+    <div class="season-meet-body">
+        <table class="season-meet-table">
+            <thead>
+                <tr>
+                    <th scope="col" class="col-place">Sæti</th>
+                    <th scope="col">Keppandi</th>
+                    <th scope="col">Flokkur</th>
+                    <th scope="col" class="col-optional">Aldursflokkur</th>
+                    <th scope="col" class="col-number">@(Meet.IsPowerlifting ? "Samtala" : "Árangur")</th>
+                    <th scope="col" class="col-number">Stig</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (ClubSeasonResult result in Meet.Results)
+                {
+                    <tr class="@(result.Disqualified ? "is-disqualified" : null)">
+                        <td class="col-place">@PlaceLabel(result)</td>
+                        <th scope="row"><a href="@($"/athletes/{result.AthleteSlug}")">@result.Athlete</a></th>
+                        <td>@result.WeightCategory</td>
+                        <td class="col-optional">@result.AgeCategory</td>
+                        <td class="col-number">@DisplayFormat.Weight(result.Total)</td>
+                        <td class="col-number">@(result.Disqualified ? "–" : DisplayFormat.Points(result.IpfPoints))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <a class="season-meet-link" href="@($"/meets/{Meet.Slug}")">Öll úrslit mótsins</a>
+    </div>
+</details>
+
+@code {
+    private string _day = string.Empty;
+    private string _month = string.Empty;
+
+    [Parameter, EditorRequired]
+    public required ClubSeasonMeet Meet { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        (_day, _month) = DisplayFormat.DayMonth(Meet.StartDate);
+    }
+
+    // Icelandic singular for numbers ending in 1, except those ending in 11.
+    private static string AthleteCountLabel(int count) =>
+        count % 10 == 1 && count % 100 != 11 ? $"{count} keppandi" : $"{count} keppendur";
+
+    private static string PlaceLabel(ClubSeasonResult result)
+    {
+        if (result.Disqualified)
+        {
+            return "Ógilt";
+        }
+
+        return result.Rank > 0 ? result.Rank.ToString(System.Globalization.CultureInfo.CurrentCulture) : "–";
+    }
+}

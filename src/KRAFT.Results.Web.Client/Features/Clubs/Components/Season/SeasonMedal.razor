@@ -1,0 +1,17 @@
+@if (Count > 0)
+{
+    <span class="season-medal">
+        <i class="season-medal-dot season-medal-dot--@Modifier" aria-hidden="true"></i>@Count<span class="visually-hidden">@($" {Label}")</span>
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Modifier { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Label { get; set; }
+}

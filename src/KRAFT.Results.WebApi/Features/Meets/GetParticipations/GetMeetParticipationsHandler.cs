@@ -88,8 +88,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     .Select(a => MeetAttemptRecords.ToMeetAttempt(a.Discipline, a.Round, a.Weight, a.Good, a.Records, r.Gender))
                     .ToList();
 
-                IReadOnlyList<Discipline> disciplines = r.Category.GetDisciplines();
-                decimal displayTotal = r.Total == 0 ? 0m : ComputeDisplayTotal(disciplines, attempts);
+                decimal displayTotal = ParticipationDisplayTotal.Compute(r.Category, r.Total, attempts);
 
                 return new MeetParticipation(
                     r.ParticipationId,
@@ -121,28 +120,5 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
             .ThenBy(p => p.Rank)
             .ThenBy(p => p.Athlete, StringComparer.Ordinal)
             .ToList();
-    }
-
-    private static decimal ComputeDisplayTotal(IReadOnlyList<Discipline> disciplines, IEnumerable<MeetAttempt> attempts)
-    {
-        decimal total = 0m;
-
-        foreach (Discipline disc in disciplines)
-        {
-            decimal best = attempts
-                .Where(a => a.Discipline == disc && a.IsGood)
-                .Select(a => a.Weight)
-                .DefaultIfEmpty(0m)
-                .Max();
-
-            if (disciplines.Count > 1 && best == 0)
-            {
-                return 0m;
-            }
-
-            total += best;
-        }
-
-        return total;
     }
 }

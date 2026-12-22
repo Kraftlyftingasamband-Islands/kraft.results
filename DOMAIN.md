@@ -30,6 +30,12 @@ A member **competed** in a year when they have a participation with at least one
 
 A member is **active** when they competed in the current or previous calendar year. The server decides activity: `GET /teams/{slug}` returns each member's last year competed (`LastCompetedYear`, null when never) and `IsActive`, plus `ActiveFromYear` (the previous calendar year) for the "kepptu {ActiveFromYear} eða {ActiveFromYear + 1}" caption. The member meet count (`ParticipationCount`) stays the number of participations, counted without these filters.
 
+### Club results and seasons
+
+A club's **results** are the participations recorded for that club (`Participation.ClubId`, the club the athlete competed for at the time of the meet), with at least one attempt, in a meet with `PublishedResults` whose start date is not in the future (UTC date). A lifter who later changes clubs leaves those results with the old club, so a lifter in a club's season can be missing from its member list, and a member's results for another club do not count for this one.
+
+A **club season** is a calendar year in which the club has such results. `GET /teams/{slug}` lists the season years (`SeasonYears`, newest first); `GET /teams/{slug}/seasons/{year}` returns the season: the top five women and men by their best IPF GL points from classic powerlifting totals that year (no nationality filter; disqualified results and totals of 0 excluded; ties go to the lower body weight, then the earlier participation), and one row per meet with the club's lifters there. Medals count non-disqualified places 1 to 3. Place, total and points are those of `GET /meets/{slug}/participations`.
+
 ---
 
 ## Legacy Image Host

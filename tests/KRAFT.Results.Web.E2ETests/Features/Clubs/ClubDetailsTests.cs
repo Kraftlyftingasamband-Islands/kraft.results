@@ -89,6 +89,46 @@ public class ClubDetailsTests(PlaywrightFixture fixture)
         overflow.ShouldBeLessThanOrEqualTo(0);
     }
 
+    [Fact]
+    public async Task Season_ListsClubMeetsOpeningToClubLifters()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.GotoAsync($"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}/{TestDataSeeder.SeededMeetYear}");
+        ILocator firstMeet = page.Locator(".season-meet").First;
+        await Expect(firstMeet).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // Act
+        await firstMeet.Locator("summary").ClickAsync();
+
+        // Assert
+        await Expect(page.Locator("#club-season-heading")).ToHaveTextAsync($"Tímabilið {TestDataSeeder.SeededMeetYear}");
+        await Expect(firstMeet.Locator(".season-meet-table tbody tr").First).ToBeVisibleAsync();
+        await Expect(firstMeet.Locator("a.season-meet-link")).ToHaveTextAsync("Öll úrslit mótsins");
+    }
+
+    [Fact]
+    public async Task Season_DoesNotScrollPageSideways_OnPhone()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.SetViewportSizeAsync(390, 844);
+        await page.GotoAsync($"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}/{TestDataSeeder.SeededMeetYear}");
+        ILocator firstMeet = page.Locator(".season-meet").First;
+        await Expect(firstMeet).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // Act
+        await firstMeet.Locator("summary").ClickAsync();
+        await Expect(firstMeet.Locator(".season-meet-table")).ToBeVisibleAsync();
+
+        // Assert
+        await Expect(firstMeet.Locator(".season-meet-table thead th.col-optional")).ToBeHiddenAsync();
+        int overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth - document.documentElement.clientWidth");
+        overflow.ShouldBeLessThanOrEqualTo(0);
+    }
+
     // The search box is rendered before the page becomes interactive; a value typed before then
     // is dropped when the interactive render replaces it, so typing is repeated until it takes effect.
     private static async Task SearchUntilAsync(IPage page, string query, ILocator expected)

@@ -1,8 +1,10 @@
 @page "/teams/{slug}"
+@page "/teams/{slug}/{Year:int}"
 
 @using KRAFT.Results.Contracts.Clubs
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Members
+@using KRAFT.Results.Web.Client.Features.Clubs.Components.Season
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
@@ -37,6 +39,13 @@
             </AuthorizeView>
         </div>
 
+        <SectionNav Links="NavLinks(team)" />
+
+        @if (SeasonYear(team) is int seasonYear)
+        {
+            <ClubSeasonSection @key="seasonYear" Slug="@Slug" Year="seasonYear" />
+        }
+
         <ClubMemberSection Members="team.Members" ActiveFromYear="team.ActiveFromYear" />
 
         <ConfirmDialog @ref="_deleteDialog"
@@ -57,6 +66,29 @@
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
+
+    [Parameter]
+    public int? Year { get; set; }
+
+    private string PagePath => Year is int year ? $"/teams/{Slug}/{year}" : $"/teams/{Slug}";
+
+    // A club without results has no season; otherwise the route year, or the latest season.
+    private int? SeasonYear(ClubDetails team) =>
+        team.SeasonYears.Count == 0 ? null : Year ?? team.SeasonYears[0];
+
+    private List<SectionNav.SectionNavLink> NavLinks(ClubDetails team)
+    {
+        List<SectionNav.SectionNavLink> links = [];
+
+        if (team.SeasonYears.Count > 0)
+        {
+            links.Add(new SectionNav.SectionNavLink("Tímabil", $"{PagePath}#timabil"));
+        }
+
+        links.Add(new SectionNav.SectionNavLink($"Meðlimir ({team.Members.Count})", $"{PagePath}#medlimir"));
+
+        return links;
+    }
 
     private async Task<ClubDetails?> LoadAsync()
     {
