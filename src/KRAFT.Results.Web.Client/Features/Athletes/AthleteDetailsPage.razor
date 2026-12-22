@@ -13,7 +13,7 @@
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 
-<DataLoader T="AthletePageData" Loader="LoadAsync" Noun="keppanda" OnLoaded="SelectInitialEquipment">
+<DataLoader @key="Slug" T="AthletePageData" Loader="LoadAsync" Noun="keppanda" OnLoaded="SelectInitialEquipment">
     <ChildContent Context="pageData">
         @{
             IReadOnlyList<ProgressionPoint> progression = ProgressionPoint.Series(pageData.Participations, _isClassic);
@@ -139,6 +139,7 @@
 
 @code {
     private sealed record AthletePageData(
+        string Slug,
         AthleteDetails Athlete,
         IReadOnlyList<AthletePersonalBest> PersonalBests,
         IReadOnlyList<AthleteRecord> Records,
@@ -155,6 +156,7 @@
 
     // Held by the page so other sections (the progression chart) can select a career tab.
     private CareerTab? _careerTab;
+    private string? _lastSlug;
 
     private static string MeetNameFor(AthletePageData pageData, AthletePersonalBest best) =>
         pageData.Participations.FirstOrDefault(p => p.MeetSlug == best.MeetSlug)?.Meet ?? "Opna mót";
@@ -166,15 +168,27 @@
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
+    protected override void OnParametersSet()
+    {
+        if (Slug == _lastSlug)
+        {
+            return;
+        }
+
+        _lastSlug = Slug;
+        _careerTab = null;
+    }
+
     private async Task<AthletePageData?> LoadAsync()
     {
-        Task<AthleteDetails?> athleteTask = HttpClient.GetFromJsonAsync<AthleteDetails>($"/athletes/{Slug}");
+        string slug = Slug;
+        Task<AthleteDetails?> athleteTask = HttpClient.GetFromJsonAsync<AthleteDetails>($"/athletes/{slug}");
         Task<IReadOnlyList<AthletePersonalBest>?> personalBestsTask =
-            HttpClient.GetFromJsonAsync<IReadOnlyList<AthletePersonalBest>>($"/athletes/{Slug}/personalbests");
+            HttpClient.GetFromJsonAsync<IReadOnlyList<AthletePersonalBest>>($"/athletes/{slug}/personalbests");
         Task<IReadOnlyList<AthleteRecord>?> recordsTask =
-            HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteRecord>>($"/athletes/{Slug}/records");
+            HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteRecord>>($"/athletes/{slug}/records");
         Task<IReadOnlyList<AthleteParticipation>?> participationsTask =
-            HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteParticipation>>($"/athletes/{Slug}/participations");
+            HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteParticipation>>($"/athletes/{slug}/participations");
 
         AthleteDetails? athlete = await athleteTask;
 
@@ -189,11 +203,19 @@
         IReadOnlyList<AthleteRecord> records = await recordsTask ?? [];
         IReadOnlyList<AthleteParticipation> participations = await participationsTask ?? [];
 
-        return new AthletePageData(athlete, personalBests, records, participations);
+        return new AthletePageData(slug, athlete, personalBests, records, participations);
     }
 
-    private void SelectInitialEquipment(AthletePageData pageData) =>
+    // A replaced loader can finish after the page moved to another athlete.
+    private void SelectInitialEquipment(AthletePageData pageData)
+    {
+        if (!string.Equals(pageData.Slug, Slug, StringComparison.Ordinal))
+        {
+            return;
+        }
+
         _isClassic = pageData.PersonalBests.Count == 0 || pageData.PersonalBests.Any(x => x.IsClassic);
+    }
 
     // Built per render: the progression link follows the equipment switch.
     private List<SectionNav.SectionNavLink> NavLinks(AthletePageData pageData, bool showProgression)
