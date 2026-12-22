@@ -20,5 +20,12 @@ internal static class MeetParticipationGroups
             .GroupBy(x => x.WeightCategory)
             .OrderBy(x => x.Max(y => y.BodyWeight));
 
+    internal static IEnumerable<MeetParticipation> InRankOrder(IEnumerable<MeetParticipation> participations) =>
+        participations
+            .OrderBy(x => x.Disqualified)
+            .ThenBy(x => x.Rank <= 0)
+            .ThenBy(x => x.Rank)
+            .ThenBy(x => x.Athlete);
+
     internal readonly record struct GenderAgeCategory(string Gender, string AgeCategory, string AgeCategorySlug);
 }

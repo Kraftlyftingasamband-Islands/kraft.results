@@ -3,6 +3,7 @@
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Contracts.TeamCompetition
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Results
 @using KRAFT.Results.Web.Client.Features.TeamCompetition
 
 @inject HttpClient HttpClient
@@ -134,17 +135,16 @@
                     }
                 </div>
             </div>
-            <br />
         }
 
         @if (_state == MeetPageState.Results)
         {
             <h2 id="urslit">Úrslit</h2>
 
-            <MeetResultsGroups Participations="Participations"
-                               IncludedDisciplines="IncludedDisciplines"
-                               ShowIpfPoints="ShowIpfPoints"
-                               ShowClubs="ShowClubs" />
+            <MeetResultsSection Participations="Participations"
+                                IncludedDisciplines="IncludedDisciplines"
+                                ShowIpfPoints="ShowIpfPoints"
+                                ShowClubs="ShowClubs" />
         }
 
         @if (ShowTeamStandings && _teamPointsResponse is not null)
@@ -274,8 +274,17 @@
             return null;
         }
 
-        IReadOnlyList<MeetParticipation> participations =
-            await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
+        Task<IReadOnlyList<MeetParticipation>?> participationsTask =
+            HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations");
+        Task<IReadOnlyList<MeetRecordEntry>?> recordsTask =
+            HttpClient.GetFromJsonAsync<IReadOnlyList<MeetRecordEntry>>($"/meets/{Slug}/records");
+        Task<MeetTeamPointsResponse?>? teamPointsTask = meet.ShowTeamPoints
+            ? HttpClient.GetFromJsonAsync<MeetTeamPointsResponse>($"/meets/{Slug}/team-points")
+            : null;
+
+        await Task.WhenAll(participationsTask, recordsTask, teamPointsTask ?? Task.CompletedTask);
+
+        IReadOnlyList<MeetParticipation> participations = await participationsTask ?? [];
 
         bool isAdmin = await IsAdminAsync();
         MeetPageState state = DetermineState(meet, participations.Count > 0, isAdmin);
@@ -321,7 +330,7 @@
 
         if (meet.ShowTeamPoints)
         {
-            teamPointsResponse = await HttpClient.GetFromJsonAsync<MeetTeamPointsResponse>($"/meets/{Slug}/team-points");
+            teamPointsResponse = await teamPointsTask!;
             showTeamStandings = teamPointsResponse is not null
                 && (teamPointsResponse.Women.Count > 0
                     || teamPointsResponse.Men.Count > 0
@@ -329,8 +338,7 @@
             isPreGenderSplit = meet.StartDate.Year < 2015;
         }
 
-        IReadOnlyList<MeetRecordEntry> meetRecords =
-            await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetRecordEntry>>($"/meets/{Slug}/records") ?? [];
+        IReadOnlyList<MeetRecordEntry> meetRecords = await recordsTask ?? [];
 
         List<SectionNav.SectionNavLink> navLinks = [];
         if (showIpfPointLeaders) { navLinks.Add(new SectionNav.SectionNavLink("Stigahæstu keppendur", $"/meets/{Slug}#stigahaestu")); }

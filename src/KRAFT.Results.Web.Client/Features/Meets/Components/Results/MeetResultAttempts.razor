@@ -1,0 +1,25 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Web.Client.Components
+
+<span class="result-attempts" role="group" aria-label="@Discipline.ToDisplayName()">
+    @for (short round = 1; round <= 3; round++)
+    {
+        short r = round;
+        MeetAttempt attempt = Participation.Attempts
+            .FirstOrDefault(a => a.Discipline == Discipline && a.Round == r)
+            ?? new MeetAttempt(Discipline, r, 0, false);
+        <AttemptPill Attempt="attempt" TooltipAlign="TooltipAlign" />
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public required MeetParticipation Participation { get; init; }
+
+    [Parameter, EditorRequired]
+    public required Discipline Discipline { get; init; }
+
+    [Parameter]
+    public TooltipAlign TooltipAlign { get; init; } = TooltipAlign.Center;
+}

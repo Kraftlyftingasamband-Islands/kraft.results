@@ -1,0 +1,35 @@
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Web.Client.Components
+
+@if (!Participation.Disqualified && Participation.Total > 0 && Participation.IsTotalRecord)
+{
+    <button type="button"
+            class="total-record"
+            aria-label="@($"{DisplayFormat.Weight(Participation.Total)} kg – Met")"
+            aria-describedby="@_tooltip.Id"
+            aria-expanded="@_tooltip.AriaExpanded"
+            @onclick="_tooltip.Toggle"
+            @onblur="_tooltip.Reset"
+            @onkeydown="_tooltip.HandleKeyDown">
+        @DisplayFormat.Weight(Participation.Total)
+        <RecordTooltip Id="@_tooltip.Id"
+                       Lines="RecordTooltipLines.ForTotal(Participation)"
+                       Align="TooltipAlign.End"
+                       Open="_tooltip.Open" />
+    </button>
+}
+else if (!Participation.Disqualified && Participation.Total > 0)
+{
+    @DisplayFormat.Weight(Participation.Total)
+}
+else if (!Participation.Disqualified)
+{
+    <span>–</span>
+}
+
+@code {
+    private readonly RecordTooltipState _tooltip = new();
+
+    [Parameter, EditorRequired]
+    public required MeetParticipation Participation { get; init; }
+}

@@ -260,7 +260,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".p-card").ShouldNotBeNull();
+            cut.Find(".results-table").ShouldNotBeNull();
             cut.FindAll(".add-participant-form").Count.ShouldBe(0);
             cut.FindAll("button.btn-edit-weight").Count.ShouldBe(0);
             cut.FindAll("button.btn-remove-participant").Count.ShouldBe(0);
@@ -304,7 +304,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         cut.FindAll(".section-nav-link").Count.ShouldBe(1);
         navLink.GetAttribute("href").ShouldBe("/meets/test-meet#skradir");
         cut.Find(".registration-name").GetAttribute("href").ShouldBe("/athletes/jon-jonsson");
-        cut.FindAll(".p-card").Count.ShouldBe(0);
+        cut.FindAll(".results-table").Count.ShouldBe(0);
         cut.FindAll(".meet-message").Count.ShouldBe(0);
     }
 
@@ -378,7 +378,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         cut.Find("h2#urslit").ShouldNotBeNull();
         cut.Find("h2#lidakeppni").ShouldNotBeNull();
         cut.Find("#met").ShouldNotBeNull();
-        cut.Find(".p-card").ShouldNotBeNull();
+        cut.Find(".results-table").ShouldNotBeNull();
         cut.FindAll(".meet-message").Count.ShouldBe(0);
     }
 
