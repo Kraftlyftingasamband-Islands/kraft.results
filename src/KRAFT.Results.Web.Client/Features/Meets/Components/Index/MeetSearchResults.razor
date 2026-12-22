@@ -1,0 +1,44 @@
+@using System.Globalization
+@using KRAFT.Results.Contracts.Meets
+
+@if (Meets.Count == 0)
+{
+    <div class="meet-search-empty" role="status">
+        <p>Ekkert mót passar við „@Query“@ScopeSuffix.</p>
+        @if (Scope != MeetScope.All)
+        {
+            <button type="button" class="meet-search-all" @onclick="OnSearchAll">Leita í öllum mótum</button>
+        }
+    </div>
+}
+else
+{
+    <p class="meet-search-count" role="status">@Meets.Count mót</p>
+    @foreach (IGrouping<int, MeetSummary> year in Meets.GroupBy(x => x.StartDate.Year))
+    {
+        string heading = year.Key.ToString(CultureInfo.InvariantCulture);
+        <MeetMonthPanel @key="year.Key" Month="@heading" Meets="year.ToList()" ShowMonth="true" />
+    }
+}
+
+@code {
+    // Newest first, in the order the API returns them.
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<MeetSummary> Meets { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Query { get; set; }
+
+    [Parameter]
+    public MeetScope Scope { get; set; }
+
+    [Parameter]
+    public EventCallback OnSearchAll { get; set; }
+
+    private string ScopeSuffix => Scope switch
+    {
+        MeetScope.Domestic => " í innlendum mótum",
+        MeetScope.International => " í alþjóðlegum mótum",
+        _ => string.Empty,
+    };
+}

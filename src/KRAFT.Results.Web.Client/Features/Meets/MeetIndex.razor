@@ -5,6 +5,7 @@
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Index
 
 @inject HttpClient HttpClient
+@inject NavigationManager NavigationManager
 
 <PageHeader ActionHref="/meets/create" ActionLabel="Nýtt mót">
     <TitleContent>
@@ -14,34 +15,48 @@
         }
         else
         {
-            <MeetYearHeader Year="@Year" Years="_page?.Years.Years" Expanded="_boardOpen" OnToggle="ToggleBoard" />
+            <MeetYearHeader Year="@Year" Years="_years?.Years" Expanded="_boardOpen" OnToggle="ToggleBoard" Scope="ScopeValue" />
         }
     </TitleContent>
 </PageHeader>
 
-@if (IsOverview)
+<div class="content-column meet-index-tools">
+    <MeetIndexToolbar Search="@ActiveSearch" Scope="ScopeValue" OnSearch="OnSearch" OnScope="OnScope" />
+</div>
+
+@if (ActiveSearch is { } query)
 {
-    @* A loader of its own type, so data kept from the server render never crosses to a year page. *@
-    <DataLoader T="MeetOverviewPage" Loader="LoadOverviewAsync" Noun="mót">
+    <DataLoader @key="LoaderKey" T="MeetSearchPage" Loader="LoadSearchAsync" OnLoaded="OnSearchLoaded" Noun="mót">
         <ChildContent Context="page">
             <div class="content-column">
-                <MeetOverviewSections Overview="page.Overview" Years="page.Years.Years" />
+                <MeetSearchResults Meets="page.Meets" Query="@query" Scope="ScopeValue" OnSearchAll="() => OnScope(MeetScope.All)" />
+            </div>
+        </ChildContent>
+    </DataLoader>
+}
+else if (IsOverview)
+{
+    @* A loader of its own type, so data kept from the server render never crosses to a year page. *@
+    <DataLoader @key="LoaderKey" T="MeetOverviewPage" Loader="LoadOverviewAsync" Noun="mót">
+        <ChildContent Context="page">
+            <div class="content-column">
+                <MeetOverviewSections Overview="page.Overview" Years="page.Years.Years" Scope="ScopeValue" />
             </div>
         </ChildContent>
     </DataLoader>
 }
 else
 {
-    <DataLoader @key="Year" T="MeetYearPage" Loader="LoadYearAsync" OnLoaded="OnYearLoaded" Noun="mót">
+    <DataLoader @key="LoaderKey" T="MeetYearPage" Loader="LoadYearAsync" OnLoaded="OnYearLoaded" Noun="mót">
         <ChildContent Context="page">
             <div class="content-column">
                 @if (page.Meets.Count == 0)
                 {
-                    <p class="meet-index-empty">Engin mót skráð árið @Year.</p>
+                    <p class="meet-index-empty">@(page.Years.Years.Any(y => y.Year == Year) ? "Engin mót fundust." : $"Engin mót skráð árið {Year}.")</p>
                 }
                 @if (_boardOpen)
                 {
-                    <MeetYearBoard Years="page.Years.Years" SelectedYear="Year" />
+                    <MeetYearBoard Years="page.Years.Years" SelectedYear="Year" Scope="ScopeValue" />
                 }
                 @if (page.Meets.Count > 0)
                 {
@@ -53,14 +68,27 @@ else
 }
 
 @code {
-    private MeetYearPage? _page;
+    private MeetYears? _years;
     private bool _boardOpen;
     private int _shownYear;
 
     [Parameter]
     public int Year { get; set; }
 
+    [SupplyParameterFromQuery]
+    public string? Search { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Scope { get; set; }
+
     private bool IsOverview => Year == 0;
+
+    private string? ActiveSearch => MeetIndexToolbar.ActiveSearch(Search);
+
+    private MeetScope ScopeValue => MeetScopeQuery.Parse(Scope);
+
+    // Kept or loaded data belongs to one year, search and scope.
+    private string LoaderKey => $"{Year}|{ActiveSearch}|{ScopeValue}";
 
     protected override void OnParametersSet()
     {
@@ -70,13 +98,13 @@ else
         }
 
         _shownYear = Year;
-        _page = null;
+        _years = null;
         _boardOpen = false;
     }
 
     private async Task<MeetOverviewPage?> LoadOverviewAsync()
     {
-        Task<MeetOverview?> overview = HttpClient.GetFromJsonAsync<MeetOverview>("/meets/overview");
+        Task<MeetOverview?> overview = HttpClient.GetFromJsonAsync<MeetOverview>(WithScope("/meets/overview"));
         Task<MeetYears?> years = LoadYearsAsync();
         await Task.WhenAll(overview, years);
 
@@ -90,7 +118,7 @@ else
 
     private async Task<MeetYearPage?> LoadYearAsync()
     {
-        Task<List<MeetSummary>?> meets = HttpClient.GetFromJsonAsync<List<MeetSummary>>($"/meets?year={Year}");
+        Task<List<MeetSummary>?> meets = HttpClient.GetFromJsonAsync<List<MeetSummary>>(WithScope($"/meets?year={Year}"));
         Task<MeetYears?> years = LoadYearsAsync();
         await Task.WhenAll(meets, years);
 
@@ -99,9 +127,65 @@ else
             : null;
     }
 
+    private async Task<MeetSearchPage?> LoadSearchAsync()
+    {
+        Task<List<MeetSummary>?> meets = HttpClient.GetFromJsonAsync<List<MeetSummary>>(
+            WithScope($"/meets?search={Uri.EscapeDataString(ActiveSearch!)}"));
+        Task<MeetYears?> years = LoadYearsAsync();
+        await Task.WhenAll(meets, years);
+
+        return await meets is { } meetList && await years is { } yearCounts
+            ? new MeetSearchPage(meetList, yearCounts)
+            : null;
+    }
+
+    private string WithScope(string path)
+    {
+        if (ScopeValue.ToQueryValue() is not { } scope)
+        {
+            return path;
+        }
+
+        char separator = path.Contains('?', StringComparison.Ordinal) ? '&' : '?';
+        return $"{path}{separator}scope={scope}";
+    }
+
+    // Starting and clearing a search each add a history entry; refining one replaces it.
+    private void OnSearch(string? search)
+    {
+        bool refining = ActiveSearch is not null && search is not null;
+        Navigate(search, ScopeValue, replace: refining);
+    }
+
+    private void OnScope(MeetScope scope)
+    {
+        if (scope == ScopeValue)
+        {
+            return;
+        }
+
+        Navigate(ActiveSearch, scope, replace: false);
+    }
+
+    private void Navigate(string? search, MeetScope scope, bool replace)
+    {
+        string url = NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["search"] = search,
+            ["scope"] = scope.ToQueryValue(),
+        });
+
+        NavigationManager.NavigateTo(url, replace: replace);
+    }
+
+    private void OnSearchLoaded(MeetSearchPage page)
+    {
+        _years = page.Years;
+    }
+
     private void OnYearLoaded(MeetYearPage page)
     {
-        _page = page;
+        _years = page.Years;
 
         // A year without meets opens the board under its message, so the way on is one tap away.
         _boardOpen = page.Meets.Count == 0;

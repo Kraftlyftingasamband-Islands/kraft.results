@@ -13,10 +13,11 @@ internal static class GetMeetsEndpoint
         endpoints.MapGet("/", static async (
             [FromQuery] int? year,
             [FromQuery] string? search,
+            [FromQuery] string? scope,
             [FromServices] GetMeetsHandler handler,
             CancellationToken cancellationToken) =>
         {
-            IReadOnlyList<MeetSummary> result = await handler.Handle(year, search, cancellationToken);
+            IReadOnlyList<MeetSummary> result = await handler.Handle(year, search, MeetScopeParser.Parse(scope), cancellationToken);
 
             return result;
         })
