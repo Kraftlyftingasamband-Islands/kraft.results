@@ -1,3 +1,4 @@
+using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
@@ -50,9 +51,14 @@ internal sealed class ParticipationResultCascade(
         }
         else
         {
+            HashSet<(int MeetId, int WeightCategoryId)> rankedCombined = [];
+
             foreach (RankingGroup group in AffectedGroups(scope, scoped))
             {
-                await RankGroupAsync(group, cancellationToken);
+                if (await RankGroupAsync(group, rankedCombined, cancellationToken))
+                {
+                    rankedCombined.Add((group.MeetId, group.WeightCategoryId));
+                }
             }
         }
 
@@ -169,24 +175,39 @@ internal sealed class ParticipationResultCascade(
         return await query.ToListAsync(cancellationToken);
     }
 
-    private async Task RankGroupAsync(RankingGroup group, CancellationToken cancellationToken)
+    private async Task<bool> RankGroupAsync(
+        RankingGroup group,
+        HashSet<(int MeetId, int WeightCategoryId)> rankedCombined,
+        CancellationToken cancellationToken)
     {
-        bool calcPlaces = await _dbContext.Set<Meet>()
+        (bool CalcPlaces, int ResultModeId) meet = await _dbContext.Set<Meet>()
             .Where(m => m.MeetId == group.MeetId)
-            .Select(m => m.CalcPlaces)
+            .Select(m => new ValueTuple<bool, int>(m.CalcPlaces, m.ResultModeId))
             .SingleOrDefaultAsync(cancellationToken);
 
-        if (!calcPlaces)
+        if (!meet.CalcPlaces)
         {
-            return;
+            return false;
         }
 
-        List<Participation> groupParticipations = await _dbContext.Set<Participation>()
-            .Where(p => p.MeetId == group.MeetId)
-            .Where(p => p.WeightCategoryId == group.WeightCategoryId)
-            .Where(p => p.AgeCategoryId == group.AgeCategoryId)
-            .ToListAsync(cancellationToken);
+        bool combined = meet.ResultModeId == (int)ResultMode.AgeCategoriesAndOpen;
 
-        RankGroup(groupParticipations);
+        if (combined && rankedCombined.Contains((group.MeetId, group.WeightCategoryId)))
+        {
+            return false;
+        }
+
+        IQueryable<Participation> query = _dbContext.Set<Participation>()
+            .Where(p => p.MeetId == group.MeetId)
+            .Where(p => p.WeightCategoryId == group.WeightCategoryId);
+
+        if (!combined)
+        {
+            query = query.Where(p => p.AgeCategoryId == group.AgeCategoryId);
+        }
+
+        RankGroup(await query.ToListAsync(cancellationToken));
+
+        return combined;
     }
 }
