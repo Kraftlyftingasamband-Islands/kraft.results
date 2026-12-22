@@ -13,7 +13,7 @@ using Shouldly;
 namespace KRAFT.Results.WebApi.IntegrationTests.Features.Meets;
 
 // A meet with ResultModeId 2 ("Opinn flokkur og aldursflokkar"): the stored Place is the open-class place.
-// Places are entered by hand here (CalcPlaces off) because automatic ranking still ranks each age category alone.
+// Places are entered by hand here (CalcPlaces off).
 [Collection(nameof(MeetsCollection))]
 public sealed class GetMeetParticipationsOpenAndAgeClassesTests(CollectionFixture fixture) : IAsyncLifetime
 {

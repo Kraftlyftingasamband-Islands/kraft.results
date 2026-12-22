@@ -240,7 +240,8 @@ internal sealed class Meet : AggregateRoot
             || IsRaw != isRaw
             || RecordsPossible != recordsPossible
             || PublishedResults != publishedResults
-            || CalcPlaces != calcPlaces;
+            || CalcPlaces != calcPlaces
+            || ResultModeId != resultModeId;
 
         Title = title;
         StartDate = startDateTime;
