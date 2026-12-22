@@ -77,7 +77,9 @@
     font-size: var(--text-lg);
 }
 
+/* The longest age-category label fits a 390 px phone; should a label outgrow it, the table scrolls inside the card, not the page. */
 .record-holder-body {
+    overflow-x: auto;
     padding: 0 1rem 0.875rem 2.625rem;
 }
 
@@ -133,7 +135,7 @@
     }
 
     .record-holder-body {
-        padding: 0 0.5rem 0.75rem;
+        padding: 0 0 0.75rem;
     }
 
     .record-holder-table {
@@ -142,7 +144,7 @@
 
     .record-holder-table th,
     .record-holder-table td {
-        padding: 0.4375rem 0.3125rem;
+        padding: 0.4375rem 0.1875rem;
     }
 }
 
