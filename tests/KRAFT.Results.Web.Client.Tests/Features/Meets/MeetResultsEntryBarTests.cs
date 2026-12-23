@@ -11,6 +11,7 @@ using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
+using KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -235,6 +236,63 @@ public sealed class MeetResultsEntryBarTests : IDisposable
     }
 
     [Fact]
+    public async Task CountsLifterAsComplete_WhenTheLastEmptyFieldIsSavedOnThePage()
+    {
+        // Arrange
+        _participations.Add(MakeParticipation(1, "Gunnar Gunnarsson", "gunnar", attempts: CompleteAttempts().SkipLast(1)));
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-count").TextContent.ShouldBe("0 af 1 fullskráðir"));
+
+        // Act
+        await CommitAsync(cut, 1, Discipline.Deadlift, 3, "110");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() =>
+        {
+            cut.Find(".entry-count").TextContent.ShouldBe("1 af 1 fullskráðir");
+            cut.Find(".entry-filter-chip").TextContent.ShouldBe("Með auða reiti (0)");
+        });
+        _api.AttemptWrites.ShouldBe([$"PUT /meets/1/participants/1/attempts/{(int)Discipline.Deadlift}/3"]);
+    }
+
+    [Fact]
+    public async Task LeavesLifterCompletedOnThePageOutOfTheFilter_WhenFilterIsTurnedOn()
+    {
+        // Arrange
+        _participations.Add(MakeParticipation(1, "Gunnar Gunnarsson", "gunnar", attempts: CompleteAttempts().SkipLast(1)));
+        _participations.Add(MakeParticipation(2, "Jón Jónsson", "jon-jonsson"));
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".entry-athlete").Count.ShouldBe(2));
+        await CommitAsync(cut, 1, Discipline.Deadlift, 3, "110");
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-count").TextContent.ShouldBe("1 af 2 fullskráðir"));
+
+        // Act
+        await cut.Find(".entry-filter-chip").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        cut.FindAll(".entry-athlete").Select(a => a.TextContent).ShouldBe(["Jón Jónsson"]);
+    }
+
+    [Fact]
+    public async Task ShowsAttemptsSavedOnThePage_WhenFilterIsTurnedOnAndOff()
+    {
+        // Arrange
+        _participations.Add(MakeParticipation(1, "Gunnar Gunnarsson", "gunnar", gender: "F"));
+        _participations.Add(MakeParticipation(2, "Jón Jónsson", "jon-jonsson", complete: true));
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".entry-athlete").Count.ShouldBe(2));
+        await CommitAsync(cut, 1, Discipline.Squat, 1, "200");
+        await cut.WaitForAssertionAsync(() => _api.AttemptWrites.Count.ShouldBe(1));
+
+        // Act
+        await cut.Find(".entry-filter-chip").ClickAsync(new MouseEventArgs());
+        await cut.Find(".entry-filter-chip").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.Find($"#attempt-1-{(int)Discipline.Squat}-1").GetAttribute("value").ShouldBe("200,0"));
+    }
+
+    [Fact]
     public void OpensAddFieldsWithToggleButton()
     {
         // Arrange
@@ -259,14 +317,20 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         _context.Dispose();
     }
 
-    private static MeetParticipation MakeParticipation(int id, string athlete, string slug, bool complete = false) =>
+    private static MeetParticipation MakeParticipation(
+        int id,
+        string athlete,
+        string slug,
+        bool complete = false,
+        IEnumerable<MeetAttempt>? attempts = null,
+        string gender = "M") =>
         new(
             ParticipationId: id,
             MeetId: 1,
             Rank: id,
             Athlete: athlete,
             AthleteSlug: slug,
-            Gender: "M",
+            Gender: gender,
             YearOfBirth: 1990,
             AgeCategory: "Open",
             AgeCategorySlug: "open",
@@ -279,7 +343,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             Total: 0m,
             IpfPoints: 0m,
             Disqualified: false,
-            Attempts: complete ? CompleteAttempts() : []);
+            Attempts: attempts?.ToList() ?? (complete ? CompleteAttempts() : []));
 
     private static List<MeetAttempt> CompleteAttempts()
     {
@@ -298,6 +362,10 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         cut.WaitForAssertion(() => cut.FindAll("#athlete-listbox li").Count.ShouldBe(1));
         cut.Find("#athlete-listbox li").MouseDown();
     }
+
+    private static Task CommitAsync(IRenderedComponent<MeetResultsEntryPage> cut, int participationId, Discipline discipline, int round, string value) =>
+        cut.InvokeAsync(() => cut.Find($"#attempt-{participationId}-{(int)discipline}-{round}")
+            .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value, Good = true }));
 
     private List<string> FocusedIds() =>
         _context.JSInterop.Invocations
@@ -334,6 +402,8 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
         public List<MeetParticipation> Participations { get; set; } = [];
 
+        public List<string> AttemptWrites { get; } = [];
+
         public void UseInner(HttpMessageHandler inner) => InnerHandler = inner;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -350,6 +420,18 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             {
                 string search = request.RequestUri!.Query;
                 return Json(Athletes.Where(a => search.Contains(Uri.EscapeDataString(a.Name[..3]), StringComparison.OrdinalIgnoreCase)));
+            }
+
+            if (path.Contains("/attempts/", StringComparison.Ordinal))
+            {
+                AttemptWrites.Add($"{request.Method} {path}");
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            // The row's own reload of its lifter fails; what it saved still reaches the page.
+            if (request.Method == HttpMethod.Get && path.Contains("/participations/", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
             }
 
             if (request.Method == HttpMethod.Post && path.EndsWith("/participants", StringComparison.Ordinal))

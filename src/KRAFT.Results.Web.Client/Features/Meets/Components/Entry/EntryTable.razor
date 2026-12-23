@@ -43,7 +43,8 @@
                           WeightClass="@weightClass"
                           Highlighted="@(lifter.ParticipationId == HighlightedParticipationId)"
                           ClassRowCount="@(i == 0 ? lifters.Count : 0)"
-                          OnParticipantChanged="OnParticipantChanged" />
+                          OnParticipantChanged="OnParticipantChanged"
+                          OnAttemptSaved="OnAttemptSaved" />
             }
         </tbody>
     }
@@ -66,6 +67,9 @@
 
     [Parameter]
     public EventCallback OnParticipantChanged { get; init; }
+
+    [Parameter]
+    public EventCallback<MeetParticipation> OnAttemptSaved { get; init; }
 
     protected override void OnParametersSet() =>
         _classes = [.. MeetParticipationGroups.ByWeightCategory(Participations)

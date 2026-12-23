@@ -75,13 +75,14 @@
 
                 @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(VisibleParticipations))
                 {
-                    <section class="entry-group">
+                    <section @key="group.Key" class="entry-group">
                         <h2>@group.Key.Gender — @group.Key.AgeCategory</h2>
                         <EntryTable Participations="group"
                                     Disciplines="Disciplines"
                                     IsInternational="Meet?.IsInternational ?? false"
                                     HighlightedParticipationId="_highlightedId"
-                                    OnParticipantChanged="ReloadParticipations" />
+                                    OnParticipantChanged="ReloadParticipations"
+                                    OnAttemptSaved="OnAttemptSaved" />
                     </section>
                 }
             </EntryArea>
@@ -129,10 +130,12 @@
 
     private async Task OnParticipantAdded(int participationId)
     {
-        await ReloadParticipations();
+        await LoadParticipationsAsync(highlightedId: participationId);
         _blankSnapshot?.Add(participationId);
-        _highlightedId = participationId;
     }
+
+    private void OnAttemptSaved(MeetParticipation saved) =>
+        Participations = [.. Participations.Select(p => p.ParticipationId == saved.ParticipationId ? saved : p)];
 
     private async Task<EntryPageData?> LoadAsync()
     {
@@ -174,12 +177,15 @@
         AuthenticationStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
     }
 
-    private async Task ReloadParticipations()
+    private Task ReloadParticipations() => LoadParticipationsAsync(highlightedId: null);
+
+    // The highlight marks the lifter just added and goes with the next reload.
+    private async Task LoadParticipationsAsync(int? highlightedId)
     {
         try
         {
             Participations = await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
-            _highlightedId = null;
+            _highlightedId = highlightedId;
         }
         catch (HttpRequestException)
         {

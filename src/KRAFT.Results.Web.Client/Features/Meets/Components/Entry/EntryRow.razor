@@ -136,6 +136,10 @@
     [Parameter]
     public EventCallback OnParticipantChanged { get; init; }
 
+    // The lifter as saved, so the page counts and filters by what is saved now and not by what it loaded.
+    [Parameter]
+    public EventCallback<MeetParticipation> OnAttemptSaved { get; init; }
+
     private int? Place => !_participation.Disqualified && _participation.Rank > 0 && _participation.Rank < int.MaxValue - 1
         ? _participation.Rank
         : null;
@@ -185,6 +189,17 @@
         participation.Attempts.FirstOrDefault(a => a.Discipline == discipline && a.Round == round) is { Weight: > 0 } attempt
             ? new AttemptValue(attempt.Weight, attempt.IsGood)
             : null;
+
+    // The saved attempt stands even when the lifter cannot be reloaded from the server.
+    private static MeetParticipation WithAttempt(MeetParticipation participation, Discipline discipline, short round, AttemptValue? value) =>
+        participation with
+        {
+            Attempts =
+            [
+                .. participation.Attempts.Where(a => a.Discipline != discipline || a.Round != round),
+                .. value is { } saved ? [new MeetAttempt(discipline, round, saved.Weight, saved.Good)] : Array.Empty<MeetAttempt>(),
+            ],
+        };
 
     private string MessageId(Discipline discipline) =>
         $"attempt-message-{_participation.ParticipationId}-{(int)discipline}";
@@ -305,9 +320,16 @@
             {
                 slot.Saved = value;
                 slot.Failure = null;
+                _participation = WithAttempt(_participation, discipline, round, value);
                 await RefreshAsync();
                 ReportSaves();
-                StateHasChanged();
+
+                if (!_disposeCts.IsCancellationRequested)
+                {
+                    await OnAttemptSaved.InvokeAsync(_participation);
+                    StateHasChanged();
+                }
+
                 return;
             }
 
