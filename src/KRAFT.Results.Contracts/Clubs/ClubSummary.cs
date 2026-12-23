@@ -5,4 +5,7 @@ public sealed record class ClubSummary(
     string Title,
     string ShortTitle,
     string? LogoImageFilename,
-    int AthleteCount);
+    bool IsActive,
+    int ActiveMemberCount,
+    int TeamCompetitionWinCount,
+    IReadOnlyList<ClubSeasonYear> SeasonYears);

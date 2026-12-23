@@ -23,7 +23,7 @@ public class ClubsIndexTests(PlaywrightFixture fixture)
         // Assert
         await Expect(heading).ToHaveTextAsync("Félög", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
-        ILocator teamNames = page.Locator(".card-grid .team-name");
+        ILocator teamNames = page.Locator(".club-card-name, .other-club-name");
         await Expect(teamNames).Not.ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 }

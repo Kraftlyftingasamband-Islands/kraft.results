@@ -70,7 +70,7 @@ internal sealed class GetClubDetailsHandler
         }
 
         var athleteCounts = await _dbContext.Set<Participation>()
-            .Where(ClubResults.Of(slug, today))
+            .WhereClubResults(slug, today)
             .GroupBy(p => p.Meet.StartDate.Year)
             .OrderByDescending(g => g.Key)
             .Select(g => new { Year = g.Key, AthleteCount = g.Select(p => p.AthleteId).Distinct().Count() })

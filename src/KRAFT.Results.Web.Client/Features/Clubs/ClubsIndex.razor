@@ -1,41 +1,90 @@
 @page "/teams"
 
+@using System.Globalization
 @using KRAFT.Results.Contracts.Clubs
 @using KRAFT.Results.Web.Client.Components
-@using Microsoft.AspNetCore.Components.Routing
+@using KRAFT.Results.Web.Client.Features.Clubs.Components.Index
 
-@inject HttpClient HttpClient;
-@inject NavigationManager NavigationManager;
+@inject HttpClient HttpClient
+@inject TimeProvider TimeProvider
 
 <PageHeader Title="Félög" ActionHref="/teams/create" ActionLabel="Stofna félag" />
 
 <DataLoader T="IReadOnlyCollection<ClubSummary>" Loader="LoadAsync" Noun="félög">
     <ChildContent Context="context">
-        <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr))">
-            @foreach (ClubSummary club in context)
-            {
-                <Card Clickable="true">
-                    <a href="@($"/teams/{club.Slug}")" aria-label="@club.Title"></a>
-                    <div class="team-card-content">
-                        <ClubLogo Filename="@club.LogoImageFilename" Size="ClubLogoSize.Medium" FallbackText="@club.ShortTitle" Shield="true" />
-                        <div class="team-card-text">
-                            <div class="team-name">@club.Title</div>
-                            <div class="team-short">@club.ShortTitle</div>
-                            <div class="team-count">
-                                <span class="count-value">@club.AthleteCount</span>
-                                <span class="count-label">meðlimir</span>
-                            </div>
-                        </div>
-                    </div>
-                </Card>
-            }
+        @{
+            ClubsIndexView view = ClubsIndexView.From(context);
+        }
+        <div class="clubs-index">
+        @if (view.Active.Count > 0)
+        {
+            <p class="active-clubs-caption">
+                @ActiveClubsCaption(view.Active.Count)
+                <span class="active-clubs-key"><i class="club-win-mark" aria-hidden="true"></i>Sigur í liðakeppni</span>
+            </p>
+            <div class="active-clubs">
+                @foreach (ClubSummary club in view.Active)
+                {
+                    <ActiveClubCard Club="club" FirstYear="view.FirstYear" CurrentYear="_currentYear" />
+                }
+            </div>
+        }
+        @if (view.Others.Count > 0)
+        {
+            <section class="other-clubs-section" aria-labelledby="other-clubs-heading">
+                <h2 id="other-clubs-heading">Önnur félög</h2>
+                <p class="other-clubs-caption">Enginn keppandi @_activeFromYear eða @_currentYear</p>
+                <ul class="other-clubs">
+                    @foreach (ClubSummary club in view.Others)
+                    {
+                        <li><OtherClubRow Club="club" /></li>
+                    }
+                </ul>
+            </section>
+        }
         </div>
     </ChildContent>
 </DataLoader>
 
 @code {
+    private static readonly StringComparer IcelandicComparer = StringComparer.Create(new CultureInfo("is-IS"), ignoreCase: false);
+
+    private int _currentYear;
+    private int _activeFromYear;
+
+    protected override void OnInitialized()
+    {
+        _currentYear = TimeProvider.GetUtcNow().Year;
+        _activeFromYear = _currentYear - 1;
+    }
+
     private async Task<IReadOnlyCollection<ClubSummary>?> LoadAsync()
     {
         return await HttpClient.GetFromJsonAsync<IReadOnlyCollection<ClubSummary>>("/teams");
+    }
+
+    private string ActiveClubsCaption(int count) =>
+        count % 10 == 1 && count % 100 != 11
+            ? $"{count} félag átti keppanda {_activeFromYear} eða {_currentYear}."
+            : $"{count} félög áttu keppanda {_activeFromYear} eða {_currentYear}.";
+
+    private sealed record class ClubsIndexView(List<ClubSummary> Active, List<ClubSummary> Others, int FirstYear)
+    {
+        // The cards share one year axis, starting at the earliest season among the active clubs.
+        public static ClubsIndexView From(IReadOnlyCollection<ClubSummary> clubs)
+        {
+            List<ClubSummary> active = clubs
+                .Where(c => c.IsActive)
+                .OrderByDescending(c => c.ActiveMemberCount)
+                .ThenBy(c => c.Title, IcelandicComparer)
+                .ToList();
+            List<ClubSummary> others = clubs
+                .Where(c => !c.IsActive)
+                .OrderBy(c => c.Title, IcelandicComparer)
+                .ToList();
+            int firstYear = active.SelectMany(c => c.SeasonYears).Select(y => y.Year).DefaultIfEmpty().Min();
+
+            return new ClubsIndexView(active, others, firstYear);
+        }
     }
 }

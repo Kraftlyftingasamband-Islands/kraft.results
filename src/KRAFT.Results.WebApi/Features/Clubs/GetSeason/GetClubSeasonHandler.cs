@@ -27,7 +27,7 @@ internal sealed class GetClubSeasonHandler(ResultsDbContext dbContext)
         DateTime today = DateTime.UtcNow.Date;
 
         var rows = await dbContext.Set<Participation>()
-            .Where(ClubResults.Of(slug, today))
+            .WhereClubResults(slug, today)
             .Where(p => p.Meet.StartDate.Year == year)
             .Select(p => new
             {
