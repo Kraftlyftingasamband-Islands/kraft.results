@@ -158,6 +158,14 @@ For many old meets the lifters' exact body weights are unknown, so the class lim
 
 A participation's weight class is the era weight category valid on the meet start date, for the athlete's gender, with the smallest upper limit at or above the body weight. Juniors-only classes count only for the `subjunior` and `junior` age categories. The class is set on add and derived again only when an update changes the body weight or the age category. Places, team points and the record slots of both classes are then recalculated. If no class fits, the API answers 400 `Meets.NoMatchingWeightCategory` and changes nothing. Stored classes are not backfilled.
 
+### Correcting a participation
+
+On the results-entry page each lifter has one "Breyta" button. Its dialog "Breyta keppanda" corrects the body weight, club and age category together, and removes the lifter after a second click on "Fjarlægja keppanda". `PATCH /meets/{meetId}/participations/{participationId}` saves the three in one request: all or nothing, with one recalculation when the body weight or the age category changes.
+
+- **Age category**: absent keeps the stored one. The lifter may be moved to the categories `AgeCategory.ResolveEligibleSlugs` gives for their date of birth and the meet date (only `open` without a date of birth); `MeetParticipation.EligibleAgeCategorySlugs` lists them. Sending the stored category is accepted even when the lifter is no longer eligible for it. Any other category answers 400 `Meets.AgeCategoryNotEligible`; an unknown slug answers 404 `Meets.AgeCategoryNotFound`.
+- **Club**: at a domestic meet a null club records no club. At an international meet a null club, or the stored one, keeps the stored club, and any other club answers 400 `Meets.ClubOnInternationalMeet`. An unknown club answers 400 `Teams.NotFound`. A club change alone recalculates nothing: team points are read by club at query time.
+- **Weight class**: derived again by § Weight class. Before saving, the dialog asks `GET .../weight-category?bodyWeight=&ageCategorySlug=` for the class the update would set, which changes nothing, and shows "Fer úr {X} kg í {Y} kg flokk" when the class would change.
+
 ### Result modes
 
 `Meet.ResultModeId` sets how a meet's age classes are ranked.
@@ -215,7 +223,7 @@ The user-facing name, produced solely by `DisplayNames.ToAgeCategoryLabel(slug, 
 
 ### Translation boundary convention
 
-Age-category **display fields in DTOs carry the finished Icelandic label, translated server-side in the handler** (from slug + gender, falling back to the raw `Title` when translation yields empty). The client renders DTO display fields verbatim. Client-side calls to `ToAgeCategoryLabel` are reserved for slug-as-data cases where no DTO display field exists: route parameters and the age-category strip (`RecordBoardPage`), form option values (`AddParticipantForm`), and client-computed slugs (`BirthYear`). Fields carrying a slug are named `*Slug` (e.g. `AgeCategorySlug`); a field named `AgeCategory` in a DTO is always the Icelandic label.
+Age-category **display fields in DTOs carry the finished Icelandic label, translated server-side in the handler** (from slug + gender, falling back to the raw `Title` when translation yields empty). The client renders DTO display fields verbatim. Client-side calls to `ToAgeCategoryLabel` are reserved for slug-as-data cases where no DTO display field exists: route parameters and the age-category strip (`RecordBoardPage`), form option values (`AddParticipantForm`, `EditParticipantDialog`), and client-computed slugs (`BirthYear`). Fields carrying a slug are named `*Slug` (e.g. `AgeCategorySlug`); a field named `AgeCategory` in a DTO is always the Icelandic label.
 
 ### Slug cascade
 

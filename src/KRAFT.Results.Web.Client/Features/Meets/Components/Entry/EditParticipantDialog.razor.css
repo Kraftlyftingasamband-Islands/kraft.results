@@ -1,0 +1,121 @@
+dialog {
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+    width: min(27.5rem, calc(100vw - 2rem));
+    max-width: none;
+}
+
+dialog::backdrop {
+    background: var(--color-overlay);
+}
+
+.edit-dialog-content {
+    padding: 1.375rem;
+}
+
+.edit-dialog-title {
+    margin: 0 0 0.125rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.edit-dialog-context {
+    margin: 0;
+    font-size: var(--text-base);
+    color: var(--color-text-secondary);
+}
+
+.edit-dialog-field {
+    margin-block-start: 0.75rem;
+}
+
+.edit-dialog-field .form-input {
+    padding-block: 0.625rem;
+}
+
+.edit-dialog-move {
+    margin: 0.75rem 0 0;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--pill-tint-record);
+    color: var(--pill-text-record);
+    font-weight: 600;
+}
+
+.edit-dialog-error {
+    margin: 0.75rem 0 0;
+    padding: 0.625rem 0.75rem;
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-danger-dark);
+    font-size: var(--text-base);
+}
+
+.edit-dialog-actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-block-start: 1.125rem;
+}
+
+.edit-dialog-cancel,
+.edit-dialog-remove {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--transition-fast) ease;
+}
+
+.edit-dialog-cancel:hover {
+    background: var(--color-bg);
+}
+
+.edit-dialog-removal {
+    margin-block-start: 1.125rem;
+    padding-block-start: 0.875rem;
+    border-block-start: 1px solid var(--color-border);
+}
+
+.edit-dialog-remove {
+    color: var(--color-danger-dark);
+    border-color: var(--color-danger-border);
+    text-align: start;
+}
+
+.edit-dialog-remove:hover {
+    background: var(--color-danger-bg);
+}
+
+.edit-dialog-cancel:focus-visible,
+.edit-dialog-remove:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.edit-dialog-cancel:disabled,
+.edit-dialog-remove:disabled,
+.btn-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .edit-dialog-cancel,
+    .edit-dialog-remove {
+        transition: none;
+    }
+}

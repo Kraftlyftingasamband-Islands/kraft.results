@@ -1,5 +1,6 @@
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -26,12 +27,15 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
                     Athlete = p.Athlete.Firstname + " " + p.Athlete.Lastname,
                     AthleteSlug = p.Athlete.Slug,
                     p.Athlete.Gender,
+                    AthleteDoB = p.Athlete.DateOfBirth,
+                    MeetStartDate = meet.StartDate,
                     YearOfBirth = p.Athlete.DateOfBirth != null ? p.Athlete.DateOfBirth.Value.Year : 0,
                     HasAgeCategory = p.AgeCategory != null && p.AgeCategory.TitleShort != null,
                     AgeCategorySlug = p.AgeCategory != null && p.AgeCategory.TitleShort != null ? p.AgeCategory.Slug : null,
                     WeightCategory = p.WeightCategory != null ? p.WeightCategory.Title : string.Empty,
                     Club = p.Club != null ? p.Club.TitleShort : string.Empty,
                     ClubSlug = p.Club != null ? p.Club.Slug : string.Empty,
+                    p.ClubId,
                     ClubLogoImageFilename = p.Club != null ? p.Club.LogoImageFilename : null,
                     p.Athlete.Country,
                     Weight = p.Weight.Value,
@@ -105,6 +109,8 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
             attempts)
         {
             TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(row.Attempts.Select(a => a.Records), row.Gender),
+            ClubId = row.ClubId,
+            EligibleAgeCategorySlugs = AgeCategory.ResolveEligibleSlugs(row.AthleteDoB, DateOnly.FromDateTime(row.MeetStartDate)),
         };
     }
 

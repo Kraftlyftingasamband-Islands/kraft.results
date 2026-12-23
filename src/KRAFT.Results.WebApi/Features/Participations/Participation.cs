@@ -119,35 +119,21 @@ internal sealed class Participation : AggregateRoot
         return participation;
     }
 
-    internal void UpdateAgeCategory(int ageCategoryId, int weightCategoryId, string modifiedBy)
+    internal void UpdateDetails(BodyWeight bodyWeight, int ageCategoryId, int weightCategoryId, int? clubId, string modifiedBy)
     {
-        bool changed = AgeCategoryId != ageCategoryId;
+        bool resultInputsChanged = Weight.Value != bodyWeight.Value || AgeCategoryId != ageCategoryId;
         RankingGroup previous = new(MeetId, WeightCategoryId, AgeCategoryId);
 
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifiedBy;
+        ClubId = clubId;
 
-        if (changed)
-        {
-            AgeCategoryId = ageCategoryId;
-            WeightCategoryId = weightCategoryId;
-            Raise(new AgeCategoryChangedEvent(ParticipationId, previous));
-        }
-    }
-
-    internal void UpdateBodyWeight(BodyWeight bodyWeight, int weightCategoryId, string modifiedBy)
-    {
-        bool changed = Weight.Value != bodyWeight.Value;
-        RankingGroup previous = new(MeetId, WeightCategoryId, AgeCategoryId);
-
-        ModifiedOn = DateTime.UtcNow;
-        ModifiedBy = modifiedBy;
-
-        if (changed)
+        if (resultInputsChanged)
         {
             Weight = bodyWeight;
+            AgeCategoryId = ageCategoryId;
             WeightCategoryId = weightCategoryId;
-            Raise(new BodyWeightChangedEvent(ParticipationId, previous));
+            Raise(new ParticipationDetailsChangedEvent(ParticipationId, previous));
         }
     }
 

@@ -5,19 +5,19 @@ using KRAFT.Results.WebApi.Features.Users;
 
 using Microsoft.AspNetCore.Mvc;
 
-namespace KRAFT.Results.WebApi.Features.Meets.UpdateBodyWeight;
+namespace KRAFT.Results.WebApi.Features.Meets.UpdateParticipation;
 
-internal static class UpdateBodyWeightEndpoint
+internal static class UpdateParticipationEndpoint
 {
-    internal const string Name = "UpdateBodyWeight";
+    internal const string Name = "UpdateParticipation";
 
-    internal static RouteGroupBuilder MapUpdateBodyWeightEndpoint(this RouteGroupBuilder endpoints)
+    internal static RouteGroupBuilder MapUpdateParticipationEndpoint(this RouteGroupBuilder endpoints)
     {
         endpoints.MapPatch("/{meetId:int}/participations/{participationId:int}", static async (
             [FromRoute] int meetId,
             [FromRoute] int participationId,
-            [FromBody] UpdateBodyWeightCommand command,
-            [FromServices] UpdateBodyWeightHandler handler,
+            [FromBody] UpdateParticipationCommand command,
+            [FromServices] UpdateParticipationHandler handler,
             CancellationToken cancellationToken) =>
         {
             Result result = await handler.Handle(meetId, participationId, command, cancellationToken);
@@ -27,13 +27,14 @@ internal static class UpdateBodyWeightEndpoint
                 failure: error => error.Code switch
                 {
                     MeetErrors.ParticipationNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
+                    MeetErrors.AgeCategoryNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     UserErrors.UserNameClaimMissingCode => TypedResults.Unauthorized(),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                 });
         })
         .WithName(Name)
-        .WithSummary("Updates the body weight of a participation.")
-        .WithDescription("Updates the body weight for a given participation in a meet.")
+        .WithSummary("Updates the body weight, club and age category of a participation.")
+        .WithDescription("Saves the body weight, club and age category of a participation together, or none of them.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)

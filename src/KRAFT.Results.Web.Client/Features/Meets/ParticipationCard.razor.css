@@ -55,38 +55,32 @@
     margin-block-start: 2px;
 }
 
-.btn-edit-weight {
+.btn-edit-participant {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    min-height: 2rem;
+    padding: 0.25rem 0.625rem;
+    margin-inline-start: 0.375rem;
     background: none;
-    border: none;
-    padding: 6px;
-    margin-inline-start: 4px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 600;
     cursor: pointer;
-    color: var(--color-text-muted);
-    opacity: 0.45;
-    transition: opacity var(--transition-fast) ease, color var(--transition-fast) ease;
     vertical-align: middle;
+    transition: background-color var(--transition-fast) ease, color var(--transition-fast) ease;
 }
 
-.btn-edit-weight svg {
-    width: 16px;
-    height: 16px;
-}
-
-.btn-edit-weight:hover {
+.btn-edit-participant:hover {
+    background: var(--color-surface-subtle);
     color: var(--color-primary);
 }
 
-.btn-edit-weight:focus-visible {
-    opacity: 1;
+.btn-edit-participant:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
-}
-
-.p-card:hover .btn-edit-weight {
-    opacity: 1;
 }
 
 .p-club {
@@ -191,46 +185,6 @@
     margin-block-end: 2px;
 }
 
-/* Remove participant button */
-.btn-remove-participant {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: none;
-    border: none;
-    padding: 6px;
-    margin-inline-start: 2px;
-    cursor: pointer;
-    color: var(--color-text-muted);
-    opacity: 0.45;
-    transition: opacity var(--transition-fast) ease, color var(--transition-fast) ease;
-    vertical-align: middle;
-}
-
-.btn-remove-participant svg {
-    width: 16px;
-    height: 16px;
-}
-
-.btn-remove-participant:hover {
-    color: var(--color-danger);
-}
-
-.btn-remove-participant:focus-visible {
-    opacity: 1;
-    outline: 2px solid var(--color-danger);
-    outline-offset: 2px;
-}
-
-.p-card:hover .btn-remove-participant {
-    opacity: 1;
-}
-
-.p-card:focus-within .btn-edit-weight,
-.p-card:focus-within .btn-remove-participant {
-    opacity: 1;
-}
-
 /* Inline attempt editing */
 .inline-attempt-input {
     width: 52px;
@@ -256,18 +210,6 @@
     margin-top: 2px;
 }
 
-
-/* ===== Mobile: always show edit button ===== */
-@container (max-width: 959px) {
-    .btn-edit-weight {
-        opacity: 1;
-    }
-
-    .btn-remove-participant {
-        opacity: 1;
-    }
-
-}
 
 /* Stacked disciplines leave too little room beside any single pill for the tooltip,
    so it anchors to the start of the discipline row instead. The pill stays the

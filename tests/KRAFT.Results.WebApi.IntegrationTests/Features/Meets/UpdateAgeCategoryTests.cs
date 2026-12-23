@@ -219,11 +219,16 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
         return (details.MeetId, slug, participationId);
     }
 
-    private async Task<HttpResponseMessage> PatchAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug) =>
-        await _authorizedHttpClient.PatchAsJsonAsync(
-            $"/meets/{meetId}/participations/{participationId}/age-category",
-            new UpdateAgeCategoryCommand(ageCategorySlug),
+    private async Task<HttpResponseMessage> PatchAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug)
+    {
+        MeetParticipation? current = await _authorizedHttpClient.GetFromJsonAsync<MeetParticipation>(
+            $"/meets/{meetId}/participations/{participationId}", CancellationToken.None);
+
+        return await _authorizedHttpClient.PatchAsJsonAsync(
+            $"/meets/{meetId}/participations/{participationId}",
+            new UpdateParticipationCommand(current!.BodyWeight, null, ageCategorySlug),
             CancellationToken.None);
+    }
 
     private async Task UpdateAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug)
     {

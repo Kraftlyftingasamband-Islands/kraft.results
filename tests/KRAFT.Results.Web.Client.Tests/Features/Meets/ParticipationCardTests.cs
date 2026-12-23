@@ -279,7 +279,7 @@ public sealed class ParticipationCardTests : IDisposable
     }
 
     [Fact]
-    public void WhenAdminRoleButNotIsAdmin_RendersNoBodyWeightEditButton()
+    public void WhenAdminRoleButNotIsAdmin_RendersNoEditButton()
     {
         // Arrange
         _context.AddAuthorization().SetRoles("Admin");
@@ -295,11 +295,11 @@ public sealed class ParticipationCardTests : IDisposable
                   .Add(c => c.IsAdmin, false));
 
         // Assert
-        cut.FindAll("button.btn-edit-weight").Count.ShouldBe(0);
+        cut.FindAll("button.btn-edit-participant").Count.ShouldBe(0);
     }
 
     [Fact]
-    public void WhenAdminRoleAndIsAdmin_RendersBodyWeightEditButton()
+    public void WhenAdminRoleAndIsAdmin_RendersOneEditButton()
     {
         // Arrange
         _context.AddAuthorization().SetRoles("Admin");
@@ -315,7 +315,7 @@ public sealed class ParticipationCardTests : IDisposable
                   .Add(c => c.IsAdmin, true));
 
         // Assert
-        cut.FindAll("button.btn-edit-weight").Count.ShouldBe(1);
+        cut.FindAll("button.btn-edit-participant").ShouldHaveSingleItem().TextContent.ShouldBe("Breyta");
     }
 
     [Fact]
@@ -612,6 +612,50 @@ public sealed class ParticipationCardTests : IDisposable
         // Assert
         cut.FindAll(".pill")[0].TextContent.Trim().ShouldBe("200,0");
         reportedError.ShouldBe("Villa kom upp. Reyndu aftur.");
+    }
+
+    [Fact]
+    public async Task Breyta_WhenSaved_SendsOnePatchForTheParticipation()
+    {
+        // Arrange
+        _context.AddAuthorization().SetRoles("Admin");
+        IRenderedComponent<ParticipationCard> cut = RenderAdminCard(MakeParticipation([]));
+        await cut.Find("button.btn-edit-participant").ClickAsync(new MouseEventArgs());
+        _httpHandler.Requests.Clear();
+
+        // Act
+        await cut.Find("#edit-participant-1-weight").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "82,5" });
+        await cut.Find(".edit-participant-dialog form").SubmitAsync();
+
+        // Assert
+        _httpHandler.Requests.Where(r => r.Method == HttpMethod.Patch).ShouldHaveSingleItem().Path.ShouldBe("/meets/1/participations/1");
+    }
+
+    [Fact]
+    public async Task Breyta_WhenRemoveClickedTwice_DeletesParticipantAndNotifiesParent()
+    {
+        // Arrange
+        _context.AddAuthorization().SetRoles("Admin");
+        int removed = 0;
+        IRenderedComponent<ParticipationCard> cut = _context.Render<ParticipationCard>(
+            p => p.Add(c => c.Participation, MakeParticipation([]))
+                  .Add(c => c.ShowIpfPoints, false)
+                  .Add(c => c.ShowClub, false)
+                  .Add(c => c.IncludedDisciplines, new Dictionary<Discipline, bool> { [Discipline.Squat] = true })
+                  .Add(c => c.DesktopGridTemplate, "auto")
+                  .Add(c => c.IsAdmin, true)
+                  .Add(c => c.OnParticipantRemoved, () => removed++));
+        await cut.Find("button.btn-edit-participant").ClickAsync(new MouseEventArgs());
+
+        // Act
+        await cut.Find(".edit-dialog-remove").ClickAsync(new MouseEventArgs());
+        bool deletedAfterFirstClick = _httpHandler.Requests.Any(r => r.Method == HttpMethod.Delete);
+        await cut.Find(".edit-dialog-remove").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        deletedAfterFirstClick.ShouldBeFalse();
+        _httpHandler.Requests.Where(r => r.Method == HttpMethod.Delete).ShouldHaveSingleItem().Path.ShouldBe("/meets/1/participants/1");
+        removed.ShouldBe(1);
     }
 
     public void Dispose()
