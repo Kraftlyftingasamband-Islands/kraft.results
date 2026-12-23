@@ -116,7 +116,8 @@
         inset-block-start: 1rem;
     }
 
-    .meet-preview-toggle {
+    /* Outweighs the save bar's own button rule. */
+    .meet-form-layout .meet-form-main .meet-preview-toggle {
         display: none;
     }
 }

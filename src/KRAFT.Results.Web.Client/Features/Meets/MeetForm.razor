@@ -19,7 +19,7 @@
 
                     <div class="form-field">
                         <label class="form-label" for="title">Nafn</label>
-                        <InputText id="title"
+                        <LiveInputText id="title"
                                    class="form-input"
                                    aria-required="true"
                                    aria-describedby="@GetAriaDescribedBy("title-error")"
@@ -55,7 +55,7 @@
 
                     <div class="form-field">
                         <label class="form-label" for="location">Staðsetning</label>
-                        <InputText @bind-Value="_model.Location"
+                        <LiveInputText @bind-Value="_model.Location"
                                    class="form-input"
                                    id="location"
                                    disabled="@_isSaving" />
@@ -96,7 +96,7 @@
 
                     <div class="form-field form-field--last">
                         <label class="form-label" for="text">Texti</label>
-                        <InputTextArea @bind-Value="_model.Text"
+                        <LiveInputTextArea @bind-Value="_model.Text"
                                        class="form-textarea"
                                        id="text"
                                        rows="4"

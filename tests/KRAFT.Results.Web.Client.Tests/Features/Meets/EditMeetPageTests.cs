@@ -246,7 +246,7 @@ public sealed class EditMeetPageTests : IDisposable
         IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
             p => p.Add(c => c.Slug, "test-meet"));
         cut.WaitForElement("form");
-        cut.Find("#title").Change("Nýtt nafn");
+        cut.Find("#title").Input("Nýtt nafn");
         NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
 
         // Act
@@ -265,7 +265,7 @@ public sealed class EditMeetPageTests : IDisposable
         IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
             p => p.Add(c => c.Slug, "test-meet"));
         cut.WaitForElement("form");
-        cut.Find("#title").Change("Nýtt nafn");
+        cut.Find("#title").Input("Nýtt nafn");
 
         // Act
         cut.Find("form").Submit();

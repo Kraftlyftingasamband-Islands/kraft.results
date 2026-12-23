@@ -1,0 +1,5 @@
+[
+  { "id": 1, "title": "Powerlifting", "displayName": "Kraftlyftingar", "disciplines": ["Squat", "Bench", "Deadlift"] },
+  { "id": 2, "title": "Benchpress", "displayName": "Bekkpressa", "disciplines": ["Bench"] },
+  { "id": 3, "title": "Deadlift", "displayName": "Réttstöðulyfta", "disciplines": ["Deadlift"] }
+]

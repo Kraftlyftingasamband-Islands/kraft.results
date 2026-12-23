@@ -197,9 +197,9 @@ public sealed class CreateMeetPageTests : IDisposable
         IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
 
         // Act
-        cut.Find("#title").Change("Bikarmót 2027");
+        cut.Find("#title").Input("Bikarmót 2027");
         cut.Find("#start-date").Change("2027-04-10");
-        cut.Find("#location").Change("Reykjanesbær");
+        cut.Find("#location").Input("Reykjanesbær");
         cut.Find("#is-raw").Click();
 
         // Assert
@@ -300,15 +300,30 @@ public sealed class CreateMeetPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsUnsavedChangesAndPreview_WhileTitleIsTyped()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input("B");
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBe("Óvistaðar breytingar");
+        cut.Find("#meet-preview h2").TextContent.ShouldBe("B");
+    }
+
+    [Fact]
     public void ClearsUnsavedChanges_WhenValueIsReverted()
     {
         // Arrange
         RegisterHttpClient();
         IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
-        cut.Find("#title").Change("Bikarmót");
+        cut.Find("#title").Input("Bikarmót");
 
         // Act
-        cut.Find("#title").Change(string.Empty);
+        cut.Find("#title").Input(string.Empty);
 
         // Assert
         cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
@@ -320,7 +335,7 @@ public sealed class CreateMeetPageTests : IDisposable
         // Arrange
         RegisterHttpClient();
         IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
-        cut.Find("#title").Change("Bikarmót");
+        cut.Find("#title").Input("Bikarmót");
 
         // Act & Assert
         cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeTrue();
@@ -352,7 +367,7 @@ public sealed class CreateMeetPageTests : IDisposable
         RegisterHttpClient();
         _context.JSInterop.Setup<bool>(ConfirmIdentifier, _ => true).SetResult(confirmed);
         IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
-        cut.Find("#title").Change("Bikarmót");
+        cut.Find("#title").Input("Bikarmót");
         NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
 
         // Act
@@ -405,7 +420,7 @@ public sealed class CreateMeetPageTests : IDisposable
         // Arrange
         RegisterHttpClient();
         IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
-        cut.Find("#title").Change("Norðurlandamót");
+        cut.Find("#title").Input("Norðurlandamót");
         cut.Find("#start-date").Change("2025-06-15");
 
         // Act
@@ -633,7 +648,7 @@ public sealed class CreateMeetPageTests : IDisposable
 
     private static void FillRequiredFields(IRenderedComponent<CreateMeetPage> cut)
     {
-        cut.Find("#title").Change("Bikarmót");
+        cut.Find("#title").Input("Bikarmót");
         cut.Find("#start-date").Change("2025-06-15");
     }
 

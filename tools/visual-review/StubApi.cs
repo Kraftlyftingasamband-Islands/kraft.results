@@ -76,6 +76,7 @@ app.MapGet("/images/{file}", async (string file, int width, int height, Cancella
     return Results.Text(svg, "image/svg+xml");
 });
 
+app.MapGet("/meets/types", () => Fixture("meet-types.json"));
 app.MapGet("/athletes", () => Results.Text("[]", "application/json"));
 app.MapGet("/meets", () => Results.Text("[]", "application/json"));
 app.MapFallback(() => Results.NotFound());
