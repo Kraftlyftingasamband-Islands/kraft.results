@@ -3,7 +3,6 @@ using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Clubs;
-using KRAFT.Results.WebApi.Features.EraWeightCategories;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.WeightCategories;
@@ -18,9 +17,11 @@ internal sealed class AddParticipantHandler
     private readonly ILogger<AddParticipantHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly IHttpContextService _httpContextService;
+    private readonly WeightCategoryResolver _weightCategoryResolver;
 
-    public AddParticipantHandler(ILogger<AddParticipantHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService)
+    public AddParticipantHandler(ILogger<AddParticipantHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService, WeightCategoryResolver weightCategoryResolver)
     {
+        _weightCategoryResolver = weightCategoryResolver;
         _logger = logger;
         _dbContext = dbContext;
         _httpContextService = httpContextService;
@@ -99,15 +100,12 @@ internal sealed class AddParticipantHandler
             }
         }
 
-        List<WeightCategory> eligibleCategories = await _dbContext.Set<EraWeightCategory>()
-            .Where(ewc => (ewc.FromDate == null || ewc.FromDate <= meet.StartDate)
-                       && (ewc.ToDate == null || ewc.ToDate >= meet.StartDate))
-            .Select(ewc => ewc.WeightCategory)
-            .Where(wc => wc.Gender == athlete.Gender)
-            .Where(wc => !wc.JuniorsOnly || ageSlug == "subjunior" || ageSlug == "junior")
-            .ToListAsync(cancellationToken);
-
-        WeightCategory? weightCategory = WeightCategory.FindBestFit(eligibleCategories, command.BodyWeight);
+        WeightCategory? weightCategory = await _weightCategoryResolver.ResolveAsync(
+            meet.StartDate,
+            athlete.Gender,
+            ageSlug,
+            command.BodyWeight,
+            cancellationToken);
 
         if (weightCategory is null)
         {

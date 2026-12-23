@@ -16,7 +16,7 @@ public sealed class BodyWeightValidationTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        Result result = participation.UpdateBodyWeight(0m, "testuser");
+        Result result = participation.UpdateBodyWeight(0m, 1, "testuser");
 
         // Assert
         result.IsFailure.ShouldBeTrue();
@@ -30,7 +30,7 @@ public sealed class BodyWeightValidationTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        Result result = participation.UpdateBodyWeight(400.001m, "testuser");
+        Result result = participation.UpdateBodyWeight(400.001m, 1, "testuser");
 
         // Assert
         result.IsFailure.ShouldBeTrue();
@@ -44,7 +44,7 @@ public sealed class BodyWeightValidationTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        Result result = participation.UpdateBodyWeight(90.0m, "testuser");
+        Result result = participation.UpdateBodyWeight(90.0m, 1, "testuser");
 
         // Assert
         result.IsSuccess.ShouldBeTrue();

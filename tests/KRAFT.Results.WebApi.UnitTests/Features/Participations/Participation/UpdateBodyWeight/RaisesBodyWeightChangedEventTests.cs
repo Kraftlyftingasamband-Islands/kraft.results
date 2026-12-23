@@ -16,11 +16,12 @@ public sealed class RaisesBodyWeightChangedEventTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateBodyWeight(90.0m, "testuser");
+        participation.UpdateBodyWeight(90.0m, 2, "testuser");
 
         // Assert
         BodyWeightChangedEvent raisedEvent = participation.DomainEvents.OfType<BodyWeightChangedEvent>().ShouldHaveSingleItem();
         raisedEvent.ParticipationId.ShouldBe(42);
+        raisedEvent.Previous.ShouldBe(new RankingGroup(1, 1, 1));
     }
 
     [Fact]
@@ -30,7 +31,7 @@ public sealed class RaisesBodyWeightChangedEventTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateBodyWeight(83.5m, "testuser");
+        participation.UpdateBodyWeight(83.5m, 1, "testuser");
 
         // Assert
         participation.DomainEvents.OfType<BodyWeightChangedEvent>().ShouldBeEmpty();
@@ -43,7 +44,7 @@ public sealed class RaisesBodyWeightChangedEventTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateBodyWeight(0m, "testuser");
+        participation.UpdateBodyWeight(0m, 1, "testuser");
 
         // Assert
         participation.DomainEvents.OfType<BodyWeightChangedEvent>().ShouldBeEmpty();
