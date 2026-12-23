@@ -1,4 +1,5 @@
 using KRAFT.Results.WebApi.Features.Rankings.Get;
+using KRAFT.Results.WebApi.Features.Rankings.GetMap;
 
 namespace KRAFT.Results.WebApi.Features.Rankings;
 
@@ -10,6 +11,7 @@ internal static class RankingEndpoints
             .WithTags("Rankings");
 
         group.MapGetRankingsEndpoint();
+        group.MapGetRankingMapEndpoint();
 
         return group;
     }
