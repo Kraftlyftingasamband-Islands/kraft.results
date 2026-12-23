@@ -36,6 +36,17 @@ internal static class ClubHistorySeeding
             return;
         }
 
+        // Two entries cannot start on the same day, so the entry that starts that day takes the club instead.
+        if (current?.StartDate == day)
+        {
+            HttpResponseMessage sameDay = await httpClient.PutAsJsonAsync(
+                $"/athletes/{athleteSlug}/clubhistory/{current.ClubHistoryEntryId}",
+                new CorrectClubHistoryEntryCommand(clubId, day),
+                CancellationToken.None);
+            sameDay.EnsureSuccessStatusCode();
+            return;
+        }
+
         HttpResponseMessage response = await httpClient.PostAsJsonAsync(
             $"/athletes/{athleteSlug}/clubhistory",
             new AddClubHistoryEntryCommand(clubId, day, HasBoardExemption: true),
