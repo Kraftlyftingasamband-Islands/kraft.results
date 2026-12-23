@@ -21,6 +21,8 @@ internal static class TestDataSeeder
 {
     public const int SeededMeetYear = TestSeedConstants.Meet.Year;
     public const string SeededMeetSlug = TestSeedConstants.Meet.Slug;
+    public const string NonAdminUsername = "e2e-reader";
+    public const string NonAdminPassword = "e2e-reader-password";
 
     private const string SeededMeetTitle = TestSeedConstants.Meet.Title;
     private const string SeededCountryCode = TestSeedConstants.Country.Code;
@@ -70,6 +72,8 @@ internal static class TestDataSeeder
 
         string token = await LoginAsync(httpClient, cancellationToken);
         httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        await CreateNonAdminUserAsync(httpClient, cancellationToken);
 
         int clubId = await CreateClubAsync(httpClient, cancellationToken);
 
@@ -147,6 +151,22 @@ internal static class TestDataSeeder
             ?? throw new InvalidOperationException("Login response was null.");
 
         return auth.AccessToken;
+    }
+
+    private static async Task CreateNonAdminUserAsync(
+        HttpClient httpClient,
+        CancellationToken cancellationToken)
+    {
+        CreateUserCommand command = new(
+            UserName: NonAdminUsername,
+            FirstName: "Lesandi",
+            LastName: "Prófun",
+            Email: "e2e-reader@email.com",
+            Password: NonAdminPassword);
+
+        HttpResponseMessage response = await httpClient.PostAsJsonAsync(
+            "/users", command, cancellationToken);
+        response.EnsureSuccessStatusCode();
     }
 
     private static async Task<int> CreateClubAsync(

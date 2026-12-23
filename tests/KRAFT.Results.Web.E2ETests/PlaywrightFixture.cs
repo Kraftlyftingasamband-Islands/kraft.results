@@ -36,7 +36,9 @@ public sealed class PlaywrightFixture : IAsyncLifetime
         return (context, page);
     }
 
-    public async Task LoginAsync(IPage page)
+    public Task LoginAsync(IPage page) => LoginAsync(page, "testuser", "testuser");
+
+    public async Task LoginAsync(IPage page, string username, string password)
     {
         await page.GotoAsync($"{BaseUrl}/login");
         ILocator usernameInput = page.Locator("#username");
@@ -56,8 +58,8 @@ public sealed class PlaywrightFixture : IAsyncLifetime
         int maxAttempts = 3;
         for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            await usernameInput.FillAsync("testuser");
-            await passwordInput.FillAsync("testuser");
+            await usernameInput.FillAsync(username);
+            await passwordInput.FillAsync(password);
             await submitButton.ClickAsync();
 
             try
