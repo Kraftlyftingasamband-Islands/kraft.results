@@ -37,7 +37,7 @@ internal sealed class GetRankingMapHandler
         int? year = await rankingYear.ResolveAsync(_dbContext, _timeProvider.GetUtcNow().UtcDateTime.Date, cancellationToken);
 
         List<RankingRow> rows = await _dbContext.Set<Participation>()
-            .Ranked(discipline, year, equipmentType, gender)
+            .Ranked(discipline, year, isClassic.Value ? "classic" : "equipped", gender)
             .ToRankingRowsAsync(cancellationToken);
 
         IReadOnlyList<RankingMapGender> genders = RankingMap.Build(

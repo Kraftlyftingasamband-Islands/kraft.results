@@ -158,11 +158,11 @@
     border-start-end-radius: 0;
 }
 
-/* The slot stays in the flex flow only while it holds the map, its loading state or its error */
 .rankings-table--rest .rankings-row:first-child {
     border-block-start: 0;
 }
 
+/* The slot stays in the flex flow only while it holds the map, its loading state or its error */
 .rankings-maps-slot:not(:has(*)) {
     display: none;
 }

@@ -163,6 +163,17 @@ public sealed class GetRankingMapTests(CollectionFixture fixture) : IAsyncLifeti
         equipped!.Genders.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task FiltersByTheEquipment_WhenEquipmentTypeIsPadded()
+    {
+        // Act
+        RankingMapResponse? equipped = await _httpClient.GetFromJsonAsync<RankingMapResponse>(
+            $"{Path}?year={MeetYear}&equipmentType=%20equipped%20&gender=m", CancellationToken.None);
+
+        // Assert
+        equipped!.Genders.ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData("all")]
     [InlineData("")]
