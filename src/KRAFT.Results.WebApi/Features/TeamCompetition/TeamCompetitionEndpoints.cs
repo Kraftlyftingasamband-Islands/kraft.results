@@ -1,4 +1,5 @@
 using KRAFT.Results.WebApi.Features.TeamCompetition.Get;
+using KRAFT.Results.WebApi.Features.TeamCompetition.GetYears;
 
 namespace KRAFT.Results.WebApi.Features.TeamCompetition;
 
@@ -10,6 +11,7 @@ internal static class TeamCompetitionEndpoints
             .WithTags("TeamCompetition");
 
         group.MapGetTeamCompetitionEndpoint();
+        group.MapGetTeamCompetitionYearsEndpoint();
 
         return group;
     }

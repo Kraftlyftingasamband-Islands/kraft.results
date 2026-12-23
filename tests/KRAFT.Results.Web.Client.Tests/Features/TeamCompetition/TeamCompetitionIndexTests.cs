@@ -18,6 +18,12 @@ public sealed class TeamCompetitionIndexTests : IDisposable
     private const string TeamLogoBaseUrl = "https://example.blob.core.windows.net/images";
 
     private readonly BunitContext _context = new();
+    private readonly List<string> _requestedPaths = [];
+
+    public TeamCompetitionIndexTests()
+    {
+        _context.JSInterop.SetupVoid("Kraftresults.scrollTimeline", _ => true);
+    }
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -356,7 +362,7 @@ public sealed class TeamCompetitionIndexTests : IDisposable
     }
 
     [Fact]
-    public void YearNavRemainsVisible_WhileLoading()
+    public void HeadingRemainsVisible_WhileLoading()
     {
         // Arrange
         RegisterHttpClient(MakeResponse(), delay: true);
@@ -365,8 +371,165 @@ public sealed class TeamCompetitionIndexTests : IDisposable
         IRenderedComponent<TeamCompetitionIndex> cut = _context.Render<TeamCompetitionIndex>(
             parameters => parameters.Add(p => p.Year, 2024));
 
-        // Assert — YearNav is outside DataLoader and always renders
-        cut.Find(".year-nav").ShouldNotBeNull();
+        // Assert
+        cut.Find("h1").TextContent.ShouldBe("Liðakeppni 2024");
+    }
+
+    [Fact]
+    public void HasNoYearArrows()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Assert
+        cut.FindAll("[aria-label='Fyrra ár'], [aria-label='Næsta ár']").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void WinnersRow_HasOneTilePerYear_LinkingToItsSeason()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Assert
+        AngleSharp.Dom.IElement nav = cut.Find("nav[aria-label='Velja ár']");
+        nav.QuerySelector(".winners-title")!.TextContent.ShouldBe("Sigurvegarar");
+        nav.QuerySelectorAll(".winners-tile").Select(a => a.GetAttribute("href"))
+            .ShouldBe(["/team-competition/2014", "/team-competition/2024", "/team-competition/2025", "/team-competition/2026"]);
+    }
+
+    [Fact]
+    public void WinnersRow_MarksTheShownYear_AsCurrent()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Assert
+        cut.Find(".winners-tile[aria-current='page'] .winners-year").TextContent.ShouldBe("2025");
+    }
+
+    [Fact]
+    public void WinnersTile_ShowsTheWomensWinnerAboveTheMens_FromGenderSplit()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Assert
+        AngleSharp.Dom.IElement tile = Tile(cut, "2025");
+        tile.QuerySelectorAll(".winners-slot").Select(s => s.GetAttribute("title")).ShouldBe(["Alpha", "Beta"]);
+        cut.FindAll(".winners-axis span").Select(s => s.TextContent).ShouldBe(["Konur", "Karlar"]);
+    }
+
+    [Fact]
+    public void WinnersTile_ShowsOneWinner_BeforeGenderSplit()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Assert
+        Tile(cut, "2014").QuerySelectorAll(".winners-slot").Select(s => s.GetAttribute("title")).ShouldBe(["Gamma"]);
+        Tile(cut, "2014").QuerySelector(".winners-slot")!.ClassList.ShouldContain("is-combined");
+    }
+
+    [Fact]
+    public void WinnersTile_ShowsEveryClubOfASharedWin()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Assert
+        Tile(cut, "2024").QuerySelectorAll(".winners-slot")[1].GetAttribute("title").ShouldBe("Alpha og Beta");
+        Tile(cut, "2024").QuerySelectorAll(".winners-slot")[1].QuerySelectorAll(".team-logo").Length.ShouldBe(2);
+    }
+
+    [Fact]
+    public void WinnersTile_ShowsTheYearWithoutAWinner_WhenTheSeasonIsNotFinal()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Assert
+        AngleSharp.Dom.IElement tile = Tile(cut, "2026");
+        tile.QuerySelectorAll(".team-logo").ShouldBeEmpty();
+        tile.QuerySelector(".winners-year")!.TextContent.ShouldBe("2026");
+    }
+
+    [Fact]
+    public void WinnersTile_ShowsAShortNameShield_ForAClubWithoutALogo()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Assert
+        AngleSharp.Dom.IElement logo = Tile(cut, "2025").QuerySelector(".winners-slot .team-logo")!;
+        logo.ClassList.ShouldContain("team-logo--shield");
+        logo.TextContent.Trim().ShouldBe("ALF");
+    }
+
+    [Fact]
+    public void WinnersTile_NamesItsWinners_ForScreenReaders()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Assert
+        Tile(cut, "2025").QuerySelector(".visually-hidden")!.TextContent.ShouldBe("Konur: Alpha. Karlar: Beta.");
+    }
+
+    [Fact]
+    public void WinnersRow_ScrollsTheShownYearIntoView()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        RenderLoaded();
+
+        // Assert
+        _context.JSInterop.VerifyInvoke("Kraftresults.scrollTimeline");
+    }
+
+    [Fact]
+    public void WithoutAYear_ShowsTheSeasonTheServerChooses()
+    {
+        // Arrange
+        RegisterHttpClient(SplitSeason());
+
+        // Act
+        IRenderedComponent<TeamCompetitionIndex> cut = _context.Render<TeamCompetitionIndex>();
+        cut.WaitForAssertion(() => cut.FindAll(".race-row").Count.ShouldBeGreaterThan(0));
+
+        // Assert
+        _requestedPaths.ShouldContain("/team-competition");
+        cut.Find("h1").TextContent.ShouldBe("Liðakeppni 2025");
+        cut.Find(".winners-tile[aria-current='page'] .winners-year").TextContent.ShouldBe("2025");
     }
 
     [Fact]
@@ -469,6 +632,19 @@ public sealed class TeamCompetitionIndexTests : IDisposable
             Meets: [new("fyrsta-2012", "Fyrsta", new DateOnly(2012, 2, 1), true, 12)],
             Snapshots: [new("fyrsta-2012", Women: [], Men: [], Combined: [new(1, "Alpha", "ALF", "alpha", null, 12, [12])])]);
 
+    // 2014 combined; 2024 shared men's win; 2025 Alpha women, Beta men; 2026 not final.
+    private static TeamCompetitionYears Years() =>
+        new(
+        [
+            new(2014, true, [], [], [new("Gamma", "GAM", "gamma", "gamma.png")]),
+            new(2024, true, [new("Alpha", "ALF", "alpha", null)], [new("Alpha", "ALF", "alpha", null), new("Beta", "BET", "beta", null)], []),
+            new(2025, true, [new("Alpha", "ALF", "alpha", null)], [new("Beta", "BET", "beta", null)], []),
+            new(2026, false, [], [], []),
+        ]);
+
+    private static AngleSharp.Dom.IElement Tile(IRenderedComponent<TeamCompetitionIndex> cut, string year) =>
+        cut.FindAll(".winners-tile").Single(t => t.QuerySelector(".winners-year")!.TextContent == year);
+
     private static List<AngleSharp.Dom.IElement> MenRows(IRenderedComponent<TeamCompetitionIndex> cut) =>
         cut.FindAll(".race-table")[1].QuerySelectorAll(".race-row").ToList();
 
@@ -499,7 +675,7 @@ public sealed class TeamCompetitionIndexTests : IDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(TeamCompetitionResponse response, bool delay = false)
     {
-        TeamCompetitionMockHandler handler = new(response, delay);
+        TeamCompetitionMockHandler handler = new(response, Years(), _requestedPaths, delay);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         RegisterConfiguration();
@@ -516,7 +692,11 @@ public sealed class TeamCompetitionIndexTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class TeamCompetitionMockHandler(TeamCompetitionResponse response, bool delay = false) : HttpMessageHandler
+    private sealed class TeamCompetitionMockHandler(
+        TeamCompetitionResponse response,
+        TeamCompetitionYears years,
+        List<string> requestedPaths,
+        bool delay) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -525,9 +705,12 @@ public sealed class TeamCompetitionIndexTests : IDisposable
                 await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
+            string path = request.RequestUri!.AbsolutePath;
+            requestedPaths.Add(path);
+
             return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(response),
+                Content = path == "/team-competition/years" ? JsonContent.Create(years) : JsonContent.Create(response),
             };
         }
     }

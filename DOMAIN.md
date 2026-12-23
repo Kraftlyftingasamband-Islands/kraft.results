@@ -57,6 +57,10 @@ The **standings after a meet** are the team competition standings computed exact
 
 The page's leader panel reads "Sigurvegari {year}" when the season is final (§ Final team competition season) and the last selectable meet is chosen; otherwise "Efst eftir n af N mótum", where n is the chosen meet's place in the strip and N the number of strip meets.
 
+### Team competition seasons
+
+`GET /team-competition/years` lists each year from 2010 that has team points (as counted by § Standings after a meet), oldest first, with its winners: every club that wins the year (§ Final team competition season) in the women's and men's tables from 2015, or in the combined table before. A season that is not final lists no winners. `GET /team-competition` without a year returns the latest year that has team points, or the current UTC year when none has, so the page is not empty before a new year's first results.
+
 ### Club records
 
 A club's **current records** are the record rows that `GET /athletes/{slug}/records` would show as current (`IsCurrent` and the current era, see § Record slot), set by an attempt whose participation is recorded for that club (`Participation.ClubId`, the club at the time of the meet). A record standard without an attempt has no lifter and belongs to no club; a standard with an attempt counts like any other row. `TotalWilks` and `TotalIpfPoints` rows are left out, as on the records board. There is no year filter: the records section and the "Gildandi Íslandsmet" count ignore the selected season. A record set for a former club stays with that club, so a holder can be missing from the member list.

@@ -1,0 +1,19 @@
+@using KRAFT.Results.Contracts.TeamCompetition
+
+<span class="winners-slot @(Combined ? "is-combined" : null)" title="@(Winners.Count > 0 ? Names(Winners) : null)" aria-hidden="true">
+    @foreach (TeamCompetitionWinner winner in Winners)
+    {
+        <ClubLogo Filename="@winner.LogoImageFilename" Size="ClubLogoSize.Small" FallbackText="@winner.TeamTitleShort" Shield="true" />
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<TeamCompetitionWinner> Winners { get; set; }
+
+    [Parameter]
+    public bool Combined { get; set; }
+
+    internal static string Names(IReadOnlyList<TeamCompetitionWinner> winners) =>
+        string.Join(" og ", winners.Select(w => w.TeamName));
+}
