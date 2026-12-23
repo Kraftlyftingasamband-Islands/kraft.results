@@ -1,0 +1,19 @@
+<span class="entry-count">@Complete af @Total fullskráðir</span>
+<button type="button"
+        class="entry-filter-chip"
+        aria-pressed="@IsFilterOn.ToString().ToLowerInvariant()"
+        @onclick="OnToggleFilter">Með auða reiti (@(Total - Complete))</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public int Complete { get; init; }
+
+    [Parameter, EditorRequired]
+    public int Total { get; init; }
+
+    [Parameter]
+    public bool IsFilterOn { get; init; }
+
+    [Parameter]
+    public EventCallback OnToggleFilter { get; init; }
+}

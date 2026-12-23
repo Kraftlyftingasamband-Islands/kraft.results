@@ -252,3 +252,21 @@
         align-self: center;
     }
 }
+
+.entry-row.is-new,
+.entry-row.is-new > * {
+    animation: entry-row-new 2.4s ease-out;
+}
+
+@keyframes entry-row-new {
+    0%, 45% {
+        background: var(--pill-tint-record);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .entry-row.is-new,
+    .entry-row.is-new > * {
+        animation: none;
+    }
+}

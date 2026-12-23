@@ -41,8 +41,10 @@
                           Disciplines="Disciplines"
                           IsInternational="IsInternational"
                           WeightClass="@weightClass"
+                          Highlighted="@(lifter.ParticipationId == HighlightedParticipationId)"
                           ClassRowCount="@(i == 0 ? lifters.Count : 0)"
-                          OnParticipantChanged="OnParticipantChanged" />
+                          OnParticipantChanged="OnParticipantChanged"
+                          OnAttemptSaved="OnAttemptSaved" />
             }
         </tbody>
     }
@@ -61,7 +63,13 @@
     public bool IsInternational { get; init; }
 
     [Parameter]
+    public int? HighlightedParticipationId { get; init; }
+
+    [Parameter]
     public EventCallback OnParticipantChanged { get; init; }
+
+    [Parameter]
+    public EventCallback<MeetParticipation> OnAttemptSaved { get; init; }
 
     protected override void OnParametersSet() =>
         _classes = [.. MeetParticipationGroups.ByWeightCategory(Participations)
