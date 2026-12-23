@@ -114,6 +114,35 @@ public sealed class DeleteClubTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReturnsConflict_WithErrorCode_WhenClubIsOnlyInAnAthletesPastClubHistory()
+    {
+        // Arrange — no endpoint records a past club yet, so the earlier entry is inserted directly
+        (string slug, int clubId) = await CreateClubWithIdAsync();
+        _clubSlugs.Add(slug);
+
+        CreateAthleteCommand athleteCommand = new CreateAthleteCommandBuilder().Build();
+        HttpResponseMessage athleteResponse = await _authorizedHttpClient.PostAsJsonAsync("/athletes", athleteCommand, CancellationToken.None);
+        athleteResponse.EnsureSuccessStatusCode();
+        string athleteSlug = Slug.Create($"{athleteCommand.FirstName} {athleteCommand.LastName}");
+        _athleteSlugs.Add(athleteSlug);
+
+        await fixture.ExecuteSqlAsync(
+            $"""
+            INSERT INTO ClubHistory (AthleteId, ClubId, StartDate, IsEstimated, HasBoardExemption)
+            SELECT AthleteId, {clubId}, '2000-01-01', 0, 0 FROM Athletes WHERE Slug = {athleteSlug}
+            """);
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe("Teams.HasAthletes");
+    }
+
+    [Fact]
     public async Task ReturnsConflict_WithErrorCode_WhenTeamHasParticipationsButNoAthletes()
     {
         // Arrange
@@ -135,6 +164,28 @@ public sealed class DeleteClubTests(CollectionFixture fixture) : IAsyncLifetime
         (await dbContext.Set<Club>().AnyAsync(c => c.ClubId == clubId, CancellationToken.None)).ShouldBeTrue();
         (await dbContext.Set<Participation>().AnyAsync(p => p.ParticipationId == participationId && p.ClubId == clubId, CancellationToken.None)).ShouldBeTrue();
         (await dbContext.Set<Attempt>().AnyAsync(a => a.ParticipationId == participationId, CancellationToken.None)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task DatabaseRefusesToDeleteTeam_WhenTeamIsInAnAthletesClubHistory()
+    {
+        // Arrange
+        (string slug, int clubId) = await CreateClubWithIdAsync();
+        _clubSlugs.Add(slug);
+
+        CreateAthleteCommand athleteCommand = new CreateAthleteCommandBuilder()
+            .WithClubId(clubId)
+            .Build();
+        HttpResponseMessage athleteResponse = await _authorizedHttpClient.PostAsJsonAsync("/athletes", athleteCommand, CancellationToken.None);
+        athleteResponse.EnsureSuccessStatusCode();
+        _athleteSlugs.Add(Slug.Create($"{athleteCommand.FirstName} {athleteCommand.LastName}"));
+
+        // Act
+        SqlException exception = await Should.ThrowAsync<SqlException>(
+            () => fixture.ExecuteSqlAsync($"DELETE FROM Teams WHERE TeamId = {clubId}"));
+
+        // Assert
+        exception.Number.ShouldBe(ForeignKeyViolationErrorNumber);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using System.Globalization;
 
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Features.AgeCategories;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -21,21 +22,26 @@ internal sealed class GetAthletesHandler
 
     public async Task<List<AthleteSummary>> Handle(string? search, DateOnly? meetDate, string? letter, CancellationToken cancellationToken)
     {
+        DateTime today = DateTime.UtcNow.Date;
+        DateOnly day = DateOnly.FromDateTime(today);
+
         HashSet<int> activeIds = (await _dbContext.Set<Athlete>()
-            .Where(ActiveAthleteRule.On(DateTime.UtcNow.Date))
-            .Select(x => x.AthleteId)
+            .WithCurrentClub(day)
+            .Where(ActiveAthleteRule.On(today))
+            .Select(x => x.Athlete.AthleteId)
             .ToListAsync(cancellationToken))
             .ToHashSet();
 
         List<AthleteRow> rows = await _dbContext.Set<Athlete>()
+            .WithCurrentClub(day)
             .Select(x => new AthleteRow(
-                x.AthleteId,
-                x.Slug,
-                x.Firstname + " " + x.Lastname,
-                x.DateOfBirth != null && x.DateOfBirth.Value.Year > 1 ? (int?)x.DateOfBirth.Value.Year : null,
-                x.DateOfBirth != null && x.DateOfBirth.Value.Year > 1 ? x.DateOfBirth : null,
-                x.Gender == "f" ? "f" : "m",
-                x.Participations.Count,
+                x.Athlete.AthleteId,
+                x.Athlete.Slug,
+                x.Athlete.Firstname + " " + x.Athlete.Lastname,
+                x.Athlete.DateOfBirth != null && x.Athlete.DateOfBirth.Value.Year > 1 ? (int?)x.Athlete.DateOfBirth.Value.Year : null,
+                x.Athlete.DateOfBirth != null && x.Athlete.DateOfBirth.Value.Year > 1 ? x.Athlete.DateOfBirth : null,
+                x.Athlete.Gender == "f" ? "f" : "m",
+                x.Athlete.Participations.Count,
                 x.Club != null ? x.Club.Title : null))
             .ToListAsync(cancellationToken);
 

@@ -170,7 +170,7 @@ public sealed class GetAthletesTests(CollectionFixture fixture) : IAsyncLifetime
     public async Task AthleteWithoutClub_ReturnsNullClub()
     {
         // Arrange — the API always gives an athlete a club; athletes registered before that rule may have none
-        await fixture.ExecuteSqlAsync($"UPDATE Athletes SET TeamId = NULL WHERE Slug = {_slug}");
+        await fixture.ExecuteSqlAsync($"DELETE FROM ClubHistory WHERE AthleteId = (SELECT AthleteId FROM Athletes WHERE Slug = {_slug})");
 
         // Act
         IReadOnlyList<AthleteSummary>? response = await _authorizedHttpClient.GetFromJsonAsync<IReadOnlyList<AthleteSummary>>(Path, CancellationToken.None);

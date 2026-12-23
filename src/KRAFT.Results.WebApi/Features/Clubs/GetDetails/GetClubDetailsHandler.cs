@@ -2,6 +2,8 @@ using System.Linq.Expressions;
 
 using KRAFT.Results.Contracts.Clubs;
 
+using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.TeamCompetition;
 
@@ -26,6 +28,9 @@ internal sealed class GetClubDetailsHandler
         int activeFromYear = today.Year - 1;
         Expression<Func<Participation, bool>> competed = Competed.On(today);
 
+        IQueryable<AthleteWithCurrentClub> athletes = _dbContext.Set<Athlete>()
+            .WithCurrentClub(DateOnly.FromDateTime(today));
+
         ClubDetails? details = await _dbContext.Set<Club>()
             .Where(x => x.Slug == slug)
             .Select(x => new ClubDetails(
@@ -37,7 +42,9 @@ internal sealed class GetClubDetailsHandler
                 x.LogoImageFilename,
                 activeFromYear,
                 new List<ClubSeasonYear>(),
-                x.Athletes
+                athletes
+                    .Where(m => m.Club != null && m.Club.ClubId == x.ClubId)
+                    .Select(m => m.Athlete)
                     .OrderBy(x => x.Firstname)
                     .ThenBy(x => x.Lastname)
                     .ThenBy(x => x.DateOfBirth)

@@ -1,6 +1,8 @@
 using System.Linq.Expressions;
 
 using KRAFT.Results.Contracts.Clubs;
+using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.TeamCompetition;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -38,12 +40,22 @@ internal sealed class GetClubsHandler
                 x.Title,
                 x.TitleShort,
                 x.LogoImageFilename,
-                ActiveMemberCount = x.Athletes.Count(a => a.Participations
-                    .AsQueryable()
-                    .Where(competed)
-                    .Max(p => (int?)p.Meet.StartDate.Year) >= activeFromYear),
             })
             .ToListAsync(cancellationToken);
+
+        List<int> activeMemberClubIds = await _dbContext.Set<Athlete>()
+            .WithCurrentClub(DateOnly.FromDateTime(today))
+            .Where(x => x.Club != null)
+            .Where(x => x.Athlete.Participations
+                .AsQueryable()
+                .Where(competed)
+                .Max(p => (int?)p.Meet.StartDate.Year) >= activeFromYear)
+            .Select(x => x.Club!.ClubId)
+            .ToListAsync(cancellationToken);
+
+        Dictionary<int, int> activeMemberCounts = activeMemberClubIds
+            .GroupBy(id => id)
+            .ToDictionary(g => g.Key, g => g.Count());
 
         var athleteCounts = await _dbContext.Set<Participation>()
             .WhereClubResults(today)
@@ -77,7 +89,7 @@ internal sealed class GetClubsHandler
                     club.TitleShort,
                     club.LogoImageFilename,
                     seasonYears.Any(y => y.Year >= activeFromYear),
-                    club.ActiveMemberCount,
+                    activeMemberCounts.GetValueOrDefault(club.ClubId),
                     seasonYears.Count(y => y.IsTeamCompetitionWinner),
                     seasonYears);
             })

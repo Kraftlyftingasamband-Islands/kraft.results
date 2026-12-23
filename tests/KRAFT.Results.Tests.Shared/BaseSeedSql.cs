@@ -170,7 +170,8 @@ public static class BaseSeedSql
 
     public static string SetAthleteClubSql() =>
         $"""
-        UPDATE Athletes SET TeamId = {TestSeedConstants.Club.Id} WHERE AthleteId = {TestSeedConstants.Athlete.Id};
+        INSERT INTO ClubHistory (AthleteId, ClubId, StartDate, IsEstimated, HasBoardExemption)
+        VALUES ({TestSeedConstants.Athlete.Id}, {TestSeedConstants.Club.Id}, '2000-01-01', 0, 0);
         """;
 
     public static string CleanupSql() =>
@@ -183,6 +184,7 @@ public static class BaseSeedSql
         DELETE FROM Meets;
         DELETE FROM AthleteAliases;
         DELETE FROM Bans;
+        DELETE FROM ClubHistory;
         DELETE FROM Athletes;
         DELETE FROM Teams;
         DELETE FROM Pages;

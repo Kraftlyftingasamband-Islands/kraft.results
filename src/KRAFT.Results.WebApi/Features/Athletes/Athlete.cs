@@ -1,4 +1,5 @@
 ﻿using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Users;
@@ -37,13 +38,11 @@ internal sealed class Athlete : AggregateRoot
 
     public Country Country { get; private set; } = Country.Iceland;
 
-    public int? ClubId { get; private set; }
-
-    public Club? Club { get; private set; }
-
     public ICollection<Participation> Participations { get; } = [];
 
     public ICollection<Ban> Bans { get; } = [];
+
+    public ICollection<ClubHistoryEntry> ClubHistory { get; } = [];
 
     internal static Result<Athlete> Create(User creator, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club club)
     {
@@ -74,11 +73,12 @@ internal sealed class Athlete : AggregateRoot
             Gender = parsedGender,
             DateOfBirth = dateOfBirth,
             Country = country,
-            Club = club,
             Slug = ValueObjects.Slug.Create($"{firstName} {lastName}"),
             CreatedOn = DateTime.UtcNow,
             CreatedBy = creator.Username,
         };
+
+        athlete.ClubHistory.Add(ClubHistoryEntry.Create(club, new DateOnly(DateTime.UtcNow.Year, 1, 1)));
 
         athlete.Raise(new AthleteCreatedEvent(athlete));
 
@@ -135,9 +135,13 @@ internal sealed class Athlete : AggregateRoot
         Gender = parsedGender;
         DateOfBirth = dateOfBirth;
         Country = country;
-        Club = club;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifier.Username;
+
+        if (club is not null)
+        {
+            ChangeClub(club, DateOnly.FromDateTime(DateTime.UtcNow));
+        }
 
         if (resultInputsChanged)
         {
@@ -145,5 +149,47 @@ internal sealed class Athlete : AggregateRoot
         }
 
         return Result.Success();
+    }
+
+    internal int? ClubIdOn(DateOnly date) =>
+        ClubHistory
+            .Where(e => e.StartDate <= date)
+            .OrderByDescending(e => e.StartDate)
+            .Select(e => (int?)e.ClubId)
+            .FirstOrDefault();
+
+    // Records the club from today without leaving two entries in a row with the same club.
+    internal void ChangeClub(Club club, DateOnly today)
+    {
+        if (ClubIdOn(today) == club.ClubId)
+        {
+            return;
+        }
+
+        ClubHistoryEntry? entryToday = ClubHistory.FirstOrDefault(e => e.StartDate == today);
+
+        if (entryToday is null)
+        {
+            ClubHistory.Add(ClubHistoryEntry.Create(club, today));
+        }
+        else
+        {
+            entryToday.ChangeClub(club);
+        }
+
+        if (ClubIdOn(today.AddDays(-1)) == club.ClubId)
+        {
+            ClubHistory.Remove(ClubHistory.Single(e => e.StartDate == today));
+        }
+
+        ClubHistoryEntry? next = ClubHistory
+            .Where(e => e.StartDate > today)
+            .OrderBy(e => e.StartDate)
+            .FirstOrDefault();
+
+        if (next is not null && next.ClubId == club.ClubId)
+        {
+            ClubHistory.Remove(next);
+        }
     }
 }

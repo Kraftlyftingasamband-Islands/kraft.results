@@ -1,5 +1,4 @@
 using KRAFT.Results.WebApi.Abstractions;
-using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -36,8 +35,6 @@ internal sealed class Club : AggregateRoot
     public string ModifiedBy { get; private set; } = null!;
 
     public string CreatedBy { get; private set; } = null!;
-
-    public ICollection<Athlete> Athletes { get; } = [];
 
     public Country Country { get; private set; } = Country.Iceland;
 

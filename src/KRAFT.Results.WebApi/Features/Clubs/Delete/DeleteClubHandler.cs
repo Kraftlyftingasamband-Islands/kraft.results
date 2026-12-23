@@ -2,7 +2,7 @@ using System.Data;
 using System.Text.RegularExpressions;
 
 using KRAFT.Results.WebApi.Abstractions;
-using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Participations;
 
 using Microsoft.EntityFrameworkCore;
@@ -47,8 +47,8 @@ internal sealed partial class DeleteClubHandler
                 return Result.Failure(ClubErrors.ClubNotFound);
             }
 
-            bool hasAthletes = await _dbContext.Set<Athlete>()
-                .AnyAsync(a => a.ClubId == club.ClubId, cancellationToken);
+            bool hasAthletes = await _dbContext.Set<ClubHistoryEntry>()
+                .AnyAsync(e => e.ClubId == club.ClubId, cancellationToken);
 
             if (hasAthletes)
             {

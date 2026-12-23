@@ -25,11 +25,21 @@ A club's logo is **optional** — `LogoImageFilename` holds a blob filename reso
 
 ### Club members and activity
 
-A club's **members** are the athletes whose current club it is (`Athlete.ClubId`).
+A club's **members** are the athletes whose current club it is: the club of their latest club-history entry starting on or before today (UTC), see § Club history.
 
 A member **competed** in a year when they have a participation with at least one attempt, for **any** club, in a meet with `PublishedResults` whose start date is not in the future (UTC date). A registration for an upcoming meet, a participation without attempts and a meet with unpublished results do not count. A member who transferred clubs keeps their results from other clubs for this purpose: the member list is about the person, not the club the results were recorded for.
 
 A member is **active** when they competed in the current or previous calendar year. The server decides activity: `GET /teams/{slug}` returns each member's last year competed (`LastCompetedYear`, null when never) and `IsActive`, plus `ActiveFromYear` (the previous calendar year) for the "kepptu {ActiveFromYear} eða {ActiveFromYear + 1}" caption. The member meet count (`ParticipationCount`) stays the number of participations, counted without these filters.
+
+### Club history
+
+Each athlete has a **club history** (`Athlete.ClubHistory`, table `dbo.ClubHistory`): entries with a club (required), a start date, an **estimated** mark (`IsEstimated`, the start date is a guess) and a **board exemption** mark (`HasBoardExemption`). An athlete's **current club** is the club of their latest entry whose start date is today (UTC) or earlier, so a future entry takes effect by itself on its date; an athlete with no such entry has no club. One athlete never has two entries with the same start date (a unique index) or two entries in a row with the same club (guarded by `Athlete`). Every reader of the current club goes through one helper (`CurrentClub.WithCurrentClub`).
+
+- `POST /athletes` gives the new athlete one entry for its club starting 1 January of the current year.
+- `PUT /athletes/{slug}` with a club other than the current one records it from today: an entry already starting today gets the new club, otherwise one is added (both marks off). When the entry before it then has the same club, today's entry is dropped; when the next (future) entry has the same club, that later entry is dropped. No club, or the current club, changes no entry. An unknown club answers 400 `Teams.NotFound`.
+- A club that appears anywhere in a club history, past or future, cannot be deleted (409 `Teams.HasAthletes`); the foreign key to `Teams` does not cascade. Deleting an athlete deletes their history.
+
+The `AddClubHistory` migration built the histories from results: every participation with a club other than `iceland` (a placeholder for lifters with no known club), dated by the meet's start date, one club per athlete and date (the higher `ParticipationId` wins). The first result gives an entry on its meet date; each later result with another club gives an entry on its meet date, or on 1 January of its year when the previous result with a club is from an earlier year. An athlete whose stored club (not `iceland`) differed from their last entry, or who had none, got one more entry for it, marked estimated, starting on the later of the dates of `CreatedOn` and `ModifiedOn` and no earlier than the day after their last result with a club. The `iceland` club never enters a history. KRAFT allows one club switch per calendar year ("Reglugerð um félagsaðild innan KRAFT", § Um félagaskipti); that rule is not enforced yet.
 
 ### Club results and seasons
 
