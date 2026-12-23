@@ -5,6 +5,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Web.Client.Features.Clubs;
 
@@ -545,10 +546,46 @@ public sealed class ClubDetailsPageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ShowsResultsMessageInDeleteDialog_WhenClubHasParticipations()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(), onDelete: () => ConflictWithCode(ErrorCodes.TeamsHasParticipations));
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(p => p.Add(c => c.Slug, "thor"));
+        cut.WaitForAssertion(() => cut.Find("#delete-club-dialog"));
+
+        // Act
+        cut.Find("#delete-club-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#delete-club-dialog .confirm-dialog-error").TextContent.ShouldBe("Ekki er hægt að eyða félagi sem á skráð úrslit."));
+    }
+
+    [Fact]
+    public void ShowsAthletesMessageInDeleteDialog_WhenClubHasAthletes()
+    {
+        // Arrange
+        RegisterHttpClient(ClubWithSeasons(), onDelete: () => ConflictWithCode("Teams.HasAthletes"));
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(p => p.Add(c => c.Slug, "thor"));
+        cut.WaitForAssertion(() => cut.Find("#delete-club-dialog"));
+
+        // Act
+        cut.Find("#delete-club-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#delete-club-dialog .confirm-dialog-error").TextContent.ShouldBe("Ekki er hægt að eyða félagi sem hefur íþróttafólk skráð."));
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
+
+    private static HttpResponseMessage ConflictWithCode(string code) =>
+        new(HttpStatusCode.Conflict)
+        {
+            Content = JsonContent.Create(new ErrorResponse(code, "Conflict.")),
+        };
 
     private static ClubRecords RecordsOf(params int[] recordCounts) =>
         new([.. recordCounts.Select(Holder)]);
@@ -578,10 +615,10 @@ public sealed class ClubDetailsPageTests : IDisposable
             [new ClubSeasonMeet(1, "mot", "Mót", new DateOnly(year, 5, 1), true, 1, 0, 0, [])]);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private List<string> RegisterHttpClient(ClubDetails team, bool delay = false, Func<int, ClubSeason>? seasonFor = null, string? pendingSeasonSlug = null, ClubRecords? records = null)
+    private List<string> RegisterHttpClient(ClubDetails team, bool delay = false, Func<int, ClubSeason>? seasonFor = null, string? pendingSeasonSlug = null, ClubRecords? records = null, Func<HttpResponseMessage>? onDelete = null)
     {
         List<string> requestedPaths = [];
-        ClubDetailsPageMockHandler handler = new(team, requestedPaths, seasonFor ?? (year => new ClubSeason(year, 0, 0, 0, 0, 0, [], [], [], [])), records ?? new ClubRecords([]), delay, pendingSeasonSlug);
+        ClubDetailsPageMockHandler handler = new(team, requestedPaths, seasonFor ?? (year => new ClubSeason(year, 0, 0, 0, 0, 0, [], [], [], [])), records ?? new ClubRecords([]), delay, pendingSeasonSlug, onDelete);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.JSInterop.SetupVoid("Kraftresults.scrollTimeline", _ => true);
@@ -622,7 +659,7 @@ public sealed class ClubDetailsPageTests : IDisposable
     }
 
     // Records about the club and its seasons in requestedPaths; the records request is served but not recorded.
-    private sealed class ClubDetailsPageMockHandler(ClubDetails team, List<string> requestedPaths, Func<int, ClubSeason> seasonFor, ClubRecords records, bool delay = false, string? pendingSeasonSlug = null) : HttpMessageHandler
+    private sealed class ClubDetailsPageMockHandler(ClubDetails team, List<string> requestedPaths, Func<int, ClubSeason> seasonFor, ClubRecords records, bool delay = false, string? pendingSeasonSlug = null, Func<HttpResponseMessage>? onDelete = null) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -631,6 +668,11 @@ public sealed class ClubDetailsPageTests : IDisposable
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (request.Method == HttpMethod.Delete && onDelete is not null)
+            {
+                return onDelete();
             }
 
             if (path.EndsWith("/records", StringComparison.Ordinal))
