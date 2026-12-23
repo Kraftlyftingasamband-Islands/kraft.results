@@ -186,11 +186,11 @@ public sealed class UnpublishedMeetReadsTests(CollectionFixture fixture) : IAsyn
 
     private async Task<List<RankingEntry>> GetAthleteRankingEntriesAsync()
     {
-        PagedResponse<RankingEntry>? rankings = await _adminHttpClient.GetFromJsonAsync<PagedResponse<RankingEntry>>(
+        RankingsResponse? rankings = await _adminHttpClient.GetFromJsonAsync<RankingsResponse>(
             $"/rankings?discipline=total&year={Year}&gender=m&pageSize=100", CancellationToken.None);
 
         rankings.ShouldNotBeNull();
-        return rankings.Items.Where(e => e.AthleteSlug == _athleteSlug).ToList();
+        return rankings.Entries.Items.Where(e => e.AthleteSlug == _athleteSlug).ToList();
     }
 
     private async Task<int> GetMeetTeamPointsAsync(string meetSlug)

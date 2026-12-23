@@ -22,7 +22,9 @@
 
     protected override void OnParametersSet()
     {
-        _pills = [new MetaPill(PillKind.Neutral, $"{DisplayFormat.BodyWeight(Entry.BodyWeight)} kg")];
+        _pills = Entry.BodyWeight is decimal bodyWeight
+            ? [new MetaPill(PillKind.Neutral, $"{DisplayFormat.BodyWeight(bodyWeight)} kg")]
+            : [];
 
         if (Entry.IpfPoints.HasValue)
         {

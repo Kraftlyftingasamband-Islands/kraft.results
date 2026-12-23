@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 using Microsoft.Playwright;
 
 using static Microsoft.Playwright.Assertions;
@@ -21,9 +23,9 @@ public class RankingsTests(PlaywrightFixture fixture)
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Assert
-        await Expect(heading).ToHaveTextAsync("Stigatöflur", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(heading).ToHaveTextAsync(new Regex(@"^Stigatöflur( \d{4})?$"), new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
-        ILocator filterBar = page.Locator(".filter-bar");
-        await Expect(filterBar).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        ILocator filters = page.Locator(".rankings-filters");
+        await Expect(filters).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 }

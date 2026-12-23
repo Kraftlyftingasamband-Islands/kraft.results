@@ -4,6 +4,7 @@ using KRAFT.Results.Contracts.Rankings;
 using KRAFT.Results.Contracts.TeamCompetition;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.Rankings;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.TeamCompetition;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -21,15 +22,12 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
     {
         DateTime today = DateTime.UtcNow.Date;
         DateOnly todayDate = DateOnly.FromDateTime(today);
-        int currentYear = today.Year;
-
-        bool currentYearHasEligibleMeet = await EligiblePastMeets(today)
-            .AnyAsync(m => m.StartDate.Year == currentYear, cancellationToken);
-        int seasonYear = ChooseSeasonYear(currentYear, currentYearHasEligibleMeet);
+        int seasonYear = await SeasonYear.ChooseAsync(dbContext, today, cancellationToken);
 
         DashboardSeasonStats stats = await GetSeasonStatsAsync(seasonYear, cancellationToken);
 
-        List<MeetSummary> latestMeets = await EligiblePastMeets(today)
+        List<MeetSummary> latestMeets = await dbContext.Set<Meet>()
+            .EligiblePast(today)
             .Take(LatestMeetCount)
             .ToMeetSummariesAsync(todayDate, cancellationToken);
 
@@ -63,14 +61,6 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
             spotlight,
             previousMeets);
     }
-
-    internal static int ChooseSeasonYear(int currentYear, bool currentYearHasEligibleMeet) =>
-        currentYearHasEligibleMeet ? currentYear : currentYear - 1;
-
-    private IQueryable<Meet> EligiblePastMeets(DateTime today) =>
-        dbContext.Set<Meet>()
-            .Where(m => m.StartDate <= today)
-            .NewestWithPublishedResults();
 
     private async Task<DashboardSpotlight> GetSpotlightAsync(MeetSummary meet, CancellationToken cancellationToken)
     {
@@ -146,7 +136,7 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
     private async Task<List<RankingEntry>> GetTopRankingsAsync(
         string gender, int year, CancellationToken cancellationToken)
     {
-        List<RawRankingRow> rows = await dbContext.Set<Participation>()
+        List<RankingRow> rows = await dbContext.Set<Participation>()
             .Where(p => !p.Disqualified)
             .Where(p => p.Athlete.Country == Country.Iceland)
             .Where(p => p.Meet.IsRaw)
@@ -154,36 +144,11 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
             .Where(p => p.Meet.StartDate.Year == year)
             .Where(p => p.Total > 0)
             .Where(p => p.Athlete.Gender == Gender.Parse(gender))
-            .Select(p => new RawRankingRow(
-                p.AthleteId,
-                p.Athlete.Firstname + " " + p.Athlete.Lastname,
-                p.Athlete.Slug,
-                p.Total,
-                p.Weight.Value,
-                p.Meet.IsRaw,
-                p.Athlete.Gender.Value,
-                p.Meet.Slug))
-            .ToListAsync(cancellationToken);
-
-        Gender parsedGender = Gender.Parse(gender);
+            .ToRankingRowsAsync(cancellationToken);
 
         return rows
-            .Select(r => new
-            {
-                r,
-                IpfPoints = IpfPoints.Create(r.IsRaw, parsedGender, MeetCategory.Powerlifting, r.BodyWeight, r.Total).Value,
-            })
-            .GroupBy(x => x.r.AthleteId)
-            .Select(g => g.OrderByDescending(x => x.IpfPoints).First())
-            .OrderByDescending(x => x.IpfPoints)
+            .RankBestPerAthlete(RankingDiscipline.Total)
             .Take(3)
-            .Select((x, i) => new RankingEntry(
-                i + 1,
-                x.r.AthleteName,
-                x.r.AthleteSlug,
-                x.r.BodyWeight,
-                x.IpfPoints,
-                x.r.MeetSlug))
             .ToList();
     }
 
@@ -206,14 +171,4 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
 
         return (men, women);
     }
-
-    private sealed record RawRankingRow(
-        int AthleteId,
-        string AthleteName,
-        string AthleteSlug,
-        decimal Total,
-        decimal BodyWeight,
-        bool IsRaw,
-        string Gender,
-        string MeetSlug);
 }

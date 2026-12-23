@@ -4,8 +4,6 @@ using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.ValueObjects;
 
-using Microsoft.EntityFrameworkCore;
-
 namespace KRAFT.Results.WebApi.Features.Rankings.Get;
 
 internal sealed class GetRankingsHandler
@@ -20,15 +18,17 @@ internal sealed class GetRankingsHandler
         [MeetCategory.Powerlifting, MeetCategory.Deadlift];
 
     private readonly ResultsDbContext _dbContext;
+    private readonly TimeProvider _timeProvider;
 
-    public GetRankingsHandler(ResultsDbContext dbContext)
+    public GetRankingsHandler(ResultsDbContext dbContext, TimeProvider timeProvider)
     {
         _dbContext = dbContext;
+        _timeProvider = timeProvider;
     }
 
-    public async Task<PagedResponse<RankingEntry>> Handle(
-        string discipline,
-        int? year,
+    public async Task<RankingsResponse> Handle(
+        RankingDiscipline discipline,
+        RankingYear rankingYear,
         string? equipmentType,
         string? gender,
         int page,
@@ -38,31 +38,36 @@ internal sealed class GetRankingsHandler
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        string disciplineKey = discipline.ToLowerInvariant();
+        int? year = rankingYear switch
+        {
+            RankingYear.Specific specific => specific.Year,
+            RankingYear.Season => await SeasonYear.ChooseAsync(
+                _dbContext, _timeProvider.GetUtcNow().UtcDateTime.Date, cancellationToken),
+            _ => null,
+        };
 
         IQueryable<Participation> query = _dbContext.Set<Participation>()
             .Where(p => !p.Disqualified)
             .Where(p => p.Meet.PublishedResults)
             .Where(p => p.Athlete.Country == Country.Iceland);
 
-        query = disciplineKey switch
+        query = discipline switch
         {
-            "squat" => query.Where(p => p.Squat > 0),
-            "bench" => query.Where(p => p.Benchpress > 0),
-            "deadlift" => query.Where(p => p.Deadlift > 0),
-            _ => query.Where(p => p.Total > 0),
+            RankingDiscipline.Squat => query
+                .Where(p => p.Squat > 0)
+                .Where(p => SquatMeetCategories.Contains(p.Meet.Category)),
+            RankingDiscipline.Bench => query
+                .Where(p => p.Benchpress > 0)
+                .Where(p => BenchMeetCategories.Contains(p.Meet.Category)),
+            RankingDiscipline.Deadlift => query
+                .Where(p => p.Deadlift > 0)
+                .Where(p => DeadliftMeetCategories.Contains(p.Meet.Category)),
+            _ => query
+                .Where(p => p.Total > 0)
+                .Where(p => p.Meet.Category == MeetCategory.Powerlifting),
         };
 
-        query = disciplineKey switch
-        {
-            "total" => query.Where(p => p.Meet.Category == MeetCategory.Powerlifting),
-            "bench" => query.Where(p => BenchMeetCategories.Contains(p.Meet.Category)),
-            "squat" => query.Where(p => SquatMeetCategories.Contains(p.Meet.Category)),
-            "deadlift" => query.Where(p => DeadliftMeetCategories.Contains(p.Meet.Category)),
-            _ => query.Where(p => p.Meet.Category == MeetCategory.Powerlifting),
-        };
-
-        if (year is not null && year > 0)
+        if (year is not null)
         {
             query = query.Where(p => p.Meet.StartDate.Year == year);
         }
@@ -86,93 +91,14 @@ internal sealed class GetRankingsHandler
             }
         }
 
-        IQueryable<RawRankingData> rawQuery = disciplineKey switch
-        {
-            "squat" => query.Select(p => new RawRankingData(
-                p.AthleteId,
-                p.Athlete.Firstname + " " + p.Athlete.Lastname,
-                p.Athlete.Slug,
-                p.Athlete.Gender.Value,
-                p.Squat,
-                p.Weight.Value,
-                p.Meet.Slug,
-                p.Meet.IsRaw)),
-            "bench" => query.Select(p => new RawRankingData(
-                p.AthleteId,
-                p.Athlete.Firstname + " " + p.Athlete.Lastname,
-                p.Athlete.Slug,
-                p.Athlete.Gender.Value,
-                p.Benchpress,
-                p.Weight.Value,
-                p.Meet.Slug,
-                p.Meet.IsRaw)),
-            "deadlift" => query.Select(p => new RawRankingData(
-                p.AthleteId,
-                p.Athlete.Firstname + " " + p.Athlete.Lastname,
-                p.Athlete.Slug,
-                p.Athlete.Gender.Value,
-                p.Deadlift,
-                p.Weight.Value,
-                p.Meet.Slug,
-                p.Meet.IsRaw)),
-            _ => query.Select(p => new RawRankingData(
-                p.AthleteId,
-                p.Athlete.Firstname + " " + p.Athlete.Lastname,
-                p.Athlete.Slug,
-                p.Athlete.Gender.Value,
-                p.Total,
-                p.Weight.Value,
-                p.Meet.Slug,
-                p.Meet.IsRaw)),
-        };
+        List<RankingRow> rows = await query.ToRankingRowsAsync(cancellationToken);
+        List<RankingEntry> ranked = rows.RankBestPerAthlete(discipline);
 
-        List<RawRankingData> rawData = await rawQuery.ToListAsync(cancellationToken);
-
-        MeetCategory ipfCategory = disciplineKey == "bench"
-            ? MeetCategory.Benchpress
-            : MeetCategory.Powerlifting;
-
-        foreach (RawRankingData row in rawData)
-        {
-            Gender parsedGender = Gender.Parse(row.Gender);
-            IpfPoints ipfPoints = IpfPoints.Create(row.IsRaw, parsedGender, ipfCategory, row.BodyWeight, row.Result);
-            row.CalculatedIpfPoints = ipfPoints.Value;
-        }
-
-        List<RawRankingData> bestPerAthlete = rawData
-            .GroupBy(r => r.AthleteId)
-            .Select(g => g.OrderByDescending(r => r.CalculatedIpfPoints).First())
-            .OrderByDescending(r => r.CalculatedIpfPoints)
-            .ToList();
-
-        int totalCount = bestPerAthlete.Count;
-        int skip = (page - 1) * pageSize;
-
-        List<RankingEntry> items = bestPerAthlete
-            .Skip(skip)
+        List<RankingEntry> items = ranked
+            .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select((r, i) => new RankingEntry(
-                skip + i + 1,
-                r.AthleteName,
-                r.AthleteSlug,
-                r.BodyWeight,
-                r.CalculatedIpfPoints,
-                r.MeetSlug))
             .ToList();
 
-        return new PagedResponse<RankingEntry>(items, page, pageSize, totalCount);
-    }
-
-    private sealed record RawRankingData(
-        int AthleteId,
-        string AthleteName,
-        string AthleteSlug,
-        string Gender,
-        decimal Result,
-        decimal BodyWeight,
-        string MeetSlug,
-        bool IsRaw)
-    {
-        public decimal CalculatedIpfPoints { get; set; }
+        return new RankingsResponse(new PagedResponse<RankingEntry>(items, page, pageSize, ranked.Count), year);
     }
 }
