@@ -11,8 +11,7 @@ internal static class ParticipationServices
     {
         services.AddScoped<ParticipationResultCascade>();
         services.AddScoped<IDomainEventHandler<AttemptRecordedEvent>, AttemptRecordedEventHandler>();
-        services.AddScoped<IDomainEventHandler<BodyWeightChangedEvent>, BodyWeightChangedEventHandler>();
-        services.AddScoped<IDomainEventHandler<AgeCategoryChangedEvent>, AgeCategoryChangedEventHandler>();
+        services.AddScoped<IDomainEventHandler<ParticipationDetailsChangedEvent>, ParticipationDetailsChangedEventHandler>();
         services.AddScoped<IDomainEventHandler<BanAddedEvent>, BanAddedEventHandler>();
         services.AddScoped<IDomainEventHandler<MeetResultInputsChangedEvent>, MeetResultInputsChangedEventHandler>();
         services.AddScoped<IDomainEventHandler<AthleteResultInputsChangedEvent>, AthleteResultInputsChangedEventHandler>();

@@ -8,14 +8,14 @@ using KRAFT.Results.WebApi.Features.Meets.GetMeetTypes;
 using KRAFT.Results.WebApi.Features.Meets.GetOverview;
 using KRAFT.Results.WebApi.Features.Meets.GetParticipation;
 using KRAFT.Results.WebApi.Features.Meets.GetParticipations;
+using KRAFT.Results.WebApi.Features.Meets.GetParticipationWeightCategory;
 using KRAFT.Results.WebApi.Features.Meets.GetPhotos;
 using KRAFT.Results.WebApi.Features.Meets.GetTeamPoints;
 using KRAFT.Results.WebApi.Features.Meets.GetYears;
 using KRAFT.Results.WebApi.Features.Meets.RecordAttempt;
 using KRAFT.Results.WebApi.Features.Meets.RemoveParticipant;
 using KRAFT.Results.WebApi.Features.Meets.Update;
-using KRAFT.Results.WebApi.Features.Meets.UpdateAgeCategory;
-using KRAFT.Results.WebApi.Features.Meets.UpdateBodyWeight;
+using KRAFT.Results.WebApi.Features.Meets.UpdateParticipation;
 
 namespace KRAFT.Results.WebApi.Features.Meets;
 
@@ -31,16 +31,17 @@ internal static class MeetServices
         services.AddScoped<GetMeetPhotosHandler>();
         services.AddScoped<GetMeetParticipationHandler>();
         services.AddScoped<GetMeetParticipationsHandler>();
+        services.AddScoped<GetParticipationWeightCategoryHandler>();
         services.AddScoped<GetMeetsHandler>();
         services.AddScoped<GetMeetOverviewHandler>();
         services.AddScoped<GetMeetTeamPointsHandler>();
         services.AddScoped<GetMeetTypesHandler>();
         services.AddScoped<GetMeetYearsHandler>();
         services.AddScoped<RecordAttemptHandler>();
+        services.AddScoped<ParticipationDetailsRules>();
         services.AddScoped<RemoveParticipantHandler>();
-        services.AddScoped<UpdateAgeCategoryHandler>();
-        services.AddScoped<UpdateBodyWeightHandler>();
         services.AddScoped<UpdateMeetHandler>();
+        services.AddScoped<UpdateParticipationHandler>();
 
         return services;
     }

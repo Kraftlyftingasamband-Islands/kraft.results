@@ -1,0 +1,279 @@
+@using System.Globalization
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Clubs
+@using KRAFT.Results.Contracts.Meets
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@Id" class="edit-participant-dialog" aria-labelledby="@($"{Id}-title")" @oncancel="HandleCancel">
+    <form class="edit-dialog-content" @onsubmit="HandleSave">
+        <h2 id="@($"{Id}-title")" class="edit-dialog-title">Breyta keppanda</h2>
+        <p class="edit-dialog-context">@Participation.Athlete, @Participation.YearOfBirth</p>
+
+        <div class="edit-dialog-field">
+            <label class="form-label" for="@($"{Id}-weight")">Líkamsþyngd (kg)</label>
+            <input id="@($"{Id}-weight")"
+                   class="form-input"
+                   type="text"
+                   inputmode="decimal"
+                   autocomplete="off"
+                   value="@_weightText"
+                   @oninput="HandleWeightInput" />
+        </div>
+
+        @if (!IsInternational)
+        {
+            <div class="edit-dialog-field">
+                <label class="form-label" for="@($"{Id}-club")">Félag</label>
+                <select id="@($"{Id}-club")" class="form-input" @onchange="HandleClubChange">
+                    <option value="" selected="@(_clubId is null)">Ekkert félag</option>
+                    @foreach (ClubOption club in ClubOptions())
+                    {
+                        <option value="@club.Id" selected="@(club.Id == _clubId)">@club.Title</option>
+                    }
+                </select>
+            </div>
+        }
+
+        <div class="edit-dialog-field">
+            <label class="form-label" for="@($"{Id}-age")">Aldursflokkur</label>
+            <select id="@($"{Id}-age")" class="form-input" @onchange="HandleAgeCategoryChange">
+                @foreach (string slug in AgeCategoryOptions())
+                {
+                    <option value="@slug" selected="@(slug == _ageCategorySlug)">@AgeCategoryLabel(slug)</option>
+                }
+            </select>
+        </div>
+
+        @if (_noMatchingWeightCategory)
+        {
+            <p class="edit-dialog-error" role="alert">Enginn þyngdarflokkur passar við þessa líkamsþyngd.</p>
+        }
+        else if (_newWeightCategory is not null && _newWeightCategory != Participation.WeightCategory)
+        {
+            <p class="edit-dialog-move" role="status">Fer úr @Participation.WeightCategory kg í @_newWeightCategory kg flokk</p>
+        }
+
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <p class="edit-dialog-error" role="alert">@ErrorMessage</p>
+        }
+
+        <div class="edit-dialog-actions">
+            <button type="button" class="edit-dialog-cancel" @onclick="HandleCancel" disabled="@IsLoading">Hætta við</button>
+            <button type="submit"
+                    class="btn-action"
+                    disabled="@(!CanSave)"
+                    aria-busy="@IsLoading">
+                @if (IsLoading)
+                {
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <span>Vista</span>
+                }
+            </button>
+        </div>
+
+        <div class="edit-dialog-removal">
+            <button type="button" class="edit-dialog-remove" @onclick="HandleRemove" disabled="@IsLoading">
+                @(_confirmRemove ? $"Fjarlægja {FirstName} og allar lyftur?" : "Fjarlægja keppanda")
+            </button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    private const string NoMatchingWeightCategoryCode = "Meets.NoMatchingWeightCategory";
+
+    private string _weightText = string.Empty;
+    private int? _clubId;
+    private string _ageCategorySlug = string.Empty;
+    private bool _confirmRemove;
+    private string? _newWeightCategory;
+    private bool _noMatchingWeightCategory;
+    private int _lookupVersion;
+    private List<ClubOption>? _clubs;
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public required MeetParticipation Participation { get; set; }
+
+    [Parameter]
+    public bool IsInternational { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<UpdateParticipationCommand> OnSave { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnRemove { get; set; }
+
+    [Parameter]
+    public string? ErrorMessage { get; set; }
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    private string FirstName => Participation.Athlete.Split(' ', 2)[0];
+
+    private bool CanSave => TryGetWeight(out _) && !_noMatchingWeightCategory && !IsLoading;
+
+    // The stored club stays selectable even when the club list leaves it out.
+    private IEnumerable<ClubOption> ClubOptions() =>
+        Participation.ClubId is int storedId && _clubs?.Any(c => c.Id == storedId) != true
+            ? [new ClubOption(storedId, Participation.Club), .. _clubs ?? []]
+            : _clubs ?? [];
+
+    // A stored age category the lifter is no longer eligible for stays selectable, so saving it unchanged is possible.
+    private IEnumerable<string> AgeCategoryOptions() =>
+        Participation.EligibleAgeCategorySlugs.Contains(Participation.AgeCategorySlug)
+            ? Participation.EligibleAgeCategorySlugs
+            : [Participation.AgeCategorySlug, .. Participation.EligibleAgeCategorySlugs];
+
+    public async Task ShowAsync()
+    {
+        _weightText = DisplayFormat.BodyWeight(Participation.BodyWeight);
+        _clubId = Participation.ClubId;
+        _ageCategorySlug = Participation.AgeCategorySlug;
+        _confirmRemove = false;
+        _newWeightCategory = null;
+        _noMatchingWeightCategory = false;
+        _lookupVersion++;
+
+        await InvokeAsync(StateHasChanged);
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", Id);
+        await JSRuntime.InvokeVoidAsync("Kraftresults.selectInput", $"{Id}-weight");
+
+        if (!IsInternational && _clubs is null)
+        {
+            await LoadClubsAsync();
+        }
+    }
+
+    public async Task CloseAsync()
+    {
+        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", Id);
+    }
+
+    private string AgeCategoryLabel(string slug)
+    {
+        if (slug.Length == 0)
+        {
+            return "–";
+        }
+
+        // MeetParticipation.Gender carries the display label; the age-category label wants the gender code.
+        string gender = Participation.Gender == "Konur" ? "f" : "m";
+        return slug.ToAgeCategoryLabel(gender);
+    }
+
+    private async Task LoadClubsAsync()
+    {
+        try
+        {
+            _clubs = await HttpClient.GetFromJsonAsync<List<ClubOption>>("/teams/options") ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            // Without the list only the stored club and "Ekkert félag" can be chosen.
+        }
+    }
+
+    private async Task HandleWeightInput(ChangeEventArgs e)
+    {
+        _weightText = e.Value?.ToString() ?? string.Empty;
+        await LookUpWeightCategoryAsync();
+    }
+
+    private void HandleClubChange(ChangeEventArgs e)
+    {
+        _clubId = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : null;
+    }
+
+    private async Task HandleAgeCategoryChange(ChangeEventArgs e)
+    {
+        _ageCategorySlug = e.Value?.ToString() ?? string.Empty;
+        await LookUpWeightCategoryAsync();
+    }
+
+    private async Task LookUpWeightCategoryAsync()
+    {
+        int version = ++_lookupVersion;
+        _newWeightCategory = null;
+        _noMatchingWeightCategory = false;
+
+        if (!TryGetWeight(out decimal weight)
+            || (weight == Participation.BodyWeight && _ageCategorySlug == Participation.AgeCategorySlug))
+        {
+            return;
+        }
+
+        string query = $"bodyWeight={weight.ToString(CultureInfo.InvariantCulture)}";
+        if (_ageCategorySlug.Length > 0)
+        {
+            query += $"&ageCategorySlug={Uri.EscapeDataString(_ageCategorySlug)}";
+        }
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync(
+                $"/meets/{Participation.MeetId}/participations/{Participation.ParticipationId}/weight-category?{query}");
+
+            // A slower answer to an earlier keystroke must not overwrite the answer for the current value.
+            if (version != _lookupVersion)
+            {
+                return;
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                ParticipationWeightCategory? result = await response.Content.ReadFromJsonAsync<ParticipationWeightCategory>();
+                _newWeightCategory = result?.WeightCategory;
+                return;
+            }
+
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            _noMatchingWeightCategory = error?.Code == NoMatchingWeightCategoryCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            // The class preview is advisory; saving still goes through the API's rule.
+        }
+    }
+
+    private async Task HandleSave()
+    {
+        if (!CanSave || !TryGetWeight(out decimal weight))
+        {
+            return;
+        }
+
+        string? ageCategorySlug = _ageCategorySlug == Participation.AgeCategorySlug ? null : _ageCategorySlug;
+        int? clubId = IsInternational ? null : _clubId;
+
+        await OnSave.InvokeAsync(new UpdateParticipationCommand(weight, clubId, ageCategorySlug));
+    }
+
+    private async Task HandleRemove()
+    {
+        if (!_confirmRemove)
+        {
+            _confirmRemove = true;
+            return;
+        }
+
+        await OnRemove.InvokeAsync();
+    }
+
+    private bool TryGetWeight(out decimal weight) =>
+        DisplayFormat.TryParseWeight(_weightText, out weight) && weight > 0;
+
+    private async Task HandleCancel()
+    {
+        await CloseAsync();
+    }
+}

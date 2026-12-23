@@ -13,7 +13,7 @@ using Shouldly;
 namespace KRAFT.Results.WebApi.IntegrationTests.Features.Meets;
 
 [Collection(nameof(MeetsCollection))]
-public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLifetime
+public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture) : IAsyncLifetime
 {
     private readonly HttpClient _authorizedHttpClient = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _unauthorizedHttpClient = fixture.Factory!.CreateClient();
@@ -78,7 +78,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     public async Task ReturnsNoContent_WhenSuccessful()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(85.50m);
+        UpdateParticipationCommand command = new(85.50m, null, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -95,7 +95,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     {
         // Arrange
         decimal newWeight = 92.75m;
-        UpdateBodyWeightCommand command = new(newWeight);
+        UpdateParticipationCommand command = new(newWeight, null, null);
 
         // Act
         await _authorizedHttpClient.PatchAsJsonAsync(
@@ -117,7 +117,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     public async Task ReturnsNotFound_WhenParticipationDoesNotExist()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(85.50m);
+        UpdateParticipationCommand command = new(85.50m, null, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -133,7 +133,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     public async Task ReturnsNotFound_WhenMeetDoesNotExist()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(85.50m);
+        UpdateParticipationCommand command = new(85.50m, null, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -149,7 +149,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     public async Task ReturnsBadRequest_WhenBodyWeightIsZero()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(0m);
+        UpdateParticipationCommand command = new(0m, null, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -165,7 +165,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     public async Task ReturnsBadRequest_WhenBodyWeightIsNegative()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(-1m);
+        UpdateParticipationCommand command = new(-1m, null, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -181,7 +181,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     public async Task ReturnsUnauthorized_WhenNotAuthenticated()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(85.50m);
+        UpdateParticipationCommand command = new(85.50m, null, null);
 
         // Act
         HttpResponseMessage response = await _unauthorizedHttpClient.PatchAsJsonAsync(
@@ -197,7 +197,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     public async Task ReturnsBadRequest_WhenBodyWeightExceedsMaximum()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(401m);
+        UpdateParticipationCommand command = new(401m, null, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -213,7 +213,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     public async Task ReturnsNoContent_WhenBodyWeightIsAtHighestClassLimit()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(93.0m);
+        UpdateParticipationCommand command = new(93.0m, null, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -229,7 +229,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     public async Task ReturnsForbidden_WhenNotAdmin()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(85.50m);
+        UpdateParticipationCommand command = new(85.50m, null, null);
 
         // Act
         HttpResponseMessage response = await _nonAdminHttpClient.PatchAsJsonAsync(
@@ -242,7 +242,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     }
 
     [Fact]
-    public async Task UpdateBodyWeight_SwapsTiebreaker_WhenLighterParticipantBecomesHeavier()
+    public async Task SwapsTiebreaker_WhenLighterParticipantBecomesHeavier()
     {
         // Arrange — two participants with the same total; lighter (75.0kg) is initially rank 1
         (int meetId, string meetSlug) = await CreateMeetAsync(new CreateMeetCommandBuilder());
@@ -260,7 +260,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
         await RecordAttemptForMeet(meetId, heavierParticipationId, Discipline.Deadlift, 1, 120.0m, true);
 
         // Act — update the lighter participant's body weight to 82.0kg (now heavier than the other)
-        UpdateBodyWeightCommand command = new(82.0m);
+        UpdateParticipationCommand command = new(82.0m, null, null);
         HttpResponseMessage updateResponse = await _authorizedHttpClient.PatchAsJsonAsync(
             Path(meetId, lighterParticipationId),
             command,
@@ -301,7 +301,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
             Path(_meetId, _participationId),
-            new UpdateBodyWeightCommand(90m),
+            new UpdateParticipationCommand(90m, null, null),
             CancellationToken.None);
 
         // Assert
@@ -319,7 +319,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
             Path(_meetId, _participationId),
-            new UpdateBodyWeightCommand(399m),
+            new UpdateParticipationCommand(399m, null, null),
             CancellationToken.None);
 
         // Assert
@@ -348,7 +348,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
             Path(meetId, participationId),
-            new UpdateBodyWeightCommand(100m),
+            new UpdateParticipationCommand(100m, null, null),
             CancellationToken.None);
 
         // Assert

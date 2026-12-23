@@ -36,4 +36,9 @@ public sealed record class MeetParticipation(
 
     // True when any attempt, a 4th attempt included, set a record at this meet (lift, single-lift or total).
     public bool HasRecord { get; init; }
+
+    public int? ClubId { get; init; }
+
+    // The age categories the lifter may be moved to at this meet, by DOMAIN.md § Correcting a participation.
+    public IReadOnlyList<string> EligibleAgeCategorySlugs { get; init; } = [];
 }

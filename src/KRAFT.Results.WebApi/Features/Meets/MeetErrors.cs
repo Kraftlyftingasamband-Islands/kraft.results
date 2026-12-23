@@ -65,6 +65,10 @@ internal static class MeetErrors
         NoMatchingWeightCategoryCode,
         "No matching weight category found for the given body weight.");
 
+    internal static readonly Error AgeCategoryNotEligible = new(
+        "Meets.AgeCategoryNotEligible",
+        "The athlete is not eligible for this age category at this meet.");
+
     internal static readonly Error AgeCategorySlugTooLong = new(
         "Meets.AgeCategorySlugTooLong",
         $"Age category slug cannot exceed {AgeCategory.SlugMaxLength} characters.");

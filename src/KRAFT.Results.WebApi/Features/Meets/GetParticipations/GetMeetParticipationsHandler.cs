@@ -44,6 +44,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 WeightCategory = p.WeightCategory != null ? p.WeightCategory.Title : string.Empty,
                 Club = p.Club != null ? p.Club.TitleShort : string.Empty,
                 ClubSlug = p.Club != null ? p.Club.Slug : string.Empty,
+                p.ClubId,
                 ClubLogoImageFilename = p.Club != null ? p.Club.LogoImageFilename : null,
                 p.Athlete.Country,
                 Weight = p.Weight.Value,
@@ -96,6 +97,8 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     .Select((r, index) => (r.ParticipationId, Place: index + 1)))
                 .ToDictionary(r => r.ParticipationId, r => r.Place);
 
+        DateOnly meetDate = DateOnly.FromDateTime(meet.StartDate);
+
         List<MeetParticipation> participations = rows
             .Select(r =>
             {
@@ -144,6 +147,8 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     PointsRank = pointsRanks.TryGetValue(r.ParticipationId, out int pointsRank) ? pointsRank : null,
                     AgeCategoryPlace = ageCategoryPlaces.TryGetValue(r.ParticipationId, out int ageCategoryPlace) ? ageCategoryPlace : null,
                     HasRecord = r.HasRecord,
+                    ClubId = r.ClubId,
+                    EligibleAgeCategorySlugs = AgeCategory.ResolveEligibleSlugs(r.AthleteDoB, meetDate),
                 };
             })
             .ToList();

@@ -188,7 +188,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsBodyWeightEditAndRemoveButtons_ForEachLifter()
+    public void ShowsOneEditButtonAndNoRemoveButton_ForEachLifter()
     {
         // Arrange
         RegisterAdmin([MakeParticipation(1, "Jón Jónsson"), MakeParticipation(2, "Gunnar Gunnarsson")]);
@@ -199,8 +199,9 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll("button.btn-edit-weight").Count.ShouldBe(2);
-            cut.FindAll("button.btn-remove-participant").Count.ShouldBe(2);
+            cut.FindAll("button.btn-edit-participant").Select(b => b.TextContent).ShouldBe(["Breyta", "Breyta"]);
+            cut.FindAll("button.btn-remove-participant").ShouldBeEmpty();
+            cut.FindAll("button.btn-edit-weight").ShouldBeEmpty();
         });
     }
 
@@ -217,7 +218,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             cut.Find(".p-meta").TextContent.ShouldContain("1990 · 82,50 kg");
-            cut.FindAll("button.btn-edit-weight").Count.ShouldBe(1);
+            cut.FindAll("button.btn-edit-participant").Count.ShouldBe(1);
         });
     }
 

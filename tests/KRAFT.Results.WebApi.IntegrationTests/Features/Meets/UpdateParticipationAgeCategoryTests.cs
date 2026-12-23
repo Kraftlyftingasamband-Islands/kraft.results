@@ -13,7 +13,7 @@ using Shouldly;
 namespace KRAFT.Results.WebApi.IntegrationTests.Features.Meets;
 
 [Collection(nameof(MeetsCollection))]
-public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLifetime
+public sealed class UpdateParticipationAgeCategoryTests(CollectionFixture fixture) : IAsyncLifetime
 {
     private readonly HttpClient _authorizedHttpClient = fixture.CreateAuthorizedHttpClient();
     private readonly List<string> _athleteSlugs = [];
@@ -51,7 +51,7 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
         int second = await AddLifterAsync(meetId, "open", squat: 180m, bench: 110m, deadlift: 210m);
 
         // Act
-        await UpdateAgeCategoryAsync(meetId, first, "junior");
+        await ChangeAgeCategoryAsync(meetId, first, "junior");
 
         // Assert
         IReadOnlyList<MeetParticipation> participations = await GetParticipationsAsync(meetSlug);
@@ -69,7 +69,7 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
         int weakerJunior = await AddLifterAsync(meetId, "junior", squat: 100m, bench: 60m, deadlift: 120m);
 
         // Act
-        await UpdateAgeCategoryAsync(meetId, mover, "junior");
+        await ChangeAgeCategoryAsync(meetId, mover, "junior");
 
         // Assert
         IReadOnlyList<MeetParticipation> participations = await GetParticipationsAsync(meetSlug);
@@ -87,7 +87,7 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
         int second = await AddLifterAsync(meetId, "open", squat: 180m, bench: 110m, deadlift: 210m);
 
         // Act
-        await UpdateAgeCategoryAsync(meetId, first, "open");
+        await ChangeAgeCategoryAsync(meetId, first, "open");
 
         // Assert
         IReadOnlyList<MeetParticipation> participations = await GetParticipationsAsync(meetSlug);
@@ -106,7 +106,7 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
         IReadOnlyList<MeetParticipation> before = await GetParticipationsAsync(meetSlug);
 
         // Act
-        await UpdateAgeCategoryAsync(meetId, first, "junior");
+        await ChangeAgeCategoryAsync(meetId, first, "junior");
 
         // Assert
         IReadOnlyList<MeetParticipation> after = await GetParticipationsAsync(meetSlug);
@@ -219,13 +219,18 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
         return (details.MeetId, slug, participationId);
     }
 
-    private async Task<HttpResponseMessage> PatchAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug) =>
-        await _authorizedHttpClient.PatchAsJsonAsync(
-            $"/meets/{meetId}/participations/{participationId}/age-category",
-            new UpdateAgeCategoryCommand(ageCategorySlug),
-            CancellationToken.None);
+    private async Task<HttpResponseMessage> PatchAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug)
+    {
+        MeetParticipation? current = await _authorizedHttpClient.GetFromJsonAsync<MeetParticipation>(
+            $"/meets/{meetId}/participations/{participationId}", CancellationToken.None);
 
-    private async Task UpdateAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug)
+        return await _authorizedHttpClient.PatchAsJsonAsync(
+            $"/meets/{meetId}/participations/{participationId}",
+            new UpdateParticipationCommand(current!.BodyWeight, null, ageCategorySlug),
+            CancellationToken.None);
+    }
+
+    private async Task ChangeAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug)
     {
         HttpResponseMessage response = await PatchAgeCategoryAsync(meetId, participationId, ageCategorySlug);
 
