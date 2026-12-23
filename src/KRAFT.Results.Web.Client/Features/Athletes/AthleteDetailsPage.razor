@@ -80,8 +80,7 @@
                     {
                         <BestLiftTile Best="best"
                                       MeetName="@MeetNameFor(pageData, best)"
-                                      Emphasis="@(best.Discipline == Discipline.None)"
-                                      @key="@($"{best.Discipline}/{best.IsClassic}/{best.IsSingleLift}/{best.Date}")" />
+                                      Emphasis="@(best.Discipline == Discipline.None)" />
                     }
                 </div>
             }
@@ -92,8 +91,7 @@
                     @foreach (AthletePersonalBest best in singleLifts)
                     {
                         <BestLiftTile Best="best"
-                                      MeetName="@MeetNameFor(pageData, best)"
-                                      @key="@($"{best.Discipline}/{best.IsClassic}/{best.IsSingleLift}/{best.Date}")" />
+                                      MeetName="@MeetNameFor(pageData, best)" />
                     }
                 </div>
             }

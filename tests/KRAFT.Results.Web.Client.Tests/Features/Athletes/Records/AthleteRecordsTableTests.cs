@@ -277,6 +277,20 @@ public sealed class AthleteRecordsTableTests : IDisposable
         cut.FindAll("tbody tr").Count.ShouldBe(2);
     }
 
+    [Fact]
+    public void WhenRerendered_KeepsRecordsThatLookTheSame()
+    {
+        // Arrange
+        AthleteRecord record = BuildRecord(type: Constants.Deadlift, isSingleLift: true);
+        IRenderedComponent<AthleteRecordsTable> cut = RenderTable(record, record);
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Records, [record, record]));
+
+        // Assert
+        cut.FindAll("tbody tr").Count.ShouldBe(2);
+    }
+
     public void Dispose()
     {
         _context.Dispose();

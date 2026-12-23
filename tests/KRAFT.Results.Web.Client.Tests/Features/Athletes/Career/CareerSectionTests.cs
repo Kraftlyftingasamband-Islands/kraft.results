@@ -294,6 +294,25 @@ public sealed class CareerSectionTests : IDisposable
         cut.FindAll(".career-rank").ShouldAllBe(e => e.ClassName == "career-rank" && e.TextContent == "9");
     }
 
+    [Fact]
+    public void WhenRerendered_KeepsBothEntriesOfTheSameMeet()
+    {
+        // Arrange
+        List<AthleteParticipation> participations =
+        [
+            CareerTestData.Participation(meetSlug: "bekkmot-2024", ageCategory: "Opinn flokkur"),
+            CareerTestData.Participation(meetSlug: "bekkmot-2024", ageCategory: "Öldungaflokkur 1"),
+        ];
+        IRenderedComponent<CareerSection> cut = Render(participations);
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Participations, participations));
+
+        // Assert
+        cut.FindAll("table tbody tr").Count.ShouldBe(2);
+        cut.FindAll("ul.career-list > li").Count.ShouldBe(2);
+    }
+
     public void Dispose() => _context.Dispose();
 
     private static string NormalizeSpace(string text) =>

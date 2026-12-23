@@ -3,7 +3,7 @@
 <ul class="career-list" aria-label="Ferill">
     @foreach (CareerRow row in Rows)
     {
-        <li class="career-item @(row.IsDisqualified ? "career-item--dq" : null)" @key="row.Key">
+        <li class="career-item @(row.IsDisqualified ? "career-item--dq" : null)">
             <div class="career-item-head">
                 <CareerDateTile Row="row" />
                 <div class="career-item-meet">

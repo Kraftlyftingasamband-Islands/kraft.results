@@ -541,6 +541,24 @@ public sealed class AthleteDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void WhenSingleLiftBestsOfTwoMeetTypesShareADate_RendersBothAfterRerender()
+    {
+        // Arrange
+        AthletePersonalBest bench = BuildBest(isClassic: true, weight: 100m, meetSlug: "bench-meet", discipline: Discipline.Bench, isSingleLift: true);
+        AthletePersonalBest pushPull = bench with { MeetSlug = "push-pull-meet", MeetType = Constants.PushPull };
+        RegisterHttpClient(personalBests: [bench, pushPull]);
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+        cut.WaitForAssertion(() => cut.FindAll(".best-lift-tiles--single .best-tile").Count.ShouldBe(2));
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.FindAll(".best-lift-tiles--single .best-tile").Count.ShouldBe(2);
+    }
+
+    [Fact]
     public void WhenSelectedEquipmentHasOnlySingleLiftBests_OmitsFullPowerRow()
     {
         // Arrange
