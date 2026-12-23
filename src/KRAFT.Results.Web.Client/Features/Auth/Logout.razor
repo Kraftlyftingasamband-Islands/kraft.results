@@ -7,7 +7,7 @@
 @inject TokenStorageService TokenStorage
 
 <div class="logout-wrapper" role="status" aria-live="polite">
-    <h1 class="visually-hidden">Utskra</h1>
+    <h1 class="visually-hidden">Útskráning</h1>
     <span class="logout-message">Skr&#225;ir &#254;ig &#250;t...</span>
 </div>
 
@@ -16,6 +16,6 @@
     {
         await TokenStorage.RemoveTokenAsync();
         AuthStateProvider.MarkUserAsLoggedOut();
-        NavigationManager.NavigateTo("/login");
+        NavigationManager.NavigateTo("/login?reason=logged-out");
     }
 }

@@ -1,8 +1,15 @@
-﻿@page "/not-found"
+@page "/not-found"
 @layout MainLayout
 
-<div class="error-state">
-    <h1>Síða fannst ekki</h1>
-    <p>Efnið sem þú ert að leita að er ekki til.</p>
-    <a href="/">Til baka á forsíðu</a>
-</div>
+<PageTitle>Síðan fannst ekki</PageTitle>
+
+<SystemMessage Title="Síðan fannst ekki" Text="Slóðin er röng eða síðan hefur verið færð.">
+    <div class="system-search">
+        <GlobalSearch />
+    </div>
+    <nav class="system-links" aria-label="Flýtileiðir">
+        <a class="system-link" href="/meets">Mót</a>
+        <a class="system-link" href="/athletes">Keppendur</a>
+        <a class="system-link" href="/records">Met</a>
+    </nav>
+</SystemMessage>

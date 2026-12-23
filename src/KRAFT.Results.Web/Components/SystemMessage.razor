@@ -1,0 +1,27 @@
+<section class="system-message">
+    <RefereeLights Left="@Left" Centre="@Centre" Right="@Right" />
+    <p class="system-message-kicker">Ógild lyfta</p>
+    <h1 class="system-message-title">@Title</h1>
+    <p class="system-message-text">@Text</p>
+    @ChildContent
+</section>
+
+@code {
+    [Parameter]
+    public RefereeLight Left { get; set; } = RefereeLight.Red;
+
+    [Parameter]
+    public RefereeLight Centre { get; set; } = RefereeLight.Red;
+
+    [Parameter]
+    public RefereeLight Right { get; set; } = RefereeLight.Red;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

@@ -15,8 +15,11 @@
     </div>
 </div>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+<div id="blazor-error-ui" role="alert" data-nosnippet>
+    <div class="crash-bar">
+        <span class="crash-light" aria-hidden="true"></span>
+        <span class="crash-text">Síðan hætti að svara.</span>
+        <a href="." class="reload">Endurhlaða</a>
+        <button type="button" class="dismiss" aria-label="Loka">&#x2715;</button>
+    </div>
 </div>

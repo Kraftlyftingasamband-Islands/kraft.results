@@ -10,11 +10,10 @@
                 }
                 else
                 {
-                    <div class="error-state">
-                        <h3>Aðgangur bannaður</h3>
-                        <p>Þú hefur ekki heimild til að skoða þessa síðu.</p>
-                        <a href="/">Til baka á forsíðu</a>
-                    </div>
+                    <PageTitle>Aðgangur bannaður</PageTitle>
+                    <SystemMessage Title="Aðgangur bannaður" Text="Þú hefur ekki heimild til að skoða þessa síðu.">
+                        <a class="system-link system-link--primary" href="/">Á forsíðu</a>
+                    </SystemMessage>
                 }
             </NotAuthorized>
         </AuthorizeRouteView>

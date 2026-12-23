@@ -1,0 +1,28 @@
+<div class="referee-lights @SizeClass" aria-hidden="true">
+    <span class="referee-light @LightClass(Left)"></span>
+    <span class="referee-light @LightClass(Centre)"></span>
+    <span class="referee-light @LightClass(Right)"></span>
+</div>
+
+@code {
+    [Parameter]
+    public RefereeLight Left { get; set; }
+
+    [Parameter]
+    public RefereeLight Centre { get; set; }
+
+    [Parameter]
+    public RefereeLight Right { get; set; }
+
+    [Parameter]
+    public RefereeLightsSize Size { get; set; }
+
+    private string SizeClass => Size == RefereeLightsSize.Small ? "referee-lights--small" : "referee-lights--large";
+
+    private static string LightClass(RefereeLight light) => light switch
+    {
+        RefereeLight.Red => "referee-light--red",
+        RefereeLight.White => "referee-light--white",
+        _ => "referee-light--off",
+    };
+}

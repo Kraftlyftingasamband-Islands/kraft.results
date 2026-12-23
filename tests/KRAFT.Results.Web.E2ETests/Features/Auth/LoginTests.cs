@@ -23,7 +23,7 @@ public class LoginTests(PlaywrightFixture fixture)
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Assert
-        await Expect(heading).ToHaveTextAsync("KRAFT.Results", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(heading).ToHaveTextAsync("Innskráning", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         ILocator usernameInput = page.Locator("#username");
         await Expect(usernameInput).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -34,6 +34,6 @@ public class LoginTests(PlaywrightFixture fixture)
         ILocator submitButton = page.Locator("button[type='submit']");
         await Expect(submitButton).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
-        await Expect(submitButton).ToHaveTextAsync(new Regex("Innskrá"), new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(submitButton).ToHaveTextAsync(new Regex("Skrá inn"), new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 }
