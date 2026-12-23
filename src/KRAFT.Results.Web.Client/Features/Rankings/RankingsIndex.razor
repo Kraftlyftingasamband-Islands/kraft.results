@@ -238,10 +238,18 @@
 
     private void Go(string? discipline = null, string? gender = null, string? equipmentType = null, string? year = null)
     {
+        string previousKey = FilterKey;
         _discipline = discipline ?? _discipline;
         _gender = gender ?? _gender;
         _equipmentType = equipmentType ?? _equipmentType;
         _year = year ?? _year;
+
+        // DataLoader reloads only when FilterKey changes, so an unchanged filter must keep the loaded state.
+        if (FilterKey == previousKey)
+        {
+            return;
+        }
+
         _loaded = false;
 
         string url = NavigationManager.GetUriWithQueryParameters("/rankings", new Dictionary<string, object?>
@@ -304,7 +312,7 @@
 
             _showingAll = true;
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or NotSupportedException)
         {
             _loadRestFailed = true;
         }

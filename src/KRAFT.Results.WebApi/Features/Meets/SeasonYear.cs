@@ -10,8 +10,7 @@ internal static class SeasonYear
         int currentYear = today.Year;
 
         bool currentYearHasEligibleMeet = await dbContext.Set<Meet>()
-            .Where(m => m.StartDate <= today)
-            .NewestWithPublishedResults()
+            .EligiblePast(today)
             .AnyAsync(m => m.StartDate.Year == currentYear, cancellationToken);
 
         return Choose(currentYear, currentYearHasEligibleMeet);

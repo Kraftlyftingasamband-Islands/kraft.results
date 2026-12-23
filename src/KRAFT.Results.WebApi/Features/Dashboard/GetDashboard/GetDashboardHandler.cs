@@ -26,7 +26,8 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
 
         DashboardSeasonStats stats = await GetSeasonStatsAsync(seasonYear, cancellationToken);
 
-        List<MeetSummary> latestMeets = await EligiblePastMeets(today)
+        List<MeetSummary> latestMeets = await dbContext.Set<Meet>()
+            .EligiblePast(today)
             .Take(LatestMeetCount)
             .ToMeetSummariesAsync(todayDate, cancellationToken);
 
@@ -60,11 +61,6 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
             spotlight,
             previousMeets);
     }
-
-    private IQueryable<Meet> EligiblePastMeets(DateTime today) =>
-        dbContext.Set<Meet>()
-            .Where(m => m.StartDate <= today)
-            .NewestWithPublishedResults();
 
     private async Task<DashboardSpotlight> GetSpotlightAsync(MeetSummary meet, CancellationToken cancellationToken)
     {

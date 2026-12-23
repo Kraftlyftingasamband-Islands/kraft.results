@@ -6,6 +6,12 @@ namespace KRAFT.Results.WebApi.Features.Meets;
 
 internal static class MeetQueries
 {
+    // DOMAIN.md § Dashboard eligibility for past meets.
+    internal static IOrderedQueryable<Meet> EligiblePast(this IQueryable<Meet> meets, DateTime today) =>
+        meets
+            .Where(m => m.StartDate <= today)
+            .NewestWithPublishedResults();
+
     // DOMAIN.md § Dashboard eligibility for past meets: published and has actual results.
     // Callers add their own date filter.
     internal static IOrderedQueryable<Meet> NewestWithPublishedResults(this IQueryable<Meet> meets) =>

@@ -446,6 +446,42 @@ public sealed class RankingsIndexTests : IDisposable
     }
 
     [Fact]
+    public void ChoosingTheActiveFilter_KeepsTheHeadingAndYear()
+    {
+        // Arrange
+        Register(MakeEntries(1), year: 2025);
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+        cut.WaitForAssertion(() => cut.Find("h1").TextContent.ShouldBe("Stigatöflur 2025"));
+
+        // Act
+        Button(cut, "Kyn", "Allir").Click();
+
+        // Assert
+        cut.Find("h1").TextContent.ShouldBe("Stigatöflur 2025");
+        cut.Find("select").GetAttribute("value").ShouldBe("2025");
+        _handler.Requests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ShowAll_ShowsRetryMessage_WhenTheResponseCannotBeRead()
+    {
+        // Arrange
+        Register(MakeEntries(130), brokenRest: true);
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+        cut.WaitForAssertion(() => cut.Find(".rankings-show-all"));
+
+        // Act
+        cut.Find(".rankings-show-all").Click();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".rankings-more-error").TextContent.ShouldBe("Ekki tókst að sækja fleiri. Reyndu aftur.");
+            cut.Find(".rankings-show-all").HasAttribute("disabled").ShouldBeFalse();
+        });
+    }
+
+    [Fact]
     public void ChangingAFilter_CollapsesTheListTo25()
     {
         // Arrange
@@ -605,9 +641,9 @@ public sealed class RankingsIndexTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void Register(List<RankingEntry> entries, int? year = 2026, bool delay = false, bool fail = false)
+    private void Register(List<RankingEntry> entries, int? year = 2026, bool delay = false, bool fail = false, bool brokenRest = false)
     {
-        _handler = new RankingsMockHandler(entries, year, delay, fail);
+        _handler = new RankingsMockHandler(entries, year, delay, fail, brokenRest);
         HttpClient httpClient = new(_handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
@@ -617,7 +653,7 @@ public sealed class RankingsIndexTests : IDisposable
         _context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 
-    private sealed class RankingsMockHandler(List<RankingEntry> entries, int? year, bool delay, bool fail) : HttpMessageHandler
+    private sealed class RankingsMockHandler(List<RankingEntry> entries, int? year, bool delay, bool fail, bool brokenRest) : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
 
@@ -640,6 +676,14 @@ public sealed class RankingsIndexTests : IDisposable
             int page = int.Parse(parameters["page"] ?? "1", System.Globalization.CultureInfo.InvariantCulture);
             int pageSize = int.Parse(parameters["pageSize"] ?? "50", System.Globalization.CultureInfo.InvariantCulture);
             List<RankingEntry> items = entries.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            if (brokenRest && pageSize == 100)
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{ not json", System.Text.Encoding.UTF8, "application/json"),
+                };
+            }
 
             return new HttpResponseMessage(HttpStatusCode.OK)
             {

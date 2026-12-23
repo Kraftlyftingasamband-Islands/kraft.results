@@ -8,5 +8,5 @@ internal static class RankingErrors
 
     internal static Error InvalidYear(string value) => new(
         InvalidYearCode,
-        $"Year '{value}' is not valid. Use '{Get.RankingYear.AllYearsValue}' for all years or a year such as 2024.");
+        $"Year '{value}' is not valid. Use '{RankingYear.AllYearsValue}' for all years or a year such as 2024.");
 }

@@ -2,7 +2,7 @@ using System.Globalization;
 
 using KRAFT.Results.WebApi.Abstractions;
 
-namespace KRAFT.Results.WebApi.Features.Rankings.Get;
+namespace KRAFT.Results.WebApi.Features.Rankings;
 
 internal abstract record class RankingYear
 {
