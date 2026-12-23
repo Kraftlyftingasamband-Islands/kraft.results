@@ -178,6 +178,16 @@
 
     /* Meet year page: the line marking today between finished and coming meets */
     --meet-today-line: var(--color-primary);
+
+    /* Referee lights on the login and system pages */
+    --lights-housing-bg: #17171c;
+    --lights-housing-on-primary-bg: rgba(0, 0, 0, 0.28);
+    --light-off: #33333b;
+    --light-off-on-primary: rgba(255, 255, 255, 0.18);
+    --light-red: #e02424;
+    --light-red-glow: rgba(224, 36, 36, 0.55);
+    --light-white: #ffffff;
+    --light-white-glow: rgba(255, 255, 255, 0.55);
 }
 
 *, *::before, *::after {

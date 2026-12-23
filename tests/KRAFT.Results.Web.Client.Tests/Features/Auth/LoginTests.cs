@@ -3,6 +3,7 @@ using System.Net;
 using Bunit;
 using Bunit.TestDoubles;
 
+using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Auth;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -16,32 +17,118 @@ public sealed class LoginTests : IDisposable
     private static readonly Uri ApiBaseAddress = new("https://api.example.test/");
 
     private readonly BunitContext _context = new();
-    private readonly BunitNavigationManager _navigationManager;
 
     public LoginTests()
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
         _context.Services.AddAuthServices();
-        _context.Services.AddScoped(services => new HttpClient(new AuthorizationMessageHandler(
-            services.GetRequiredService<TokenStorageService>(),
-            services.GetRequiredService<JwtAuthenticationStateProvider>(),
-            services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
-            ApiBaseAddress)
-        {
-            InnerHandler = new StubResponseHandler(HttpStatusCode.Unauthorized),
-        })
-        {
-            BaseAddress = ApiBaseAddress,
-        });
-        _navigationManager = _context.Services.GetRequiredService<BunitNavigationManager>();
+    }
+
+    private BunitNavigationManager NavigationManager => _context.Services.GetRequiredService<BunitNavigationManager>();
+
+    [Fact]
+    public void ShowsLoginHeadingAndSubmitButton()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login");
+
+        // Act
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+
+        // Assert
+        cut.Find("h1").TextContent.ShouldBe("Innskráning");
+        cut.Find("button[type='submit']").TextContent.Trim().ShouldBe("Skrá inn");
+    }
+
+    [Fact]
+    public void ShowsUnlitLightsBesideTheForm()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login");
+
+        // Act
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+
+        // Assert
+        cut.FindAll(".login-panel .referee-light--off").Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void LoggedOutReason_ShowsLoggedOutMessage()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login?reason=logged-out");
+
+        // Act
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+
+        // Assert
+        cut.Find("p.success-message[role='status']").TextContent
+            .ShouldBe("Þú hefur verið skráð(ur) út");
+    }
+
+    [Fact]
+    public void PasswordChangedReason_ShowsPasswordChangedMessage()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login?reason=password-changed");
+
+        // Act
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+
+        // Assert
+        cut.Find("p.success-message[role='status']").TextContent
+            .ShouldBe("Lykilorði hefur verið breytt. Skráðu þig inn með nýja lykilorðinu.");
+    }
+
+    [Fact]
+    public async Task SuccessfulLogin_TurnsLightsWhiteAndNavigatesToReturnUrl()
+    {
+        // Arrange
+        string token = TestJwt.ExpiringAt(new DateTimeOffset(2026, 1, 1, 1, 0, 0, TimeSpan.Zero));
+        UseApi(() => new StubJsonResponseHandler<AuthenticatedResponse>(new AuthenticatedResponse(token, "refresh")));
+        NavigationManager.NavigateTo("/login?returnUrl=%2Fmeets");
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+        await cut.Find("#username").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "admin" });
+        await cut.Find("#password").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "right" });
+
+        // Act
+        await cut.Find("form").SubmitAsync();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => NavigationManager.Uri.ShouldBe(NavigationManager.BaseUri + "meets"));
+        cut.FindAll(".login-panel .referee-light--white").Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task WrongCredentials_LeavesLightsUnlit()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login");
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+        await cut.Find("#username").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "admin" });
+        await cut.Find("#password").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "wrong" });
+
+        // Act
+        await cut.Find("form").SubmitAsync();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.Find("#login-error"));
+        cut.FindAll(".login-panel .referee-light--off").Count.ShouldBe(3);
     }
 
     [Fact]
     public void SessionExpiredReason_ShowsSessionExpiredMessage()
     {
         // Arrange
-        _navigationManager.NavigateTo("/login?reason=session-expired&returnUrl=%2Fmeets%2Fhaustmot-2026%2Fresults");
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login?reason=session-expired&returnUrl=%2Fmeets%2Fhaustmot-2026%2Fresults");
 
         // Act
         IRenderedComponent<Login> cut = _context.Render<Login>();
@@ -55,7 +142,8 @@ public sealed class LoginTests : IDisposable
     public async Task WrongCredentials_ShowsErrorAndDoesNotNavigate()
     {
         // Arrange
-        _navigationManager.NavigateTo("/login");
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login");
         IRenderedComponent<Login> cut = _context.Render<Login>();
         await cut.Find("#username").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "admin" });
         await cut.Find("#password").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "wrong" });
@@ -65,11 +153,26 @@ public sealed class LoginTests : IDisposable
 
         // Assert
         await cut.WaitForAssertionAsync(() => cut.Find("#login-error").TextContent.ShouldContain("Rangt notandanafn eða lykilorð."));
-        _navigationManager.Uri.ShouldBe(_navigationManager.BaseUri + "login");
+        NavigationManager.Uri.ShouldBe(NavigationManager.BaseUri + "login");
     }
 
     public void Dispose()
     {
         _context.Dispose();
+    }
+
+    private void UseApi(Func<HttpMessageHandler> createApiHandler)
+    {
+        _context.Services.AddScoped(services => new HttpClient(new AuthorizationMessageHandler(
+            services.GetRequiredService<TokenStorageService>(),
+            services.GetRequiredService<JwtAuthenticationStateProvider>(),
+            services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>(),
+            ApiBaseAddress)
+        {
+            InnerHandler = createApiHandler(),
+        })
+        {
+            BaseAddress = ApiBaseAddress,
+        });
     }
 }

@@ -1,0 +1,86 @@
+.referee-lights {
+    display: inline-flex;
+    flex: none;
+}
+
+.referee-lights--large {
+    gap: 1.125rem;
+    padding: 1.25rem 1.625rem;
+    border-radius: 1.125rem;
+    background: var(--lights-housing-bg);
+}
+
+.referee-lights--small {
+    gap: 0.75rem;
+    padding: 0.75rem 1.125rem;
+    border-radius: var(--radius-lg);
+    background: var(--lights-housing-on-primary-bg);
+}
+
+.referee-light {
+    display: block;
+    border-radius: 50%;
+    animation: referee-light-on 260ms both;
+    transition: background-color var(--transition-base) ease, box-shadow var(--transition-base) ease;
+}
+
+.referee-light:nth-child(2) {
+    animation-delay: 110ms;
+}
+
+.referee-light:nth-child(3) {
+    animation-delay: 220ms;
+}
+
+.referee-lights--large .referee-light {
+    width: 3.875rem;
+    height: 3.875rem;
+}
+
+.referee-lights--small .referee-light {
+    width: 1.875rem;
+    height: 1.875rem;
+}
+
+.referee-lights--large .referee-light--off {
+    background: var(--light-off);
+}
+
+.referee-lights--small .referee-light--off {
+    background: var(--light-off-on-primary);
+}
+
+.referee-light--red {
+    background: var(--light-red);
+    box-shadow: 0 0 1.75rem var(--light-red-glow);
+}
+
+.referee-light--white {
+    background: var(--light-white);
+    box-shadow: 0 0 1.75rem var(--light-white-glow);
+}
+
+.referee-light--off {
+    animation: none;
+}
+
+@keyframes referee-light-on {
+    from {
+        background: var(--light-off);
+        box-shadow: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .referee-lights--large .referee-light {
+        width: 3rem;
+        height: 3rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .referee-light {
+        animation: none;
+        transition: none;
+    }
+}

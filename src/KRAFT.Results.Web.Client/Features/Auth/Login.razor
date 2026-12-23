@@ -12,46 +12,56 @@
 @inject JwtAuthenticationStateProvider AuthStateProvider
 @inject TokenStorageService TokenStorage
 
+<PageTitle>Innskráning</PageTitle>
+
 <div class="login-wrapper">
     <div class="login-card">
-        <h1 class="login-title">KRAFT.Results</h1>
+        <div class="login-panel">
+            <img class="login-logo" src="images/kraft-logo.png" alt="Kraftlyftingasamband Íslands" width="120" height="120" />
+            <span class="login-brand">Úrslit</span>
+            <RefereeLights Left="@_light" Centre="@_light" Right="@_light" Size="RefereeLightsSize.Small" />
+        </div>
 
-        @if (!string.IsNullOrEmpty(_infoMessage))
-        {
-            <p class="success-message" role="status">@_infoMessage</p>
-        }
+        <div class="login-form">
+            <h1 class="login-title">Innskráning</h1>
 
-        <EditForm Model="_model" OnValidSubmit="HandleLogin" FormName="login">
-            <DataAnnotationsValidator />
-
-            <div class="form-field">
-                <label class="form-label" for="username">Notandanafn</label>
-                <InputText id="username"
-                           class="form-input"
-                           autocomplete="username"
-                           aria-describedby="@(HasError ? "login-error" : null)"
-                           @bind-Value="_model.Username"
-                           disabled="@_isLoading" />
-            </div>
-
-            <div class="form-field">
-                <label class="form-label" for="password">Lykilorð</label>
-                <InputText type="password"
-                           id="password"
-                           class="form-input"
-                           autocomplete="current-password"
-                           aria-describedby="@(HasError ? "login-error" : null)"
-                           @bind-Value="_model.Password"
-                           disabled="@_isLoading" />
-            </div>
-
-            <SubmitButton Label="Innskrá" IsLoading="@_isLoading" />
-
-            @if (!string.IsNullOrEmpty(_errorMessage))
+            @if (!string.IsNullOrEmpty(_infoMessage))
             {
-                <ErrorMessage Id="login-error" Message="@_errorMessage" />
+                <p class="success-message" role="status">@_infoMessage</p>
             }
-        </EditForm>
+
+            <EditForm Model="_model" OnValidSubmit="HandleLogin" FormName="login">
+                <DataAnnotationsValidator />
+
+                @if (!string.IsNullOrEmpty(_errorMessage))
+                {
+                    <ErrorMessage Id="login-error" Message="@_errorMessage" />
+                }
+
+                <div class="form-field">
+                    <label class="form-label" for="username">Notandanafn</label>
+                    <InputText id="username"
+                               class="form-input"
+                               autocomplete="username"
+                               aria-describedby="@(HasError ? "login-error" : null)"
+                               @bind-Value="_model.Username"
+                               disabled="@_isLoading" />
+                </div>
+
+                <div class="form-field">
+                    <label class="form-label" for="password">Lykilorð</label>
+                    <InputText type="password"
+                               id="password"
+                               class="form-input"
+                               autocomplete="current-password"
+                               aria-describedby="@(HasError ? "login-error" : null)"
+                               @bind-Value="_model.Password"
+                               disabled="@_isLoading" />
+                </div>
+
+                <SubmitButton Label="Skrá inn" IsLoading="@_isLoading" />
+            </EditForm>
+        </div>
     </div>
 </div>
 
@@ -66,6 +76,7 @@
     private bool _isLoading;
     private string? _errorMessage;
     private string? _infoMessage;
+    private RefereeLight _light = RefereeLight.Off;
 
     private bool HasError => !string.IsNullOrEmpty(_errorMessage);
 
@@ -91,6 +102,10 @@
         else if (Reason == "session-expired")
         {
             _infoMessage = "Innskráningin þín er útrunnin. Skráðu þig inn aftur.";
+        }
+        else if (Reason == "logged-out")
+        {
+            _infoMessage = "Þú hefur verið skráð(ur) út";
         }
     }
 
@@ -126,6 +141,7 @@
 
             await TokenStorage.SetTokenAsync(authResponse.AccessToken);
             AuthStateProvider.MarkUserAsAuthenticated(authResponse.AccessToken);
+            _light = RefereeLight.White;
             NavigationManager.NavigateTo(SafeReturnUrl);
         }
         catch (HttpRequestException)
