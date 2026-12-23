@@ -325,6 +325,23 @@ public sealed class TeamCompetitionIndexTests : IDisposable
     }
 
     [Fact]
+    public void TableWithNoPointsYet_ShowsEmptyStateInsteadOfLeaderPanel()
+    {
+        // Arrange
+        RegisterHttpClient(WomenScoreLate());
+        IRenderedComponent<TeamCompetitionIndex> cut = RenderLoaded();
+
+        // Act
+        cut.FindAll(".season-strip-bar")[0].Click();
+
+        // Assert
+        AngleSharp.Dom.IElement women = cut.FindAll(".race-table")[0];
+        women.QuerySelector(".race-leader").ShouldBeNull();
+        women.QuerySelectorAll(".race-row").ShouldBeEmpty();
+        women.QuerySelector(".empty-state")!.TextContent.ShouldBe("Engin stig eftir þetta mót.");
+    }
+
+    [Fact]
     public void ShowsIcelandicEmptyState_WhenYearHasNoResults()
     {
         // Arrange
@@ -414,6 +431,30 @@ public sealed class TeamCompetitionIndexTests : IDisposable
                     "annad-2025",
                     Women: [new(1, "Alpha", "ALF", "alpha", null, 12, []), new(1, "Beta", "BET", "beta", null, 12, [12])],
                     Men: [new(1, "Alpha", "ALF", "alpha", null, 25, [12]), new(2, "Beta", "BET", "beta", null, 15, [])],
+                    Combined: []),
+            ]);
+
+    // Women score first at the second meet, so after the first meet the women's table is empty.
+    private static TeamCompetitionResponse WomenScoreLate() =>
+        new(
+            Year: 2025,
+            IsGenderSplit: true,
+            Women: [new(1, "Alpha", "ALF", "alpha", null, 12)],
+            Men: [new(1, "Beta", "BET", "beta", null, 12)],
+            Combined: [],
+            IsFinal: false,
+            Meets:
+            [
+                new("fyrsta-2025", "Fyrsta", new DateOnly(2025, 2, 1), true, 12),
+                new("annad-2025", "Annað", new DateOnly(2025, 3, 1), true, 12),
+            ],
+            Snapshots:
+            [
+                new("fyrsta-2025", Women: [], Men: [new(1, "Beta", "BET", "beta", null, 12, [12])], Combined: []),
+                new(
+                    "annad-2025",
+                    Women: [new(1, "Alpha", "ALF", "alpha", null, 12, [12])],
+                    Men: [new(1, "Beta", "BET", "beta", null, 12, [])],
                     Combined: []),
             ]);
 
