@@ -19,8 +19,31 @@ fi
 cd "$(dirname "$0")"
 
 DEPLOYED_COMMIT_FILE=".last-deployed-commit"
+BUILD_CACHE_LIMIT="5GB"
+MIN_FREE_MB=5000
+
+docker_free_mb() {
+    df --output=avail -BM "$(docker info -f '{{.DockerRootDir}}')" | tail -n 1 | tr -dc '0-9'
+}
+
+# The database lives on the same disk as the build cache, so a build that fills the disk
+# takes the site down. Pruning itself needs free space, so it has to happen before the build.
+ensure_build_space() {
+    docker builder prune -af --max-used-space "$BUILD_CACHE_LIMIT" > /dev/null || true
+    if [ "$(docker_free_mb)" -lt "$MIN_FREE_MB" ]; then
+        docker builder prune -af > /dev/null || true
+    fi
+
+    local free_mb
+    free_mb=$(docker_free_mb)
+    if [ "$free_mb" -lt "$MIN_FREE_MB" ]; then
+        echo "$(date): Skipping build, only ${free_mb} MB free on the Docker disk (need ${MIN_FREE_MB} MB)" >&2
+        exit 1
+    fi
+}
 
 if [ "$1" = "--build" ]; then
+    ensure_build_space
     echo "$(date): Building and starting containers..."
     $COMPOSE build api
     $COMPOSE build web

@@ -9,7 +9,7 @@
     ```
 
     The script targets the `kraft-sql` container on `tower` over SSH (`ssh tower` must work).
-    It backs up the current database to `kraft-db-pre-restore.bak` in the container, restores the dump to `kraft-db`, applies EF migrations through an SSH tunnel, and restarts `kraft-api`.
+    It replaces `kraft-db` with the dump without backing it up first, applies EF migrations through an SSH tunnel, and restarts `kraft-api`.
 
 1. To restore into the local Aspire container instead, start the AppHost and point the script at the local Docker daemon:
 
@@ -21,5 +21,6 @@
 # Deploy
 
 `deploy.sh` builds and starts the `api` and `web` containers.
+Before each build it trims the Docker build cache to 5 GB, and it skips the build when less than 5 GB is free on the Docker disk.
 The API applies any pending EF migrations at startup, before it serves requests, so a deploy needs no manual migration step.
 A failed migration stops the API from starting.

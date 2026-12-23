@@ -15,7 +15,6 @@ readonly DB_NAME='kraft-db'
 readonly SQLCMD='/opt/mssql-tools18/bin/sqlcmd'
 readonly DATA_DIR='/var/opt/mssql/data'
 readonly BACKUP_DEST="$DATA_DIR/backup.bak"
-readonly PRE_RESTORE_BACKUP="$DATA_DIR/kraft-db-pre-restore.bak"
 readonly LOGICAL_DATA='resultskraftisdev'
 readonly LOGICAL_LOG='resultskraftisdev_log'
 # The production schema predates EF, so the initial migration is recorded as already applied.
@@ -129,12 +128,6 @@ if [[ "$backup_file" == *.zip ]]; then
 else
     copy_into_container "$BACKUP_DEST" < "$backup_file"
 fi
-
-echo "Backing up current database to $PRE_RESTORE_BACKUP..."
-run_sql <<SQL
-IF DB_ID(N'$DB_NAME') IS NOT NULL
-    BACKUP DATABASE [$DB_NAME] TO DISK = N'$PRE_RESTORE_BACKUP' WITH INIT, COPY_ONLY;
-SQL
 
 echo 'Restoring database...'
 run_sql <<SQL
