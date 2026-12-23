@@ -36,7 +36,8 @@
                     .ThenBy(x => x.Rank)
                     .ThenBy(x => x.Athlete))
                 {
-                    <ParticipationCard Participation="p"
+                    <ParticipationCard @key="p.ParticipationId"
+                                       Participation="p"
                                        ShowIpfPoints="ShowIpfPoints"
                                        ShowClub="ShowClubs"
                                        IsInternational="IsInternational"
