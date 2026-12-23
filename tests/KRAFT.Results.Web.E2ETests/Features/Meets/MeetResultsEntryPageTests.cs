@@ -184,6 +184,9 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
 
             // Assert
             await Expect(field).ToHaveValueAsync("102,25");
+
+            // The plate warning is rendered only for a saved weight, so it shows once the save is done.
+            await Expect(field).ToHaveAttributeAsync("data-warning", "Ekki margfeldi af 2,5 kg", new LocatorAssertionsToHaveAttributeOptions { Timeout = PageConstants.DefaultTimeoutMs });
             await page.ReloadAsync();
             await Expect(field).ToHaveValueAsync("102,25", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
         }
