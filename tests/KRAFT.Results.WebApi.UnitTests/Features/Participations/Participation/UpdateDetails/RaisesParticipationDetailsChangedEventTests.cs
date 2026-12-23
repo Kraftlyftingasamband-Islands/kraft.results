@@ -17,7 +17,7 @@ public sealed class RaisesParticipationDetailsChangedEventTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateDetails(BodyWeight.Create(90.0m).FromResult(), 1, 2, 5, "testuser");
+        participation.UpdateDetails(BodyWeight.Create(90.0m).FromResult(), 1, 2, "testuser");
 
         // Assert
         ParticipationDetailsChangedEvent raisedEvent = participation.DomainEvents.OfType<ParticipationDetailsChangedEvent>().ShouldHaveSingleItem();
@@ -32,7 +32,7 @@ public sealed class RaisesParticipationDetailsChangedEventTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 3, 1, 5, "testuser");
+        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 3, 1, "testuser");
 
         // Assert
         participation.DomainEvents.OfType<ParticipationDetailsChangedEvent>().ShouldHaveSingleItem();
@@ -45,20 +45,20 @@ public sealed class RaisesParticipationDetailsChangedEventTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateDetails(BodyWeight.Create(90.0m).FromResult(), 3, 2, 5, "testuser");
+        participation.UpdateDetails(BodyWeight.Create(90.0m).FromResult(), 3, 2, "testuser");
 
         // Assert
         participation.DomainEvents.OfType<ParticipationDetailsChangedEvent>().ShouldHaveSingleItem();
     }
 
     [Fact]
-    public void RaisesNoEvent_WhenOnlyClubChanges()
+    public void RaisesNoEvent_WhenClubChanges()
     {
         // Arrange
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 1, 1, 7, "testuser");
+        participation.SetClub(7);
 
         // Assert
         participation.DomainEvents.OfType<ParticipationDetailsChangedEvent>().ShouldBeEmpty();

@@ -28,6 +28,7 @@ internal static class ClubHistoryErrorMessages
             ErrorCodes.ClubHistoryDuplicateStartDate => "Önnur færsla byrjar sama dag.",
             ErrorCodes.ClubHistorySameClubInARow => "Færslan á undan eða eftir er með sama félag.",
             ErrorCodes.ClubHistoryOnlyEntry => "Ekki er hægt að fjarlægja einu færsluna.",
+            ErrorCodes.ClubHistoryResultWouldLoseClub => "Úrslit sem hafa félag yrðu án félags. Breyttu dagsetningunni eða fjarlægðu ekki elstu færsluna.",
             _ when status == HttpStatusCode.NotFound => "Færslan fannst ekki.",
             _ => Generic,
         };

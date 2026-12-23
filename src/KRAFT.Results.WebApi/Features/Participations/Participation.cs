@@ -119,14 +119,13 @@ internal sealed class Participation : AggregateRoot
         return participation;
     }
 
-    internal void UpdateDetails(BodyWeight bodyWeight, int ageCategoryId, int weightCategoryId, int? clubId, string modifiedBy)
+    internal void UpdateDetails(BodyWeight bodyWeight, int ageCategoryId, int weightCategoryId, string modifiedBy)
     {
         bool resultInputsChanged = Weight.Value != bodyWeight.Value || AgeCategoryId != ageCategoryId;
         RankingGroup previous = new(MeetId, WeightCategoryId, AgeCategoryId);
 
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifiedBy;
-        ClubId = clubId;
 
         if (resultInputsChanged)
         {
@@ -135,6 +134,13 @@ internal sealed class Participation : AggregateRoot
             WeightCategoryId = weightCategoryId;
             Raise(new ParticipationDetailsChangedEvent(ParticipationId, previous));
         }
+    }
+
+    // Only ResultClubSync calls this: the club is a copy of the club history (docs/adr/0006-participation-stores-club-copy.md).
+    // Club is not an input to places, points or records, so a change raises no recalculation.
+    internal void SetClub(int? clubId)
+    {
+        ClubId = clubId;
     }
 
     internal void RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy, ResultInputs inputs)

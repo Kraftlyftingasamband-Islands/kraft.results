@@ -27,9 +27,14 @@ internal static class ClubHistoryErrors
         ErrorCodes.ClubHistoryOnlyEntry,
         "The only club history entry cannot be removed.");
 
+    internal static Error ResultWouldLoseClub => new(
+        ErrorCodes.ClubHistoryResultWouldLoseClub,
+        "The change would leave a result that has a club without one.");
+
     internal static bool IsConflict(string code) =>
         code is ErrorCodes.ClubHistoryOneSwitchPerYear
             or ErrorCodes.ClubHistoryDuplicateStartDate
             or ErrorCodes.ClubHistorySameClubInARow
-            or ErrorCodes.ClubHistoryOnlyEntry;
+            or ErrorCodes.ClubHistoryOnlyEntry
+            or ErrorCodes.ClubHistoryResultWouldLoseClub;
 }

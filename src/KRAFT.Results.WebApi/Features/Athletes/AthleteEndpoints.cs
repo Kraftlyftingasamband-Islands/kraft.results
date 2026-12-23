@@ -37,6 +37,7 @@ internal static class AthleteEndpoints
         group.MapAddClubHistoryEntryEndpoint();
         group.MapCorrectClubHistoryEntryEndpoint();
         group.MapRemoveClubHistoryEntryEndpoint();
+        group.MapClubHistoryPreviewEndpoints();
         group.MapUpdateAthleteEndpoint();
 
         return group;

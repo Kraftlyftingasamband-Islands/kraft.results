@@ -1,5 +1,6 @@
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 
@@ -12,9 +13,11 @@ internal sealed class UpdateMeetHandler
     private readonly ILogger<UpdateMeetHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly IHttpContextService _httpContextService;
+    private readonly ResultClubSync _resultClubSync;
 
-    public UpdateMeetHandler(ILogger<UpdateMeetHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService)
+    public UpdateMeetHandler(ILogger<UpdateMeetHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService, ResultClubSync resultClubSync)
     {
+        _resultClubSync = resultClubSync;
         _logger = logger;
         _dbContext = dbContext;
         _httpContextService = httpContextService;
@@ -55,6 +58,8 @@ internal sealed class UpdateMeetHandler
             return Result.Failure(MeetErrors.MeetTypeNotFound);
         }
 
+        DateTime previousStartDate = meet.StartDate;
+
         Result result = meet.Update(
             modifier,
             category,
@@ -76,6 +81,11 @@ internal sealed class UpdateMeetHandler
         if (result.IsFailure)
         {
             return result;
+        }
+
+        if (meet.StartDate != previousStartDate)
+        {
+            await _resultClubSync.SyncMeetAsync(meet, cancellationToken);
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);

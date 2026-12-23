@@ -137,7 +137,13 @@ app.MapGet("/rankings/map", (string? equipmentType, string? gender, string? year
     return Results.Text(response.ToJsonString(), "application/json");
 });
 
-app.MapGet("/athletes", () => Results.Text("[]", "application/json"));
+// A search (the results-entry add bar) answers two lifters: one with a club on the meet date, one without.
+app.MapGet("/athletes", (string? search) => string.IsNullOrEmpty(search)
+    ? Results.Text("[]", "application/json")
+    : Fixture("athlete-search.json"));
+app.MapGet("/athletes/visual-review-athlete/clubhistory/preview", () => Results.Text("{\"changedResultCount\":1}", "application/json"));
+app.MapGet("/athletes/visual-review-athlete/clubhistory/{id:int}/preview", (int id) => Results.Text("{\"changedResultCount\":0}", "application/json"));
+app.MapGet("/athletes/visual-review-athlete/clubhistory/{id:int}/removal-preview", (int id) => Results.Text("{\"changedResultCount\":2}", "application/json"));
 app.MapGet("/countries", () => Fixture("countries.json"));
 app.MapGet("/teams/options", () => Fixture("club-options.json"));
 app.MapGet("/athletes/visual-review-athlete/edit", () => Fixture("athlete-edit.json"));

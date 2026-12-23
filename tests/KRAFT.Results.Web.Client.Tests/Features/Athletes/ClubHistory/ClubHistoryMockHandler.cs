@@ -10,6 +10,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Athletes.ClubHistory;
 internal sealed class ClubHistoryMockHandler(List<AthleteClubHistoryEntryDetails> entries) : HttpMessageHandler
 {
     private readonly Queue<(HttpStatusCode Status, string? ErrorCode)> _writeResponses = new();
+    private readonly Queue<(HttpStatusCode Status, string? ErrorCode)> _previewResponses = new();
 
     internal static List<ClubOption> Clubs { get; } =
     [
@@ -23,19 +24,34 @@ internal sealed class ClubHistoryMockHandler(List<AthleteClubHistoryEntryDetails
 
     internal int EntriesRequestCount => Requests.Count(r => r.Method == HttpMethod.Get && r.Path.EndsWith("/clubhistory/entries", StringComparison.Ordinal));
 
+    internal int ChangedResultCount { get; set; }
+
     internal void RespondToNextWrite(HttpStatusCode status, string? errorCode = null) => _writeResponses.Enqueue((status, errorCode));
+
+    internal void RespondToNextPreview(HttpStatusCode status, string errorCode) => _previewResponses.Enqueue((status, errorCode));
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         string path = request.RequestUri?.AbsolutePath ?? string.Empty;
         string? body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-        Requests.Add((request.Method, path, body));
+        Requests.Add((request.Method, request.RequestUri?.PathAndQuery ?? path, body));
 
         if (request.Method == HttpMethod.Get)
         {
             if (path.EndsWith("/clubhistory/entries", StringComparison.Ordinal))
             {
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(entries) };
+            }
+
+            if (path.EndsWith("preview", StringComparison.Ordinal))
+            {
+                if (_previewResponses.Count > 0)
+                {
+                    (HttpStatusCode previewStatus, string? previewError) = _previewResponses.Dequeue();
+                    return new HttpResponseMessage(previewStatus) { Content = JsonContent.Create(new ErrorResponse(previewError!, "error")) };
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new ClubHistoryChangePreview(ChangedResultCount)) };
             }
 
             if (path == "/teams/options")

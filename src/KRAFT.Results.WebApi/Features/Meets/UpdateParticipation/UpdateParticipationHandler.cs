@@ -1,7 +1,6 @@
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
-using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.WeightCategories;
@@ -54,13 +53,6 @@ internal sealed class UpdateParticipationHandler(
             return Result.Failure(bodyWeightResult.Error);
         }
 
-        Result clubResult = await ValidateClubAsync(participation, command.ClubId, cancellationToken);
-
-        if (clubResult.IsFailure)
-        {
-            return clubResult;
-        }
-
         Result<AgeCategory> ageCategoryResult = await _rules.ResolveAgeCategoryAsync(
             participation,
             command.AgeCategorySlug,
@@ -90,7 +82,6 @@ internal sealed class UpdateParticipationHandler(
             bodyWeight,
             ageCategory.AgeCategoryId,
             weightCategoryResult.FromResult().WeightCategoryId,
-            participation.Meet.IsInternational ? participation.ClubId : command.ClubId,
             userResult.FromResult().Username);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -101,25 +92,5 @@ internal sealed class UpdateParticipationHandler(
             meetId);
 
         return Result.Success();
-    }
-
-    private async Task<Result> ValidateClubAsync(Participation participation, int? clubId, CancellationToken cancellationToken)
-    {
-        if (clubId is null || clubId == participation.ClubId)
-        {
-            return Result.Success();
-        }
-
-        bool clubExists = await _dbContext.Set<Club>().AnyAsync(c => c.ClubId == clubId, cancellationToken);
-
-        if (!clubExists)
-        {
-            _logger.LogWarning("Club with Id {ClubId} was not found", clubId);
-            return Result.Failure(ClubErrors.ClubNotFound);
-        }
-
-        return participation.Meet.IsInternational
-            ? Result.Failure(MeetErrors.ClubOnInternationalMeet)
-            : Result.Success();
     }
 }

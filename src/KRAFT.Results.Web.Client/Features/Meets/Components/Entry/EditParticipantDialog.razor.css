@@ -37,6 +37,15 @@ dialog::backdrop {
     padding-block: 0.625rem;
 }
 
+.edit-dialog-club {
+    padding-block: 0.625rem;
+    color: var(--color-text);
+}
+
+.edit-dialog-club a {
+    color: var(--color-primary);
+}
+
 .edit-dialog-move {
     margin: 0.75rem 0 0;
     padding: 0.625rem 0.75rem;

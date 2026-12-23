@@ -205,6 +205,114 @@ public sealed class AdminClubHistoryTests : IDisposable
     }
 
     [Fact]
+    public void AddDialog_ShowsHowManyResultsGetTheNewClub()
+    {
+        // Arrange
+        IRenderedComponent<AdminClubHistory> cut = OpenAddDialog([Stjarnan, Massi, Armann]);
+        _handler!.ChangedResultCount = 1;
+
+        // Act
+        cut.Find($"{AddDialog}-club").Change("4");
+        cut.Find($"{AddDialog}-date").Change("2026-10-01");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"{AddDialog} .club-history-preview").TextContent.ShouldBe("1 úrslit frá þessum degi fá félagið Breiðablik."));
+    }
+
+    [Fact]
+    public void AddDialog_SaysNoResultsChange_WhenNoResultGetsAnotherClub()
+    {
+        // Arrange
+        IRenderedComponent<AdminClubHistory> cut = OpenAddDialog([Stjarnan, Massi, Armann]);
+
+        // Act
+        cut.Find($"{AddDialog}-club").Change("4");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"{AddDialog} .club-history-preview").TextContent.ShouldBe("Engin úrslit breytast."));
+    }
+
+    [Fact]
+    public void AddDialog_AsksTheServerToCountWithChosenClubAndDate()
+    {
+        // Arrange
+        IRenderedComponent<AdminClubHistory> cut = OpenAddDialog([Stjarnan, Massi, Armann]);
+
+        // Act
+        cut.Find($"{AddDialog}-club").Change("4");
+        cut.Find($"{AddDialog}-date").Change("2026-10-01");
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Requests.ShouldContain(r =>
+            r.Method == HttpMethod.Get
+            && r.Path == "/athletes/test-athlete/clubhistory/preview?clubId=4&startDate=2026-10-01&hasBoardExemption=false"));
+    }
+
+    [Fact]
+    public void AddDialog_ShowsMessageAndKeepsSaveOff_WhenAResultWouldLoseItsClub()
+    {
+        // Arrange
+        IRenderedComponent<AdminClubHistory> cut = OpenAddDialog([Stjarnan, Massi, Armann]);
+        _handler!.RespondToNextPreview(HttpStatusCode.Conflict, ErrorCodes.ClubHistoryResultWouldLoseClub);
+
+        // Act
+        cut.Find($"{AddDialog}-club").Change("4");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"{AddDialog} .edit-dialog-error").TextContent
+            .ShouldBe("Úrslit sem hafa félag yrðu án félags. Breyttu dagsetningunni eða fjarlægðu ekki elstu færsluna."));
+        cut.Find($"{AddDialog} button[type='submit']").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void CorrectDialog_ShowsHowManyResultsGetAnotherClub()
+    {
+        // Arrange
+        IRenderedComponent<AdminClubHistory> cut = OpenCorrectDialog([Stjarnan, Massi, Armann], rowIndex: 1);
+        _handler!.ChangedResultCount = 2;
+
+        // Act
+        cut.Find($"{CorrectDialog}-date").Change("2024-03-01");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"{CorrectDialog} .club-history-preview").TextContent.ShouldBe("2 úrslit fá annað félag."));
+        _handler.Requests.ShouldContain(r =>
+            r.Method == HttpMethod.Get
+            && r.Path == "/athletes/test-athlete/clubhistory/2/preview?clubId=2&startDate=2024-03-01");
+    }
+
+    [Fact]
+    public void CorrectDialog_ShowsHowManyResultsGetAnotherClub_OnFirstRemoveClick()
+    {
+        // Arrange
+        IRenderedComponent<AdminClubHistory> cut = OpenCorrectDialog([Stjarnan, Massi, Armann], rowIndex: 1);
+        _handler!.ChangedResultCount = 3;
+
+        // Act
+        cut.Find($"{CorrectDialog} .edit-dialog-remove").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"{CorrectDialog} .club-history-removal-preview").TextContent.ShouldBe("3 úrslit fá annað félag."));
+        _handler.Requests.ShouldContain(r => r.Method == HttpMethod.Get && r.Path == "/athletes/test-athlete/clubhistory/2/removal-preview");
+    }
+
+    [Fact]
+    public void CorrectDialog_ShowsMessageAndKeepsEntry_WhenRemovalWouldLeaveAResultWithoutClub()
+    {
+        // Arrange
+        IRenderedComponent<AdminClubHistory> cut = OpenCorrectDialog([Stjarnan, Massi, Armann], rowIndex: 2);
+        _handler!.RespondToNextPreview(HttpStatusCode.Conflict, ErrorCodes.ClubHistoryResultWouldLoseClub);
+
+        // Act
+        cut.Find($"{CorrectDialog} .edit-dialog-remove").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"{CorrectDialog} .edit-dialog-error").TextContent
+            .ShouldBe("Úrslit sem hafa félag yrðu án félags. Breyttu dagsetningunni eða fjarlægðu ekki elstu færsluna."));
+        cut.Find($"{CorrectDialog} .edit-dialog-remove").TextContent.Trim().ShouldBe("Fjarlægja úr félagasögu");
+    }
+
+    [Fact]
     public void CorrectDialog_StartsAtTheEntrysClubAndDate()
     {
         // Act

@@ -1,8 +1,6 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Contracts.Meets
-@using System.Globalization
-@using KRAFT.Results.Contracts.Clubs
 
 @inject HttpClient HttpClient
 
@@ -75,15 +73,9 @@
             {
                 <div class="field field-team">
                     <label class="form-label" for="team-input">Félag</label>
-                    <select id="team-input"
-                            class="form-input"
-                            disabled="@(string.IsNullOrEmpty(_selectedAthleteSlug))"
-                            @onchange="HandleClubChange">
-                        <option value="" selected="@(_selectedClubId is null)">Ekkert félag</option>
-                        @foreach (ClubOption club in _clubs)
-                        {
-                            <option value="@club.Id" selected="@(club.Id == _selectedClubId)">@club.Title</option>
-                        }
+                    @* The club comes from the athlete's club history on the meet date and is changed on the athlete page. *@
+                    <select id="team-input" class="form-input club-select" disabled>
+                        <option>@(_selectedClub ?? "Ekkert félag")</option>
                     </select>
                 </div>
             }
@@ -157,8 +149,7 @@
     private IReadOnlyList<string> _eligibleAgeCategorySlugs = [];
     private string _selectedAgeCategorySlug = string.Empty;
 
-    private List<ClubOption> _clubs = [];
-    private int? _selectedClubId;
+    private string? _selectedClub;
 
     [Parameter, EditorRequired]
     public int MeetId { get; set; }
@@ -224,23 +215,6 @@
         }
     }
 
-    protected override async Task OnInitializedAsync()
-    {
-        if (IsInternational)
-        {
-            return;
-        }
-
-        try
-        {
-            _clubs = await HttpClient.GetFromJsonAsync<List<ClubOption>>("/teams/options") ?? [];
-        }
-        catch (HttpRequestException)
-        {
-            _clubs = [];
-        }
-    }
-
     private void ToggleOpen()
     {
         _isOpen = !_isOpen;
@@ -251,6 +225,7 @@
     {
         _searchText = e.Value?.ToString() ?? string.Empty;
         _selectedAthleteSlug = string.Empty;
+        _selectedClub = null;
         _highlightedAthleteIndex = 0;
 
         if (_searchText.Length < MinSearchLength)
@@ -293,11 +268,7 @@
         _eligibleAgeCategorySlugs = athlete.EligibleAgeCategorySlugs;
         _selectedAgeCategorySlug = athlete.EligibleAgeCategorySlugs.Count > 0 ? athlete.EligibleAgeCategorySlugs[0] : string.Empty;
         _focusBodyWeightAfterRender = true;
-
-        ClubOption? currentClub = IsInternational
-            ? null
-            : _clubs.FirstOrDefault(c => string.Equals(c.Title, athlete.Club, StringComparison.Ordinal));
-        _selectedClubId = currentClub?.Id;
+        _selectedClub = athlete.Club;
     }
 
     private void HandleAthleteKeyDown(KeyboardEventArgs e)
@@ -351,11 +322,6 @@
         _showDropdown = false;
     }
 
-    private void HandleClubChange(ChangeEventArgs e)
-    {
-        _selectedClubId = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : null;
-    }
-
     private async Task HandleSubmit()
     {
         if (_suppressNextSubmit)
@@ -379,7 +345,7 @@
                 return;
             }
 
-            AddParticipantCommand command = new(_selectedAthleteSlug, parsedBodyWeight, _selectedClubId, _selectedAgeCategorySlug.Length > 0 ? _selectedAgeCategorySlug : null);
+            AddParticipantCommand command = new(_selectedAthleteSlug, parsedBodyWeight, _selectedAgeCategorySlug.Length > 0 ? _selectedAgeCategorySlug : null);
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
                 $"/meets/{MeetId}/participants", command);
 
@@ -431,7 +397,7 @@
         _selectedAthleteSlug = string.Empty;
         _bodyWeightText = string.Empty;
         _errorMessage = null;
-        _selectedClubId = null;
+        _selectedClub = null;
         _selectedAthleteGender = null;
         _eligibleAgeCategorySlugs = [];
         _selectedAgeCategorySlug = string.Empty;

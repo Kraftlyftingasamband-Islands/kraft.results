@@ -30,6 +30,7 @@ Capture:
 - <http://localhost:5100/meets/create> and <http://localhost:5100/meets/visual-review-meet/edit> — the meet form with its preview. These pages need the Admin role: before loading them, put an unsigned JWT whose payload carries `"http://schemas.microsoft.com/ws/2008/06/identity/claims/role": "Admin"` in `sessionStorage` under `auth_token` (the client only reads the claims; the stub checks nothing)
 - <http://localhost:5100/athletes/visual-review-athlete> — athlete page with best lifts, progression, a record, four meets and a club history of three clubs (current, a single year, a range); signed in as Admin (see above) the "Félög" section shows exact dates, "Breyta" per entry and "Skrá félagaskipti"
 - <http://localhost:5100/athletes/create> and <http://localhost:5100/athletes/visual-review-athlete/edit> — the athlete form (Admin role, as above): the club and "Í félaginu frá" on create, the current club as text on edit
+- <http://localhost:5100/meets/visual-review-meet/results> and <http://localhost:5100/meets/visual-review-international/results> — results entry (Admin role, as above): type "an" in the add bar for two lifters, one with a club on the meet date and one without; "Breyta" on a row opens "Breyta keppanda" with the club as text
 - <http://localhost:5100/rankings> — rankings with 40 fictional lifters (`?discipline=squat&equipmentType=all&year=all` for the squat labels, equipped marks and all years; the strength map shows under the podium, and below rank 10 on a phone)
 
 ## Why these settings
@@ -56,6 +57,8 @@ Capture:
 | `GET /meets/visual-review-old-meet/photos` | `fixtures/photos-empty.json` (no photos) |
 | `GET /images/{file}` | an SVG placeholder of the requested size; `broken-` files return 404 and the large variant of `slow-` files waits 30 seconds |
 | `GET /meets/{slug}/team-points` | empty standings (not called: `showTeamPoints` is false) |
+| `GET /athletes?search=` | `fixtures/athlete-search.json` (`AthleteSummary[]`, one lifter with a club, one without); `[]` without a search |
+| `GET /athletes/visual-review-athlete/clubhistory/preview`, `.../{id}/preview`, `.../{id}/removal-preview` | `ClubHistoryChangePreview` with 1, 0 and 2 changed results |
 | `GET /meets/types` | `fixtures/meet-types.json` (`MeetTypeSummary[]`, for the meet form) |
 | `GET /rankings` | `fixtures/rankings.json` paged by `page`/`pageSize`, with `year` 2026 when none is asked for and null for `all` |
 | `GET /rankings/map` | `fixtures/rankings-map.json` (the same lifters per gender, `dots` without unknown body weights, precomputed classic total `lines`), filtered by `gender`; 400 unless `equipmentType` is `classic` or `equipped` |
