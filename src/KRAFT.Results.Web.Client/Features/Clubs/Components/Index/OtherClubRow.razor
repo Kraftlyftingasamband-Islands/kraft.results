@@ -1,0 +1,37 @@
+@using KRAFT.Results.Contracts.Clubs
+
+<a class="other-club" href="@($"/teams/{Club.Slug}")">
+    <span class="other-club-logo">
+        <ClubLogo Filename="@Club.LogoImageFilename" Size="ClubLogoSize.Small" FallbackText="@Club.ShortTitle" Shield="true" />
+    </span>
+    <span class="other-club-name">@Club.Title</span>
+    @if (Club.TeamCompetitionWinCount > 0)
+    {
+        <span class="other-club-wins" title="@($"{Club.TeamCompetitionWinCount} sigurár í liðakeppni")">
+            <i class="club-win-mark" aria-hidden="true"></i>
+            @Club.TeamCompetitionWinCount
+        </span>
+    }
+    <span class="other-club-years">@YearSpan</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public required ClubSummary Club { get; set; }
+
+    private string YearSpan
+    {
+        get
+        {
+            if (Club.SeasonYears.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            int first = Club.SeasonYears.Min(y => y.Year);
+            int last = Club.SeasonYears.Max(y => y.Year);
+
+            return first == last ? $"{first}" : $"{first}–{last}";
+        }
+    }
+}

@@ -1,0 +1,78 @@
+@using KRAFT.Results.Contracts.Clubs
+
+<a class="club-card" href="@($"/teams/{Club.Slug}")">
+    <span class="club-card-logo">
+        <ClubLogo Filename="@Club.LogoImageFilename" Size="ClubLogoSize.Medium" FallbackText="@Club.ShortTitle" Shield="true" />
+    </span>
+    <strong class="club-card-name">@Club.Title</strong>
+    <span class="club-card-count">@Club.ActiveMemberCount</span>
+    <small class="club-card-history">@History</small>
+    <small class="club-card-count-label">@ActiveLabel(Club.ActiveMemberCount)</small>
+    <span class="club-card-bars" aria-hidden="true">
+        @foreach (int year in Enumerable.Range(FirstYear, Math.Max(CurrentYear - FirstYear + 1, 0)))
+        {
+            ClubSeasonYear? season = _years.GetValueOrDefault(year);
+            int count = season?.AthleteCount ?? 0;
+            <span class="club-card-year @(year == CurrentYear ? "is-current" : null)" title="@($"{year}: {DisplayFormat.AthleteCount(count)}")">
+                @if (season?.IsTeamCompetitionWinner == true)
+                {
+                    <i class="club-win-mark"></i>
+                }
+                @if (count > 0)
+                {
+                    <i class="club-card-bar" style="@($"height: {BarHeight(count)}px")"></i>
+                }
+            </span>
+        }
+    </span>
+    <span class="club-card-axis">
+        <span class="club-card-axis-start">@FirstYear</span>
+        <span>Keppendur á ári</span>
+        <span class="club-card-axis-end">@CurrentYear</span>
+    </span>
+</a>
+
+@code {
+    private const int MaxBarHeight = 32;
+    private const int MinBarHeight = 2;
+
+    private Dictionary<int, ClubSeasonYear> _years = [];
+    private int _maxCount;
+
+    [Parameter, EditorRequired]
+    public required ClubSummary Club { get; set; }
+
+    [Parameter, EditorRequired]
+    public int FirstYear { get; set; }
+
+    [Parameter, EditorRequired]
+    public int CurrentYear { get; set; }
+
+    private string History
+    {
+        get
+        {
+            if (Club.TeamCompetitionWinCount > 0)
+            {
+                return $"{Club.TeamCompetitionWinCount} sigurár í liðakeppni";
+            }
+
+            return Club.SeasonYears.Count > 0 ? $"Frá {Club.SeasonYears.Min(y => y.Year)}" : string.Empty;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        _years = Club.SeasonYears.ToDictionary(y => y.Year);
+        _maxCount = Club.SeasonYears.Select(y => y.AthleteCount).DefaultIfEmpty().Max();
+    }
+
+    private int BarHeight(int count)
+    {
+        int height = (int)Math.Round((double)count / _maxCount * MaxBarHeight, MidpointRounding.AwayFromZero);
+        return Math.Max(height, MinBarHeight);
+    }
+
+    private static string ActiveLabel(int count) =>
+        count % 10 == 1 && count % 100 != 11 ? "virkur" : "virkir";
+}
