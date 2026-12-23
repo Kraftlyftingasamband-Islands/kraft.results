@@ -1,6 +1,7 @@
 @page "/teams/{slug}"
 @page "/teams/{slug}/{Year:int}"
 
+@using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Clubs
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Hero
@@ -154,7 +155,10 @@
 
             if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
             {
-                _deleteErrorMessage = "Ekki er hægt að eyða félagi sem hefur íþróttafólk skráð.";
+                ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+                _deleteErrorMessage = error?.Code == ErrorCodes.TeamsHasParticipations
+                    ? "Ekki er hægt að eyða félagi sem á skráð úrslit."
+                    : "Ekki er hægt að eyða félagi sem hefur íþróttafólk skráð.";
             }
             else if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {

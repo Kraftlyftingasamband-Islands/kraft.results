@@ -85,7 +85,7 @@ internal sealed class ParticipationConfiguration : IEntityTypeConfiguration<Part
         builder.HasOne(d => d.Club)
             .WithMany(p => p.Participations)
             .HasForeignKey(d => d.ClubId)
-            .OnDelete(DeleteBehavior.Cascade)
+            .OnDelete(DeleteBehavior.NoAction)
             .HasConstraintName("FK_Participations_Teams");
 
         builder.HasOne(d => d.WeightCategory)

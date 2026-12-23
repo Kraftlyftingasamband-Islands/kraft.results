@@ -34,6 +34,7 @@ public sealed class GetTeamCompetitionYearsTests(CollectionFixture fixture) : IA
     private readonly List<string> _athleteSlugs = [];
     private readonly List<string> _meetSlugs = [];
     private readonly List<string> _clubSlugs = [];
+    private readonly List<(int MeetId, int ParticipationId)> _participations = [];
 
     private string _alphaTeamName = string.Empty;
     private string _betaTeamName = string.Empty;
@@ -66,6 +67,11 @@ public sealed class GetTeamCompetitionYearsTests(CollectionFixture fixture) : IA
 
     public async ValueTask DisposeAsync()
     {
+        foreach ((int meetId, int participationId) in _participations)
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{meetId}/participants/{participationId}", CancellationToken.None);
+        }
+
         foreach (string slug in _meetSlugs)
         {
             await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
@@ -290,6 +296,8 @@ public sealed class GetTeamCompetitionYearsTests(CollectionFixture fixture) : IA
         response.EnsureSuccessStatusCode();
 
         AddParticipantResponse? result = await response.Content.ReadFromJsonAsync<AddParticipantResponse>(CancellationToken.None);
-        return result!.ParticipationId;
+        int participationId = result!.ParticipationId;
+        _participations.Add((meetId, participationId));
+        return participationId;
     }
 }

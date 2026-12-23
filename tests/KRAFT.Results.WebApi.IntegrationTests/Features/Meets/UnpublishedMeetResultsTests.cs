@@ -23,6 +23,8 @@ public sealed class UnpublishedMeetResultsTests(CollectionFixture fixture) : IAs
     private readonly string _clubShortCode = UniqueShortCode.Next();
 
     private string _meetSlug = string.Empty;
+    private int _meetId;
+    private int _participationId;
     private string _athleteSlug = string.Empty;
     private string _clubSlug = string.Empty;
 
@@ -62,13 +64,21 @@ public sealed class UnpublishedMeetResultsTests(CollectionFixture fixture) : IAs
         AddParticipantResponse? added = await addResponse.Content
             .ReadFromJsonAsync<AddParticipantResponse>(CancellationToken.None);
 
-        await RecordAttemptAsync(meetId, added!.ParticipationId, Discipline.Squat, 150.0m);
+        _meetId = meetId;
+        _participationId = added!.ParticipationId;
+
+        await RecordAttemptAsync(meetId, added.ParticipationId, Discipline.Squat, 150.0m);
         await RecordAttemptAsync(meetId, added.ParticipationId, Discipline.Bench, 100.0m);
         await RecordAttemptAsync(meetId, added.ParticipationId, Discipline.Deadlift, 180.0m);
     }
 
     public async ValueTask DisposeAsync()
     {
+        if (_participationId != 0)
+        {
+            await _adminHttpClient.DeleteAsync($"/meets/{_meetId}/participants/{_participationId}", CancellationToken.None);
+        }
+
         if (_meetSlug.Length > 0)
         {
             await _adminHttpClient.DeleteAsync($"/meets/{_meetSlug}", CancellationToken.None);
