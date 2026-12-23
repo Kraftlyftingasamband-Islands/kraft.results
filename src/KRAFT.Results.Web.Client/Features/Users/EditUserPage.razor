@@ -25,107 +25,107 @@
                 _lastUserData = data;
                 _model = data.Model;
                 _isSelfEdit = data.IsSelfEdit;
+                _savedSnapshot = FormSnapshot.Of(_model);
             }
         }
 
-        <div class="form-card">
+        <UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
+
+        <div class="user-form">
             <EditForm Model="_model" OnValidSubmit="HandleSubmit" FormName="edit-user">
                 <DataAnnotationsValidator />
 
-                <div class="form-field">
-                    <label class="form-label" for="firstname">Fornafn</label>
-                    <InputText id="firstname"
-                               class="form-input"
-                               autocomplete="given-name"
-                               aria-describedby="@(HasError ? "edit-error" : null)"
-                               @bind-Value="_model.FirstName"
-                               disabled="@_isLoading" />
-                    <ValidationMessage For="@(() => _model.FirstName)" />
+                <div class="form-panel">
+                    <fieldset class="form-panel-group">
+                        <legend class="form-panel-title">Notandi</legend>
+
+                        <div class="form-field">
+                            <label class="form-label" for="firstname">Fornafn</label>
+                            <InputText id="firstname"
+                                       class="form-input"
+                                       autocomplete="given-name"
+                                       aria-describedby="@(HasError ? "edit-error" : null)"
+                                       @bind-Value="_model.FirstName"
+                                       disabled="@_isLoading" />
+                            <ValidationMessage For="@(() => _model.FirstName)" />
+                        </div>
+
+                        <div class="form-field">
+                            <label class="form-label" for="lastname">Eftirnafn</label>
+                            <InputText id="lastname"
+                                       class="form-input"
+                                       autocomplete="family-name"
+                                       aria-describedby="@(HasError ? "edit-error" : null)"
+                                       @bind-Value="_model.LastName"
+                                       disabled="@_isLoading" />
+                            <ValidationMessage For="@(() => _model.LastName)" />
+                        </div>
+
+                        <div class="form-field">
+                            <label class="form-label" for="email">Tölvupóstfang</label>
+                            <InputText type="email"
+                                       id="email"
+                                       class="form-input"
+                                       autocomplete="email"
+                                       aria-describedby="@(HasError ? "edit-error" : null)"
+                                       @bind-Value="_model.Email"
+                                       disabled="@_isLoading" />
+                            <ValidationMessage For="@(() => _model.Email)" />
+                        </div>
+                    </fieldset>
                 </div>
 
-                <div class="form-field">
-                    <label class="form-label" for="lastname">Eftirnafn</label>
-                    <InputText id="lastname"
-                               class="form-input"
-                               autocomplete="family-name"
-                               aria-describedby="@(HasError ? "edit-error" : null)"
-                               @bind-Value="_model.LastName"
-                               disabled="@_isLoading" />
-                    <ValidationMessage For="@(() => _model.LastName)" />
-                </div>
-
-                <div class="form-field">
-                    <label class="form-label" for="email">Tölvupóstfang</label>
-                    <InputText type="email"
-                               id="email"
-                               class="form-input"
-                               autocomplete="email"
-                               aria-describedby="@(HasError ? "edit-error" : null)"
-                               @bind-Value="_model.Email"
-                               disabled="@_isLoading" />
-                    <ValidationMessage For="@(() => _model.Email)" />
-                </div>
-
-                <fieldset class="form-field role-field" aria-describedby="@(_rolesError is not null ? "roles-error" : null)">
-                    <legend class="form-label">Hlutverk</legend>
-                    <div class="role-checkbox-group">
-                        @foreach (string role in _availableRoles)
+                <div class="form-panel">
+                    <fieldset class="form-panel-group" aria-describedby="@(_rolesError is not null ? "roles-error" : null)">
+                        <legend class="form-panel-title">Hlutverk</legend>
+                        @foreach (RoleOption option in s_roleOptions)
                         {
-                            <label class="role-checkbox-label" for="@($"role-{role.ToLowerInvariant()}")">
-                                <input type="checkbox"
-                                       id="@($"role-{role.ToLowerInvariant()}")"
-                                       class="role-checkbox"
-                                       checked="@IsRoleSelected(role)"
-                                       disabled="@(_isSelfEdit || _isLoading)"
-                                       @onchange="@(e => ToggleRole(role, e))" />
-                                <span class="role-checkbox-text">@role</span>
-                            </label>
+                            <ToggleSwitch Id="@($"role-{option.Role.ToLowerInvariant()}")"
+                                          Label="@option.Role"
+                                          Hint="@option.Hint"
+                                          Value="@IsRoleSelected(option.Role)"
+                                          ValueChanged="@(isOn => SetRole(option.Role, isOn))"
+                                          Disabled="@(_isSelfEdit || _isLoading)" />
                         }
-                    </div>
-                    @if (_isSelfEdit)
-                    {
-                        <p class="role-note">Þú getur ekki breytt hlutverki þíns eigin aðgangs</p>
-                    }
-                    @if (_rolesError is not null)
-                    {
-                        <p id="roles-error" class="role-error" role="alert">@_rolesError</p>
-                    }
-                </fieldset>
-
-                <div class="form-actions">
-                    <div class="form-actions-primary">
-                        <SubmitButton Label="Vista breytingar" IsLoading="@_isLoading" />
-                        <a href="/users" class="btn-cancel">Til baka</a>
-                    </div>
-
-                    <hr class="form-actions-divider" />
-
-                    <div class="form-actions-danger">
-                        @if (_showDeleteConfirmation)
+                        @if (_isSelfEdit)
                         {
-                            <p class="delete-confirm-text">Ertu viss um að þú viljir eyða þessum notanda?</p>
-                            <div class="danger-actions">
-                                <button type="button" class="btn-danger" @onclick="HandleDelete" disabled="@_isLoading">Já, eyða</button>
-                                <button type="button" class="btn-cancel-danger" @ref="_cancelDeleteButton" @onclick="CancelDelete" disabled="@_isLoading">Hætta við</button>
-                            </div>
+                            <p class="role-note">Þú getur ekki breytt hlutverki þíns eigin aðgangs</p>
                         }
-                        else
+                        @if (_rolesError is not null)
                         {
-                            <button type="button" class="btn-delete-ghost" @onclick="ConfirmDelete" disabled="@_isLoading">Eyða notanda</button>
+                            <p id="roles-error" class="role-error" role="alert">@_rolesError</p>
                         }
-                        @if (!string.IsNullOrEmpty(_deleteErrorMessage))
-                        {
-                            <ErrorMessage Message="@_deleteErrorMessage" />
-                        }
-                    </div>
+                    </fieldset>
                 </div>
 
                 @if (!string.IsNullOrEmpty(_errorMessage))
                 {
                     <ErrorMessage Id="edit-error" Message="@_errorMessage" />
                 }
+
+                <SaveBar HasUnsavedChanges="@HasUnsavedChanges()"
+                         CancelUrl="/users"
+                         SubmitLabel="Vista"
+                         IsLoading="@_isLoading" />
             </EditForm>
+
+            <div class="form-panel form-panel-danger">
+                <h2 class="form-panel-title">Hættusvæði</h2>
+                <div class="danger-zone-row">
+                    <p class="danger-zone-text">Aðgangurinn eyðist og ekki er hægt að endurheimta hann.</p>
+                    <button type="button" id="delete-user-button" class="btn-delete-ghost" @onclick="ShowDeleteDialog" disabled="@_isLoading">Eyða notanda</button>
+                </div>
+            </div>
         </div>
+
+        <ConfirmDialog @ref="_deleteDialog"
+                       Id="delete-user-dialog"
+                       Title="Eyða notanda"
+                       Message="@($"Ertu viss um að þú viljir eyða notandanum \"{_model.FirstName} {_model.LastName}\"?")"
+                       ConfirmLabel="Eyða notanda"
+                       OnConfirm="HandleDelete"
+                       ErrorMessage="@_deleteErrorMessage"
+                       IsLoading="_isDeleting" />
     </ChildContent>
 </DataLoader>
 
@@ -140,10 +140,29 @@
     private bool _isLoading;
     private string? _errorMessage;
     private string? _deleteErrorMessage;
-    private bool _showDeleteConfirmation;
-    private ElementReference _cancelDeleteButton;
+    private bool _isDeleting;
+    private ConfirmDialog? _deleteDialog;
+    private FormSnapshot _savedSnapshot = new(string.Empty, string.Empty, string.Empty, string.Empty);
     private bool _isSelfEdit;
-    private static readonly string[] _availableRoles = ["Admin", "Editor", "User"];
+    private sealed record RoleOption(string Role, string Hint);
+
+    private static readonly RoleOption[] s_roleOptions =
+    [
+        new("Admin", "Getur breytt öllu, líka notendum"),
+        new("Editor", "Veitir engin aukin réttindi eins og er"),
+        new("User", "Venjulegur aðgangur"),
+    ];
+
+    private sealed record FormSnapshot(string FirstName, string LastName, string Email, string Roles)
+    {
+        public static FormSnapshot Of(EditUserModel model) => new(
+            model.FirstName,
+            model.LastName,
+            model.Email,
+            string.Join(',', model.Roles.Order(StringComparer.Ordinal)));
+    }
+
+    private bool HasUnsavedChanges() => FormSnapshot.Of(_model) != _savedSnapshot;
     private string? _rolesError;
 
     private bool HasError => !string.IsNullOrEmpty(_errorMessage);
@@ -153,15 +172,13 @@
         return _model.Roles.Contains(role);
     }
 
-    private void ToggleRole(string role, ChangeEventArgs e)
+    private void SetRole(string role, bool isOn)
     {
-        bool isChecked = (bool)(e.Value ?? false);
-
-        if (isChecked && !_model.Roles.Contains(role))
+        if (isOn && !_model.Roles.Contains(role))
         {
             _model.Roles.Add(role);
         }
-        else if (!isChecked)
+        else if (!isOn)
         {
             _model.Roles.Remove(role);
         }
@@ -260,6 +277,7 @@
                 return;
             }
 
+            _savedSnapshot = FormSnapshot.Of(_model);
             NavigationManager.NavigateTo("/users");
         }
         catch (HttpRequestException)
@@ -272,60 +290,43 @@
         }
     }
 
-    private async Task ConfirmDelete()
+    private async Task ShowDeleteDialog()
     {
-        _showDeleteConfirmation = true;
         _deleteErrorMessage = null;
-        StateHasChanged();
-        await Task.Yield();
-        await _cancelDeleteButton.FocusAsync();
-    }
-
-    private void CancelDelete()
-    {
-        _showDeleteConfirmation = false;
+        await (_deleteDialog?.ShowAsync() ?? Task.CompletedTask);
     }
 
     private async Task HandleDelete()
     {
-        _isLoading = true;
+        _isDeleting = true;
         _deleteErrorMessage = null;
 
         try
         {
             HttpResponseMessage response = await HttpClient.DeleteAsync($"/users/{UserId}");
 
-            if (response.StatusCode == HttpStatusCode.Conflict)
+            if (response.IsSuccessStatusCode)
             {
-                _deleteErrorMessage = "Þú getur ekki eytt þínum eigin aðgangi.";
-                _showDeleteConfirmation = false;
+                // Deleting discards the form, so the leave warning must not fire.
+                _savedSnapshot = FormSnapshot.Of(_model);
+                NavigationManager.NavigateTo("/users");
                 return;
             }
 
-            if (response.StatusCode == HttpStatusCode.NotFound)
+            _deleteErrorMessage = response.StatusCode switch
             {
-                _deleteErrorMessage = "Notandi fannst ekki.";
-                _showDeleteConfirmation = false;
-                return;
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                _deleteErrorMessage = "Villa kom upp. Reyndu aftur síðar.";
-                _showDeleteConfirmation = false;
-                return;
-            }
-
-            NavigationManager.NavigateTo("/users");
+                HttpStatusCode.Conflict => "Þú getur ekki eytt þínum eigin aðgangi.",
+                HttpStatusCode.NotFound => "Notandi fannst ekki.",
+                _ => "Villa kom upp. Reyndu aftur síðar.",
+            };
         }
         catch (HttpRequestException)
         {
             _deleteErrorMessage = "Villa kom upp. Reyndu aftur síðar.";
-            _showDeleteConfirmation = false;
         }
         finally
         {
-            _isLoading = false;
+            _isDeleting = false;
         }
     }
 

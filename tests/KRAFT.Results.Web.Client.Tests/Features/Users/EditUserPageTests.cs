@@ -8,6 +8,7 @@ using Bunit.TestDoubles;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Users;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -87,7 +88,7 @@ public sealed class EditUserPageTests : IDisposable
     }
 
     [Fact]
-    public void DisablesRoleCheckboxes_WhenEditingSelf()
+    public void DisablesRoleSwitches_WhenEditingSelf()
     {
         // Arrange
         RegisterHttpClient(currentUserId: 1);
@@ -99,7 +100,7 @@ public sealed class EditUserPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            IReadOnlyList<AngleSharp.Dom.IElement> roleCheckboxes = cut.FindAll("input[type='checkbox']");
+            IReadOnlyList<AngleSharp.Dom.IElement> roleCheckboxes = cut.FindAll("button[role='switch']");
             roleCheckboxes.Count.ShouldBeGreaterThan(0);
             bool allDisabled = roleCheckboxes.All(cb => cb.GetAttribute("disabled") != null);
             allDisabled.ShouldBeTrue();
@@ -107,7 +108,7 @@ public sealed class EditUserPageTests : IDisposable
     }
 
     [Fact]
-    public void EnablesRoleCheckboxes_WhenEditingAnotherUser()
+    public void EnablesRoleSwitches_WhenEditingAnotherUser()
     {
         // Arrange
         RegisterHttpClient(currentUserId: 2);
@@ -119,7 +120,7 @@ public sealed class EditUserPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            IReadOnlyList<AngleSharp.Dom.IElement> roleCheckboxes = cut.FindAll("input[type='checkbox']");
+            IReadOnlyList<AngleSharp.Dom.IElement> roleCheckboxes = cut.FindAll("button[role='switch']");
             roleCheckboxes.Count.ShouldBeGreaterThan(0);
             bool allEnabled = roleCheckboxes.All(cb => cb.GetAttribute("disabled") is null);
             allEnabled.ShouldBeTrue();
@@ -142,10 +143,152 @@ public sealed class EditUserPageTests : IDisposable
             p => p.Add(c => c.UserId, 1));
 
         // Assert
-        cut.FindAll("[role='status']").Count.ShouldBe(0);
+        cut.FindAll(".visually-hidden").Count.ShouldBe(0);
         cut.Find("#firstname").GetAttribute("value").ShouldBe("Jon");
         cut.Find("#email").GetAttribute("value").ShouldBe("jon@example.com");
-        cut.Find("#role-admin").HasAttribute("checked").ShouldBeTrue();
+        cut.Find("#role-admin").GetAttribute("aria-checked").ShouldBe("true");
+    }
+
+    [Fact]
+    public void ExplainsEachRole_WithItsHint()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.FindAll(".toggle-hint").Select(h => h.TextContent.Trim()).ToList().ShouldBe(
+            [
+                "Getur breytt öllu, líka notendum",
+                "Veitir engin aukin réttindi eins og er",
+                "Venjulegur aðgangur",
+            ]));
+    }
+
+    [Fact]
+    public void ShowsDeleteInDangerZone_WithConfirmDialog()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".form-panel-danger .form-panel-title").TextContent.ShouldBe("Hættusvæði");
+            cut.Find("#delete-user-dialog-message").TextContent.ShouldBe("Ertu viss um að þú viljir eyða notandanum \"Jon Jonsson\"?");
+        });
+    }
+
+    [Fact]
+    public void ShowsCancelThenSave_InSaveBar()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".save-bar-cancel").TextContent.Trim().ShouldBe("Hætta við");
+            cut.Find(".save-bar button[type='submit']").TextContent.Trim().ShouldBe("Vista");
+        });
+    }
+
+    [Fact]
+    public void ShowsUnsavedChanges_WhenFieldEdited()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+        cut.WaitForAssertion(() => cut.Find("#firstname"));
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
+
+        // Act
+        cut.Find("#firstname").Change("Nyr");
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.ShouldContain("Óvistaðar breytingar");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict, "Þú getur ekki eytt þínum eigin aðgangi.")]
+    [InlineData(HttpStatusCode.NotFound, "Notandi fannst ekki.")]
+    [InlineData(HttpStatusCode.InternalServerError, "Villa kom upp. Reyndu aftur síðar.")]
+    public void ShowsErrorInDialogAndStays_WhenDeleteFails(HttpStatusCode status, string expectedError)
+    {
+        // Arrange
+        RegisterHttpClient(onDelete: () => new HttpResponseMessage(status));
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("#delete-user-button").Click();
+        cut.Find("#delete-user-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#delete-user-dialog .confirm-dialog-error").TextContent.ShouldBe(expectedError));
+        navigation.Uri.ShouldBe("http://localhost/");
+    }
+
+    [Fact]
+    public void ShowsErrorInDialogAndStays_WhenDeleteRequestThrows()
+    {
+        // Arrange
+        RegisterHttpClient(onDelete: () => throw new HttpRequestException("Server error"));
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("#delete-user-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#delete-user-dialog .confirm-dialog-error").TextContent.ShouldBe("Villa kom upp. Reyndu aftur síðar."));
+        navigation.Uri.ShouldBe("http://localhost/");
+    }
+
+    [Fact]
+    public void ClearsDeleteError_WhenDialogIsOpenedAgain()
+    {
+        // Arrange
+        RegisterHttpClient(onDelete: () => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        cut.Find("#delete-user-dialog .btn-confirm").Click();
+        cut.WaitForAssertion(() => cut.Find("#delete-user-dialog .confirm-dialog-error"));
+
+        // Act
+        cut.Find("#delete-user-button").Click();
+
+        // Assert
+        cut.FindAll("#delete-user-dialog .confirm-dialog-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void LeavesWithoutAsking_AfterDeleteWithUnsavedChanges()
+    {
+        // Arrange
+        RegisterHttpClient(onDelete: () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        cut.Find("#firstname").Change("Nyr");
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("#delete-user-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        _context.JSInterop.VerifyNotInvoke("confirm");
     }
 
     public void Dispose()
@@ -153,10 +296,19 @@ public sealed class EditUserPageTests : IDisposable
         _context.Dispose();
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, int currentUserId = 99)
+    private IRenderedComponent<EditUserPage> RenderLoaded()
     {
-        EditUserPageMockHandler handler = new(delay);
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+        cut.WaitForAssertion(() => cut.Find("#delete-user-button"));
+        return cut;
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterHttpClient(bool delay = false, int currentUserId = 99, Func<HttpResponseMessage>? onDelete = null)
+    {
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        EditUserPageMockHandler handler = new(delay, onDelete);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         BunitAuthorizationContext authContext = _context.AddAuthorization();
@@ -182,7 +334,7 @@ public sealed class EditUserPageTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class EditUserPageMockHandler(bool delay = false) : HttpMessageHandler
+    private sealed class EditUserPageMockHandler(bool delay = false, Func<HttpResponseMessage>? onDelete = null) : HttpMessageHandler
     {
         private readonly UserEditDetails _user = new(
             FirstName: "Jon",
@@ -195,6 +347,11 @@ public sealed class EditUserPageTests : IDisposable
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (request.Method == HttpMethod.Delete && onDelete is not null)
+            {
+                return onDelete();
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)
