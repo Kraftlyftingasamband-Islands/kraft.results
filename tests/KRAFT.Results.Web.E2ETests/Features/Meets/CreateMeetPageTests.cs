@@ -179,7 +179,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
         // Assert
         string dialogType = await dialogShown.Task.WaitAsync(TimeSpan.FromMilliseconds(PageConstants.DefaultTimeoutMs), TestContext.Current.CancellationToken);
         dialogType.ShouldBe("confirm");
-        await Expect(page).ToHaveURLAsync(new Regex("/meets/create$"));
+        await Expect(heading).ToBeVisibleAsync();
         await Expect(page.Locator("#title")).ToHaveValueAsync("E2E Unsaved Meet");
     }
 
