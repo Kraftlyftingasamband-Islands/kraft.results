@@ -24,6 +24,13 @@ internal static class TestDataSeeder
     public const string NonAdminUsername = "e2e-reader";
     public const string NonAdminPassword = "e2e-reader-password";
 
+    // A second lifter in the seeded meet, after the seeded athlete in name order and without attempts,
+    // so the results entry page has a lifter below the first to move to.
+    public const string SecondLifterFirstName = "Valur";
+    public const string SecondLifterLastName = "Varason";
+
+    private const string SecondLifterSlug = "valur-varason";
+
     private const string SeededMeetTitle = TestSeedConstants.Meet.Title;
     private const string SeededCountryCode = TestSeedConstants.Country.Code;
 
@@ -35,6 +42,10 @@ internal static class TestDataSeeder
     private const decimal AthleteBodyWeight = 80.5m;
     private const int DefaultMeetTypeId = 1;
     private const int DefaultResultModeId = 1;
+
+    // The seeded athlete's own masters class has no short title in BaseSeedSql, and meet pages leave out lifters
+    // whose class has none, so the seeded lifter competes in the open class to show on them.
+    private const string OpenAgeCategorySlug = "open";
 
     private const int MaxPollAttempts = 40;
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
@@ -77,7 +88,18 @@ internal static class TestDataSeeder
 
         int clubId = await CreateClubAsync(httpClient, cancellationToken);
 
-        await CreateAthleteAsync(httpClient, clubId, cancellationToken);
+        await CreateAthleteAsync(
+            httpClient,
+            clubId,
+            TestSeedConstants.Athlete.FirstName,
+            TestSeedConstants.Athlete.LastName,
+            cancellationToken);
+        await CreateAthleteAsync(
+            httpClient,
+            clubId,
+            SecondLifterFirstName,
+            SecondLifterLastName,
+            cancellationToken);
 
         string meetSlug = await CreateMeetAsync(
             httpClient,
@@ -88,6 +110,7 @@ internal static class TestDataSeeder
         int meetId = await GetMeetIdAsync(httpClient, meetSlug, cancellationToken);
 
         int participationId = await AddParticipantAsync(httpClient, meetId, clubId, cancellationToken);
+        await AddParticipantAsync(httpClient, meetId, clubId, SecondLifterSlug, cancellationToken);
 
         await RecordAttemptAsync(
             httpClient,
@@ -192,11 +215,13 @@ internal static class TestDataSeeder
     private static async Task CreateAthleteAsync(
         HttpClient httpClient,
         int clubId,
+        string firstName,
+        string lastName,
         CancellationToken cancellationToken)
     {
         CreateAthleteCommand command = new(
-            FirstName: TestSeedConstants.Athlete.FirstName,
-            LastName: TestSeedConstants.Athlete.LastName,
+            FirstName: firstName,
+            LastName: lastName,
             CountryCode: SeededCountryCode,
             ClubId: clubId,
             DateOfBirth: TestSeedConstants.Athlete.DateOfBirth,
@@ -252,17 +277,25 @@ internal static class TestDataSeeder
         return meetDetails.MeetId;
     }
 
+    private static Task<int> AddParticipantAsync(
+        HttpClient httpClient,
+        int meetId,
+        int clubId,
+        CancellationToken cancellationToken) =>
+        AddParticipantAsync(httpClient, meetId, clubId, TestSeedConstants.Athlete.Slug, cancellationToken);
+
     private static async Task<int> AddParticipantAsync(
         HttpClient httpClient,
         int meetId,
         int clubId,
+        string athleteSlug,
         CancellationToken cancellationToken)
     {
         AddParticipantCommand command = new(
-            AthleteSlug: TestSeedConstants.Athlete.Slug,
+            AthleteSlug: athleteSlug,
             BodyWeight: AthleteBodyWeight,
             ClubId: clubId,
-            AgeCategorySlug: null);
+            AgeCategorySlug: OpenAgeCategorySlug);
 
         HttpResponseMessage response = await httpClient.PostAsJsonAsync(
             $"/meets/{meetId}/participants", command, cancellationToken);

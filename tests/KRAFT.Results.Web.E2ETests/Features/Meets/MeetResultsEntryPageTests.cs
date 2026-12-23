@@ -1,0 +1,271 @@
+using System.Text.RegularExpressions;
+
+using KRAFT.Results.Tests.Shared;
+
+using Microsoft.Playwright;
+
+using Shouldly;
+
+using static Microsoft.Playwright.Assertions;
+
+namespace KRAFT.Results.Web.E2ETests.Features.Meets;
+
+public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
+{
+    private const string AthleteName = $"{TestSeedConstants.Athlete.FirstName} {TestSeedConstants.Athlete.LastName}";
+    private const string SecondLifterName = $"{TestDataSeeder.SecondLifterFirstName} {TestDataSeeder.SecondLifterLastName}";
+    private const int PhoneWidth = 390;
+
+    private readonly PlaywrightFixture _fixture = fixture;
+
+    [Fact]
+    public async Task SavesTypedAttemptAsFailed_WhenMinusIsPressedAfterTheNumberAndTheFieldIsLeftWithEnter()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await _fixture.LoginAsync(page);
+        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
+        ILocator field = page.GetByLabel($"{AthleteName}, Réttstöðulyfta, 2. tilraun");
+        await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        try
+        {
+            // Act
+            await field.ClickAsync();
+            await field.PressSequentiallyAsync("272.5");
+            await field.PressAsync("-");
+            await field.PressAsync("Enter");
+
+            // Assert
+            await Expect(field).ToHaveValueAsync("272,5", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
+            await Expect(field).ToHaveClassAsync(new Regex("is-failed"));
+            await page.ReloadAsync();
+            await Expect(field).ToHaveValueAsync("272,5", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
+            await Expect(field).ToHaveAttributeAsync("data-good", "false");
+        }
+        finally
+        {
+            await field.FillAsync(string.Empty);
+            await field.BlurAsync();
+            await Expect(field).ToHaveClassAsync(new Regex("is-empty"), new LocatorAssertionsToHaveClassOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        }
+    }
+
+    [Fact]
+    public async Task MovesToTheNextField_WhenEnterIsPressed_AndBack_WhenShiftEnterIsPressed()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator first = await OpenFieldAsync(page, AthleteName, "Hnébeygja", 1);
+        ILocator second = page.GetByLabel($"{AthleteName}, Hnébeygja, 2. tilraun");
+        await first.FocusAsync();
+
+        // Act
+        await first.PressAsync("Enter");
+        await Expect(second).ToBeFocusedAsync();
+        await second.PressAsync("Shift+Enter");
+
+        // Assert
+        await Expect(first).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task MovesToTheSameFieldOfTheNextLifter_WhenArrowDownIsPressed_AndBack_WhenArrowUpIsPressed()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator upper = await OpenFieldAsync(page, AthleteName, "Bekkpressa", 2);
+        ILocator lower = page.GetByLabel($"{SecondLifterName}, Bekkpressa, 2. tilraun");
+        await upper.FocusAsync();
+
+        // Act
+        await upper.PressAsync("ArrowDown");
+        await Expect(lower).ToBeFocusedAsync();
+        await lower.PressAsync("ArrowUp");
+
+        // Assert
+        await Expect(upper).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task TogglesTheLift_WhenMinusIsPressedBeforeTheNumber()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator field = await OpenFieldAsync(page, AthleteName, "Hnébeygja", 1);
+        await field.FocusAsync();
+        await field.PressAsync("Home");
+
+        // Act
+        await field.PressAsync("-");
+
+        // Assert
+        await Expect(field).ToHaveValueAsync("200,0");
+        await Expect(field).ToHaveClassAsync(new Regex("is-failed"));
+        await Expect(field).ToHaveAttributeAsync("data-good", "false");
+
+        // Toggled back, the field is unchanged and leaving it saves nothing.
+        await field.PressAsync("-");
+        await Expect(field).ToHaveClassAsync(new Regex("is-good"));
+    }
+
+    [Fact]
+    public async Task MarksTheNumberTypedNextAsFailed_WhenMinusIsPressedOnAnEmptyField()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator field = await OpenFieldAsync(page, SecondLifterName, "Hnébeygja", 1);
+        await field.FocusAsync();
+
+        try
+        {
+            // Act
+            await field.PressAsync("-");
+            await field.PressSequentiallyAsync("180");
+
+            // Assert
+            await Expect(field).ToHaveValueAsync("180");
+            await Expect(field).ToHaveClassAsync(new Regex("is-failed"));
+            await Expect(field).ToHaveAttributeAsync("data-good", "false");
+        }
+        finally
+        {
+            // Emptied, the field is as it was when focused and leaving it saves nothing.
+            await field.FillAsync(string.Empty);
+        }
+    }
+
+    [Fact]
+    public async Task StartsTheNextVisitGood_WhenAFieldMarkedFailedWithMinusIsLeftEmpty()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator field = await OpenFieldAsync(page, SecondLifterName, "Hnébeygja", 2);
+        await field.FocusAsync();
+        await field.PressAsync("-");
+
+        try
+        {
+            // Act
+            await field.BlurAsync();
+            await field.FocusAsync();
+            await field.PressSequentiallyAsync("180");
+
+            // Assert
+            await Expect(field).ToHaveAttributeAsync("data-good", "true");
+            await Expect(field).ToHaveClassAsync(new Regex("is-good"));
+        }
+        finally
+        {
+            await field.FillAsync(string.Empty);
+        }
+    }
+
+    [Fact]
+    public async Task SavesAndShowsBothDecimals_WhenAWeightWithHundredthsIsTypedAndTheFieldIsLeft()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator field = await OpenFieldAsync(page, SecondLifterName, "Bekkpressa", 2);
+        await field.FocusAsync();
+        await field.FillAsync("102.25");
+
+        try
+        {
+            // Act
+            await field.BlurAsync();
+
+            // Assert
+            await Expect(field).ToHaveValueAsync("102,25");
+
+            // The plate warning is rendered only for a saved weight, so it shows once the save is done.
+            await Expect(field).ToHaveAttributeAsync("data-warning", "Ekki margfeldi af 2,5 kg", new LocatorAssertionsToHaveAttributeOptions { Timeout = PageConstants.DefaultTimeoutMs });
+            await page.ReloadAsync();
+            await Expect(field).ToHaveValueAsync("102,25", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        }
+        finally
+        {
+            await field.FillAsync(string.Empty);
+            await field.BlurAsync();
+            await Expect(field).ToHaveClassAsync(new Regex("is-empty"), new LocatorAssertionsToHaveClassOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        }
+    }
+
+    [Fact]
+    public async Task SwitchMarksTheLiftFailedAndGood_AndKeepsFocusInTheFieldInsideAPhoneViewport()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.SetViewportSizeAsync(PhoneWidth, 844);
+        ILocator field = await OpenFieldAsync(page, SecondLifterName, "Réttstöðulyfta", 3);
+        await field.FocusAsync();
+        ILocator failed = page.Locator(".attempt-pop").GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Ógilt", Exact = true });
+        ILocator good = page.Locator(".attempt-pop").GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Gilt", Exact = true });
+
+        try
+        {
+            await field.PressSequentiallyAsync("250");
+
+            // Act
+            await failed.ClickAsync();
+
+            // Assert
+            await Expect(field).ToHaveClassAsync(new Regex("is-failed"));
+            await Expect(field).ToBeFocusedAsync();
+            await Expect(failed).ToHaveAttributeAsync("aria-pressed", "true");
+            LocatorBoundingBoxResult box = await page.Locator(".attempt-pop").BoundingBoxAsync()
+                ?? throw new InvalidOperationException("The switch is not shown.");
+            box.X.ShouldBeGreaterThanOrEqualTo(0);
+            (box.X + box.Width).ShouldBeLessThanOrEqualTo(PhoneWidth);
+
+            await good.ClickAsync();
+            await Expect(field).ToHaveClassAsync(new Regex("is-good"));
+            await Expect(field).ToBeFocusedAsync();
+        }
+        finally
+        {
+            await field.FillAsync(string.Empty);
+        }
+    }
+
+    [Fact]
+    public async Task ShowsTheWeightWithOneDecimal_WhenTheSavedWeightIsTypedWithoutDecimalsAndTheFieldIsLeft()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator field = await OpenFieldAsync(page, AthleteName, "Bekkpressa", 1);
+        await field.FocusAsync();
+        await field.FillAsync("130");
+
+        // Act
+        await field.BlurAsync();
+
+        // Assert
+        await Expect(field).ToHaveValueAsync("130,0");
+    }
+
+    private async Task<ILocator> OpenFieldAsync(IPage page, string athlete, string discipline, int round)
+    {
+        await _fixture.LoginAsync(page);
+        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
+        ILocator field = page.GetByLabel($"{athlete}, {discipline}, {round}. tilraun");
+        await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // The keyboard handling is set up once the table has rendered and the circuit is live.
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('.entry-results')?._attemptEntry === true",
+            null,
+            new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        return field;
+    }
+}

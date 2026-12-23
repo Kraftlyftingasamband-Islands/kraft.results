@@ -9,6 +9,10 @@ public static class DisplayFormat
     public static string Weight(decimal value) =>
         value.ToString("0.0", IcelandicCulture);
 
+    // An attempt field shows every digit the database stores (two decimals), so editing never rounds a saved weight.
+    public static string AttemptWeight(decimal value) =>
+        value.ToString("0.0#", IcelandicCulture);
+
     public static string BodyWeight(decimal value) =>
         value.ToString("0.00", IcelandicCulture);
 

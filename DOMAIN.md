@@ -12,14 +12,14 @@ Domain concepts for KRAFT.Results — a powerlifting competition results managem
 
 ### Club identity fields
 
-A club has a full title and a **short name** (`TitleShort` on the entity). The short name is the display form used in dense contexts such as participation cards on meet results.
+A club has a full title and a **short name** (`TitleShort` on the entity). The short name is the display form used in dense contexts such as the results entry table.
 
 ### Club logo
 
 A club's logo is **optional** — `LogoImageFilename` holds a blob filename resolved against the configured `ImageBaseUrl` (rendered by the `ClubLogo` component using a pinned legacy image variant — see *Legacy image host*). Display fallback rules:
 
 - **Meet result tables** (public results on the meet page) — the club short name as text, linking to the club page when the club has a slug, with no logo. No club → empty cell. On an international meet the result tables, the points ranking and the registration list show the athlete's nationality instead of the club: the `CountryFlag` component's flag, centered under the column header "Land" (see *Domestic and international meets*).
-- **Participation cards** (`ParticipationCard`, only on the results-entry page) — logo when available, otherwise the club short name as text. Any unusable logo (missing, unsafe filename, or runtime 404) degrades to the short name.
+- **Results entry table** (`EntryRow`, only on the results-entry page) — logo when available, otherwise the club short name as text. Any unusable logo (missing, unsafe filename, or runtime 404) degrades to the short name. At an international meet the column is "Land" and shows the flag.
 - **Club-centric views** (clubs index, club details, team-competition standings) — logo shown beside the name; with no logo, or when the logo fails to load, a shield-shaped placeholder holding the club short name stands in (`ClubLogo` with `Shield`); with an empty short name, the shield icon.
 - **Athlete-centric views** (athlete details hero) — the club appears as a pill under the athlete's name: one link to the club page holding the small logo (the pinned `?width=64&height=64&crop=auto` variant, scaled by CSS) or, without a logo, the club short name as a round monogram, followed by the club's full name. A club without a slug renders the same pill as plain text, not a link. No club → no pill. The logo never replaces the name.
 
@@ -165,6 +165,16 @@ On the results-entry page each lifter has one "Breyta" button. Its dialog "Breyt
 - **Age category**: absent keeps the stored one. The lifter may be moved to the categories `AgeCategory.ResolveEligibleSlugs` gives for their date of birth and the meet date (only `open` without a date of birth); `MeetParticipation.EligibleAgeCategorySlugs` lists them. Sending the stored category is accepted even when the lifter is no longer eligible for it. Any other category answers 400 `Meets.AgeCategoryNotEligible`; an unknown slug answers 404 `Meets.AgeCategoryNotFound`.
 - **Club**: at a domestic meet a null club records no club. At an international meet a null club, or the stored one, keeps the stored club, and any other club answers 400 `Meets.ClubOnInternationalMeet`. An unknown club answers 400 `Teams.NotFound`. A club change alone recalculates nothing: team points are read by club at query time.
 - **Weight class**: derived again by § Weight class. Before saving, the dialog asks `GET .../weight-category?bodyWeight=&ageCategorySlug=` for the class the update would set, which changes nothing, and shows "Fer úr {X} kg í {Y} kg flokk" when the class would change.
+
+### Results entry
+
+Admins type finished results from a score sheet on `/meets/{slug}/results`. Lifters are grouped by age category and gender, then weight class, as on the public meet page, but within a class they are listed by name in Icelandic order, so a row never moves while results are typed; the place changes in its column. Each discipline of the meet has three open fields per lifter, empty until an attempt is typed. A field is saved when it is left changed; emptying a filled field deletes the attempt. A field shows the weight to the hundredth, as it is stored, so a saved 102,25 is neither rounded nor saved again.
+
+- **Unreadable** — a value that is not a weight above zero is not saved: "Ekki gild þyngd".
+- **Order** — a changed round lower than an earlier round, or higher than a later one, of the same discipline (failed rounds included) is not saved, and the message names that round and weight, e.g. "Lægra en 1. tilraun (210,0)". When a change to another round makes it valid, it is saved.
+- **Warnings** — a saved weight that is not a multiple of 2,5 kg, or more than 50 kg above the previous round, is marked but saved. The jump wins when both apply.
+
+**Úr leik** shows on the entry page when the lifter is banned on the meet date (see *Active ban*), or when all three rounds of one discipline are saved as failed. `Disqualified` alone does not show it: it is also true for a lifter with no good lift yet, such as one with failed rounds and empty fields left. Place shows only when the lifter is not disqualified and has one; total and IPF points show only when the lifter is not disqualified and has a total.
 
 ### Result modes
 

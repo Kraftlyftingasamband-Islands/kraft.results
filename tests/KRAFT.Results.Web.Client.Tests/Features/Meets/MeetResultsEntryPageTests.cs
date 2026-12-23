@@ -141,10 +141,10 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".p-club .country-flag").GetAttribute("title").ShouldBe("Ísland");
-            cut.Find(".p-club .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/is.svg");
-            cut.FindAll(".p-club .country-flag-code").Count.ShouldBe(0);
-            cut.Find(".card-col-headers").TextContent.ShouldContain("Land");
+            cut.Find(".entry-club .country-flag").GetAttribute("title").ShouldBe("Ísland");
+            cut.Find(".entry-club .country-flag img.country-flag-image").GetAttribute("src").ShouldBe("/images/flags/is.svg");
+            cut.FindAll(".entry-club .country-flag-code").Count.ShouldBe(0);
+            cut.Find(".entry-table thead").TextContent.ShouldContain("Land");
         });
     }
 
@@ -164,10 +164,10 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll(".p-card").Count.ShouldBe(1));
+        cut.WaitForAssertion(() => cut.FindAll(".entry-row").Count.ShouldBe(1));
         cut.FindAll(".country-flag").Count.ShouldBe(0);
-        cut.Find(".card-col-headers .col-header-center").TextContent.Trim().ShouldBe("Félag");
-        cut.Find("a.p-club").GetAttribute("href").ShouldBe("/teams/armann");
+        cut.FindAll(".entry-table thead th")[3].TextContent.Trim().ShouldBe("Félag");
+        cut.Find(".entry-club").TextContent.ShouldContain("Ármann");
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             cut.Find(".add-participant-form").ShouldNotBeNull();
-            cut.FindAll(".p-card").Count.ShouldBe(0);
+            cut.FindAll(".entry-row").Count.ShouldBe(0);
         });
     }
 
@@ -217,25 +217,50 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".p-meta").TextContent.ShouldContain("1990 · 82,50 kg");
+            cut.Find(".entry-meta").TextContent.ShouldBe("1990 · 82,50 kg");
             cut.FindAll("button.btn-edit-participant").Count.ShouldBe(1);
         });
     }
 
     [Fact]
-    public async Task ShowsInlineAttemptInput_WhenAttemptPillClicked()
+    public void ShowsThreeOpenFieldsForEachMeetDiscipline_WhenNoAttemptIsTyped()
     {
         // Arrange
-        RegisterAdmin([MakeParticipation(1, "Jón Jónsson", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)])]);
-        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
-        await cut.WaitForAssertionAsync(() => cut.FindAll("button.pill-clickable").Count.ShouldBeGreaterThan(0));
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
 
         // Act
-        IElement pill = cut.FindAll("button.pill-clickable")[0];
-        await cut.InvokeAsync(() => pill.Click());
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
 
         // Assert
-        cut.Find("input.inline-attempt-input").GetAttribute("value").ShouldBe("200,0");
+        cut.WaitForAssertion(() => cut.FindAll("input.attempt-input").Select(i => i.GetAttribute("data-slot")).ShouldBe(
+            ["1-1", "1-2", "1-3", "2-1", "2-2", "2-3", "3-1", "3-2", "3-3"]));
+    }
+
+    [Fact]
+    public void SetsUpAttemptEntryInTheBrowser_WhenLoaded()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => _context.JSInterop.Invocations.Select(i => i.Identifier).ShouldContain("Kraftresults.setupAttemptEntry"));
+    }
+
+    [Fact]
+    public void SetsUpAttemptEntryInTheBrowser_WhenTheMeetLoadsAfterTheFirstRender()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")], responseDelay: TimeSpan.FromMilliseconds(50));
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("input.attempt-input").ShouldNotBeEmpty());
+        cut.WaitForAssertion(() => _context.JSInterop.Invocations.Select(i => i.Identifier).ShouldContain("Kraftresults.setupAttemptEntry"));
     }
 
     [Fact]
@@ -256,11 +281,11 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll(".card-section h3").Select(h => h.TextContent).ShouldBe(
+            cut.FindAll(".entry-group > h2").Select(h => h.TextContent).ShouldBe(
                 ["M — Junior", "M — Open", "F — Open"]);
-            cut.FindAll(".card-section h4").Select(h => h.TextContent).ShouldBe(
+            cut.FindAll(".entry-class").Select(h => h.TextContent).ShouldBe(
                 ["74 kg", "83 kg", "93 kg", "63 kg"]);
-            cut.FindAll(".p-name").Select(n => n.TextContent).ShouldBe(
+            cut.FindAll(".entry-athlete").Select(n => n.TextContent).ShouldBe(
                 ["Ungur Maður", "Opinn Léttur", "Opinn Þungur", "Opin Kona"]);
         });
     }
@@ -282,8 +307,8 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll(".card-section h3").Select(h => h.TextContent).ShouldBe(["M — Junior", "M — Open"]);
-            cut.FindAll(".p-name").Select(n => n.TextContent).ShouldBe(["Ungur Maður", "Opinn Maður"]);
+            cut.FindAll(".entry-group > h2").Select(h => h.TextContent).ShouldBe(["M — Junior", "M — Open"]);
+            cut.FindAll(".entry-athlete").Select(n => n.TextContent).ShouldBe(["Ungur Maður", "Opinn Maður"]);
         });
     }
 
@@ -367,11 +392,12 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         bool publishedResults = true,
         bool isInternational = false,
         bool showBodyWeight = true,
-        string resultMode = "Standard")
+        string resultMode = "Standard",
+        TimeSpan responseDelay = default)
     {
         List<string> requestedPaths = [];
         MeetDetailsPageMockHandler mock = new(participations, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode);
-        RecordingHandler handler = new(mock, requestedPaths);
+        RecordingHandler handler = new(new DelayingHandler(mock, responseDelay), requestedPaths);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization().SetRoles("Admin");
@@ -385,6 +411,20 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         {
             paths.Add(request.RequestUri?.AbsolutePath ?? string.Empty);
             return base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    // A real API answers after the page's first render; the mock answers at once unless delayed.
+    private sealed class DelayingHandler(HttpMessageHandler inner, TimeSpan delay) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay, cancellationToken);
+            }
+
+            return await base.SendAsync(request, cancellationToken);
         }
     }
 

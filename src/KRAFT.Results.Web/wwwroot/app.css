@@ -744,7 +744,6 @@ h1:focus {
 
 /* Card state overrides — modifier classes applied via CssClass to Card's article */
 .sc-card-first { --card-bg: color-mix(in oklch, var(--color-primary) 2%, transparent); }
-.p-card-dq { --card-bg: color-mix(in oklch, var(--color-text-muted) 8%, transparent); }
 .card-flush { --card-padding: 0; overflow: hidden; }
 .card-container { container-type: inline-size; }
 .card-half { flex: 0 0 calc(50% - 8px); min-width: 0; }
@@ -1116,4 +1115,55 @@ h1:focus {
 
 .user-form .btn-delete-ghost:hover {
     background: var(--color-danger-bg);
+}
+
+/* Results entry: the Gilt/Ógilt switch app.js moves under the focused attempt field. */
+.attempt-pop {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(calc(-50% + var(--attempt-pop-shift, 0px)));
+    z-index: 10;
+    width: max-content;
+    padding: 4px;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+}
+
+.attempt-pop-note {
+    margin: 3px 5px 5px;
+    max-width: 10rem;
+    font-size: var(--text-xs);
+}
+
+.attempt-switch {
+    display: flex;
+    padding: 2px;
+    border-radius: 6px;
+    background: var(--switch-bg);
+}
+
+.attempt-switch button {
+    height: 2.5rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--switch-text);
+    cursor: pointer;
+}
+
+.attempt-switch button[aria-pressed="true"] {
+    background: var(--color-white);
+    box-shadow: var(--shadow-sm);
+    color: var(--attempt-good-fg);
+}
+
+.attempt-switch button[data-good="false"][aria-pressed="true"] {
+    color: var(--attempt-bad-fg);
 }

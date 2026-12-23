@@ -108,6 +108,52 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
     }
 
     [Fact]
+    public async Task BannedOnMeetDate_IsTrueInListAndSingleParticipation_WhenBanCoversMeetDate()
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync("BanFlag", "m", new DateOnly(1991, 2, 3));
+        _banAthleteSlugsToClear.Add(athleteSlug);
+        (int meetId, string meetSlug) = await CreateMeetAndGetIdAsync(new DateOnly(2025, 6, 14));
+        int participationId = await AddParticipantAsync(meetId, athleteSlug, 80.5m);
+        await InsertBanCoveringDateAsync(athleteSlug, new DateOnly(2025, 6, 14), new DateOnly(2025, 6, 14));
+
+        // Act
+        IReadOnlyList<MeetParticipation>? participations = await _authorizedHttpClient
+            .GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{meetSlug}/participations", CancellationToken.None);
+        MeetParticipation? single = await _authorizedHttpClient
+            .GetFromJsonAsync<MeetParticipation>($"/meets/{meetId}/participations/{participationId}", CancellationToken.None);
+
+        // Assert
+        participations.ShouldNotBeNull();
+        participations.Single(p => p.ParticipationId == participationId).BannedOnMeetDate.ShouldBeTrue();
+        single.ShouldNotBeNull();
+        single.BannedOnMeetDate.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task BannedOnMeetDate_IsFalseInListAndSingleParticipation_WhenBanEndsBeforeMeetDate()
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync("BanOld", "m", new DateOnly(1991, 2, 3));
+        _banAthleteSlugsToClear.Add(athleteSlug);
+        (int meetId, string meetSlug) = await CreateMeetAndGetIdAsync(new DateOnly(2025, 6, 14));
+        int participationId = await AddParticipantAsync(meetId, athleteSlug, 80.5m);
+        await InsertBanCoveringDateAsync(athleteSlug, new DateOnly(2024, 1, 1), new DateOnly(2025, 6, 13));
+
+        // Act
+        IReadOnlyList<MeetParticipation>? participations = await _authorizedHttpClient
+            .GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{meetSlug}/participations", CancellationToken.None);
+        MeetParticipation? single = await _authorizedHttpClient
+            .GetFromJsonAsync<MeetParticipation>($"/meets/{meetId}/participations/{participationId}", CancellationToken.None);
+
+        // Assert
+        participations.ShouldNotBeNull();
+        participations.Single(p => p.ParticipationId == participationId).BannedOnMeetDate.ShouldBeFalse();
+        single.ShouldNotBeNull();
+        single.BannedOnMeetDate.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task BannedAthlete_IsExcludedFromRankings_WhileUnbannedAthleteIsRanked()
     {
         // Arrange

@@ -44,6 +44,7 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
                     IsRaw = meet.IsRaw,
                     meet.Category,
                     p.Disqualified,
+                    BannedOnMeetDate = p.Athlete.Bans.Any(b => b.FromDate.Date <= meet.StartDate.Date && b.ToDate.Date >= meet.StartDate.Date),
                     GenderDisplay = p.Athlete.Gender == "f" ? "Konur" : "Karlar",
                     Attempts = p.Attempts
                         .Where(a => a.Round < 4)
@@ -110,6 +111,7 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
         {
             TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(row.Attempts.Select(a => a.Records), row.Gender),
             ClubId = row.ClubId,
+            BannedOnMeetDate = row.BannedOnMeetDate,
             EligibleAgeCategorySlugs = AgeCategory.ResolveEligibleSlugs(row.AthleteDoB, DateOnly.FromDateTime(row.MeetStartDate)),
         };
     }

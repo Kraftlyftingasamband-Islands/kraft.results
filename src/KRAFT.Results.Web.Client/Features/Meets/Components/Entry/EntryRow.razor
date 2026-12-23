@@ -1,0 +1,331 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+
+@inject HttpClient HttpClient
+
+<tr class="entry-row">
+    @if (ClassRowCount > 0)
+    {
+        <th scope="rowgroup" rowspan="@ClassRowCount" class="entry-class">@WeightClass kg</th>
+    }
+    <td class="entry-place">
+        @if (Place is int place and >= 1 and <= 3)
+        {
+            <MedalBadge Rank="place" />
+        }
+        else
+        {
+            @(Place?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "–")
+        }
+    </td>
+    <td class="entry-name">
+        <NavLink class="entry-athlete" href="@($"/athletes/{_participation.AthleteSlug}")">@_participation.Athlete</NavLink>
+        @if (IsOut)
+        {
+            <span class="entry-out">Úr leik</span>
+        }
+        <span class="entry-meta">@_participation.YearOfBirth · @DisplayFormat.BodyWeight(_participation.BodyWeight) kg</span>
+    </td>
+    <td class="entry-club">
+        @if (IsInternational)
+        {
+            <CountryFlag Country="_participation.Country" />
+        }
+        else if (!string.IsNullOrWhiteSpace(_participation.Club))
+        {
+            <ClubLogo Filename="@_participation.ClubLogoImageFilename"
+                      Alt="@_participation.Club"
+                      FallbackText="@_participation.Club"
+                      Size="ClubLogoSize.Small" />
+        }
+    </td>
+    @foreach (Discipline discipline in Disciplines)
+    {
+        Discipline d = discipline;
+        string? message = DisciplineMessage(d);
+        <td class="entry-lift">
+            <span class="entry-lift-label" aria-hidden="true">@d.ToDisplayName()</span>
+            <div class="entry-trio-wrap">
+                <div class="entry-trio">
+                    @for (short round = 1; round <= 3; round++)
+                    {
+                        short r = round;
+                        EntrySlot slot = _slots[(d, r)];
+                        <AttemptField @key="r"
+                                      Id="@($"attempt-{_participation.ParticipationId}-{(int)d}-{r}")"
+                                      Label="@($"{_participation.Athlete}, {d.ToDisplayName()}, {r}. tilraun")"
+                                      Slot="@($"{(int)d}-{r}")"
+                                      Text="@slot.Text"
+                                      Good="slot.Good"
+                                      Invalid="@(Error(d, r) is not null)"
+                                      MessageId="@MessageId(d)"
+                                      Warning="@Warning(d, r)"
+                                      OnCommit="e => CommitAsync(d, r, e)" />
+                    }
+                </div>
+                @if (message is not null)
+                {
+                    <p class="entry-message" id="@MessageId(d)">@message</p>
+                }
+            </div>
+        </td>
+    }
+    <td class="entry-total">@(ShowsTotal ? DisplayFormat.Weight(_participation.Total) : "–")</td>
+    <td class="entry-points">@(ShowsTotal && _participation.IpfPoints > 0 ? DisplayFormat.Points(_participation.IpfPoints) : string.Empty)</td>
+    <td class="entry-edit">
+        <button type="button"
+                class="btn-edit-participant"
+                aria-label="@($"Breyta: {_participation.Athlete}")"
+                @onclick="ShowEditDialog">Breyta</button>
+        <EditParticipantDialog @ref="_editDialog"
+                               Id="@($"edit-participant-{_participation.ParticipationId}")"
+                               Participation="_participation"
+                               IsInternational="IsInternational"
+                               OnSave="SaveDetailsAsync"
+                               OnRemove="RemoveAsync"
+                               ErrorMessage="@_editErrorMessage"
+                               IsLoading="_isSaving" />
+    </td>
+</tr>
+
+@code {
+    private const string SaveError = "Villa kom upp. Reyndu aftur.";
+    private const string EditError = "Villa kom upp. Reyndu aftur síðar.";
+
+    private readonly Dictionary<(Discipline, short), EntrySlot> _slots = [];
+    private readonly HashSet<(Discipline, short)> _queued = [];
+    private readonly AttemptSaveQueue _saves = new();
+    private MeetParticipation _participation = null!;
+    private MeetParticipation? _lastParameter;
+    private EditParticipantDialog? _editDialog;
+    private string? _editErrorMessage;
+    private bool _isSaving;
+
+    [Parameter, EditorRequired]
+    public required MeetParticipation Participation { get; init; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Discipline> Disciplines { get; init; }
+
+    [Parameter]
+    public bool IsInternational { get; init; }
+
+    [Parameter, EditorRequired]
+    public required string WeightClass { get; init; }
+
+    // The number of rows in the weight class on its first row, which carries the class label; zero on the others.
+    [Parameter]
+    public int ClassRowCount { get; init; }
+
+    [Parameter]
+    public EventCallback OnParticipantChanged { get; init; }
+
+    [Parameter]
+    public EventCallback<string> OnSaveError { get; init; }
+
+    private int? Place => !_participation.Disqualified && _participation.Rank > 0 && _participation.Rank < int.MaxValue - 1
+        ? _participation.Rank
+        : null;
+
+    private bool ShowsTotal => !_participation.Disqualified && _participation.Total > 0;
+
+    // DOMAIN.md § Results entry: a ban on the meet date, or three saved failed rounds in one discipline.
+    // Disqualified alone also covers a lifter who has not lifted yet, so it does not count.
+    private bool IsOut =>
+        _participation.BannedOnMeetDate
+        || Disciplines.Any(d => Enumerable.Range(1, 3).All(r => _slots[(d, (short)r)].Saved is { Good: false, Weight: > 0 }));
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_lastParameter, Participation))
+        {
+            return;
+        }
+
+        _lastParameter = Participation;
+        _participation = Participation;
+
+        foreach (Discipline discipline in Disciplines)
+        {
+            for (short round = 1; round <= 3; round++)
+            {
+                EntrySlot slot = _slots.TryGetValue((discipline, round), out EntrySlot? existing) ? existing : new EntrySlot();
+                _slots[(discipline, round)] = slot;
+                AttemptValue? saved = SavedAttempt(Participation, discipline, round);
+
+                // A field with a change still to save keeps what was typed.
+                if (existing is null || existing.IsSaved)
+                {
+                    slot.Show(saved);
+                }
+                else
+                {
+                    slot.Saved = saved;
+                }
+            }
+        }
+    }
+
+    private static AttemptValue? SavedAttempt(MeetParticipation participation, Discipline discipline, short round) =>
+        participation.Attempts.FirstOrDefault(a => a.Discipline == discipline && a.Round == round) is { Weight: > 0 } attempt
+            ? new AttemptValue(attempt.Weight, attempt.IsGood)
+            : null;
+
+    private string MessageId(Discipline discipline) =>
+        $"attempt-message-{_participation.ParticipationId}-{(int)discipline}";
+
+    private List<string> Texts(Discipline discipline) =>
+        [.. Enumerable.Range(1, 3).Select(r => _slots[(discipline, (short)r)].Text)];
+
+    private string? Error(Discipline discipline, short round) =>
+        AttemptChecks.Error(Texts(discipline), round - 1, changed: !_slots[(discipline, round)].IsSaved);
+
+    private string? DisciplineMessage(Discipline discipline) =>
+        Enumerable.Range(1, 3).Select(r => Error(discipline, (short)r)).FirstOrDefault(m => m is not null);
+
+    private string? Warning(Discipline discipline, short round)
+    {
+        EntrySlot slot = _slots[(discipline, round)];
+
+        if (slot.Saved is not { } saved || !slot.IsSaved)
+        {
+            return null;
+        }
+
+        decimal? previous = round > 1 && AttemptChecks.TryRead(_slots[(discipline, (short)(round - 1))].Text, out decimal weight)
+            ? weight
+            : null;
+
+        return AttemptChecks.Warning(saved.Weight, previous);
+    }
+
+    private async Task CommitAsync(Discipline discipline, short round, AttemptCommitEventArgs e)
+    {
+        EntrySlot slot = _slots[(discipline, round)];
+        string text = e.Value.Trim();
+        slot.Text = AttemptChecks.TryRead(text, out decimal weight) ? DisplayFormat.AttemptWeight(weight) : text;
+        slot.Good = slot.IsEmpty || e.Good;
+
+        // A change can make another round of the discipline valid again, so each of its rounds is looked at.
+        List<Task> saves = [];
+        for (short r = 1; r <= 3; r++)
+        {
+            short other = r;
+            if (!_queued.Contains((discipline, other)) && IsReadyToSave(discipline, other))
+            {
+                _queued.Add((discipline, other));
+                saves.Add(_saves.EnqueueAsync(() => SaveAsync(discipline, other)));
+            }
+        }
+
+        await Task.WhenAll(saves);
+    }
+
+    private bool IsReadyToSave(Discipline discipline, short round)
+    {
+        EntrySlot slot = _slots[(discipline, round)];
+        return !slot.IsSaved && slot.TryGetValue(out _) && Error(discipline, round) is null;
+    }
+
+    private async Task SaveAsync(Discipline discipline, short round)
+    {
+        _queued.Remove((discipline, round));
+
+        if (!IsReadyToSave(discipline, round))
+        {
+            return;
+        }
+
+        EntrySlot slot = _slots[(discipline, round)];
+        slot.TryGetValue(out AttemptValue? value);
+        string path = $"/meets/{_participation.MeetId}/participants/{_participation.ParticipationId}/attempts/{(int)discipline}/{round}";
+
+        try
+        {
+            using HttpResponseMessage response = value is { } attempt
+                ? await HttpClient.PutAsJsonAsync(path, new RecordAttemptCommand(attempt.Weight, attempt.Good))
+                : await HttpClient.DeleteAsync(path);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                await OnSaveError.InvokeAsync(SaveError);
+                return;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            await OnSaveError.InvokeAsync(SaveError);
+            return;
+        }
+
+        slot.Saved = value;
+        await RefreshAsync();
+        StateHasChanged();
+    }
+
+    // Place, total and points come from the server; the row stays where it is.
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            MeetParticipation? fresh = await HttpClient.GetFromJsonAsync<MeetParticipation>(
+                $"/meets/{_participation.MeetId}/participations/{_participation.ParticipationId}");
+
+            if (fresh is not null)
+            {
+                _participation = fresh;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            // The saved attempt stands; place and total catch up on the next save.
+        }
+    }
+
+    private async Task ShowEditDialog()
+    {
+        _editErrorMessage = null;
+        await (_editDialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task SaveDetailsAsync(UpdateParticipationCommand command)
+    {
+        await ChangeParticipantAsync(() => HttpClient.PatchAsJsonAsync(
+            $"/meets/{_participation.MeetId}/participations/{_participation.ParticipationId}",
+            command));
+    }
+
+    private async Task RemoveAsync()
+    {
+        await ChangeParticipantAsync(() => HttpClient.DeleteAsync(
+            $"/meets/{_participation.MeetId}/participants/{_participation.ParticipationId}"));
+    }
+
+    private async Task ChangeParticipantAsync(Func<Task<HttpResponseMessage>> send)
+    {
+        try
+        {
+            _isSaving = true;
+            _editErrorMessage = null;
+
+            using HttpResponseMessage response = await send();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _editErrorMessage = EditError;
+                return;
+            }
+
+            await (_editDialog?.CloseAsync() ?? Task.CompletedTask);
+            await OnParticipantChanged.InvokeAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _editErrorMessage = EditError;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}
