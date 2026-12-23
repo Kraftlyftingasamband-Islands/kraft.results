@@ -20,7 +20,7 @@ public sealed partial class DateFormatConventionTests
     private static readonly string[] AllowlistedPathSuffixes =
     [
         Path.Combine("Features", "Athletes", "AthleteForm.razor"),
-        Path.Combine("Features", "Meets", "AddParticipantForm.razor"),
+        Path.Combine("Features", "Meets", "Components", "Entry", "AddParticipantForm.razor"),
     ];
 
     [Fact]
