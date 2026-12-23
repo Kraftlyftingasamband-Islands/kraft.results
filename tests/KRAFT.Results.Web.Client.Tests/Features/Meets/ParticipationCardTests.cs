@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 
 using Bunit;
 
@@ -7,6 +8,7 @@ using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -457,6 +459,161 @@ public sealed class ParticipationCardTests : IDisposable
         cut.FindAll(".country-flag").Count.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData("blur")]
+    [InlineData("Enter")]
+    [InlineData("Tab")]
+    public async Task FilledAttempt_WhenEmptiedAndLeft_SendsDeleteForThatAttempt(string leaveBy)
+    {
+        // Arrange
+        IRenderedComponent<ParticipationCard> cut = RenderAdminCard(
+            MakeParticipation([new MeetAttempt(Discipline.Squat, 2, 200m, true)]));
+        AngleSharp.Dom.IElement input = await OpenAttemptInputAsync(cut, round: 2);
+
+        // Act
+        await cut.InvokeAsync(() => input.Input(string.Empty));
+        await LeaveAsync(cut, input, leaveBy);
+
+        // Assert
+        _httpHandler.Requests.ShouldContain((HttpMethod.Delete, $"/meets/1/participants/1/attempts/{(int)Discipline.Squat}/2"));
+    }
+
+    [Fact]
+    public async Task FilledAttempt_WhenEmptied_ShowsEmptyPill()
+    {
+        // Arrange
+        IRenderedComponent<ParticipationCard> cut = RenderAdminCard(
+            MakeParticipation([new MeetAttempt(Discipline.Squat, 1, 200m, true)]));
+        AngleSharp.Dom.IElement input = await OpenAttemptInputAsync(cut, round: 1);
+
+        // Act
+        await cut.InvokeAsync(() => input.Input(string.Empty));
+        await cut.InvokeAsync(() => input.Blur());
+
+        // Assert
+        cut.FindAll(".pill")[0].TextContent.ShouldNotContain("200");
+        cut.FindAll(".attempt-error").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task FilledAttempt_WhenEmptiedBeforeAHigherLaterRound_SendsDeleteWithoutOrderCheck()
+    {
+        // Arrange
+        IRenderedComponent<ParticipationCard> cut = RenderAdminCard(MakeParticipation(
+        [
+            new MeetAttempt(Discipline.Squat, 1, 200m, true),
+            new MeetAttempt(Discipline.Squat, 2, 210m, true),
+        ]));
+        AngleSharp.Dom.IElement input = await OpenAttemptInputAsync(cut, round: 2);
+
+        // Act
+        await cut.InvokeAsync(() => input.Input(string.Empty));
+        await cut.InvokeAsync(() => input.Blur());
+
+        // Assert
+        cut.FindAll(".attempt-error").Count.ShouldBe(0);
+        _httpHandler.Requests.ShouldContain((HttpMethod.Delete, $"/meets/1/participants/1/attempts/{(int)Discipline.Squat}/2"));
+    }
+
+    [Fact]
+    public async Task FilledAttempt_WhenDeleted_ShowsRefreshedTotalAndNotifiesParent()
+    {
+        // Arrange
+        MeetParticipation participation = MakeParticipation(
+            [new MeetAttempt(Discipline.Squat, 1, 200m, true), new MeetAttempt(Discipline.Squat, 2, 210m, true)]) with { Total = 210m };
+        _httpHandler.Refreshed = participation with { Total = 200m, Attempts = [new MeetAttempt(Discipline.Squat, 1, 200m, true)] };
+        int parentNotified = 0;
+
+        IRenderedComponent<ParticipationCard> cut = _context.Render<ParticipationCard>(
+            p => p.Add(c => c.Participation, participation)
+                  .Add(c => c.ShowIpfPoints, false)
+                  .Add(c => c.ShowClub, false)
+                  .Add(c => c.IncludedDisciplines, new Dictionary<Discipline, bool> { [Discipline.Squat] = true })
+                  .Add(c => c.DesktopGridTemplate, "auto")
+                  .Add(c => c.IsAdmin, true)
+                  .Add(c => c.OnBodyWeightUpdated, () => parentNotified++));
+        AngleSharp.Dom.IElement input = await OpenAttemptInputAsync(cut, round: 2);
+
+        // Act
+        await cut.InvokeAsync(() => input.Input(string.Empty));
+        await cut.InvokeAsync(() => input.Blur());
+
+        // Assert
+        cut.Find(".p-total").TextContent.ShouldContain("200,0");
+        parentNotified.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task FilledAttempt_WhenEscapePressed_SendsNoRequest()
+    {
+        // Arrange
+        IRenderedComponent<ParticipationCard> cut = RenderAdminCard(
+            MakeParticipation([new MeetAttempt(Discipline.Squat, 1, 200m, true)]));
+        AngleSharp.Dom.IElement input = await OpenAttemptInputAsync(cut, round: 1);
+
+        // Act
+        await cut.InvokeAsync(() => input.Input(string.Empty));
+        await cut.InvokeAsync(() => input.KeyDown(new KeyboardEventArgs { Key = "Escape" }));
+
+        // Assert
+        _httpHandler.Requests.ShouldBeEmpty();
+        cut.FindAll(".pill")[0].TextContent.Trim().ShouldBe("200,0");
+    }
+
+    [Fact]
+    public async Task EmptyAttempt_WhenLeftEmpty_SendsNoRequest()
+    {
+        // Arrange
+        IRenderedComponent<ParticipationCard> cut = RenderAdminCard(MakeParticipation([]));
+        AngleSharp.Dom.IElement input = await OpenAttemptInputAsync(cut, round: 1);
+
+        // Act
+        await cut.InvokeAsync(() => input.Blur());
+
+        // Assert
+        _httpHandler.Requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task FilledAttempt_WhenDeleteIsRejected_KeepsPreviousValueAndReportsError()
+    {
+        // Arrange
+        _httpHandler.DeleteStatus = HttpStatusCode.InternalServerError;
+        string? reportedError = null;
+        IRenderedComponent<ParticipationCard> cut = RenderAdminCard(
+            MakeParticipation([new MeetAttempt(Discipline.Squat, 1, 200m, true)]),
+            error => reportedError = error);
+        AngleSharp.Dom.IElement input = await OpenAttemptInputAsync(cut, round: 1);
+
+        // Act
+        await cut.InvokeAsync(() => input.Input(string.Empty));
+        await cut.InvokeAsync(() => input.Blur());
+
+        // Assert
+        cut.FindAll(".pill")[0].TextContent.Trim().ShouldBe("200,0");
+        reportedError.ShouldBe("Villa kom upp. Reyndu aftur.");
+    }
+
+    [Fact]
+    public async Task FilledAttempt_WhenDeleteCannotReachServer_KeepsPreviousValueAndReportsError()
+    {
+        // Arrange
+        _httpHandler.ThrowOnDelete = true;
+        string? reportedError = null;
+        IRenderedComponent<ParticipationCard> cut = RenderAdminCard(
+            MakeParticipation([new MeetAttempt(Discipline.Squat, 1, 200m, true)]),
+            error => reportedError = error);
+        AngleSharp.Dom.IElement input = await OpenAttemptInputAsync(cut, round: 1);
+
+        // Act
+        await cut.InvokeAsync(() => input.Input(string.Empty));
+        await cut.InvokeAsync(() => input.Blur());
+
+        // Assert
+        cut.FindAll(".pill")[0].TextContent.Trim().ShouldBe("200,0");
+        reportedError.ShouldBe("Villa kom upp. Reyndu aftur.");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -520,6 +677,34 @@ public sealed class ParticipationCardTests : IDisposable
             Disqualified: false,
             Attempts: attempts);
 
+    private static async Task LeaveAsync(IRenderedComponent<ParticipationCard> cut, AngleSharp.Dom.IElement input, string leaveBy)
+    {
+        if (leaveBy == "blur")
+        {
+            await cut.InvokeAsync(() => input.Blur());
+            return;
+        }
+
+        await cut.InvokeAsync(() => input.KeyDown(new KeyboardEventArgs { Key = leaveBy }));
+    }
+
+    private static async Task<AngleSharp.Dom.IElement> OpenAttemptInputAsync(IRenderedComponent<ParticipationCard> cut, int round)
+    {
+        AngleSharp.Dom.IElement pill = cut.FindAll("button.pill-clickable")[round - 1];
+        await cut.InvokeAsync(() => pill.Click());
+        return cut.Find("input.inline-attempt-input");
+    }
+
+    private IRenderedComponent<ParticipationCard> RenderAdminCard(MeetParticipation participation, Action<string>? onSaveError = null) =>
+        _context.Render<ParticipationCard>(
+            p => p.Add(c => c.Participation, participation)
+                  .Add(c => c.ShowIpfPoints, false)
+                  .Add(c => c.ShowClub, false)
+                  .Add(c => c.IncludedDisciplines, new Dictionary<Discipline, bool> { [Discipline.Squat] = true })
+                  .Add(c => c.DesktopGridTemplate, "auto")
+                  .Add(c => c.IsAdmin, true)
+                  .Add(c => c.OnSaveError, onSaveError ?? (_ => { })));
+
     private IRenderedComponent<ParticipationCard> RenderReadOnly(MeetParticipation participation) =>
         _context.Render<ParticipationCard>(
             p => p.Add(c => c.Participation, participation)
@@ -541,15 +726,39 @@ public sealed class ParticipationCardTests : IDisposable
 
     private sealed class FakeHttpHandler : HttpMessageHandler
     {
+        public List<(HttpMethod Method, string Path)> Requests { get; } = [];
+
+        public HttpStatusCode DeleteStatus { get; set; } = HttpStatusCode.NoContent;
+
+        public bool ThrowOnDelete { get; set; }
+
+        public MeetParticipation? Refreshed { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            // PUT (save attempt) succeeds; GET (refresh) fails so RefreshParticipation is silently ignored
-            HttpStatusCode status = request.Method == HttpMethod.Get
-                ? HttpStatusCode.ServiceUnavailable
-                : HttpStatusCode.OK;
-            return Task.FromResult(new HttpResponseMessage(status));
+            Requests.Add((request.Method, request.RequestUri!.AbsolutePath));
+
+            if (request.Method == HttpMethod.Delete)
+            {
+                if (ThrowOnDelete)
+                {
+                    throw new HttpRequestException("Connection refused");
+                }
+
+                return Task.FromResult(new HttpResponseMessage(DeleteStatus));
+            }
+
+            // Without a refreshed participation the GET (refresh) fails, so RefreshParticipation is silently ignored
+            if (request.Method == HttpMethod.Get)
+            {
+                return Task.FromResult(Refreshed is null
+                    ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(Refreshed) });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
         }
     }
 }
