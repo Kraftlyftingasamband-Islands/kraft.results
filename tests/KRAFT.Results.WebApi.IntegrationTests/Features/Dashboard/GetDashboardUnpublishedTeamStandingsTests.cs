@@ -145,10 +145,11 @@ public sealed class GetDashboardUnpublishedTeamStandingsTests(CollectionFixture 
 
     private async Task AddLifterAsync(int meetId, int clubId, decimal bodyWeight, decimal squat, decimal bench, decimal deadlift)
     {
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _adminHttpClient, _athleteSlug, clubId, meetId);
+
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(_athleteSlug)
             .WithBodyWeight(bodyWeight)
-            .WithClubId(clubId)
             .WithAgeCategorySlug("open")
             .Build();
 

@@ -638,10 +638,11 @@ public sealed class GetTeamCompetitionTests(CollectionFixture fixture) : IAsyncL
         int? clubId,
         decimal bodyWeight = 82.0m)
     {
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, athleteSlug, clubId, meetId);
+
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
             .WithBodyWeight(bodyWeight)
-            .WithClubId(clubId)
             .Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(

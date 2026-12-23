@@ -249,9 +249,10 @@ public sealed class GetClubDetailsMemberActivityTests(CollectionFixture fixture)
 
     private async Task<int> AddParticipantAsync(int meetId, string athleteSlug, int clubId)
     {
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, athleteSlug, clubId, meetId);
+
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
-            .WithClubId(clubId)
             .Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(

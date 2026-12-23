@@ -246,9 +246,10 @@ public sealed class DeleteClubTests(CollectionFixture fixture) : IAsyncLifetime
         MeetDetails? meet = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"/meets/{meetSlug}", CancellationToken.None);
         int meetId = meet!.MeetId;
 
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, athleteSlug, clubId, meetId);
+
         AddParticipantCommand participantCommand = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
-            .WithClubId(clubId)
             .Build();
         HttpResponseMessage participantResponse = await _authorizedHttpClient.PostAsJsonAsync(
             $"/meets/{meetId}/participants", participantCommand, CancellationToken.None);

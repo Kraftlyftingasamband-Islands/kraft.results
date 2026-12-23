@@ -68,7 +68,7 @@ public sealed class WeightClassChangeRecordTests(CollectionFixture fixture) : IA
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
             $"/meets/{meetId}/participations/{moverId}",
-            new UpdateParticipationCommand(90m, null, null),
+            new UpdateParticipationCommand(90m, null),
             CancellationToken.None);
         await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 
@@ -92,7 +92,7 @@ public sealed class WeightClassChangeRecordTests(CollectionFixture fixture) : IA
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
             $"/meets/{meetId}/participations/{moverId}",
-            new UpdateParticipationCommand(70m, null, "open"),
+            new UpdateParticipationCommand(70m, "open"),
             CancellationToken.None);
         await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 

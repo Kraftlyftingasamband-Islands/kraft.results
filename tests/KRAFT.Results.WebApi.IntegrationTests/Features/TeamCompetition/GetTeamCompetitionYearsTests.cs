@@ -285,10 +285,11 @@ public sealed class GetTeamCompetitionYearsTests(CollectionFixture fixture) : IA
 
     private async Task<int> AddParticipantAsync(int meetId, string athleteSlug, int clubId, decimal bodyWeight)
     {
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, athleteSlug, clubId, meetId);
+
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
             .WithBodyWeight(bodyWeight)
-            .WithClubId(clubId)
             .Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(

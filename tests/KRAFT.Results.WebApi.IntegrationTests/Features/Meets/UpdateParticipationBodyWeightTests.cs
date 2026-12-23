@@ -78,7 +78,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     public async Task ReturnsNoContent_WhenSuccessful()
     {
         // Arrange
-        UpdateParticipationCommand command = new(85.50m, null, null);
+        UpdateParticipationCommand command = new(85.50m, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -95,7 +95,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     {
         // Arrange
         decimal newWeight = 92.75m;
-        UpdateParticipationCommand command = new(newWeight, null, null);
+        UpdateParticipationCommand command = new(newWeight, null);
 
         // Act
         await _authorizedHttpClient.PatchAsJsonAsync(
@@ -117,7 +117,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     public async Task ReturnsNotFound_WhenParticipationDoesNotExist()
     {
         // Arrange
-        UpdateParticipationCommand command = new(85.50m, null, null);
+        UpdateParticipationCommand command = new(85.50m, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -133,7 +133,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     public async Task ReturnsNotFound_WhenMeetDoesNotExist()
     {
         // Arrange
-        UpdateParticipationCommand command = new(85.50m, null, null);
+        UpdateParticipationCommand command = new(85.50m, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -149,7 +149,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     public async Task ReturnsBadRequest_WhenBodyWeightIsZero()
     {
         // Arrange
-        UpdateParticipationCommand command = new(0m, null, null);
+        UpdateParticipationCommand command = new(0m, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -165,7 +165,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     public async Task ReturnsBadRequest_WhenBodyWeightIsNegative()
     {
         // Arrange
-        UpdateParticipationCommand command = new(-1m, null, null);
+        UpdateParticipationCommand command = new(-1m, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -181,7 +181,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     public async Task ReturnsUnauthorized_WhenNotAuthenticated()
     {
         // Arrange
-        UpdateParticipationCommand command = new(85.50m, null, null);
+        UpdateParticipationCommand command = new(85.50m, null);
 
         // Act
         HttpResponseMessage response = await _unauthorizedHttpClient.PatchAsJsonAsync(
@@ -197,7 +197,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     public async Task ReturnsBadRequest_WhenBodyWeightExceedsMaximum()
     {
         // Arrange
-        UpdateParticipationCommand command = new(401m, null, null);
+        UpdateParticipationCommand command = new(401m, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -213,7 +213,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     public async Task ReturnsNoContent_WhenBodyWeightIsAtHighestClassLimit()
     {
         // Arrange
-        UpdateParticipationCommand command = new(93.0m, null, null);
+        UpdateParticipationCommand command = new(93.0m, null);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -229,7 +229,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
     public async Task ReturnsForbidden_WhenNotAdmin()
     {
         // Arrange
-        UpdateParticipationCommand command = new(85.50m, null, null);
+        UpdateParticipationCommand command = new(85.50m, null);
 
         // Act
         HttpResponseMessage response = await _nonAdminHttpClient.PatchAsJsonAsync(
@@ -260,7 +260,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
         await RecordAttemptForMeet(meetId, heavierParticipationId, Discipline.Deadlift, 1, 120.0m, true);
 
         // Act — update the lighter participant's body weight to 82.0kg (now heavier than the other)
-        UpdateParticipationCommand command = new(82.0m, null, null);
+        UpdateParticipationCommand command = new(82.0m, null);
         HttpResponseMessage updateResponse = await _authorizedHttpClient.PatchAsJsonAsync(
             Path(meetId, lighterParticipationId),
             command,
@@ -301,7 +301,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
             Path(_meetId, _participationId),
-            new UpdateParticipationCommand(90m, null, null),
+            new UpdateParticipationCommand(90m, null),
             CancellationToken.None);
 
         // Assert
@@ -319,7 +319,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
             Path(_meetId, _participationId),
-            new UpdateParticipationCommand(399m, null, null),
+            new UpdateParticipationCommand(399m, null),
             CancellationToken.None);
 
         // Assert
@@ -348,7 +348,7 @@ public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
             Path(meetId, participationId),
-            new UpdateParticipationCommand(100m, null, null),
+            new UpdateParticipationCommand(100m, null),
             CancellationToken.None);
 
         // Assert
