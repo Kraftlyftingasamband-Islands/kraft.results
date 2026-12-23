@@ -17,8 +17,6 @@
 
 <UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
 
-<a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
-<h1>Skrá úrslit</h1>
 
 <DataLoader T="EntryPageData" Loader="LoadAsync" Noun="mót">
     <ChildContent Context="pageData">
@@ -28,44 +26,62 @@
                 _lastPageData = pageData;
                 Meet = pageData.Meet;
                 Participations = pageData.Participations;
-                IncludedDisciplines = pageData.IncludedDisciplines;
                 Disciplines = [.. pageData.Meet.Disciplines.OrderBy(d => (byte)d)];
             }
         }
 
-        <p class="meet-line">@Meet?.Title, @(Meet is not null ? DisplayFormat.Date(Meet.StartDate) : string.Empty)</p>
-
-        @if (Meet is { PublishedResults: false })
-        {
-            <UnpublishedResultsNotice />
-        }
+        <a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
+        <h1>@Meet?.Title</h1>
 
         @if (Meet is not null)
         {
-            <AddParticipantForm MeetId="Meet.MeetId"
-                                IncludedDisciplines="IncludedDisciplines"
-                                MeetStartDate="Meet.StartDate"
-                                IsInternational="Meet.IsInternational"
-                                RegisteredAthletes="@Participations.Select(p => p.AthleteSlug).ToHashSet()"
-                                OnParticipantAdded="ReloadParticipations" />
-        }
+            <div class="meet-line">
+                <span>Skráning úrslita, @DisplayFormat.Date(Meet.StartDate), @Meet.Location</span>
+                <span>
+                    @(Meet.PublishedResults ? "Allir sjá úrslitin" : "Aðeins stjórnendur sjá úrslitin").
+                    <a href="/meets/@Slug/edit">Breyta móti</a>
+                </span>
+            </div>
 
-        <div class="entry-status-row">
-            <EntrySaveStatus IsSaving="_saves.IsSaving"
-                             Unsaved="_saves.Unsaved"
-                             CanRetry="_saves.CanRetry"
-                             OnRetry="_saves.RetryAsync" />
-        </div>
+            <div class="entry-bar">
+                <AddParticipantForm MeetId="Meet.MeetId"
+                                    MeetStartDate="Meet.StartDate"
+                                    IsInternational="Meet.IsInternational"
+                                    RegisteredAthletes="@Participations.Select(p => p.AthleteSlug).ToHashSet()"
+                                    OnParticipantAdded="OnParticipantAdded" />
+
+                <div class="entry-status-row">
+                    <EntryProgress Complete="CompleteCount"
+                                   Total="Participations.Count"
+                                   IsFilterOn="_blankSnapshot is not null"
+                                   OnToggleFilter="ToggleBlankFilter" />
+                    <EntrySaveStatus IsSaving="_saves.IsSaving"
+                                     Unsaved="_saves.Unsaved"
+                                     CanRetry="_saves.CanRetry"
+                                     OnRetry="_saves.RetryAsync" />
+                </div>
+            </div>
+        }
 
         <CascadingValue Value="_saves" IsFixed="true">
             <EntryArea>
-                @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(Participations))
+                @if (Participations.Count == 0)
+                {
+                    <p class="entry-empty">Engir keppendur eru skráðir enn. Leitaðu að nafni hér fyrir ofan til að bæta við þeim fyrsta.</p>
+                }
+                else if (!VisibleParticipations.Any())
+                {
+                    <p class="entry-empty">Engir auðir reitir eru eftir.</p>
+                }
+
+                @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(VisibleParticipations))
                 {
                     <section class="entry-group">
                         <h2>@group.Key.Gender — @group.Key.AgeCategory</h2>
                         <EntryTable Participations="group"
                                     Disciplines="Disciplines"
                                     IsInternational="Meet?.IsInternational ?? false"
+                                    HighlightedParticipationId="_highlightedId"
                                     OnParticipantChanged="ReloadParticipations" />
                     </section>
                 }
@@ -77,23 +93,47 @@
 @code {
     private sealed record EntryPageData(
         MeetDetails Meet,
-        IReadOnlyList<MeetParticipation> Participations,
-        Dictionary<Discipline, bool> IncludedDisciplines);
+        IReadOnlyList<MeetParticipation> Participations);
 
     private readonly EntrySaveTracker _saves = new();
     private bool _sessionEnded;
 
     private EntryPageData? _lastPageData;
 
+    // The lifters that were incomplete when the filter went on, plus those added since.
+    private HashSet<int>? _blankSnapshot;
+    private int? _highlightedId;
+
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
     private MeetDetails? Meet;
     private IReadOnlyList<MeetParticipation> Participations = [];
-    private Dictionary<Discipline, bool> IncludedDisciplines = new();
 
     // Every discipline of the meet has its fields, before any attempt is typed.
     private IReadOnlyList<Discipline> Disciplines = [];
+
+    private int CompleteCount => Participations.Count(IsComplete);
+
+    private IEnumerable<MeetParticipation> VisibleParticipations => _blankSnapshot is null
+        ? Participations
+        : Participations.Where(p => _blankSnapshot.Contains(p.ParticipationId));
+
+    private bool IsComplete(MeetParticipation participation) =>
+        Disciplines.All(d => Enumerable.Range(1, 3).All(r =>
+            participation.Attempts.Any(a => a.Discipline == d && a.Round == r && a.Weight > 0)));
+
+    private void ToggleBlankFilter() =>
+        _blankSnapshot = _blankSnapshot is null
+            ? [.. Participations.Where(p => !IsComplete(p)).Select(p => p.ParticipationId)]
+            : null;
+
+    private async Task OnParticipantAdded(int participationId)
+    {
+        await ReloadParticipations();
+        _blankSnapshot?.Add(participationId);
+        _highlightedId = participationId;
+    }
 
     private async Task<EntryPageData?> LoadAsync()
     {
@@ -107,17 +147,8 @@
         IReadOnlyList<MeetParticipation> participations =
             await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
 
-        Dictionary<Discipline, bool> attemptWeights = participations
-            .SelectMany(p => p.Attempts)
-            .GroupBy(a => a.Discipline)
-            .ToDictionary(g => g.Key, g => g.Any(a => a.Weight > 0));
-
-        Dictionary<Discipline, bool> includedDisciplines = meet.Disciplines
-            .ToDictionary(d => d, d => attemptWeights.GetValueOrDefault(d, false));
-
-        return new EntryPageData(meet, participations, includedDisciplines);
+        return new EntryPageData(meet, participations);
     }
-
     protected override void OnInitialized()
     {
         _saves.Changed += OnSavesChanged;
@@ -148,14 +179,7 @@
         try
         {
             Participations = await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
-
-            Dictionary<Discipline, bool> attemptWeights = Participations
-                .SelectMany(p => p.Attempts)
-                .GroupBy(a => a.Discipline)
-                .ToDictionary(g => g.Key, g => g.Any(a => a.Weight > 0));
-
-            IncludedDisciplines = (Meet?.Disciplines ?? [])
-                .ToDictionary(d => d, d => attemptWeights.GetValueOrDefault(d, false));
+            _highlightedId = null;
         }
         catch (HttpRequestException)
         {

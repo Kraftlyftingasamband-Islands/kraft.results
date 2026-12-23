@@ -5,17 +5,23 @@
 
 @inject HttpClient HttpClient
 
-<div class="add-participant-form">
+<div class="add-participant-form @(_isOpen ? "is-open" : "")">
+    <button type="button"
+            class="add-toggle"
+            aria-expanded="@_isOpen.ToString().ToLowerInvariant()"
+            aria-controls="add-participant-fields"
+            @onclick="ToggleOpen">@(_isOpen ? "Loka" : "Bæta við keppanda")</button>
     <form @onsubmit="HandleSubmit" @onsubmit:preventDefault="true">
-        <div class="form-row">
+        <div class="form-row" id="add-participant-fields">
             <div class="field field-athlete">
                 <label class="form-label" for="athlete-input">Keppandi</label>
                 <div class="athlete-typeahead">
                     <input id="athlete-input"
+                           @ref="_athleteInput"
                            class="form-input"
                            type="text"
                            autocomplete="off"
-                           placeholder="Leita..."
+                           placeholder="Leita að nafni"
                            role="combobox"
                            aria-autocomplete="list"
                            aria-controls="athlete-listbox"
@@ -51,13 +57,14 @@
             </div>
 
             <div class="field field-bodyweight">
-                <label class="form-label" for="bodyweight-input">Þyngd (kg)</label>
+                <label class="form-label" for="bodyweight-input">Líkamsþyngd</label>
                 <input id="bodyweight-input"
                        @ref="_bodyWeightInput"
                        class="form-input"
                        type="text"
                        inputmode="decimal"
                        autocomplete="off"
+                       placeholder="kg"
                        disabled="@(string.IsNullOrEmpty(_selectedAthleteSlug))"
                        value="@_bodyWeightText"
                        @oninput="(e) => _bodyWeightText = e.Value?.ToString() ?? string.Empty" />
@@ -124,34 +131,6 @@
                 </select>
             </div>
 
-            @foreach (Discipline disc in IncludedDisciplines
-                .Where(kv => kv.Value)
-                .Select(kv => kv.Key)
-                .OrderBy(d => (byte)d))
-            {
-                <div class="field field-discipline">
-                    <span class="form-label">@disc.ToDisplayName()</span>
-                    <div class="attempt-inputs">
-                        @for (short round = 1; round <= 3; round++)
-                        {
-                            short r = round;
-                            Discipline d = disc;
-                            <div class="attempt-slot">
-                                <label class="attempt-round-label" for="@($"attempt-{(int)d}-{r}")">@r</label>
-                                <input id="@($"attempt-{(int)d}-{r}")"
-                                       class="form-input attempt-input"
-                                       type="text"
-                                       inputmode="decimal"
-                                       autocomplete="off"
-                                       disabled="@(string.IsNullOrEmpty(_selectedAthleteSlug))"
-                                       value="@GetAttemptValue(d, r)"
-                                       @onchange="(e) => SetAttemptValue(d, r, e.Value?.ToString())" />
-                            </div>
-                        }
-                    </div>
-                </div>
-            }
-
             <div class="field field-submit">
                 <button type="submit"
                         class="btn-action submit-btn @(IsFormValid && !_isSubmitting ? "btn-ready" : "")"
@@ -180,6 +159,7 @@
 
 @code {
     private const int MinSearchLength = 2;
+    private const string NoMatchingWeightCategoryCode = "Meets.NoMatchingWeightCategory";
 
     private bool _isSubmitting;
     private bool _suppressNextSubmit;
@@ -193,7 +173,9 @@
     private int _highlightedAthleteIndex;
     private bool _preventDefaultOnAthleteInput;
     private string? _errorMessage;
-    private Dictionary<(Discipline, short), string> _attemptValues = [];
+    private bool _isOpen;
+    private bool _focusAthleteAfterRender;
+    private ElementReference _athleteInput;
 
     private string? _selectedAthleteGender;
     private IReadOnlyList<string> _eligibleAgeCategorySlugs = [];
@@ -211,9 +193,6 @@
     public int MeetId { get; set; }
 
     [Parameter, EditorRequired]
-    public Dictionary<Discipline, bool> IncludedDisciplines { get; set; } = new();
-
-    [Parameter, EditorRequired]
     public DateOnly MeetStartDate { get; set; }
 
     [Parameter]
@@ -223,7 +202,7 @@
     public IReadOnlyCollection<string> RegisteredAthletes { get; set; } = [];
 
     [Parameter]
-    public EventCallback OnParticipantAdded { get; set; }
+    public EventCallback<int> OnParticipantAdded { get; set; }
 
     private bool IsFormValid =>
         !string.IsNullOrEmpty(_selectedAthleteSlug)
@@ -258,6 +237,12 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusAthleteAfterRender)
+        {
+            _focusAthleteAfterRender = false;
+            await _athleteInput.FocusAsync();
+        }
+
         if (_focusBodyWeightAfterRender)
         {
             _focusBodyWeightAfterRender = false;
@@ -269,7 +254,6 @@
     {
         if (IsInternational)
         {
-            InitializeAttemptValues();
             return;
         }
 
@@ -281,31 +265,16 @@
         {
             _clubs = [];
         }
-
-        InitializeAttemptValues();
     }
 
-    private void InitializeAttemptValues()
+    private async Task ToggleOpen()
     {
-        _attemptValues = [];
+        _isOpen = !_isOpen;
 
-        foreach (Discipline disc in IncludedDisciplines.Where(kv => kv.Value).Select(kv => kv.Key))
+        if (_isOpen)
         {
-            for (short round = 1; round <= 3; round++)
-            {
-                _attemptValues[(disc, round)] = string.Empty;
-            }
+            await _athleteInput.FocusAsync();
         }
-    }
-
-    private string GetAttemptValue(Discipline discipline, short round)
-    {
-        return _attemptValues.GetValueOrDefault((discipline, round), string.Empty);
-    }
-
-    private void SetAttemptValue(Discipline discipline, short round, string? value)
-    {
-        _attemptValues[(discipline, round)] = value ?? string.Empty;
     }
 
     private async Task HandleSearchInput(ChangeEventArgs e)
@@ -353,6 +322,13 @@
         _selectedAthleteGender = athlete.Gender;
         _eligibleAgeCategorySlugs = athlete.EligibleAgeCategorySlugs;
         _selectedAgeCategorySlug = athlete.EligibleAgeCategorySlugs.Count > 0 ? athlete.EligibleAgeCategorySlugs[0] : string.Empty;
+        _focusBodyWeightAfterRender = true;
+
+        ClubOption? currentClub = IsInternational
+            ? null
+            : _clubs.FirstOrDefault(c => string.Equals(c.Title, athlete.Club, StringComparison.Ordinal));
+        _selectedClubId = currentClub?.Id;
+        _clubSearchText = currentClub?.Title ?? string.Empty;
     }
 
     private void HandleAthleteKeyDown(KeyboardEventArgs e)
@@ -385,7 +361,6 @@
             if (_showDropdown && _filteredAthletes.Count > 0)
             {
                 SelectAthlete(_filteredAthletes[_highlightedAthleteIndex]);
-                _focusBodyWeightAfterRender = true;
             }
 
             _preventDefaultOnAthleteInput = false;
@@ -522,6 +497,13 @@
                 return;
             }
 
+            if (response.StatusCode == System.Net.HttpStatusCode.BadRequest
+                && (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Code == NoMatchingWeightCategoryCode)
+            {
+                _errorMessage = "Enginn þyngdarflokkur passar við þessa líkamsþyngd.";
+                return;
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
@@ -531,13 +513,15 @@
             AddParticipantResponse? result = await response.Content
                 .ReadFromJsonAsync<AddParticipantResponse>();
 
-            if (result is not null)
+            if (result is null)
             {
-                await SaveAttempts(result.ParticipationId);
+                _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
+                return;
             }
 
             ResetForm();
-            await OnParticipantAdded.InvokeAsync();
+            _focusAthleteAfterRender = true;
+            await OnParticipantAdded.InvokeAsync(result.ParticipationId);
         }
         catch (HttpRequestException)
         {
@@ -546,27 +530,6 @@
         finally
         {
             _isSubmitting = false;
-        }
-    }
-
-    private async Task SaveAttempts(int participationId)
-    {
-        foreach (KeyValuePair<(Discipline Discipline, short Round), string> entry in _attemptValues)
-        {
-            if (string.IsNullOrWhiteSpace(entry.Value))
-            {
-                continue;
-            }
-
-            if (!DisplayFormat.TryParseWeight(entry.Value, out decimal weight) || weight == 0)
-            {
-                continue;
-            }
-
-            RecordAttemptCommand attemptCommand = new(Math.Abs(weight), weight > 0);
-            await HttpClient.PutAsJsonAsync(
-                $"/meets/{MeetId}/participants/{participationId}/attempts/{(int)entry.Key.Discipline}/{entry.Key.Round}",
-                attemptCommand);
         }
     }
 
@@ -581,6 +544,5 @@
         _selectedAthleteGender = null;
         _eligibleAgeCategorySlugs = [];
         _selectedAgeCategorySlug = string.Empty;
-        InitializeAttemptValues();
     }
 }

@@ -8,7 +8,7 @@
 @inject HttpClient HttpClient
 @inject TimeProvider TimeProvider
 
-<tr class="entry-row">
+<tr class="entry-row @(Highlighted ? "is-new" : "")">
     @if (ClassRowCount > 0)
     {
         <th scope="rowgroup" rowspan="@ClassRowCount" class="entry-class">@WeightClass kg</th>
@@ -129,6 +129,9 @@
     // The number of rows in the weight class on its first row, which carries the class label; zero on the others.
     [Parameter]
     public int ClassRowCount { get; init; }
+
+    [Parameter]
+    public bool Highlighted { get; init; }
 
     [Parameter]
     public EventCallback OnParticipantChanged { get; init; }

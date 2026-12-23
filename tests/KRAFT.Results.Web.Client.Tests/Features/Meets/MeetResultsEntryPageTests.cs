@@ -47,7 +47,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsHeadingAndMeetTitleWithDate_WhenLoaded()
+    public void ShowsMeetTitleHeadingAndEntryLine_WhenLoaded()
     {
         // Arrange
         RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
@@ -58,13 +58,13 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find("h1").TextContent.ShouldBe("Skrá úrslit");
-            cut.Find(".meet-line").TextContent.Trim().ShouldBe("Test Meet, 15.03.2024");
+            cut.Find("h1").TextContent.ShouldBe("Test Meet");
+            cut.Find(".meet-line span").TextContent.Trim().ShouldBe("Skráning úrslita, 15.03.2024, Reykjavík");
         });
     }
 
     [Fact]
-    public void ShowsUnpublishedNotice_WhenMeetIsUnpublished()
+    public void ShowsOnlyAdminsSeeResultsAndEditLink_WhenMeetIsUnpublished()
     {
         // Arrange
         RegisterAdmin([], publishedResults: false);
@@ -74,11 +74,16 @@ public sealed class MeetResultsEntryPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() =>
-            cut.Find(".unpublished-notice").TextContent.Trim().ShouldBe("Úrslit eru ekki birt. Aðeins stjórnendur sjá þau."));
+        {
+            IElement visibility = cut.FindAll(".meet-line span")[1];
+            visibility.TextContent.ShouldContain("Aðeins stjórnendur sjá úrslitin");
+            visibility.QuerySelector("a")!.GetAttribute("href").ShouldBe("/meets/test-meet/edit");
+            visibility.QuerySelector("a")!.TextContent.ShouldBe("Breyta móti");
+        });
     }
 
     [Fact]
-    public void HidesUnpublishedNotice_WhenMeetIsPublished()
+    public void ShowsEveryoneSeesResults_WhenMeetIsPublished()
     {
         // Arrange
         RegisterAdmin([]);
@@ -87,8 +92,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForAssertion(() => cut.Find(".meet-line").ShouldNotBeNull());
-        cut.FindAll(".unpublished-notice").Count.ShouldBe(0);
+        cut.WaitForAssertion(() => cut.FindAll(".meet-line span")[1].TextContent.ShouldContain("Allir sjá úrslitin"));
     }
 
     [Fact]
@@ -182,7 +186,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsOnlyAddParticipantForm_WhenMeetHasNoParticipants()
+    public void ShowsEmptyMeetMessageAndAddForm_WhenMeetHasNoParticipants()
     {
         // Arrange
         RegisterAdmin([]);
@@ -195,6 +199,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         {
             cut.Find(".add-participant-form").ShouldNotBeNull();
             cut.FindAll(".entry-row").Count.ShouldBe(0);
+            cut.Find(".entry-empty").TextContent.ShouldBe("Engir keppendur eru skráðir enn. Leitaðu að nafni hér fyrir ofan til að bæta við þeim fyrsta.");
         });
     }
 
