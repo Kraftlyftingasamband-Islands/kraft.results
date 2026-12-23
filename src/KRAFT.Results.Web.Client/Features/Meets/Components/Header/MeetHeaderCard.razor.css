@@ -20,7 +20,7 @@
     min-width: 0;
 }
 
-.meet-header h1 {
+.meet-header-title {
     margin: 0 0 0.5rem;
     font-size: clamp(1.5rem, 4vw, 2rem);
     line-height: 1.12;

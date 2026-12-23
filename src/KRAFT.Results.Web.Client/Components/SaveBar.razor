@@ -1,0 +1,30 @@
+<div class="save-bar">
+    <span class="save-bar-status @(HasUnsavedChanges ? "is-dirty" : null)" role="status">
+        @if (HasUnsavedChanges)
+        {
+            <span class="save-bar-dot" aria-hidden="true"></span>
+            <span>Óvistaðar breytingar</span>
+        }
+    </span>
+    @ChildContent
+    <a href="@CancelUrl" class="save-bar-cancel">Hætta við</a>
+    <SubmitButton Label="@SubmitLabel" IsLoading="@IsLoading" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public bool HasUnsavedChanges { get; set; }
+
+    [Parameter, EditorRequired]
+    public string CancelUrl { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string SubmitLabel { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    // Extra buttons before "Hætta við"; give them the save-bar-button class to match.
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

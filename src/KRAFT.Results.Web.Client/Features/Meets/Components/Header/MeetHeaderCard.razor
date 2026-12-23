@@ -1,9 +1,16 @@
 @using KRAFT.Results.Contracts.Meets
 
-<section class="meet-header" aria-labelledby="meet-title">
+<section class="meet-header" aria-labelledby="@(Preview ? null : "meet-title")" aria-label="@(Preview ? "Forskoðun" : null)">
     <div class="meet-header-main">
         <div class="meet-header-text">
-            <h1 id="meet-title">@Meet.Title</h1>
+            @if (Preview)
+            {
+                <h2 class="meet-header-title">@Meet.Title</h2>
+            }
+            else
+            {
+                <h1 id="meet-title" class="meet-header-title">@Meet.Title</h1>
+            }
             <p class="meet-header-where">@_where</p>
             <div class="meet-header-tags">
                 @if (!string.IsNullOrWhiteSpace(Meet.Type))
@@ -22,7 +29,7 @@
                 {
                     <span class="meet-tag">@DisplayFormat.AthleteCount(ParticipantCount)</span>
                 }
-                @if (Meet.PhotoCount > 0)
+                @if (!Preview && Meet.PhotoCount > 0)
                 {
                     <a href="/meets/@Meet.Slug/gallery" class="photo-count-link" aria-label="@($"{Meet.PhotoCount} myndir af þessu móti")">
                         <svg class="photo-count-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -34,28 +41,31 @@
                 }
             </div>
         </div>
-        <AuthorizeView Roles="Admin">
-            <div class="admin-actions">
-                <a href="/meets/@Meet.Slug/results" class="btn-action" aria-label="Skrá úrslit">Skrá úrslit</a>
-                <a href="/meets/@Meet.Slug/edit" class="btn-action" aria-label="Breyta móti">
-                    <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
-                        <path d="m15 5 4 4"/>
-                    </svg>
-                    Breyta
-                </a>
-                <button class="btn-action btn-danger" aria-label="Eyða móti" @onclick="OnDelete">
-                    <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 6h18"/>
-                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                        <line x1="10" x2="10" y1="11" y2="17"/>
-                        <line x1="14" x2="14" y1="11" y2="17"/>
-                    </svg>
-                    Eyða
-                </button>
-            </div>
-        </AuthorizeView>
+        @if (!Preview)
+        {
+            <AuthorizeView Roles="Admin">
+                <div class="admin-actions">
+                    <a href="/meets/@Meet.Slug/results" class="btn-action" aria-label="Skrá úrslit">Skrá úrslit</a>
+                    <a href="/meets/@Meet.Slug/edit" class="btn-action" aria-label="Breyta móti">
+                        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                            <path d="m15 5 4 4"/>
+                        </svg>
+                        Breyta
+                    </a>
+                    <button class="btn-action btn-danger" aria-label="Eyða móti" @onclick="OnDelete">
+                        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 6h18"/>
+                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                            <line x1="10" x2="10" y1="11" y2="17"/>
+                            <line x1="14" x2="14" y1="11" y2="17"/>
+                        </svg>
+                        Eyða
+                    </button>
+                </div>
+            </AuthorizeView>
+        }
     </div>
     @if (Winners.Count > 0)
     {
@@ -91,14 +101,20 @@
     [Parameter]
     public EventCallback OnDelete { get; set; }
 
+    // A form's preview of the header: a section heading instead of the page heading, and no links or actions.
+    [Parameter]
+    public bool Preview { get; set; }
+
     protected override void OnParametersSet()
     {
-        string dates = Meet.EndDate is DateOnly endDate && endDate != Meet.StartDate
-            ? $"{DisplayFormat.Date(Meet.StartDate)} - {DisplayFormat.Date(endDate)}"
-            : DisplayFormat.Date(Meet.StartDate);
-
+        string dates = Preview && Meet.StartDate == default ? "Dagsetning vantar" : Dates(Meet);
         _where = string.IsNullOrWhiteSpace(Meet.Location) ? dates : $"{dates}, {Meet.Location}";
     }
+
+    private static string Dates(MeetDetails meet) =>
+        meet.EndDate is DateOnly endDate && endDate != meet.StartDate
+            ? $"{DisplayFormat.Date(meet.StartDate)} - {DisplayFormat.Date(endDate)}"
+            : DisplayFormat.Date(meet.StartDate);
 
     // DOMAIN.md § Best lifter: "Stigahæst" for women and "Stigahæstur" for men.
     private static string WinnerLabel(MeetParticipation winner) =>

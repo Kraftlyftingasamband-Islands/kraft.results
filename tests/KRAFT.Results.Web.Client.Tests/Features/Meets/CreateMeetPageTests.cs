@@ -4,10 +4,13 @@ using System.Net.Http.Json;
 using AngleSharp.Dom;
 
 using Bunit;
+using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -18,6 +21,7 @@ public sealed class CreateMeetPageTests : IDisposable
 {
     private const string InternationalReason = "Á ekki við um alþjóðleg mót";
     private const string CalcPlacesReason = "Krefst sjálfvirkra úrslita";
+    private const string ConfirmIdentifier = "confirm";
 
     private static readonly string[] TeamSwitchSelectors = ["#is-in-team-competition", "#show-team-points"];
 
@@ -26,7 +30,7 @@ public sealed class CreateMeetPageTests : IDisposable
     private CreateMeetCommand? _sentCommand;
 
     [Fact]
-    public void ShowsInternationalSwitchOff_OutsidePublicationGroup()
+    public void ShowsInternationalSwitchOff()
     {
         // Arrange
         RegisterHttpClient();
@@ -38,7 +42,361 @@ public sealed class CreateMeetPageTests : IDisposable
         IElement toggle = cut.Find("#is-international");
         toggle.GetAttribute("aria-checked").ShouldBe("false");
         toggle.GetAttribute("aria-label").ShouldBe("Alþjóðlegt mót");
-        toggle.Closest("fieldset")!.QuerySelector("legend")!.TextContent.ShouldNotBe("Birtingarstaða");
+    }
+
+    [Theory]
+    [InlineData("Keppnin", new[] { "Án búnaðar", "Alþjóðlegt mót", "Sjálfvirk úrslit", "Met möguleg", "Telur í liðakeppni ársins" })]
+    [InlineData("Birting", new[] { "Sýna stöðu félaga á mótssíðunni", "Birta í mótaskrá", "Birta úrslit" })]
+    public void GroupsSwitchesInOrder(string group, string[] expectedLabels)
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        IElement fieldset = cut.FindAll("fieldset").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == group);
+        string[] labels = [.. fieldset.QuerySelectorAll(".toggle-label").Select(l => l.TextContent.Trim())];
+        labels.ShouldBe(expectedLabels);
+    }
+
+    [Theory]
+    [InlineData("#is-raw", "Mótið er klassískt og úrslitin fara á klassíska lista")]
+    [InlineData("#is-international", "Keppt fyrir lönd í stað félaga")]
+    [InlineData("#calc-places", "Sætin reiknast af lyftunum")]
+    [InlineData("#records-possible", "Íslandsmet geta fallið á mótinu")]
+    [InlineData("#is-in-team-competition", "Stigin fara í Liðakeppni 2025")]
+    [InlineData("#show-team-points", "Stigatafla félaga neðst á síðunni")]
+    [InlineData("#published-in-calendar", "Mótið sést á mótasíðunni")]
+    [InlineData("#published-results", "Allir sjá úrslitin")]
+    public void DescribesSwitchInOneLine(string switchSelector, string hint)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#start-date").Change("2025-06-15");
+
+        // Assert
+        AssertHint(cut, switchSelector, hint);
+    }
+
+    [Fact]
+    public void DescribesTeamCompetitionWithoutYear_WhenNoStartDate()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        AssertHint(cut, "#is-in-team-competition", "Stigin fara í liðakeppni ársins");
+    }
+
+    [Fact]
+    public void DescribesHiddenResults_WhenPublishedResultsIsOff()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#published-results").Click();
+
+        // Assert
+        AssertHint(cut, "#published-results", "Aðeins stjórnendur sjá úrslitin");
+    }
+
+    [Fact]
+    public void ListsEffectsOfDefaultValues()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        EffectLines(cut).ShouldBe(
+        [
+            "Sést í mótaskránni",
+            "Úrslit sjást öllum",
+            "Íslandsmet geta fallið",
+            "Telur ekki í liðakeppni",
+            "Staða félaga sést á mótssíðunni",
+        ]);
+    }
+
+    [Fact]
+    public void ListsEffectsOfChangedValues()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#start-date").Change("2025-06-15");
+
+        // Act
+        cut.Find("#published-in-calendar").Click();
+        cut.Find("#published-results").Click();
+        cut.Find("#records-possible").Click();
+        cut.Find("#is-in-team-competition").Click();
+        cut.Find("#show-team-points").Click();
+
+        // Assert
+        EffectLines(cut).ShouldBe(
+        [
+            "Sést ekki í mótaskránni",
+            "Aðeins stjórnendur sjá úrslitin",
+            "Engin met skráð á mótinu",
+            "Telur í Liðakeppni 2025",
+            "Staða félaga sést ekki",
+        ]);
+    }
+
+    [Fact]
+    public void ListsTeamCompetitionWithoutYear_WhenNoStartDate()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#is-in-team-competition").Click();
+
+        // Assert
+        EffectLines(cut).ShouldContain("Telur í liðakeppni ársins");
+    }
+
+    [Theory]
+    [InlineData("#is-international")]
+    [InlineData("#calc-places")]
+    public void ListsNoTeamEffects_WhenTeamSwitchesAreLocked(string causeSelector)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#is-in-team-competition").Click();
+
+        // Act
+        cut.Find(causeSelector).Click();
+
+        // Assert
+        string[] lines = EffectLines(cut);
+        lines.ShouldContain("Telur ekki í liðakeppni");
+        lines.ShouldContain("Staða félaga sést ekki");
+    }
+
+    [Fact]
+    public void PreviewsMeetHeaderFromCurrentValues()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Change("Bikarmót 2027");
+        cut.Find("#start-date").Change("2027-04-10");
+        cut.Find("#location").Change("Reykjanesbær");
+        cut.Find("#is-raw").Click();
+
+        // Assert
+        IElement preview = cut.Find("#meet-preview");
+        preview.QuerySelector("h2")!.TextContent.ShouldBe("Bikarmót 2027");
+        preview.QuerySelector(".meet-header-where")!.TextContent.ShouldBe("10.04.2027, Reykjanesbær");
+        string[] tags = [.. preview.QuerySelectorAll(".meet-tag").Select(t => t.TextContent.Trim())];
+        tags.ShouldBe(["Kraftlyftingar", "Klassískt"]);
+    }
+
+    [Fact]
+    public void PreviewsMissingName_WhenTitleIsEmpty()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        cut.Find("#meet-preview h2").TextContent.ShouldBe("Nafn vantar");
+    }
+
+    [Fact]
+    public void PreviewHasNoPageHeadingOrAdminActions_WhenAdmin()
+    {
+        // Arrange
+        RegisterHttpClient().SetAuthorized("admin").SetRoles("Admin");
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        IElement preview = cut.Find("#meet-preview");
+        preview.QuerySelectorAll("h1").ShouldBeEmpty();
+        preview.QuerySelectorAll(".admin-actions").ShouldBeEmpty();
+        cut.FindAll("h1").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void OpensPreview_WhenPreviewButtonIsPressed()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#meet-preview-toggle").GetAttribute("aria-expanded").ShouldBe("false");
+
+        // Act
+        cut.Find("#meet-preview-toggle").Click();
+
+        // Assert
+        IElement button = cut.Find("#meet-preview-toggle");
+        button.TextContent.Trim().ShouldBe("Forskoðun");
+        button.GetAttribute("aria-expanded").ShouldBe("true");
+        cut.Find("#meet-preview").ClassList.ShouldContain("is-open");
+    }
+
+    [Fact]
+    public void ShowsCancelThenSave_InSaveBar()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        IElement[] actions = [.. cut.Find(".save-bar").QuerySelectorAll("a, button[type='submit']")];
+        actions.Select(a => a.TextContent.Trim()).ShouldBe(["Hætta við", "Vista"]);
+        actions[0].GetAttribute("href").ShouldBe("/meets");
+    }
+
+    [Fact]
+    public void ShowsNoUnsavedChanges_WhenNothingChanged()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsUnsavedChanges_WhenValueChanges()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#records-possible").Click();
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBe("Óvistaðar breytingar");
+    }
+
+    [Fact]
+    public void ClearsUnsavedChanges_WhenValueIsReverted()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Change("Bikarmót");
+
+        // Act
+        cut.Find("#title").Change(string.Empty);
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AsksBeforeLeavingPage_WhenThereAreUnsavedChanges()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Change("Bikarmót");
+
+        // Act & Assert
+        cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void LeavesPageWithoutAsking_WhenNothingChanged()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        navigation.NavigateTo("/meets");
+
+        // Assert
+        navigation.Uri.ShouldBe("http://localhost/meets");
+        cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeFalse();
+        _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
+    }
+
+    [Theory]
+    [InlineData(false, "http://localhost/")]
+    [InlineData(true, "http://localhost/meets")]
+    public void FollowsInAppLinkOnlyWhenConfirmed_WhenThereAreUnsavedChanges(bool confirmed, string expectedAddress)
+    {
+        // Arrange
+        RegisterHttpClient();
+        _context.JSInterop.Setup<bool>(ConfirmIdentifier, _ => true).SetResult(confirmed);
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Change("Bikarmót");
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        navigation.NavigateTo("/meets");
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe(expectedAddress));
+        _context.JSInterop.VerifyInvoke(ConfirmIdentifier);
+    }
+
+    [Fact]
+    public void LeavesWithoutAsking_AfterSuccessfulSave()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/meets"));
+        _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
+    }
+
+    [Fact]
+    public void KeepsValuesAndShowsError_WhenSaveFails()
+    {
+        // Arrange
+        RegisterHttpClient(HttpStatusCode.InternalServerError);
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#meet-form-error").TextContent.Trim().ShouldBe("Villa kom upp. Reyndu aftur síðar."));
+        cut.Find("#title").GetAttribute("value").ShouldBe("Bikarmót");
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBe("Óvistaðar breytingar");
+        navigation.Uri.ShouldBe("http://localhost/");
     }
 
     [Fact]
@@ -131,10 +489,10 @@ public sealed class CreateMeetPageTests : IDisposable
             IElement toggle = cut.Find(switchSelector);
             toggle.GetAttribute("aria-checked").ShouldBe("true");
             toggle.HasAttribute("disabled").ShouldBeFalse();
-            toggle.HasAttribute("aria-describedby").ShouldBeFalse();
         }
 
-        cut.FindAll(".form-hint").ShouldBeEmpty();
+        AssertHint(cut, "#is-in-team-competition", "Stigin fara í liðakeppni ársins");
+        AssertHint(cut, "#show-team-points", "Stigatafla félaga neðst á síðunni");
     }
 
     [Theory]
@@ -204,20 +562,6 @@ public sealed class CreateMeetPageTests : IDisposable
     }
 
     [Fact]
-    public void PlacesInternationalSwitchDirectlyAboveTeamCompetition()
-    {
-        // Arrange
-        RegisterHttpClient();
-
-        // Act
-        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
-
-        // Assert
-        IElement internationalField = cut.Find("#is-international").Closest(".toggle-field")!;
-        internationalField.NextElementSibling!.QuerySelector("#is-in-team-competition").ShouldNotBeNull();
-    }
-
-    [Fact]
     public void OffersNoBodyWeightSwitch()
     {
         // Arrange
@@ -228,7 +572,7 @@ public sealed class CreateMeetPageTests : IDisposable
 
         // Assert
         string[] labels = [.. cut.FindAll(".toggle-label").Select(l => l.TextContent.Trim())];
-        labels.ShouldContain("Liðakeppni");
+        labels.ShouldContain("Sýna stöðu félaga á mótssíðunni");
         labels.ShouldNotContain("Líkamsþyngd");
     }
 
@@ -243,7 +587,7 @@ public sealed class CreateMeetPageTests : IDisposable
 
         // Assert
         string[] labels = [.. cut.FindAll(".toggle-label").Select(l => l.TextContent.Trim())];
-        labels.ShouldContain("Liðakeppni");
+        labels.ShouldContain("Sýna stöðu félaga á mótssíðunni");
         labels.ShouldNotContain("Lið keppanda");
     }
 
@@ -258,7 +602,7 @@ public sealed class CreateMeetPageTests : IDisposable
 
         // Assert
         string[] labels = [.. cut.FindAll(".toggle-label").Select(l => l.TextContent.Trim())];
-        labels.ShouldContain("Liðakeppni");
+        labels.ShouldContain("Sýna stöðu félaga á mótssíðunni");
         labels.ShouldNotContain("Einstaklingsstig");
     }
 
@@ -277,6 +621,16 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find($"#{hintId}").TextContent.ShouldBe(reason);
     }
 
+    private static void AssertHint(IRenderedComponent<CreateMeetPage> cut, string switchSelector, string hint)
+    {
+        string? hintId = cut.Find(switchSelector).GetAttribute("aria-describedby");
+        hintId.ShouldNotBeNull();
+        cut.Find($"#{hintId}").TextContent.ShouldBe(hint);
+    }
+
+    private static string[] EffectLines(IRenderedComponent<CreateMeetPage> cut) =>
+        [.. cut.FindAll("#meet-preview .effects-list li").Select(l => l.TextContent.Trim())];
+
     private static void FillRequiredFields(IRenderedComponent<CreateMeetPage> cut)
     {
         cut.Find("#title").Change("Bikarmót");
@@ -284,15 +638,16 @@ public sealed class CreateMeetPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient()
+    private BunitAuthorizationContext RegisterHttpClient(HttpStatusCode postStatus = HttpStatusCode.Created)
     {
-        CreateMeetPageMockHandler handler = new(command => _sentCommand = command);
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        CreateMeetPageMockHandler handler = new(postStatus, command => _sentCommand = command);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
-        _context.AddAuthorization();
+        return _context.AddAuthorization();
     }
 
-    private sealed class CreateMeetPageMockHandler(Action<CreateMeetCommand> onPost) : HttpMessageHandler
+    private sealed class CreateMeetPageMockHandler(HttpStatusCode postStatus, Action<CreateMeetCommand> onPost) : HttpMessageHandler
     {
         private readonly List<MeetTypeSummary> _meetTypes =
         [
@@ -304,7 +659,7 @@ public sealed class CreateMeetPageTests : IDisposable
             if (request.Method == HttpMethod.Post)
             {
                 onPost((await request.Content!.ReadFromJsonAsync<CreateMeetCommand>(cancellationToken))!);
-                return new HttpResponseMessage(HttpStatusCode.Created);
+                return new HttpResponseMessage(postStatus);
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)

@@ -9,7 +9,6 @@
 @using KRAFT.Results.Web.Client.Components
 
 @inject HttpClient HttpClient
-@inject NavigationManager NavigationManager
 
 <PageTitle>Breyta móti</PageTitle>
 <h1>Breyta móti</h1>
@@ -18,9 +17,7 @@
     <ChildContent Context="data">
         <MeetForm MeetTypes="data.MeetTypes"
                   OnSubmit="HandleSubmit"
-                  IsLoading="_isLoading"
-                  ErrorMessage="@_errorMessage"
-                  SubmitLabel="Vista breytingar"
+                  SubmitLabel="Vista"
                   BackUrl="@($"/meets/{Slug}")"
                   InitialValues="data.InitialValues" />
     </ChildContent>
@@ -34,8 +31,6 @@
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
-    private bool _isLoading;
-    private string? _errorMessage;
 
     private async Task<EditMeetData?> LoadAsync()
     {
@@ -80,11 +75,8 @@
         };
     }
 
-    private async Task HandleSubmit(MeetFormValues values)
+    private async Task<SaveResult> HandleSubmit(MeetFormValues values)
     {
-        _isLoading = true;
-        _errorMessage = null;
-
         try
         {
             UpdateMeetCommand command = new(
@@ -107,31 +99,24 @@
 
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                _errorMessage = "Mót fannst ekki.";
-                return;
+                return SaveResult.Failed("Mót fannst ekki.");
             }
 
             if (response.StatusCode == HttpStatusCode.Conflict)
             {
-                _errorMessage = "Mót með þessu nafni og dagsetningu er þegar til.";
-                return;
+                return SaveResult.Failed("Mót með þessu nafni og dagsetningu er þegar til.");
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-                return;
+                return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
             }
 
-            NavigationManager.NavigateTo($"/meets/{Slug}");
+            return SaveResult.Saved;
         }
         catch (HttpRequestException)
         {
-            _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-        }
-        finally
-        {
-            _isLoading = false;
+            return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
         }
     }
 }

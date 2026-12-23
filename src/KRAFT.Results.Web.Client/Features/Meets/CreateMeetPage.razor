@@ -8,21 +8,18 @@
 @using KRAFT.Results.Contracts.Meets
 
 @inject HttpClient HttpClient
-@inject NavigationManager NavigationManager
 
 <PageTitle>Nýtt mót</PageTitle>
 <h1>Nýtt mót</h1>
 
 <MeetForm MeetTypes="_meetTypes"
           OnSubmit="HandleSubmit"
-          IsLoading="_isLoading"
           ErrorMessage="@_errorMessage"
-          SubmitLabel="Stofna mót"
+          SubmitLabel="Vista"
           BackUrl="/meets" />
 
 @code {
     private IReadOnlyList<MeetTypeSummary> _meetTypes = [];
-    private bool _isLoading;
     private string? _errorMessage;
 
     protected override async Task OnInitializedAsync()
@@ -37,11 +34,8 @@
         }
     }
 
-    private async Task HandleSubmit(MeetFormValues values)
+    private async Task<SaveResult> HandleSubmit(MeetFormValues values)
     {
-        _isLoading = true;
-        _errorMessage = null;
-
         try
         {
             CreateMeetCommand command = new(
@@ -64,25 +58,19 @@
 
             if (response.StatusCode == HttpStatusCode.Conflict)
             {
-                _errorMessage = "Mót með þessu nafni og dagsetningu er þegar til.";
-                return;
+                return SaveResult.Failed("Mót með þessu nafni og dagsetningu er þegar til.");
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-                return;
+                return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
             }
 
-            NavigationManager.NavigateTo("/meets");
+            return SaveResult.Saved;
         }
         catch (HttpRequestException)
         {
-            _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-        }
-        finally
-        {
-            _isLoading = false;
+            return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
         }
     }
 }

@@ -1,0 +1,86 @@
+.save-bar {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem 0.875rem;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+}
+
+.save-bar-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-inline-end: auto;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--pill-text-record);
+}
+
+.save-bar-dot {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 50%;
+    background: var(--medal-gold);
+}
+
+.save-bar ::deep .save-bar-button,
+.save-bar-cancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 2.75rem;
+    padding: 0 1.125rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-white);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.save-bar ::deep .save-bar-button:hover,
+.save-bar-cancel:hover {
+    border-color: var(--color-text-muted);
+    color: var(--color-text);
+}
+
+.save-bar ::deep .save-bar-button:focus-visible,
+.save-bar-cancel:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.save-bar ::deep .btn-primary {
+    inline-size: auto;
+    min-block-size: 2.75rem;
+    padding: 0 1.5rem;
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+}
+
+@media (max-width: 55.99rem) {
+    .save-bar-status {
+        inline-size: 100%;
+    }
+
+    .save-bar-status:not(.is-dirty) {
+        display: none;
+    }
+
+    .save-bar-cancel,
+    .save-bar ::deep .save-bar-button,
+    .save-bar ::deep .btn-primary {
+        flex: 1 1 0;
+        padding-inline: 0.5rem;
+    }
+}
