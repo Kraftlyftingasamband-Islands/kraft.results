@@ -24,12 +24,13 @@ internal static class DeleteClubEndpoint
                 {
                     ClubErrors.ClubNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     ClubErrors.ClubHasAthletesCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+                    ClubErrors.ClubHasParticipationsCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                 });
         })
         .WithName(Name)
         .WithSummary("Deletes a club.")
-        .WithDescription("Deletes a club if it has no athletes assigned.")
+        .WithDescription("Deletes a club if it has no athletes assigned and no results.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)

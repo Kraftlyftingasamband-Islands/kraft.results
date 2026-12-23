@@ -1166,7 +1166,7 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.HasOne("KRAFT.Results.WebApi.Features.Clubs.Club", "Club")
                         .WithMany("Participations")
                         .HasForeignKey("ClubId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK_Participations_Teams");
 
                     b.HasOne("KRAFT.Results.WebApi.Features.Meets.Meet", "Meet")
