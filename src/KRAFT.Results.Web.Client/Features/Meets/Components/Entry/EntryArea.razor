@@ -1,0 +1,24 @@
+@inject IJSRuntime JS
+
+<div class="entry-results" @ref="_root">
+    @ChildContent
+</div>
+
+@code {
+    private ElementReference _root;
+
+    [Parameter, EditorRequired]
+    public required RenderFragment ChildContent { get; set; }
+
+    // Typing, the minus toggle and moving between fields stay in the browser; Blazor hears of a field when it is left.
+    // This runs on the area's own first render, which comes only once the page's data has loaded.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await JS.InvokeVoidAsync("Kraftresults.setupAttemptEntry", _root);
+    }
+}

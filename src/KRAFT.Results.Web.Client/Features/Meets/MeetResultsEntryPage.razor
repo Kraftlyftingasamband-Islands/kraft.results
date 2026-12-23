@@ -11,7 +11,6 @@
 @implements IAsyncDisposable
 
 @inject HttpClient HttpClient
-@inject IJSRuntime JS
 
 <PageTitle>Skrá úrslit</PageTitle>
 
@@ -48,7 +47,7 @@
                                 OnParticipantAdded="ReloadParticipations" />
         }
 
-        <div class="entry-results" @ref="_entryRoot">
+        <EntryArea>
             @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(Participations))
             {
                 <section class="entry-group">
@@ -60,7 +59,7 @@
                                 OnSaveError="AddToast" />
                 </section>
             }
-        </div>
+        </EntryArea>
     </ChildContent>
 </DataLoader>
 
@@ -96,8 +95,6 @@
     private readonly CancellationTokenSource _disposeCts = new();
 
     private EntryPageData? _lastPageData;
-    private ElementReference _entryRoot;
-    private string? _setUpEntryRootId;
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
@@ -108,18 +105,6 @@
 
     // Every discipline of the meet has its fields, before any attempt is typed.
     private IReadOnlyList<Discipline> Disciplines = [];
-
-    // Typing, the minus toggle and moving between fields stay in the browser; Blazor hears of a field when it is left.
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_entryRoot.Id is null || _entryRoot.Id == _setUpEntryRootId)
-        {
-            return;
-        }
-
-        _setUpEntryRootId = _entryRoot.Id;
-        await JS.InvokeVoidAsync("Kraftresults.setupAttemptEntry", _entryRoot);
-    }
 
     private async Task<EntryPageData?> LoadAsync()
     {

@@ -250,6 +250,20 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public void SetsUpAttemptEntryInTheBrowser_WhenTheMeetLoadsAfterTheFirstRender()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")], responseDelay: TimeSpan.FromMilliseconds(50));
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("input.attempt-input").ShouldNotBeEmpty());
+        cut.WaitForAssertion(() => _context.JSInterop.Invocations.Select(i => i.Identifier).ShouldContain("Kraftresults.setupAttemptEntry"));
+    }
+
+    [Fact]
     public void GroupsLiftersByAgeCategoryAndGenderThenWeightClass_InMeetPageOrder()
     {
         // Arrange
@@ -378,11 +392,12 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         bool publishedResults = true,
         bool isInternational = false,
         bool showBodyWeight = true,
-        string resultMode = "Standard")
+        string resultMode = "Standard",
+        TimeSpan responseDelay = default)
     {
         List<string> requestedPaths = [];
         MeetDetailsPageMockHandler mock = new(participations, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode);
-        RecordingHandler handler = new(mock, requestedPaths);
+        RecordingHandler handler = new(new DelayingHandler(mock, responseDelay), requestedPaths);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization().SetRoles("Admin");
@@ -396,6 +411,20 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         {
             paths.Add(request.RequestUri?.AbsolutePath ?? string.Empty);
             return base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    // A real API answers after the page's first render; the mock answers at once unless delayed.
+    private sealed class DelayingHandler(HttpMessageHandler inner, TimeSpan delay) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay, cancellationToken);
+            }
+
+            return await base.SendAsync(request, cancellationToken);
         }
     }
 

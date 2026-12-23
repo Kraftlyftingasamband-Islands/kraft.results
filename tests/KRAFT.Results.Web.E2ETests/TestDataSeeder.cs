@@ -36,6 +36,10 @@ internal static class TestDataSeeder
     private const int DefaultMeetTypeId = 1;
     private const int DefaultResultModeId = 1;
 
+    // The seeded athlete's own masters class has no short title in BaseSeedSql, and meet pages leave out lifters
+    // whose class has none, so the seeded lifter competes in the open class to show on them.
+    private const string OpenAgeCategorySlug = "open";
+
     private const int MaxPollAttempts = 40;
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan HttpTimeout = TimeSpan.FromSeconds(30);
@@ -262,7 +266,7 @@ internal static class TestDataSeeder
             AthleteSlug: TestSeedConstants.Athlete.Slug,
             BodyWeight: AthleteBodyWeight,
             ClubId: clubId,
-            AgeCategorySlug: null);
+            AgeCategorySlug: OpenAgeCategorySlug);
 
         HttpResponseMessage response = await httpClient.PostAsJsonAsync(
             $"/meets/{meetId}/participants", command, cancellationToken);
