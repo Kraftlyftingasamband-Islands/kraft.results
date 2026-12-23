@@ -7,7 +7,6 @@
 @using System.Net
 @using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Contracts.Countries
-@using KRAFT.Results.Contracts.Clubs
 @using KRAFT.Results.Web.Client.Components
 
 @inject HttpClient HttpClient
@@ -18,7 +17,6 @@
 <DataLoader T="EditAthleteData" Loader="LoadAsync" Noun="gögn">
     <ChildContent Context="data">
         <AthleteForm Countries="data.Countries"
-                     Clubs="data.Clubs"
                      OnSubmit="HandleSubmit"
                      SubmitLabel="Vista"
                      BackUrl="@($"/athletes/{Slug}")"
@@ -29,8 +27,7 @@
 @code {
     private sealed record EditAthleteData(
         AthleteFormInitialValues InitialValues,
-        IReadOnlyCollection<CountrySummary> Countries,
-        IReadOnlyCollection<ClubOption> Clubs);
+        IReadOnlyCollection<CountrySummary> Countries);
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
@@ -41,10 +38,8 @@
             HttpClient.GetFromJsonAsync<AthleteEditDetails>($"/athletes/{Slug}/edit");
         Task<IReadOnlyCollection<CountrySummary>?> countriesTask =
             HttpClient.GetFromJsonAsync<IReadOnlyCollection<CountrySummary>>("/countries");
-        Task<IReadOnlyCollection<ClubOption>?> clubsTask =
-            HttpClient.GetFromJsonAsync<IReadOnlyCollection<ClubOption>>("/teams/options");
 
-        await Task.WhenAll(athleteTask, countriesTask, clubsTask);
+        await Task.WhenAll(athleteTask, countriesTask);
 
         AthleteEditDetails? athlete = await athleteTask;
 
@@ -54,7 +49,6 @@
         }
 
         IReadOnlyCollection<CountrySummary> countries = await countriesTask ?? [];
-        IReadOnlyCollection<ClubOption> clubs = await clubsTask ?? [];
 
         AthleteFormInitialValues initialValues = new(
             athlete.FirstName,
@@ -64,7 +58,7 @@
             athlete.CountryCode,
             athlete.Club);
 
-        return new EditAthleteData(initialValues, countries, clubs);
+        return new EditAthleteData(initialValues, countries);
     }
 
     private async Task<SaveResult> HandleSubmit(AthleteFormValues values)

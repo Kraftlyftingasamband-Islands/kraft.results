@@ -193,7 +193,8 @@
     [Parameter, EditorRequired]
     public IReadOnlyCollection<CountrySummary> Countries { get; set; } = [];
 
-    [Parameter, EditorRequired]
+    // Only the create form picks a club; the edit form shows the current one as text.
+    [Parameter]
     public IReadOnlyCollection<ClubOption> Clubs { get; set; } = [];
 
     // Once the athlete is saved the form leaves for BackUrl, without a leave warning.

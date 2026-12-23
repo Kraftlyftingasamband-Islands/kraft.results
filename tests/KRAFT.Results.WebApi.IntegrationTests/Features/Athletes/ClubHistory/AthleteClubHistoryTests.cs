@@ -393,6 +393,19 @@ public sealed class AthleteClubHistoryTests(CollectionFixture fixture) : IAsyncL
     }
 
     [Fact]
+    public async Task Correct_ReturnsUnauthorized_WhenNotAuthenticated()
+    {
+        // Arrange
+        CorrectClubHistoryEntryCommand command = new(TestSeedConstants.Club.Id, March2022);
+
+        // Act
+        HttpResponseMessage response = await _unauthorizedHttpClient.PutAsJsonAsync($"{BasePath}/any/clubhistory/1", command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Remove_ReturnsNoContent_AndRemovesEntry()
     {
         // Arrange
@@ -464,6 +477,16 @@ public sealed class AthleteClubHistoryTests(CollectionFixture fixture) : IAsyncL
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Remove_ReturnsUnauthorized_WhenNotAuthenticated()
+    {
+        // Act
+        HttpResponseMessage response = await _unauthorizedHttpClient.DeleteAsync($"{BasePath}/any/clubhistory/1", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

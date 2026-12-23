@@ -15,6 +15,7 @@ internal sealed class CorrectClubHistoryEntryHandler(ILogger<CorrectClubHistoryE
             return AthleteErrors.AthleteNotFound;
         }
 
+        // Checked before the club so an unknown entry answers 404 even when the club is unknown too.
         if (athlete.ClubHistory.All(e => e.ClubHistoryEntryId != clubHistoryEntryId))
         {
             return ClubHistoryErrors.EntryNotFound;

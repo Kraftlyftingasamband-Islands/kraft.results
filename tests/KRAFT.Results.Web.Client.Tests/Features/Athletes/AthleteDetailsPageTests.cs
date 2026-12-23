@@ -3,6 +3,7 @@ using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Web.Client.Features.Athletes;
 
 using Microsoft.Extensions.Configuration;
@@ -176,6 +177,37 @@ public sealed class AthleteDetailsPageTests : IDisposable
             "Frá 22.10.2024 · Undanþága stjórnar",
         ]));
         cut.FindAll(".club-history-table tbody td.club-history-period").Select(td => td.TextContent.Trim()).ShouldBe(["2027\u2013", "2024\u20132026"]);
+    }
+
+    [Fact]
+    public void ClubHistory_HeroShowsNewClub_AfterAdminRecordsASwitch()
+    {
+        // Arrange
+        RegisterHttpClient(
+            isAdmin: true,
+            adminClubHistory:
+            [
+                new(6, 3, "Test Club", "test-club", "TCL", null, new DateOnly(2020, 1, 1), false, false, 2020, null),
+            ],
+            clubOptions: [new ClubOption(4, "Breiðablik")],
+            athleteAfterClubHistoryChange: AthleteDetailsPageMockHandler.AthleteWithNoClub() with
+            {
+                Club = "Breiðablik",
+                ClubSlug = "breidablik",
+                ClubShortTitle = "BRE",
+            });
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+        cut.WaitForAssertion(() => cut.Find("#add-club-history-entry"));
+        cut.Find("#add-club-history-entry").Click();
+        cut.Find("#add-club-history-dialog-club").Change("4");
+        cut.Find("#add-club-history-dialog-date").Change("2024-10-01");
+
+        // Act
+        cut.Find("#add-club-history-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".hero .club-pill-name").TextContent.Trim().ShouldBe("Breiðablik"));
     }
 
     [Fact]
@@ -1391,7 +1423,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
         AthleteDetails? athlete = null,
         bool isAdmin = false,
         List<AthleteClubHistoryEntry>? clubHistory = null,
-        List<AthleteClubHistoryEntryDetails>? adminClubHistory = null)
+        List<AthleteClubHistoryEntryDetails>? adminClubHistory = null,
+        List<ClubOption>? clubOptions = null,
+        AthleteDetails? athleteAfterClubHistoryChange = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         AthleteDetailsPageMockHandler handler = new(
@@ -1401,7 +1435,9 @@ public sealed class AthleteDetailsPageTests : IDisposable
             delay,
             athlete,
             clubHistory,
-            adminClubHistory);
+            adminClubHistory,
+            clubOptions,
+            athleteAfterClubHistoryChange);
         _handler = handler;
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };

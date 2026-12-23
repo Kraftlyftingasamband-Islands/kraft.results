@@ -73,6 +73,21 @@ public sealed class EditAthletePageTests : IDisposable
     }
 
     [Fact]
+    public void DoesNotLoadClubOptions_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("form").ShouldNotBeNull());
+        _handler!.RequestedPaths.ShouldNotContain("/teams/options");
+    }
+
+    [Fact]
     public void ShowsAthleteForm_WhenLoaded()
     {
         // Arrange
@@ -324,11 +339,6 @@ public sealed class EditAthletePageTests : IDisposable
             new("ISL", "Iceland"),
         ];
 
-        private static readonly List<ClubOption> DefaultClubs =
-        [
-            new(1, "Þór"),
-        ];
-
         private readonly AthleteEditDetails _athlete = new(
             FirstName: "Jon",
             LastName: "Jonsson",
@@ -339,8 +349,12 @@ public sealed class EditAthletePageTests : IDisposable
 
         internal string? PutBody { get; private set; }
 
+        internal List<string> RequestedPaths { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            RequestedPaths.Add(request.RequestUri?.AbsolutePath ?? string.Empty);
+
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -362,14 +376,6 @@ public sealed class EditAthletePageTests : IDisposable
                 };
             }
 
-            if (path.StartsWith("/teams/options", StringComparison.OrdinalIgnoreCase))
-            {
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = JsonContent.Create(DefaultClubs),
-                };
-            }
-
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(_athlete),
@@ -380,7 +386,6 @@ public sealed class EditAthletePageTests : IDisposable
     private sealed class NullAthleteHttpMessageHandler : HttpMessageHandler
     {
         private static readonly List<CountrySummary> DefaultCountries = [new("ISL", "Iceland")];
-        private static readonly List<ClubOption> DefaultClubs = [new(1, "Þór")];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -391,14 +396,6 @@ public sealed class EditAthletePageTests : IDisposable
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = JsonContent.Create(DefaultCountries),
-                });
-            }
-
-            if (path.StartsWith("/teams/options", StringComparison.OrdinalIgnoreCase))
-            {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = JsonContent.Create(DefaultClubs),
                 });
             }
 
