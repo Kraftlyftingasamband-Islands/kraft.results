@@ -25,6 +25,23 @@ public sealed class DisplayFormatTests
     }
 
     [Theory]
+    [InlineData(200.0, "200,0")]
+    [InlineData(102.5, "102,5")]
+    [InlineData(102.25, "102,25")]
+    [InlineData(102.345, "102,35")]
+    public void WhenAttemptWeightFormatted_KeepsTheStoredHundredthsWithComma(double input, string expected)
+    {
+        // Arrange
+        decimal value = (decimal)input;
+
+        // Act
+        string result = DisplayFormat.AttemptWeight(value);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData(450.0, "450")]
     [InlineData(82.5, "82,5")]
     [InlineData(1050.0, "1050")]

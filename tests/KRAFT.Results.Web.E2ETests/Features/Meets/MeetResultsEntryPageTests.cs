@@ -141,6 +141,61 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
     }
 
     [Fact]
+    public async Task StartsTheNextVisitGood_WhenAFieldMarkedFailedWithMinusIsLeftEmpty()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator field = await OpenFieldAsync(page, SecondLifterName, "Hnébeygja", 2);
+        await field.FocusAsync();
+        await field.PressAsync("-");
+
+        try
+        {
+            // Act
+            await field.BlurAsync();
+            await field.FocusAsync();
+            await field.PressSequentiallyAsync("180");
+
+            // Assert
+            await Expect(field).ToHaveAttributeAsync("data-good", "true");
+            await Expect(field).ToHaveClassAsync(new Regex("is-good"));
+        }
+        finally
+        {
+            await field.FillAsync(string.Empty);
+        }
+    }
+
+    [Fact]
+    public async Task SavesAndShowsBothDecimals_WhenAWeightWithHundredthsIsTypedAndTheFieldIsLeft()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator field = await OpenFieldAsync(page, SecondLifterName, "Bekkpressa", 2);
+        await field.FocusAsync();
+        await field.FillAsync("102.25");
+
+        try
+        {
+            // Act
+            await field.BlurAsync();
+
+            // Assert
+            await Expect(field).ToHaveValueAsync("102,25");
+            await page.ReloadAsync();
+            await Expect(field).ToHaveValueAsync("102,25", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        }
+        finally
+        {
+            await field.FillAsync(string.Empty);
+            await field.BlurAsync();
+            await Expect(field).ToHaveClassAsync(new Regex("is-empty"), new LocatorAssertionsToHaveClassOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        }
+    }
+
+    [Fact]
     public async Task SwitchMarksTheLiftFailedAndGood_AndKeepsFocusInTheFieldInsideAPhoneViewport()
     {
         // Arrange

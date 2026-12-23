@@ -6,10 +6,12 @@ using AngleSharp.Dom;
 using Bunit;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
 
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,6 +27,7 @@ public sealed class EntryTableTests : IDisposable
     private readonly FakeHttpHandler _http = new();
     private readonly HttpClient _httpClient;
     private readonly List<string> _errors = [];
+    private int _changes;
 
     public EntryTableTests()
     {
@@ -142,6 +145,34 @@ public sealed class EntryTableTests : IDisposable
         _http.Writes.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1 200.5 True"]);
         Field(cut, Discipline.Squat, 1).GetAttribute("value").ShouldBe("200,5");
         Field(cut, Discipline.Squat, 1).ClassList.ShouldContain("is-good");
+    }
+
+    [Fact]
+    public async Task SavesTypedWeightWithBothDecimals_WhenItHasTwo()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "102.25", good: true);
+
+        // Assert
+        _http.Writes.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1 102.25 True"]);
+        Field(cut, Discipline.Squat, 1).GetAttribute("value").ShouldBe("102,25");
+    }
+
+    [Fact]
+    public async Task ShowsSavedWeightWithBothDecimals_AndDoesNotSaveItAgain_WhenAnotherRoundIsSaved()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: [new MeetAttempt(Discipline.Squat, 1, 102.25m, true)])]);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 2, "105", good: true);
+
+        // Assert
+        Field(cut, Discipline.Squat, 1).GetAttribute("value").ShouldBe("102,25");
+        _http.Writes.ShouldBe(["PUT /meets/1/participants/1/attempts/1/2 105 True"]);
     }
 
     [Fact]
@@ -422,6 +453,73 @@ public sealed class EntryTableTests : IDisposable
         cut.FindAll(".entry-row")[1].QuerySelector(".medal-badge")!.TextContent.ShouldBe("1");
     }
 
+    [Fact]
+    public async Task SendsOnePatchAndReloadsTheTable_WhenEditDialogIsSaved()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        await cut.Find("button.btn-edit-participant").ClickAsync(new MouseEventArgs());
+
+        // Act
+        await cut.Find(".edit-participant-dialog form").SubmitAsync();
+
+        // Assert
+        _http.Writes.ShouldBe(["PATCH /meets/1/participations/1"]);
+        _changes.ShouldBe(1);
+        cut.FindAll(".edit-participant-dialog .edit-dialog-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ShowsErrorInTheDialogAndKeepsTheTable_WhenEditSaveFails()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        await cut.Find("button.btn-edit-participant").ClickAsync(new MouseEventArgs());
+        _http.WriteStatus = HttpStatusCode.BadRequest;
+
+        // Act
+        await cut.Find(".edit-participant-dialog form").SubmitAsync();
+
+        // Assert
+        cut.Find(".edit-participant-dialog .edit-dialog-error").TextContent.ShouldBe("Villa kom upp. Reyndu aftur síðar.");
+        _changes.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task DeletesTheLifterAndReloadsTheTable_WhenRemoveIsClickedTwice()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        await cut.Find("button.btn-edit-participant").ClickAsync(new MouseEventArgs());
+
+        // Act
+        await cut.Find(".edit-dialog-remove").ClickAsync(new MouseEventArgs());
+        List<string> afterFirstClick = [.. _http.Writes];
+        await cut.Find(".edit-dialog-remove").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        afterFirstClick.ShouldBeEmpty();
+        _http.Writes.ShouldBe(["DELETE /meets/1/participants/1"]);
+        _changes.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ShowsErrorInTheDialogAndKeepsTheTable_WhenRemoveCannotReachTheServer()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        await cut.Find("button.btn-edit-participant").ClickAsync(new MouseEventArgs());
+        _http.ThrowOnWrite = true;
+
+        // Act
+        await cut.Find(".edit-dialog-remove").ClickAsync(new MouseEventArgs());
+        await cut.Find(".edit-dialog-remove").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        cut.Find(".edit-participant-dialog .edit-dialog-error").TextContent.ShouldBe("Villa kom upp. Reyndu aftur síðar.");
+        _changes.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -472,7 +570,8 @@ public sealed class EntryTableTests : IDisposable
             .Add(c => c.Participations, lifters)
             .Add(c => c.Disciplines, disciplines ?? Powerlifting)
             .Add(c => c.IsInternational, isInternational)
-            .Add(c => c.OnSaveError, (string message) => _errors.Add(message)));
+            .Add(c => c.OnSaveError, (string message) => _errors.Add(message))
+            .Add(c => c.OnParticipantChanged, () => _changes++));
 
     private sealed class FakeHttpHandler : HttpMessageHandler
     {
@@ -490,6 +589,11 @@ public sealed class EntryTableTests : IDisposable
         {
             string path = request.RequestUri!.AbsolutePath;
 
+            if (path == "/teams/options")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new List<ClubOption>()) };
+            }
+
             if (request.Method == HttpMethod.Get)
             {
                 return Refreshed is null
@@ -498,7 +602,7 @@ public sealed class EntryTableTests : IDisposable
             }
 
             string body = string.Empty;
-            if (request.Content is not null)
+            if (request.Content is not null && path.Contains("/attempts/", StringComparison.Ordinal))
             {
                 RecordAttemptCommand? command = await request.Content.ReadFromJsonAsync<RecordAttemptCommand>(cancellationToken);
                 body = $" {command!.Weight.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} {command.Good}";

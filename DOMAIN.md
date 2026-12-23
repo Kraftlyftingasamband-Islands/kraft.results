@@ -168,7 +168,7 @@ On the results-entry page each lifter has one "Breyta" button. Its dialog "Breyt
 
 ### Results entry
 
-Admins type finished results from a score sheet on `/meets/{slug}/results`. Lifters are grouped by age category and gender, then weight class, as on the public meet page, but within a class they are listed by name in Icelandic order, so a row never moves while results are typed; the place changes in its column. Each discipline of the meet has three open fields per lifter, empty until an attempt is typed. A field is saved when it is left changed; emptying a filled field deletes the attempt.
+Admins type finished results from a score sheet on `/meets/{slug}/results`. Lifters are grouped by age category and gender, then weight class, as on the public meet page, but within a class they are listed by name in Icelandic order, so a row never moves while results are typed; the place changes in its column. Each discipline of the meet has three open fields per lifter, empty until an attempt is typed. A field is saved when it is left changed; emptying a filled field deletes the attempt. A field shows the weight to the hundredth, as it is stored, so a saved 102,25 is neither rounded nor saved again.
 
 - **Unreadable** — a value that is not a weight above zero is not saved: "Ekki gild þyngd".
 - **Order** — a changed round lower than an earlier round, or higher than a later one, of the same discipline (failed rounds included) is not saved, and the message names that round and weight, e.g. "Lægra en 1. tilraun (210,0)". When a change to another round makes it valid, it is saved.

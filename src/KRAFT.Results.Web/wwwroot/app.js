@@ -36,9 +36,18 @@ window.Kraftresults = {
         const isField = function (el) { return el && el.classList && el.classList.contains('attempt-input'); };
         const fields = function () { return Array.from(root.querySelectorAll('.attempt-input')); };
         const state = function (input) { return input.value + '|' + input.dataset.good; };
-        const readWeight = function (text) {
-            const s = text.trim().replace(',', '.');
-            return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? Number(s) : null;
+        // Writes a readable weight as DisplayFormat.AttemptWeight does: hundredths rounded half away from zero,
+        // a comma and one or two decimals. Rounded on the digits, since binary floats would round 102.345 down.
+        const formatWeight = function (text) {
+            const match = /^(\d+)(?:[.,](\d+))?$/.exec(text.trim());
+            if (!match) { return null; }
+            const fraction = match[2] || '';
+            let hundredths = BigInt(match[1] + (fraction + '00').slice(0, 2));
+            if (fraction.length > 2 && fraction[2] >= '5') { hundredths += 1n; }
+            if (hundredths === 0n) { return null; }
+            const digits = hundredths.toString().padStart(3, '0');
+            const decimals = digits.slice(-2);
+            return digits.slice(0, -2) + ',' + (decimals[1] === '0' ? decimals[0] : decimals);
         };
 
         const pop = document.createElement('div');
@@ -104,8 +113,10 @@ window.Kraftresults = {
             if (!isField(input)) { return; }
             if (pop.parentElement) { pop.parentElement.removeChild(pop); }
             // Blazor renders the same value as before when only the format changed, so the field is formatted here.
-            const weight = readWeight(input.value);
-            if (weight !== null) { input.value = weight.toFixed(1).replace('.', ','); }
+            const formatted = formatWeight(input.value);
+            if (formatted !== null) { input.value = formatted; }
+            // A minus on a field left empty saves nothing, so a number typed on a later visit starts good.
+            if (input.value.trim() === '') { setGood(input, true); }
             if (state(input) !== input._committed) {
                 input.dispatchEvent(new Event('attemptcommit', { bubbles: true }));
             }

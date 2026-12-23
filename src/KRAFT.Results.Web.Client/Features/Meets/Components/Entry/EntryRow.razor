@@ -203,7 +203,7 @@
     {
         EntrySlot slot = _slots[(discipline, round)];
         string text = e.Value.Trim();
-        slot.Text = AttemptChecks.TryRead(text, out decimal weight) ? DisplayFormat.Weight(weight) : text;
+        slot.Text = AttemptChecks.TryRead(text, out decimal weight) ? DisplayFormat.AttemptWeight(weight) : text;
         slot.Good = slot.IsEmpty || e.Good;
 
         // A change can make another round of the discipline valid again, so each of its rounds is looked at.

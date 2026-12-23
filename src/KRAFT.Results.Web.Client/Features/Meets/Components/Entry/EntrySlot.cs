@@ -35,7 +35,7 @@ internal sealed class EntrySlot
     internal void Show(AttemptValue? saved)
     {
         Saved = saved;
-        Text = saved is { } value ? DisplayFormat.Weight(value.Weight) : string.Empty;
+        Text = saved is { } value ? DisplayFormat.AttemptWeight(value.Weight) : string.Empty;
         Good = saved?.Good ?? true;
     }
 }
