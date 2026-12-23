@@ -153,7 +153,7 @@ public sealed class GetAthletesTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task NewAthlete_ReturnsNullClub()
+    public async Task NewAthlete_ReturnsTheClubItWasCreatedIn()
     {
         // Arrange
 
@@ -163,7 +163,22 @@ public sealed class GetAthletesTests(CollectionFixture fixture) : IAsyncLifetime
         // Assert
         AthleteSummary? newAthlete = response!.FirstOrDefault(x => x.Slug == _slug);
         newAthlete.ShouldNotBeNull();
-        newAthlete.Club.ShouldBeNull();
+        newAthlete.Club.ShouldBe(TestSeedConstants.Club.Title);
+    }
+
+    [Fact]
+    public async Task AthleteWithoutClub_ReturnsNullClub()
+    {
+        // Arrange — the API always gives an athlete a club; athletes registered before that rule may have none
+        await fixture.ExecuteSqlAsync($"UPDATE Athletes SET TeamId = NULL WHERE Slug = {_slug}");
+
+        // Act
+        IReadOnlyList<AthleteSummary>? response = await _authorizedHttpClient.GetFromJsonAsync<IReadOnlyList<AthleteSummary>>(Path, CancellationToken.None);
+
+        // Assert
+        AthleteSummary? athlete = response!.FirstOrDefault(x => x.Slug == _slug);
+        athlete.ShouldNotBeNull();
+        athlete.Club.ShouldBeNull();
     }
 
     [Theory]
