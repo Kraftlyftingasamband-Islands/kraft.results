@@ -52,6 +52,7 @@ public sealed class GetMeetTeamPointsTests(CollectionFixture fixture) : IAsyncLi
     private readonly List<string> _athleteSlugs = [];
     private readonly List<string> _meetSlugs = [];
     private readonly List<string> _clubSlugs = [];
+    private readonly List<(int MeetId, int ParticipationId)> _participations = [];
 
     private string _alphaTeamName = string.Empty;
     private string _betaTeamName = string.Empty;
@@ -157,7 +158,11 @@ public sealed class GetMeetTeamPointsTests(CollectionFixture fixture) : IAsyncLi
 
     public async ValueTask DisposeAsync()
     {
-        // Delete meets first (cascades participations)
+        foreach ((int meetId, int participationId) in _participations)
+        {
+            await _authorizedHttpClient.DeleteAsync($"/meets/{meetId}/participants/{participationId}", CancellationToken.None);
+        }
+
         foreach (string slug in _meetSlugs)
         {
             await _authorizedHttpClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
@@ -446,6 +451,8 @@ public sealed class GetMeetTeamPointsTests(CollectionFixture fixture) : IAsyncLi
         AddParticipantResponse? result = await response.Content
             .ReadFromJsonAsync<AddParticipantResponse>(CancellationToken.None);
 
-        return result!.ParticipationId;
+        int participationId = result!.ParticipationId;
+        _participations.Add((meetId, participationId));
+        return participationId;
     }
 }
