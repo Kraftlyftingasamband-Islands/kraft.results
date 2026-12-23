@@ -8,6 +8,7 @@ using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Web.Client.Features.Athletes;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -87,6 +88,98 @@ public sealed class EditAthletePageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void PreviewsLoadedAthlete()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement preview = cut.Find("#athlete-preview");
+            preview.QuerySelector("h2")!.TextContent.ShouldBe("Jon Jonsson");
+            preview.QuerySelector(".hero-tag--birth-year")!.TextContent.ShouldBe("f. 1990");
+            preview.TextContent.ShouldContain("Þór");
+            preview.QuerySelector("h1").ShouldBeNull();
+        });
+    }
+
+    [Fact]
+    public void ShowsCancelToAthletePageThenSave_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement[] actions = [.. cut.Find(".save-bar").QuerySelectorAll("a, button[type='submit']")];
+            actions.Select(a => a.TextContent.Trim()).ShouldBe(["Hætta við", "Vista"]);
+            actions[0].GetAttribute("href").ShouldBe("/athletes/test-athlete");
+        });
+    }
+
+    [Fact]
+    public void ShowsNoUnsavedChanges_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty());
+    }
+
+    [Fact]
+    public void LeavesWithoutAsking_AfterSuccessfulSave()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+        cut.WaitForElement("form");
+        cut.Find("#first-name").Input("Jón");
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/athletes/test-athlete"));
+        _context.JSInterop.VerifyNotInvoke("confirm");
+    }
+
+    [Fact]
+    public void ShowsNotFoundAndKeepsValues_WhenAthleteIsGoneOnSave()
+    {
+        // Arrange
+        RegisterHttpClient(putStatus: HttpStatusCode.NotFound);
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+        cut.WaitForElement("form");
+        cut.Find("#first-name").Input("Jón");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#athlete-form-error").TextContent.Trim().ShouldBe("Keppandi fannst ekki."));
+        cut.Find("#first-name").GetAttribute("value").ShouldBe("Jón");
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBe("Óvistaðar breytingar");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -101,9 +194,10 @@ public sealed class EditAthletePageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false)
+    private void RegisterHttpClient(bool delay = false, HttpStatusCode putStatus = HttpStatusCode.NoContent)
     {
-        EditAthletePageMockHandler handler = new(delay);
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        EditAthletePageMockHandler handler = new(delay, putStatus);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -130,7 +224,7 @@ public sealed class EditAthletePageTests : IDisposable
         RegisterImageConfiguration();
     }
 
-    private sealed class EditAthletePageMockHandler(bool delay = false) : HttpMessageHandler
+    private sealed class EditAthletePageMockHandler(bool delay, HttpStatusCode putStatus) : HttpMessageHandler
     {
         private static readonly AthleteEditDetails DefaultAthlete = new(
             FirstName: "Jon",
@@ -138,7 +232,7 @@ public sealed class EditAthletePageTests : IDisposable
             DateOfBirth: new DateOnly(1990, 1, 1),
             Gender: "M",
             CountryCode: "ISL",
-            ClubId: null);
+            ClubId: 1);
 
         private static readonly List<CountrySummary> DefaultCountries =
         [
@@ -155,6 +249,11 @@ public sealed class EditAthletePageTests : IDisposable
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                return new HttpResponseMessage(putStatus);
             }
 
             string path = request.RequestUri?.AbsolutePath ?? string.Empty;

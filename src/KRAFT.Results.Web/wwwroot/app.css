@@ -1063,8 +1063,8 @@ h1:focus {
         inset-block-start: 1rem;
     }
 
-    /* Outweighs the save bar's own button rule. */
-    .form-layout .form-layout-main .form-preview-toggle {
+    /* Four classes: the save bar's scoped .save-bar[b-*] .save-bar-button weighs three and loads after this file. */
+    .form-layout .form-layout-main .save-bar-button.form-preview-toggle {
         display: none;
     }
 }
