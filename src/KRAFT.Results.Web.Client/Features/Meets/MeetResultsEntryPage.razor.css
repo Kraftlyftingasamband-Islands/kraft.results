@@ -108,3 +108,15 @@
         transform: none;
     }
 }
+
+/* ===== Results entry table ===== */
+
+.entry-results {
+    container-type: inline-size;
+}
+
+.entry-group h2 {
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    margin: 1.625rem 0 0.625rem;
+}

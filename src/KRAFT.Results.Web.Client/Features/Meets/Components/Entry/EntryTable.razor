@@ -1,0 +1,73 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+
+<table class="entry-table">
+    <colgroup>
+        <col class="entry-col-class" />
+        <col class="entry-col-place" />
+        <col />
+        <col class="entry-col-club" />
+        @foreach (Discipline _ in Disciplines)
+        {
+            <col class="entry-col-lift" />
+        }
+        <col class="entry-col-total" />
+        <col class="entry-col-points" />
+        <col class="entry-col-edit" />
+    </colgroup>
+    <thead>
+        <tr>
+            <th scope="col">Flokkur</th>
+            <th scope="col" class="entry-head-center">Sæti</th>
+            <th scope="col">Nafn</th>
+            <th scope="col">@(IsInternational ? "Land" : "Félag")</th>
+            @foreach (Discipline discipline in Disciplines)
+            {
+                <th scope="col" class="entry-head-center">@discipline.ToDisplayName()</th>
+            }
+            <th scope="col" class="entry-head-end">@Constants.Total</th>
+            <th scope="col" class="entry-head-end entry-points">IPF stig</th>
+            <th scope="col"><span class="visually-hidden">Breyta</span></th>
+        </tr>
+    </thead>
+    @foreach ((string weightClass, List<MeetParticipation> lifters) in _classes)
+    {
+        <tbody>
+            @for (int i = 0; i < lifters.Count; i++)
+            {
+                MeetParticipation lifter = lifters[i];
+                <EntryRow @key="lifter.ParticipationId"
+                          Participation="lifter"
+                          Disciplines="Disciplines"
+                          IsInternational="IsInternational"
+                          WeightClass="@weightClass"
+                          ClassRowCount="@(i == 0 ? lifters.Count : 0)"
+                          OnParticipantChanged="OnParticipantChanged"
+                          OnSaveError="OnSaveError" />
+            }
+        </tbody>
+    }
+</table>
+
+@code {
+    private List<(string WeightClass, List<MeetParticipation> Lifters)> _classes = [];
+
+    [Parameter, EditorRequired]
+    public required IEnumerable<MeetParticipation> Participations { get; init; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Discipline> Disciplines { get; init; }
+
+    [Parameter]
+    public bool IsInternational { get; init; }
+
+    [Parameter]
+    public EventCallback OnParticipantChanged { get; init; }
+
+    [Parameter]
+    public EventCallback<string> OnSaveError { get; init; }
+
+    protected override void OnParametersSet() =>
+        _classes = [.. MeetParticipationGroups.ByWeightCategory(Participations)
+            .Select(g => (g.Key, MeetParticipationGroups.InNameOrder(g).ToList()))];
+}

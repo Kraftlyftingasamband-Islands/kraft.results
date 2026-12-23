@@ -6,10 +6,12 @@
 
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Entry
 
 @implements IAsyncDisposable
 
 @inject HttpClient HttpClient
+@inject IJSRuntime JS
 
 <PageTitle>Skrá úrslit</PageTitle>
 
@@ -25,8 +27,7 @@
                 Meet = pageData.Meet;
                 Participations = pageData.Participations;
                 IncludedDisciplines = pageData.IncludedDisciplines;
-                ShowIpfPoints = pageData.ShowIpfPoints;
-                ShowClubs = pageData.ShowClubs;
+                Disciplines = [.. pageData.Meet.Disciplines.OrderBy(d => (byte)d)];
             }
         }
 
@@ -47,15 +48,19 @@
                                 OnParticipantAdded="ReloadParticipations" />
         }
 
-        <MeetResultsGroups Participations="Participations"
-                           IncludedDisciplines="IncludedDisciplines"
-                           ShowIpfPoints="ShowIpfPoints"
-                           ShowClubs="ShowClubs"
-                           IsInternational="Meet?.IsInternational ?? false"
-                           IsAdmin="true"
-                           OnParticipantRemoved="ReloadParticipations"
-                           OnBodyWeightUpdated="ReloadParticipations"
-                           OnSaveError="AddToast" />
+        <div class="entry-results" @ref="_entryRoot">
+            @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(Participations))
+            {
+                <section class="entry-group">
+                    <h2>@group.Key.Gender — @group.Key.AgeCategory</h2>
+                    <EntryTable Participations="group"
+                                Disciplines="Disciplines"
+                                IsInternational="Meet?.IsInternational ?? false"
+                                OnParticipantChanged="ReloadParticipations"
+                                OnSaveError="AddToast" />
+                </section>
+            }
+        </div>
     </ChildContent>
 </DataLoader>
 
@@ -80,9 +85,7 @@
     private sealed record EntryPageData(
         MeetDetails Meet,
         IReadOnlyList<MeetParticipation> Participations,
-        Dictionary<Discipline, bool> IncludedDisciplines,
-        bool ShowIpfPoints,
-        bool ShowClubs);
+        Dictionary<Discipline, bool> IncludedDisciplines);
 
     private const int MaxToasts = 5;
     private const int ToastDurationMs = 4000;
@@ -93,6 +96,8 @@
     private readonly CancellationTokenSource _disposeCts = new();
 
     private EntryPageData? _lastPageData;
+    private ElementReference _entryRoot;
+    private string? _setUpEntryRootId;
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
@@ -100,8 +105,21 @@
     private MeetDetails? Meet;
     private IReadOnlyList<MeetParticipation> Participations = [];
     private Dictionary<Discipline, bool> IncludedDisciplines = new();
-    private bool ShowIpfPoints;
-    private bool ShowClubs;
+
+    // Every discipline of the meet has its fields, before any attempt is typed.
+    private IReadOnlyList<Discipline> Disciplines = [];
+
+    // Typing, the minus toggle and moving between fields stay in the browser; Blazor hears of a field when it is left.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_entryRoot.Id is null || _entryRoot.Id == _setUpEntryRootId)
+        {
+            return;
+        }
+
+        _setUpEntryRootId = _entryRoot.Id;
+        await JS.InvokeVoidAsync("Kraftresults.setupAttemptEntry", _entryRoot);
+    }
 
     private async Task<EntryPageData?> LoadAsync()
     {
@@ -123,10 +141,7 @@
         Dictionary<Discipline, bool> includedDisciplines = meet.Disciplines
             .ToDictionary(d => d, d => attemptWeights.GetValueOrDefault(d, false));
 
-        bool showIpfPoints = participations.Any(x => x.IpfPoints > 0);
-        bool showClubs = participations.Any(p => !string.IsNullOrWhiteSpace(p.Club));
-
-        return new EntryPageData(meet, participations, includedDisciplines, showIpfPoints, showClubs);
+        return new EntryPageData(meet, participations, includedDisciplines);
     }
 
     private async Task AddToast(string message)
@@ -231,8 +246,6 @@
 
             IncludedDisciplines = (Meet?.Disciplines ?? [])
                 .ToDictionary(d => d, d => attemptWeights.GetValueOrDefault(d, false));
-
-            ShowIpfPoints = Participations.Any(x => x.IpfPoints > 0);
         }
         catch (HttpRequestException)
         {

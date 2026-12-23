@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 
@@ -6,6 +8,8 @@ namespace KRAFT.Results.Web.Client.Features.Meets;
 internal static class MeetParticipationGroups
 {
     internal const string OpenAgeCategorySlug = "open";
+
+    private static readonly StringComparer IcelandicNames = StringComparer.Create(CultureInfo.GetCultureInfo("is-IS"), false);
 
     internal static IEnumerable<IGrouping<GenderAgeCategory, MeetParticipation>> ByGenderAndAgeCategory(
         IEnumerable<MeetParticipation> participations) =>
@@ -56,6 +60,10 @@ internal static class MeetParticipationGroups
             .ThenBy(x => x.Rank <= 0)
             .ThenBy(x => x.Rank)
             .ThenBy(x => x.Athlete);
+
+    // The results entry page keeps a row where it is while places change as results are typed.
+    internal static IEnumerable<MeetParticipation> InNameOrder(IEnumerable<MeetParticipation> participations) =>
+        participations.OrderBy(x => x.Athlete, IcelandicNames);
 
     internal static IEnumerable<MeetParticipation> InAgeCategoryPlaceOrder(IEnumerable<MeetParticipation> participations) =>
         participations

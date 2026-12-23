@@ -31,23 +31,6 @@ public sealed class AttemptPillTests : IDisposable
     }
 
     [Fact]
-    public void FailedAttemptButton_HasSameAriaLabel_WhenClickable()
-    {
-        // Arrange
-        MeetAttempt attempt = CreateAttempt(weight: 200.5m, isGood: false);
-
-        // Act
-        IRenderedComponent<AttemptPill> cut = _context.Render<AttemptPill>(
-            p => p.Add(c => c.Attempt, attempt)
-                  .Add(c => c.OnClick, () => { }));
-
-        // Assert
-        AngleSharp.Dom.IElement button = cut.Find("button.pill-clickable");
-        button.GetAttribute("aria-label").ShouldBe($"{DisplayFormat.Weight(200.5m)} kg – ógilt");
-        button.ClassList.ShouldContain("pill-bad");
-    }
-
-    [Fact]
     public void ZeroWeightAttempt_RendersSkippedWithoutAriaLabel()
     {
         // Arrange
@@ -206,25 +189,6 @@ public sealed class AttemptPillTests : IDisposable
         AngleSharp.Dom.IElement tip = cut.Find("[role=tooltip]");
         tip.ClassList.ShouldNotContain("tip-open");
         tip.ClassList.ShouldNotContain("tip-closed");
-    }
-
-    [Fact]
-    public void ClickableRecordAttempt_WhenClicked_InvokesOnClickAndKeepsTooltipOnHoverAndFocus()
-    {
-        // Arrange
-        bool clicked = false;
-        IRenderedComponent<AttemptPill> cut = _context.Render<AttemptPill>(
-            p => p.Add(c => c.Attempt, CreateRecordAttempt(["Opinn flokkur"], []))
-                  .Add(c => c.OnClick, () => clicked = true));
-
-        // Act
-        cut.Find("button.pill-clickable").Click();
-
-        // Assert
-        clicked.ShouldBeTrue();
-        AngleSharp.Dom.IElement tip = cut.Find("[role=tooltip]");
-        tip.ClassList.ShouldNotContain("tip-open");
-        tip.TextContent.ShouldBe("Met: Opinn flokkur");
     }
 
     [Fact]

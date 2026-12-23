@@ -1,0 +1,74 @@
+.entry-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    font-variant-numeric: tabular-nums;
+}
+
+.entry-table thead th {
+    padding: 0.375rem 0.3125rem;
+    text-align: start;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    background: var(--color-surface-subtle);
+}
+
+.entry-table thead th:first-child {
+    padding-inline-start: 0.875rem;
+    border-start-start-radius: calc(var(--radius-md) - 1px);
+}
+
+.entry-table thead th:last-child {
+    border-start-end-radius: calc(var(--radius-md) - 1px);
+}
+
+.entry-table thead .entry-head-center {
+    text-align: center;
+}
+
+.entry-table thead .entry-head-end {
+    text-align: end;
+}
+
+.entry-col-class { width: 5.125rem; }
+.entry-col-place { width: 2.75rem; }
+.entry-col-club { width: 3.125rem; }
+.entry-col-lift { width: 11.5rem; }
+.entry-col-total { width: 4.25rem; }
+.entry-col-points { width: 4rem; }
+.entry-col-edit { width: 4.25rem; }
+
+@container (max-width: 1039px) {
+    .entry-col-class { width: 4.25rem; }
+    .entry-col-place { width: 2.375rem; }
+    .entry-col-club { width: 2.875rem; }
+    .entry-col-lift { width: 10rem; }
+    .entry-col-total { width: 3.875rem; }
+
+    .entry-col-points,
+    .entry-table .entry-points {
+        display: none;
+    }
+
+    .entry-table thead th:first-child {
+        padding-inline-start: 0.625rem;
+    }
+}
+
+/* One markup: below 900 px each lifter is a block instead of a row. */
+@container (max-width: 899px) {
+    .entry-table,
+    .entry-table tbody {
+        display: block;
+    }
+
+    .entry-table colgroup,
+    .entry-table thead {
+        display: none;
+    }
+}

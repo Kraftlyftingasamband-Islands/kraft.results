@@ -1,0 +1,62 @@
+<div class="attempt-cell @(Warning is null ? null : "has-warning")">
+    <input type="text"
+           inputmode="decimal"
+           autocomplete="off"
+           class="attempt-input @StateClass"
+           id="@Id"
+           aria-label="@Label"
+           aria-invalid="@(Invalid ? "true" : null)"
+           aria-describedby="@(Invalid ? MessageId : null)"
+           title="@Warning"
+           data-slot="@Slot"
+           data-good="@(Good ? "true" : "false")"
+           data-warning="@Warning"
+           value="@Text"
+           onattemptcommit="@_commit" />
+</div>
+
+@code {
+    private EventCallback<AttemptCommitEventArgs> _commit;
+
+    [Parameter, EditorRequired]
+    public required string Id { get; init; }
+
+    [Parameter, EditorRequired]
+    public required string Label { get; init; }
+
+    // The same for a discipline and round in every row, so up and down find the field above and below.
+    [Parameter, EditorRequired]
+    public required string Slot { get; init; }
+
+    [Parameter, EditorRequired]
+    public required string Text { get; init; }
+
+    [Parameter]
+    public bool Good { get; init; } = true;
+
+    [Parameter]
+    public bool Invalid { get; init; }
+
+    [Parameter]
+    public string? MessageId { get; init; }
+
+    [Parameter]
+    public string? Warning { get; init; }
+
+    [Parameter]
+    public EventCallback<AttemptCommitEventArgs> OnCommit { get; init; }
+
+    // A plain attribute: the renderer takes the event's arguments type from the callback, and the Razor compiler
+    // only knows @on... directives declared in another assembly.
+    protected override void OnInitialized() =>
+        _commit = EventCallback.Factory.Create<AttemptCommitEventArgs>(this, e => OnCommit.InvokeAsync(e));
+
+    // app.js sets the same classes while typing, so the field looks the same before and after it is left.
+    private string StateClass => (Invalid, string.IsNullOrWhiteSpace(Text), Good) switch
+    {
+        (true, _, _) => "is-invalid",
+        (_, true, _) => "is-empty",
+        (_, _, true) => "is-good",
+        _ => "is-failed",
+    };
+}

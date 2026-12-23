@@ -1,17 +1,7 @@
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Web.Client
 
-@if (OnClick.HasDelegate)
-{
-    <button class="@_classes pill-clickable" tabindex="0" aria-label="@_ariaLabel" aria-describedby="@(_isGold ? _tooltip.Id : null)" @onclick="OnClick" @onmousedown:preventDefault>
-        @_value
-        @if (_isGold)
-        {
-            <RecordTooltip Id="@_tooltip.Id" Lines="_lines" Align="TooltipAlign" />
-        }
-    </button>
-}
-else if (_isGold)
+@if (_isGold)
 {
     <button type="button"
             class="@_classes"
@@ -38,9 +28,6 @@ else
 
     [Parameter]
     public TooltipAlign TooltipAlign { get; init; } = TooltipAlign.Center;
-
-    [Parameter]
-    public EventCallback OnClick { get; set; }
 
     private string _classes = string.Empty;
     private string _value = "–";

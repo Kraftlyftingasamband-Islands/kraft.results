@@ -1,0 +1,68 @@
+.attempt-cell {
+    position: relative;
+}
+
+.attempt-input {
+    width: 100%;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    text-align: center;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.attempt-input:focus {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+}
+
+.attempt-input.is-empty {
+    background: var(--color-white);
+    border: 1px dashed var(--color-text-muted);
+}
+
+.attempt-input.is-good {
+    background: var(--attempt-good-bg);
+    color: var(--attempt-good-fg);
+}
+
+.attempt-input.is-failed {
+    background: var(--attempt-bad-bg);
+    color: var(--attempt-bad-fg);
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+}
+
+.attempt-input.is-invalid {
+    background: var(--color-white);
+    color: var(--color-danger-dark);
+    border: 2px solid var(--color-danger);
+    text-decoration: none;
+}
+
+/* A saved weight worth a second look: an odd plate or a large jump. */
+.attempt-cell.has-warning::after {
+    content: "!";
+    position: absolute;
+    top: -6px;
+    right: -3px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--medal-gold);
+    color: var(--color-text);
+    font: 700 11px/15px var(--font-body);
+    text-align: center;
+    pointer-events: none;
+}
+
+@container (max-width: 899px) {
+    .attempt-input {
+        height: 2.75rem;
+        font-size: var(--text-md);
+    }
+}

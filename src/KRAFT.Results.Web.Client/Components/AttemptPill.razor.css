@@ -55,7 +55,6 @@ button.pill {
     line-height: inherit;
 }
 
-.pill-clickable,
 button.pill-record {
     cursor: pointer;
 }
