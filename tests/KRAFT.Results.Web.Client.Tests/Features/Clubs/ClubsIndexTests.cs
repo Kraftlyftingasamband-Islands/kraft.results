@@ -94,7 +94,7 @@ public sealed class ClubsIndexTests : IDisposable
     }
 
     [Fact]
-    public void RendersSvgPlaceholder_WhenTeamHasNoLogoImageFilename()
+    public void RendersShortNameShield_WhenTeamHasNoLogoImageFilename()
     {
         // Arrange
         List<ClubSummary> teams =
@@ -109,7 +109,7 @@ public sealed class ClubsIndexTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".team-logo svg").ShouldNotBeNull();
+            cut.Find(".team-logo--shield .team-logo-fallback-text").TextContent.ShouldBe("KR");
             cut.FindAll(".team-logo img").Count.ShouldBe(0);
         });
     }

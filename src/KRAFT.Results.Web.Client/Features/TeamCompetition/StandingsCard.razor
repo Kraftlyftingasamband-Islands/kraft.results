@@ -17,6 +17,6 @@
 
     protected override void OnParametersSet()
     {
-        _logoFragment = @<ClubLogo Filename="@Standing.LogoImageFilename" Size="ClubLogoSize.Small" />;
+        _logoFragment = @<ClubLogo Filename="@Standing.LogoImageFilename" Size="ClubLogoSize.Small" FallbackText="@Standing.TeamTitleShort" Shield="true" />;
     }
 }

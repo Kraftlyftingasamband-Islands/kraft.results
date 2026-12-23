@@ -17,7 +17,7 @@
                 <Card Clickable="true">
                     <a href="@($"/teams/{club.Slug}")" aria-label="@club.Title"></a>
                     <div class="team-card-content">
-                        <ClubLogo Filename="@club.LogoImageFilename" Size="ClubLogoSize.Medium" />
+                        <ClubLogo Filename="@club.LogoImageFilename" Size="ClubLogoSize.Medium" FallbackText="@club.ShortTitle" Shield="true" />
                         <div class="team-card-text">
                             <div class="team-name">@club.Title</div>
                             <div class="team-short">@club.ShortTitle</div>

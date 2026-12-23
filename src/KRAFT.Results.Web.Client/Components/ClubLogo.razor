@@ -2,7 +2,7 @@
 
 @inject IConfiguration Configuration
 
-<div class="team-logo @_sizeClass @_textClass">
+<div class="team-logo @_sizeClass @_textClass @_shieldClass">
     @if (_isValidFilename)
     {
         @* Structural invariant: the placeholder div must remain the img's immediate next
@@ -46,9 +46,13 @@
     [Parameter]
     public string? FallbackText { get; set; }
 
+    [Parameter]
+    public bool Shield { get; set; }
+
     private string _teamLogoBaseUrl = "";
     private string _sizeClass = "";
     private string _textClass = "";
+    private string _shieldClass = "";
     private string _sizeQuery = "";
     private bool _isValidFilename;
 
@@ -67,9 +71,9 @@
             _ => "team-logo--md",
         };
 
-        _textClass = !string.IsNullOrEmpty(FallbackText)
-            ? "team-logo--text"
-            : "";
+        bool hasText = !string.IsNullOrEmpty(FallbackText);
+        _textClass = hasText && !Shield ? "team-logo--text" : "";
+        _shieldClass = hasText && Shield ? "team-logo--shield" : "";
 
         _sizeQuery = Size switch
         {
