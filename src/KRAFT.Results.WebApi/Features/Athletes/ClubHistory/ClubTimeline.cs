@@ -18,7 +18,8 @@ internal sealed class ClubTimeline
             .ToList());
 
     internal int? ClubIdOn(DateOnly day) =>
-        _entries.FirstOrDefault(e => e.StartDate <= day) is { ClubId: > 0 } entry
-            ? entry.ClubId
-            : null;
+        _entries
+            .Where(e => e.StartDate <= day)
+            .Select(e => (int?)e.ClubId)
+            .FirstOrDefault();
 }
