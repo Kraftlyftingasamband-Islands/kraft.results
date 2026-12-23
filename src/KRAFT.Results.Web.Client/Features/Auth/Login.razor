@@ -88,6 +88,10 @@
         {
             _infoMessage = "Lykilorði hefur verið breytt. Skráðu þig inn með nýja lykilorðinu.";
         }
+        else if (Reason == "session-expired")
+        {
+            _infoMessage = "Innskráningin þín er útrunnin. Skráðu þig inn aftur.";
+        }
     }
 
     private async Task HandleLogin()

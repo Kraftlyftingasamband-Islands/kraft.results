@@ -5,6 +5,7 @@ using KRAFT.Results.Web.Client.Features.Auth;
 using KRAFT.Results.Web.Components;
 
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components;
 
 CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("is-IS");
 CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("is-IS");
@@ -33,6 +34,8 @@ Uri apiBaseAddress = builder.Configuration.GetValue<Uri>("API:BaseAddress")
 builder.Services.AddScoped(services =>
 {
     TokenStorageService tokenStorage = services.GetRequiredService<TokenStorageService>();
+    JwtAuthenticationStateProvider authStateProvider = services.GetRequiredService<JwtAuthenticationStateProvider>();
+    NavigationManager navigationManager = services.GetRequiredService<NavigationManager>();
 
     HttpClientHandler httpHandler = new();
     if (!builder.Environment.IsProduction())
@@ -42,7 +45,7 @@ builder.Services.AddScoped(services =>
 #pragma warning restore S4830
     }
 
-    AuthorizationMessageHandler handler = new(tokenStorage, apiBaseAddress)
+    AuthorizationMessageHandler handler = new(tokenStorage, authStateProvider, navigationManager, apiBaseAddress)
     {
         InnerHandler = httpHandler,
     };
