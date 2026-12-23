@@ -10,7 +10,7 @@
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 
-<DataLoader T="MeetPageData" Loader="LoadAsync" Noun="mót">
+<DataLoader @key="Slug" T="MeetPageData" Loader="LoadAsync" Noun="mót">
     <ChildContent Context="pageData">
         @{
             if (!ReferenceEquals(_lastPageData, pageData))
@@ -208,7 +208,8 @@
 
     private async Task<MeetPageData?> LoadAsync()
     {
-        MeetDetails? meet = await HttpClient.GetFromJsonAsync<MeetDetails>($"/meets/{Slug}");
+        string slug = Slug;
+        MeetDetails? meet = await HttpClient.GetFromJsonAsync<MeetDetails>($"/meets/{slug}");
 
         if (meet is null)
         {
@@ -216,9 +217,9 @@
         }
 
         Task<IReadOnlyList<MeetParticipation>?> participationsTask =
-            HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations");
+            HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{slug}/participations");
         Task<MeetTeamPointsResponse?>? teamPointsTask = meet.ShowTeamPoints
-            ? HttpClient.GetFromJsonAsync<MeetTeamPointsResponse>($"/meets/{Slug}/team-points")
+            ? HttpClient.GetFromJsonAsync<MeetTeamPointsResponse>($"/meets/{slug}/team-points")
             : null;
 
         await Task.WhenAll(participationsTask, teamPointsTask ?? Task.CompletedTask);

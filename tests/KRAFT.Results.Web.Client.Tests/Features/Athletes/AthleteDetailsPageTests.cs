@@ -18,6 +18,69 @@ public sealed class AthleteDetailsPageTests : IDisposable
 
     private readonly BunitContext _context = new();
     private AthleteDetailsPageMockHandler? _handler;
+    private SlugSwitchHandler? _slugSwitchHandler;
+
+    [Fact]
+    public void ShowsNewAthlete_WhenSlugChanges()
+    {
+        // Arrange
+        RegisterSlugSwitchClient();
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "athlete-a"));
+        cut.WaitForAssertion(() => cut.Find("#athlete-name").TextContent.ShouldBe("athlete-a"));
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Slug, "athlete-b"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#athlete-name").TextContent.ShouldBe("athlete-b"));
+        _slugSwitchHandler!.RequestedPaths.ShouldContain("/athletes/athlete-b");
+    }
+
+    [Fact]
+    public void ResetsEquipmentAndCareerTab_WhenSlugChanges()
+    {
+        // Arrange
+        RegisterSlugSwitchClient();
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "athlete-a"));
+        cut.WaitForAssertion(() => cut.Find("#ferill-tab-0"));
+        cut.FindAll(".equipment-switch button")[1].Click();
+        cut.Find("#ferill-tab-0").Click();
+        cut.Find("#ferill-tab-0").GetAttribute("aria-selected").ShouldBe("true");
+        cut.FindAll(".equipment-switch button")[1].GetAttribute("aria-pressed").ShouldBe("true");
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Slug, "athlete-b"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#athlete-name").TextContent.ShouldBe("athlete-b");
+            cut.FindAll(".equipment-switch button")[0].GetAttribute("aria-pressed").ShouldBe("true");
+            cut.Find("#ferill-tab-allt").GetAttribute("aria-selected").ShouldBe("true");
+        });
+    }
+
+    [Fact]
+    public async Task KeepsNewAthleteAndEquipment_WhenResponseForPreviousAthleteArrivesLate()
+    {
+        // Arrange
+        RegisterSlugSwitchClient(holdSlug: "athlete-a", equippedOnlySlugs: ["athlete-a"]);
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "athlete-a"));
+        cut.Render(parameters => parameters.Add(p => p.Slug, "athlete-b"));
+        await cut.WaitForAssertionAsync(() => cut.Find("#athlete-name").TextContent.ShouldBe("athlete-b"));
+        cut.FindAll(".equipment-switch button")[0].GetAttribute("aria-pressed").ShouldBe("true");
+
+        // Act
+        _slugSwitchHandler!.Release();
+        await Task.Delay(200, Xunit.TestContext.Current.CancellationToken);
+
+        // Assert
+        cut.Find("#athlete-name").TextContent.ShouldBe("athlete-b");
+        cut.FindAll(".equipment-switch button")[0].GetAttribute("aria-pressed").ShouldBe("true");
+    }
 
     [Fact]
     public void RecordsTable_ShowsSingleLiftPillInRow_WhenIsSingleLift()
@@ -1088,6 +1151,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
     public void Dispose()
     {
         _handler?.Dispose();
+        _slugSwitchHandler?.Dispose();
         _context.Dispose();
     }
 
@@ -1151,6 +1215,17 @@ public sealed class AthleteDetailsPageTests : IDisposable
         {
             authorization.SetAuthorized("admin").SetRoles("Admin");
         }
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterSlugSwitchClient(string? holdSlug = null, string[]? equippedOnlySlugs = null)
+    {
+        SlugSwitchHandler handler = new(holdSlug, equippedOnlySlugs ?? []);
+        _slugSwitchHandler = handler;
+        HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
+        _context.Services.AddSingleton(httpClient);
+        RegisterConfiguration();
+        _context.AddAuthorization();
     }
 
     private void RegisterConfiguration()
@@ -1238,5 +1313,85 @@ public sealed class AthleteDetailsPageTests : IDisposable
         {
             throw new HttpRequestException("Server error");
         }
+    }
+
+    private sealed class SlugSwitchHandler(string? holdSlug, string[] equippedOnlySlugs) : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly List<string> _requestedPaths = [];
+
+        internal IReadOnlyList<string> RequestedPaths
+        {
+            get
+            {
+                lock (_requestedPaths)
+                {
+                    return [.. _requestedPaths];
+                }
+            }
+        }
+
+        internal void Release() => _release.SetResult();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            lock (_requestedPaths)
+            {
+                _requestedPaths.Add(path);
+            }
+
+            string[] parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            string slug = parts[1];
+
+            if (slug == holdSlug)
+            {
+                await _release.Task.WaitAsync(cancellationToken);
+            }
+
+            bool equippedOnly = equippedOnlySlugs.Contains(slug);
+            List<AthletePersonalBest> bests = equippedOnly
+                ? [BuildBest(isClassic: false, weight: 250m, meetSlug: "meet-1")]
+                : [BuildBest(isClassic: true, weight: 200m, meetSlug: "meet-1"), BuildBest(isClassic: false, weight: 250m, meetSlug: "meet-1")];
+
+            AthleteParticipation powerlifting = BuildParticipation(Constants.Powerlifting, "meet-1");
+            AthleteParticipation bench = BuildParticipation(Constants.Bench, "meet-2");
+
+            object body = parts.Length == 2
+                ? new AthleteDetails(slug, slug, 1990, null, null, null, null, null, "Opinn flokkur", "-83")
+                : parts[2] switch
+                {
+                    "personalbests" => bests,
+                    "participations" => new List<AthleteParticipation> { powerlifting, bench },
+                    _ => Array.Empty<AthleteRecord>(),
+                };
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = System.Net.Http.Json.JsonContent.Create(body, body.GetType()),
+            };
+        }
+
+        private static AthleteParticipation BuildParticipation(string meetType, string meetSlug) =>
+            new(
+                new DateOnly(2024, 5, 10),
+                "Meet " + meetSlug,
+                meetSlug,
+                meetType,
+                null,
+                null,
+                1,
+                "83 kg",
+                "Opinn flokkur",
+                80m,
+                200m,
+                150m,
+                250m,
+                600m,
+                0m,
+                null,
+                false,
+                true,
+                []);
     }
 }

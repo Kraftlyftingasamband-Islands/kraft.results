@@ -28,6 +28,50 @@ public sealed class MeetDetailsPageTests : IDisposable
     private static readonly ParticipationCountry Norway = new("NOR", "NO", "Noregur");
 
     private readonly BunitContext _context = new();
+    private MeetSwitchHandler? _meetSwitchHandler;
+
+    [Fact]
+    public void ShowsNewMeetWithParticipations_WhenSlugChanges()
+    {
+        // Arrange
+        RegisterMeetSwitchClient();
+        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "meet-a"));
+        cut.WaitForAssertion(() => cut.Find("#meet-title").TextContent.ShouldBe("meet-a"));
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Slug, "meet-b"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#meet-title").TextContent.ShouldBe("meet-b");
+            TableNames(cut).ShouldBe(["Athlete of meet-b"]);
+        });
+        _meetSwitchHandler!.RequestedPaths.ShouldContain("/meets/meet-b");
+        _meetSwitchHandler.RequestedPaths.ShouldContain("/meets/meet-b/participations");
+    }
+
+    [Fact]
+    public void DoesNotRequestMeetAgain_WhenOnlyQueryParametersChange()
+    {
+        // Arrange
+        RegisterMeetSwitchClient();
+        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "meet-a"));
+        cut.WaitForAssertion(() => cut.Find("#meet-title").TextContent.ShouldBe("meet-a"));
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        navigation.NavigateTo(navigation.GetUriWithQueryParameters(
+            "/meets/meet-a",
+            new Dictionary<string, object?> { ["view"] = "points", ["gender"] = "M", ["ageCategory"] = "open", ["records"] = "1" }));
+        cut.Render(parameters => parameters.Add(p => p.Slug, "meet-a"));
+
+        // Assert
+        cut.Find("#meet-title").TextContent.ShouldBe("meet-a");
+        _meetSwitchHandler!.RequestedPaths.Count(x => x == "/meets/meet-a").ShouldBe(1);
+    }
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -1254,6 +1298,7 @@ public sealed class MeetDetailsPageTests : IDisposable
 
     public void Dispose()
     {
+        _meetSwitchHandler?.Dispose();
         _context.Dispose();
     }
 
@@ -1402,6 +1447,18 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterMeetSwitchClient()
+    {
+        MeetSwitchHandler handler = new();
+        _meetSwitchHandler = handler;
+        HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
+        _context.Services.AddSingleton(httpClient);
+        _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        _context.AddAuthorization();
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterNullMeetHttpClient()
     {
         NullMeetHttpMessageHandler handler = new();
@@ -1437,6 +1494,68 @@ public sealed class MeetDetailsPageTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             throw new HttpRequestException("Server error");
+        }
+    }
+
+    private sealed class MeetSwitchHandler : HttpMessageHandler
+    {
+        private readonly List<string> _requestedPaths = [];
+
+        internal IReadOnlyList<string> RequestedPaths
+        {
+            get
+            {
+                lock (_requestedPaths)
+                {
+                    return [.. _requestedPaths];
+                }
+            }
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            lock (_requestedPaths)
+            {
+                _requestedPaths.Add(path);
+            }
+
+            string[] parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            string slug = parts[1];
+
+            object body = parts.Length == 2
+                ? new MeetDetails(
+                    MeetId: 1,
+                    Title: slug,
+                    Slug: slug,
+                    Location: "Reykjavík",
+                    Text: string.Empty,
+                    StartDate: new DateOnly(2024, 3, 15),
+                    EndDate: null,
+                    Type: "Powerlifting",
+                    MeetTypeId: 1,
+                    ResultMode: "Standard",
+                    CalculatePlaces: false,
+                    IsInTeamCompetition: false,
+                    ShowBodyWeight: true,
+                    PublishedInCalendar: true,
+                    PublishedResults: true,
+                    RecordsPossible: false,
+                    IsClassic: true,
+                    ShowTeamPoints: false,
+                    Disciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
+                    PhotoCount: 0,
+                    IsUpcoming: false,
+                    IsInternational: false)
+                : new List<MeetParticipation>
+                {
+                    MakeParticipation(athlete: $"Athlete of {slug}", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)]),
+                };
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(body, body.GetType()),
+            });
         }
     }
 }
