@@ -67,7 +67,7 @@ public sealed class UserIndexTests : IDisposable
         List<UserSummary> users =
         [
             new(1, "Jon Jonsson", "jon@example.com", DateTime.Today, ["Admin"]),
-            new(2, "Anna Karlsdottir", "anna@example.com", DateTime.Today, ["User"]),
+            new(2, "Anna Karlsdottir", "anna@example.com", DateTime.Today, []),
         ];
         RegisterHttpClient(users);
 
@@ -128,20 +128,19 @@ public sealed class UserIndexTests : IDisposable
     {
         IRenderedComponent<UserIndex> cut = RenderSample();
 
-        cut.FindAll(".filter-segment button").Single(b => b.TextContent.StartsWith("Editor", StringComparison.Ordinal)).Click();
+        cut.FindAll(".filter-segment button").Single(b => b.TextContent.StartsWith("Stjórnandi", StringComparison.Ordinal)).Click();
 
-        cut.FindAll(".user-row").Count.ShouldBe(1);
-        cut.Find(".user-name").TextContent.ShouldBe("Multi Role");
+        cut.FindAll(".user-name").Select(n => n.TextContent).ShouldBe(["Jon Jonsson", "Gudrun Admin"]);
     }
 
     [Fact]
-    public void ShowsRoleCounts_CountingMultiRoleUserInEachRole()
+    public void ShowsRoleChoices_AsEveryoneAndAdminOnly()
     {
         IRenderedComponent<UserIndex> cut = RenderSample();
 
         string[] labels = cut.FindAll(".filter-segment button").Select(b => b.TextContent).ToArray();
 
-        labels.ShouldBe(["Allir (3)", "Admin (2)", "Editor (1)", "User (1)"]);
+        labels.ShouldBe(["Allir (3)", "Stjórnandi (2)"]);
     }
 
     [Fact]
@@ -158,7 +157,7 @@ public sealed class UserIndexTests : IDisposable
     [Fact]
     public void ShowsMutedPlaceholder_WhenUserHasNoEmail()
     {
-        RegisterHttpClient([new(1, "Thor Magnusson", null, DateTime.Today, ["User"])]);
+        RegisterHttpClient([new(1, "Thor Magnusson", null, DateTime.Today, [])]);
 
         IRenderedComponent<UserIndex> cut = _context.Render<UserIndex>();
 
@@ -188,8 +187,8 @@ public sealed class UserIndexTests : IDisposable
         RegisterHttpClient(
         [
             new(1, "Jon Jonsson", "jon@example.com", DateTime.Today, ["Admin"]),
-            new(2, "Anna Karlsdottir", "anna@example.com", DateTime.Today, ["User"]),
-            new(3, "Multi Role", "multi@example.com", DateTime.Today, ["Admin", "Editor"]),
+            new(2, "Anna Karlsdottir", "anna@example.com", DateTime.Today, []),
+            new(3, "Gudrun Admin", "gudrun@example.com", DateTime.Today, ["Admin"]),
         ]);
         IRenderedComponent<UserIndex> cut = _context.Render<UserIndex>();
         cut.WaitForElement(".user-row");

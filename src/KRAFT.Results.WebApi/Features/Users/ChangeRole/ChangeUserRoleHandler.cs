@@ -9,7 +9,7 @@ namespace KRAFT.Results.WebApi.Features.Users.ChangeRole;
 
 internal sealed class ChangeUserRoleHandler
 {
-    private static readonly HashSet<string> AllowedRoles = ["Admin", "Editor", "User"];
+    private static readonly HashSet<string> AllowedRoles = ["Admin"];
 
     private readonly ILogger<ChangeUserRoleHandler> _logger;
     private readonly ResultsDbContext _dbContext;
@@ -24,11 +24,6 @@ internal sealed class ChangeUserRoleHandler
 
     public async Task<Result> Handle(int userId, IReadOnlyList<string> roleNames, CancellationToken cancellationToken)
     {
-        if (roleNames.Count == 0)
-        {
-            return Result.Failure(UserErrors.RolesRequired);
-        }
-
         if (roleNames.Any(roleName => !AllowedRoles.Contains(roleName)))
         {
             _logger.LogWarning("Attempted to assign disallowed role(s)");

@@ -24,7 +24,7 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
     {
         // Arrange
         int userId = await CreateUserAsync();
-        ChangeUserRoleCommand command = new(["Editor"]);
+        ChangeUserRoleCommand command = new(["Admin"]);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -32,20 +32,19 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        HttpResponseMessage editResponse = await _authorizedHttpClient.GetAsync(
-            $"{BasePath}/{userId}/edit", CancellationToken.None);
-        UserEditDetails? details = await editResponse.Content.ReadFromJsonAsync<UserEditDetails>(CancellationToken.None);
-        details.ShouldNotBeNull();
-        details.Roles.ShouldContain("Editor");
+        UserEditDetails details = await GetEditDetailsAsync(userId);
+        details.Roles.ShouldBe(["Admin"]);
     }
 
     [Fact]
-    public async Task ReturnsOk_WhenMultipleRolesAssigned()
+    public async Task ReturnsOk_WhenAdminIsAlreadyAssigned()
     {
         // Arrange
         int userId = await CreateUserAsync();
-        ChangeUserRoleCommand command = new(["Admin", "Editor"]);
+        ChangeUserRoleCommand command = new(["Admin"]);
+        HttpResponseMessage assignResponse = await _authorizedHttpClient.PatchAsJsonAsync(
+            $"{BasePath}/{userId}/role", command, CancellationToken.None);
+        assignResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -53,14 +52,8 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        HttpResponseMessage editResponse = await _authorizedHttpClient.GetAsync(
-            $"{BasePath}/{userId}/edit", CancellationToken.None);
-        UserEditDetails? details = await editResponse.Content.ReadFromJsonAsync<UserEditDetails>(CancellationToken.None);
-        details.ShouldNotBeNull();
-        details.Roles.ShouldContain("Admin");
-        details.Roles.ShouldContain("Editor");
-        details.Roles.Count.ShouldBe(2);
+        UserEditDetails details = await GetEditDetailsAsync(userId);
+        details.Roles.ShouldBe(["Admin"]);
     }
 
     [Fact]
@@ -81,11 +74,11 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
     }
 
     [Fact]
-    public async Task ReturnsConflict_WhenChangingOwnRole()
+    public async Task ReturnsConflict_WhenRemovingOwnRole()
     {
         // Arrange
         int selfUserId = await GetSeededUserIdAsync();
-        ChangeUserRoleCommand command = new(["Editor"]);
+        ChangeUserRoleCommand command = new([]);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -96,14 +89,19 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
         ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
         error.ShouldNotBeNull();
         error.Code.ShouldBe("Users.CannotChangeOwnRole");
+        UserEditDetails details = await GetEditDetailsAsync(selfUserId);
+        details.Roles.ShouldBe(["Admin"]);
     }
 
-    [Fact]
-    public async Task ReturnsBadRequest_WhenRoleDoesNotExist()
+    [Theory]
+    [InlineData("SuperAdmin")]
+    [InlineData("Editor")]
+    [InlineData("User")]
+    public async Task ReturnsBadRequest_WhenRoleIsNotAdmin(string roleName)
     {
         // Arrange
         int userId = await CreateUserAsync();
-        ChangeUserRoleCommand command = new(["SuperAdmin"]);
+        ChangeUserRoleCommand command = new([roleName]);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -117,7 +115,27 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
     }
 
     [Fact]
-    public async Task ReturnsBadRequest_WhenRolesEmpty()
+    public async Task ReturnsBadRequest_WhenAdminIsSentWithAnotherRole()
+    {
+        // Arrange
+        int userId = await CreateUserAsync();
+        ChangeUserRoleCommand command = new(["Admin", "Editor"]);
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
+            $"{BasePath}/{userId}/role", command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe("Users.RoleNotFound");
+        UserEditDetails details = await GetEditDetailsAsync(userId);
+        details.Roles.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ReturnsOk_WhenRolesEmpty()
     {
         // Arrange
         int userId = await CreateUserAsync();
@@ -128,23 +146,21 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
             $"{BasePath}/{userId}/role", command, CancellationToken.None);
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
-        error.ShouldNotBeNull();
-        error.Code.ShouldBe("Users.RolesRequired");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        UserEditDetails details = await GetEditDetailsAsync(userId);
+        details.Roles.ShouldBeEmpty();
     }
 
     [Fact]
-    public async Task ReturnsOk_WhenRoleIsRemovedDuringReconciliation()
+    public async Task ReturnsOk_WhenAdminIsRemovedDuringReconciliation()
     {
         // Arrange
         int userId = await CreateUserAsync();
-        ChangeUserRoleCommand assignCommand = new(["Admin", "Editor"]);
         HttpResponseMessage assignResponse = await _authorizedHttpClient.PatchAsJsonAsync(
-            $"{BasePath}/{userId}/role", assignCommand, CancellationToken.None);
+            $"{BasePath}/{userId}/role", new ChangeUserRoleCommand(["Admin"]), CancellationToken.None);
         assignResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        ChangeUserRoleCommand reconcileCommand = new(["Editor"]);
+        ChangeUserRoleCommand reconcileCommand = new([]);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -152,14 +168,8 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        HttpResponseMessage editResponse = await _authorizedHttpClient.GetAsync(
-            $"{BasePath}/{userId}/edit", CancellationToken.None);
-        UserEditDetails? details = await editResponse.Content.ReadFromJsonAsync<UserEditDetails>(CancellationToken.None);
-        details.ShouldNotBeNull();
-        details.Roles.ShouldContain("Editor");
-        details.Roles.ShouldNotContain("Admin");
-        details.Roles.Count.ShouldBe(1);
+        UserEditDetails details = await GetEditDetailsAsync(userId);
+        details.Roles.ShouldBeEmpty();
     }
 
     [Fact]
@@ -167,7 +177,7 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
     {
         // Arrange
         int userId = await CreateUserAsync();
-        ChangeUserRoleCommand command = new(["Editor"]);
+        ChangeUserRoleCommand command = new(["Admin"]);
 
         // Act
         HttpResponseMessage response = await _nonAdminHttpClient.PatchAsJsonAsync(
@@ -181,7 +191,7 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
     public async Task ReturnsUnauthorized_WhenNotAuthenticated()
     {
         // Arrange
-        ChangeUserRoleCommand command = new(["Editor"]);
+        ChangeUserRoleCommand command = new(["Admin"]);
 
         // Act
         HttpResponseMessage response = await _unauthorizedHttpClient.PatchAsJsonAsync(
@@ -189,6 +199,14 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    private async Task<UserEditDetails> GetEditDetailsAsync(int userId)
+    {
+        UserEditDetails? details = await _authorizedHttpClient.GetFromJsonAsync<UserEditDetails>(
+            $"{BasePath}/{userId}/edit", CancellationToken.None);
+        details.ShouldNotBeNull();
+        return details;
     }
 
     private async Task<int> CreateUserAsync()

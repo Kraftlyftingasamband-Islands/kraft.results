@@ -135,7 +135,6 @@ public sealed class CollectionFixture : IAsyncLifetime
         await dbContext.Database.MigrateAsync();
 
         await SeedBaseDataAsync(dbContext);
-        await SeedIntegrationRolesAsync(dbContext);
 
         Factory = new IntegrationTestFactory(_databaseConnectionString);
     }
@@ -182,14 +181,5 @@ public sealed class CollectionFixture : IAsyncLifetime
         await dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedEraWeightCategories());
         await dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedMeet());
         await dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedBaseParticipations());
-    }
-
-    private static async Task SeedIntegrationRolesAsync(ResultsDbContext dbContext)
-    {
-        await dbContext.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO Roles (RoleId, RoleName)
-            VALUES (2, 'Editor'), (3, 'User');
-            """);
     }
 }
