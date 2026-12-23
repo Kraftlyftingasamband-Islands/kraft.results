@@ -76,12 +76,12 @@
                 </div>
 
                 <div class="form-panel">
-                    <fieldset class="form-panel-group" aria-describedby="@(_rolesError is not null ? "roles-error" : null)">
+                    <fieldset class="form-panel-group">
                         <legend class="form-panel-title">Hlutverk</legend>
                         @foreach (RoleOption option in s_roleOptions)
                         {
                             <ToggleSwitch Id="@($"role-{option.Role.ToLowerInvariant()}")"
-                                          Label="@option.Role"
+                                          Label="@option.Label"
                                           Hint="@option.Hint"
                                           Value="@IsRoleSelected(option.Role)"
                                           ValueChanged="@(isOn => SetRole(option.Role, isOn))"
@@ -90,10 +90,6 @@
                         @if (_isSelfEdit)
                         {
                             <p class="role-note">Þú getur ekki breytt hlutverki þíns eigin aðgangs</p>
-                        }
-                        @if (_rolesError is not null)
-                        {
-                            <p id="roles-error" class="role-error" role="alert">@_rolesError</p>
                         }
                     </fieldset>
                 </div>
@@ -144,13 +140,11 @@
     private ConfirmDialog? _deleteDialog;
     private FormSnapshot _savedSnapshot = new(string.Empty, string.Empty, string.Empty, string.Empty);
     private bool _isSelfEdit;
-    private sealed record RoleOption(string Role, string Hint);
+    private sealed record RoleOption(string Role, string Label, string Hint);
 
     private static readonly RoleOption[] s_roleOptions =
     [
-        new("Admin", "Getur breytt öllu, líka notendum"),
-        new("Editor", "Veitir engin aukin réttindi eins og er"),
-        new("User", "Venjulegur aðgangur"),
+        new("Admin", "Stjórnandi", "Getur breytt öllu, líka notendum og félögum"),
     ];
 
     private sealed record FormSnapshot(string FirstName, string LastName, string Email, string Roles)
@@ -163,7 +157,6 @@
     }
 
     private bool HasUnsavedChanges() => FormSnapshot.Of(_model) != _savedSnapshot;
-    private string? _rolesError;
 
     private bool HasError => !string.IsNullOrEmpty(_errorMessage);
 
@@ -181,11 +174,6 @@
         else if (!isOn)
         {
             _model.Roles.Remove(role);
-        }
-
-        if (_model.Roles.Count > 0)
-        {
-            _rolesError = null;
         }
     }
 
@@ -224,13 +212,6 @@
 
         try
         {
-            if (_model.Roles.Count == 0)
-            {
-                _rolesError = "Velja verður að minnsta kosti eitt hlutverk.";
-                _isLoading = false;
-                return;
-            }
-
             UpdateUserCommand command = new(
                 _model.FirstName,
                 _model.LastName,

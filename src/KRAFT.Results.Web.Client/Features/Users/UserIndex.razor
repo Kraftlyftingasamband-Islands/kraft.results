@@ -76,7 +76,9 @@
 
 @code {
     private const string AdminRole = "Admin";
-    private static readonly string[] s_roles = [AdminRole, "Editor", "User"];
+    private static readonly RoleChoice[] s_roles = [new(AdminRole, "Stjórnandi")];
+
+    private sealed record RoleChoice(string Role, string Label);
 
     private string _search = string.Empty;
     private string _role = string.Empty;
@@ -84,9 +86,9 @@
     private static IReadOnlyList<MeetResultsFilterChoice> RoleChoices(IReadOnlyCollection<UserSummary> users)
     {
         List<MeetResultsFilterChoice> choices = [new(string.Empty, $"Allir ({users.Count})")];
-        foreach (string role in s_roles)
+        foreach (RoleChoice role in s_roles)
         {
-            choices.Add(new(role, $"{role} ({users.Count(u => u.Roles.Contains(role))})"));
+            choices.Add(new(role.Role, $"{role.Label} ({users.Count(u => u.Roles.Contains(role.Role))})"));
         }
 
         return choices;

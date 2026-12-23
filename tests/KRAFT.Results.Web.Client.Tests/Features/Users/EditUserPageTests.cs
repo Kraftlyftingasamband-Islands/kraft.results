@@ -18,6 +18,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Users;
 public sealed class EditUserPageTests : IDisposable
 {
     private readonly BunitContext _context = new();
+    private readonly List<ChangeUserRoleCommand> _roleChanges = [];
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -150,7 +151,7 @@ public sealed class EditUserPageTests : IDisposable
     }
 
     [Fact]
-    public void ExplainsEachRole_WithItsHint()
+    public void ShowsOnlyAdminSwitch_WithItsLabelAndHint()
     {
         // Arrange
         RegisterHttpClient();
@@ -161,12 +162,30 @@ public sealed class EditUserPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() =>
-            cut.FindAll(".toggle-hint").Select(h => h.TextContent.Trim()).ToList().ShouldBe(
-            [
-                "Getur breytt öllu, líka notendum",
-                "Veitir engin aukin réttindi eins og er",
-                "Venjulegur aðgangur",
-            ]));
+        {
+            cut.FindAll("button[role='switch']").Select(s => s.Id).ToList().ShouldBe(["role-admin"]);
+            cut.Find(".toggle-label").TextContent.Trim().ShouldBe("Stjórnandi");
+            cut.Find("#role-admin").GetAttribute("aria-label").ShouldBe("Stjórnandi");
+            cut.Find(".toggle-hint").TextContent.Trim().ShouldBe("Getur breytt öllu, líka notendum og félögum");
+        });
+    }
+
+    [Fact]
+    public void SavesWithNoRole_WhenAdminSwitchTurnedOff()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 2);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#role-admin").Click();
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        _roleChanges.ShouldHaveSingleItem().Roles.ShouldBeEmpty();
+        cut.FindAll("#roles-error").ShouldBeEmpty();
     }
 
     [Fact]
@@ -308,7 +327,7 @@ public sealed class EditUserPageTests : IDisposable
     private void RegisterHttpClient(bool delay = false, int currentUserId = 99, Func<HttpResponseMessage>? onDelete = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        EditUserPageMockHandler handler = new(delay, onDelete);
+        EditUserPageMockHandler handler = new(_roleChanges, delay, onDelete);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         BunitAuthorizationContext authContext = _context.AddAuthorization();
@@ -334,7 +353,7 @@ public sealed class EditUserPageTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class EditUserPageMockHandler(bool delay = false, Func<HttpResponseMessage>? onDelete = null) : HttpMessageHandler
+    private sealed class EditUserPageMockHandler(List<ChangeUserRoleCommand> roleChanges, bool delay = false, Func<HttpResponseMessage>? onDelete = null) : HttpMessageHandler
     {
         private readonly UserEditDetails _user = new(
             FirstName: "Jon",
@@ -347,6 +366,12 @@ public sealed class EditUserPageTests : IDisposable
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (request.Method == HttpMethod.Patch)
+            {
+                roleChanges.Add((await request.Content!.ReadFromJsonAsync<ChangeUserRoleCommand>(cancellationToken))!);
+                return new HttpResponseMessage(HttpStatusCode.OK);
             }
 
             if (request.Method == HttpMethod.Delete && onDelete is not null)

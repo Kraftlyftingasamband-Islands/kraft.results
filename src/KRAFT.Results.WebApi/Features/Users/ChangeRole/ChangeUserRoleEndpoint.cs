@@ -28,7 +28,6 @@ internal static class ChangeUserRoleEndpoint
                     UserErrors.CannotChangeOwnRoleCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     UserErrors.UserNameClaimMissingCode => TypedResults.Unauthorized(),
                     UserErrors.RoleNotFoundCode => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
-                    UserErrors.RolesRequiredCode => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                 });
         })
