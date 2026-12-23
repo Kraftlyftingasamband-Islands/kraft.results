@@ -7,6 +7,7 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -186,15 +187,105 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find("#show-team-points").GetAttribute("aria-checked").ShouldBe("true");
     }
 
+    [Fact]
+    public void ShowsCancelToMeetPageThenSave_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement[] actions = [.. cut.Find(".save-bar").QuerySelectorAll("a, button[type='submit']")];
+            actions.Select(a => a.TextContent.Trim()).ShouldBe(["Hætta við", "Vista"]);
+            actions[0].GetAttribute("href").ShouldBe("/meets/test-meet");
+        });
+    }
+
+    [Fact]
+    public void ShowsNoUnsavedChanges_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient(teamSettingsOn: true);
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty());
+    }
+
+    [Fact]
+    public void PreviewsLoadedMeet()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#meet-preview h2").TextContent.ShouldBe("Test Meet");
+            cut.Find("#meet-preview .meet-header-where").TextContent.ShouldBe("01.01.2024, Reykjavik");
+        });
+    }
+
+    [Fact]
+    public void LeavesWithoutAsking_AfterSuccessfulSave()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#title").Input("Nýtt nafn");
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/meets/test-meet"));
+        _context.JSInterop.VerifyNotInvoke("confirm");
+    }
+
+    [Fact]
+    public void KeepsValuesAndShowsError_WhenSaveFails()
+    {
+        // Arrange
+        RegisterHttpClient(putStatus: HttpStatusCode.InternalServerError);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#title").Input("Nýtt nafn");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#meet-form-error").TextContent.Trim().ShouldBe("Villa kom upp. Reyndu aftur síðar."));
+        cut.Find("#title").GetAttribute("value").ShouldBe("Nýtt nafn");
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBe("Óvistaðar breytingar");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false)
+    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK)
     {
-        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, command => _sentCommand = command);
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, command => _sentCommand = command);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -218,7 +309,7 @@ public sealed class EditMeetPageTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class EditMeetPageMockHandler(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, Action<UpdateMeetCommand>? onPut = null) : HttpMessageHandler
+    private sealed class EditMeetPageMockHandler(bool delay, bool isInternational, bool teamSettingsOn, HttpStatusCode putStatus, Action<UpdateMeetCommand> onPut) : HttpMessageHandler
     {
         private readonly MeetDetails _meet = new(
             MeetId: 1,
@@ -260,8 +351,8 @@ public sealed class EditMeetPageTests : IDisposable
 
             if (request.Method == HttpMethod.Put)
             {
-                onPut?.Invoke((await request.Content!.ReadFromJsonAsync<UpdateMeetCommand>(cancellationToken))!);
-                return new HttpResponseMessage(HttpStatusCode.OK);
+                onPut((await request.Content!.ReadFromJsonAsync<UpdateMeetCommand>(cancellationToken))!);
+                return new HttpResponseMessage(putStatus);
             }
 
             if (path.StartsWith("/meets/types", StringComparison.OrdinalIgnoreCase))

@@ -2,24 +2,29 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 
-<div class="form-card">
-    <EditForm Model="_model" OnValidSubmit="HandleValidSubmit" FormName="meet-form">
-        <DataAnnotationsValidator />
+@inject NavigationManager NavigationManager
 
-        <div class="form-columns">
-            <div class="form-column">
-                <fieldset class="form-section">
-                    <legend class="form-section-title">Grunnupplýsingar</legend>
+<UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
+
+<EditForm Model="_model" OnValidSubmit="HandleValidSubmit" FormName="meet-form" class="meet-form">
+    <DataAnnotationsValidator />
+
+    <div class="meet-form-layout">
+        <div class="meet-form-main">
+            <div class="form-panel">
+                <fieldset class="form-panel-group">
+                    <legend class="form-panel-title">Grunnupplýsingar</legend>
 
                     <div class="form-field">
                         <label class="form-label" for="title">Nafn</label>
-                        <InputText id="title"
+                        <LiveInputText id="title"
                                    class="form-input"
                                    aria-required="true"
                                    aria-describedby="@GetAriaDescribedBy("title-error")"
                                    @bind-Value="_model.Title"
-                                   disabled="@IsLoading" />
+                                   disabled="@_isSaving" />
                         <div id="title-error">
                             <ValidationMessage For="@(() => _model.Title)" />
                         </div>
@@ -33,7 +38,7 @@
                                        aria-required="true"
                                        aria-describedby="@GetAriaDescribedBy("start-date-error")"
                                        @bind-Value="_model.StartDate"
-                                       disabled="@IsLoading" />
+                                       disabled="@_isSaving" />
                             <div id="start-date-error">
                                 <ValidationMessage For="@(() => _model.StartDate)" />
                             </div>
@@ -44,146 +49,182 @@
                             <InputDate @bind-Value="_model.EndDate"
                                        class="form-input"
                                        id="end-date"
-                                       disabled="@IsLoading" />
+                                       disabled="@_isSaving" />
                         </div>
                     </div>
 
                     <div class="form-field">
                         <label class="form-label" for="location">Staðsetning</label>
-                        <InputText @bind-Value="_model.Location"
+                        <LiveInputText @bind-Value="_model.Location"
                                    class="form-input"
                                    id="location"
-                                   disabled="@IsLoading" />
+                                   disabled="@_isSaving" />
                         <ValidationMessage For="@(() => _model.Location)" />
                     </div>
 
-                    <div class="form-field">
+                    <div class="form-field-row">
+                        <div class="form-field">
+                            <label class="form-label" for="meet-type">Tegund móts</label>
+                            <InputSelect id="meet-type"
+                                         class="form-input form-select"
+                                         aria-required="true"
+                                         aria-describedby="@GetAriaDescribedBy("meet-type-error")"
+                                         @bind-Value="_model.MeetTypeId"
+                                         disabled="@_isSaving">
+                                <option value="0">-- Veldu tegund --</option>
+                                @foreach (MeetTypeSummary meetType in MeetTypes)
+                                {
+                                    <option value="@meetType.Id">@TranslateMeetType(meetType.Title)</option>
+                                }
+                            </InputSelect>
+                            <div id="meet-type-error">
+                                <ValidationMessage For="@(() => _model.MeetTypeId)" />
+                            </div>
+                        </div>
+
+                        <div class="form-field">
+                            <label class="form-label" for="result-mode">Aldursflokkaskipting</label>
+                            <InputSelect @bind-Value="_model.ResultModeId"
+                                         class="form-input form-select"
+                                         id="result-mode"
+                                         disabled="@_isSaving">
+                                <option value="1">Venjuleg</option>
+                                <option value="2">Opinn flokkur og aldursflokkar</option>
+                            </InputSelect>
+                        </div>
+                    </div>
+
+                    <div class="form-field form-field--last">
                         <label class="form-label" for="text">Texti</label>
-                        <InputTextArea @bind-Value="_model.Text"
+                        <LiveInputTextArea @bind-Value="_model.Text"
                                        class="form-textarea"
                                        id="text"
                                        rows="4"
-                                       disabled="@IsLoading" />
+                                       disabled="@_isSaving" />
                         <ValidationMessage For="@(() => _model.Text)" />
                     </div>
                 </fieldset>
             </div>
 
-            <div class="form-column">
-                <fieldset class="form-section">
-                    <legend class="form-section-title">Keppnisstillingar</legend>
-
-                    <div class="form-field">
-                        <label class="form-label" for="meet-type">Tegund móts</label>
-                        <InputSelect id="meet-type"
-                                     class="form-input form-select"
-                                     aria-required="true"
-                                     aria-describedby="@GetAriaDescribedBy("meet-type-error")"
-                                     @bind-Value="_model.MeetTypeId"
-                                     disabled="@IsLoading">
-                            <option value="0">-- Veldu tegund --</option>
-                            @foreach (MeetTypeSummary meetType in MeetTypes)
-                            {
-                                <option value="@meetType.Id">@TranslateMeetType(meetType.Title)</option>
-                            }
-                        </InputSelect>
-                        <div id="meet-type-error">
-                            <ValidationMessage For="@(() => _model.MeetTypeId)" />
-                        </div>
-                    </div>
-
-                    <div class="form-field">
-                        <label class="form-label" for="result-mode">Aldursflokkaskipting</label>
-                        <InputSelect @bind-Value="_model.ResultModeId"
-                                     class="form-input"
-                                     id="result-mode"
-                                     disabled="@IsLoading">
-                            <option value="1">Venjuleg</option>
-                            <option value="2">Opinn flokkur og aldursflokkar</option>
-                        </InputSelect>
-                    </div>
-
-                    <ToggleSwitch @bind-Value="_model.CalcPlaces"
-                                  Label="Sjálfvirk úrslit"
-                                  Id="calc-places"
-                                  Disabled="@IsLoading" />
-
-                    <ToggleSwitch @bind-Value="_model.RecordsPossible"
-                                  Label="Met möguleg"
-                                  Id="records-possible"
-                                  Disabled="@IsLoading" />
+            <div class="form-panel">
+                <fieldset class="form-panel-group">
+                    <legend class="form-panel-title">Keppnin</legend>
 
                     <ToggleSwitch @bind-Value="_model.IsRaw"
                                   Label="Án búnaðar"
                                   Id="is-raw"
-                                  Disabled="@IsLoading" />
+                                  Hint="Mótið er klassískt og úrslitin fara á klassíska lista"
+                                  Disabled="@_isSaving" />
 
                     <ToggleSwitch @bind-Value="_model.IsInternational"
                                   Label="Alþjóðlegt mót"
                                   Id="is-international"
-                                  Disabled="@IsLoading" />
+                                  Hint="Keppt fyrir lönd í stað félaga"
+                                  Disabled="@_isSaving" />
 
-                    <ToggleSwitch Value="@(!TeamSettingsLocked && _model.IsInTeamCompetition)"
+                    <ToggleSwitch @bind-Value="_model.CalcPlaces"
+                                  Label="Sjálfvirk úrslit"
+                                  Id="calc-places"
+                                  Hint="Sætin reiknast af lyftunum"
+                                  Disabled="@_isSaving" />
+
+                    <ToggleSwitch @bind-Value="_model.RecordsPossible"
+                                  Label="Met möguleg"
+                                  Id="records-possible"
+                                  Hint="Íslandsmet geta fallið á mótinu"
+                                  Disabled="@_isSaving" />
+
+                    <ToggleSwitch Value="@CountsInTeamCompetition"
                                   ValueChanged="@((bool value) => _model.IsInTeamCompetition = value)"
-                                  Label="Í liðakeppni"
+                                  Label="Telur í liðakeppni ársins"
                                   Id="is-in-team-competition"
-                                  Hint="@TeamSettingsLockReason"
-                                  Disabled="@(IsLoading || TeamSettingsLocked)" />
+                                  Hint="@(TeamSettingsLockReason ?? TeamCompetitionHint)"
+                                  Disabled="@(_isSaving || TeamSettingsLocked)" />
                 </fieldset>
+            </div>
 
-                <fieldset class="form-section">
-                    <legend class="form-section-title">Birtingarstillingar</legend>
+            <div class="form-panel">
+                <fieldset class="form-panel-group">
+                    <legend class="form-panel-title">Birting</legend>
 
-                    <ToggleSwitch Value="@(!TeamSettingsLocked && _model.ShowTeamPoints)"
+                    <ToggleSwitch Value="@ShowsTeamPoints"
                                   ValueChanged="@((bool value) => _model.ShowTeamPoints = value)"
-                                  Label="Liðakeppni"
+                                  Label="Sýna stöðu félaga á mótssíðunni"
                                   Id="show-team-points"
-                                  Hint="@TeamSettingsLockReason"
-                                  Disabled="@(IsLoading || TeamSettingsLocked)" />
-                </fieldset>
-
-                <fieldset class="form-section">
-                    <legend class="form-section-title">Birtingarstaða</legend>
-
-                    <ToggleSwitch @bind-Value="_model.PublishedResults"
-                                  Label="Birta úrslit"
-                                  Id="published-results"
-                                  Disabled="@IsLoading" />
+                                  Hint="@(TeamSettingsLockReason ?? "Stigatafla félaga neðst á síðunni")"
+                                  Disabled="@(_isSaving || TeamSettingsLocked)" />
 
                     <ToggleSwitch @bind-Value="_model.PublishedInCalendar"
                                   Label="Birta í mótaskrá"
                                   Id="published-in-calendar"
-                                  Disabled="@IsLoading" />
+                                  Hint="Mótið sést á mótasíðunni"
+                                  Disabled="@_isSaving" />
+
+                    <ToggleSwitch @bind-Value="_model.PublishedResults"
+                                  Label="Birta úrslit"
+                                  Id="published-results"
+                                  Hint="@(_model.PublishedResults ? "Allir sjá úrslitin" : "Aðeins stjórnendur sjá úrslitin")"
+                                  Disabled="@_isSaving" />
                 </fieldset>
             </div>
+
+            @if (Error is not null)
+            {
+                <ErrorMessage Id="meet-form-error" Message="@Error" />
+            }
+
+            <SaveBar HasUnsavedChanges="@HasUnsavedChanges()"
+                     CancelUrl="@BackUrl"
+                     SubmitLabel="@SubmitLabel"
+                     IsLoading="@_isSaving">
+                <button type="button"
+                        id="meet-preview-toggle"
+                        class="save-bar-button meet-preview-toggle"
+                        aria-controls="meet-preview"
+                        aria-expanded="@(_previewOpen ? "true" : "false")"
+                        @onclick="TogglePreview">
+                    Forskoðun
+                </button>
+            </SaveBar>
         </div>
 
-        <div class="form-actions">
-            <a href="@BackUrl" class="btn-cancel">Til baka</a>
-
-            <SubmitButton Label="@SubmitLabel" IsLoading="@IsLoading" />
-        </div>
-
-        @if (!string.IsNullOrEmpty(ErrorMessage))
-        {
-            <ErrorMessage Id="meet-form-error" Message="@ErrorMessage" />
-        }
-    </EditForm>
-</div>
+        <aside id="meet-preview"
+               class="meet-preview @(_previewOpen ? "is-open" : null)"
+               aria-labelledby="meet-preview-label"
+               tabindex="-1"
+               @ref="_preview">
+            <p class="meet-preview-label" id="meet-preview-label">Svona lítur mótið út</p>
+            <MeetHeaderCard Meet="PreviewMeet" ParticipantCount="0" Winners="[]" Preview="true" />
+            <section class="form-panel meet-effects" aria-labelledby="meet-effects-title">
+                <h2 class="form-panel-title" id="meet-effects-title">Áhrif</h2>
+                <ul class="effects-list">
+                    @foreach ((bool holds, string text) in Effects)
+                    {
+                        <li class="@(holds ? "effect-on" : "effect-off")">@text</li>
+                    }
+                </ul>
+            </section>
+        </aside>
+    </div>
+</EditForm>
 
 @code {
     private readonly MeetFormModel _model = new();
     private bool _initialized;
+    private FormSnapshot _savedSnapshot = null!;
+    private bool _previewOpen;
+    private ElementReference _preview;
+    private bool _isSaving;
+    private string? _saveError;
 
     [Parameter, EditorRequired]
     public IReadOnlyList<MeetTypeSummary> MeetTypes { get; set; } = [];
 
+    // Once the meet is saved the form leaves for BackUrl, without a leave warning.
     [Parameter, EditorRequired]
-    public EventCallback<MeetFormValues> OnSubmit { get; set; }
+    public Func<MeetFormValues, Task<SaveResult>> OnSubmit { get; set; } = _ => Task.FromResult(SaveResult.Saved);
 
-    [Parameter, EditorRequired]
-    public bool IsLoading { get; set; }
-
+    // An error from outside the save, such as meet types that failed to load.
     [Parameter]
     public string? ErrorMessage { get; set; }
 
@@ -196,7 +237,9 @@
     [Parameter]
     public MeetFormInitialValues? InitialValues { get; set; }
 
-    private bool HasError => !string.IsNullOrEmpty(ErrorMessage);
+    private string? Error => _saveError ?? (string.IsNullOrEmpty(ErrorMessage) ? null : ErrorMessage);
+
+    private bool HasError => Error is not null;
 
     // An international meet is not part of the Icelandic team competition, and team standings need automatic places.
     // The admin's own values stay in the model so they come back when the cause is undone.
@@ -209,9 +252,78 @@
 
     private bool TeamSettingsLocked => TeamSettingsLockReason is not null;
 
+    private bool CountsInTeamCompetition => !TeamSettingsLocked && _model.IsInTeamCompetition;
+
+    private bool ShowsTeamPoints => !TeamSettingsLocked && _model.ShowTeamPoints;
+
+    private string TeamCompetitionHint => _model.StartDate is DateOnly startDate
+        ? $"Stigin fara í Liðakeppni {startDate.Year}"
+        : "Stigin fara í liðakeppni ársins";
+
+    private string TeamCompetitionEffect => _model.StartDate is DateOnly startDate
+        ? $"Telur í Liðakeppni {startDate.Year}"
+        : "Telur í liðakeppni ársins";
+
+    private IEnumerable<(bool Holds, string Text)> Effects =>
+    [
+        Effect(_model.PublishedInCalendar, "Sést í mótaskránni", "Sést ekki í mótaskránni"),
+        Effect(_model.PublishedResults, "Úrslit sjást öllum", "Aðeins stjórnendur sjá úrslitin"),
+        Effect(_model.RecordsPossible, "Íslandsmet geta fallið", "Engin met skráð á mótinu"),
+        Effect(CountsInTeamCompetition, TeamCompetitionEffect, "Telur ekki í liðakeppni"),
+        Effect(ShowsTeamPoints, "Staða félaga sést á mótssíðunni", "Staða félaga sést ekki"),
+    ];
+
+    private MeetDetails PreviewMeet => new(
+        MeetId: 0,
+        Title: string.IsNullOrWhiteSpace(_model.Title) ? "Nafn vantar" : _model.Title,
+        Slug: string.Empty,
+        Location: _model.Location,
+        Text: _model.Text,
+        StartDate: _model.StartDate.GetValueOrDefault(),
+        EndDate: _model.EndDate,
+        Type: MeetTypes.FirstOrDefault(t => t.Id == _model.MeetTypeId) is MeetTypeSummary meetType
+            ? TranslateMeetType(meetType.Title)
+            : string.Empty,
+        MeetTypeId: _model.MeetTypeId,
+        ResultMode: string.Empty,
+        CalculatePlaces: _model.CalcPlaces,
+        IsInTeamCompetition: CountsInTeamCompetition,
+        ShowBodyWeight: true,
+        PublishedInCalendar: _model.PublishedInCalendar,
+        PublishedResults: _model.PublishedResults,
+        RecordsPossible: _model.RecordsPossible,
+        IsClassic: _model.IsRaw,
+        ShowTeamPoints: ShowsTeamPoints,
+        Disciplines: [],
+        PhotoCount: 0,
+        IsUpcoming: false,
+        IsInternational: _model.IsInternational);
+
+    private static (bool Holds, string Text) Effect(bool holds, string whenHolds, string otherwise) =>
+        (holds, holds ? whenHolds : otherwise);
+
+    private bool HasUnsavedChanges() => FormSnapshot.Of(_model) != _savedSnapshot;
+
+    private async Task TogglePreview()
+    {
+        _previewOpen = !_previewOpen;
+
+        if (_previewOpen)
+        {
+            // On a phone the preview opens above the form, out of view from the save bar.
+            await Task.Yield();
+            await _preview.FocusAsync();
+        }
+    }
+
     private string GetAriaDescribedBy(string fieldErrorId)
     {
         return HasError ? $"{fieldErrorId} meet-form-error" : fieldErrorId;
+    }
+
+    protected override void OnInitialized()
+    {
+        _savedSnapshot = FormSnapshot.Of(_model);
     }
 
     protected override void OnParametersSet()
@@ -233,6 +345,7 @@
             _model.RecordsPossible = InitialValues.RecordsPossible;
             _model.IsRaw = InitialValues.IsRaw;
             _model.IsInternational = InitialValues.IsInternational;
+            _savedSnapshot = FormSnapshot.Of(_model);
             _initialized = true;
             return;
         }
@@ -244,6 +357,7 @@
             if (powerlifting is not null)
             {
                 _model.MeetTypeId = powerlifting.Id;
+                _savedSnapshot = _savedSnapshot with { MeetTypeId = powerlifting.Id };
             }
 
             _initialized = true;
@@ -279,7 +393,62 @@
             _model.IsRaw,
             _model.IsInternational);
 
-        await OnSubmit.InvokeAsync(values);
+        _isSaving = true;
+        _saveError = null;
+        SaveResult result;
+
+        try
+        {
+            result = await OnSubmit(values);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+
+        if (!result.IsSaved)
+        {
+            _saveError = result.Error;
+            return;
+        }
+
+        _savedSnapshot = FormSnapshot.Of(_model);
+        NavigationManager.NavigateTo(BackUrl);
+    }
+
+    private sealed record FormSnapshot(
+        string Title,
+        DateOnly? StartDate,
+        int MeetTypeId,
+        DateOnly? EndDate,
+        string Location,
+        string Text,
+        bool CalcPlaces,
+        int ResultModeId,
+        bool PublishedResults,
+        bool PublishedInCalendar,
+        bool IsInTeamCompetition,
+        bool ShowTeamPoints,
+        bool RecordsPossible,
+        bool IsRaw,
+        bool IsInternational)
+    {
+        public static FormSnapshot Of(MeetFormModel model) => new(
+            model.Title,
+            model.StartDate,
+            model.MeetTypeId,
+            model.EndDate,
+            model.Location,
+            model.Text,
+            model.CalcPlaces,
+            model.ResultModeId,
+            model.PublishedResults,
+            model.PublishedInCalendar,
+            model.IsInTeamCompetition,
+            model.ShowTeamPoints,
+            model.RecordsPossible,
+            model.IsRaw,
+            model.IsInternational);
     }
 
     private sealed class MeetFormModel

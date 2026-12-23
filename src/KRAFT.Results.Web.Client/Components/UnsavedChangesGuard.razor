@@ -1,0 +1,28 @@
+@inject IJSRuntime JSRuntime
+
+<NavigationLock ConfirmExternalNavigation="@HasUnsavedChanges()"
+                OnBeforeInternalNavigation="ConfirmLeaving" />
+
+@code {
+    private const string LeaveQuestion = "Breytingarnar hafa ekki verið vistaðar. Viltu fara af síðunni?";
+
+    // A delegate, not a bool, so a save that clears the changes just before navigating is seen at once,
+    // without waiting for a render to pass the new value down.
+    [Parameter, EditorRequired]
+    public Func<bool> HasUnsavedChanges { get; set; } = () => false;
+
+    private async Task ConfirmLeaving(LocationChangingContext context)
+    {
+        if (!HasUnsavedChanges())
+        {
+            return;
+        }
+
+        bool leave = await JSRuntime.InvokeAsync<bool>("confirm", LeaveQuestion);
+
+        if (!leave)
+        {
+            context.PreventNavigation();
+        }
+    }
+}

@@ -499,7 +499,7 @@ h1:focus {
 /* Inline field row — equal-width fields side by side */
 .form-field-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 1rem;
 }
 

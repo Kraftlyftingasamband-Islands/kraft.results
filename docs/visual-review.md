@@ -27,6 +27,7 @@ Capture:
 - <http://localhost:5100/meets/visual-review-meet/gallery> — gallery with 40 photos and two photographers; one thumbnail fails and one large photo never arrives in time
 - <http://localhost:5100/meets/visual-review-international/gallery> — gallery with three photos and no place, the sheet fits its content
 - <http://localhost:5100/meets/visual-review-old-meet/gallery> — gallery with no photos, the empty state
+- <http://localhost:5100/meets/create> and <http://localhost:5100/meets/visual-review-meet/edit> — the meet form with its preview. These pages need the Admin role: before loading them, put an unsigned JWT whose payload carries `"http://schemas.microsoft.com/ws/2008/06/identity/claims/role": "Admin"` in `sessionStorage` under `auth_token` (the client only reads the claims; the stub checks nothing)
 
 ## Why these settings
 
@@ -52,6 +53,7 @@ Capture:
 | `GET /meets/visual-review-old-meet/photos` | `fixtures/photos-empty.json` (no photos) |
 | `GET /images/{file}` | an SVG placeholder of the requested size; `broken-` files return 404 and the large variant of `slow-` files waits 30 seconds |
 | `GET /meets/{slug}/team-points` | empty standings (not called: `showTeamPoints` is false) |
+| `GET /meets/types` | `fixtures/meet-types.json` (`MeetTypeSummary[]`, for the meet form) |
 | `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
 | anything else | 404 |
 

@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 
 using Microsoft.Playwright;
 
+using Shouldly;
+
 using static Microsoft.Playwright.Assertions;
 
 namespace KRAFT.Results.Web.E2ETests.Features.Meets;
@@ -145,6 +147,40 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
         await Expect(validationMessages.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         await Expect(validationMessages).Not.ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
+    [Fact]
+    public async Task AsksBeforeLeaving_WhenFormHasUnsavedChanges()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+
+        await _fixture.LoginAsync(page);
+
+        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+
+        ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
+        await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        await page.Locator("#title").FillAsync("E2E Unsaved Meet");
+        await Expect(page.Locator(".save-bar-status")).ToHaveTextAsync("Óvistaðar breytingar");
+
+        TaskCompletionSource<string> dialogShown = new();
+        page.Dialog += async (_, dialog) =>
+        {
+            dialogShown.TrySetResult(dialog.Type);
+            await dialog.DismissAsync();
+        };
+
+        // Act
+        await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Hætta við" }).ClickAsync();
+
+        // Assert
+        string dialogType = await dialogShown.Task.WaitAsync(TimeSpan.FromMilliseconds(PageConstants.DefaultTimeoutMs), TestContext.Current.CancellationToken);
+        dialogType.ShouldBe("confirm");
+        await Expect(heading).ToBeVisibleAsync();
+        await Expect(page.Locator("#title")).ToHaveValueAsync("E2E Unsaved Meet");
     }
 
     [Fact]
