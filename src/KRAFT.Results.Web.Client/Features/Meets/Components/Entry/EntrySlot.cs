@@ -9,6 +9,11 @@ internal sealed class EntrySlot
 
     internal AttemptValue? Saved { get; set; }
 
+    internal SaveFailure? Failure { get; set; }
+
+    // A failure only matters while the field still holds a value the server has not confirmed.
+    internal SaveFailure? UnsavedFailure => IsSaved ? null : Failure;
+
     internal bool IsEmpty => string.IsNullOrWhiteSpace(Text);
 
     internal bool IsSaved => TryGetValue(out AttemptValue? value) && value == Saved;

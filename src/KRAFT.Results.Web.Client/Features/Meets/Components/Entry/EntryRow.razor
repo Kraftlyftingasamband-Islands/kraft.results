@@ -1,7 +1,12 @@
+@using System.Net
+@using System.Text.Json
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
 
+@implements IDisposable
+
 @inject HttpClient HttpClient
+@inject TimeProvider TimeProvider
 
 <tr class="entry-row">
     @if (ClassRowCount > 0)
@@ -58,7 +63,8 @@
                                       Text="@slot.Text"
                                       Good="slot.Good"
                                       Invalid="@(Error(d, r) is not null)"
-                                      MessageId="@MessageId(d)"
+                                      Unsaved="@(slot.UnsavedFailure is not null)"
+                                      MessageId="@(Describes(d, r) ? MessageId(d) : null)"
                                       Warning="@Warning(d, r)"
                                       OnCommit="e => CommitAsync(d, r, e)" />
                     }
@@ -89,17 +95,24 @@
 </tr>
 
 @code {
-    private const string SaveError = "Villa kom upp. Reyndu aftur.";
     private const string EditError = "Villa kom upp. Reyndu aftur síðar.";
+    private const string OutOfOrderMessage = "Tilraunin er ekki í réttri röð";
+    private const string RejectedMessage = "Villa kom upp. Reyndu aftur síðar.";
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Dictionary<(Discipline, short), EntrySlot> _slots = [];
     private readonly HashSet<(Discipline, short)> _queued = [];
     private readonly AttemptSaveQueue _saves = new();
+    private readonly CancellationTokenSource _disposeCts = new();
     private MeetParticipation _participation = null!;
     private MeetParticipation? _lastParameter;
     private EditParticipantDialog? _editDialog;
     private string? _editErrorMessage;
     private bool _isSaving;
+    private int _sending;
+
+    [CascadingParameter]
+    private EntrySaveTracker? SaveTracker { get; set; }
 
     [Parameter, EditorRequired]
     public required MeetParticipation Participation { get; init; }
@@ -119,9 +132,6 @@
 
     [Parameter]
     public EventCallback OnParticipantChanged { get; init; }
-
-    [Parameter]
-    public EventCallback<string> OnSaveError { get; init; }
 
     private int? Place => !_participation.Disqualified && _participation.Rank > 0 && _participation.Rank < int.MaxValue - 1
         ? _participation.Rank
@@ -164,6 +174,8 @@
                 }
             }
         }
+
+        ReportSaves();
     }
 
     private static AttemptValue? SavedAttempt(MeetParticipation participation, Discipline discipline, short round) =>
@@ -181,7 +193,15 @@
         AttemptChecks.Error(Texts(discipline), round - 1, changed: !_slots[(discipline, round)].IsSaved);
 
     private string? DisciplineMessage(Discipline discipline) =>
-        Enumerable.Range(1, 3).Select(r => Error(discipline, (short)r)).FirstOrDefault(m => m is not null);
+        Enumerable.Range(1, 3).Select(r => Error(discipline, (short)r)).FirstOrDefault(m => m is not null)
+        ?? Enumerable.Range(1, 3)
+            .Select(r => _slots[(discipline, (short)r)].UnsavedFailure is SaveFailure.Rejected { Message: { } m } ? m : null)
+            .FirstOrDefault(m => m is not null);
+
+    // A field is described by the message under it when the message is about that field.
+    private bool Describes(Discipline discipline, short round) =>
+        Error(discipline, round) is not null
+        || _slots[(discipline, round)].UnsavedFailure is SaveFailure.Rejected { Message: not null };
 
     private string? Warning(Discipline discipline, short round)
     {
@@ -206,6 +226,13 @@
         slot.Text = AttemptChecks.TryRead(text, out decimal weight) ? DisplayFormat.AttemptWeight(weight) : text;
         slot.Good = slot.IsEmpty || e.Good;
 
+        // The new value replaces the failed one, and gets its own retries. A retry that is waiting sends the new
+        // value, so the field stays marked until it is through.
+        if (slot.Failure is not SaveFailure.Retrying)
+        {
+            slot.Failure = null;
+        }
+
         // A change can make another round of the discipline valid again, so each of its rounds is looked at.
         List<Task> saves = [];
         for (short r = 1; r <= 3; r++)
@@ -214,10 +241,11 @@
             if (!_queued.Contains((discipline, other)) && IsReadyToSave(discipline, other))
             {
                 _queued.Add((discipline, other));
-                saves.Add(_saves.EnqueueAsync(() => SaveAsync(discipline, other)));
+                saves.Add(_saves.EnqueueAsync(() => SaveAsync(discipline, other, SaveRetrySchedule.MaxRetries)));
             }
         }
 
+        ReportSaves();
         await Task.WhenAll(saves);
     }
 
@@ -227,56 +255,174 @@
         return !slot.IsSaved && slot.TryGetValue(out _) && Error(discipline, round) is null;
     }
 
-    private async Task SaveAsync(Discipline discipline, short round)
+    // "Reyna aftur": one more save for each field whose automatic retries are used up, without new retries.
+    private Task RetryAsync()
     {
-        _queued.Remove((discipline, round));
-
-        if (!IsReadyToSave(discipline, round))
+        List<Task> saves = [];
+        foreach ((Discipline discipline, short round) in _slots.Keys)
         {
-            return;
+            if (CanRetry(discipline, round) && _queued.Add((discipline, round)))
+            {
+                saves.Add(_saves.EnqueueAsync(() => SaveAsync(discipline, round, retries: 0)));
+            }
         }
 
+        return Task.WhenAll(saves);
+    }
+
+    // A value that no longer passes the checks waits for an edit, not for "Reyna aftur".
+    private bool CanRetry(Discipline discipline, short round) =>
+        _slots[(discipline, round)].UnsavedFailure is SaveFailure.RetriesUsedUp && IsReadyToSave(discipline, round);
+
+    // The retries wait inside the lifter's queue, so a later save of this lifter never overtakes a failed one.
+    private async Task SaveAsync(Discipline discipline, short round, int retries)
+    {
+        _queued.Remove((discipline, round));
         EntrySlot slot = _slots[(discipline, round)];
-        slot.TryGetValue(out AttemptValue? value);
+
+        int retry = 0;
+
+        while (true)
+        {
+            // Each try sends what the field holds now, so a retry carries a value typed while it waited.
+            if (_disposeCts.IsCancellationRequested || !IsReadyToSave(discipline, round))
+            {
+                return;
+            }
+
+            slot.TryGetValue(out AttemptValue? value);
+            SaveFailure? failure = await SendAsync(discipline, round, value);
+
+            if (_disposeCts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (failure is null)
+            {
+                slot.Saved = value;
+                slot.Failure = null;
+                await RefreshAsync();
+                ReportSaves();
+                StateHasChanged();
+                return;
+            }
+
+            if (failure is not SaveFailure.Retrying || retry >= retries)
+            {
+                slot.Failure = failure is SaveFailure.Retrying ? new SaveFailure.RetriesUsedUp() : failure;
+                ReportSaves();
+                StateHasChanged();
+                return;
+            }
+
+            slot.Failure = failure;
+
+            // The delay is started before the render, so the field is marked only once its retry is waiting.
+            Task delay = Task.Delay(SaveRetrySchedule.Delay(retry), TimeProvider, _disposeCts.Token);
+            ReportSaves();
+            StateHasChanged();
+
+            try
+            {
+                await delay;
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            retry++;
+        }
+    }
+
+    // Null when the server saved the value. PUT and DELETE of one attempt give the same result when repeated,
+    // so a request that timed out after reaching the server is safe to send again.
+    private async Task<SaveFailure?> SendAsync(Discipline discipline, short round, AttemptValue? value)
+    {
         string path = $"/meets/{_participation.MeetId}/participants/{_participation.ParticipationId}/attempts/{(int)discipline}/{round}";
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token);
+        timeout.CancelAfter(RequestTimeout);
+        _sending++;
+        ReportSaves();
 
         try
         {
             using HttpResponseMessage response = value is { } attempt
-                ? await HttpClient.PutAsJsonAsync(path, new RecordAttemptCommand(attempt.Weight, attempt.Good))
-                : await HttpClient.DeleteAsync(path);
+                ? await HttpClient.PutAsJsonAsync(path, new RecordAttemptCommand(attempt.Weight, attempt.Good), timeout.Token)
+                : await HttpClient.DeleteAsync(path, timeout.Token);
 
-            if (!response.IsSuccessStatusCode)
+            return response switch
             {
-                await OnSaveError.InvokeAsync(SaveError);
-                return;
-            }
+                { IsSuccessStatusCode: true } => null,
+                { StatusCode: >= HttpStatusCode.InternalServerError } => new SaveFailure.Retrying(),
+
+                // The session-expired handler signs the user out and goes to the login page.
+                { StatusCode: HttpStatusCode.Unauthorized } => new SaveFailure.Rejected(null),
+                _ => new SaveFailure.Rejected(await RejectionMessageAsync(response, timeout.Token)),
+            };
         }
         catch (HttpRequestException)
         {
-            await OnSaveError.InvokeAsync(SaveError);
-            return;
+            return new SaveFailure.Retrying();
         }
+        catch (OperationCanceledException)
+        {
+            return new SaveFailure.Retrying();
+        }
+        finally
+        {
+            _sending--;
+        }
+    }
 
-        slot.Saved = value;
-        await RefreshAsync();
-        StateHasChanged();
+    private static async Task<string> RejectionMessageAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(cancellationToken);
+            return error?.Code == ErrorCodes.MeetsAttemptOutOfOrder ? OutOfOrderMessage : RejectedMessage;
+        }
+        catch (JsonException)
+        {
+            return RejectedMessage;
+        }
+    }
+
+    private void ReportSaves() =>
+        SaveTracker?.Report(
+            this,
+            new EntrySaveCounts(
+                Unsaved: _slots.Values.Count(s => !s.IsSaved),
+                Sending: _sending,
+                RetriesUsedUp: _slots.Keys.Count(k => CanRetry(k.Item1, k.Item2))),
+            RetryAsync);
+
+    public void Dispose()
+    {
+        _disposeCts.Cancel();
+        _disposeCts.Dispose();
+        SaveTracker?.Remove(this);
     }
 
     // Place, total and points come from the server; the row stays where it is.
     private async Task RefreshAsync()
     {
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token);
+        timeout.CancelAfter(RequestTimeout);
+
         try
         {
             MeetParticipation? fresh = await HttpClient.GetFromJsonAsync<MeetParticipation>(
-                $"/meets/{_participation.MeetId}/participations/{_participation.ParticipationId}");
+                $"/meets/{_participation.MeetId}/participations/{_participation.ParticipationId}",
+                timeout.Token);
 
             if (fresh is not null)
             {
                 _participation = fresh;
             }
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
             // The saved attempt stands; place and total catch up on the next save.
         }

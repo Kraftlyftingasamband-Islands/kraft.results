@@ -1,0 +1,58 @@
+.entry-save-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.375rem 0.5625rem;
+    min-block-size: 2.125rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-success-dark);
+}
+
+.entry-save-status.is-saving {
+    color: var(--color-text-secondary);
+}
+
+.entry-save-status.is-unsaved {
+    color: var(--pill-text-record);
+}
+
+.entry-save-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5625rem;
+}
+
+.entry-save-text svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+}
+
+.entry-save-retry {
+    min-block-size: 2.125rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-text-muted);
+    border-radius: var(--radius-sm);
+    background: var(--color-white);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.entry-save-retry:hover {
+    border-color: var(--color-text);
+}
+
+.entry-save-retry:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+@media (max-width: 43.75rem) {
+    .entry-save-retry {
+        min-block-size: 2.5rem;
+    }
+}

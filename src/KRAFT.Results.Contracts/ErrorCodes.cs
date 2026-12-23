@@ -6,4 +6,6 @@ public static class ErrorCodes
     public const string TeamsTitleExists = "Teams.TitleExists";
 
     public const string AthletesAlreadyExists = "Athletes.AlreadyExists";
+
+    public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
 }

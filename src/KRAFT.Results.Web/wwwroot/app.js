@@ -100,9 +100,9 @@ window.Kraftresults = {
             if (!isField(input)) { return; }
             input._committed = state(input);
             input.select();
-            const warning = input.dataset.warning;
-            note.hidden = !warning;
-            note.textContent = warning || '';
+            const text = [input.dataset.warning, input.dataset.unsaved].filter(Boolean).join(' ');
+            note.hidden = !text;
+            note.textContent = text;
             input.parentElement.appendChild(pop);
             paint(input);
             place();

@@ -44,6 +44,11 @@
     text-decoration: none;
 }
 
+/* A value whose save failed: it stays in the field until it reaches the server. */
+.attempt-input.is-unsaved {
+    box-shadow: 0 0 0 2px var(--timeline-win-outline);
+}
+
 /* A saved weight worth a second look: an odd plate or a large jump. */
 .attempt-cell.has-warning::after {
     content: "!";
