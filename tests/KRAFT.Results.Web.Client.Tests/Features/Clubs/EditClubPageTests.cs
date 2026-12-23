@@ -7,6 +7,7 @@ using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Web.Client.Features.Clubs;
 
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -90,6 +91,14 @@ public sealed class EditClubPageTests : IDisposable
         _context.Dispose();
     }
 
+    private void RegisterImageConfiguration()
+    {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ImageBaseUrl"] = "https://example.com/images" })
+            .Build();
+        _context.Services.AddSingleton(configuration);
+    }
+
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(bool delay = false)
     {
@@ -97,6 +106,7 @@ public sealed class EditClubPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
+        RegisterImageConfiguration();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
@@ -106,6 +116,7 @@ public sealed class EditClubPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
+        RegisterImageConfiguration();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
@@ -115,6 +126,7 @@ public sealed class EditClubPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
+        RegisterImageConfiguration();
     }
 
     private sealed class EditClubPageMockHandler(bool delay = false) : HttpMessageHandler

@@ -1,121 +1,165 @@
 @using System.ComponentModel.DataAnnotations
 @using KRAFT.Results.Contracts
-@using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Contracts.Countries
 @using KRAFT.Results.Contracts.Clubs
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Hero
 
-<div class="form-card">
-    <EditForm Model="_model" OnValidSubmit="HandleValidSubmit" FormName="athlete-form">
-        <DataAnnotationsValidator />
+@inject NavigationManager NavigationManager
 
-        <div class="form-field">
-            <label class="form-label" for="first-name">Fornafn</label>
-            <InputText id="first-name"
-                       class="form-input"
-                       aria-required="true"
-                       aria-describedby="@GetAriaDescribedBy("first-name-error")"
-                       @bind-Value="_model.FirstName"
-                       disabled="@IsLoading" />
-            <div id="first-name-error">
-                <ValidationMessage For="@(() => _model.FirstName)" />
+<UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
+
+<EditForm Model="_model" OnValidSubmit="HandleValidSubmit" FormName="athlete-form" class="athlete-form">
+    <DataAnnotationsValidator />
+
+    <div class="form-layout">
+        <div class="form-layout-main">
+            <div class="form-panel">
+                <fieldset class="form-panel-group">
+                    <legend class="form-panel-title">Keppandi</legend>
+
+                    <div class="form-field">
+                        <label class="form-label" for="first-name">Fornafn</label>
+                        <LiveInputText id="first-name"
+                                   class="form-input"
+                                   aria-required="true"
+                                   aria-describedby="@GetAriaDescribedBy("first-name-error")"
+                                   @bind-Value="_model.FirstName"
+                                   disabled="@_isSaving" />
+                        <div id="first-name-error">
+                            <ValidationMessage For="@(() => _model.FirstName)" />
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="form-label" for="last-name">Eftirnafn</label>
+                        <LiveInputText id="last-name"
+                                   class="form-input"
+                                   aria-required="true"
+                                   aria-describedby="@GetAriaDescribedBy("last-name-error")"
+                                   @bind-Value="_model.LastName"
+                                   disabled="@_isSaving" />
+                        <div id="last-name-error">
+                            <ValidationMessage For="@(() => _model.LastName)" />
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="form-label" for="date-of-birth">Fæðingardagur</label>
+                        <InputDate id="date-of-birth"
+                                   class="form-input"
+                                   aria-required="true"
+                                   aria-describedby="@GetAriaDescribedBy("date-of-birth-error")"
+                                   max="@DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")"
+                                   @bind-Value="_model.DateOfBirth"
+                                   disabled="@_isSaving" />
+                        <div id="date-of-birth-error">
+                            <ValidationMessage For="@(() => _model.DateOfBirth)" />
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="form-label" for="gender">Kyn</label>
+                        <InputSelect id="gender"
+                                     class="form-input form-select"
+                                     aria-required="true"
+                                     aria-describedby="@GetAriaDescribedBy("gender-error")"
+                                     @bind-Value="_model.Gender"
+                                     disabled="@_isSaving">
+                            <option value="">-- Veldu kyn --</option>
+                            <option value="m">@("m".ToGenderSingularLabel())</option>
+                            <option value="f">@("f".ToGenderSingularLabel())</option>
+                        </InputSelect>
+                        <div id="gender-error">
+                            <ValidationMessage For="@(() => _model.Gender)" />
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="form-label" for="country">Land</label>
+                        <InputSelect id="country"
+                                     class="form-input form-select"
+                                     aria-required="true"
+                                     aria-describedby="@GetAriaDescribedBy("country-error")"
+                                     @bind-Value="_model.CountryCode"
+                                     disabled="@_isSaving">
+                            <option value="">-- Veldu land --</option>
+                            @foreach (CountrySummary country in Countries)
+                            {
+                                <option value="@country.Code">@country.Name</option>
+                            }
+                        </InputSelect>
+                        <div id="country-error">
+                            <ValidationMessage For="@(() => _model.CountryCode)" />
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="form-label" for="team">Félag</label>
+                        <InputSelect id="team"
+                                     class="form-input form-select"
+                                     aria-describedby="@GetAriaDescribedBy("team-hint")"
+                                     @bind-Value="_model.ClubId"
+                                     disabled="@_isSaving">
+                            <option value="0">-- Valfrjálst --</option>
+                            @foreach (ClubOption club in Clubs)
+                            {
+                                <option value="@club.Id">@club.Title</option>
+                            }
+                        </InputSelect>
+                        <span id="team-hint" class="form-hint">Valfrjálst</span>
+                    </div>
+
+                </fieldset>
             </div>
+
+            @if (!string.IsNullOrEmpty(_saveError))
+            {
+                <ErrorMessage Id="athlete-form-error" Message="@_saveError" />
+            }
+
+            <SaveBar HasUnsavedChanges="@HasUnsavedChanges()"
+                     CancelUrl="@BackUrl"
+                     SubmitLabel="@SubmitLabel"
+                     IsLoading="@_isSaving">
+                <button type="button"
+                        id="athlete-preview-toggle"
+                        class="save-bar-button form-preview-toggle"
+                        aria-controls="athlete-preview"
+                        aria-expanded="@(_previewOpen ? "true" : "false")"
+                        @onclick="TogglePreview">
+                    Forskoðun
+                </button>
+            </SaveBar>
         </div>
 
-        <div class="form-field">
-            <label class="form-label" for="last-name">Eftirnafn</label>
-            <InputText id="last-name"
-                       class="form-input"
-                       aria-required="true"
-                       aria-describedby="@GetAriaDescribedBy("last-name-error")"
-                       @bind-Value="_model.LastName"
-                       disabled="@IsLoading" />
-            <div id="last-name-error">
-                <ValidationMessage For="@(() => _model.LastName)" />
-            </div>
-        </div>
-
-        <div class="form-field">
-            <label class="form-label" for="date-of-birth">Fæðingardagur</label>
-            <InputDate id="date-of-birth"
-                       class="form-input"
-                       aria-required="true"
-                       aria-describedby="@GetAriaDescribedBy("date-of-birth-error")"
-                       max="@DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")"
-                       @bind-Value="_model.DateOfBirth"
-                       disabled="@IsLoading" />
-            <div id="date-of-birth-error">
-                <ValidationMessage For="@(() => _model.DateOfBirth)" />
-            </div>
-        </div>
-
-        <div class="form-field">
-            <label class="form-label" for="gender">Kyn</label>
-            <InputSelect id="gender"
-                         class="form-input form-select"
-                         aria-required="true"
-                         aria-describedby="@GetAriaDescribedBy("gender-error")"
-                         @bind-Value="_model.Gender"
-                         disabled="@IsLoading">
-                <option value="">-- Veldu kyn --</option>
-                <option value="m">@("m".ToGenderSingularLabel())</option>
-                <option value="f">@("f".ToGenderSingularLabel())</option>
-            </InputSelect>
-            <div id="gender-error">
-                <ValidationMessage For="@(() => _model.Gender)" />
-            </div>
-        </div>
-
-        <div class="form-field">
-            <label class="form-label" for="country">Land</label>
-            <InputSelect id="country"
-                         class="form-input form-select"
-                         aria-required="true"
-                         aria-describedby="@GetAriaDescribedBy("country-error")"
-                         @bind-Value="_model.CountryCode"
-                         disabled="@IsLoading">
-                <option value="">-- Veldu land --</option>
-                @foreach (CountrySummary country in Countries)
-                {
-                    <option value="@country.Code">@country.Name</option>
-                }
-            </InputSelect>
-            <div id="country-error">
-                <ValidationMessage For="@(() => _model.CountryCode)" />
-            </div>
-        </div>
-
-        <div class="form-field">
-            <label class="form-label" for="team">Félag</label>
-            <InputSelect id="team"
-                         class="form-input form-select"
-                         aria-describedby="@GetAriaDescribedBy("team-hint")"
-                         @bind-Value="_model.ClubId"
-                         disabled="@IsLoading">
-                <option value="0">-- Valfrjálst --</option>
-                @foreach (ClubOption club in Clubs)
-                {
-                    <option value="@club.Id">@club.Title</option>
-                }
-            </InputSelect>
-            <span id="team-hint" class="form-hint">Valfrjálst</span>
-        </div>
-
-        <div class="form-actions">
-            <SubmitButton Label="@SubmitLabel" IsLoading="@IsLoading" />
-
-            <a href="@BackUrl" class="btn-cancel">Til baka</a>
-        </div>
-
-        @if (!string.IsNullOrEmpty(ErrorMessage))
-        {
-            <ErrorMessage Id="athlete-form-error" Message="@ErrorMessage" />
-        }
-    </EditForm>
-</div>
+        <aside id="athlete-preview"
+               class="form-preview @(_previewOpen ? "is-open" : null)"
+               aria-labelledby="athlete-preview-label"
+               tabindex="-1"
+               @ref="_preview">
+            <p class="form-preview-label" id="athlete-preview-label">Svona lítur keppandinn út</p>
+            <AthleteHero Athlete="PreviewAthlete" PersonalBests="[]" Records="[]" Participations="[]" Preview="true" />
+            <section class="form-panel" aria-labelledby="athlete-effects-title">
+                <h2 class="form-panel-title" id="athlete-effects-title">Áhrif</h2>
+                <ul class="effects-list">
+                    <li class="effect-on">Aðeins fæðingarárið sést á síðunni</li>
+                    <li class="effect-on">Nýtt félag gildir á næstu mótum, eldri úrslit haldast</li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+</EditForm>
 
 @code {
     private readonly AthleteFormModel _model = new();
     private bool _initialized;
+    private FormSnapshot _savedSnapshot = null!;
+    private bool _previewOpen;
+    private ElementReference _preview;
+    private bool _isSaving;
+    private string? _saveError;
 
     [Parameter, EditorRequired]
     public IReadOnlyCollection<CountrySummary> Countries { get; set; } = [];
@@ -123,14 +167,9 @@
     [Parameter, EditorRequired]
     public IReadOnlyCollection<ClubOption> Clubs { get; set; } = [];
 
+    // Once the athlete is saved the form leaves for BackUrl, without a leave warning.
     [Parameter, EditorRequired]
-    public EventCallback<AthleteFormValues> OnSubmit { get; set; }
-
-    [Parameter, EditorRequired]
-    public bool IsLoading { get; set; }
-
-    [Parameter]
-    public string? ErrorMessage { get; set; }
+    public Func<AthleteFormValues, Task<SaveResult>> OnSubmit { get; set; } = _ => Task.FromResult(SaveResult.Saved);
 
     [Parameter, EditorRequired]
     public string SubmitLabel { get; set; } = string.Empty;
@@ -141,7 +180,47 @@
     [Parameter]
     public AthleteFormInitialValues? InitialValues { get; set; }
 
-    private bool HasError => !string.IsNullOrEmpty(ErrorMessage);
+    private bool HasError => !string.IsNullOrEmpty(_saveError);
+
+    private AthleteDetails PreviewAthlete => new(
+        Slug: string.Empty,
+        Name: PreviewName,
+        YearOfBirth: _model.DateOfBirth?.Year,
+        Club: Clubs.FirstOrDefault(c => c.Id == _model.ClubId)?.Title,
+        ClubSlug: null,
+        ClubShortTitle: null,
+        ClubLogoImageFilename: null,
+        ProfileImageFilename: null,
+        AgeCategory: null,
+        LatestWeightCategory: null);
+
+    private string PreviewName
+    {
+        get
+        {
+            string name = $"{_model.FirstName} {_model.LastName}".Trim();
+            return name.Length == 0 ? "Nafn vantar" : name;
+        }
+    }
+
+    private bool HasUnsavedChanges() => FormSnapshot.Of(_model) != _savedSnapshot;
+
+    private async Task TogglePreview()
+    {
+        _previewOpen = !_previewOpen;
+
+        if (_previewOpen)
+        {
+            // On a phone the preview opens above the form, out of view from the save bar.
+            await Task.Yield();
+            await _preview.FocusAsync();
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        _savedSnapshot = FormSnapshot.Of(_model);
+    }
 
     private string GetAriaDescribedBy(string fieldErrorId, string? hintId = null)
     {
@@ -159,6 +238,7 @@
             _model.Gender = InitialValues.Gender;
             _model.CountryCode = InitialValues.CountryCode;
             _model.ClubId = InitialValues.ClubId;
+            _savedSnapshot = FormSnapshot.Of(_model);
             _initialized = true;
         }
     }
@@ -175,7 +255,44 @@
             _model.CountryCode,
             clubId);
 
-        await OnSubmit.InvokeAsync(values);
+        _isSaving = true;
+        _saveError = null;
+        SaveResult result;
+
+        try
+        {
+            result = await OnSubmit(values);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+
+        if (!result.IsSaved)
+        {
+            _saveError = result.Error;
+            return;
+        }
+
+        _savedSnapshot = FormSnapshot.Of(_model);
+        NavigationManager.NavigateTo(BackUrl);
+    }
+
+    private sealed record FormSnapshot(
+        string FirstName,
+        string LastName,
+        DateOnly? DateOfBirth,
+        string Gender,
+        string CountryCode,
+        int ClubId)
+    {
+        public static FormSnapshot Of(AthleteFormModel model) => new(
+            model.FirstName,
+            model.LastName,
+            model.DateOfBirth,
+            model.Gender,
+            model.CountryCode,
+            model.ClubId);
     }
 
     private sealed class AthleteFormModel

@@ -1,99 +1,134 @@
 @using System.ComponentModel.DataAnnotations
 @using KRAFT.Results.Contracts.Countries
 @using KRAFT.Results.Contracts.Clubs
+@using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Clubs.Components.Hero
 
-<div class="form-card">
-    <EditForm Model="_model" OnValidSubmit="HandleValidSubmit" FormName="club-form">
-        <DataAnnotationsValidator />
+@inject NavigationManager NavigationManager
 
-        <div class="form-field">
-            <label class="form-label" for="title">Nafn</label>
-            <InputText id="title"
-                       class="form-input"
-                       aria-required="true"
-                       aria-describedby="@GetAriaDescribedBy("title-error")"
-                       @bind-Value="_model.Title"
-                       disabled="@IsLoading" />
-            <div id="title-error">
-                <ValidationMessage For="@(() => _model.Title)" />
+<UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
+
+<EditForm Model="_model" OnValidSubmit="HandleValidSubmit" FormName="club-form" class="club-form">
+    <DataAnnotationsValidator />
+
+    <div class="form-layout">
+        <div class="form-layout-main">
+            <div class="form-panel">
+                <fieldset class="form-panel-group">
+                    <legend class="form-panel-title">Félag</legend>
+
+                    <div class="form-field">
+                                <label class="form-label" for="title">Nafn</label>
+                                <LiveInputText id="title"
+                                           class="form-input"
+                                           aria-required="true"
+                                           aria-describedby="@GetAriaDescribedBy("title-error")"
+                                           @bind-Value="_model.Title"
+                                           disabled="@_isSaving" />
+                                <div id="title-error">
+                                    <ValidationMessage For="@(() => _model.Title)" />
+                                </div>
+                            </div>
+
+                            <div class="form-field">
+                                <label class="form-label" for="title-short">Skammstöfun</label>
+                                <LiveInputText id="title-short"
+                                           class="form-input"
+                                           maxlength="3"
+                                           aria-required="true"
+                                           aria-describedby="@GetAriaDescribedBy("title-short-error", "title-short-hint")"
+                                           @bind-Value="_model.TitleShort"
+                                           disabled="@_isSaving" />
+                                <span id="title-short-hint" class="form-hint">Nákvæmlega 3 stafir</span>
+                                <div id="title-short-error">
+                                    <ValidationMessage For="@(() => _model.TitleShort)" />
+                                </div>
+                            </div>
+
+                            <div class="form-field">
+                                <label class="form-label" for="title-full">Fullt nafn</label>
+                                <LiveInputText id="title-full"
+                                           class="form-input"
+                                           aria-required="true"
+                                           aria-describedby="@GetAriaDescribedBy("title-full-error")"
+                                           @bind-Value="_model.TitleFull"
+                                           disabled="@_isSaving" />
+                                <div id="title-full-error">
+                                    <ValidationMessage For="@(() => _model.TitleFull)" />
+                                </div>
+                            </div>
+
+                            <div class="form-field">
+                                <label class="form-label" for="country">Land</label>
+                                <InputSelect id="country"
+                                             class="form-input form-select"
+                                             aria-required="true"
+                                             aria-describedby="@GetAriaDescribedBy("country-error")"
+                                             @bind-Value="_model.CountryCode"
+                                             disabled="@_isSaving">
+                                    <option value="">-- Veldu land --</option>
+                                    @foreach (CountrySummary country in Countries)
+                                    {
+                                        <option value="@country.Code">@country.Name</option>
+                                    }
+                                </InputSelect>
+                                <div id="country-error">
+                                    <ValidationMessage For="@(() => _model.CountryCode)" />
+                                </div>
+                            </div>
+                </fieldset>
             </div>
+
+            @if (!string.IsNullOrEmpty(_saveError))
+            {
+                <ErrorMessage Id="club-form-error" Message="@_saveError" />
+            }
+
+            <SaveBar HasUnsavedChanges="@HasUnsavedChanges()"
+                     CancelUrl="@BackUrl"
+                     SubmitLabel="@SubmitLabel"
+                     IsLoading="@_isSaving">
+                <button type="button"
+                        id="club-preview-toggle"
+                        class="save-bar-button form-preview-toggle"
+                        aria-controls="club-preview"
+                        aria-expanded="@(_previewOpen ? "true" : "false")"
+                        @onclick="TogglePreview">
+                    Forskoðun
+                </button>
+            </SaveBar>
         </div>
 
-        <div class="form-field">
-            <label class="form-label" for="title-short">Skammstöfun</label>
-            <InputText id="title-short"
-                       class="form-input"
-                       maxlength="3"
-                       aria-required="true"
-                       aria-describedby="@GetAriaDescribedBy("title-short-error", "title-short-hint")"
-                       @bind-Value="_model.TitleShort"
-                       disabled="@IsLoading" />
-            <span id="title-short-hint" class="form-hint">Nákvæmlega 3 stafir</span>
-            <div id="title-short-error">
-                <ValidationMessage For="@(() => _model.TitleShort)" />
-            </div>
-        </div>
-
-        <div class="form-field">
-            <label class="form-label" for="title-full">Fullt nafn</label>
-            <InputText id="title-full"
-                       class="form-input"
-                       aria-required="true"
-                       aria-describedby="@GetAriaDescribedBy("title-full-error")"
-                       @bind-Value="_model.TitleFull"
-                       disabled="@IsLoading" />
-            <div id="title-full-error">
-                <ValidationMessage For="@(() => _model.TitleFull)" />
-            </div>
-        </div>
-
-        <div class="form-field">
-            <label class="form-label" for="country">Land</label>
-            <InputSelect id="country"
-                         class="form-input form-select"
-                         aria-required="true"
-                         aria-describedby="@GetAriaDescribedBy("country-error")"
-                         @bind-Value="_model.CountryCode"
-                         disabled="@IsLoading">
-                <option value="">-- Veldu land --</option>
-                @foreach (CountrySummary country in Countries)
-                {
-                    <option value="@country.Code">@country.Name</option>
-                }
-            </InputSelect>
-            <div id="country-error">
-                <ValidationMessage For="@(() => _model.CountryCode)" />
-            </div>
-        </div>
-
-        <div class="form-actions">
-            <SubmitButton Label="@SubmitLabel" IsLoading="@IsLoading" />
-
-            <a href="@BackUrl" class="btn-cancel">Til baka</a>
-        </div>
-
-        @if (!string.IsNullOrEmpty(ErrorMessage))
-        {
-            <ErrorMessage Id="club-form-error" Message="@ErrorMessage" />
-        }
-    </EditForm>
-</div>
+        <aside id="club-preview"
+               class="form-preview @(_previewOpen ? "is-open" : null)"
+               aria-labelledby="club-preview-label"
+               tabindex="-1"
+               @ref="_preview">
+            <p class="form-preview-label" id="club-preview-label">Svona lítur félagið út</p>
+            <ClubHero Club="PreviewClub" RecordCount="0" Preview="true" />
+        </aside>
+    </div>
+</EditForm>
 
 @code {
     private readonly ClubFormModel _model = new();
     private bool _initialized;
+    private FormSnapshot _savedSnapshot = null!;
+    private bool _previewOpen;
+    private ElementReference _preview;
+    private bool _isSaving;
+    private string? _saveError;
 
     [Parameter, EditorRequired]
     public IReadOnlyCollection<CountrySummary> Countries { get; set; } = [];
 
+    // Once the club is saved the form leaves for BackUrl, without a leave warning.
     [Parameter, EditorRequired]
-    public EventCallback<ClubFormValues> OnSubmit { get; set; }
+    public Func<ClubFormValues, Task<SaveResult>> OnSubmit { get; set; } = _ => Task.FromResult(SaveResult.Saved);
 
-    [Parameter, EditorRequired]
-    public bool IsLoading { get; set; }
-
+    // The saved club's logo; the form does not edit it, but the preview shows it.
     [Parameter]
-    public string? ErrorMessage { get; set; }
+    public string? LogoImageFilename { get; set; }
 
     [Parameter, EditorRequired]
     public string SubmitLabel { get; set; } = string.Empty;
@@ -104,7 +139,37 @@
     [Parameter]
     public ClubFormInitialValues? InitialValues { get; set; }
 
-    private bool HasError => !string.IsNullOrEmpty(ErrorMessage);
+    private bool HasError => !string.IsNullOrEmpty(_saveError);
+
+    private ClubDetails PreviewClub => new(
+        Slug: string.Empty,
+        Title: _model.Title,
+        ShortTitle: _model.TitleShort,
+        FullTitle: string.IsNullOrWhiteSpace(_model.TitleFull) ? "Nafn vantar" : _model.TitleFull,
+        CountryCode: _model.CountryCode,
+        LogoImageFilename: LogoImageFilename,
+        ActiveFromYear: 0,
+        SeasonYears: [],
+        Members: []);
+
+    private bool HasUnsavedChanges() => FormSnapshot.Of(_model) != _savedSnapshot;
+
+    private async Task TogglePreview()
+    {
+        _previewOpen = !_previewOpen;
+
+        if (_previewOpen)
+        {
+            // On a phone the preview opens above the form, out of view from the save bar.
+            await Task.Yield();
+            await _preview.FocusAsync();
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        _savedSnapshot = FormSnapshot.Of(_model);
+    }
 
     private string GetAriaDescribedBy(string fieldErrorId, string? hintId = null)
     {
@@ -120,6 +185,7 @@
             _model.TitleShort = InitialValues.TitleShort;
             _model.TitleFull = InitialValues.TitleFull;
             _model.CountryCode = InitialValues.CountryCode;
+            _savedSnapshot = FormSnapshot.Of(_model);
             _initialized = true;
         }
     }
@@ -132,7 +198,33 @@
             _model.TitleFull,
             _model.CountryCode);
 
-        await OnSubmit.InvokeAsync(values);
+        _isSaving = true;
+        _saveError = null;
+        SaveResult result;
+
+        try
+        {
+            result = await OnSubmit(values);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+
+        if (!result.IsSaved)
+        {
+            _saveError = result.Error;
+            return;
+        }
+
+        _savedSnapshot = FormSnapshot.Of(_model);
+        NavigationManager.NavigateTo(BackUrl);
+    }
+
+    private sealed record FormSnapshot(string Title, string TitleShort, string TitleFull, string CountryCode)
+    {
+        public static FormSnapshot Of(ClubFormModel model) =>
+            new(model.Title, model.TitleShort, model.TitleFull, model.CountryCode);
     }
 
     private sealed class ClubFormModel

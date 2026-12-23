@@ -108,6 +108,10 @@ app.MapGet("/rankings", (int? page, int? pageSize, string? year) =>
 });
 
 app.MapGet("/athletes", () => Results.Text("[]", "application/json"));
+app.MapGet("/countries", () => Fixture("countries.json"));
+app.MapGet("/teams/options", () => Fixture("club-options.json"));
+app.MapGet("/athletes/visual-review-athlete/edit", () => Fixture("athlete-edit.json"));
+app.MapGet("/teams/visual-review-club", () => Fixture("club.json"));
 app.MapGet("/meets", () => Results.Text("[]", "application/json"));
 app.MapFallback(() => Results.NotFound());
 

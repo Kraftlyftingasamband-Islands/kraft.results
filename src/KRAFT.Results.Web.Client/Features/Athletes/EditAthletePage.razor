@@ -11,7 +11,6 @@
 @using KRAFT.Results.Web.Client.Components
 
 @inject HttpClient HttpClient
-@inject NavigationManager NavigationManager
 
 <PageTitle>Breyta keppanda</PageTitle>
 <h1>Breyta keppanda</h1>
@@ -21,9 +20,7 @@
         <AthleteForm Countries="data.Countries"
                      Clubs="data.Clubs"
                      OnSubmit="HandleSubmit"
-                     IsLoading="_isLoading"
-                     ErrorMessage="@_errorMessage"
-                     SubmitLabel="Vista breytingar"
+                     SubmitLabel="Vista"
                      BackUrl="@($"/athletes/{Slug}")"
                      InitialValues="data.InitialValues" />
     </ChildContent>
@@ -37,9 +34,6 @@
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
-
-    private bool _isLoading;
-    private string? _errorMessage;
 
     private async Task<EditAthleteData?> LoadAsync()
     {
@@ -73,11 +67,8 @@
         return new EditAthleteData(initialValues, countries, clubs);
     }
 
-    private async Task HandleSubmit(AthleteFormValues values)
+    private async Task<SaveResult> HandleSubmit(AthleteFormValues values)
     {
-        _isLoading = true;
-        _errorMessage = null;
-
         try
         {
             UpdateAthleteCommand command = new(
@@ -92,31 +83,24 @@
 
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                _errorMessage = "Keppandi fannst ekki.";
-                return;
+                return SaveResult.Failed("Keppandi fannst ekki.");
             }
 
             if (response.StatusCode == HttpStatusCode.BadRequest)
             {
-                _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-                return;
+                return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-                return;
+                return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
             }
 
-            NavigationManager.NavigateTo($"/athletes/{Slug}");
+            return SaveResult.Saved;
         }
         catch (HttpRequestException)
         {
-            _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-        }
-        finally
-        {
-            _isLoading = false;
+            return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
         }
     }
 }
