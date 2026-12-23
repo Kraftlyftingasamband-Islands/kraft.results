@@ -107,6 +107,36 @@ app.MapGet("/rankings", (int? page, int? pageSize, string? year) =>
     return Results.Text(response.ToJsonString(), "application/json");
 });
 
+// GET /rankings/map: the map of the same 40 lifters, total lines for classic lifting, genders as the
+// names suggest. Lines are precomputed into the fixture; equipment 'all' answers 400 as the real API does.
+app.MapGet("/rankings/map", (string? equipmentType, string? gender, string? year) =>
+{
+    if (equipmentType is not ("classic" or "equipped"))
+    {
+        return Results.BadRequest(new { code = "Rankings.MapNeedsEquipment", description = "The map needs equipmentType 'classic' or 'equipped'." });
+    }
+
+    System.Text.Json.Nodes.JsonArray genders = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(Path.Combine(fixtures, "rankings-map.json")))!.AsArray();
+    System.Text.Json.Nodes.JsonArray shown = [];
+    foreach (System.Text.Json.Nodes.JsonNode? node in genders.Where(g => gender is null || (string?)g!["gender"] == gender))
+    {
+        shown.Add(node!.DeepClone());
+    }
+
+    System.Text.Json.Nodes.JsonObject response = new()
+    {
+        ["genders"] = shown,
+        ["year"] = year switch
+        {
+            null => 2026,
+            "all" => null,
+            _ => int.Parse(year, System.Globalization.CultureInfo.InvariantCulture),
+        },
+    };
+    return Results.Text(response.ToJsonString(), "application/json");
+});
+
 app.MapGet("/athletes", () => Results.Text("[]", "application/json"));
 app.MapGet("/countries", () => Fixture("countries.json"));
 app.MapGet("/teams/options", () => Fixture("club-options.json"));

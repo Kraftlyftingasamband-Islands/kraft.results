@@ -1,0 +1,2384 @@
+[
+  {
+    "gender": "f",
+    "dots": [
+      {
+        "rank": 1,
+        "athlete": "Anna Prófsdóttir",
+        "athleteSlug": "visual-review-athlete-1",
+        "result": 529.5,
+        "bodyWeight": 64.05,
+        "ipfPoints": 108.84
+      },
+      {
+        "rank": 7,
+        "athlete": "Hekla Prófsdóttir",
+        "athleteSlug": "visual-review-athlete-7",
+        "result": 651.0,
+        "bodyWeight": 111.86,
+        "ipfPoints": 103.2
+      },
+      {
+        "rank": 11,
+        "athlete": "Lilja Dæmadóttir",
+        "athleteSlug": "visual-review-athlete-11",
+        "result": 726.5,
+        "bodyWeight": 65.84,
+        "ipfPoints": 99.97
+      },
+      {
+        "rank": 13,
+        "athlete": "Nanna Prófsdóttir",
+        "athleteSlug": "visual-review-athlete-13",
+        "result": 619.1,
+        "bodyWeight": 58.77,
+        "ipfPoints": 98.02
+      },
+      {
+        "rank": 17,
+        "athlete": "Tinna Dæmadóttir",
+        "athleteSlug": "visual-review-athlete-17",
+        "result": 679.6,
+        "bodyWeight": 69.65,
+        "ipfPoints": 94.15
+      },
+      {
+        "rank": 19,
+        "athlete": "Vala Prófsdóttir",
+        "athleteSlug": "visual-review-athlete-19",
+        "result": 691.8,
+        "bodyWeight": 72.28,
+        "ipfPoints": 91.7
+      },
+      {
+        "rank": 23,
+        "athlete": "Bríet Dæmadóttir",
+        "athleteSlug": "visual-review-athlete-23",
+        "result": 629.2,
+        "bodyWeight": 107.53,
+        "ipfPoints": 86.71
+      },
+      {
+        "rank": 25,
+        "athlete": "Sólveig Prófsdóttir",
+        "athleteSlug": "visual-review-athlete-25",
+        "result": 632.0,
+        "bodyWeight": 82.37,
+        "ipfPoints": 84.8
+      },
+      {
+        "rank": 29,
+        "athlete": "Katla Dæmadóttir",
+        "athleteSlug": "visual-review-athlete-29",
+        "result": 513.8,
+        "bodyWeight": 78.15,
+        "ipfPoints": 79.78
+      },
+      {
+        "rank": 31,
+        "athlete": "Anna Prófsdóttir",
+        "athleteSlug": "visual-review-athlete-31",
+        "result": 467.2,
+        "bodyWeight": 62.03,
+        "ipfPoints": 77.65
+      },
+      {
+        "rank": 35,
+        "athlete": "Freyja Dæmadóttir",
+        "athleteSlug": "visual-review-athlete-35",
+        "result": 753.4,
+        "bodyWeight": 104.16,
+        "ipfPoints": 73.92
+      },
+      {
+        "rank": 37,
+        "athlete": "Hekla Prófsdóttir",
+        "athleteSlug": "visual-review-athlete-37",
+        "result": 543.5,
+        "bodyWeight": 108.05,
+        "ipfPoints": 71.64
+      }
+    ],
+    "lines": [
+      {
+        "points": 40,
+        "path": [
+          {
+            "bodyWeight": 50,
+            "result": 153.02
+          },
+          {
+            "bodyWeight": 51,
+            "result": 155.76
+          },
+          {
+            "bodyWeight": 52,
+            "result": 158.41
+          },
+          {
+            "bodyWeight": 53,
+            "result": 160.98
+          },
+          {
+            "bodyWeight": 54,
+            "result": 163.48
+          },
+          {
+            "bodyWeight": 55,
+            "result": 165.9
+          },
+          {
+            "bodyWeight": 56,
+            "result": 168.25
+          },
+          {
+            "bodyWeight": 57,
+            "result": 170.53
+          },
+          {
+            "bodyWeight": 58,
+            "result": 172.74
+          },
+          {
+            "bodyWeight": 59,
+            "result": 174.88
+          },
+          {
+            "bodyWeight": 60,
+            "result": 176.96
+          },
+          {
+            "bodyWeight": 61,
+            "result": 178.98
+          },
+          {
+            "bodyWeight": 62,
+            "result": 180.93
+          },
+          {
+            "bodyWeight": 63,
+            "result": 182.83
+          },
+          {
+            "bodyWeight": 64,
+            "result": 184.67
+          },
+          {
+            "bodyWeight": 65,
+            "result": 186.45
+          },
+          {
+            "bodyWeight": 66,
+            "result": 188.19
+          },
+          {
+            "bodyWeight": 67,
+            "result": 189.87
+          },
+          {
+            "bodyWeight": 68,
+            "result": 191.49
+          },
+          {
+            "bodyWeight": 69,
+            "result": 193.07
+          },
+          {
+            "bodyWeight": 70,
+            "result": 194.61
+          },
+          {
+            "bodyWeight": 71,
+            "result": 196.09
+          },
+          {
+            "bodyWeight": 72,
+            "result": 197.54
+          },
+          {
+            "bodyWeight": 73,
+            "result": 198.94
+          },
+          {
+            "bodyWeight": 74,
+            "result": 200.29
+          },
+          {
+            "bodyWeight": 75,
+            "result": 201.61
+          },
+          {
+            "bodyWeight": 76,
+            "result": 202.88
+          },
+          {
+            "bodyWeight": 77,
+            "result": 204.12
+          },
+          {
+            "bodyWeight": 78,
+            "result": 205.32
+          },
+          {
+            "bodyWeight": 79,
+            "result": 206.49
+          },
+          {
+            "bodyWeight": 80,
+            "result": 207.62
+          },
+          {
+            "bodyWeight": 81,
+            "result": 208.72
+          },
+          {
+            "bodyWeight": 82,
+            "result": 209.78
+          },
+          {
+            "bodyWeight": 83,
+            "result": 210.81
+          },
+          {
+            "bodyWeight": 84,
+            "result": 211.81
+          },
+          {
+            "bodyWeight": 85,
+            "result": 212.78
+          },
+          {
+            "bodyWeight": 86,
+            "result": 213.72
+          },
+          {
+            "bodyWeight": 87,
+            "result": 214.63
+          },
+          {
+            "bodyWeight": 88,
+            "result": 215.52
+          },
+          {
+            "bodyWeight": 89,
+            "result": 216.38
+          },
+          {
+            "bodyWeight": 90,
+            "result": 217.21
+          },
+          {
+            "bodyWeight": 91,
+            "result": 218.02
+          },
+          {
+            "bodyWeight": 92,
+            "result": 218.8
+          },
+          {
+            "bodyWeight": 93,
+            "result": 219.56
+          },
+          {
+            "bodyWeight": 94,
+            "result": 220.3
+          },
+          {
+            "bodyWeight": 95,
+            "result": 221.02
+          },
+          {
+            "bodyWeight": 96,
+            "result": 221.71
+          },
+          {
+            "bodyWeight": 97,
+            "result": 222.38
+          },
+          {
+            "bodyWeight": 98,
+            "result": 223.04
+          },
+          {
+            "bodyWeight": 99,
+            "result": 223.67
+          },
+          {
+            "bodyWeight": 100,
+            "result": 224.28
+          },
+          {
+            "bodyWeight": 101,
+            "result": 224.88
+          },
+          {
+            "bodyWeight": 102,
+            "result": 225.46
+          },
+          {
+            "bodyWeight": 103,
+            "result": 226.02
+          },
+          {
+            "bodyWeight": 104,
+            "result": 226.56
+          },
+          {
+            "bodyWeight": 105,
+            "result": 227.09
+          },
+          {
+            "bodyWeight": 106,
+            "result": 227.6
+          },
+          {
+            "bodyWeight": 107,
+            "result": 228.1
+          },
+          {
+            "bodyWeight": 108,
+            "result": 228.58
+          },
+          {
+            "bodyWeight": 109,
+            "result": 229.05
+          },
+          {
+            "bodyWeight": 110,
+            "result": 229.5
+          },
+          {
+            "bodyWeight": 111,
+            "result": 229.94
+          },
+          {
+            "bodyWeight": 112,
+            "result": 230.36
+          },
+          {
+            "bodyWeight": 113,
+            "result": 230.78
+          },
+          {
+            "bodyWeight": 114,
+            "result": 231.18
+          },
+          {
+            "bodyWeight": 115,
+            "result": 231.57
+          },
+          {
+            "bodyWeight": 116,
+            "result": 231.94
+          },
+          {
+            "bodyWeight": 117,
+            "result": 232.31
+          },
+          {
+            "bodyWeight": 118,
+            "result": 232.66
+          },
+          {
+            "bodyWeight": 119,
+            "result": 233.01
+          },
+          {
+            "bodyWeight": 120,
+            "result": 233.34
+          }
+        ]
+      },
+      {
+        "points": 60,
+        "path": [
+          {
+            "bodyWeight": 50,
+            "result": 229.53
+          },
+          {
+            "bodyWeight": 51,
+            "result": 233.64
+          },
+          {
+            "bodyWeight": 52,
+            "result": 237.62
+          },
+          {
+            "bodyWeight": 53,
+            "result": 241.48
+          },
+          {
+            "bodyWeight": 54,
+            "result": 245.22
+          },
+          {
+            "bodyWeight": 55,
+            "result": 248.85
+          },
+          {
+            "bodyWeight": 56,
+            "result": 252.38
+          },
+          {
+            "bodyWeight": 57,
+            "result": 255.79
+          },
+          {
+            "bodyWeight": 58,
+            "result": 259.11
+          },
+          {
+            "bodyWeight": 59,
+            "result": 262.32
+          },
+          {
+            "bodyWeight": 60,
+            "result": 265.44
+          },
+          {
+            "bodyWeight": 61,
+            "result": 268.46
+          },
+          {
+            "bodyWeight": 62,
+            "result": 271.4
+          },
+          {
+            "bodyWeight": 63,
+            "result": 274.24
+          },
+          {
+            "bodyWeight": 64,
+            "result": 277.0
+          },
+          {
+            "bodyWeight": 65,
+            "result": 279.68
+          },
+          {
+            "bodyWeight": 66,
+            "result": 282.28
+          },
+          {
+            "bodyWeight": 67,
+            "result": 284.8
+          },
+          {
+            "bodyWeight": 68,
+            "result": 287.24
+          },
+          {
+            "bodyWeight": 69,
+            "result": 289.61
+          },
+          {
+            "bodyWeight": 70,
+            "result": 291.91
+          },
+          {
+            "bodyWeight": 71,
+            "result": 294.14
+          },
+          {
+            "bodyWeight": 72,
+            "result": 296.3
+          },
+          {
+            "bodyWeight": 73,
+            "result": 298.4
+          },
+          {
+            "bodyWeight": 74,
+            "result": 300.44
+          },
+          {
+            "bodyWeight": 75,
+            "result": 302.41
+          },
+          {
+            "bodyWeight": 76,
+            "result": 304.33
+          },
+          {
+            "bodyWeight": 77,
+            "result": 306.18
+          },
+          {
+            "bodyWeight": 78,
+            "result": 307.99
+          },
+          {
+            "bodyWeight": 79,
+            "result": 309.73
+          },
+          {
+            "bodyWeight": 80,
+            "result": 311.43
+          },
+          {
+            "bodyWeight": 81,
+            "result": 313.07
+          },
+          {
+            "bodyWeight": 82,
+            "result": 314.67
+          },
+          {
+            "bodyWeight": 83,
+            "result": 316.21
+          },
+          {
+            "bodyWeight": 84,
+            "result": 317.71
+          },
+          {
+            "bodyWeight": 85,
+            "result": 319.17
+          },
+          {
+            "bodyWeight": 86,
+            "result": 320.58
+          },
+          {
+            "bodyWeight": 87,
+            "result": 321.95
+          },
+          {
+            "bodyWeight": 88,
+            "result": 323.28
+          },
+          {
+            "bodyWeight": 89,
+            "result": 324.57
+          },
+          {
+            "bodyWeight": 90,
+            "result": 325.82
+          },
+          {
+            "bodyWeight": 91,
+            "result": 327.03
+          },
+          {
+            "bodyWeight": 92,
+            "result": 328.21
+          },
+          {
+            "bodyWeight": 93,
+            "result": 329.35
+          },
+          {
+            "bodyWeight": 94,
+            "result": 330.45
+          },
+          {
+            "bodyWeight": 95,
+            "result": 331.53
+          },
+          {
+            "bodyWeight": 96,
+            "result": 332.57
+          },
+          {
+            "bodyWeight": 97,
+            "result": 333.58
+          },
+          {
+            "bodyWeight": 98,
+            "result": 334.56
+          },
+          {
+            "bodyWeight": 99,
+            "result": 335.51
+          },
+          {
+            "bodyWeight": 100,
+            "result": 336.43
+          },
+          {
+            "bodyWeight": 101,
+            "result": 337.32
+          },
+          {
+            "bodyWeight": 102,
+            "result": 338.19
+          },
+          {
+            "bodyWeight": 103,
+            "result": 339.03
+          },
+          {
+            "bodyWeight": 104,
+            "result": 339.84
+          },
+          {
+            "bodyWeight": 105,
+            "result": 340.63
+          },
+          {
+            "bodyWeight": 106,
+            "result": 341.4
+          },
+          {
+            "bodyWeight": 107,
+            "result": 342.15
+          },
+          {
+            "bodyWeight": 108,
+            "result": 342.87
+          },
+          {
+            "bodyWeight": 109,
+            "result": 343.57
+          },
+          {
+            "bodyWeight": 110,
+            "result": 344.25
+          },
+          {
+            "bodyWeight": 111,
+            "result": 344.91
+          },
+          {
+            "bodyWeight": 112,
+            "result": 345.55
+          },
+          {
+            "bodyWeight": 113,
+            "result": 346.17
+          },
+          {
+            "bodyWeight": 114,
+            "result": 346.77
+          },
+          {
+            "bodyWeight": 115,
+            "result": 347.35
+          },
+          {
+            "bodyWeight": 116,
+            "result": 347.92
+          },
+          {
+            "bodyWeight": 117,
+            "result": 348.47
+          },
+          {
+            "bodyWeight": 118,
+            "result": 349.0
+          },
+          {
+            "bodyWeight": 119,
+            "result": 349.51
+          },
+          {
+            "bodyWeight": 120,
+            "result": 350.01
+          }
+        ]
+      },
+      {
+        "points": 80,
+        "path": [
+          {
+            "bodyWeight": 50,
+            "result": 306.05
+          },
+          {
+            "bodyWeight": 51,
+            "result": 311.52
+          },
+          {
+            "bodyWeight": 52,
+            "result": 316.82
+          },
+          {
+            "bodyWeight": 53,
+            "result": 321.97
+          },
+          {
+            "bodyWeight": 54,
+            "result": 326.96
+          },
+          {
+            "bodyWeight": 55,
+            "result": 331.8
+          },
+          {
+            "bodyWeight": 56,
+            "result": 336.5
+          },
+          {
+            "bodyWeight": 57,
+            "result": 341.06
+          },
+          {
+            "bodyWeight": 58,
+            "result": 345.48
+          },
+          {
+            "bodyWeight": 59,
+            "result": 349.76
+          },
+          {
+            "bodyWeight": 60,
+            "result": 353.92
+          },
+          {
+            "bodyWeight": 61,
+            "result": 357.95
+          },
+          {
+            "bodyWeight": 62,
+            "result": 361.86
+          },
+          {
+            "bodyWeight": 63,
+            "result": 365.66
+          },
+          {
+            "bodyWeight": 64,
+            "result": 369.34
+          },
+          {
+            "bodyWeight": 65,
+            "result": 372.91
+          },
+          {
+            "bodyWeight": 66,
+            "result": 376.37
+          },
+          {
+            "bodyWeight": 67,
+            "result": 379.73
+          },
+          {
+            "bodyWeight": 68,
+            "result": 382.99
+          },
+          {
+            "bodyWeight": 69,
+            "result": 386.15
+          },
+          {
+            "bodyWeight": 70,
+            "result": 389.22
+          },
+          {
+            "bodyWeight": 71,
+            "result": 392.19
+          },
+          {
+            "bodyWeight": 72,
+            "result": 395.07
+          },
+          {
+            "bodyWeight": 73,
+            "result": 397.87
+          },
+          {
+            "bodyWeight": 74,
+            "result": 400.58
+          },
+          {
+            "bodyWeight": 75,
+            "result": 403.22
+          },
+          {
+            "bodyWeight": 76,
+            "result": 405.77
+          },
+          {
+            "bodyWeight": 77,
+            "result": 408.25
+          },
+          {
+            "bodyWeight": 78,
+            "result": 410.65
+          },
+          {
+            "bodyWeight": 79,
+            "result": 412.98
+          },
+          {
+            "bodyWeight": 80,
+            "result": 415.24
+          },
+          {
+            "bodyWeight": 81,
+            "result": 417.43
+          },
+          {
+            "bodyWeight": 82,
+            "result": 419.56
+          },
+          {
+            "bodyWeight": 83,
+            "result": 421.62
+          },
+          {
+            "bodyWeight": 84,
+            "result": 423.62
+          },
+          {
+            "bodyWeight": 85,
+            "result": 425.56
+          },
+          {
+            "bodyWeight": 86,
+            "result": 427.44
+          },
+          {
+            "bodyWeight": 87,
+            "result": 429.27
+          },
+          {
+            "bodyWeight": 88,
+            "result": 431.04
+          },
+          {
+            "bodyWeight": 89,
+            "result": 432.76
+          },
+          {
+            "bodyWeight": 90,
+            "result": 434.42
+          },
+          {
+            "bodyWeight": 91,
+            "result": 436.04
+          },
+          {
+            "bodyWeight": 92,
+            "result": 437.61
+          },
+          {
+            "bodyWeight": 93,
+            "result": 439.13
+          },
+          {
+            "bodyWeight": 94,
+            "result": 440.6
+          },
+          {
+            "bodyWeight": 95,
+            "result": 442.03
+          },
+          {
+            "bodyWeight": 96,
+            "result": 443.42
+          },
+          {
+            "bodyWeight": 97,
+            "result": 444.77
+          },
+          {
+            "bodyWeight": 98,
+            "result": 446.07
+          },
+          {
+            "bodyWeight": 99,
+            "result": 447.34
+          },
+          {
+            "bodyWeight": 100,
+            "result": 448.57
+          },
+          {
+            "bodyWeight": 101,
+            "result": 449.76
+          },
+          {
+            "bodyWeight": 102,
+            "result": 450.92
+          },
+          {
+            "bodyWeight": 103,
+            "result": 452.04
+          },
+          {
+            "bodyWeight": 104,
+            "result": 453.12
+          },
+          {
+            "bodyWeight": 105,
+            "result": 454.18
+          },
+          {
+            "bodyWeight": 106,
+            "result": 455.2
+          },
+          {
+            "bodyWeight": 107,
+            "result": 456.2
+          },
+          {
+            "bodyWeight": 108,
+            "result": 457.16
+          },
+          {
+            "bodyWeight": 109,
+            "result": 458.09
+          },
+          {
+            "bodyWeight": 110,
+            "result": 459.0
+          },
+          {
+            "bodyWeight": 111,
+            "result": 459.88
+          },
+          {
+            "bodyWeight": 112,
+            "result": 460.73
+          },
+          {
+            "bodyWeight": 113,
+            "result": 461.55
+          },
+          {
+            "bodyWeight": 114,
+            "result": 462.36
+          },
+          {
+            "bodyWeight": 115,
+            "result": 463.13
+          },
+          {
+            "bodyWeight": 116,
+            "result": 463.89
+          },
+          {
+            "bodyWeight": 117,
+            "result": 464.62
+          },
+          {
+            "bodyWeight": 118,
+            "result": 465.33
+          },
+          {
+            "bodyWeight": 119,
+            "result": 466.02
+          },
+          {
+            "bodyWeight": 120,
+            "result": 466.69
+          }
+        ]
+      },
+      {
+        "points": 100,
+        "path": [
+          {
+            "bodyWeight": 50,
+            "result": 382.56
+          },
+          {
+            "bodyWeight": 51,
+            "result": 389.4
+          },
+          {
+            "bodyWeight": 52,
+            "result": 396.03
+          },
+          {
+            "bodyWeight": 53,
+            "result": 402.46
+          },
+          {
+            "bodyWeight": 54,
+            "result": 408.7
+          },
+          {
+            "bodyWeight": 55,
+            "result": 414.75
+          },
+          {
+            "bodyWeight": 56,
+            "result": 420.63
+          },
+          {
+            "bodyWeight": 57,
+            "result": 426.32
+          },
+          {
+            "bodyWeight": 58,
+            "result": 431.84
+          },
+          {
+            "bodyWeight": 59,
+            "result": 437.2
+          },
+          {
+            "bodyWeight": 60,
+            "result": 442.4
+          },
+          {
+            "bodyWeight": 61,
+            "result": 447.44
+          },
+          {
+            "bodyWeight": 62,
+            "result": 452.33
+          },
+          {
+            "bodyWeight": 63,
+            "result": 457.07
+          },
+          {
+            "bodyWeight": 64,
+            "result": 461.67
+          },
+          {
+            "bodyWeight": 65,
+            "result": 466.14
+          },
+          {
+            "bodyWeight": 66,
+            "result": 470.47
+          },
+          {
+            "bodyWeight": 67,
+            "result": 474.66
+          },
+          {
+            "bodyWeight": 68,
+            "result": 478.74
+          },
+          {
+            "bodyWeight": 69,
+            "result": 482.69
+          },
+          {
+            "bodyWeight": 70,
+            "result": 486.52
+          },
+          {
+            "bodyWeight": 71,
+            "result": 490.24
+          },
+          {
+            "bodyWeight": 72,
+            "result": 493.84
+          },
+          {
+            "bodyWeight": 73,
+            "result": 497.34
+          },
+          {
+            "bodyWeight": 74,
+            "result": 500.73
+          },
+          {
+            "bodyWeight": 75,
+            "result": 504.02
+          },
+          {
+            "bodyWeight": 76,
+            "result": 507.21
+          },
+          {
+            "bodyWeight": 77,
+            "result": 510.31
+          },
+          {
+            "bodyWeight": 78,
+            "result": 513.31
+          },
+          {
+            "bodyWeight": 79,
+            "result": 516.22
+          },
+          {
+            "bodyWeight": 80,
+            "result": 519.05
+          },
+          {
+            "bodyWeight": 81,
+            "result": 521.79
+          },
+          {
+            "bodyWeight": 82,
+            "result": 524.45
+          },
+          {
+            "bodyWeight": 83,
+            "result": 527.02
+          },
+          {
+            "bodyWeight": 84,
+            "result": 529.52
+          },
+          {
+            "bodyWeight": 85,
+            "result": 531.95
+          },
+          {
+            "bodyWeight": 86,
+            "result": 534.3
+          },
+          {
+            "bodyWeight": 87,
+            "result": 536.59
+          },
+          {
+            "bodyWeight": 88,
+            "result": 538.8
+          },
+          {
+            "bodyWeight": 89,
+            "result": 540.95
+          },
+          {
+            "bodyWeight": 90,
+            "result": 543.03
+          },
+          {
+            "bodyWeight": 91,
+            "result": 545.05
+          },
+          {
+            "bodyWeight": 92,
+            "result": 547.01
+          },
+          {
+            "bodyWeight": 93,
+            "result": 548.91
+          },
+          {
+            "bodyWeight": 94,
+            "result": 550.75
+          },
+          {
+            "bodyWeight": 95,
+            "result": 552.54
+          },
+          {
+            "bodyWeight": 96,
+            "result": 554.28
+          },
+          {
+            "bodyWeight": 97,
+            "result": 555.96
+          },
+          {
+            "bodyWeight": 98,
+            "result": 557.59
+          },
+          {
+            "bodyWeight": 99,
+            "result": 559.18
+          },
+          {
+            "bodyWeight": 100,
+            "result": 560.71
+          },
+          {
+            "bodyWeight": 101,
+            "result": 562.2
+          },
+          {
+            "bodyWeight": 102,
+            "result": 563.64
+          },
+          {
+            "bodyWeight": 103,
+            "result": 565.05
+          },
+          {
+            "bodyWeight": 104,
+            "result": 566.41
+          },
+          {
+            "bodyWeight": 105,
+            "result": 567.72
+          },
+          {
+            "bodyWeight": 106,
+            "result": 569.0
+          },
+          {
+            "bodyWeight": 107,
+            "result": 570.24
+          },
+          {
+            "bodyWeight": 108,
+            "result": 571.45
+          },
+          {
+            "bodyWeight": 109,
+            "result": 572.61
+          },
+          {
+            "bodyWeight": 110,
+            "result": 573.75
+          },
+          {
+            "bodyWeight": 111,
+            "result": 574.84
+          },
+          {
+            "bodyWeight": 112,
+            "result": 575.91
+          },
+          {
+            "bodyWeight": 113,
+            "result": 576.94
+          },
+          {
+            "bodyWeight": 114,
+            "result": 577.95
+          },
+          {
+            "bodyWeight": 115,
+            "result": 578.92
+          },
+          {
+            "bodyWeight": 116,
+            "result": 579.86
+          },
+          {
+            "bodyWeight": 117,
+            "result": 580.78
+          },
+          {
+            "bodyWeight": 118,
+            "result": 581.66
+          },
+          {
+            "bodyWeight": 119,
+            "result": 582.52
+          },
+          {
+            "bodyWeight": 120,
+            "result": 583.36
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "gender": "m",
+    "dots": [
+      {
+        "rank": 2,
+        "athlete": "Bjarki Dæmason",
+        "athleteSlug": "visual-review-athlete-2",
+        "result": 429.0,
+        "bodyWeight": 87.15,
+        "ipfPoints": 107.69
+      },
+      {
+        "rank": 4,
+        "athlete": "Einar Prófsson",
+        "athleteSlug": "visual-review-athlete-4",
+        "result": 415.0,
+        "bodyWeight": 81.02,
+        "ipfPoints": 105.82
+      },
+      {
+        "rank": 5,
+        "athlete": "Guðmundur Sigurbjörn Kristófer Hallgrímsson-Þorvaldsson",
+        "athleteSlug": "visual-review-athlete-5",
+        "result": 436.3,
+        "bodyWeight": 80.47,
+        "ipfPoints": 105.25
+      },
+      {
+        "rank": 8,
+        "athlete": "Ingvar Dæmason",
+        "athleteSlug": "visual-review-athlete-8",
+        "result": 558.7,
+        "bodyWeight": 113.58,
+        "ipfPoints": 102.12
+      },
+      {
+        "rank": 10,
+        "athlete": "Kári Prófsson",
+        "athleteSlug": "visual-review-athlete-10",
+        "result": 457.7,
+        "bodyWeight": 62.07,
+        "ipfPoints": 100.78
+      },
+      {
+        "rank": 14,
+        "athlete": "Ólafur Dæmason",
+        "athleteSlug": "visual-review-athlete-14",
+        "result": 482.4,
+        "bodyWeight": 95.82,
+        "ipfPoints": 97.46
+      },
+      {
+        "rank": 16,
+        "athlete": "Sindri Prófsson",
+        "athleteSlug": "visual-review-athlete-16",
+        "result": 581.3,
+        "bodyWeight": 72.99,
+        "ipfPoints": 95.45
+      },
+      {
+        "rank": 20,
+        "athlete": "Þórir Dæmason",
+        "athleteSlug": "visual-review-athlete-20",
+        "result": 447.2,
+        "bodyWeight": 80.09,
+        "ipfPoints": 90.22
+      },
+      {
+        "rank": 22,
+        "athlete": "Ægir Prófsson",
+        "athleteSlug": "visual-review-athlete-22",
+        "result": 415.7,
+        "bodyWeight": 95.09,
+        "ipfPoints": 87.98
+      },
+      {
+        "rank": 26,
+        "athlete": "Atli Dæmason",
+        "athleteSlug": "visual-review-athlete-26",
+        "result": 777.9,
+        "bodyWeight": 83.45,
+        "ipfPoints": 83.46
+      },
+      {
+        "rank": 28,
+        "athlete": "Steinar Prófsson",
+        "athleteSlug": "visual-review-athlete-28",
+        "result": 658.9,
+        "bodyWeight": 114.59,
+        "ipfPoints": 81.1
+      },
+      {
+        "rank": 32,
+        "athlete": "Bjarki Dæmason",
+        "athleteSlug": "visual-review-athlete-32",
+        "result": 707.3,
+        "bodyWeight": 62.76,
+        "ipfPoints": 77.09
+      },
+      {
+        "rank": 34,
+        "athlete": "Einar Prófsson",
+        "athleteSlug": "visual-review-athlete-34",
+        "result": 432.2,
+        "bodyWeight": 81.95,
+        "ipfPoints": 74.97
+      },
+      {
+        "rank": 38,
+        "athlete": "Ingvar Dæmason",
+        "athleteSlug": "visual-review-athlete-38",
+        "result": 460.4,
+        "bodyWeight": 65.57,
+        "ipfPoints": 70.18
+      },
+      {
+        "rank": 40,
+        "athlete": "Kári Prófsson",
+        "athleteSlug": "visual-review-athlete-40",
+        "result": 635.6,
+        "bodyWeight": 70.76,
+        "ipfPoints": 68.47
+      }
+    ],
+    "lines": [
+      {
+        "points": 40,
+        "path": [
+          {
+            "bodyWeight": 60,
+            "result": 243.91
+          },
+          {
+            "bodyWeight": 61,
+            "result": 246.08
+          },
+          {
+            "bodyWeight": 62,
+            "result": 248.22
+          },
+          {
+            "bodyWeight": 63,
+            "result": 250.35
+          },
+          {
+            "bodyWeight": 64,
+            "result": 252.45
+          },
+          {
+            "bodyWeight": 65,
+            "result": 254.53
+          },
+          {
+            "bodyWeight": 66,
+            "result": 256.6
+          },
+          {
+            "bodyWeight": 67,
+            "result": 258.65
+          },
+          {
+            "bodyWeight": 68,
+            "result": 260.68
+          },
+          {
+            "bodyWeight": 69,
+            "result": 262.69
+          },
+          {
+            "bodyWeight": 70,
+            "result": 264.68
+          },
+          {
+            "bodyWeight": 71,
+            "result": 266.65
+          },
+          {
+            "bodyWeight": 72,
+            "result": 268.61
+          },
+          {
+            "bodyWeight": 73,
+            "result": 270.54
+          },
+          {
+            "bodyWeight": 74,
+            "result": 272.46
+          },
+          {
+            "bodyWeight": 75,
+            "result": 274.36
+          },
+          {
+            "bodyWeight": 76,
+            "result": 276.25
+          },
+          {
+            "bodyWeight": 77,
+            "result": 278.11
+          },
+          {
+            "bodyWeight": 78,
+            "result": 279.96
+          },
+          {
+            "bodyWeight": 79,
+            "result": 281.8
+          },
+          {
+            "bodyWeight": 80,
+            "result": 283.61
+          },
+          {
+            "bodyWeight": 81,
+            "result": 285.41
+          },
+          {
+            "bodyWeight": 82,
+            "result": 287.2
+          },
+          {
+            "bodyWeight": 83,
+            "result": 288.96
+          },
+          {
+            "bodyWeight": 84,
+            "result": 290.71
+          },
+          {
+            "bodyWeight": 85,
+            "result": 292.45
+          },
+          {
+            "bodyWeight": 86,
+            "result": 294.17
+          },
+          {
+            "bodyWeight": 87,
+            "result": 295.87
+          },
+          {
+            "bodyWeight": 88,
+            "result": 297.55
+          },
+          {
+            "bodyWeight": 89,
+            "result": 299.23
+          },
+          {
+            "bodyWeight": 90,
+            "result": 300.88
+          },
+          {
+            "bodyWeight": 91,
+            "result": 302.52
+          },
+          {
+            "bodyWeight": 92,
+            "result": 304.15
+          },
+          {
+            "bodyWeight": 93,
+            "result": 305.76
+          },
+          {
+            "bodyWeight": 94,
+            "result": 307.36
+          },
+          {
+            "bodyWeight": 95,
+            "result": 308.94
+          },
+          {
+            "bodyWeight": 96,
+            "result": 310.51
+          },
+          {
+            "bodyWeight": 97,
+            "result": 312.06
+          },
+          {
+            "bodyWeight": 98,
+            "result": 313.6
+          },
+          {
+            "bodyWeight": 99,
+            "result": 315.12
+          },
+          {
+            "bodyWeight": 100,
+            "result": 316.63
+          },
+          {
+            "bodyWeight": 101,
+            "result": 318.13
+          },
+          {
+            "bodyWeight": 102,
+            "result": 319.61
+          },
+          {
+            "bodyWeight": 103,
+            "result": 321.08
+          },
+          {
+            "bodyWeight": 104,
+            "result": 322.54
+          },
+          {
+            "bodyWeight": 105,
+            "result": 323.98
+          },
+          {
+            "bodyWeight": 106,
+            "result": 325.41
+          },
+          {
+            "bodyWeight": 107,
+            "result": 326.83
+          },
+          {
+            "bodyWeight": 108,
+            "result": 328.23
+          },
+          {
+            "bodyWeight": 109,
+            "result": 329.62
+          },
+          {
+            "bodyWeight": 110,
+            "result": 331.0
+          },
+          {
+            "bodyWeight": 111,
+            "result": 332.36
+          },
+          {
+            "bodyWeight": 112,
+            "result": 333.71
+          },
+          {
+            "bodyWeight": 113,
+            "result": 335.06
+          },
+          {
+            "bodyWeight": 114,
+            "result": 336.38
+          },
+          {
+            "bodyWeight": 115,
+            "result": 337.7
+          },
+          {
+            "bodyWeight": 116,
+            "result": 339.0
+          },
+          {
+            "bodyWeight": 117,
+            "result": 340.29
+          },
+          {
+            "bodyWeight": 118,
+            "result": 341.57
+          },
+          {
+            "bodyWeight": 119,
+            "result": 342.84
+          },
+          {
+            "bodyWeight": 120,
+            "result": 344.1
+          }
+        ]
+      },
+      {
+        "points": 60,
+        "path": [
+          {
+            "bodyWeight": 60,
+            "result": 365.87
+          },
+          {
+            "bodyWeight": 61,
+            "result": 369.12
+          },
+          {
+            "bodyWeight": 62,
+            "result": 372.33
+          },
+          {
+            "bodyWeight": 63,
+            "result": 375.52
+          },
+          {
+            "bodyWeight": 64,
+            "result": 378.67
+          },
+          {
+            "bodyWeight": 65,
+            "result": 381.8
+          },
+          {
+            "bodyWeight": 66,
+            "result": 384.9
+          },
+          {
+            "bodyWeight": 67,
+            "result": 387.97
+          },
+          {
+            "bodyWeight": 68,
+            "result": 391.01
+          },
+          {
+            "bodyWeight": 69,
+            "result": 394.03
+          },
+          {
+            "bodyWeight": 70,
+            "result": 397.02
+          },
+          {
+            "bodyWeight": 71,
+            "result": 399.98
+          },
+          {
+            "bodyWeight": 72,
+            "result": 402.91
+          },
+          {
+            "bodyWeight": 73,
+            "result": 405.81
+          },
+          {
+            "bodyWeight": 74,
+            "result": 408.69
+          },
+          {
+            "bodyWeight": 75,
+            "result": 411.54
+          },
+          {
+            "bodyWeight": 76,
+            "result": 414.37
+          },
+          {
+            "bodyWeight": 77,
+            "result": 417.17
+          },
+          {
+            "bodyWeight": 78,
+            "result": 419.95
+          },
+          {
+            "bodyWeight": 79,
+            "result": 422.7
+          },
+          {
+            "bodyWeight": 80,
+            "result": 425.42
+          },
+          {
+            "bodyWeight": 81,
+            "result": 428.12
+          },
+          {
+            "bodyWeight": 82,
+            "result": 430.79
+          },
+          {
+            "bodyWeight": 83,
+            "result": 433.44
+          },
+          {
+            "bodyWeight": 84,
+            "result": 436.07
+          },
+          {
+            "bodyWeight": 85,
+            "result": 438.67
+          },
+          {
+            "bodyWeight": 86,
+            "result": 441.25
+          },
+          {
+            "bodyWeight": 87,
+            "result": 443.8
+          },
+          {
+            "bodyWeight": 88,
+            "result": 446.33
+          },
+          {
+            "bodyWeight": 89,
+            "result": 448.84
+          },
+          {
+            "bodyWeight": 90,
+            "result": 451.32
+          },
+          {
+            "bodyWeight": 91,
+            "result": 453.79
+          },
+          {
+            "bodyWeight": 92,
+            "result": 456.22
+          },
+          {
+            "bodyWeight": 93,
+            "result": 458.64
+          },
+          {
+            "bodyWeight": 94,
+            "result": 461.04
+          },
+          {
+            "bodyWeight": 95,
+            "result": 463.41
+          },
+          {
+            "bodyWeight": 96,
+            "result": 465.76
+          },
+          {
+            "bodyWeight": 97,
+            "result": 468.09
+          },
+          {
+            "bodyWeight": 98,
+            "result": 470.4
+          },
+          {
+            "bodyWeight": 99,
+            "result": 472.68
+          },
+          {
+            "bodyWeight": 100,
+            "result": 474.95
+          },
+          {
+            "bodyWeight": 101,
+            "result": 477.19
+          },
+          {
+            "bodyWeight": 102,
+            "result": 479.42
+          },
+          {
+            "bodyWeight": 103,
+            "result": 481.62
+          },
+          {
+            "bodyWeight": 104,
+            "result": 483.81
+          },
+          {
+            "bodyWeight": 105,
+            "result": 485.97
+          },
+          {
+            "bodyWeight": 106,
+            "result": 488.11
+          },
+          {
+            "bodyWeight": 107,
+            "result": 490.24
+          },
+          {
+            "bodyWeight": 108,
+            "result": 492.34
+          },
+          {
+            "bodyWeight": 109,
+            "result": 494.43
+          },
+          {
+            "bodyWeight": 110,
+            "result": 496.5
+          },
+          {
+            "bodyWeight": 111,
+            "result": 498.54
+          },
+          {
+            "bodyWeight": 112,
+            "result": 500.57
+          },
+          {
+            "bodyWeight": 113,
+            "result": 502.58
+          },
+          {
+            "bodyWeight": 114,
+            "result": 504.57
+          },
+          {
+            "bodyWeight": 115,
+            "result": 506.55
+          },
+          {
+            "bodyWeight": 116,
+            "result": 508.5
+          },
+          {
+            "bodyWeight": 117,
+            "result": 510.44
+          },
+          {
+            "bodyWeight": 118,
+            "result": 512.36
+          },
+          {
+            "bodyWeight": 119,
+            "result": 514.26
+          },
+          {
+            "bodyWeight": 120,
+            "result": 516.15
+          }
+        ]
+      },
+      {
+        "points": 80,
+        "path": [
+          {
+            "bodyWeight": 60,
+            "result": 487.83
+          },
+          {
+            "bodyWeight": 61,
+            "result": 492.16
+          },
+          {
+            "bodyWeight": 62,
+            "result": 496.44
+          },
+          {
+            "bodyWeight": 63,
+            "result": 500.69
+          },
+          {
+            "bodyWeight": 64,
+            "result": 504.9
+          },
+          {
+            "bodyWeight": 65,
+            "result": 509.07
+          },
+          {
+            "bodyWeight": 66,
+            "result": 513.2
+          },
+          {
+            "bodyWeight": 67,
+            "result": 517.3
+          },
+          {
+            "bodyWeight": 68,
+            "result": 521.35
+          },
+          {
+            "bodyWeight": 69,
+            "result": 525.37
+          },
+          {
+            "bodyWeight": 70,
+            "result": 529.35
+          },
+          {
+            "bodyWeight": 71,
+            "result": 533.3
+          },
+          {
+            "bodyWeight": 72,
+            "result": 537.21
+          },
+          {
+            "bodyWeight": 73,
+            "result": 541.08
+          },
+          {
+            "bodyWeight": 74,
+            "result": 544.92
+          },
+          {
+            "bodyWeight": 75,
+            "result": 548.73
+          },
+          {
+            "bodyWeight": 76,
+            "result": 552.49
+          },
+          {
+            "bodyWeight": 77,
+            "result": 556.23
+          },
+          {
+            "bodyWeight": 78,
+            "result": 559.93
+          },
+          {
+            "bodyWeight": 79,
+            "result": 563.59
+          },
+          {
+            "bodyWeight": 80,
+            "result": 567.23
+          },
+          {
+            "bodyWeight": 81,
+            "result": 570.82
+          },
+          {
+            "bodyWeight": 82,
+            "result": 574.39
+          },
+          {
+            "bodyWeight": 83,
+            "result": 577.92
+          },
+          {
+            "bodyWeight": 84,
+            "result": 581.42
+          },
+          {
+            "bodyWeight": 85,
+            "result": 584.89
+          },
+          {
+            "bodyWeight": 86,
+            "result": 588.33
+          },
+          {
+            "bodyWeight": 87,
+            "result": 591.74
+          },
+          {
+            "bodyWeight": 88,
+            "result": 595.11
+          },
+          {
+            "bodyWeight": 89,
+            "result": 598.45
+          },
+          {
+            "bodyWeight": 90,
+            "result": 601.77
+          },
+          {
+            "bodyWeight": 91,
+            "result": 605.05
+          },
+          {
+            "bodyWeight": 92,
+            "result": 608.3
+          },
+          {
+            "bodyWeight": 93,
+            "result": 611.52
+          },
+          {
+            "bodyWeight": 94,
+            "result": 614.71
+          },
+          {
+            "bodyWeight": 95,
+            "result": 617.88
+          },
+          {
+            "bodyWeight": 96,
+            "result": 621.01
+          },
+          {
+            "bodyWeight": 97,
+            "result": 624.12
+          },
+          {
+            "bodyWeight": 98,
+            "result": 627.2
+          },
+          {
+            "bodyWeight": 99,
+            "result": 630.24
+          },
+          {
+            "bodyWeight": 100,
+            "result": 633.27
+          },
+          {
+            "bodyWeight": 101,
+            "result": 636.26
+          },
+          {
+            "bodyWeight": 102,
+            "result": 639.23
+          },
+          {
+            "bodyWeight": 103,
+            "result": 642.16
+          },
+          {
+            "bodyWeight": 104,
+            "result": 645.08
+          },
+          {
+            "bodyWeight": 105,
+            "result": 647.96
+          },
+          {
+            "bodyWeight": 106,
+            "result": 650.82
+          },
+          {
+            "bodyWeight": 107,
+            "result": 653.65
+          },
+          {
+            "bodyWeight": 108,
+            "result": 656.46
+          },
+          {
+            "bodyWeight": 109,
+            "result": 659.24
+          },
+          {
+            "bodyWeight": 110,
+            "result": 661.99
+          },
+          {
+            "bodyWeight": 111,
+            "result": 664.72
+          },
+          {
+            "bodyWeight": 112,
+            "result": 667.43
+          },
+          {
+            "bodyWeight": 113,
+            "result": 670.11
+          },
+          {
+            "bodyWeight": 114,
+            "result": 672.77
+          },
+          {
+            "bodyWeight": 115,
+            "result": 675.4
+          },
+          {
+            "bodyWeight": 116,
+            "result": 678.0
+          },
+          {
+            "bodyWeight": 117,
+            "result": 680.59
+          },
+          {
+            "bodyWeight": 118,
+            "result": 683.15
+          },
+          {
+            "bodyWeight": 119,
+            "result": 685.68
+          },
+          {
+            "bodyWeight": 120,
+            "result": 688.2
+          }
+        ]
+      },
+      {
+        "points": 100,
+        "path": [
+          {
+            "bodyWeight": 60,
+            "result": 609.79
+          },
+          {
+            "bodyWeight": 61,
+            "result": 615.19
+          },
+          {
+            "bodyWeight": 62,
+            "result": 620.55
+          },
+          {
+            "bodyWeight": 63,
+            "result": 625.86
+          },
+          {
+            "bodyWeight": 64,
+            "result": 631.12
+          },
+          {
+            "bodyWeight": 65,
+            "result": 636.34
+          },
+          {
+            "bodyWeight": 66,
+            "result": 641.5
+          },
+          {
+            "bodyWeight": 67,
+            "result": 646.62
+          },
+          {
+            "bodyWeight": 68,
+            "result": 651.69
+          },
+          {
+            "bodyWeight": 69,
+            "result": 656.71
+          },
+          {
+            "bodyWeight": 70,
+            "result": 661.69
+          },
+          {
+            "bodyWeight": 71,
+            "result": 666.63
+          },
+          {
+            "bodyWeight": 72,
+            "result": 671.51
+          },
+          {
+            "bodyWeight": 73,
+            "result": 676.36
+          },
+          {
+            "bodyWeight": 74,
+            "result": 681.15
+          },
+          {
+            "bodyWeight": 75,
+            "result": 685.91
+          },
+          {
+            "bodyWeight": 76,
+            "result": 690.62
+          },
+          {
+            "bodyWeight": 77,
+            "result": 695.29
+          },
+          {
+            "bodyWeight": 78,
+            "result": 699.91
+          },
+          {
+            "bodyWeight": 79,
+            "result": 704.49
+          },
+          {
+            "bodyWeight": 80,
+            "result": 709.03
+          },
+          {
+            "bodyWeight": 81,
+            "result": 713.53
+          },
+          {
+            "bodyWeight": 82,
+            "result": 717.99
+          },
+          {
+            "bodyWeight": 83,
+            "result": 722.4
+          },
+          {
+            "bodyWeight": 84,
+            "result": 726.78
+          },
+          {
+            "bodyWeight": 85,
+            "result": 731.12
+          },
+          {
+            "bodyWeight": 86,
+            "result": 735.41
+          },
+          {
+            "bodyWeight": 87,
+            "result": 739.67
+          },
+          {
+            "bodyWeight": 88,
+            "result": 743.89
+          },
+          {
+            "bodyWeight": 89,
+            "result": 748.07
+          },
+          {
+            "bodyWeight": 90,
+            "result": 752.21
+          },
+          {
+            "bodyWeight": 91,
+            "result": 756.31
+          },
+          {
+            "bodyWeight": 92,
+            "result": 760.37
+          },
+          {
+            "bodyWeight": 93,
+            "result": 764.4
+          },
+          {
+            "bodyWeight": 94,
+            "result": 768.39
+          },
+          {
+            "bodyWeight": 95,
+            "result": 772.35
+          },
+          {
+            "bodyWeight": 96,
+            "result": 776.27
+          },
+          {
+            "bodyWeight": 97,
+            "result": 780.15
+          },
+          {
+            "bodyWeight": 98,
+            "result": 783.99
+          },
+          {
+            "bodyWeight": 99,
+            "result": 787.81
+          },
+          {
+            "bodyWeight": 100,
+            "result": 791.58
+          },
+          {
+            "bodyWeight": 101,
+            "result": 795.32
+          },
+          {
+            "bodyWeight": 102,
+            "result": 799.03
+          },
+          {
+            "bodyWeight": 103,
+            "result": 802.71
+          },
+          {
+            "bodyWeight": 104,
+            "result": 806.34
+          },
+          {
+            "bodyWeight": 105,
+            "result": 809.95
+          },
+          {
+            "bodyWeight": 106,
+            "result": 813.52
+          },
+          {
+            "bodyWeight": 107,
+            "result": 817.07
+          },
+          {
+            "bodyWeight": 108,
+            "result": 820.57
+          },
+          {
+            "bodyWeight": 109,
+            "result": 824.05
+          },
+          {
+            "bodyWeight": 110,
+            "result": 827.49
+          },
+          {
+            "bodyWeight": 111,
+            "result": 830.91
+          },
+          {
+            "bodyWeight": 112,
+            "result": 834.29
+          },
+          {
+            "bodyWeight": 113,
+            "result": 837.64
+          },
+          {
+            "bodyWeight": 114,
+            "result": 840.96
+          },
+          {
+            "bodyWeight": 115,
+            "result": 844.25
+          },
+          {
+            "bodyWeight": 116,
+            "result": 847.51
+          },
+          {
+            "bodyWeight": 117,
+            "result": 850.73
+          },
+          {
+            "bodyWeight": 118,
+            "result": 853.93
+          },
+          {
+            "bodyWeight": 119,
+            "result": 857.1
+          },
+          {
+            "bodyWeight": 120,
+            "result": 860.24
+          }
+        ]
+      }
+    ]
+  }
+]

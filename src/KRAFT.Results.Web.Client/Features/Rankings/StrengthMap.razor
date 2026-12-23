@@ -1,0 +1,145 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Rankings
+
+<div class="map-card">
+    <h2>@Map.Gender.ToGenderGroupLabel()</h2>
+    <p class="map-caption" aria-live="polite">
+        @if (Selected is RankingMapDot dot)
+        {
+            <strong>@dot.Athlete</strong><br />@($"{DisplayFormat.Weight(dot.Result)} kg við {DisplayFormat.BodyWeight(dot.BodyWeight)} kg, {DisplayFormat.Points(dot.IpfPoints)} stig")
+        }
+        else
+        {
+            @CaptionText
+        }
+    </p>
+    <div class="map-box">
+        @RenderSvg(Wide)
+        @RenderSvg(Narrow)
+    </div>
+</div>
+
+@code {
+    internal const string CaptionText = "Hver punktur er keppandi. Punktur ofan við línu fær fleiri stig en línan segir. IPF miðar 100 stig við meðalárangur afreksfólks á alþjóðavísu í hverri líkamsþyngd.";
+
+    private const double HitRadius = 10;
+    private const double DotRadius = 4;
+    private const double MedalRadius = 6.5;
+    private const decimal BodyWeightStep = 10;
+
+    // Leaves room above the strongest lifter for the line labels.
+    private const decimal Headroom = 1.1m;
+
+    private static readonly MapLayout Wide = new("map-svg map-svg--wide", 460, 300, Left: 44, Top: 10, Right: 430, Bottom: 266, MaxBodyWeightTicks: 8);
+    private static readonly MapLayout Narrow = new("map-svg map-svg--narrow", 340, 280, Left: 40, Top: 10, Right: 310, Bottom: 246, MaxBodyWeightTicks: 5);
+
+    [Parameter, EditorRequired]
+    public required RankingMapGender Map { get; set; }
+
+    [Parameter]
+    public int? HighlightedRank { get; set; }
+
+    [Parameter]
+    public EventCallback<int?> HighlightedRankChanged { get; set; }
+
+    private RankingMapDot? Selected => HighlightedRank is int rank ? Map.Dots.FirstOrDefault(d => d.Rank == rank) : null;
+
+    private static string N(double value) => DisplayFormat.SvgNumber(value);
+
+    private Task Select(int? rank) => HighlightedRankChanged.InvokeAsync(rank);
+
+    private static string DotClass(int rank, bool hot)
+    {
+        string medal = rank switch
+        {
+            1 => " map-dot--gold",
+            2 => " map-dot--silver",
+            3 => " map-dot--bronze",
+            _ => string.Empty,
+        };
+
+        return $"map-dot{medal}{(hot ? " map-dot--hot" : string.Empty)}";
+    }
+
+    private static decimal ResultStep(decimal top) => top switch
+    {
+        > 500 => 200,
+        > 200 => 100,
+        _ => 50,
+    };
+
+    private RenderFragment RenderSvg(MapLayout chart)
+    {
+        IEnumerable<decimal> bodyWeights = Map.Dots.Select(d => d.BodyWeight)
+            .Concat(Map.Lines.SelectMany(l => l.Path).Select(p => p.BodyWeight));
+        decimal xMin = Math.Floor(bodyWeights.Min() / BodyWeightStep) * BodyWeightStep;
+        decimal xMax = Math.Ceiling(bodyWeights.Max() / BodyWeightStep) * BodyWeightStep;
+        if (xMax == xMin)
+        {
+            xMax += BodyWeightStep;
+        }
+
+        decimal xStep = BodyWeightStep;
+        while ((xMax - xMin) / xStep > chart.MaxBodyWeightTicks)
+        {
+            xStep *= 2;
+        }
+
+        decimal highest = Map.Dots.Count == 0 ? 0 : Map.Dots.Max(d => d.Result) * Headroom;
+        decimal yStep = ResultStep(highest);
+        decimal yMax = Math.Max(yStep, Math.Ceiling(highest / yStep) * yStep);
+
+        double X(decimal bodyWeight) => chart.Left + ((double)(bodyWeight - xMin) / (double)(xMax - xMin) * (chart.Right - chart.Left));
+        double Y(decimal result) => chart.Bottom - ((double)result / (double)yMax * (chart.Bottom - chart.Top));
+
+        string label = $"{Map.Gender.ToGenderGroupLabel()}: lyft þyngd eftir líkamsþyngd, {Map.Dots.Count} keppendur";
+
+        return @<svg class="@chart.CssClass" viewBox="@($"0 0 {N(chart.Width)} {N(chart.Height)}")" role="group" aria-label="@label">
+            @for (decimal tick = 0; tick <= yMax; tick += yStep)
+            {
+                double y = Y(tick);
+                <g>
+                    <line class="map-grid" x1="@N(chart.Left)" x2="@N(chart.Right)" y1="@N(y)" y2="@N(y)" />
+                    <text class="map-axis-text" x="@N(chart.Left - 6)" y="@N(y + 4)" text-anchor="end">@DisplayFormat.AxisTick(tick)</text>
+                </g>
+            }
+            @for (decimal tick = Math.Ceiling(xMin / xStep) * xStep; tick <= xMax; tick += xStep)
+            {
+                <g><text class="map-axis-text" x="@N(X(tick))" y="@N(chart.Bottom + 16)" text-anchor="middle">@DisplayFormat.AxisTick(tick)</text></g>
+            }
+            <text class="map-axis-text" x="@N(chart.Left)" y="@N(chart.Height - 4)">Líkamsþyngd (kg)</text>
+            @foreach (EqualPointsLine line in Map.Lines)
+            {
+                List<(double X, double Y)> visible = line.Path
+                    .Where(p => p.Result <= yMax)
+                    .Select(p => (X(p.BodyWeight), Y(p.Result)))
+                    .ToList();
+                if (visible.Count > 0)
+                {
+                    <g>
+                        <polyline class="map-line" points="@string.Join(" ", visible.Select(p => $"{N(p.X)},{N(p.Y)}"))" />
+                        <text class="map-line-label" x="@N(visible[^1].X + 4)" y="@N(visible[^1].Y + 4)">@line.Points</text>
+                    </g>
+                }
+            }
+            @foreach (RankingMapDot dot in Map.Dots.OrderByDescending(d => d.Rank))
+            {
+                int rank = dot.Rank;
+                double x = X(dot.BodyWeight);
+                double y = Y(dot.Result);
+                string pointLabel = $"{rank}. {dot.Athlete}, {DisplayFormat.Weight(dot.Result)} kg við {DisplayFormat.BodyWeight(dot.BodyWeight)} kg, {DisplayFormat.Points(dot.IpfPoints)} stig";
+                <g class="map-pt" tabindex="0" role="img" aria-label="@pointLabel" data-rank="@rank" @key="rank"
+                   @onmouseenter="() => Select(rank)"
+                   @onmouseleave="() => Select(null)"
+                   @onfocus="() => Select(rank)"
+                   @onblur="() => Select(null)"
+                   @onclick="() => Select(rank)">
+                    <circle class="map-hit" cx="@N(x)" cy="@N(y)" r="@N(HitRadius)" />
+                    <circle class="@DotClass(rank, rank == HighlightedRank)" cx="@N(x)" cy="@N(y)" r="@N(rank <= 3 ? MedalRadius : DotRadius)" />
+                </g>
+            }
+        </svg>;
+    }
+
+    private sealed record MapLayout(string CssClass, double Width, double Height, double Left, double Top, double Right, double Bottom, int MaxBodyWeightTicks);
+}

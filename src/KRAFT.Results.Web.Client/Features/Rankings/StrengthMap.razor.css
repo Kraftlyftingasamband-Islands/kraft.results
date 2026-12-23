@@ -1,0 +1,117 @@
+.map-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-inline-size: 0;
+    padding: 0.875rem 1rem;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.map-card h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+}
+
+/* Holds three lines so the chart does not jump when a selection replaces the caption */
+.map-caption {
+    min-block-size: 3lh;
+    margin: 0.125rem 0 0.25rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}
+
+.map-caption strong {
+    color: var(--color-text);
+}
+
+.map-box {
+    container-type: inline-size;
+}
+
+.map-svg {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    overflow: visible;
+    font-family: var(--font-body);
+}
+
+.map-svg text {
+    font-size: 11px;
+}
+
+@container (max-width: 400px) {
+    .map-svg--wide {
+        display: none;
+    }
+}
+
+@container (min-width: 401px) {
+    .map-svg--narrow {
+        display: none;
+    }
+}
+
+.map-grid {
+    stroke: var(--chart-grid);
+}
+
+.map-axis-text {
+    fill: var(--chart-axis-text);
+}
+
+.map-line {
+    fill: none;
+    stroke: var(--chart-line);
+    stroke-opacity: 0.5;
+    stroke-dasharray: 5 4;
+}
+
+.map-svg .map-line-label {
+    fill: var(--chart-line);
+    font-weight: 700;
+}
+
+.map-pt {
+    cursor: pointer;
+    outline: none;
+}
+
+.map-hit {
+    fill: transparent;
+}
+
+.map-dot {
+    fill: color-mix(in oklch, var(--chart-line) 60%, white);
+    fill-opacity: 0.65;
+    stroke: var(--color-white);
+    stroke-width: 1;
+}
+
+.map-dot--gold,
+.map-dot--silver,
+.map-dot--bronze {
+    fill-opacity: 1;
+    stroke: var(--color-text);
+}
+
+.map-dot--gold {
+    fill: var(--medal-gold);
+}
+
+.map-dot--silver {
+    fill: var(--medal-silver);
+}
+
+.map-dot--bronze {
+    fill: var(--medal-bronze);
+}
+
+.map-dot--hot,
+.map-pt:focus-visible .map-dot {
+    fill-opacity: 1;
+    stroke: var(--color-text);
+    stroke-width: 3;
+}

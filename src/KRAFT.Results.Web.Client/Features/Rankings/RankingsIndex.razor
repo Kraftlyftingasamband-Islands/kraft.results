@@ -72,70 +72,106 @@
         }
         else
         {
-            <ol class="rankings-podium">
-                @foreach (RankingEntry entry in _entries.Take(PodiumSize))
-                {
-                    <li class="rankings-podium-card @(entry.Rank == 1 ? "rankings-podium-card--first" : null)">
-                        <div class="rankings-podium-photo">
-                            <AthletePhoto Filename="@entry.ProfileImageFilename" Alt="@entry.Athlete" Size="AthletePhotoSize.Small" ShowInitials="true" />
-                            <MedalBadge Rank="entry.Rank" />
-                        </div>
-                        <div class="rankings-podium-text">
-                            <a class="rankings-podium-name" href="@SlugSanitizer.SlugHref("/athletes/", entry.AthleteSlug)">@entry.Athlete</a>
-                            <span class="rankings-podium-lift">@LiftLine(entry)</span>
-                            @if (MarksEquipped(entry))
-                            {
-                                <Pill Value="EquippedPill" />
-                            }
-                        </div>
-                        <div class="rankings-podium-score">
-                            <span class="rankings-podium-points">@Points(entry)</span>
-                            <span class="rankings-podium-label">@PointsLabel</span>
-                        </div>
-                    </li>
-                }
-            </ol>
+            <div class="rankings-board">
+                <ol class="rankings-podium">
+                    @foreach (RankingEntry entry in _entries.Take(PodiumSize))
+                    {
+                        int rank = entry.Rank;
+                        <li class="@PodiumCardClass(rank)" @onmouseenter="() => Highlight(rank)" @onmouseleave="() => Highlight(null)">
+                            <div class="rankings-podium-photo">
+                                <AthletePhoto Filename="@entry.ProfileImageFilename" Alt="@entry.Athlete" Size="AthletePhotoSize.Small" ShowInitials="true" />
+                                <MedalBadge Rank="entry.Rank" />
+                            </div>
+                            <div class="rankings-podium-text">
+                                <a class="rankings-podium-name" href="@SlugSanitizer.SlugHref("/athletes/", entry.AthleteSlug)">@entry.Athlete</a>
+                                <span class="rankings-podium-lift">@LiftLine(entry)</span>
+                                @if (MarksEquipped(entry))
+                                {
+                                    <Pill Value="EquippedPill" />
+                                }
+                            </div>
+                            <div class="rankings-podium-score">
+                                <span class="rankings-podium-points">@Points(entry)</span>
+                                <span class="rankings-podium-label">@PointsLabel</span>
+                            </div>
+                        </li>
+                    }
+                </ol>
 
-            @if (_entries.Count > PodiumSize)
-            {
-                <div class="rankings-table">
-                    <div class="rankings-row rankings-row--head" aria-hidden="true">
-                        <span class="rankings-rank">#</span>
-                        <span class="rankings-name">Nafn</span>
-                        <span class="rankings-result">@DisciplineLabel</span>
-                        <span class="rankings-bodyweight">Líkamsþ.</span>
-                        <span class="rankings-meet">Mót</span>
-                        <span class="rankings-points">@PointsLabel</span>
+                @if (_equipmentType == AllEquipment)
+                {
+                    <p class="rankings-maps rankings-map-note">Veldu með eða án búnaðar til að sjá kortið.</p>
+                }
+                else
+                {
+                    <div class="rankings-maps-slot">
+                        <DataLoader @key="FilterKey" T="RankingMapResponse" Loader="LoadMapAsync" Noun="styrkleikakort">
+                            <ChildContent Context="map">
+                                @if (map.Genders.Count > 0)
+                                {
+                                    string shownGender = map.Genders.Any(g => g.Gender == _mapGender) ? _mapGender : map.Genders[0].Gender;
+                                    <section class="rankings-maps" aria-label="Styrkleikakort">
+                                        @if (map.Genders.Count > 1)
+                                        {
+                                            <div class="switch-seg rankings-map-switch" role="group" aria-label="Kort">
+                                                @foreach (string key in map.Genders.Select(g => g.Gender))
+                                                {
+                                                    <button type="button"
+                                                            aria-pressed="@Pressed(key == shownGender)"
+                                                            disabled="@(!RendererInfo.IsInteractive)"
+                                                            @onclick="@(() => _mapGender = key)">
+                                                        @key.ToGenderGroupLabel()
+                                                    </button>
+                                                }
+                                            </div>
+                                        }
+                                        <div class="rankings-map-grid @(map.Genders.Count == 1 ? "rankings-map-grid--one" : null)">
+                                            @foreach (RankingMapGender gender in map.Genders)
+                                            {
+                                                <div class="rankings-map @(gender.Gender == shownGender ? null : "rankings-map--off")" @key="gender.Gender">
+                                                    <StrengthMap Map="gender" @bind-HighlightedRank="_highlightedRank" />
+                                                </div>
+                                            }
+                                        </div>
+                                    </section>
+                                }
+                            </ChildContent>
+                        </DataLoader>
                     </div>
-                    <ol class="rankings-rows" start="@(PodiumSize + 1)">
-                        @foreach (RankingEntry entry in _entries.Skip(PodiumSize))
-                        {
-                            string? clubAndYear = ClubAndYear(entry);
-                            <li class="rankings-row">
-                                <span class="rankings-rank">@entry.Rank</span>
-                                <span class="rankings-name">
-                                    <a href="@SlugSanitizer.SlugHref("/athletes/", entry.AthleteSlug)">@entry.Athlete</a>
-                                    @if (MarksEquipped(entry))
-                                    {
-                                        <Pill Value="EquippedPill" />
-                                    }
-                                    @if (clubAndYear is not null)
-                                    {
-                                        <small>@clubAndYear</small>
-                                    }
-                                </span>
-                                <span class="rankings-result">@DisplayFormat.Weight(entry.Result)</span>
-                                <span class="rankings-bodyweight">@(entry.BodyWeight is decimal bodyWeight ? DisplayFormat.BodyWeight(bodyWeight) : null)</span>
-                                <span class="rankings-meet">
-                                    <a href="@SlugSanitizer.SlugHref("/meets/", entry.MeetSlug)">@entry.MeetTitle</a>
-                                    <small>@DisplayFormat.Date(entry.MeetDate)</small>
-                                </span>
-                                <span class="rankings-points">@Points(entry)</span>
-                            </li>
-                        }
-                    </ol>
-                </div>
-            }
+                }
+
+                @if (_entries.Count > PodiumSize)
+                {
+                    <div class="rankings-table rankings-table--top">
+                        <div class="rankings-row rankings-row--head" aria-hidden="true">
+                            <span class="rankings-rank">#</span>
+                            <span class="rankings-name">Nafn</span>
+                            <span class="rankings-result">@DisciplineLabel</span>
+                            <span class="rankings-bodyweight">Líkamsþ.</span>
+                            <span class="rankings-meet">Mót</span>
+                            <span class="rankings-points">@PointsLabel</span>
+                        </div>
+                        <ol class="rankings-rows" start="@(PodiumSize + 1)">
+                            @foreach (RankingEntry entry in _entries.Skip(PodiumSize).Take(PhoneMapAfterRank - PodiumSize))
+                            {
+                                @RenderRow(entry)
+                            }
+                        </ol>
+                    </div>
+                }
+
+                @if (_entries.Count > PhoneMapAfterRank)
+                {
+                    <div class="rankings-table rankings-table--rest">
+                        <ol class="rankings-rows" start="@(PhoneMapAfterRank + 1)">
+                            @foreach (RankingEntry entry in _entries.Skip(PhoneMapAfterRank))
+                            {
+                                @RenderRow(entry)
+                            }
+                        </ol>
+                    </div>
+                }
+            </div>
 
             @if (!_showingAll && _totalCount > FirstPageSize)
             {
@@ -158,6 +194,8 @@
 
 @code {
     private const int PodiumSize = 3;
+    // On a phone the map sits below this rank, so the list is split there.
+    private const int PhoneMapAfterRank = 10;
     private const int FirstPageSize = 25;
     private const int RestPageSize = 100;
     private const int FirstYear = 1985;
@@ -215,6 +253,8 @@
     private bool _showingAll;
     private bool _loadingRest;
     private bool _loadRestFailed;
+    private int? _highlightedRank;
+    private string _mapGender = "f";
 
     private string FilterKey => $"{_discipline}|{_year}|{_equipmentType}|{_gender}";
 
@@ -251,6 +291,7 @@
         }
 
         _loaded = false;
+        _highlightedRank = null;
 
         string url = NavigationManager.GetUriWithQueryParameters("/rankings", new Dictionary<string, object?>
         {
@@ -287,6 +328,35 @@
 
     private async Task<RankingsResponse?> LoadAsync() =>
         await HttpClient.GetFromJsonAsync<RankingsResponse>(RankingsUrl(1, FirstPageSize));
+
+    private async Task<RankingMapResponse?> LoadMapAsync() =>
+        await HttpClient.GetFromJsonAsync<RankingMapResponse>(MapUrl());
+
+    private string MapUrl()
+    {
+        string url = $"/rankings/map?discipline={Uri.EscapeDataString(_discipline)}&equipmentType={Uri.EscapeDataString(_equipmentType)}";
+
+        if (_year is not null)
+        {
+            url += $"&year={Uri.EscapeDataString(_year)}";
+        }
+
+        if (_gender != AllGenders)
+        {
+            url += $"&gender={Uri.EscapeDataString(_gender)}";
+        }
+
+        return url;
+    }
+
+    private void Highlight(int? rank) => _highlightedRank = rank;
+
+    private string PodiumCardClass(int rank) => string.Join(' ', new[]
+    {
+        "rankings-podium-card",
+        rank == 1 ? "rankings-podium-card--first" : null,
+        rank == _highlightedRank ? "rankings-podium-card--hot" : null,
+    }.OfType<string>());
 
     // The API caps a page at 100, so the rest arrives in pages of 100 counted from the first lifter.
     private async Task ShowAllAsync()
@@ -337,6 +407,36 @@
         }
 
         return url;
+    }
+
+    private RenderFragment RenderRow(RankingEntry entry)
+    {
+        string? clubAndYear = ClubAndYear(entry);
+        int rank = entry.Rank;
+
+        return @<li class="@(rank == _highlightedRank ? "rankings-row rankings-row--hot" : "rankings-row")"
+                    @onmouseenter="() => Highlight(rank)"
+                    @onmouseleave="() => Highlight(null)">
+            <span class="rankings-rank">@entry.Rank</span>
+            <span class="rankings-name">
+                <a href="@SlugSanitizer.SlugHref("/athletes/", entry.AthleteSlug)">@entry.Athlete</a>
+                @if (MarksEquipped(entry))
+                {
+                    <Pill Value="EquippedPill" />
+                }
+                @if (clubAndYear is not null)
+                {
+                    <small>@clubAndYear</small>
+                }
+            </span>
+            <span class="rankings-result">@DisplayFormat.Weight(entry.Result)</span>
+            <span class="rankings-bodyweight">@(entry.BodyWeight is decimal bodyWeight ? DisplayFormat.BodyWeight(bodyWeight) : null)</span>
+            <span class="rankings-meet">
+                <a href="@SlugSanitizer.SlugHref("/meets/", entry.MeetSlug)">@entry.MeetTitle</a>
+                <small>@DisplayFormat.Date(entry.MeetDate)</small>
+            </span>
+            <span class="rankings-points">@Points(entry)</span>
+        </li>;
     }
 
     private bool MarksEquipped(RankingEntry entry) => _equipmentType == AllEquipment && !entry.IsClassic;

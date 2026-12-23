@@ -582,6 +582,187 @@ public sealed class RankingsIndexTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ShowsAMapPerGender()
+    {
+        // Arrange
+        Register(MakeEntries(5), map: MapOf(("f", [2, 4]), ("m", [1, 3, 5])));
+
+        // Act
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".map-card h2").Select(h => h.TextContent).ShouldBe(["Konur", "Karlar"]));
+    }
+
+    [Fact]
+    public void AsksForTheMapWithTheListsFilters()
+    {
+        // Arrange
+        Register(MakeEntries(5), map: MapOf(("m", [1, 3, 5])));
+
+        // Act
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings?discipline=bench&year=all&gender=m&equipmentType=equipped");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".map-card"));
+        _handler.MapRequests.ShouldHaveSingleItem().ShouldBe("?discipline=bench&equipmentType=equipped&year=all&gender=m");
+    }
+
+    [Fact]
+    public void AsksToChooseEquipment_InsteadOfAMap_WhenEquipmentIsAll()
+    {
+        // Arrange
+        Register(MakeEntries(5), map: MapOf(("m", [1])));
+
+        // Act
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings?equipmentType=all");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".rankings-map-note").TextContent.ShouldBe("Veldu með eða án búnaðar til að sjá kortið."));
+        cut.FindAll(".map-card").ShouldBeEmpty();
+        _handler.MapRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void LeavesOutTheMap_WhenNoLifterIsPlotted()
+    {
+        // Arrange
+        Register(MakeEntries(5));
+
+        // Act
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".rankings-podium-card").Count.ShouldBe(3));
+        cut.FindAll(".rankings-maps").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void HighlightsTheRow_WhenItsDotIsSelected()
+    {
+        // Arrange
+        Register(MakeEntries(6), map: MapOf(("m", [1, 2, 3, 4, 5, 6])));
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+        cut.WaitForAssertion(() => MapDot(cut, 5));
+
+        // Act
+        MapDot(cut, 5).TriggerEvent("onmouseenter", EventArgs.Empty);
+
+        // Assert
+        Row(cut, 5).ClassList.ShouldContain("rankings-row--hot");
+        Row(cut, 4).ClassList.ShouldNotContain("rankings-row--hot");
+    }
+
+    [Fact]
+    public void HighlightsThePodiumCard_WhenItsDotIsSelected()
+    {
+        // Arrange
+        Register(MakeEntries(4), map: MapOf(("m", [1, 2, 3, 4])));
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+        cut.WaitForAssertion(() => MapDot(cut, 2));
+
+        // Act
+        MapDot(cut, 2).TriggerEvent("onfocus", EventArgs.Empty);
+
+        // Assert
+        cut.FindAll(".rankings-podium-card")[1].ClassList.ShouldContain("rankings-podium-card--hot");
+    }
+
+    [Fact]
+    public void HighlightsTheDot_WhenThePointerIsOnItsRow()
+    {
+        // Arrange
+        Register(MakeEntries(6), map: MapOf(("m", [1, 2, 3, 4, 5, 6])));
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+        cut.WaitForAssertion(() => MapDot(cut, 6));
+
+        // Act
+        Row(cut, 6).TriggerEvent("onmouseenter", EventArgs.Empty);
+
+        // Assert
+        MapDot(cut, 6).QuerySelector(".map-dot")!.ClassList.ShouldContain("map-dot--hot");
+    }
+
+    [Fact]
+    public void ClearsTheHighlight_WhenThePointerLeavesTheRow()
+    {
+        // Arrange
+        Register(MakeEntries(6), map: MapOf(("m", [1, 2, 3, 4, 5, 6])));
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+        cut.WaitForAssertion(() => MapDot(cut, 6));
+        Row(cut, 6).TriggerEvent("onmouseenter", EventArgs.Empty);
+
+        // Act
+        Row(cut, 6).TriggerEvent("onmouseleave", EventArgs.Empty);
+
+        // Assert
+        MapDot(cut, 6).QuerySelector(".map-dot")!.ClassList.ShouldNotContain("map-dot--hot");
+    }
+
+    [Fact]
+    public void SplitsTheListAfterRank10_SoThePhoneCanShowTheMapBetween()
+    {
+        // Arrange
+        Register(MakeEntries(14), map: MapOf(("m", [1])));
+
+        // Act
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            IReadOnlyList<IElement> lists = cut.FindAll("ol.rankings-rows");
+            lists.Count.ShouldBe(2);
+            lists[0].QuerySelectorAll("li").Length.ShouldBe(7);
+            lists[1].GetAttribute("start").ShouldBe("11");
+        });
+    }
+
+    [Fact]
+    public void OffersAGenderSwitchForThePhone_WhenGenderIsAll()
+    {
+        // Arrange
+        Register(MakeEntries(5), map: MapOf(("f", [2, 4]), ("m", [1, 3, 5])));
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+        cut.WaitForAssertion(() => cut.Find(".rankings-map-switch"));
+
+        // Act
+        cut.FindAll(".rankings-map-switch button").Single(b => b.TextContent.Trim() == "Karlar").Click();
+
+        // Assert
+        cut.Find(".rankings-map-switch button[aria-pressed='true']").TextContent.Trim().ShouldBe("Karlar");
+        cut.FindAll(".rankings-map").Select(m => m.ClassList.Contains("rankings-map--off")).ShouldBe([true, false]);
+    }
+
+    [Fact]
+    public void ShowsWomenOnThePhoneFirst_WhenGenderIsAll()
+    {
+        // Arrange
+        Register(MakeEntries(5), map: MapOf(("f", [2, 4]), ("m", [1, 3, 5])));
+
+        // Act
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".rankings-map").Select(m => m.ClassList.Contains("rankings-map--off")).ShouldBe([false, true]));
+    }
+
+    [Fact]
+    public void OffersNoGenderSwitch_WhenOneGenderIsChosen()
+    {
+        // Arrange
+        Register(MakeEntries(5), map: MapOf(("f", [1, 2])));
+
+        // Act
+        IRenderedComponent<RankingsIndex> cut = RenderAt("/rankings?gender=f");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".map-card"));
+        cut.FindAll(".rankings-map-switch").ShouldBeEmpty();
+        cut.Find(".rankings-map").ClassList.ShouldNotContain("rankings-map--off");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -613,6 +794,21 @@ public sealed class RankingsIndexTests : IDisposable
             $"Mót {rank}",
             new DateOnly(2026, 3, 15));
 
+    private static RankingMapResponse MapOf(params (string Gender, int[] Ranks)[] genders) => new(
+        genders
+            .Select(g => new RankingMapGender(
+                g.Gender,
+                g.Ranks.Select(r => new RankingMapDot(r, $"Keppandi {r} Jónsson", $"athlete-{r}", 500m - r, 80m + r, 200m - r)).ToList(),
+                [new EqualPointsLine(100, [new EqualPointsLinePoint(70m, 600m), new EqualPointsLinePoint(100m, 700m)])]))
+            .ToList(),
+        2026);
+
+    private static IElement MapDot(IRenderedComponent<RankingsIndex> cut, int rank) =>
+        cut.Find($".map-svg--wide .map-pt[data-rank='{rank}']");
+
+    private static IElement Row(IRenderedComponent<RankingsIndex> cut, int rank) =>
+        cut.FindAll("li.rankings-row").Single(r => r.QuerySelector(".rankings-rank")!.TextContent.Trim() == rank.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
     private static List<RankingEntry> MakeEntries(int count) =>
         Enumerable.Range(1, count).Select(i => Entry(i, $"Keppandi {i} Jónsson", points: 200m - i)).ToList();
 
@@ -641,9 +837,9 @@ public sealed class RankingsIndexTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void Register(List<RankingEntry> entries, int? year = 2026, bool delay = false, bool fail = false, bool brokenRest = false)
+    private void Register(List<RankingEntry> entries, int? year = 2026, bool delay = false, bool fail = false, bool brokenRest = false, RankingMapResponse? map = null)
     {
-        _handler = new RankingsMockHandler(entries, year, delay, fail, brokenRest);
+        _handler = new RankingsMockHandler(entries, year, delay, fail, brokenRest, map ?? new RankingMapResponse([], year));
         HttpClient httpClient = new(_handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
@@ -653,13 +849,22 @@ public sealed class RankingsIndexTests : IDisposable
         _context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 
-    private sealed class RankingsMockHandler(List<RankingEntry> entries, int? year, bool delay, bool fail, bool brokenRest) : HttpMessageHandler
+    private sealed class RankingsMockHandler(List<RankingEntry> entries, int? year, bool delay, bool fail, bool brokenRest, RankingMapResponse map) : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
+
+        public List<string> MapRequests { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string query = request.RequestUri!.Query;
+
+            if (request.RequestUri.AbsolutePath == "/rankings/map")
+            {
+                MapRequests.Add(query);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(map) };
+            }
+
             Requests.Add(query);
 
             if (delay)
