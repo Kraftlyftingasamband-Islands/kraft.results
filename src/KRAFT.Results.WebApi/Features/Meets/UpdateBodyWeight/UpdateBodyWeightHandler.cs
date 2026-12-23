@@ -68,15 +68,16 @@ internal sealed class UpdateBodyWeightHandler
             return Result.Failure(bodyWeightResult.Error);
         }
 
+        BodyWeight bodyWeight = bodyWeightResult.FromResult();
         int weightCategoryId = participation.WeightCategoryId;
 
-        if (bodyWeightResult.FromResult().Value != participation.Weight.Value)
+        if (bodyWeight.Value != participation.Weight.Value)
         {
             WeightCategory? weightCategory = await _weightCategoryResolver.ResolveAsync(
                 participation.Meet.StartDate,
                 participation.Athlete.Gender,
                 participation.AgeCategory.Slug ?? string.Empty,
-                command.BodyWeight,
+                bodyWeight.Value,
                 cancellationToken);
 
             if (weightCategory is null)
@@ -88,12 +89,7 @@ internal sealed class UpdateBodyWeightHandler
             weightCategoryId = weightCategory.WeightCategoryId;
         }
 
-        Result updateResult = participation.UpdateBodyWeight(command.BodyWeight, weightCategoryId, user.Username);
-
-        if (updateResult.IsFailure)
-        {
-            return updateResult;
-        }
+        participation.UpdateBodyWeight(bodyWeight, weightCategoryId, user.Username);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 

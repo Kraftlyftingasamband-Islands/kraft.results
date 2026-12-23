@@ -2,6 +2,7 @@ using KRAFT.Results.WebApi.Features.Participations.ResultCascade;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.UnitTests.Builders;
 using KRAFT.Results.WebApi.UnitTests.Helpers;
+using KRAFT.Results.WebApi.ValueObjects;
 
 using Shouldly;
 
@@ -16,7 +17,7 @@ public sealed class RaisesBodyWeightChangedEventTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateBodyWeight(90.0m, 2, "testuser");
+        participation.UpdateBodyWeight(BodyWeight.Create(90.0m).FromResult(), 2, "testuser");
 
         // Assert
         BodyWeightChangedEvent raisedEvent = participation.DomainEvents.OfType<BodyWeightChangedEvent>().ShouldHaveSingleItem();
@@ -31,20 +32,7 @@ public sealed class RaisesBodyWeightChangedEventTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateBodyWeight(83.5m, 1, "testuser");
-
-        // Assert
-        participation.DomainEvents.OfType<BodyWeightChangedEvent>().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void RaisesNoEvent_WhenWeightIsInvalid()
-    {
-        // Arrange
-        WebApi.Features.Participations.Participation participation = CreateParticipation();
-
-        // Act
-        participation.UpdateBodyWeight(0m, 1, "testuser");
+        participation.UpdateBodyWeight(BodyWeight.Create(83.5m).FromResult(), 1, "testuser");
 
         // Assert
         participation.DomainEvents.OfType<BodyWeightChangedEvent>().ShouldBeEmpty();

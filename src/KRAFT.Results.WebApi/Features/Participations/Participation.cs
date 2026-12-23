@@ -1,4 +1,4 @@
-using KRAFT.Results.Contracts;
+﻿using KRAFT.Results.Contracts;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
@@ -124,41 +124,31 @@ internal sealed class Participation : AggregateRoot
         bool changed = AgeCategoryId != ageCategoryId;
         RankingGroup previous = new(MeetId, WeightCategoryId, AgeCategoryId);
 
-        AgeCategoryId = ageCategoryId;
-        WeightCategoryId = weightCategoryId;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifiedBy;
 
         if (changed)
         {
+            AgeCategoryId = ageCategoryId;
+            WeightCategoryId = weightCategoryId;
             Raise(new AgeCategoryChangedEvent(ParticipationId, previous));
         }
     }
 
-    internal Result UpdateBodyWeight(decimal bodyWeight, int weightCategoryId, string modifiedBy)
+    internal void UpdateBodyWeight(BodyWeight bodyWeight, int weightCategoryId, string modifiedBy)
     {
-        Result<BodyWeight> bodyWeightResult = BodyWeight.Create(bodyWeight);
-
-        if (bodyWeightResult.IsFailure)
-        {
-            return Result.Failure(bodyWeightResult.Error);
-        }
-
-        BodyWeight newWeight = bodyWeightResult.FromResult();
-        bool changed = Weight.Value != newWeight.Value;
+        bool changed = Weight.Value != bodyWeight.Value;
         RankingGroup previous = new(MeetId, WeightCategoryId, AgeCategoryId);
 
-        Weight = newWeight;
-        WeightCategoryId = weightCategoryId;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifiedBy;
 
         if (changed)
         {
+            Weight = bodyWeight;
+            WeightCategoryId = weightCategoryId;
             Raise(new BodyWeightChangedEvent(ParticipationId, previous));
         }
-
-        return Result.Success();
     }
 
     internal void RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy, ResultInputs inputs)

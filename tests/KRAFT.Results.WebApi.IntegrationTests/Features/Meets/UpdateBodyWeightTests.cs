@@ -296,6 +296,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     {
         // Arrange
         MeetParticipation before = await GetParticipationAsync();
+        before.WeightCategory.ShouldBe("83");
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -306,7 +307,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetParticipation after = await GetParticipationAsync();
-        after.WeightCategory.ShouldNotBe(before.WeightCategory);
+        after.WeightCategory.ShouldBe("93");
     }
 
     [Fact]
@@ -329,6 +330,39 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
         after.WeightCategory.ShouldBe(before.WeightCategory);
     }
 
+    [Fact]
+    public async Task KeepsStoredWeightClass_WhenBodyWeightIsUnchanged()
+    {
+        // Arrange — the seeded historical era has a 105 kg class that the current era lacks
+        CreateMeetCommandBuilder meetBuilder = new CreateMeetCommandBuilder().WithStartDate(new DateOnly(2015, 3, 15));
+        (int meetId, string meetSlug, string meetTitle) = await CreateMeetWithTitleAsync(meetBuilder);
+        (int participationId, string athleteSlug) = await AddParticipantToMeetAsync(meetId, bodyWeight: 100m);
+
+        UpdateMeetCommand moveToCurrentEra = new UpdateMeetCommandBuilder()
+            .WithTitle(meetTitle)
+            .WithStartDate(new DateOnly(2025, 3, 15))
+            .Build();
+        (await _authorizedHttpClient.PutAsJsonAsync($"/meets/{meetSlug}", moveToCurrentEra, CancellationToken.None))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
+            Path(meetId, participationId),
+            new UpdateBodyWeightCommand(100m),
+            CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        List<MeetParticipation>? participations = await _authorizedHttpClient
+            .GetFromJsonAsync<List<MeetParticipation>>($"/meets/{meetSlug}/participations", CancellationToken.None);
+        participations!.Single(p => p.ParticipationId == participationId).WeightCategory.ShouldBe("105");
+
+        // Cleanup
+        (await _authorizedHttpClient.DeleteAsync($"/meets/{meetId}/participants/{participationId}", CancellationToken.None)).EnsureSuccessStatusCode();
+        (await _authorizedHttpClient.DeleteAsync($"/meets/{meetSlug}", CancellationToken.None)).EnsureSuccessStatusCode();
+        (await _authorizedHttpClient.DeleteAsync($"/athletes/{athleteSlug}", CancellationToken.None)).EnsureSuccessStatusCode();
+    }
+
     private static string Path(int meetId, int participationId) =>
         $"/meets/{meetId}/participations/{participationId}";
 
@@ -340,10 +374,18 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
         return participations!.Single(p => p.ParticipationId == _participationId);
     }
 
-    private async Task<(int MeetId, string MeetSlug)> CreateMeetAsync(CreateMeetCommandBuilder builder)
+    private async Task<(int MeetId, string MeetSlug, string Title)> CreateMeetWithTitleAsync(CreateMeetCommandBuilder builder)
     {
         CreateMeetCommand command = builder.Build();
+        (int meetId, string slug) = await CreateMeetAsync(command);
+        return (meetId, slug, command.Title);
+    }
 
+    private async Task<(int MeetId, string MeetSlug)> CreateMeetAsync(CreateMeetCommandBuilder builder) =>
+        await CreateMeetAsync(builder.Build());
+
+    private async Task<(int MeetId, string MeetSlug)> CreateMeetAsync(CreateMeetCommand command)
+    {
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(
             "/meets",
             command,
