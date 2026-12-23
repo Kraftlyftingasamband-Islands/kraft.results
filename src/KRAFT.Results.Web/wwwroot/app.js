@@ -36,6 +36,10 @@ window.Kraftresults = {
         const isField = function (el) { return el && el.classList && el.classList.contains('attempt-input'); };
         const fields = function () { return Array.from(root.querySelectorAll('.attempt-input')); };
         const state = function (input) { return input.value + '|' + input.dataset.good; };
+        const readWeight = function (text) {
+            const s = text.trim().replace(',', '.');
+            return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? Number(s) : null;
+        };
 
         const pop = document.createElement('div');
         pop.className = 'attempt-pop';
@@ -99,6 +103,9 @@ window.Kraftresults = {
             const input = e.target;
             if (!isField(input)) { return; }
             if (pop.parentElement) { pop.parentElement.removeChild(pop); }
+            // Blazor renders the same value as before when only the format changed, so the field is formatted here.
+            const weight = readWeight(input.value);
+            if (weight !== null) { input.value = weight.toFixed(1).replace('.', ','); }
             if (state(input) !== input._committed) {
                 input.dispatchEvent(new Event('attemptcommit', { bubbles: true }));
             }
@@ -108,6 +115,8 @@ window.Kraftresults = {
         root.addEventListener('input', function (e) {
             const input = e.target;
             if (!isField(input)) { return; }
+            // The value Blazor found invalid is being corrected; it checks again when the field is left.
+            input.classList.remove('is-invalid');
             if (input.value.indexOf('-') >= 0) {
                 input.value = input.value.replace(/-/g, '');
                 setGood(input, input.dataset.good === 'false');
