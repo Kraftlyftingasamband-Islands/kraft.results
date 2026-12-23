@@ -38,17 +38,19 @@ public sealed class TokenStorageService
         await _jsRuntime.InvokeVoidAsync("sessionStorage.setItem", TokenKey, token);
     }
 
-    public async Task RemoveTokenAsync()
+    /// <returns><see langword="false"/> when JS interop is unavailable, as during static pre-rendering.</returns>
+    public async Task<bool> RemoveTokenAsync()
     {
         _cachedToken = null;
 
         try
         {
             await _jsRuntime.InvokeVoidAsync("sessionStorage.removeItem", TokenKey);
+            return true;
         }
         catch (InvalidOperationException)
         {
-            // JS interop is unavailable during SSR pre-rendering
+            return false;
         }
     }
 }

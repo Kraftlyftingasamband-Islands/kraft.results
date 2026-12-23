@@ -9,12 +9,14 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
     private static readonly AuthenticationState Anonymous = new(new ClaimsPrincipal(new ClaimsIdentity()));
 
     private readonly TokenStorageService _tokenStorage;
+    private readonly TimeProvider _timeProvider;
     private string? _cachedToken;
     private AuthenticationState? _cachedState;
 
-    public JwtAuthenticationStateProvider(TokenStorageService tokenStorage)
+    public JwtAuthenticationStateProvider(TokenStorageService tokenStorage, TimeProvider timeProvider)
     {
         _tokenStorage = tokenStorage;
+        _timeProvider = timeProvider;
     }
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
@@ -26,12 +28,21 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
             return Anonymous;
         }
 
-        if (token == _cachedToken && _cachedState is not null)
+        if (token != _cachedToken || _cachedState is null)
         {
-            return _cachedState;
+            _cachedState = BuildAuthenticationState(token);
+            _cachedToken = token;
         }
 
-        return BuildAuthenticationState(token);
+        if (HasExpired(_cachedState))
+        {
+            _cachedToken = null;
+            _cachedState = null;
+            await _tokenStorage.RemoveTokenAsync();
+            return Anonymous;
+        }
+
+        return _cachedState;
     }
 
     public void MarkUserAsAuthenticated(string token)
@@ -49,31 +60,20 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
         NotifyAuthenticationStateChanged(Task.FromResult(Anonymous));
     }
 
-    private AuthenticationState BuildAuthenticationState(string token)
+    private static AuthenticationState BuildAuthenticationState(string token)
     {
         IEnumerable<Claim> claims = JwtClaimParser.ParseClaimsFromJwt(token);
-        Claim? expClaim = claims.OfType<Claim>().FirstOrDefault(c => c.Type == "exp");
-
-        if (expClaim is not null && long.TryParse(expClaim.Value, out long expUnix))
-        {
-            DateTimeOffset expiration = DateTimeOffset.FromUnixTimeSeconds(expUnix);
-
-            if (expiration <= DateTimeOffset.UtcNow)
-            {
-                _cachedToken = null;
-                _cachedState = null;
-                _tokenStorage.RemoveTokenAsync().ConfigureAwait(false);
-                return Anonymous;
-            }
-        }
-
         ClaimsIdentity identity = new(claims, "jwt");
-        ClaimsPrincipal user = new(identity);
-        AuthenticationState state = new(user);
 
-        _cachedToken = token;
-        _cachedState = state;
+        return new AuthenticationState(new ClaimsPrincipal(identity));
+    }
 
-        return state;
+    private bool HasExpired(AuthenticationState state)
+    {
+        Claim? expClaim = state.User.FindFirst("exp");
+
+        return expClaim is not null
+            && long.TryParse(expClaim.Value, out long expUnix)
+            && DateTimeOffset.FromUnixTimeSeconds(expUnix) <= _timeProvider.GetUtcNow();
     }
 }
