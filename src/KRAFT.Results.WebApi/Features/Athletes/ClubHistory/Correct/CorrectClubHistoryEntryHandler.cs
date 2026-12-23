@@ -2,6 +2,9 @@ using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Clubs;
 
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
 namespace KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Correct;
 
 internal sealed class CorrectClubHistoryEntryHandler(ILogger<CorrectClubHistoryEntryHandler> logger, ResultsDbContext dbContext)
@@ -36,7 +39,17 @@ internal sealed class CorrectClubHistoryEntryHandler(ILogger<CorrectClubHistoryE
             return result;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 } sqlEx
+            && sqlEx.Message.Contains("IX_ClubHistory_AthleteId_StartDate", StringComparison.Ordinal))
+        {
+            // A concurrent request stored an entry on the same date after this one passed the in-memory check.
+            logger.LogWarning(ex, "Club history entry for athlete {Slug} collided with a concurrent entry on {StartDate}", slug, command.StartDate);
+            return ClubHistoryErrors.DuplicateStartDate;
+        }
 
         return Result.Success();
     }
