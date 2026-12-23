@@ -1,0 +1,6 @@
+[
+  {"isClassic":true,"isSingleLift":false,"discipline":0,"weight":350.0,"weightCategory":"-69","bodyWeight":68.40,"meetSlug":"islandsmot-2026","meetType":"Kraftlyftingar","date":"2026-03-14","matches":[{"ageCategory":"Opinn flokkur","weightCategory":"-69","isWithinPowerlifting":false,"isSingleLift":false,"isStandaloneDiscipline":false}],"previousBest":{"weight":345.0,"date":"2025-10-11"},"totalBreakdown":{"squat":127.5,"benchpress":72.5,"deadlift":150.0,"ipfPoints":71.12}},
+  {"isClassic":true,"isSingleLift":false,"discipline":1,"weight":127.5,"weightCategory":"-69","bodyWeight":68.40,"meetSlug":"islandsmot-2026","meetType":"Kraftlyftingar","date":"2026-03-14","matches":[],"previousBest":{"weight":125.0,"date":"2025-10-11"},"totalBreakdown":null},
+  {"isClassic":true,"isSingleLift":false,"discipline":2,"weight":72.5,"weightCategory":"-69","bodyWeight":68.40,"meetSlug":"haustmot-2025","meetType":"Kraftlyftingar","date":"2025-10-11","matches":[],"previousBest":null,"totalBreakdown":null},
+  {"isClassic":true,"isSingleLift":false,"discipline":3,"weight":150.0,"weightCategory":"-69","bodyWeight":68.40,"meetSlug":"islandsmot-2026","meetType":"Kraftlyftingar","date":"2026-03-14","matches":[],"previousBest":{"weight":147.5,"date":"2025-10-11"},"totalBreakdown":null}
+]

@@ -1,4 +1,4 @@
-using Bunit;
+﻿using Bunit;
 using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts;
@@ -16,9 +16,125 @@ public sealed class AthleteDetailsPageTests : IDisposable
 {
     private const string ImageBaseUrl = "https://example.blob.core.windows.net/images";
 
+    private static readonly List<AthleteClubHistoryEntry> ClubHistory =
+    [
+        new("Stjarnan", "stjarnan", "STJ", null, StartYear: 2024, EndYear: null),
+        new("Massi", "massi", "MAS", null, StartYear: 2024, EndYear: 2024),
+        new("\u00c1rmann", "armann", "\u00c1RM", null, StartYear: 2019, EndYear: 2024),
+    ];
+
     private readonly BunitContext _context = new();
     private AthleteDetailsPageMockHandler? _handler;
     private SlugSwitchHandler? _slugSwitchHandler;
+
+    [Fact]
+    public void ClubHistory_ShowsEachClubAsPillLinkingToItsPage()
+    {
+        // Arrange
+        RegisterHttpClient(clubHistory: ClubHistory);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h2#felog").Count.ShouldBe(1));
+        cut.FindAll(".club-history-table tbody a.club-pill").Select(a => (a.GetAttribute("href"), a.QuerySelector(".club-pill-name")!.TextContent.Trim())).ShouldBe(
+        [
+            ("/teams/stjarnan", "Stjarnan"),
+            ("/teams/massi", "Massi"),
+            ("/teams/armann", "Ármann"),
+        ]);
+    }
+
+    [Fact]
+    public void ClubHistory_ShowsOpenPeriodSingleYearAndYearRange()
+    {
+        // Arrange
+        RegisterHttpClient(clubHistory: ClubHistory);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h2#felog").Count.ShouldBe(1));
+        cut.FindAll(".club-history-table tbody td").Select(td => td.TextContent.Trim()).ShouldBe(
+        [
+            "2024\u2013",
+            "2024",
+            "2019\u20132024",
+        ]);
+    }
+
+    [Fact]
+    public void ClubHistory_SectionFollowsCareerSection()
+    {
+        // Arrange
+        RegisterHttpClient(
+            participations: [Career.CareerTestData.Participation(date: new DateOnly(2024, 3, 1))],
+            clubHistory: ClubHistory);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h2#felog").Count.ShouldBe(1));
+        cut.FindAll("h2#ferill, h2#felog").Select(h => h.Id).ShouldBe(["ferill", "felog"]);
+    }
+
+    [Fact]
+    public void ClubHistory_AddsFelogNavLinkAfterFerill()
+    {
+        // Arrange
+        RegisterHttpClient(
+            participations: [Career.CareerTestData.Participation(date: new DateOnly(2024, 3, 1))],
+            clubHistory: ClubHistory);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h2#felog").Count.ShouldBe(1));
+        cut.FindAll("a.section-nav-link").Select(a => (a.TextContent.Trim(), a.GetAttribute("href"))).ShouldBe(
+        [
+            ("Ferill", "/athletes/test-athlete#ferill"),
+            ("Félög", "/athletes/test-athlete#felog"),
+        ]);
+    }
+
+    [Fact]
+    public void ClubHistory_ShowsSectionNav_WhenOnlyClubHistoryExists()
+    {
+        // Arrange
+        RegisterHttpClient(clubHistory: ClubHistory);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h2#felog").Count.ShouldBe(1));
+        cut.FindAll("a.section-nav-link").Select(a => a.TextContent.Trim()).ShouldBe(["Félög"]);
+    }
+
+    [Fact]
+    public void ClubHistory_SectionAndNavLinkAreAbsent_WhenHistoryIsEmpty()
+    {
+        // Arrange
+        RegisterHttpClient(participations: [Career.CareerTestData.Participation(date: new DateOnly(2024, 3, 1))]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h2#ferill").Count.ShouldBe(1));
+        cut.FindAll("#felog").Count.ShouldBe(0);
+        cut.FindAll("a.section-nav-link").Select(a => a.TextContent.Trim()).ShouldNotContain("Félög");
+    }
 
     [Fact]
     public void ShowsNewAthlete_WhenSlugChanges()
@@ -833,7 +949,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
 
     [Fact]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    public void LoadAsync_StartsAllFourRequestsBeforeDetailsResponds()
+    public void LoadAsync_StartsAllFiveRequestsBeforeDetailsResponds()
     {
         // Arrange
         ConcurrencyProbeHandler handler = new();
@@ -1214,14 +1330,16 @@ public sealed class AthleteDetailsPageTests : IDisposable
         List<AthleteParticipation>? participations = null,
         bool delay = false,
         AthleteDetails? athlete = null,
-        bool isAdmin = false)
+        bool isAdmin = false,
+        List<AthleteClubHistoryEntry>? clubHistory = null)
     {
         AthleteDetailsPageMockHandler handler = new(
             records ?? [],
             personalBests ?? [],
             participations ?? [],
             delay,
-            athlete);
+            athlete,
+            clubHistory);
         _handler = handler;
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
@@ -1288,7 +1406,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         }
     }
 
-    // Holds the details response until the three list requests have arrived, so a
+    // Holds the details response until the four list requests have arrived, so a
     // loader that awaits details before starting the others never completes.
     private sealed class ConcurrencyProbeHandler : HttpMessageHandler
     {
@@ -1300,11 +1418,12 @@ public sealed class AthleteDetailsPageTests : IDisposable
             string path = request.RequestUri?.AbsolutePath ?? string.Empty;
             bool isListRequest = path.EndsWith("/records", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("/personalbests", StringComparison.OrdinalIgnoreCase)
-                || path.EndsWith("/participations", StringComparison.OrdinalIgnoreCase);
+                || path.EndsWith("/participations", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith("/clubhistory", StringComparison.OrdinalIgnoreCase);
 
             if (isListRequest)
             {
-                if (Interlocked.Increment(ref _listRequestCount) == 3)
+                if (Interlocked.Increment(ref _listRequestCount) == 4)
                 {
                     _listsRequested.SetResult();
                 }

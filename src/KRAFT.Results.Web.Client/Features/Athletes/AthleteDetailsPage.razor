@@ -7,6 +7,7 @@
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.BestLifts
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Records
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Career
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.ClubHistory
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Progression
 @using Microsoft.AspNetCore.Components.Routing
 
@@ -46,7 +47,7 @@
                      Records="@pageData.Records"
                      Participations="@pageData.Participations" />
 
-        @if (pageData.PersonalBests.Count > 0 || pageData.Records.Count > 0 || pageData.Participations.Count > 0)
+        @if (pageData.PersonalBests.Count > 0 || pageData.Records.Count > 0 || pageData.Participations.Count > 0 || pageData.ClubHistory.Count > 0)
         {
             <SectionNav Links="@NavLinks(pageData, showProgression)">
                 <Trailing>
@@ -124,6 +125,11 @@
             <CareerSection Participations="@pageData.Participations" @bind-SelectedTab="_careerTab" />
         }
 
+        @if (pageData.ClubHistory.Count > 0)
+        {
+            <AthleteClubHistory Entries="@pageData.ClubHistory" />
+        }
+
         <ConfirmDialog @ref="_deleteDialog"
                        Id="delete-athlete-dialog"
                        Title="Eyða keppanda"
@@ -141,7 +147,8 @@
         AthleteDetails Athlete,
         IReadOnlyList<AthletePersonalBest> PersonalBests,
         IReadOnlyList<AthleteRecord> Records,
-        IReadOnlyList<AthleteParticipation> Participations)
+        IReadOnlyList<AthleteParticipation> Participations,
+        IReadOnlyList<AthleteClubHistoryEntry> ClubHistory)
     {
         internal bool HasBothEquipments =>
             PersonalBests.Any(x => x.IsClassic) && PersonalBests.Any(x => !x.IsClassic);
@@ -187,6 +194,8 @@
             HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteRecord>>($"/athletes/{slug}/records");
         Task<IReadOnlyList<AthleteParticipation>?> participationsTask =
             HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteParticipation>>($"/athletes/{slug}/participations");
+        Task<IReadOnlyList<AthleteClubHistoryEntry>?> clubHistoryTask =
+            HttpClient.GetFromJsonAsync<IReadOnlyList<AthleteClubHistoryEntry>>($"/athletes/{slug}/clubhistory");
 
         AthleteDetails? athlete = await athleteTask;
 
@@ -195,13 +204,14 @@
             return null;
         }
 
-        await Task.WhenAll(personalBestsTask, recordsTask, participationsTask);
+        await Task.WhenAll(personalBestsTask, recordsTask, participationsTask, clubHistoryTask);
 
         IReadOnlyList<AthletePersonalBest> personalBests = await personalBestsTask ?? [];
         IReadOnlyList<AthleteRecord> records = await recordsTask ?? [];
         IReadOnlyList<AthleteParticipation> participations = await participationsTask ?? [];
+        IReadOnlyList<AthleteClubHistoryEntry> clubHistory = await clubHistoryTask ?? [];
 
-        return new AthletePageData(slug, athlete, personalBests, records, participations);
+        return new AthletePageData(slug, athlete, personalBests, records, participations, clubHistory);
     }
 
     // A replaced loader can finish after the page moved to another athlete.
@@ -223,6 +233,7 @@
         if (showProgression) { navLinks.Add(new SectionNav.SectionNavLink("Þróun", $"/athletes/{Slug}#throun")); }
         if (pageData.Records.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Íslandsmet", $"/athletes/{Slug}#islandsmet")); }
         if (pageData.Participations.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Ferill", $"/athletes/{Slug}#ferill")); }
+        if (pageData.ClubHistory.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Félög", $"/athletes/{Slug}#felog")); }
         return navLinks;
     }
 
