@@ -149,6 +149,7 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
         return rows
             .RankBestPerAthlete(RankingDiscipline.Total)
             .Take(3)
+            .Select(r => r.ToEntry(RankingDiscipline.Total))
             .ToList();
     }
 

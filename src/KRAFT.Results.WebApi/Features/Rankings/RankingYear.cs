@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Meets;
 
 namespace KRAFT.Results.WebApi.Features.Rankings;
 
@@ -34,9 +35,24 @@ internal abstract record class RankingYear
         return RankingErrors.InvalidYear(value);
     }
 
-    internal sealed record class AllYears : RankingYear;
+    // Null means every year.
+    internal abstract Task<int?> ResolveAsync(ResultsDbContext dbContext, DateTime today, CancellationToken cancellationToken);
 
-    internal sealed record class Season : RankingYear;
+    internal sealed record class AllYears : RankingYear
+    {
+        internal override Task<int?> ResolveAsync(ResultsDbContext dbContext, DateTime today, CancellationToken cancellationToken) =>
+            Task.FromResult<int?>(null);
+    }
 
-    internal sealed record class Specific(int Year) : RankingYear;
+    internal sealed record class Season : RankingYear
+    {
+        internal override async Task<int?> ResolveAsync(ResultsDbContext dbContext, DateTime today, CancellationToken cancellationToken) =>
+            await SeasonYear.ChooseAsync(dbContext, today, cancellationToken);
+    }
+
+    internal sealed record class Specific(int Year) : RankingYear
+    {
+        internal override Task<int?> ResolveAsync(ResultsDbContext dbContext, DateTime today, CancellationToken cancellationToken) =>
+            Task.FromResult<int?>(Year);
+    }
 }
