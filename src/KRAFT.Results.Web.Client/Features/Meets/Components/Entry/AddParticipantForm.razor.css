@@ -50,10 +50,6 @@
     position: relative;
 }
 
-.team-typeahead {
-    position: relative;
-}
-
 .typeahead-dropdown {
     position: absolute;
     top: 100%;

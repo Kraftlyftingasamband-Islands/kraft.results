@@ -39,7 +39,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find("#team-input").GetAttribute("value").ShouldBe("Ármann");
+            cut.Find("#team-input option[selected]").TextContent.ShouldBe("Ármann");
             cut.Find("#age-category-select").InnerHtml.ShouldContain("value=\"junior\"");
             cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse();
         });
@@ -57,7 +57,87 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
-        (cut.Find("#team-input").GetAttribute("value") ?? string.Empty).ShouldBeEmpty();
+        cut.Find("#team-input option[selected]").TextContent.ShouldBe("Ekkert félag");
+    }
+
+    [Fact]
+    public void SelectsForeignClub_WhenAthletesCurrentClubIsAForeignClubOption()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Act
+        ChooseAthlete(cut, "Sven");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+        cut.Find("#team-input option[selected]").TextContent.ShouldBe("Svíþjóð");
+    }
+
+    [Fact]
+    public void SelectsNoClub_WhenAthleteHasNoCurrentClub()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Act
+        ChooseAthlete(cut, "Pétur");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+        cut.Find("#team-input option[selected]").TextContent.ShouldBe("Ekkert félag");
+    }
+
+    [Fact]
+    public void PostsChosenClubId_WhenClubIsPickedFromSelect()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        ChooseAthlete(cut, "Gunnar");
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+        cut.Find("#bodyweight-input").Input("82,5");
+
+        // Act
+        cut.Find("#team-input").Change("2");
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.PostedClubIds.ShouldBe([2]));
+    }
+
+    [Fact]
+    public void PostsNoClubId_WhenNoClubIsPickedFromSelect()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        ChooseAthlete(cut, "Jón");
+        cut.WaitForAssertion(() => cut.Find("#team-input option[selected]").TextContent.ShouldBe("Ármann"));
+        cut.Find("#bodyweight-input").Input("82,5");
+
+        // Act
+        cut.Find("#team-input").Change(string.Empty);
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.PostedClubIds.ShouldBe([null]));
+    }
+
+    [Fact]
+    public void ResetsClubToNoClub_WhenLifterIsAdded()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        ChooseAthlete(cut, "Jón");
+        cut.WaitForAssertion(() => cut.Find("#team-input option[selected]").TextContent.ShouldBe("Ármann"));
+        cut.Find("#bodyweight-input").Input("82,5");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".entry-row.is-new").Count.ShouldBe(1));
+        cut.Find("#team-input option[selected]").TextContent.ShouldBe("Ekkert félag");
+        _api.PostedClubIds.ShouldBe([1]);
     }
 
     [Fact]
@@ -392,11 +472,15 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         [
             new("jon-jonsson", "Jón Jónsson", 2005, "M", ["junior", "open"], 3, "Ármann", true),
             new("gunnar", "Gunnar Gunnarsson", 1990, "M", ["open"], 3, "Óþekkt félag", true),
+            new("sven-svensson", "Sven Svensson", 1990, "M", ["open"], 1, "Svíþjóð", true),
+            new("petur-petursson", "Pétur Pétursson", 1990, "M", ["open"], 0, null, true),
         ];
 
         public List<string> Requests { get; } = [];
 
         public List<decimal> PostedBodyWeights { get; } = [];
+
+        public List<int?> PostedClubIds { get; } = [];
 
         public HttpStatusCode PostStatus { get; set; } = HttpStatusCode.Created;
 
@@ -413,7 +497,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
             if (path.Equals("/teams/options", StringComparison.Ordinal))
             {
-                return Json(new[] { new ClubOption(1, "Ármann"), new ClubOption(2, "Breiðablik") });
+                return Json(new[] { new ClubOption(1, "Ármann"), new ClubOption(2, "Breiðablik"), new ClubOption(3, "Svíþjóð") });
             }
 
             if (path.Equals("/athletes", StringComparison.Ordinal))
@@ -438,6 +522,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             {
                 AddParticipantCommand command = (await request.Content!.ReadFromJsonAsync<AddParticipantCommand>(cancellationToken))!;
                 PostedBodyWeights.Add(command.BodyWeight);
+                PostedClubIds.Add(command.ClubId);
 
                 if (PostStatus == HttpStatusCode.BadRequest)
                 {

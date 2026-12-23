@@ -1,6 +1,7 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Contracts.Meets
+@using System.Globalization
 @using KRAFT.Results.Contracts.Clubs
 
 @inject HttpClient HttpClient
@@ -74,41 +75,16 @@
             {
                 <div class="field field-team">
                     <label class="form-label" for="team-input">Félag</label>
-                    <div class="team-typeahead">
-                        <input id="team-input"
-                               class="form-input"
-                               type="text"
-                               autocomplete="off"
-                               placeholder="Leita..."
-                               disabled="@(string.IsNullOrEmpty(_selectedAthleteSlug))"
-                               role="combobox"
-                               aria-autocomplete="list"
-                               aria-controls="club-listbox"
-                               aria-expanded="@_showClubDropdown.ToString().ToLowerInvariant()"
-                               aria-activedescendant="@(_showClubDropdown && _filteredClubs.Count > 0 ? $"club-option-{_highlightedClubIndex}" : "")"
-                               value="@_clubSearchText"
-                               @oninput="HandleClubSearchInput"
-                               @onfocus="() => _showClubDropdown = true"
-                               @onblur="HandleClubBlur"
-                               @onkeydown="HandleClubKeyDown"
-                               @onkeydown:preventDefault="@_preventDefaultOnClubInput" />
-                        @if (_showClubDropdown && _filteredClubs.Count > 0)
+                    <select id="team-input"
+                            class="form-input"
+                            disabled="@(string.IsNullOrEmpty(_selectedAthleteSlug))"
+                            @onchange="HandleClubChange">
+                        <option value="" selected="@(_selectedClubId is null)">Ekkert félag</option>
+                        @foreach (ClubOption club in _clubs)
                         {
-                            <ul id="club-listbox" class="typeahead-dropdown" role="listbox">
-                                @for (int i = 0; i < _filteredClubs.Count; i++)
-                                {
-                                    int index = i;
-                                    <li id="club-option-@index"
-                                        role="option"
-                                        aria-selected="@((index == _highlightedClubIndex).ToString().ToLowerInvariant())"
-                                        class="@(index == _highlightedClubIndex ? "highlighted" : "")"
-                                        @onmousedown="() => SelectClub(_filteredClubs[index])">
-                                        @_filteredClubs[index].Title
-                                    </li>
-                                }
-                            </ul>
+                            <option value="@club.Id" selected="@(club.Id == _selectedClubId)">@club.Title</option>
                         }
-                    </div>
+                    </select>
                 </div>
             }
 
@@ -182,12 +158,7 @@
     private string _selectedAgeCategorySlug = string.Empty;
 
     private List<ClubOption> _clubs = [];
-    private List<ClubOption> _filteredClubs = [];
-    private string _clubSearchText = string.Empty;
     private int? _selectedClubId;
-    private bool _showClubDropdown;
-    private int _highlightedClubIndex;
-    private bool _preventDefaultOnClubInput;
 
     [Parameter, EditorRequired]
     public int MeetId { get; set; }
@@ -327,7 +298,6 @@
             ? null
             : _clubs.FirstOrDefault(c => string.Equals(c.Title, athlete.Club, StringComparison.Ordinal));
         _selectedClubId = currentClub?.Id;
-        _clubSearchText = currentClub?.Title ?? string.Empty;
     }
 
     private void HandleAthleteKeyDown(KeyboardEventArgs e)
@@ -381,86 +351,9 @@
         _showDropdown = false;
     }
 
-    private void HandleClubSearchInput(ChangeEventArgs e)
+    private void HandleClubChange(ChangeEventArgs e)
     {
-        _clubSearchText = e.Value?.ToString() ?? string.Empty;
-        _selectedClubId = null;
-        FilterClubs();
-        _showClubDropdown = true;
-        _highlightedClubIndex = 0;
-    }
-
-    private void FilterClubs()
-    {
-        if (string.IsNullOrWhiteSpace(_clubSearchText))
-        {
-            _filteredClubs = [];
-            return;
-        }
-
-        _filteredClubs = _clubs
-            .Where(t => t.Title.Contains(_clubSearchText, StringComparison.OrdinalIgnoreCase))
-            .Take(10)
-            .ToList();
-    }
-
-    private void SelectClub(ClubOption club)
-    {
-        _selectedClubId = club.Id;
-        _clubSearchText = club.Title;
-        _showClubDropdown = false;
-        _filteredClubs = [];
-    }
-
-    private async Task HandleClubBlur()
-    {
-        await Task.Delay(200);
-        _showClubDropdown = false;
-    }
-
-    private void HandleClubKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "ArrowDown")
-        {
-            _highlightedClubIndex = Math.Min(_highlightedClubIndex + 1, _filteredClubs.Count - 1);
-            _preventDefaultOnClubInput = true;
-        }
-        else if (e.Key == "ArrowUp")
-        {
-            _highlightedClubIndex = Math.Max(_highlightedClubIndex - 1, 0);
-            _preventDefaultOnClubInput = true;
-        }
-        else if (e.Key == "Enter")
-        {
-            if (_showClubDropdown && _filteredClubs.Count > 0)
-            {
-                _suppressNextSubmit = IsSubmitEnabled;
-                SelectClub(_filteredClubs[_highlightedClubIndex]);
-                _preventDefaultOnClubInput = false;
-            }
-            else
-            {
-                _preventDefaultOnClubInput = true;
-            }
-        }
-        else if (e.Key == "Tab")
-        {
-            if (_showClubDropdown && _filteredClubs.Count > 0)
-            {
-                SelectClub(_filteredClubs[_highlightedClubIndex]);
-            }
-
-            _preventDefaultOnClubInput = false;
-        }
-        else if (e.Key == "Escape")
-        {
-            _showClubDropdown = false;
-            _preventDefaultOnClubInput = true;
-        }
-        else
-        {
-            _preventDefaultOnClubInput = false;
-        }
+        _selectedClubId = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : null;
     }
 
     private async Task HandleSubmit()
@@ -538,7 +431,6 @@
         _selectedAthleteSlug = string.Empty;
         _bodyWeightText = string.Empty;
         _errorMessage = null;
-        _clubSearchText = string.Empty;
         _selectedClubId = null;
         _selectedAthleteGender = null;
         _eligibleAgeCategorySlugs = [];
