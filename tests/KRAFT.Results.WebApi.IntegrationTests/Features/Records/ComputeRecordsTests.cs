@@ -1248,6 +1248,82 @@ public sealed class ComputeRecordsTests(CollectionFixture fixture) : IAsyncLifet
     }
 
     [Fact]
+    public async Task WhenRecordHoldingAttemptDeleted_RecordsRevoked_SlotsRebuilt()
+    {
+        // Arrange
+        const int weightCategoryId = TestSeedConstants.WeightCategory.Id93Kg;
+
+        string athleteASlug = await CreateAthleteAsync("CmpDa1", "m", new DateOnly(1950, 1, 1));
+        int participationAId = await AddParticipantAsync(_rawMeetId, athleteASlug, 90.0m);
+
+        await RecordAttemptAsync(_rawMeetId, participationAId, Discipline.Squat, 1, 211.0m);
+        await RecordAttemptAsync(_rawMeetId, participationAId, Discipline.Bench, 1, 140.0m);
+        await RecordAttemptAsync(_rawMeetId, participationAId, Discipline.Deadlift, 1, 260.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+        RecordComputationService service = scope.ServiceProvider.GetRequiredService<RecordComputationService>();
+
+        await SeedRecordAthlete.ClearSlotAsync(dbContext, weightCategoryId, TestContext.Current.CancellationToken);
+
+        int aSquatAttemptId = await GetAttemptIdAsync(
+            dbContext, participationAId, Discipline.Squat, TestContext.Current.CancellationToken);
+
+        dbContext.ChangeTracker.Clear();
+
+        await service.ComputeRecordsAsync(aSquatAttemptId, CancellationToken.None);
+
+        string athleteBSlug = await CreateAthleteAsync("CmpDa2", "m", new DateOnly(1950, 1, 1));
+        int participationBId = await AddParticipantAsync(_rawMeetId, athleteBSlug, 90.0m);
+
+        await RecordAttemptAsync(_rawMeetId, participationBId, Discipline.Squat, 1, 220.0m);
+        await RecordAttemptAsync(_rawMeetId, participationBId, Discipline.Bench, 1, 140.0m);
+        await RecordAttemptAsync(_rawMeetId, participationBId, Discipline.Deadlift, 1, 260.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        int bSquatAttemptId = await GetAttemptIdAsync(
+            dbContext, participationBId, Discipline.Squat, TestContext.Current.CancellationToken);
+
+        dbContext.ChangeTracker.Clear();
+
+        await service.ComputeRecordsAsync(bSquatAttemptId, CancellationToken.None);
+
+        List<RecordEntity> bRecords = await dbContext.Set<RecordEntity>()
+            .Where(r => r.AttemptId == bSquatAttemptId)
+            .Where(r => r.IsCurrent)
+            .Where(r => r.RecordCategoryId == RecordCategory.Squat)
+            .ToListAsync(CancellationToken.None);
+
+        bRecords.ShouldNotBeEmpty(); // pre-condition: B's squat holds the slot
+
+        // Act
+        HttpResponseMessage deleteResponse = await _authorizedHttpClient.DeleteAsync(
+            $"/meets/{_rawMeetId}/participants/{participationBId}/attempts/{(int)Discipline.Squat}/1",
+            CancellationToken.None);
+        deleteResponse.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        dbContext.ChangeTracker.Clear();
+
+        // Assert
+        bool bSquatExists = await dbContext.Set<Attempt>()
+            .AnyAsync(a => a.AttemptId == bSquatAttemptId, CancellationToken.None);
+
+        bSquatExists.ShouldBeFalse();
+
+        List<RecordEntity> aRestoredRecords = await dbContext.Set<RecordEntity>()
+            .Where(r => r.AttemptId == aSquatAttemptId)
+            .Where(r => r.IsCurrent)
+            .Where(r => r.RecordCategoryId == RecordCategory.Squat)
+            .ToListAsync(CancellationToken.None);
+
+        aRestoredRecords.ShouldNotBeEmpty();
+        aRestoredRecords.ShouldAllBe(r => r.Weight == 211m);
+    }
+
+    [Fact]
     public async Task WhenParticipantsRemovedBackToBack_WhileRebuildRestoresRecords_BothRemovalsSucceed()
     {
         // Arrange

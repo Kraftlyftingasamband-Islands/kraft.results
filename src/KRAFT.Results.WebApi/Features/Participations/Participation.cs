@@ -173,6 +173,24 @@ internal sealed class Participation : AggregateRoot
         Raise(new AttemptRecordedEvent(ParticipationId));
     }
 
+    internal void RemoveAttempt(Attempt attempt, ResultInputs inputs)
+    {
+        Attempts.Remove(attempt);
+
+        if (Attempts.Count > 0)
+        {
+            ApplyResultInputs(inputs);
+            return;
+        }
+
+        // With no attempts left the lifter is as newly added: not bombed out, which ApplyResultInputs would report.
+        Squat = 0;
+        Benchpress = 0;
+        Deadlift = 0;
+        Total = 0;
+        Disqualified = false;
+    }
+
     internal void AssignRanking(Ranking ranking)
     {
         Place = ranking.Place;

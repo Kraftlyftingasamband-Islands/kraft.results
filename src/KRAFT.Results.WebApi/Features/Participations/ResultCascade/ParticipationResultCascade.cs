@@ -75,6 +75,11 @@ internal sealed class ParticipationResultCascade(
             slots.UnionWith(vacated.RevokedSlots);
         }
 
+        if (scope is CascadeScope.ParticipationScope participationScope)
+        {
+            slots.UnionWith(participationScope.RevokedSlots);
+        }
+
         _logger.LogInformation(
             "Result cascade for {Scope} updated {ParticipationCount} participations and enqueued {SlotCount} record slots",
             scope,
