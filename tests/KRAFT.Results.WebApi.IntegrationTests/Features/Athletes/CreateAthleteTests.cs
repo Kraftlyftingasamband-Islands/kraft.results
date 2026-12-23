@@ -1,9 +1,12 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.ValueObjects;
 
 using Shouldly;
 
@@ -88,6 +91,70 @@ public sealed class CreateAthleteTests(CollectionFixture fixture)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ReturnsBadRequestWithClubRequired_WhenClubIsMissing()
+    {
+        // Arrange
+        CreateAthleteCommand command = new CreateAthleteCommandBuilder()
+            .WithClubId(null)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe("Athletes.ClubRequired");
+    }
+
+    [Fact]
+    public async Task CreatesNoAthlete_WhenClubIsMissing()
+    {
+        // Arrange
+        CreateAthleteCommand command = new CreateAthleteCommandBuilder()
+            .WithClubId(null)
+            .Build();
+        string slug = Slug.Create($"{command.FirstName} {command.LastName}");
+
+        // Act
+        await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        HttpResponseMessage details = await _authorizedHttpClient.GetAsync($"{Path}/{slug}", CancellationToken.None);
+        details.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task ReturnsCreated_WhenForeignGuestHasClubOfTheirCountry()
+    {
+        // Arrange
+        CreateClubCommand clubCommand = new CreateClubCommandBuilder().WithCountryCode("SWE").Build();
+        HttpResponseMessage clubResponse = await _authorizedHttpClient.PostAsJsonAsync("/teams", clubCommand, CancellationToken.None);
+        clubResponse.EnsureSuccessStatusCode();
+        int clubId = int.Parse(clubResponse.Headers.Location!.ToString().TrimStart('/'), System.Globalization.CultureInfo.InvariantCulture);
+
+        CreateAthleteCommand command = new CreateAthleteCommandBuilder()
+            .WithCountryCode("SWE")
+            .WithClubId(clubId)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        try
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{Path}/{Slug.Create($"{command.FirstName} {command.LastName}")}", CancellationToken.None);
+            await _authorizedHttpClient.DeleteAsync($"/teams/{Slug.Create(clubCommand.Title)}", CancellationToken.None);
+        }
     }
 
     [Fact]

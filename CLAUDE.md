@@ -87,7 +87,7 @@ JWT Bearer tokens. `TokenProvider` generates tokens, `IHttpContextService` extra
 
 ### Test data seeding
 
-Create test data through HTTP endpoints, not raw SQL. Tests should drive the real API workflow. SQL is acceptable only for fields that have no write endpoint (Bans, and `Meets.ShowBodyWeight`, which only old meets with unknown body weights have off) and for Place when the meet has `CalculatePlaces = false` (otherwise places are calculated in GET endpoints). TeamPoints is a computed field derived from meet placements — use the computation endpoint when available. When adding or updating an endpoint that makes a previously SQL-only field settable through the API, migrate any remaining test SQL for that field to use the endpoint, and update this section to reflect the current state (see #433).
+Create test data through HTTP endpoints, not raw SQL. Tests should drive the real API workflow. SQL is acceptable only for fields that have no write endpoint (Bans; `Meets.ShowBodyWeight`, which only old meets with unknown body weights have off; and `Athletes.TeamId = NULL`, because `POST /athletes` requires a club and only athletes registered before that rule have none) and for Place when the meet has `CalculatePlaces = false` (otherwise places are calculated in GET endpoints). TeamPoints is a computed field derived from meet placements — use the computation endpoint when available. When adding or updating an endpoint that makes a previously SQL-only field settable through the API, migrate any remaining test SQL for that field to use the endpoint, and update this section to reflect the current state (see #433).
 
 #### Seeding recipe
 

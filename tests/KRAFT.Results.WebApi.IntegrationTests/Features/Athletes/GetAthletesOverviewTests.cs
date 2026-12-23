@@ -59,7 +59,7 @@ public sealed class GetAthletesOverviewTests(CollectionFixture fixture) : IAsync
         _unpublishedSlug = await CreateAthleteAsync("Unpublished", "ISL", icelandicClubId);
         _upcomingSlug = await CreateAthleteAsync("Upcoming", "ISL", icelandicClubId);
         _foreignGuestSlug = await CreateAthleteAsync("Guest", "SWE", foreignClubId);
-        _foreignWithoutClubSlug = await CreateAthleteAsync("Clubless", "SWE", null);
+        _foreignWithoutClubSlug = await CreateAthleteWithoutClubAsync("Clubless", "SWE", foreignClubId);
         _foreignWithIcelandicClubSlug = await CreateAthleteAsync("Örn", "NOR", icelandicClubId);
         _icelandicWithForeignClubSlug = await CreateAthleteAsync("Ari", "ISL", foreignClubId);
         _onlyDisqualifiedSlug = await CreateAthleteAsync("Bombed", "ISL", icelandicClubId);
@@ -502,7 +502,15 @@ public sealed class GetAthletesOverviewTests(CollectionFixture fixture) : IAsync
         return (slug, clubId);
     }
 
-    private async Task<string> CreateAthleteAsync(string prefix, string countryCode, int? clubId, string gender = "m")
+    // The API always gives an athlete a club; athletes registered before that rule may have none.
+    private async Task<string> CreateAthleteWithoutClubAsync(string prefix, string countryCode, int clubId)
+    {
+        string slug = await CreateAthleteAsync(prefix, countryCode, clubId);
+        await fixture.ExecuteSqlAsync($"UPDATE Athletes SET TeamId = NULL WHERE Slug = {slug}");
+        return slug;
+    }
+
+    private async Task<string> CreateAthleteAsync(string prefix, string countryCode, int clubId, string gender = "m")
     {
         string firstName = $"{prefix}{_suffix}";
         string lastName = "Ov";

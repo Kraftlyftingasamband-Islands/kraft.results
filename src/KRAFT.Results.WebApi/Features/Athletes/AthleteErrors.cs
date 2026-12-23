@@ -28,6 +28,10 @@ internal static class AthleteErrors
         "Athletes.DateOfBirthInFuture",
         "Fæðingardagur má ekki vera í framtíðinni.");
 
+    internal static Error ClubRequired => new(
+        "Athletes.ClubRequired",
+        "A club is required.");
+
     internal static Error AthleteNotFound => new(
         AthleteNotFoundCode,
         "Athlete not found.");

@@ -115,5 +115,5 @@ public sealed class RaisesAthleteResultInputsChangedEventTests
     }
 
     private static WebApi.Features.Athletes.Athlete CreateAthlete(User creator) =>
-        WebApi.Features.Athletes.Athlete.Create(creator, "John", "Doe", "m", Country.Iceland, DateOfBirth, null).FromResult();
+        WebApi.Features.Athletes.Athlete.Create(creator, "John", "Doe", "m", Country.Iceland, DateOfBirth, new ClubBuilder().Build()).FromResult();
 }

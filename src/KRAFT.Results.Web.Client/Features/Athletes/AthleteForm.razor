@@ -10,7 +10,7 @@
 
 <UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
 
-<EditForm Model="_model" OnValidSubmit="HandleValidSubmit" FormName="athlete-form" class="athlete-form">
+<EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmit" FormName="athlete-form" class="athlete-form">
     <DataAnnotationsValidator />
 
     <div class="form-layout">
@@ -99,16 +99,26 @@
                         <label class="form-label" for="team">Félag</label>
                         <InputSelect id="team"
                                      class="form-input form-select"
-                                     aria-describedby="@GetAriaDescribedBy("team-hint")"
+                                     aria-required="@(ClubRequired ? "true" : null)"
+                                     aria-describedby="@GetAriaDescribedBy(ClubRequired ? "team-error" : "team-hint")"
                                      @bind-Value="_model.ClubId"
                                      disabled="@_isSaving">
-                            <option value="0">-- Valfrjálst --</option>
+                            <option value="0">@(ClubRequired ? "-- Veldu félag --" : "-- Valfrjálst --")</option>
                             @foreach (ClubOption club in Clubs)
                             {
                                 <option value="@club.Id">@club.Title</option>
                             }
                         </InputSelect>
-                        <span id="team-hint" class="form-hint">Valfrjálst</span>
+                        @if (ClubRequired)
+                        {
+                            <div id="team-error">
+                                <ValidationMessage For="@(() => _model.ClubId)" />
+                            </div>
+                        }
+                        else
+                        {
+                            <span id="team-hint" class="form-hint">Valfrjálst</span>
+                        }
                     </div>
 
                 </fieldset>
@@ -153,7 +163,11 @@
 </EditForm>
 
 @code {
+    private const string ClubRequiredMessage = "Vinsamlegast veldu félag";
+
     private readonly AthleteFormModel _model = new();
+    private EditContext _editContext = null!;
+    private ValidationMessageStore _clubMessages = null!;
     private bool _initialized;
     private FormSnapshot _savedSnapshot = null!;
     private bool _previewOpen;
@@ -179,6 +193,10 @@
 
     [Parameter]
     public AthleteFormInitialValues? InitialValues { get; set; }
+
+    // Only a new athlete must have a club; existing athletes without one stay editable.
+    [Parameter]
+    public bool ClubRequired { get; set; }
 
     private bool HasError => !string.IsNullOrEmpty(_saveError);
 
@@ -219,7 +237,29 @@
 
     protected override void OnInitialized()
     {
+        _editContext = new EditContext(_model);
+        _clubMessages = new ValidationMessageStore(_editContext);
+        _editContext.OnValidationRequested += (_, _) => ValidateClub();
+        _editContext.OnFieldChanged += (_, e) =>
+        {
+            if (e.FieldIdentifier.FieldName == nameof(AthleteFormModel.ClubId))
+            {
+                ValidateClub();
+            }
+        };
         _savedSnapshot = FormSnapshot.Of(_model);
+    }
+
+    private void ValidateClub()
+    {
+        _clubMessages.Clear();
+
+        if (ClubRequired && _model.ClubId == 0)
+        {
+            _clubMessages.Add(() => _model.ClubId, ClubRequiredMessage);
+        }
+
+        _editContext.NotifyValidationStateChanged();
     }
 
     private string GetAriaDescribedBy(string fieldErrorId, string? hintId = null)

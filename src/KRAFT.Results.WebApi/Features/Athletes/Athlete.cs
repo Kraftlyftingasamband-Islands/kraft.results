@@ -45,7 +45,7 @@ internal sealed class Athlete : AggregateRoot
 
     public ICollection<Ban> Bans { get; } = [];
 
-    internal static Result<Athlete> Create(User creator, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club? club)
+    internal static Result<Athlete> Create(User creator, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club club)
     {
         if (string.IsNullOrWhiteSpace(firstName))
         {

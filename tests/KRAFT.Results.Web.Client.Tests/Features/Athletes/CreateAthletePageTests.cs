@@ -17,6 +17,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Athletes;
 public sealed class CreateAthletePageTests : IDisposable
 {
     private readonly BunitContext _context = new();
+    private int _postCount;
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -183,6 +184,79 @@ public sealed class CreateAthletePageTests : IDisposable
     }
 
     [Fact]
+    public void StartsClubAtChooseClubPlaceholder()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement placeholder = cut.Find("#team option[value='0']");
+            placeholder.TextContent.ShouldBe("-- Veldu félag --");
+            cut.Find("#team").GetAttribute("value").ShouldBe("0");
+        });
+    }
+
+    [Fact]
+    public void MarksClubAsRequiredWithoutOptionalHint()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#team").GetAttribute("aria-required").ShouldBe("true");
+            cut.FindAll("#team-hint").ShouldBeEmpty();
+            cut.Find("form").TextContent.ShouldNotContain("Valfrjálst");
+        });
+    }
+
+    [Fact]
+    public void ShowsClubRequiredAndDoesNotSave_WhenSubmittedWithoutClub()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+        cut.WaitForAssertion(() => cut.Find("#first-name"));
+        cut.Find("#first-name").Input("Kristín");
+        cut.Find("#last-name").Input("Þórhallsdóttir");
+        cut.Find("#date-of-birth").Change("1984-08-19");
+        cut.Find("#gender").Change("f");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.Find("#team-error").TextContent.ShouldContain("Vinsamlegast veldu félag");
+        _postCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ClearsClubRequired_WhenClubIsChosen()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+        cut.WaitForAssertion(() => cut.Find("form"));
+        cut.Find("form").Submit();
+        cut.Find("#team-error").TextContent.ShouldContain("Vinsamlegast veldu félag");
+
+        // Act
+        cut.Find("#team").Change("1");
+
+        // Assert
+        cut.Find("#team-error").TextContent.ShouldNotContain("Vinsamlegast veldu félag");
+    }
+
+    [Fact]
     public void ShowsErrorAndKeepsValues_WhenSaveFails()
     {
         // Arrange
@@ -193,6 +267,7 @@ public sealed class CreateAthletePageTests : IDisposable
         cut.Find("#last-name").Input("Þórhallsdóttir");
         cut.Find("#date-of-birth").Change("1984-08-19");
         cut.Find("#gender").Change("f");
+        cut.Find("#team").Change("1");
 
         // Act
         cut.Find("form").Submit();
@@ -218,7 +293,7 @@ public sealed class CreateAthletePageTests : IDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(bool delay = false, HttpStatusCode saveStatus = HttpStatusCode.Created)
     {
-        CreateAthletePageMockHandler handler = new(delay, saveStatus);
+        CreateAthletePageMockHandler handler = new(delay, saveStatus, () => _postCount++);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -235,7 +310,7 @@ public sealed class CreateAthletePageTests : IDisposable
         RegisterImageConfiguration();
     }
 
-    private sealed class CreateAthletePageMockHandler(bool delay = false, HttpStatusCode saveStatus = HttpStatusCode.Created) : HttpMessageHandler
+    private sealed class CreateAthletePageMockHandler(bool delay, HttpStatusCode saveStatus, Action onPost) : HttpMessageHandler
     {
         private static readonly List<CountrySummary> DefaultCountries =
         [
@@ -274,6 +349,7 @@ public sealed class CreateAthletePageTests : IDisposable
 
             if (request.Method == HttpMethod.Post)
             {
+                onPost();
                 return new HttpResponseMessage(saveStatus);
             }
 
