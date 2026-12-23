@@ -33,8 +33,12 @@ internal sealed class EntrySaveTracker
         }
     }
 
-    internal Task RetryAsync() =>
-        Task.WhenAll(_rows.Values.Where(r => r.Counts.RetriesUsedUp > 0).Select(r => r.Retry()).ToList());
+    // Each retry reports back into _rows, so the rows are copied before any of them runs.
+    internal Task RetryAsync()
+    {
+        List<Row> rows = [.. _rows.Values.Where(r => r.Counts.RetriesUsedUp > 0)];
+        return Task.WhenAll(rows.Select(r => r.Retry()).ToList());
+    }
 
     private sealed record Row(EntrySaveCounts Counts, Func<Task> Retry);
 }

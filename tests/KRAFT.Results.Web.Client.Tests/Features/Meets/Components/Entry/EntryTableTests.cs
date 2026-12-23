@@ -386,6 +386,23 @@ public sealed class EntryTableTests : IDisposable
     }
 
     [Fact]
+    public async Task KeepsTheMark_WhenAFailedFieldIsEditedWhileItsRetryWaits()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.FailNextWrites = 1;
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        await WaitForRetryTimerAsync(cut);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "207,5", good: true);
+
+        // Assert
+        Field(cut, Discipline.Squat, 1).ClassList.ShouldContain("is-unsaved");
+        _http.Writes.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task KeepsTheLiftersSaveOrder_WhileARetryWaits()
     {
         // Arrange

@@ -465,6 +465,26 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public async Task HidesRetry_WhenAFailedValueNoLongerPassesTheChecks()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        _writes.Status = HttpStatusCode.InternalServerError;
+        _ = CommitAsync(cut, 1, Discipline.Squat, 2, "200");
+        await UseUpRetriesAsync(cut);
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
+        _writes.Status = HttpStatusCode.NoContent;
+
+        // Act: a first round above the second puts both out of order.
+        await CommitAsync(cut, 1, Discipline.Squat, 1, "210");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".entry-save-retry").ShouldBeEmpty());
+        StatusText(cut).ShouldBe("2 óvistaðar");
+    }
+
+    [Fact]
     public async Task AsksBeforeLeaving_WhenValuesAreUnsaved()
     {
         // Arrange

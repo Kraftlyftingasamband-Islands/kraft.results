@@ -226,8 +226,12 @@
         slot.Text = AttemptChecks.TryRead(text, out decimal weight) ? DisplayFormat.AttemptWeight(weight) : text;
         slot.Good = slot.IsEmpty || e.Good;
 
-        // The new value replaces the failed one, and gets its own retries.
-        slot.Failure = null;
+        // The new value replaces the failed one, and gets its own retries. A retry that is waiting sends the new
+        // value, so the field stays marked until it is through.
+        if (slot.Failure is not SaveFailure.Retrying)
+        {
+            slot.Failure = null;
+        }
 
         // A change can make another round of the discipline valid again, so each of its rounds is looked at.
         List<Task> saves = [];
@@ -255,9 +259,9 @@
     private Task RetryAsync()
     {
         List<Task> saves = [];
-        foreach (((Discipline discipline, short round), EntrySlot slot) in _slots)
+        foreach ((Discipline discipline, short round) in _slots.Keys)
         {
-            if (slot.UnsavedFailure is SaveFailure.RetriesUsedUp && _queued.Add((discipline, round)))
+            if (CanRetry(discipline, round) && _queued.Add((discipline, round)))
             {
                 saves.Add(_saves.EnqueueAsync(() => SaveAsync(discipline, round, retries: 0)));
             }
@@ -265,6 +269,10 @@
 
         return Task.WhenAll(saves);
     }
+
+    // A value that no longer passes the checks waits for an edit, not for "Reyna aftur".
+    private bool CanRetry(Discipline discipline, short round) =>
+        _slots[(discipline, round)].UnsavedFailure is SaveFailure.RetriesUsedUp && IsReadyToSave(discipline, round);
 
     // The retries wait inside the lifter's queue, so a later save of this lifter never overtakes a failed one.
     private async Task SaveAsync(Discipline discipline, short round, int retries)
@@ -387,7 +395,7 @@
             new EntrySaveCounts(
                 Unsaved: _slots.Values.Count(s => !s.IsSaved),
                 Sending: _sending,
-                RetriesUsedUp: _slots.Values.Count(s => s.UnsavedFailure is SaveFailure.RetriesUsedUp)),
+                RetriesUsedUp: _slots.Keys.Count(k => CanRetry(k.Item1, k.Item2))),
             RetryAsync);
 
     public void Dispose()
