@@ -1,0 +1,102 @@
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Clubs
+
+@inject HttpClient HttpClient
+@inject TimeProvider TimeProvider
+
+<div class="club-history-admin">
+    <AthleteClubHistory Rows="@_rows" OnEdit="ShowCorrectDialog">
+        <HeadingAction>
+            <button type="button" id="add-club-history-entry" class="btn-action" @onclick="ShowAddDialog">Skrá félagaskipti</button>
+        </HeadingAction>
+    </AthleteClubHistory>
+
+    @if (!string.IsNullOrEmpty(_loadError))
+    {
+        <p class="club-history-load-error" role="alert">@_loadError</p>
+    }
+
+    <AddClubHistoryEntryDialog @ref="_addDialog"
+                               Id="add-club-history-dialog"
+                               Slug="@Slug"
+                               AthleteName="@AthleteName"
+                               CurrentClub="@CurrentClub"
+                               Entries="@_entries"
+                               Clubs="@_clubs"
+                               OnSaved="HandleChanged" />
+
+    <CorrectClubHistoryEntryDialog @ref="_correctDialog"
+                                   Id="correct-club-history-dialog"
+                                   Slug="@Slug"
+                                   AthleteName="@AthleteName"
+                                   CanRemove="@(_entries.Count > 1)"
+                                   Clubs="@_clubs"
+                                   OnSaved="HandleChanged" />
+</div>
+
+@code {
+    private List<AthleteClubHistoryEntryDetails> _entries = [];
+    private List<ClubHistoryRow> _rows = [];
+    private List<ClubOption> _clubs = [];
+    private string? _loadError;
+    private AddClubHistoryEntryDialog? _addDialog;
+    private CorrectClubHistoryEntryDialog? _correctDialog;
+
+    [Parameter, EditorRequired]
+    public string Slug { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string AthleteName { get; set; } = string.Empty;
+
+    // Lets the page refresh what the change affects elsewhere, such as the current club in the hero.
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+
+    private string? CurrentClub =>
+        _entries.Where(e => e.StartDate <= Today).OrderByDescending(e => e.StartDate).FirstOrDefault()?.Club;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Task loadEntries = LoadEntriesAsync();
+        Task loadClubs = LoadClubsAsync();
+        await Task.WhenAll(loadEntries, loadClubs);
+    }
+
+    private async Task LoadEntriesAsync()
+    {
+        try
+        {
+            _entries = await HttpClient.GetFromJsonAsync<List<AthleteClubHistoryEntryDetails>>($"/athletes/{Slug}/clubhistory/entries") ?? [];
+            _rows = [.. _entries.Select(ClubHistoryRow.For)];
+            _loadError = null;
+        }
+        catch (HttpRequestException)
+        {
+            _loadError = "Ekki tókst að sækja félagasöguna.";
+        }
+    }
+
+    private async Task LoadClubsAsync()
+    {
+        try
+        {
+            _clubs = await HttpClient.GetFromJsonAsync<List<ClubOption>>("/teams/options") ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            // Without the list the dialogs offer only the clubs already in the history.
+        }
+    }
+
+    private Task ShowAddDialog() => _addDialog?.ShowAsync(Today) ?? Task.CompletedTask;
+
+    private Task ShowCorrectDialog(AthleteClubHistoryEntryDetails entry) => _correctDialog?.ShowAsync(entry) ?? Task.CompletedTask;
+
+    private async Task HandleChanged()
+    {
+        await LoadEntriesAsync();
+        await OnChanged.InvokeAsync();
+    }
+}

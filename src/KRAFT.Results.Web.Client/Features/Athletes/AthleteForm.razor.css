@@ -1,0 +1,8 @@
+.athlete-form-club {
+    padding-block: 0.625rem;
+    color: var(--color-text);
+}
+
+.athlete-form-club a {
+    color: var(--color-primary);
+}

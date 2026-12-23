@@ -1,0 +1,204 @@
+@using System.Globalization
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Clubs
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@Id" class="club-history-dialog" aria-labelledby="@($"{Id}-title")" @oncancel="CloseAsync">
+    <form class="edit-dialog-content" @onsubmit="HandleSave">
+        <h2 id="@($"{Id}-title")" class="edit-dialog-title">Skrá félagaskipti</h2>
+        <p class="edit-dialog-context">@Context</p>
+
+        <div class="edit-dialog-field">
+            <label class="form-label" for="@($"{Id}-club")">Nýtt félag</label>
+            <select id="@($"{Id}-club")" class="form-input form-select" @onchange="HandleClubChange">
+                <option value="" selected="@(_clubId is null)">-- Veldu félag --</option>
+                @foreach (ClubOption club in Clubs)
+                {
+                    <option value="@club.Id" selected="@(club.Id == _clubId)">@club.Title</option>
+                }
+            </select>
+        </div>
+
+        <div class="edit-dialog-field">
+            <label class="form-label" for="@($"{Id}-date")">Tók gildi</label>
+            <input id="@($"{Id}-date")"
+                   class="form-input"
+                   type="date"
+                   value="@(_startDate is DateOnly date ? DisplayFormat.IsoDate(date) : string.Empty)"
+                   @onchange="HandleDateChange" />
+        </div>
+
+        @if (ShowsExemption)
+        {
+            <div class="edit-dialog-move club-history-exemption" role="status">
+                @ExemptionMessage
+                <label class="club-history-exemption-check">
+                    <input id="@($"{Id}-exemption")" type="checkbox" checked="@_hasBoardExemption" @onchange="HandleExemptionChange" />
+                    Undanþága stjórnar
+                </label>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <p class="edit-dialog-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="edit-dialog-actions">
+            <button type="button" class="edit-dialog-cancel" @onclick="CloseAsync" disabled="@_isSaving">Hætta við</button>
+            <button type="submit" class="btn-action" disabled="@(!CanSave)" aria-busy="@_isSaving">
+                @if (_isSaving)
+                {
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <span>Vista</span>
+                }
+            </button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    private const string OneSwitchPerYear = "Aðeins má skipta einu sinni á ári nema stjórn KRAFT veiti undanþágu.";
+
+    private int? _clubId;
+    private DateOnly? _startDate;
+    private DateOnly? _otherSwitch;
+    private bool _apiNeedsExemption;
+    private bool _hasBoardExemption;
+    private bool _isSaving;
+    private string? _errorMessage;
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Slug { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string AthleteName { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? CurrentClub { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AthleteClubHistoryEntryDetails> Entries { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyCollection<ClubOption> Clubs { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public EventCallback OnSaved { get; set; }
+
+    private string Context => CurrentClub is null ? AthleteName : $"{AthleteName}, nú í {CurrentClub}";
+
+    private string ExemptionMessage =>
+        _otherSwitch is DateOnly otherSwitch
+            ? $"Skipti síðast um félag {DisplayFormat.Date(otherSwitch)}. {OneSwitchPerYear}"
+            : OneSwitchPerYear;
+
+    private bool ShowsExemption => _otherSwitch is not null || _apiNeedsExemption;
+
+    private bool CanSave =>
+        _clubId is not null
+        && _startDate is not null
+        && !_isSaving
+        && (!ShowsExemption || _hasBoardExemption);
+
+    public async Task ShowAsync(DateOnly defaultStartDate)
+    {
+        _clubId = null;
+        _startDate = defaultStartDate;
+        _apiNeedsExemption = false;
+        _hasBoardExemption = false;
+        _errorMessage = null;
+        UpdateOtherSwitch();
+
+        await InvokeAsync(StateHasChanged);
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", Id);
+    }
+
+    private async Task CloseAsync()
+    {
+        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", Id);
+    }
+
+    private void HandleClubChange(ChangeEventArgs e)
+    {
+        _clubId = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : null;
+        _errorMessage = null;
+    }
+
+    private void HandleDateChange(ChangeEventArgs e)
+    {
+        _startDate = DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out DateOnly date) ? date : null;
+        _apiNeedsExemption = false;
+        _errorMessage = null;
+        UpdateOtherSwitch();
+    }
+
+    private void HandleExemptionChange(ChangeEventArgs e)
+    {
+        _hasBoardExemption = e.Value is true || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void UpdateOtherSwitch()
+    {
+        _otherSwitch = _startDate is DateOnly date
+            ? ClubSwitchRule.OtherSwitchInYear([.. Entries.Select(e => e.StartDate)], date)
+            : null;
+
+        if (!ShowsExemption)
+        {
+            _hasBoardExemption = false;
+        }
+    }
+
+    private async Task HandleSave()
+    {
+        if (!CanSave || _clubId is not int clubId || _startDate is not DateOnly startDate)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            AddClubHistoryEntryCommand command = new(clubId, startDate, ShowsExemption && _hasBoardExemption);
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync($"/athletes/{Slug}/clubhistory", command);
+
+            if (response.IsSuccessStatusCode)
+            {
+                await CloseAsync();
+                await OnSaved.InvokeAsync();
+                return;
+            }
+
+            ErrorResponse? error = await ClubHistoryErrorMessages.ReadErrorAsync(response);
+
+            if (error?.Code == ErrorCodes.ClubHistoryOneSwitchPerYear)
+            {
+                _apiNeedsExemption = true;
+                _hasBoardExemption = false;
+                return;
+            }
+
+            _errorMessage = ClubHistoryErrorMessages.For(response.StatusCode, error);
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = ClubHistoryErrorMessages.Generic;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

@@ -18,6 +18,7 @@ public sealed class CreateAthletePageTests : IDisposable
 {
     private readonly BunitContext _context = new();
     private int _postCount;
+    private string? _postBody;
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -114,7 +115,7 @@ public sealed class CreateAthletePageTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             string[] lines = [.. cut.FindAll("#athlete-preview .effects-list li").Select(l => l.TextContent)];
-            lines.ShouldBe(["Aðeins fæðingarárið sést á síðunni", "Nýtt félag gildir á næstu mótum, eldri úrslit haldast"]);
+            lines.ShouldBe(["Aðeins fæðingarárið sést á síðunni"]);
         });
     }
 
@@ -257,6 +258,47 @@ public sealed class CreateAthletePageTests : IDisposable
     }
 
     [Fact]
+    public void PresetsClubStartDateToFirstOfJanuaryThisYear()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement input = cut.Find("#club-start-date");
+            cut.Find("label[for='club-start-date']").TextContent.ShouldBe("Í félaginu frá");
+            input.GetAttribute("value").ShouldBe($"{DateTime.Today.Year}-01-01");
+            input.HasAttribute("max").ShouldBeFalse();
+        });
+    }
+
+    [Fact]
+    public void SendsChosenClubStartDate()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+        cut.WaitForAssertion(() => cut.Find("#first-name"));
+        cut.Find("#first-name").Input("Kristín");
+        cut.Find("#last-name").Input("Þórhallsdóttir");
+        cut.Find("#date-of-birth").Change("1984-08-19");
+        cut.Find("#gender").Change("f");
+        cut.Find("#team").Change("1");
+        cut.Find("#club-start-date").Change("2031-03-15");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _postBody.ShouldNotBeNull());
+        _postBody!.ShouldContain("\"clubStartDate\":\"2031-03-15\"");
+    }
+
+    [Fact]
     public void ShowsErrorAndKeepsValues_WhenSaveFails()
     {
         // Arrange
@@ -293,7 +335,11 @@ public sealed class CreateAthletePageTests : IDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(bool delay = false, HttpStatusCode saveStatus = HttpStatusCode.Created)
     {
-        CreateAthletePageMockHandler handler = new(delay, saveStatus, () => _postCount++);
+        CreateAthletePageMockHandler handler = new(delay, saveStatus, body =>
+        {
+            _postCount++;
+            _postBody = body;
+        });
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -310,7 +356,7 @@ public sealed class CreateAthletePageTests : IDisposable
         RegisterImageConfiguration();
     }
 
-    private sealed class CreateAthletePageMockHandler(bool delay, HttpStatusCode saveStatus, Action onPost) : HttpMessageHandler
+    private sealed class CreateAthletePageMockHandler(bool delay, HttpStatusCode saveStatus, Action<string> onPost) : HttpMessageHandler
     {
         private static readonly List<CountrySummary> DefaultCountries =
         [
@@ -349,7 +395,7 @@ public sealed class CreateAthletePageTests : IDisposable
 
             if (request.Method == HttpMethod.Post)
             {
-                onPost();
+                onPost(await request.Content!.ReadAsStringAsync(cancellationToken));
                 return new HttpResponseMessage(saveStatus);
             }
 

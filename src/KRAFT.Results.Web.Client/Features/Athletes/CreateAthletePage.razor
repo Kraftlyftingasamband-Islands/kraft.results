@@ -23,8 +23,7 @@
                      Clubs="data.Clubs"
                      OnSubmit="HandleSubmit"
                      SubmitLabel="Vista"
-                     BackUrl="/athletes"
-                     ClubRequired="true" />
+                     BackUrl="/athletes" />
     </ChildContent>
 </DataLoader>
 
@@ -63,7 +62,8 @@
                 values.CountryCode,
                 values.ClubId,
                 values.DateOfBirth,
-                values.Gender);
+                values.Gender,
+                values.ClubStartDate);
 
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync("/athletes", command);
 

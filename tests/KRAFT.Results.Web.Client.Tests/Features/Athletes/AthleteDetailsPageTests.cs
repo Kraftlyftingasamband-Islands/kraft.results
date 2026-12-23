@@ -137,6 +137,65 @@ public sealed class AthleteDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ClubHistory_ShowsSectionAndNavLinkToAdmin_WhenHistoryIsEmpty()
+    {
+        // Arrange
+        RegisterHttpClient(isAdmin: true);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h2#felog").Count.ShouldBe(1));
+        cut.Find("#add-club-history-entry").TextContent.ShouldBe("Skrá félagaskipti");
+        cut.FindAll("a.section-nav-link").Select(a => a.TextContent.Trim()).ShouldBe(["Félög"]);
+    }
+
+    [Fact]
+    public void ClubHistory_ShowsAdminEntriesWithExactDates_ForAdmin()
+    {
+        // Arrange
+        RegisterHttpClient(
+            isAdmin: true,
+            clubHistory: ClubHistory,
+            adminClubHistory:
+            [
+                new(7, 4, "Breiðablik", "breidablik", "BRE", null, new DateOnly(2027, 1, 1), false, false, 2027, null),
+                new(6, 3, "Stjarnan", "stjarnan", "STJ", null, new DateOnly(2024, 10, 22), false, true, 2024, 2026),
+            ]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-history-detail").Select(d => d.TextContent).ShouldBe(
+        [
+            "Frá 01.01.2027",
+            "Frá 22.10.2024 · Undanþága stjórnar",
+        ]));
+        cut.FindAll(".club-history-table tbody td.club-history-period").Select(td => td.TextContent.Trim()).ShouldBe(["2027\u2013", "2024\u20132026"]);
+    }
+
+    [Fact]
+    public void ClubHistory_ShowsNoAdminActions_ForVisitor()
+    {
+        // Arrange
+        RegisterHttpClient(clubHistory: ClubHistory);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            parameters => parameters.Add(p => p.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("h2#felog").Count.ShouldBe(1));
+        cut.FindAll("#add-club-history-entry").ShouldBeEmpty();
+        cut.FindAll(".club-history-edit").ShouldBeEmpty();
+        cut.FindAll(".club-history-detail").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void ShowsNewAthlete_WhenSlugChanges()
     {
         // Arrange
@@ -1331,15 +1390,18 @@ public sealed class AthleteDetailsPageTests : IDisposable
         bool delay = false,
         AthleteDetails? athlete = null,
         bool isAdmin = false,
-        List<AthleteClubHistoryEntry>? clubHistory = null)
+        List<AthleteClubHistoryEntry>? clubHistory = null,
+        List<AthleteClubHistoryEntryDetails>? adminClubHistory = null)
     {
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
         AthleteDetailsPageMockHandler handler = new(
             records ?? [],
             personalBests ?? [],
             participations ?? [],
             delay,
             athlete,
-            clubHistory);
+            clubHistory,
+            adminClubHistory);
         _handler = handler;
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
@@ -1373,6 +1435,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
             })
             .Build();
         _context.Services.AddSingleton(configuration);
+        _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]

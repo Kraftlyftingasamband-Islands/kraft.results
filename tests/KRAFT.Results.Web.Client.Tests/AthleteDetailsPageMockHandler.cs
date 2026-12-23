@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Clubs;
 
 namespace KRAFT.Results.Web.Client.Tests;
 
@@ -11,7 +12,8 @@ internal sealed class AthleteDetailsPageMockHandler(
     List<AthleteParticipation> participations,
     bool delay = false,
     AthleteDetails? athlete = null,
-    List<AthleteClubHistoryEntry>? clubHistory = null) : HttpMessageHandler
+    List<AthleteClubHistoryEntry>? clubHistory = null,
+    List<AthleteClubHistoryEntryDetails>? adminClubHistory = null) : HttpMessageHandler
 {
     private static readonly AthleteDetails DefaultAthlete = new(
         Slug: "test-athlete",
@@ -76,6 +78,14 @@ internal sealed class AthleteDetailsPageMockHandler(
         else if (path.EndsWith("/participations", StringComparison.OrdinalIgnoreCase))
         {
             response = new(HttpStatusCode.OK) { Content = JsonContent.Create(participations) };
+        }
+        else if (path.EndsWith("/clubhistory/entries", StringComparison.OrdinalIgnoreCase))
+        {
+            response = new(HttpStatusCode.OK) { Content = JsonContent.Create(adminClubHistory ?? []) };
+        }
+        else if (path.Equals("/teams/options", StringComparison.OrdinalIgnoreCase))
+        {
+            response = new(HttpStatusCode.OK) { Content = JsonContent.Create(new List<ClubOption>()) };
         }
         else if (path.EndsWith("/clubhistory", StringComparison.OrdinalIgnoreCase))
         {

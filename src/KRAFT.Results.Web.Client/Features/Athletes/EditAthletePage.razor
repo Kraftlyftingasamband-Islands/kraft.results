@@ -62,7 +62,7 @@
             athlete.DateOfBirth,
             athlete.Gender,
             athlete.CountryCode,
-            athlete.ClubId ?? 0);
+            athlete.Club);
 
         return new EditAthleteData(initialValues, countries, clubs);
     }
@@ -75,7 +75,6 @@
                 values.FirstName,
                 values.LastName,
                 values.CountryCode,
-                values.ClubId,
                 values.DateOfBirth,
                 values.Gender);
 
