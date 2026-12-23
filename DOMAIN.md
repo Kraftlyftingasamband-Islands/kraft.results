@@ -154,6 +154,10 @@ An international meet, or a meet with `CalcPlaces` off, is never in the team com
 
 For many old meets the lifters' exact body weights are unknown, so the class limit was stored as the body weight. `Meet.ShowBodyWeight` is false only for these meets (192 of them, all from 2008 or earlier); every other meet has it true. When it is false, the public meet page shows only the year of birth under a lifter's name in the results table and phone list, with no body weight. The points ranking is unchanged, since it shows the age and weight class, not the body weight. The rankings page (`/rankings`) shows no body weight for these results: `GET /rankings` returns `BodyWeight` null for them, while their points are still calculated from the stored weight, as before. The results-entry page shows and edits body weight for every meet. No form or endpoint sets it: `POST /meets` always stores true and `PUT /meets/{slug}` keeps the stored value. `GET /meets/{slug}` still returns it. Should real weights turn up for such a meet, the value is changed in the database.
 
+### Weight class
+
+A participation's weight class is the era weight category valid on the meet start date, for the athlete's gender, with the smallest upper limit at or above the body weight. Juniors-only classes count only for the `subjunior` and `junior` age categories. The class is set on add and derived again only when an update changes the body weight or the age category. Places, team points and the record slots of both classes are then recalculated. If no class fits, the API answers 400 `Meets.NoMatchingWeightCategory` and changes nothing. Stored classes are not backfilled.
+
 ### Result modes
 
 `Meet.ResultModeId` sets how a meet's age classes are ranked.

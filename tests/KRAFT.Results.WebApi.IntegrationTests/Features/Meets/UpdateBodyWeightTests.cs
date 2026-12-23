@@ -210,10 +210,10 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     }
 
     [Fact]
-    public async Task ReturnsNoContent_WhenBodyWeightIsAtMaximum()
+    public async Task ReturnsNoContent_WhenBodyWeightIsAtHighestClassLimit()
     {
         // Arrange
-        UpdateBodyWeightCommand command = new(400.0m);
+        UpdateBodyWeightCommand command = new(93.0m);
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
@@ -259,8 +259,8 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
         await RecordAttemptForMeet(meetId, heavierParticipationId, Discipline.Bench, 1, 40.0m, true);
         await RecordAttemptForMeet(meetId, heavierParticipationId, Discipline.Deadlift, 1, 120.0m, true);
 
-        // Act — update the lighter participant's body weight to 85.0kg (now heavier than the other)
-        UpdateBodyWeightCommand command = new(85.0m);
+        // Act — update the lighter participant's body weight to 82.0kg (now heavier than the other)
+        UpdateBodyWeightCommand command = new(82.0m);
         HttpResponseMessage updateResponse = await _authorizedHttpClient.PatchAsJsonAsync(
             Path(meetId, lighterParticipationId),
             command,
@@ -280,7 +280,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
 
         formerlyLighter.ShouldNotBeNull();
         formerlyHeavier.ShouldNotBeNull();
-        formerlyLighter.Rank.ShouldBe(2, "formerly lighter participant is now 85.0kg — should be rank 2");
+        formerlyLighter.Rank.ShouldBe(2, "formerly lighter participant is now 82.0kg — should be rank 2");
         formerlyHeavier.Rank.ShouldBe(1, "formerly heavier participant is now the lightest — should be rank 1");
 
         // Cleanup — reverse FK order: participants → meet → athletes
@@ -291,13 +291,101 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
         (await _authorizedHttpClient.DeleteAsync($"/athletes/{heavierAthleteSlug}", CancellationToken.None)).EnsureSuccessStatusCode();
     }
 
+    [Fact]
+    public async Task DerivesWeightClassAgain_WhenBodyWeightCrossesClassLimit()
+    {
+        // Arrange
+        MeetParticipation before = await GetParticipationAsync();
+        before.WeightCategory.ShouldBe("83");
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
+            Path(_meetId, _participationId),
+            new UpdateBodyWeightCommand(90m),
+            CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetParticipation after = await GetParticipationAsync();
+        after.WeightCategory.ShouldBe("93");
+    }
+
+    [Fact]
+    public async Task ReturnsBadRequestAndChangesNothing_WhenNoWeightClassFits()
+    {
+        // Arrange
+        MeetParticipation before = await GetParticipationAsync();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
+            Path(_meetId, _participationId),
+            new UpdateBodyWeightCommand(399m),
+            CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(CancellationToken.None)).ShouldContain("Meets.NoMatchingWeightCategory");
+        MeetParticipation after = await GetParticipationAsync();
+        after.BodyWeight.ShouldBe(before.BodyWeight);
+        after.WeightCategory.ShouldBe(before.WeightCategory);
+    }
+
+    [Fact]
+    public async Task KeepsStoredWeightClass_WhenBodyWeightIsUnchanged()
+    {
+        // Arrange — the seeded historical era has a 105 kg class that the current era lacks
+        CreateMeetCommandBuilder meetBuilder = new CreateMeetCommandBuilder().WithStartDate(new DateOnly(2015, 3, 15));
+        (int meetId, string meetSlug, string meetTitle) = await CreateMeetWithTitleAsync(meetBuilder);
+        (int participationId, string athleteSlug) = await AddParticipantToMeetAsync(meetId, bodyWeight: 100m);
+
+        UpdateMeetCommand moveToCurrentEra = new UpdateMeetCommandBuilder()
+            .WithTitle(meetTitle)
+            .WithStartDate(new DateOnly(2025, 3, 15))
+            .Build();
+        (await _authorizedHttpClient.PutAsJsonAsync($"/meets/{meetSlug}", moveToCurrentEra, CancellationToken.None))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
+            Path(meetId, participationId),
+            new UpdateBodyWeightCommand(100m),
+            CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        List<MeetParticipation>? participations = await _authorizedHttpClient
+            .GetFromJsonAsync<List<MeetParticipation>>($"/meets/{meetSlug}/participations", CancellationToken.None);
+        participations!.Single(p => p.ParticipationId == participationId).WeightCategory.ShouldBe("105");
+
+        // Cleanup
+        (await _authorizedHttpClient.DeleteAsync($"/meets/{meetId}/participants/{participationId}", CancellationToken.None)).EnsureSuccessStatusCode();
+        (await _authorizedHttpClient.DeleteAsync($"/meets/{meetSlug}", CancellationToken.None)).EnsureSuccessStatusCode();
+        (await _authorizedHttpClient.DeleteAsync($"/athletes/{athleteSlug}", CancellationToken.None)).EnsureSuccessStatusCode();
+    }
+
     private static string Path(int meetId, int participationId) =>
         $"/meets/{meetId}/participations/{participationId}";
 
-    private async Task<(int MeetId, string MeetSlug)> CreateMeetAsync(CreateMeetCommandBuilder builder)
+    private async Task<MeetParticipation> GetParticipationAsync()
+    {
+        List<MeetParticipation>? participations = await _authorizedHttpClient
+            .GetFromJsonAsync<List<MeetParticipation>>($"/meets/{_meetSlug}/participations", CancellationToken.None);
+
+        return participations!.Single(p => p.ParticipationId == _participationId);
+    }
+
+    private async Task<(int MeetId, string MeetSlug, string Title)> CreateMeetWithTitleAsync(CreateMeetCommandBuilder builder)
     {
         CreateMeetCommand command = builder.Build();
+        (int meetId, string slug) = await CreateMeetAsync(command);
+        return (meetId, slug, command.Title);
+    }
 
+    private async Task<(int MeetId, string MeetSlug)> CreateMeetAsync(CreateMeetCommandBuilder builder) =>
+        await CreateMeetAsync(builder.Build());
+
+    private async Task<(int MeetId, string MeetSlug)> CreateMeetAsync(CreateMeetCommand command)
+    {
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(
             "/meets",
             command,

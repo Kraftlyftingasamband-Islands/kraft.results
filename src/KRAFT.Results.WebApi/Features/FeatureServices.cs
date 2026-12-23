@@ -8,6 +8,7 @@ using KRAFT.Results.WebApi.Features.Rankings;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.TeamCompetition;
 using KRAFT.Results.WebApi.Features.Users;
+using KRAFT.Results.WebApi.Features.WeightCategories;
 
 namespace KRAFT.Results.WebApi.Features;
 
@@ -25,6 +26,7 @@ internal static class FeatureServices
         services.AddUsers();
         services.AddTeamCompetition();
         services.AddClubs();
+        services.AddWeightCategories();
 
         return services;
     }

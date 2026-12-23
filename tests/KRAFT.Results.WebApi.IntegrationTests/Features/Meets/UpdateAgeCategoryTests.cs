@@ -114,6 +114,70 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
         RankOf(after, second).ShouldBe(RankOf(before, second));
     }
 
+    [Fact]
+    public async Task DerivesJuniorsOnlyWeightClass_WhenMovingIntoJunior()
+    {
+        // Arrange
+        (int meetId, string meetSlug) = await CreateMeetAsync(calcPlaces: true);
+        int participationId = await AddParticipantAsync(meetId, "open", bodyWeight: 70m);
+
+        // Act
+        HttpResponseMessage response = await PatchAgeCategoryAsync(meetId, participationId, "junior");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetParticipation participation = await GetParticipationAsync(meetSlug, participationId);
+        participation.WeightCategory.ShouldBe("74");
+    }
+
+    [Fact]
+    public async Task DerivesWeightClassAgain_WhenMovingOutOfJunior()
+    {
+        // Arrange
+        (int meetId, string meetSlug) = await CreateMeetAsync(calcPlaces: true);
+        int participationId = await AddParticipantAsync(meetId, "junior", bodyWeight: 70m);
+
+        // Act
+        HttpResponseMessage response = await PatchAgeCategoryAsync(meetId, participationId, "open");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetParticipation participation = await GetParticipationAsync(meetSlug, participationId);
+        participation.WeightCategory.ShouldBe("83");
+    }
+
+    [Fact]
+    public async Task ReturnsBadRequestAndChangesNothing_WhenNoWeightClassFits()
+    {
+        // Arrange
+        (int meetId, string meetSlug, int participationId) = await AddLifterOutsideCurrentClassesAsync();
+
+        // Act
+        HttpResponseMessage response = await PatchAgeCategoryAsync(meetId, participationId, "junior");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(CancellationToken.None)).ShouldContain("Meets.NoMatchingWeightCategory");
+        MeetParticipation participation = await GetParticipationAsync(meetSlug, participationId);
+        participation.AgeCategorySlug.ShouldBe("open");
+        participation.WeightCategory.ShouldBe("105");
+    }
+
+    [Fact]
+    public async Task KeepsStoredWeightClass_WhenAgeCategoryIsUnchanged()
+    {
+        // Arrange
+        (int meetId, string meetSlug, int participationId) = await AddLifterOutsideCurrentClassesAsync();
+
+        // Act
+        HttpResponseMessage response = await PatchAgeCategoryAsync(meetId, participationId, "open");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetParticipation participation = await GetParticipationAsync(meetSlug, participationId);
+        participation.WeightCategory.ShouldBe("105");
+    }
+
     private static int RankOf(IReadOnlyList<MeetParticipation> participations, int participationId) =>
         participations.Single(p => p.ParticipationId == participationId).Rank;
 
@@ -126,12 +190,44 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
         return participations;
     }
 
-    private async Task UpdateAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug)
+    private async Task<MeetParticipation> GetParticipationAsync(string meetSlug, int participationId) =>
+        (await GetParticipationsAsync(meetSlug)).Single(p => p.ParticipationId == participationId);
+
+    // The seeded historical era has a 105 kg class that the current era lacks, so a lifter added
+    // at 100 kg before the meet moves into the current era keeps a class no current rule gives.
+    private async Task<(int MeetId, string MeetSlug, int ParticipationId)> AddLifterOutsideCurrentClassesAsync()
     {
-        HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
+        CreateMeetCommand command = new CreateMeetCommandBuilder().WithStartDate(new DateOnly(2015, 3, 15)).Build();
+
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync("/meets", command, CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+
+        string slug = response.Headers.Location!.ToString().TrimStart('/');
+        MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"/meets/{slug}", CancellationToken.None);
+        _meets.Add((details!.MeetId, slug));
+
+        int participationId = await AddParticipantAsync(details.MeetId, "open", bodyWeight: 100m);
+
+        UpdateMeetCommand update = new UpdateMeetCommandBuilder()
+            .WithTitle(command.Title)
+            .WithStartDate(new DateOnly(2025, 3, 15))
+            .Build();
+
+        HttpResponseMessage updateResponse = await _authorizedHttpClient.PutAsJsonAsync($"/meets/{slug}", update, CancellationToken.None);
+        updateResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        return (details.MeetId, slug, participationId);
+    }
+
+    private async Task<HttpResponseMessage> PatchAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug) =>
+        await _authorizedHttpClient.PatchAsJsonAsync(
             $"/meets/{meetId}/participations/{participationId}/age-category",
             new UpdateAgeCategoryCommand(ageCategorySlug),
             CancellationToken.None);
+
+    private async Task UpdateAgeCategoryAsync(int meetId, int participationId, string ageCategorySlug)
+    {
+        HttpResponseMessage response = await PatchAgeCategoryAsync(meetId, participationId, ageCategorySlug);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
@@ -153,6 +249,17 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
 
     private async Task<int> AddLifterAsync(int meetId, string ageCategorySlug, decimal squat, decimal bench, decimal deadlift)
     {
+        int participationId = await AddParticipantAsync(meetId, ageCategorySlug, bodyWeight: 80.5m);
+
+        await RecordAttemptAsync(meetId, participationId, Discipline.Squat, squat);
+        await RecordAttemptAsync(meetId, participationId, Discipline.Bench, bench);
+        await RecordAttemptAsync(meetId, participationId, Discipline.Deadlift, deadlift);
+
+        return participationId;
+    }
+
+    private async Task<int> AddParticipantAsync(int meetId, string ageCategorySlug, decimal bodyWeight)
+    {
         CreateAthleteCommand athleteCommand = new CreateAthleteCommandBuilder().WithCountryCode("NOR").Build();
         HttpResponseMessage athleteResponse = await _authorizedHttpClient.PostAsJsonAsync("/athletes", athleteCommand, CancellationToken.None);
         athleteResponse.EnsureSuccessStatusCode();
@@ -162,7 +269,7 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
 
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
-            .WithBodyWeight(80.5m)
+            .WithBodyWeight(bodyWeight)
             .WithAgeCategorySlug(ageCategorySlug)
             .Build();
 
@@ -173,10 +280,6 @@ public sealed class UpdateAgeCategoryTests(CollectionFixture fixture) : IAsyncLi
         AddParticipantResponse? result = await response.Content.ReadFromJsonAsync<AddParticipantResponse>(CancellationToken.None);
         int participationId = result!.ParticipationId;
         _participations.Add((meetId, participationId));
-
-        await RecordAttemptAsync(meetId, participationId, Discipline.Squat, squat);
-        await RecordAttemptAsync(meetId, participationId, Discipline.Bench, bench);
-        await RecordAttemptAsync(meetId, participationId, Discipline.Deadlift, deadlift);
 
         return participationId;
     }

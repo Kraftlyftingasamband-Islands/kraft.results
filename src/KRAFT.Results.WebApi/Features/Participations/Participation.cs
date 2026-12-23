@@ -119,43 +119,36 @@ internal sealed class Participation : AggregateRoot
         return participation;
     }
 
-    internal void UpdateAgeCategory(int ageCategoryId, string modifiedBy)
+    internal void UpdateAgeCategory(int ageCategoryId, int weightCategoryId, string modifiedBy)
     {
         bool changed = AgeCategoryId != ageCategoryId;
         RankingGroup previous = new(MeetId, WeightCategoryId, AgeCategoryId);
 
-        AgeCategoryId = ageCategoryId;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifiedBy;
 
         if (changed)
         {
+            AgeCategoryId = ageCategoryId;
+            WeightCategoryId = weightCategoryId;
             Raise(new AgeCategoryChangedEvent(ParticipationId, previous));
         }
     }
 
-    internal Result UpdateBodyWeight(decimal bodyWeight, string modifiedBy)
+    internal void UpdateBodyWeight(BodyWeight bodyWeight, int weightCategoryId, string modifiedBy)
     {
-        Result<BodyWeight> bodyWeightResult = BodyWeight.Create(bodyWeight);
+        bool changed = Weight.Value != bodyWeight.Value;
+        RankingGroup previous = new(MeetId, WeightCategoryId, AgeCategoryId);
 
-        if (bodyWeightResult.IsFailure)
-        {
-            return Result.Failure(bodyWeightResult.Error);
-        }
-
-        BodyWeight newWeight = bodyWeightResult.FromResult();
-        bool changed = Weight.Value != newWeight.Value;
-
-        Weight = newWeight;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifiedBy;
 
         if (changed)
         {
-            Raise(new BodyWeightChangedEvent(ParticipationId));
+            Weight = bodyWeight;
+            WeightCategoryId = weightCategoryId;
+            Raise(new BodyWeightChangedEvent(ParticipationId, previous));
         }
-
-        return Result.Success();
     }
 
     internal void RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy, ResultInputs inputs)
