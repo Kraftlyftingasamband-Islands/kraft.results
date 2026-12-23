@@ -21,6 +21,6 @@
 # Deploy
 
 `deploy.sh` builds and starts the `api` and `web` containers.
-Before each build it trims the Docker build cache to 5 GB, and it skips the build when less than 5 GB is free on the Docker disk.
+It clears the Docker build cache after each deploy, and it skips the build when less than 5 GB is free on the Docker disk even with the cache cleared.
 The API applies any pending EF migrations at startup, before it serves requests, so a deploy needs no manual migration step.
 A failed migration stops the API from starting.
