@@ -2,7 +2,7 @@
 @using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.StatStrip
 
-<section class="hero" aria-labelledby="athlete-name">
+<section class="hero" aria-labelledby="@(Preview ? null : "athlete-name")" aria-label="@(Preview ? "Forskoðun" : null)">
     <div class="hero-main">
         <div class="hero-identity">
             <div class="hero-photo">
@@ -11,7 +11,14 @@
                               Size="AthletePhotoSize.Large" />
             </div>
             <div class="hero-text">
-                <h1 id="athlete-name" class="hero-name">@Athlete.Name</h1>
+                @if (Preview)
+                {
+                    <h2 class="hero-name">@Athlete.Name</h2>
+                }
+                else
+                {
+                    <h1 id="athlete-name" class="hero-name">@Athlete.Name</h1>
+                }
                 <div class="hero-tags">
                     @if (!string.IsNullOrWhiteSpace(Athlete.Club))
                     {
@@ -55,6 +62,9 @@
 
     [Parameter, EditorRequired]
     public required IReadOnlyList<AthleteParticipation> Participations { get; set; }
+
+    [Parameter]
+    public bool Preview { get; set; }
 
     private AthletePersonalBest? _totalBest;
     private TotalBreakdown? _totalBreakdown;

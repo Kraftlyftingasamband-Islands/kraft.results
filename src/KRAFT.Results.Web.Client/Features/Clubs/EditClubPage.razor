@@ -12,7 +12,6 @@
 @using KRAFT.Results.Web.Client.Components
 
 @inject HttpClient HttpClient
-@inject NavigationManager NavigationManager
 
 <PageTitle>Breyta félagi</PageTitle>
 <h1>Breyta félagi</h1>
@@ -21,24 +20,21 @@
     <ChildContent Context="data">
         <ClubForm Countries="data.Countries"
                   OnSubmit="HandleSubmit"
-                  IsLoading="_isLoading"
-                  ErrorMessage="@_errorMessage"
-                  SubmitLabel="Vista breytingar"
+                  SubmitLabel="Vista"
                   BackUrl="@($"/teams/{Slug}")"
-                  InitialValues="data.InitialValues" />
+                  InitialValues="data.InitialValues"
+                  LogoImageFilename="@data.LogoImageFilename" />
     </ChildContent>
 </DataLoader>
 
 @code {
     private sealed record EditClubData(
         ClubFormInitialValues InitialValues,
-        IReadOnlyCollection<CountrySummary> Countries);
+        IReadOnlyCollection<CountrySummary> Countries,
+        string? LogoImageFilename);
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
-
-    private bool _isLoading;
-    private string? _errorMessage;
 
     private async Task<EditClubData?> LoadAsync()
     {
@@ -57,14 +53,11 @@
             club.FullTitle,
             club.CountryCode);
 
-        return new EditClubData(initialValues, countries);
+        return new EditClubData(initialValues, countries, club.LogoImageFilename);
     }
 
-    private async Task HandleSubmit(ClubFormValues values)
+    private async Task<SaveResult> HandleSubmit(ClubFormValues values)
     {
-        _isLoading = true;
-        _errorMessage = null;
-
         try
         {
             UpdateClubCommand command = new(
@@ -77,8 +70,7 @@
 
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                _errorMessage = "Félag fannst ekki.";
-                return;
+                return SaveResult.Failed("Félag fannst ekki.");
             }
 
             if (response.StatusCode == HttpStatusCode.Conflict)
@@ -87,29 +79,22 @@
 
                 if (error?.Code == ErrorCodes.TeamsShortTitleExists)
                 {
-                    _errorMessage = "Félag með þessa skammstöfun er þegar til.";
-                    return;
+                    return SaveResult.Failed("Félag með þessa skammstöfun er þegar til.");
                 }
 
-                _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-                return;
+                return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-                return;
+                return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
             }
 
-            NavigationManager.NavigateTo($"/teams/{Slug}");
+            return SaveResult.Saved;
         }
         catch (HttpRequestException)
         {
-            _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
-        }
-        finally
-        {
-            _isLoading = false;
+            return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
         }
     }
 }

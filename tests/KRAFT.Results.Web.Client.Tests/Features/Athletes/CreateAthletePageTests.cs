@@ -7,6 +7,7 @@ using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Web.Client.Features.Athletes;
 
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -64,18 +65,164 @@ public sealed class CreateAthletePageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void PreviewsAthleteHeaderFromCurrentValues()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+        cut.WaitForAssertion(() => cut.Find("#first-name"));
+
+        // Act
+        cut.Find("#first-name").Input("Kristín");
+        cut.Find("#last-name").Input("Þórhallsdóttir");
+        cut.Find("#date-of-birth").Change("1984-08-19");
+        cut.Find("#team").Change("1");
+
+        // Assert
+        AngleSharp.Dom.IElement preview = cut.Find("#athlete-preview");
+        preview.QuerySelector("h2")!.TextContent.ShouldBe("Kristín Þórhallsdóttir");
+        preview.QuerySelector(".hero-tag--birth-year")!.TextContent.ShouldBe("f. 1984");
+        preview.TextContent.ShouldContain("Þór");
+        preview.QuerySelector("h1").ShouldBeNull();
+        cut.FindAll("h1").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void PreviewsMissingName_WhenNameIsEmpty()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+        cut.WaitForAssertion(() => cut.Find("#first-name"));
+
+        // Assert
+        cut.Find("#athlete-preview h2").TextContent.ShouldBe("Nafn vantar");
+    }
+
+    [Fact]
+    public void ListsEffectsOfTheAthleteData()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            string[] lines = [.. cut.FindAll("#athlete-preview .effects-list li").Select(l => l.TextContent)];
+            lines.ShouldBe(["Aðeins fæðingarárið sést á síðunni", "Nýtt félag gildir á næstu mótum, eldri úrslit haldast"]);
+        });
+    }
+
+    [Fact]
+    public void ShowsSaveBarWithCancelBeforeSave()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            string[] actions = [.. cut.FindAll(".save-bar .save-bar-cancel, .save-bar button[type='submit']").Select(a => a.TextContent.Trim())];
+            actions.ShouldBe(["Hætta við", "Vista"]);
+        });
+    }
+
+    [Fact]
+    public void ShowsUnsavedChanges_WhenAValueIsTyped()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+        cut.WaitForAssertion(() => cut.Find("#first-name"));
+        cut.Find(".save-bar-status").TextContent.ShouldNotContain("Óvistaðar breytingar");
+
+        // Act
+        cut.Find("#first-name").Input("Kristín");
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.ShouldContain("Óvistaðar breytingar");
+    }
+
+    [Fact]
+    public void TogglesPreviewOnPhone()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+        cut.WaitForAssertion(() => cut.Find("#athlete-preview-toggle"));
+
+        // Act
+        cut.Find("#athlete-preview-toggle").Click();
+
+        // Assert
+        cut.Find("#athlete-preview-toggle").GetAttribute("aria-expanded").ShouldBe("true");
+        cut.Find("#athlete-preview").ClassList.ShouldContain("is-open");
+    }
+
+    [Fact]
+    public void ShowsValidationMessages_WhenSubmittedEmpty()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+        cut.WaitForAssertion(() => cut.Find("form"));
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.Find("#first-name-error").TextContent.ShouldContain("Fornafn er skylda");
+        cut.Find("#date-of-birth-error").TextContent.ShouldContain("Fæðingardagur er skylda");
+    }
+
+    [Fact]
+    public void ShowsErrorAndKeepsValues_WhenSaveFails()
+    {
+        // Arrange
+        RegisterHttpClient(saveStatus: HttpStatusCode.InternalServerError);
+        IRenderedComponent<CreateAthletePage> cut = _context.Render<CreateAthletePage>();
+        cut.WaitForAssertion(() => cut.Find("#first-name"));
+        cut.Find("#first-name").Input("Kristín");
+        cut.Find("#last-name").Input("Þórhallsdóttir");
+        cut.Find("#date-of-birth").Change("1984-08-19");
+        cut.Find("#gender").Change("f");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#athlete-form-error").TextContent.ShouldContain("Villa kom upp"));
+        cut.Find("#first-name").GetAttribute("value").ShouldBe("Kristín");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false)
+    private void RegisterImageConfiguration()
     {
-        CreateAthletePageMockHandler handler = new(delay);
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ImageBaseUrl"] = "https://example.com/images" })
+            .Build();
+        _context.Services.AddSingleton(configuration);
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterHttpClient(bool delay = false, HttpStatusCode saveStatus = HttpStatusCode.Created)
+    {
+        CreateAthletePageMockHandler handler = new(delay, saveStatus);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
+        RegisterImageConfiguration();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
@@ -85,9 +232,10 @@ public sealed class CreateAthletePageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
+        RegisterImageConfiguration();
     }
 
-    private sealed class CreateAthletePageMockHandler(bool delay = false) : HttpMessageHandler
+    private sealed class CreateAthletePageMockHandler(bool delay = false, HttpStatusCode saveStatus = HttpStatusCode.Created) : HttpMessageHandler
     {
         private static readonly List<CountrySummary> DefaultCountries =
         [
@@ -122,6 +270,11 @@ public sealed class CreateAthletePageTests : IDisposable
                 {
                     Content = JsonContent.Create(DefaultClubs),
                 };
+            }
+
+            if (request.Method == HttpMethod.Post)
+            {
+                return new HttpResponseMessage(saveStatus);
             }
 
             return new HttpResponseMessage(HttpStatusCode.NotFound);

@@ -11,8 +11,8 @@
 <EditForm Model="_model" OnValidSubmit="HandleValidSubmit" FormName="meet-form" class="meet-form">
     <DataAnnotationsValidator />
 
-    <div class="meet-form-layout">
-        <div class="meet-form-main">
+    <div class="form-layout">
+        <div class="form-layout-main">
             <div class="form-panel">
                 <fieldset class="form-panel-group">
                     <legend class="form-panel-title">Grunnupplýsingar</legend>
@@ -179,7 +179,7 @@
                      IsLoading="@_isSaving">
                 <button type="button"
                         id="meet-preview-toggle"
-                        class="save-bar-button meet-preview-toggle"
+                        class="save-bar-button form-preview-toggle"
                         aria-controls="meet-preview"
                         aria-expanded="@(_previewOpen ? "true" : "false")"
                         @onclick="TogglePreview">
@@ -189,13 +189,13 @@
         </div>
 
         <aside id="meet-preview"
-               class="meet-preview @(_previewOpen ? "is-open" : null)"
+               class="form-preview @(_previewOpen ? "is-open" : null)"
                aria-labelledby="meet-preview-label"
                tabindex="-1"
                @ref="_preview">
-            <p class="meet-preview-label" id="meet-preview-label">Svona lítur mótið út</p>
+            <p class="form-preview-label" id="meet-preview-label">Svona lítur mótið út</p>
             <MeetHeaderCard Meet="PreviewMeet" ParticipantCount="0" Winners="[]" Preview="true" />
-            <section class="form-panel meet-effects" aria-labelledby="meet-effects-title">
+            <section class="form-panel" aria-labelledby="meet-effects-title">
                 <h2 class="form-panel-title" id="meet-effects-title">Áhrif</h2>
                 <ul class="effects-list">
                     @foreach ((bool holds, string text) in Effects)

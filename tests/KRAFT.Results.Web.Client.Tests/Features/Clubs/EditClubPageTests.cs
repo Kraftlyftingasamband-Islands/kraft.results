@@ -3,10 +3,13 @@ using System.Net.Http.Json;
 
 using Bunit;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Web.Client.Features.Clubs;
 
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -85,18 +88,139 @@ public sealed class EditClubPageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void PreviewsLoadedClubWithItsLogo()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditClubPage> cut = _context.Render<EditClubPage>(
+            p => p.Add(c => c.Slug, "thor"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement preview = cut.Find("#club-preview");
+            preview.QuerySelector("h2")!.TextContent.ShouldBe("Íþróttafélagið Þór");
+            preview.QuerySelector(".club-hero-short")!.TextContent.ShouldBe("THO");
+            preview.QuerySelector("img")!.GetAttribute("src")!.ShouldContain("thor.png");
+            preview.QuerySelector("h1").ShouldBeNull();
+        });
+    }
+
+    [Fact]
+    public void ShowsCancelToClubPageThenSave_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditClubPage> cut = _context.Render<EditClubPage>(
+            p => p.Add(c => c.Slug, "thor"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            AngleSharp.Dom.IElement[] actions = [.. cut.Find(".save-bar").QuerySelectorAll("a, button[type='submit']")];
+            actions.Select(a => a.TextContent.Trim()).ShouldBe(["Hætta við", "Vista"]);
+            actions[0].GetAttribute("href").ShouldBe("/teams/thor");
+        });
+    }
+
+    [Fact]
+    public void ShowsNoUnsavedChanges_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditClubPage> cut = _context.Render<EditClubPage>(
+            p => p.Add(c => c.Slug, "thor"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty());
+    }
+
+    [Fact]
+    public void LeavesWithoutAsking_AfterSuccessfulSave()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditClubPage> cut = _context.Render<EditClubPage>(
+            p => p.Add(c => c.Slug, "thor"));
+        cut.WaitForElement("form");
+        cut.Find("#title").Input("Þór Akureyri");
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/teams/thor"));
+        _context.JSInterop.VerifyNotInvoke("confirm");
+    }
+
+    [Fact]
+    public void ShowsShortTitleConflictAndKeepsValues_WhenShortTitleIsTaken()
+    {
+        // Arrange
+        RegisterHttpClient(putResponse: () => new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = JsonContent.Create(new ErrorResponse(ErrorCodes.TeamsShortTitleExists, "Short title exists")),
+        });
+        IRenderedComponent<EditClubPage> cut = _context.Render<EditClubPage>(
+            p => p.Add(c => c.Slug, "thor"));
+        cut.WaitForElement("form");
+        cut.Find("#title-short").Input("KFA");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#club-form-error").TextContent.Trim().ShouldBe("Félag með þessa skammstöfun er þegar til."));
+        cut.Find("#title-short").GetAttribute("value").ShouldBe("KFA");
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBe("Óvistaðar breytingar");
+    }
+
+    [Fact]
+    public void ShowsNotFound_WhenClubIsGoneOnSave()
+    {
+        // Arrange
+        RegisterHttpClient(putResponse: () => new HttpResponseMessage(HttpStatusCode.NotFound));
+        IRenderedComponent<EditClubPage> cut = _context.Render<EditClubPage>(
+            p => p.Add(c => c.Slug, "thor"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#club-form-error").TextContent.Trim().ShouldBe("Félag fannst ekki."));
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false)
+    private void RegisterImageConfiguration()
     {
-        EditClubPageMockHandler handler = new(delay);
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ImageBaseUrl"] = "https://example.com/images" })
+            .Build();
+        _context.Services.AddSingleton(configuration);
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterHttpClient(bool delay = false, Func<HttpResponseMessage>? putResponse = null)
+    {
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        EditClubPageMockHandler handler = new(delay, putResponse ?? (() => new HttpResponseMessage(HttpStatusCode.NoContent)));
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
+        RegisterImageConfiguration();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
@@ -106,6 +230,7 @@ public sealed class EditClubPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
+        RegisterImageConfiguration();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
@@ -115,11 +240,12 @@ public sealed class EditClubPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
+        RegisterImageConfiguration();
     }
 
-    private sealed class EditClubPageMockHandler(bool delay = false) : HttpMessageHandler
+    private sealed class EditClubPageMockHandler(bool delay, Func<HttpResponseMessage> putResponse) : HttpMessageHandler
     {
-        private readonly ClubDetails _team = new("thor", "Þór IF", "Þór", "Þór IF", "ISL", null, 2025, [], []);
+        private readonly ClubDetails _team = new("thor", "Þór", "THO", "Íþróttafélagið Þór", "ISL", "thor.png", 2025, [], []);
 
         private readonly List<CountrySummary> _countries = [new("ISL", "Iceland")];
 
@@ -128,6 +254,11 @@ public sealed class EditClubPageTests : IDisposable
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                return putResponse();
             }
 
             string path = request.RequestUri?.AbsolutePath ?? string.Empty;
