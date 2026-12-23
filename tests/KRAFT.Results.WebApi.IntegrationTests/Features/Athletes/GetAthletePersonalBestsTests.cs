@@ -326,6 +326,26 @@ public sealed class GetAthletePersonalBestsTests(CollectionFixture fixture) : IA
     }
 
     [Fact]
+    public async Task WhenBestIsTotal_MeetSlugMatchesThatParticipation()
+    {
+        // Arrange
+        List<AthleteParticipation>? participations = await _httpClient.GetFromJsonAsync<List<AthleteParticipation>>(
+            $"/athletes/{_improvingAthleteSlug}/participations",
+            TestContext.Current.CancellationToken);
+
+        // Act
+        List<AthletePersonalBest>? personalBests = await _httpClient.GetFromJsonAsync<List<AthletePersonalBest>>(
+            $"/athletes/{_improvingAthleteSlug}/personalbests",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        personalBests.ShouldNotBeNull();
+        AthletePersonalBest totalPb = personalBests.Single(pb => pb.Discipline == Discipline.None && !pb.IsClassic);
+        AthleteParticipation participation = participations.ShouldNotBeNull().Single(p => p.Date == totalPb.Date);
+        totalPb.MeetSlug.ShouldBe(participation.MeetSlug);
+    }
+
+    [Fact]
     public async Task WhenBestIsSingleLift_TotalBreakdownIsNull()
     {
         // Arrange
