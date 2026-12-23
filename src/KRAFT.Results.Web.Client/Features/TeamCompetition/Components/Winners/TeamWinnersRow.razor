@@ -1,0 +1,87 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.TeamCompetition
+
+@inject IJSRuntime JSRuntime
+
+<nav class="winners" aria-label="Velja ár">
+    <h2 class="winners-title">Sigurvegarar</h2>
+    <div class="winners-row">
+        @if (_hasGenderSplit)
+        {
+            <div class="winners-axis" aria-hidden="true">
+                <span>@WomenLabel</span>
+                <span>@MenLabel</span>
+            </div>
+        }
+        <ol class="winners-list" @ref="_list">
+            @foreach (TeamCompetitionYear year in Years)
+            {
+                <li>
+                    <a class="winners-tile" href="@($"/team-competition/{year.Year}")"
+                       aria-current="@(year.Year == SelectedYear ? "page" : null)">
+                        @if (IsGenderSplit(year))
+                        {
+                            <WinnersSlot Winners="year.Women" />
+                            <WinnersSlot Winners="year.Men" />
+                        }
+                        else
+                        {
+                            <WinnersSlot Winners="year.Combined" Combined="true" />
+                        }
+                        <b class="winners-year">@year.Year</b>
+                        @if (AccessibleWinners(year) is { } winners)
+                        {
+                            <span class="visually-hidden">@winners</span>
+                        }
+                    </a>
+                </li>
+            }
+        </ol>
+    </div>
+</nav>
+
+@code {
+    // The women's and men's tables start with the 2015 season (TeamStandingsBuilder.GenderSplitStartYear).
+    private const int GenderSplitStartYear = 2015;
+
+    private static readonly string WomenLabel = "f".ToGenderGroupLabel();
+    private static readonly string MenLabel = "m".ToGenderGroupLabel();
+
+    private ElementReference _list;
+    private bool _hasGenderSplit;
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<TeamCompetitionYear> Years { get; set; }
+
+    [Parameter, EditorRequired]
+    public int SelectedYear { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _hasGenderSplit = Years.Any(IsGenderSplit);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await JSRuntime.InvokeVoidAsync("Kraftresults.scrollTimeline", _list);
+    }
+
+    private static bool IsGenderSplit(TeamCompetitionYear year) => year.Year >= GenderSplitStartYear;
+
+    private static string? AccessibleWinners(TeamCompetitionYear year)
+    {
+        if (!year.IsFinal)
+        {
+            return null;
+        }
+
+        return IsGenderSplit(year)
+            ? $"{WomenLabel}: {WinnersSlot.Names(year.Women)}. {MenLabel}: {WinnersSlot.Names(year.Men)}."
+            : $"{WinnersSlot.Names(year.Combined)}.";
+    }
+}

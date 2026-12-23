@@ -16,6 +16,14 @@ internal sealed class GetTeamCompetitionHandler
         _dbContext = dbContext;
     }
 
+    // The latest season with team points, so the page is not empty before a new year's first results.
+    public async Task<TeamCompetitionResponse> HandleLatest(CancellationToken cancellationToken)
+    {
+        int? latestYear = await TeamPointRows.LatestYearAsync(_dbContext, cancellationToken);
+
+        return await Handle(latestYear ?? DateTime.UtcNow.Year, cancellationToken);
+    }
+
     public async Task<TeamCompetitionResponse> Handle(int year, CancellationToken cancellationToken)
     {
         DateTime today = DateTime.UtcNow.Date;

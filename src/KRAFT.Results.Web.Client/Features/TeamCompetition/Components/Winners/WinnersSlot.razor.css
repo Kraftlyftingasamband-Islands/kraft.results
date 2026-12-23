@@ -1,0 +1,17 @@
+.winners-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 2.5rem;
+}
+
+/* One table before the gender split: its winner sits across both rows. */
+.winners-slot.is-combined {
+    height: 5.25rem;
+}
+
+.winners-slot ::deep .team-logo {
+    width: 2.5rem;
+    height: 2.5rem;
+}

@@ -8,18 +8,26 @@
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Results
 @using KRAFT.Results.Web.Client.Features.TeamCompetition.Components.Race
 @using KRAFT.Results.Web.Client.Features.TeamCompetition.Components.Strip
+@using KRAFT.Results.Web.Client.Features.TeamCompetition.Components.Winners
 
 @inject HttpClient HttpClient
 
-<PageTitle>Liðakeppni @Year</PageTitle>
+<PageTitle>@Heading</PageTitle>
 
-<YearNav Label="Liðakeppni" Year="@Year" BaseUrl="/team-competition" MinYear="2010" MaxYear="@DateTime.Now.Year" />
+<h1>@Heading</h1>
 
-<DataLoader @key="Year" T="TeamCompetitionResponse" Loader="LoadAsync" Noun="gögn">
-    <ChildContent Context="response">
+<DataLoader @key="Year" T="TeamCompetitionPage" Loader="LoadAsync" OnLoaded="OnLoaded" Noun="gögn">
+    <ChildContent Context="page">
+        @{
+            TeamCompetitionResponse response = page.Season;
+        }
+        @if (page.Years.Years.Count > 0)
+        {
+            <TeamWinnersRow Years="page.Years.Years" SelectedYear="response.Year" />
+        }
         @if (response.Snapshots.Count == 0 || (response.Women.Count == 0 && response.Men.Count == 0 && response.Combined.Count == 0))
         {
-            <EmptyState Message="@($"Engin stig í liðakeppni {Year}.")" />
+            <EmptyState Message="@($"Engin stig í liðakeppni {response.Year}.")" />
         }
         else
         {
@@ -37,13 +45,13 @@
                         @if (response.Women.Count > 0)
                         {
                             <TeamRaceStandings Table="TeamRaceTable.For(response, selectedIndex, s => s.Women)"
-                                               Year="Year" IdPrefix="f" Heading="@("f".ToGenderGroupLabel())"
+                                               Year="response.Year" IdPrefix="f" Heading="@("f".ToGenderGroupLabel())"
                                                Class="@(_gender == "f" ? null : "is-phone-hidden")" />
                         }
                         @if (response.Men.Count > 0)
                         {
                             <TeamRaceStandings Table="TeamRaceTable.For(response, selectedIndex, s => s.Men)"
-                                               Year="Year" IdPrefix="m" Heading="@("m".ToGenderGroupLabel())"
+                                               Year="response.Year" IdPrefix="m" Heading="@("m".ToGenderGroupLabel())"
                                                Class="@(_gender == "m" ? null : "is-phone-hidden")" />
                         }
                     </div>
@@ -52,7 +60,7 @@
                 {
                     <div class="team-race-columns team-race-columns--one">
                         <TeamRaceStandings Table="TeamRaceTable.For(response, selectedIndex, s => s.Combined)"
-                                           Year="Year" IdPrefix="c" />
+                                           Year="response.Year" IdPrefix="c" />
                     </div>
                 }
 
@@ -70,6 +78,7 @@
     ];
 
     private int _loadedYear;
+    private int _shownYear;
     private string? _selectedSlug;
     private string _gender = "f";
 
@@ -78,16 +87,20 @@
 
     protected override void OnParametersSet()
     {
-        if (Year == 0)
-        {
-            Year = DateTime.Now.Year;
-        }
-
         if (Year != _loadedYear)
         {
             _loadedYear = Year;
+            _shownYear = Year;
             _selectedSlug = null;
         }
+    }
+
+    // Without a year in the address the server chooses the season, so the heading waits for it.
+    private string Heading => _shownYear == 0 ? "Liðakeppni" : $"Liðakeppni {_shownYear}";
+
+    private void OnLoaded(TeamCompetitionPage page)
+    {
+        _shownYear = page.Season.Year;
     }
 
     private int SelectedIndex(TeamCompetitionResponse response)
@@ -96,8 +109,15 @@
         return index >= 0 ? index : response.Snapshots.Count - 1;
     }
 
-    private async Task<TeamCompetitionResponse?> LoadAsync()
+    private async Task<TeamCompetitionPage?> LoadAsync()
     {
-        return await HttpClient.GetFromJsonAsync<TeamCompetitionResponse>($"/team-competition/{Year}");
+        Task<TeamCompetitionResponse?> season = HttpClient.GetFromJsonAsync<TeamCompetitionResponse>(
+            Year == 0 ? "/team-competition" : $"/team-competition/{Year}");
+        Task<TeamCompetitionYears?> years = HttpClient.GetFromJsonAsync<TeamCompetitionYears>("/team-competition/years");
+        await Task.WhenAll(season, years);
+
+        return await season is { } loadedSeason && await years is { } loadedYears
+            ? new TeamCompetitionPage(loadedSeason, loadedYears)
+            : null;
     }
 }
