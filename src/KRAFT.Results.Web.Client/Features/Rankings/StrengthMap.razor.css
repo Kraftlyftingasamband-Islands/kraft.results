@@ -30,9 +30,12 @@
     container-type: inline-size;
 }
 
+/* A lone map on a wide screen would scale its text past the page's; it keeps a two-column size instead */
 .map-svg {
     display: block;
     inline-size: 100%;
+    max-inline-size: 34rem;
+    margin-inline: auto;
     block-size: auto;
     overflow: visible;
     font-family: var(--font-body);
