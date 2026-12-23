@@ -47,6 +47,14 @@ A team competition season is **final** when its calendar year has ended (UTC dat
 
 A club **wins** a year when the season is final and the club is ranked first, shared or alone, in the women's, men's or combined table. `GET /teams/{slug}` flags such years (`IsTeamCompetitionWinner`) and the season timeline marks them in gold. A club leading a season that is not final has a rank but no win.
 
+### Standings after a meet
+
+The team competition **season strip** lists every meet of the year counting toward the team competition (`IsInTeamCompetition`) — published or not, past or future — ordered by start date, then meet id. A strip meet is **selectable** when it has `PublishedResults` **and** has actual results (see § Has actual results); the others show dimmed and cannot be chosen.
+
+The **standings after a meet** are the team competition standings computed exactly as the year's final standings (per meet a club's best 5 team points, best 6 before 2012; ties broken by the counts of 12, 9, 8 … 1 points; equal clubs share a rank), over the team points of that meet and every earlier strip meet only. `GET /team-competition/{year}` returns one snapshot per selectable meet; the snapshot after the last selectable meet equals the final standings. Each club in a snapshot also carries its **counted points** at that meet (its best N, highest first). A strip meet's **points given** are its counted points summed over every club and table of the year.
+
+The page's leader panel reads "Sigurvegari {year}" when the season is final (§ Final team competition season) and the last selectable meet is chosen; otherwise "Efst eftir n af N mótum", where n is the chosen meet's place in the strip and N the number of strip meets.
+
 ### Club records
 
 A club's **current records** are the record rows that `GET /athletes/{slug}/records` would show as current (`IsCurrent` and the current era, see § Record slot), set by an attempt whose participation is recorded for that club (`Participation.ClubId`, the club at the time of the meet). A record standard without an attempt has no lifter and belongs to no club; a standard with an attempt counts like any other row. `TotalWilks` and `TotalIpfPoints` rows are left out, as on the records board. There is no year filter: the records section and the "Gildandi Íslandsmet" count ignore the selected season. A record set for a former club stays with that club, so a holder can be missing from the member list.

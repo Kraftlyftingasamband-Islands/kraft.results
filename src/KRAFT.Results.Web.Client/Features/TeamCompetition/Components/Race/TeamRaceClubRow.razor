@@ -1,0 +1,80 @@
+@using KRAFT.Results.Contracts.TeamCompetition
+
+<li class="race-row @(Row.Standing.Rank == 1 ? "is-first" : null)">
+    <button type="button" class="race-row-button" aria-expanded="@(IsOpen ? "true" : "false")"
+            aria-controls="@_detailId" @onclick="Toggle">
+        <span class="race-row-rank">
+            @if (Row.Standing.Rank <= 3)
+            {
+                <MedalBadge Rank="Row.Standing.Rank" />
+            }
+            else
+            {
+                @Row.Standing.Rank
+            }
+        </span>
+        <ClubLogo Filename="@Row.Standing.LogoImageFilename" Size="ClubLogoSize.Small" FallbackText="@Row.Standing.TeamTitleShort" Shield="true" />
+        <span class="race-row-name">
+            @Row.Standing.TeamName
+            @if (Row.Move > 0)
+            {
+                <span class="race-row-move is-up"><span aria-hidden="true">▲ @Row.Move</span><span class="visually-hidden">upp um @Row.Move</span></span>
+            }
+            else if (Row.Move < 0)
+            {
+                <span class="race-row-move is-down"><span aria-hidden="true">▼ @(-Row.Move)</span><span class="visually-hidden">niður um @(-Row.Move)</span></span>
+            }
+        </span>
+        <span class="race-row-points">@Row.Standing.TotalPoints</span>
+        <span class="race-row-chevron" aria-hidden="true">@(IsOpen ? "▴" : "▾")</span>
+        <span class="race-row-bar" aria-hidden="true">
+            @foreach (TeamRaceSegment segment in Row.Segments)
+            {
+                <i class="@(segment.IsSelected ? "is-selected" : null)" style="@($"width: {DisplayFormat.SvgNumber(segment.WidthPercent)}%")"></i>
+            }
+        </span>
+    </button>
+    @if (IsOpen)
+    {
+        <div class="race-row-detail" id="@_detailId">
+            <table>
+                <tbody>
+                    @foreach (TeamRaceSegment segment in Row.Segments.Reverse())
+                    {
+                        <tr>
+                            <td class="race-row-date">@DisplayFormat.DayMonthShort(segment.Meet.StartDate)</td>
+                            <td><a href="@($"/meets/{segment.Meet.Slug}")">@segment.Meet.Title</a></td>
+                            <td class="race-row-counted">@(segment.Points.Count > 1 ? string.Join(" + ", segment.Points) : null)</td>
+                            <td class="race-row-sum">@segment.Points.Sum()</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <a class="race-row-season" href="@($"/teams/{Row.Standing.TeamSlug}/{Year}")">Sjá tímabil félagsins</a>
+        </div>
+    }
+</li>
+
+@code {
+    private string _detailId = string.Empty;
+
+    [Parameter, EditorRequired]
+    public required TeamRaceRow Row { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Year { get; set; }
+
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback Toggle { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _detailId = $"{IdPrefix}-{Row.Standing.TeamSlug}";
+    }
+}

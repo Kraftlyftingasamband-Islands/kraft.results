@@ -1,0 +1,63 @@
+<section class="race-table @Class" aria-label="@Heading">
+    @if (Heading is not null)
+    {
+        <h2 class="race-table-heading">@Heading</h2>
+    }
+    @if (Table.Leaders.Count == 0)
+    {
+        <EmptyState Message="Engin stig eftir þetta mót." />
+    }
+    else
+    {
+        <div class="race-leader">
+            @if (Table.Leaders.Count == 1)
+            {
+                <span class="race-leader-logo">
+                    <ClubLogo Filename="@Table.Leaders[0].LogoImageFilename" Size="ClubLogoSize.Medium" FallbackText="@Table.Leaders[0].TeamTitleShort" Shield="true" />
+                </span>
+            }
+            <div class="race-leader-text">
+                <small>@Table.LeaderLabel</small>
+                <strong>@string.Join(" og ", Table.Leaders.Select(l => l.TeamName))</strong>
+                @if (Table.LeadText is not null)
+                {
+                    <small>@Table.LeadText</small>
+                }
+            </div>
+            <span class="race-leader-points">@Table.Leaders[0].TotalPoints</span>
+        </div>
+        <ol class="race-rows">
+            @foreach (TeamRaceRow row in Table.Rows)
+            {
+                <TeamRaceClubRow @key="row.Standing.TeamSlug"
+                                 Row="row"
+                                 Year="Year"
+                                 IdPrefix="@IdPrefix"
+                                 IsOpen="row.Standing.TeamSlug == _openSlug"
+                                 Toggle="() => Toggle(row.Standing.TeamSlug)" />
+            }
+        </ol>
+    }
+</section>
+
+@code {
+    private string? _openSlug;
+
+    [Parameter, EditorRequired]
+    public required TeamRaceTable Table { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Year { get; set; }
+
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Heading { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    private void Toggle(string slug) =>
+        _openSlug = _openSlug == slug ? null : slug;
+}

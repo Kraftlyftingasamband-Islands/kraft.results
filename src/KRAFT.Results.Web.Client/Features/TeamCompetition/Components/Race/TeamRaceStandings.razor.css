@@ -1,0 +1,69 @@
+.race-table {
+    min-width: 0;
+}
+
+.race-table-heading {
+    margin: 0 0 0.5rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+}
+
+.race-leader {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    min-height: 6.125rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--radius-md);
+    background: var(--hero-panel-bg);
+    color: var(--hero-panel-text);
+}
+
+.race-leader-logo {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 3.625rem;
+    height: 3.625rem;
+    padding: 0.3125rem;
+    border-radius: 0.625rem;
+    background: var(--color-white);
+    color: var(--color-text);
+}
+
+.race-leader-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.race-leader-text small {
+    display: block;
+    font-size: var(--text-sm);
+    color: var(--hero-panel-text-muted);
+}
+
+.race-leader-text strong {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.race-leader-points {
+    flex: none;
+    font-family: var(--font-heading);
+    font-size: 2.375rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.race-rows {
+    margin: 0.625rem 0 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}

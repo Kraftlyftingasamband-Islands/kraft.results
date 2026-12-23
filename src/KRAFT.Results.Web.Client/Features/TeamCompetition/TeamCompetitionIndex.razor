@@ -4,6 +4,10 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.TeamCompetition
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Meets
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Results
+@using KRAFT.Results.Web.Client.Features.TeamCompetition.Components.Race
+@using KRAFT.Results.Web.Client.Features.TeamCompetition.Components.Strip
 
 @inject HttpClient HttpClient
 
@@ -13,65 +17,62 @@
 
 <DataLoader @key="Year" T="TeamCompetitionResponse" Loader="LoadAsync" Noun="gögn">
     <ChildContent Context="response">
-        @if (response.IsGenderSplit)
+        @if (response.Snapshots.Count == 0 || (response.Women.Count == 0 && response.Men.Count == 0 && response.Combined.Count == 0))
         {
-            <div class="standings-container">
-                <div class="standings-grid">
-                    @if (response.Women.Count > 0)
-                    {
-                        <section class="standings-gender">
-                            <h2>@("f".ToGenderGroupLabel())</h2>
-                            <ol class="standings-list">
-                                @foreach (TeamCompetitionStanding standing in response.Women)
-                                {
-                                    <li><StandingsCard Standing="standing" /></li>
-                                }
-                            </ol>
-                        </section>
-                    }
-
-                    @if (response.Men.Count > 0)
-                    {
-                        <section class="standings-gender">
-                            <h2>@("m".ToGenderGroupLabel())</h2>
-                            <ol class="standings-list">
-                                @foreach (TeamCompetitionStanding standing in response.Men)
-                                {
-                                    <li><StandingsCard Standing="standing" /></li>
-                                }
-                            </ol>
-                        </section>
-                    }
-                </div>
-
-                @if (response.Women.Count == 0 && response.Men.Count == 0)
-                {
-                    <div class="empty-section">Engar nidurstödur.</div>
-                }
-            </div>
+            <EmptyState Message="@($"Engin stig í liðakeppni {Year}.")" />
         }
         else
         {
-            @if (response.Combined.Count > 0)
-            {
-                <div class="standings-container">
-                    <ol class="standings-list">
-                        @foreach (TeamCompetitionStanding standing in response.Combined)
+            int selectedIndex = SelectedIndex(response);
+            <div class="team-race">
+                <SeasonStrip Meets="response.Meets"
+                             SelectedSlug="@response.Snapshots[selectedIndex].MeetSlug"
+                             SelectedSlugChanged="slug => _selectedSlug = slug" />
+
+                @if (response.IsGenderSplit)
+                {
+                    <FilterSegment Label="Kyn" Class="team-race-gender" Choices="s_genders"
+                                   Selected="@_gender" SelectedChanged="gender => _gender = gender" />
+                    <div class="team-race-columns">
+                        @if (response.Women.Count > 0)
                         {
-                            <li><StandingsCard Standing="standing" /></li>
+                            <TeamRaceStandings Table="TeamRaceTable.For(response, selectedIndex, s => s.Women)"
+                                               Year="Year" IdPrefix="f" Heading="@("f".ToGenderGroupLabel())"
+                                               Class="@(_gender == "f" ? null : "is-phone-hidden")" />
                         }
-                    </ol>
-                </div>
-            }
-            else
-            {
-                <EmptyState Message="Engin gögn fundust fyrir þetta ar." />
-            }
+                        @if (response.Men.Count > 0)
+                        {
+                            <TeamRaceStandings Table="TeamRaceTable.For(response, selectedIndex, s => s.Men)"
+                                               Year="Year" IdPrefix="m" Heading="@("m".ToGenderGroupLabel())"
+                                               Class="@(_gender == "m" ? null : "is-phone-hidden")" />
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="team-race-columns team-race-columns--one">
+                        <TeamRaceStandings Table="TeamRaceTable.For(response, selectedIndex, s => s.Combined)"
+                                           Year="Year" IdPrefix="c" />
+                    </div>
+                }
+
+                <p class="team-race-legend"><i aria-hidden="true"></i>Stig úr valda mótinu</p>
+            </div>
         }
     </ChildContent>
 </DataLoader>
 
 @code {
+    private static readonly IReadOnlyList<MeetResultsFilterChoice> s_genders =
+    [
+        new("f", "f".ToGenderGroupLabel()),
+        new("m", "m".ToGenderGroupLabel()),
+    ];
+
+    private int _loadedYear;
+    private string? _selectedSlug;
+    private string _gender = "f";
+
     [Parameter]
     public int Year { get; set; }
 
@@ -81,6 +82,18 @@
         {
             Year = DateTime.Now.Year;
         }
+
+        if (Year != _loadedYear)
+        {
+            _loadedYear = Year;
+            _selectedSlug = null;
+        }
+    }
+
+    private int SelectedIndex(TeamCompetitionResponse response)
+    {
+        int index = response.Snapshots.ToList().FindIndex(s => s.MeetSlug == _selectedSlug);
+        return index >= 0 ? index : response.Snapshots.Count - 1;
     }
 
     private async Task<TeamCompetitionResponse?> LoadAsync()

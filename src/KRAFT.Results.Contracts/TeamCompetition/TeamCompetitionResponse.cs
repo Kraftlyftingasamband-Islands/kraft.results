@@ -5,4 +5,7 @@ public sealed record class TeamCompetitionResponse(
     bool IsGenderSplit,
     IReadOnlyList<TeamCompetitionStanding> Women,
     IReadOnlyList<TeamCompetitionStanding> Men,
-    IReadOnlyList<TeamCompetitionStanding> Combined);
+    IReadOnlyList<TeamCompetitionStanding> Combined,
+    bool IsFinal,
+    IReadOnlyList<TeamCompetitionMeet> Meets,
+    IReadOnlyList<TeamCompetitionSnapshot> Snapshots);
