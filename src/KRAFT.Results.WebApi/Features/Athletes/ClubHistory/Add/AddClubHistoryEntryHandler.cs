@@ -1,0 +1,50 @@
+using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Clubs;
+
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Add;
+
+internal sealed class AddClubHistoryEntryHandler(ILogger<AddClubHistoryEntryHandler> logger, ResultsDbContext dbContext)
+{
+    public async Task<Result<int>> Handle(string slug, AddClubHistoryEntryCommand command, CancellationToken cancellationToken)
+    {
+        Athlete? athlete = await dbContext.GetAthleteWithClubHistoryAsync(slug, cancellationToken);
+
+        if (athlete is null)
+        {
+            return AthleteErrors.AthleteNotFound;
+        }
+
+        Club? club = await dbContext.GetClubAsync(command.ClubId, cancellationToken);
+
+        if (club is null)
+        {
+            return ClubErrors.ClubDoesNotExist(command.ClubId);
+        }
+
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(club, command.StartDate, command.HasBoardExemption);
+
+        if (result.IsFailure)
+        {
+            logger.LogWarning("Failed to add a club history entry for athlete {Slug}: {Code}", slug, result.Error.Code);
+            return result.Error;
+        }
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 } sqlEx
+            && sqlEx.Message.Contains("IX_ClubHistory_AthleteId_StartDate", StringComparison.Ordinal))
+        {
+            // A concurrent request stored an entry on the same date after this one passed the in-memory check.
+            logger.LogWarning(ex, "Club history entry for athlete {Slug} collided with a concurrent entry on {StartDate}", slug, command.StartDate);
+            return ClubHistoryErrors.DuplicateStartDate;
+        }
+
+        return result.FromResult().ClubHistoryEntryId;
+    }
+}

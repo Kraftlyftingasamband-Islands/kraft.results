@@ -15,7 +15,7 @@ public sealed class AggregateRootTests
         // Arrange
         User creator = new UserBuilder().Build();
         Country country = Country.Iceland;
-        Athlete athlete = Athlete.Create(creator, "John", "Doe", "m", country, null, new ClubBuilder().Build()).FromResult();
+        Athlete athlete = Athlete.Create(creator, "John", "Doe", "m", country, null, new ClubBuilder().Build(), new DateOnly(2020, 1, 1)).FromResult();
         athlete.DomainEvents.ShouldNotBeEmpty();
 
         // Act

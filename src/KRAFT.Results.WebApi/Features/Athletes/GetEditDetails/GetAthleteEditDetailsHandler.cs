@@ -18,6 +18,6 @@ internal sealed class GetAthleteEditDetailsHandler(ResultsDbContext dbContext)
                 x.Athlete.DateOfBirth,
                 x.Athlete.Gender.Value,
                 x.Athlete.Country.Value,
-                x.Club != null ? (int?)x.Club.ClubId : null))
+                x.Club != null ? x.Club.TitleFull : null))
             .FirstOrDefaultAsync(cancellationToken);
 }

@@ -19,6 +19,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Athletes;
 public sealed class EditAthletePageTests : IDisposable
 {
     private readonly BunitContext _context = new();
+    private EditAthletePageMockHandler? _handler;
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -69,6 +70,21 @@ public sealed class EditAthletePageTests : IDisposable
             cut.Find("[role='alert']").ShouldNotBeNull();
             cut.Find(".retry-btn").ShouldNotBeNull();
         });
+    }
+
+    [Fact]
+    public void DoesNotLoadClubOptions_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("form").ShouldNotBeNull());
+        _handler!.RequestedPaths.ShouldNotContain("/teams/options");
     }
 
     [Fact]
@@ -162,10 +178,10 @@ public sealed class EditAthletePageTests : IDisposable
     }
 
     [Fact]
-    public void KeepsClubOptional_WhenAthleteHasNoClub()
+    public void ShowsCurrentClubAsTextWithLinkToAthletePage()
     {
         // Arrange
-        RegisterHttpClient(clubId: null);
+        RegisterHttpClient();
 
         // Act
         IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
@@ -174,21 +190,72 @@ public sealed class EditAthletePageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find("#team option[value='0']").TextContent.ShouldBe("-- Valfrjálst --");
-            cut.Find("#team-hint").TextContent.ShouldBe("Valfrjálst");
-            cut.Find("#team").HasAttribute("aria-required").ShouldBeFalse();
+            AngleSharp.Dom.IElement club = cut.Find("#team");
+            club.TextContent.ShouldBe("Þór · Breyta á síðu keppanda");
+            club.QuerySelector("a")!.GetAttribute("href").ShouldBe("/athletes/test-athlete#felog");
+            cut.FindAll("select#team").ShouldBeEmpty();
         });
     }
 
     [Fact]
-    public void SavesWithoutChoosingClub_WhenAthleteHasNoClub()
+    public void ShowsNoClub_WhenAthleteHasNoClub()
     {
         // Arrange
-        RegisterHttpClient(clubId: null);
+        RegisterHttpClient(club: null);
+
+        // Act
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#team").TextContent.ShouldBe("Ekkert félag · Breyta á síðu keppanda"));
+    }
+
+    [Fact]
+    public void LeavesOutStartDateField()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("form").ShouldNotBeNull();
+            cut.FindAll("#club-start-date").ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void ListsOnlyTheBirthYearEffect()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            string[] lines = [.. cut.FindAll("#athlete-preview .effects-list li").Select(l => l.TextContent)];
+            lines.ShouldBe(["Aðeins fæðingarárið sést á síðunni"]);
+        });
+    }
+
+    [Fact]
+    public void SendsNoClubOnSave()
+    {
+        // Arrange
+        RegisterHttpClient(club: null);
         IRenderedComponent<EditAthletePage> cut = _context.Render<EditAthletePage>(
             p => p.Add(c => c.Slug, "test-athlete"));
         cut.WaitForElement("form");
-        cut.Find("#first-name").Input("Jón");
+        cut.Find("#first-name").Input("Jonas");
         NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
 
         // Act
@@ -196,6 +263,9 @@ public sealed class EditAthletePageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/athletes/test-athlete"));
+        _handler!.PutBody.ShouldNotBeNull();
+        _handler.PutBody.ShouldNotContain("club", Case.Insensitive);
+        _handler.PutBody.ShouldContain("Jonas");
     }
 
     [Fact]
@@ -219,6 +289,7 @@ public sealed class EditAthletePageTests : IDisposable
 
     public void Dispose()
     {
+        _handler?.Dispose();
         _context.Dispose();
     }
 
@@ -231,11 +302,11 @@ public sealed class EditAthletePageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, HttpStatusCode putStatus = HttpStatusCode.NoContent, int? clubId = 1)
+    private void RegisterHttpClient(bool delay = false, HttpStatusCode putStatus = HttpStatusCode.NoContent, string? club = "Þór")
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        EditAthletePageMockHandler handler = new(delay, putStatus, clubId);
-        HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
+        _handler = new(delay, putStatus, club);
+        HttpClient httpClient = new(_handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
         RegisterImageConfiguration();
@@ -261,16 +332,11 @@ public sealed class EditAthletePageTests : IDisposable
         RegisterImageConfiguration();
     }
 
-    private sealed class EditAthletePageMockHandler(bool delay, HttpStatusCode putStatus, int? clubId) : HttpMessageHandler
+    private sealed class EditAthletePageMockHandler(bool delay, HttpStatusCode putStatus, string? club) : HttpMessageHandler
     {
         private static readonly List<CountrySummary> DefaultCountries =
         [
             new("ISL", "Iceland"),
-        ];
-
-        private static readonly List<ClubOption> DefaultClubs =
-        [
-            new(1, "Þór"),
         ];
 
         private readonly AthleteEditDetails _athlete = new(
@@ -279,10 +345,16 @@ public sealed class EditAthletePageTests : IDisposable
             DateOfBirth: new DateOnly(1990, 1, 1),
             Gender: "M",
             CountryCode: "ISL",
-            ClubId: clubId);
+            Club: club);
+
+        internal string? PutBody { get; private set; }
+
+        internal List<string> RequestedPaths { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            RequestedPaths.Add(request.RequestUri?.AbsolutePath ?? string.Empty);
+
             if (delay)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -290,6 +362,7 @@ public sealed class EditAthletePageTests : IDisposable
 
             if (request.Method == HttpMethod.Put)
             {
+                PutBody = await request.Content!.ReadAsStringAsync(cancellationToken);
                 return new HttpResponseMessage(putStatus);
             }
 
@@ -303,14 +376,6 @@ public sealed class EditAthletePageTests : IDisposable
                 };
             }
 
-            if (path.StartsWith("/teams/options", StringComparison.OrdinalIgnoreCase))
-            {
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = JsonContent.Create(DefaultClubs),
-                };
-            }
-
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(_athlete),
@@ -321,7 +386,6 @@ public sealed class EditAthletePageTests : IDisposable
     private sealed class NullAthleteHttpMessageHandler : HttpMessageHandler
     {
         private static readonly List<CountrySummary> DefaultCountries = [new("ISL", "Iceland")];
-        private static readonly List<ClubOption> DefaultClubs = [new(1, "Þór")];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -332,14 +396,6 @@ public sealed class EditAthletePageTests : IDisposable
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = JsonContent.Create(DefaultCountries),
-                });
-            }
-
-            if (path.StartsWith("/teams/options", StringComparison.OrdinalIgnoreCase))
-            {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = JsonContent.Create(DefaultClubs),
                 });
             }
 

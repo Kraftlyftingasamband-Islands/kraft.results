@@ -146,6 +146,7 @@ app.MapGet("/athletes/visual-review-athlete/personalbests", () => Fixture("athle
 app.MapGet("/athletes/visual-review-athlete/records", () => Fixture("athlete-records.json"));
 app.MapGet("/athletes/visual-review-athlete/participations", () => Fixture("athlete-participations.json"));
 app.MapGet("/athletes/visual-review-athlete/clubhistory", () => Fixture("athlete-club-history.json"));
+app.MapGet("/athletes/visual-review-athlete/clubhistory/entries", () => Fixture("athlete-club-history-entries.json"));
 app.MapGet("/teams/visual-review-club", () => Fixture("club.json"));
 app.MapGet("/meets", () => Results.Text("[]", "application/json"));
 app.MapFallback(() => Results.NotFound());

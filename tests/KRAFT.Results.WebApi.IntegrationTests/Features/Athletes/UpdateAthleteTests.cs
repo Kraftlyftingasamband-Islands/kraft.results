@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 
@@ -152,20 +153,23 @@ public sealed class UpdateAthleteTests(CollectionFixture fixture)
     }
 
     [Fact]
-    public async Task ReturnsBadRequest_WhenTeamDoesNotExist()
+    public async Task LeavesCurrentClubUnchanged()
     {
         // Arrange
         string slug = await CreateAthleteAsync();
-        UpdateAthleteCommand command = new UpdateAthleteCommandBuilder()
-            .WithClubId(int.MaxValue)
-            .Build();
+        UpdateAthleteCommand command = new UpdateAthleteCommandBuilder().Build();
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync(
             $"{BasePath}/{slug}", command, CancellationToken.None);
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        string updatedSlug = KRAFT.Results.WebApi.ValueObjects.Slug.Create($"{command.FirstName} {command.LastName}");
+        AthleteEditDetails? details = await _authorizedHttpClient.GetFromJsonAsync<AthleteEditDetails>(
+            $"{BasePath}/{updatedSlug}/edit", CancellationToken.None);
+        details.ShouldNotBeNull();
+        details.Club.ShouldBe(TestSeedConstants.Club.TitleFull);
     }
 
     [Fact]

@@ -1,4 +1,8 @@
 ﻿using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Add;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Correct;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.GetEntries;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Remove;
 using KRAFT.Results.WebApi.Features.Athletes.Create;
 using KRAFT.Results.WebApi.Features.Athletes.Delete;
 using KRAFT.Results.WebApi.Features.Athletes.Get;
@@ -29,6 +33,10 @@ internal static class AthleteEndpoints
         group.MapGetAthleteRecordsEndpoint();
         group.MapGetAthleteParticipationsEndpoint();
         group.MapGetAthleteClubHistoryEndpoint();
+        group.MapGetAthleteClubHistoryEntriesEndpoint();
+        group.MapAddClubHistoryEntryEndpoint();
+        group.MapCorrectClubHistoryEntryEndpoint();
+        group.MapRemoveClubHistoryEntryEndpoint();
         group.MapUpdateAthleteEndpoint();
 
         return group;

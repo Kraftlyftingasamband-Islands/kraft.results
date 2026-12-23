@@ -44,7 +44,7 @@ internal sealed class Athlete : AggregateRoot
 
     public ICollection<ClubHistoryEntry> ClubHistory { get; } = [];
 
-    internal static Result<Athlete> Create(User creator, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club club)
+    internal static Result<Athlete> Create(User creator, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club club, DateOnly clubStartDate)
     {
         if (string.IsNullOrWhiteSpace(firstName))
         {
@@ -78,7 +78,7 @@ internal sealed class Athlete : AggregateRoot
             CreatedBy = creator.Username,
         };
 
-        athlete.ClubHistory.Add(ClubHistoryEntry.Create(club, new DateOnly(DateTime.UtcNow.Year, 1, 1)));
+        athlete.ClubHistory.Add(ClubHistoryEntry.Create(club, clubStartDate));
 
         athlete.Raise(new AthleteCreatedEvent(athlete));
 
@@ -103,7 +103,7 @@ internal sealed class Athlete : AggregateRoot
         return !HasActiveBan(meetDate);
     }
 
-    internal Result Update(User modifier, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club? club)
+    internal Result Update(User modifier, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth)
     {
         if (string.IsNullOrWhiteSpace(firstName))
         {
@@ -138,11 +138,6 @@ internal sealed class Athlete : AggregateRoot
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifier.Username;
 
-        if (club is not null)
-        {
-            ChangeClub(club, DateOnly.FromDateTime(DateTime.UtcNow));
-        }
-
         if (resultInputsChanged)
         {
             Raise(new AthleteResultInputsChangedEvent(AthleteId));
@@ -151,45 +146,100 @@ internal sealed class Athlete : AggregateRoot
         return Result.Success();
     }
 
-    internal int? ClubIdOn(DateOnly date) =>
-        ClubHistory
-            .Where(e => e.StartDate <= date)
-            .OrderByDescending(e => e.StartDate)
-            .Select(e => (int?)e.ClubId)
-            .FirstOrDefault();
-
-    // Records the club from today without leaving two entries in a row with the same club.
-    internal void ChangeClub(Club club, DateOnly today)
+    // KRAFT's "Reglugerð um félagsaðild innan KRAFT" (§ Um félagaskipti) allows one switch per
+    // calendar year unless the board grants an exemption. The oldest entry is joining, not a switch.
+    internal Result<ClubHistoryEntry> AddClubHistoryEntry(Club club, DateOnly startDate, bool hasBoardExemption)
     {
-        if (ClubIdOn(today) == club.ClubId)
+        if (ClubHistory.Any(e => e.StartDate == startDate))
         {
-            return;
+            return ClubHistoryErrors.DuplicateStartDate;
         }
 
-        ClubHistoryEntry? entryToday = ClubHistory.FirstOrDefault(e => e.StartDate == today);
-
-        if (entryToday is null)
+        if (HasSameClubInARow(ClubHistory.Select(e => (e.ClubId, e.StartDate)).Append((club.ClubId, startDate))))
         {
-            ClubHistory.Add(ClubHistoryEntry.Create(club, today));
-        }
-        else
-        {
-            entryToday.ChangeClub(club);
+            return ClubHistoryErrors.SameClubInARow;
         }
 
-        if (ClubIdOn(today.AddDays(-1)) == club.ClubId)
+        ClubHistoryEntry? oldest = ClubHistory.MinBy(e => e.StartDate);
+        bool isSwitch = oldest is not null && oldest.StartDate < startDate;
+        int switchesInYear = isSwitch
+            ? 1 + ClubHistory.Count(e => e != oldest && e.StartDate.Year == startDate.Year)
+            : 0;
+        bool needsExemption = switchesInYear > 1;
+
+        if (needsExemption && !hasBoardExemption)
         {
-            ClubHistory.Remove(ClubHistory.Single(e => e.StartDate == today));
+            return ClubHistoryErrors.OneSwitchPerYear;
         }
 
+        ClubHistoryEntry entry = ClubHistoryEntry.Create(club, startDate, needsExemption);
+        ClubHistory.Add(entry);
+
+        return entry;
+    }
+
+    internal Result CorrectClubHistoryEntry(int clubHistoryEntryId, Club club, DateOnly startDate)
+    {
+        ClubHistoryEntry? entry = ClubHistory.FirstOrDefault(e => e.ClubHistoryEntryId == clubHistoryEntryId);
+
+        if (entry is null)
+        {
+            return ClubHistoryErrors.EntryNotFound;
+        }
+
+        List<ClubHistoryEntry> others = ClubHistory.Where(e => e != entry).ToList();
+
+        if (others.Any(e => e.StartDate == startDate))
+        {
+            return ClubHistoryErrors.DuplicateStartDate;
+        }
+
+        if (HasSameClubInARow(others.Select(e => (e.ClubId, e.StartDate)).Append((club.ClubId, startDate))))
+        {
+            return ClubHistoryErrors.SameClubInARow;
+        }
+
+        entry.Correct(club, startDate);
+
+        return Result.Success();
+    }
+
+    // Removing an entry between two of the same club joins them into the older one.
+    internal Result RemoveClubHistoryEntry(int clubHistoryEntryId)
+    {
+        ClubHistoryEntry? entry = ClubHistory.FirstOrDefault(e => e.ClubHistoryEntryId == clubHistoryEntryId);
+
+        if (entry is null)
+        {
+            return ClubHistoryErrors.EntryNotFound;
+        }
+
+        if (ClubHistory.Count == 1)
+        {
+            return ClubHistoryErrors.OnlyEntry;
+        }
+
+        ClubHistoryEntry? previous = ClubHistory
+            .Where(e => e.StartDate < entry.StartDate)
+            .MaxBy(e => e.StartDate);
         ClubHistoryEntry? next = ClubHistory
-            .Where(e => e.StartDate > today)
-            .OrderBy(e => e.StartDate)
-            .FirstOrDefault();
+            .Where(e => e.StartDate > entry.StartDate)
+            .MinBy(e => e.StartDate);
 
-        if (next is not null && next.ClubId == club.ClubId)
+        ClubHistory.Remove(entry);
+
+        if (previous is not null && next is not null && previous.ClubId == next.ClubId)
         {
             ClubHistory.Remove(next);
         }
+
+        return Result.Success();
+    }
+
+    private static bool HasSameClubInARow(IEnumerable<(int ClubId, DateOnly StartDate)> entries)
+    {
+        List<int> clubIds = entries.OrderBy(e => e.StartDate).Select(e => e.ClubId).ToList();
+
+        return clubIds.Zip(clubIds.Skip(1)).Any(pair => pair.First == pair.Second);
     }
 }

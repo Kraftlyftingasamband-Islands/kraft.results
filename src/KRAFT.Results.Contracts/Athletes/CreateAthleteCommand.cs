@@ -1,4 +1,4 @@
-﻿namespace KRAFT.Results.Contracts.Athletes;
+namespace KRAFT.Results.Contracts.Athletes;
 
 public sealed record class CreateAthleteCommand(
     string FirstName,
@@ -6,4 +6,5 @@ public sealed record class CreateAthleteCommand(
     string CountryCode,
     int? ClubId,
     DateOnly DateOfBirth,
-    string Gender);
+    string Gender,
+    DateOnly? ClubStartDate = null);

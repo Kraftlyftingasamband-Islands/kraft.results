@@ -95,31 +95,47 @@
                         </div>
                     </div>
 
-                    <div class="form-field">
-                        <label class="form-label" for="team">Félag</label>
-                        <InputSelect id="team"
-                                     class="form-input form-select"
-                                     aria-required="@(ClubRequired ? "true" : null)"
-                                     aria-describedby="@GetAriaDescribedBy(ClubRequired ? "team-error" : "team-hint")"
-                                     @bind-Value="_model.ClubId"
-                                     disabled="@_isSaving">
-                            <option value="0">@(ClubRequired ? "-- Veldu félag --" : "-- Valfrjálst --")</option>
-                            @foreach (ClubOption club in Clubs)
-                            {
-                                <option value="@club.Id">@club.Title</option>
-                            }
-                        </InputSelect>
-                        @if (ClubRequired)
-                        {
+                    @if (IsCreate)
+                    {
+                        <div class="form-field">
+                            <label class="form-label" for="team">Félag</label>
+                            <InputSelect id="team"
+                                         class="form-input form-select"
+                                         aria-required="true"
+                                         aria-describedby="@GetAriaDescribedBy("team-error")"
+                                         @bind-Value="_model.ClubId"
+                                         disabled="@_isSaving">
+                                <option value="0">-- Veldu félag --</option>
+                                @foreach (ClubOption club in Clubs)
+                                {
+                                    <option value="@club.Id">@club.Title</option>
+                                }
+                            </InputSelect>
                             <div id="team-error">
                                 <ValidationMessage For="@(() => _model.ClubId)" />
                             </div>
-                        }
-                        else
-                        {
-                            <span id="team-hint" class="form-hint">Valfrjálst</span>
-                        }
-                    </div>
+                        </div>
+
+                        <div class="form-field">
+                            <label class="form-label" for="club-start-date">Í félaginu frá</label>
+                            <InputDate id="club-start-date"
+                                       class="form-input"
+                                       aria-required="true"
+                                       aria-describedby="@GetAriaDescribedBy("club-start-date-error")"
+                                       @bind-Value="_model.ClubStartDate"
+                                       disabled="@_isSaving" />
+                            <div id="club-start-date-error">
+                                <ValidationMessage For="@(() => _model.ClubStartDate)" />
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="form-field">
+                            <span class="form-label">Félag</span>
+                            <div id="team" class="athlete-form-club">@(InitialValues?.Club ?? "Ekkert félag") · <a href="@($"{BackUrl}#felog")">Breyta á síðu keppanda</a></div>
+                        </div>
+                    }
 
                 </fieldset>
             </div>
@@ -155,7 +171,6 @@
                 <h2 class="form-panel-title" id="athlete-effects-title">Áhrif</h2>
                 <ul class="effects-list">
                     <li class="effect-on">Aðeins fæðingarárið sést á síðunni</li>
-                    <li class="effect-on">Nýtt félag gildir á næstu mótum, eldri úrslit haldast</li>
                 </ul>
             </section>
         </aside>
@@ -178,7 +193,8 @@
     [Parameter, EditorRequired]
     public IReadOnlyCollection<CountrySummary> Countries { get; set; } = [];
 
-    [Parameter, EditorRequired]
+    // Only the create form picks a club; the edit form shows the current one as text.
+    [Parameter]
     public IReadOnlyCollection<ClubOption> Clubs { get; set; } = [];
 
     // Once the athlete is saved the form leaves for BackUrl, without a leave warning.
@@ -194,9 +210,8 @@
     [Parameter]
     public AthleteFormInitialValues? InitialValues { get; set; }
 
-    // Only a new athlete must have a club; existing athletes without one stay editable.
-    [Parameter]
-    public bool ClubRequired { get; set; }
+    // A new athlete picks a club here; an existing athlete's club changes only through the club history on the athlete page.
+    private bool IsCreate => InitialValues is null;
 
     private bool HasError => !string.IsNullOrEmpty(_saveError);
 
@@ -204,7 +219,7 @@
         Slug: string.Empty,
         Name: PreviewName,
         YearOfBirth: _model.DateOfBirth?.Year,
-        Club: Clubs.FirstOrDefault(c => c.Id == _model.ClubId)?.Title,
+        Club: IsCreate ? Clubs.FirstOrDefault(c => c.Id == _model.ClubId)?.Title : InitialValues?.Club,
         ClubSlug: null,
         ClubShortTitle: null,
         ClubLogoImageFilename: null,
@@ -254,7 +269,7 @@
     {
         _clubMessages.Clear();
 
-        if (ClubRequired && _model.ClubId == 0)
+        if (IsCreate && _model.ClubId == 0)
         {
             _clubMessages.Add(() => _model.ClubId, ClubRequiredMessage);
         }
@@ -277,7 +292,6 @@
             _model.DateOfBirth = InitialValues.DateOfBirth;
             _model.Gender = InitialValues.Gender;
             _model.CountryCode = InitialValues.CountryCode;
-            _model.ClubId = InitialValues.ClubId;
             _savedSnapshot = FormSnapshot.Of(_model);
             _initialized = true;
         }
@@ -285,7 +299,8 @@
 
     private async Task HandleValidSubmit()
     {
-        int? clubId = _model.ClubId > 0 ? _model.ClubId : null;
+        int? clubId = IsCreate && _model.ClubId > 0 ? _model.ClubId : null;
+        DateOnly? clubStartDate = IsCreate ? _model.ClubStartDate : null;
 
         AthleteFormValues values = new(
             _model.FirstName,
@@ -293,7 +308,8 @@
             _model.DateOfBirth.GetValueOrDefault(),
             _model.Gender,
             _model.CountryCode,
-            clubId);
+            clubId,
+            clubStartDate);
 
         _isSaving = true;
         _saveError = null;
@@ -324,7 +340,8 @@
         DateOnly? DateOfBirth,
         string Gender,
         string CountryCode,
-        int ClubId)
+        int ClubId,
+        DateOnly? ClubStartDate)
     {
         public static FormSnapshot Of(AthleteFormModel model) => new(
             model.FirstName,
@@ -332,7 +349,8 @@
             model.DateOfBirth,
             model.Gender,
             model.CountryCode,
-            model.ClubId);
+            model.ClubId,
+            model.ClubStartDate);
     }
 
     private sealed class AthleteFormModel
@@ -356,6 +374,9 @@
         public string CountryCode { get; set; } = "ISL";
 
         public int ClubId { get; set; }
+
+        [Required(ErrorMessage = "Veldu dagsetningu")]
+        public DateOnly? ClubStartDate { get; set; } = new DateOnly(DateTime.Today.Year, 1, 1);
     }
 
     [AttributeUsage(AttributeTargets.Property)]

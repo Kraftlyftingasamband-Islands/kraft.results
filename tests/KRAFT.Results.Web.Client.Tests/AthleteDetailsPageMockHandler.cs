@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Clubs;
 
 namespace KRAFT.Results.Web.Client.Tests;
 
@@ -11,7 +12,10 @@ internal sealed class AthleteDetailsPageMockHandler(
     List<AthleteParticipation> participations,
     bool delay = false,
     AthleteDetails? athlete = null,
-    List<AthleteClubHistoryEntry>? clubHistory = null) : HttpMessageHandler
+    List<AthleteClubHistoryEntry>? clubHistory = null,
+    List<AthleteClubHistoryEntryDetails>? adminClubHistory = null,
+    List<ClubOption>? clubOptions = null,
+    AthleteDetails? athleteAfterClubHistoryChange = null) : HttpMessageHandler
 {
     private static readonly AthleteDetails DefaultAthlete = new(
         Slug: "test-athlete",
@@ -26,10 +30,14 @@ internal sealed class AthleteDetailsPageMockHandler(
         LatestWeightCategory: "-83");
 
     private int _requestCount;
+    private bool _clubHistoryChanged;
 
     internal int RequestCount => Volatile.Read(ref _requestCount);
 
-    private AthleteDetails ResolvedAthlete => athlete ?? DefaultAthlete;
+    private AthleteDetails ResolvedAthlete =>
+        _clubHistoryChanged && athleteAfterClubHistoryChange is not null
+            ? athleteAfterClubHistoryChange
+            : athlete ?? DefaultAthlete;
 
     internal static AthleteDetails AthleteWithPhoto(string filename) =>
         DefaultAthlete with { ProfileImageFilename = filename };
@@ -65,7 +73,12 @@ internal sealed class AthleteDetailsPageMockHandler(
 
         HttpResponseMessage response;
 
-        if (path.EndsWith("/records", StringComparison.OrdinalIgnoreCase))
+        if (request.Method == HttpMethod.Post && path.EndsWith("/clubhistory", StringComparison.OrdinalIgnoreCase))
+        {
+            _clubHistoryChanged = true;
+            response = new(HttpStatusCode.Created);
+        }
+        else if (path.EndsWith("/records", StringComparison.OrdinalIgnoreCase))
         {
             response = new(HttpStatusCode.OK) { Content = JsonContent.Create(records) };
         }
@@ -76,6 +89,14 @@ internal sealed class AthleteDetailsPageMockHandler(
         else if (path.EndsWith("/participations", StringComparison.OrdinalIgnoreCase))
         {
             response = new(HttpStatusCode.OK) { Content = JsonContent.Create(participations) };
+        }
+        else if (path.EndsWith("/clubhistory/entries", StringComparison.OrdinalIgnoreCase))
+        {
+            response = new(HttpStatusCode.OK) { Content = JsonContent.Create(adminClubHistory ?? []) };
+        }
+        else if (path.Equals("/teams/options", StringComparison.OrdinalIgnoreCase))
+        {
+            response = new(HttpStatusCode.OK) { Content = JsonContent.Create(clubOptions ?? []) };
         }
         else if (path.EndsWith("/clubhistory", StringComparison.OrdinalIgnoreCase))
         {

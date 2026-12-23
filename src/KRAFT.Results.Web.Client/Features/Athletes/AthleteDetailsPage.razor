@@ -42,25 +42,19 @@
             </div>
         </AuthorizeView>
 
-        <AthleteHero Athlete="@pageData.Athlete"
+        <AthleteHero Athlete="@(_refreshedAthlete?.Slug == pageData.Slug ? _refreshedAthlete : pageData.Athlete)"
                      PersonalBests="@pageData.PersonalBests"
                      Records="@pageData.Records"
                      Participations="@pageData.Participations" />
 
-        @if (pageData.PersonalBests.Count > 0 || pageData.Records.Count > 0 || pageData.Participations.Count > 0 || pageData.ClubHistory.Count > 0)
-        {
-            <SectionNav Links="@NavLinks(pageData, showProgression)">
-                <Trailing>
-                    @if (pageData.HasBothEquipments)
-                    {
-                        <div class="equipment-switch" role="group" aria-label="Búnaður">
-                            <button type="button" aria-pressed="@(_isClassic ? "true" : "false")" @onclick="() => _isClassic = true">Klassískt</button>
-                            <button type="button" aria-pressed="@(_isClassic ? "false" : "true")" @onclick="() => _isClassic = false">Með búnaði</button>
-                        </div>
-                    }
-                </Trailing>
-            </SectionNav>
-        }
+        <AuthorizeView Roles="Admin">
+            <Authorized>
+                @SectionMenu(pageData, showProgression, true)
+            </Authorized>
+            <NotAuthorized>
+                @SectionMenu(pageData, showProgression, false)
+            </NotAuthorized>
+        </AuthorizeView>
 
         @if (pageData.PersonalBests.Count > 0)
         {
@@ -125,10 +119,20 @@
             <CareerSection Participations="@pageData.Participations" @bind-SelectedTab="_careerTab" />
         }
 
-        @if (pageData.ClubHistory.Count > 0)
-        {
-            <AthleteClubHistory Entries="@pageData.ClubHistory" />
-        }
+        <AuthorizeView Roles="Admin">
+            <Authorized>
+                <AdminClubHistory @key="pageData.Slug"
+                                  Slug="@pageData.Slug"
+                                  AthleteName="@pageData.Athlete.Name"
+                                  OnChanged="() => RefreshAthleteAsync(pageData.Slug)" />
+            </Authorized>
+            <NotAuthorized>
+                @if (pageData.ClubHistory.Count > 0)
+                {
+                    <AthleteClubHistory Rows="@([.. pageData.ClubHistory.Select(ClubHistoryRow.For)])" />
+                }
+            </NotAuthorized>
+        </AuthorizeView>
 
         <ConfirmDialog @ref="_deleteDialog"
                        Id="delete-athlete-dialog"
@@ -163,6 +167,9 @@
     private CareerTab? _careerTab;
     private string? _lastSlug;
 
+    // The hero's current club after an admin changed the club history.
+    private AthleteDetails? _refreshedAthlete;
+
     private static string MeetNameFor(AthletePageData pageData, AthletePersonalBest best) =>
         pageData.Participations.FirstOrDefault(p => p.MeetSlug == best.MeetSlug)?.Meet ?? "Opna mót";
 
@@ -182,6 +189,7 @@
 
         _lastSlug = Slug;
         _careerTab = null;
+        _refreshedAthlete = null;
     }
 
     private async Task<AthletePageData?> LoadAsync()
@@ -225,15 +233,55 @@
         _isClassic = pageData.PersonalBests.Count == 0 || pageData.PersonalBests.Any(x => x.IsClassic);
     }
 
-    // Built per render: the progression link follows the equipment switch.
-    private List<SectionNav.SectionNavLink> NavLinks(AthletePageData pageData, bool showProgression)
+    private RenderFragment SectionMenu(AthletePageData pageData, bool showProgression, bool isAdmin) => __builder =>
+    {
+        List<SectionNav.SectionNavLink> links = NavLinks(pageData, showProgression, isAdmin);
+
+        if (links.Count == 0)
+        {
+            return;
+        }
+
+        <SectionNav Links="@links">
+            <Trailing>
+                @if (pageData.HasBothEquipments)
+                {
+                    <div class="equipment-switch" role="group" aria-label="Búnaður">
+                        <button type="button" aria-pressed="@(_isClassic ? "true" : "false")" @onclick="() => _isClassic = true">Klassískt</button>
+                        <button type="button" aria-pressed="@(_isClassic ? "false" : "true")" @onclick="() => _isClassic = false">Með búnaði</button>
+                    </div>
+                }
+            </Trailing>
+        </SectionNav>
+    };
+
+    private async Task RefreshAthleteAsync(string slug)
+    {
+        try
+        {
+            AthleteDetails? athlete = await HttpClient.GetFromJsonAsync<AthleteDetails>($"/athletes/{slug}");
+
+            if (athlete is not null && slug == Slug)
+            {
+                _refreshedAthlete = athlete;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            // The hero keeps the club it loaded with until the page is reloaded.
+        }
+    }
+
+    // Built per render: the progression link follows the equipment switch. Admins always get the club
+    // history, where they record the first entry of an athlete without one.
+    private List<SectionNav.SectionNavLink> NavLinks(AthletePageData pageData, bool showProgression, bool isAdmin)
     {
         List<SectionNav.SectionNavLink> navLinks = [];
         if (pageData.PersonalBests.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Besti árangur", $"/athletes/{Slug}#bestaragangur")); }
         if (showProgression) { navLinks.Add(new SectionNav.SectionNavLink("Þróun", $"/athletes/{Slug}#throun")); }
         if (pageData.Records.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Íslandsmet", $"/athletes/{Slug}#islandsmet")); }
         if (pageData.Participations.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Ferill", $"/athletes/{Slug}#ferill")); }
-        if (pageData.ClubHistory.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Félög", $"/athletes/{Slug}#felog")); }
+        if (isAdmin || pageData.ClubHistory.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Félög", $"/athletes/{Slug}#felog")); }
         return navLinks;
     }
 

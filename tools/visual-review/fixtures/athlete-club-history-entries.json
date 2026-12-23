@@ -1,0 +1,5 @@
+[
+  {"clubHistoryEntryId":3,"clubId":4,"club":"Stjarnan","clubSlug":"stjarnan","clubShortTitle":"STJ","clubLogoImageFilename":null,"startDate":"2024-10-22","isEstimated":false,"hasBoardExemption":true,"startYear":2024,"endYear":null},
+  {"clubHistoryEntryId":2,"clubId":5,"club":"Massi","clubSlug":"massi","clubShortTitle":"MAS","clubLogoImageFilename":null,"startDate":"2024-02-11","isEstimated":false,"hasBoardExemption":false,"startYear":2024,"endYear":2024},
+  {"clubHistoryEntryId":1,"clubId":2,"club":"Ármann","clubSlug":"armann","clubShortTitle":"ÁRM","clubLogoImageFilename":null,"startDate":"2019-02-14","isEstimated":true,"hasBoardExemption":false,"startYear":2019,"endYear":2023}
+]

@@ -1,6 +1,5 @@
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Abstractions;
-using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -34,7 +33,6 @@ internal sealed class UpdateAthleteHandler
         User modifier = modifierResult.FromResult();
 
         Athlete? athlete = await _dbContext.Set<Athlete>()
-            .Include(x => x.ClubHistory)
             .Where(x => x.Slug == slug)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -58,28 +56,13 @@ internal sealed class UpdateAthleteHandler
 
         Country country = countryResult.FromResult();
 
-        Club? club = command.ClubId is int clubId
-            ? await GetClubAsync(clubId, cancellationToken)
-            : null;
-
-        if (command.ClubId.HasValue && club is null)
-        {
-            _logger.LogWarning(
-                "Failed to update athlete {Slug}: Club with Id {ClubId} does not exist",
-                slug,
-                command.ClubId);
-
-            return Result.Failure(ClubErrors.ClubDoesNotExist(command.ClubId.Value));
-        }
-
         Result result = athlete.Update(
             modifier: modifier,
             firstName: command.FirstName,
             lastName: command.LastName,
             gender: command.Gender,
             country: country,
-            dateOfBirth: command.DateOfBirth,
-            club: club);
+            dateOfBirth: command.DateOfBirth);
 
         if (result.IsFailure)
         {
@@ -90,9 +73,4 @@ internal sealed class UpdateAthleteHandler
 
         return Result.Success();
     }
-
-    private Task<Club?> GetClubAsync(int clubId, CancellationToken cancellationToken) =>
-        _dbContext.Set<Club>()
-        .Where(x => x.ClubId == clubId)
-        .FirstOrDefaultAsync(cancellationToken);
 }

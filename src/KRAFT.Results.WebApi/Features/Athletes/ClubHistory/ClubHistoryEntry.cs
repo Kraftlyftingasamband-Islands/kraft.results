@@ -25,19 +25,21 @@ internal sealed class ClubHistoryEntry
 
     public bool HasBoardExemption { get; private set; }
 
-    internal static ClubHistoryEntry Create(Club club, DateOnly startDate) =>
+    internal static ClubHistoryEntry Create(Club club, DateOnly startDate, bool hasBoardExemption = false) =>
         new()
         {
             ClubId = club.ClubId,
             Club = club,
             StartDate = startDate,
+            HasBoardExemption = hasBoardExemption,
         };
 
-    internal void ChangeClub(Club club)
+    // A corrected entry is no longer a guess; an exemption granted for it still stands.
+    internal void Correct(Club club, DateOnly startDate)
     {
         ClubId = club.ClubId;
         Club = club;
+        StartDate = startDate;
         IsEstimated = false;
-        HasBoardExemption = false;
     }
 }

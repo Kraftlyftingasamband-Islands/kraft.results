@@ -87,8 +87,9 @@ internal sealed class CreateAthleteHandler
             lastName: command.LastName,
             gender: command.Gender,
             country: country,
+            dateOfBirth: command.DateOfBirth,
             club: club,
-            dateOfBirth: command.DateOfBirth);
+            clubStartDate: command.ClubStartDate ?? new DateOnly(DateTime.UtcNow.Year, 1, 1));
 
         if (result.IsFailure)
         {
