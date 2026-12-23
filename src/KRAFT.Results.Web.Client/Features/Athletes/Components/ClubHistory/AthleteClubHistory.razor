@@ -1,0 +1,48 @@
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Web.Client.Components.Cards
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Hero
+
+<section class="club-history" aria-labelledby="felog">
+    <h2 id="felog">Félög</h2>
+    <div class="club-history-host">
+        <Card CssClass="club-history-card">
+            <div class="club-history-scroll" tabindex="0" role="region" aria-label="Félög">
+                <table class="club-history-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="club-history-club-col">Félag</th>
+                            <th scope="col">Tímabil</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (AthleteClubHistoryEntry entry in Entries)
+                        {
+                            <tr>
+                                <th scope="row">
+                                    <ClubPill Club="@entry.Club"
+                                              ClubSlug="@entry.ClubSlug"
+                                              ShortTitle="@entry.ClubShortTitle"
+                                              LogoImageFilename="@entry.ClubLogoImageFilename" />
+                                </th>
+                                <td class="club-history-period">@Period(entry)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </Card>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<AthleteClubHistoryEntry> Entries { get; set; }
+
+    private static string Period(AthleteClubHistoryEntry entry) =>
+        entry.EndYear switch
+        {
+            null => $"{entry.StartYear}–",
+            int endYear when endYear == entry.StartYear => $"{entry.StartYear}",
+            int endYear => $"{entry.StartYear}–{endYear}",
+        };
+}

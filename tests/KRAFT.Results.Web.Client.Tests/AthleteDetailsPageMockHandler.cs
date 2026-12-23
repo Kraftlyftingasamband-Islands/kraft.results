@@ -10,7 +10,8 @@ internal sealed class AthleteDetailsPageMockHandler(
     List<AthletePersonalBest> personalBests,
     List<AthleteParticipation> participations,
     bool delay = false,
-    AthleteDetails? athlete = null) : HttpMessageHandler
+    AthleteDetails? athlete = null,
+    List<AthleteClubHistoryEntry>? clubHistory = null) : HttpMessageHandler
 {
     private static readonly AthleteDetails DefaultAthlete = new(
         Slug: "test-athlete",
@@ -75,6 +76,10 @@ internal sealed class AthleteDetailsPageMockHandler(
         else if (path.EndsWith("/participations", StringComparison.OrdinalIgnoreCase))
         {
             response = new(HttpStatusCode.OK) { Content = JsonContent.Create(participations) };
+        }
+        else if (path.EndsWith("/clubhistory", StringComparison.OrdinalIgnoreCase))
+        {
+            response = new(HttpStatusCode.OK) { Content = JsonContent.Create(clubHistory ?? []) };
         }
         else
         {

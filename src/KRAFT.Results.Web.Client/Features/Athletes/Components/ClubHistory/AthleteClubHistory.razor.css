@@ -1,0 +1,67 @@
+.club-history {
+    margin-block-start: 1.5rem;
+}
+
+.club-history h2 {
+    margin-block: 0 0.75rem;
+    /* Keeps the heading clear of the sticky section nav when jumped to via #felog */
+    scroll-margin-top: 4.5rem;
+}
+
+.club-history-host ::deep .club-history-card {
+    --card-padding: 0;
+    overflow: hidden;
+}
+
+.club-history-scroll {
+    overflow-x: auto;
+}
+
+.club-history-scroll:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+}
+
+.club-history-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.club-history-table th,
+.club-history-table td {
+    padding: 0.6875rem 0.75rem;
+    border-block-end: 1px solid var(--color-border);
+    background: var(--card-bg);
+    text-align: start;
+    vertical-align: middle;
+}
+
+.club-history-table thead th {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+    background: var(--color-surface-subtle);
+}
+
+.club-history-table .club-history-club-col {
+    width: 55%;
+}
+
+.club-history-table tbody tr:last-child > * {
+    border-block-end: 0;
+}
+
+.club-history-table tbody th {
+    font-weight: 600;
+}
+
+.club-history-period {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}

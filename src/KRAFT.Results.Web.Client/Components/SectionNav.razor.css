@@ -11,7 +11,16 @@
     border-block-end: 1px solid var(--color-border);
 }
 
+.section-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    min-width: 0;
+}
+
 .section-nav-link {
+    flex-shrink: 0;
+    white-space: nowrap;
     font-family: var(--font-heading);
     font-size: var(--text-sm);
     font-weight: 600;
@@ -25,10 +34,24 @@
     color: var(--color-primary);
 }
 
+/* On a phone the links stay on one line and scroll sideways when they overflow; only the trailing
+   control may move to a row of its own. */
 @media (max-width: 600px) {
     .section-nav {
-        gap: 1rem;
+        column-gap: 1rem;
+        row-gap: 0.5rem;
         flex-wrap: wrap;
+    }
+
+    .section-nav-links {
+        flex: 1 1 auto;
+        gap: 0.75rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .section-nav-link {
+        letter-spacing: 0.02em;
     }
 }
 

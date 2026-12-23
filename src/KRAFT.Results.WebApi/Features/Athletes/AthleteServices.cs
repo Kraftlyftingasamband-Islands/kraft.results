@@ -1,4 +1,5 @@
-﻿using KRAFT.Results.WebApi.Features.Athletes.Create;
+﻿using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+using KRAFT.Results.WebApi.Features.Athletes.Create;
 using KRAFT.Results.WebApi.Features.Athletes.Delete;
 using KRAFT.Results.WebApi.Features.Athletes.Get;
 using KRAFT.Results.WebApi.Features.Athletes.GetDetails;
@@ -24,6 +25,7 @@ internal static class AthleteServices
         services.AddScoped<GetAthleteEditDetailsHandler>();
         services.AddScoped<GetAthleteRecordsHandler>();
         services.AddScoped<GetAthleteParticipationsHandler>();
+        services.AddScoped<GetAthleteClubHistoryHandler>();
         services.AddScoped<UpdateAthleteHandler>();
 
         return services;
