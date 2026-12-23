@@ -13,7 +13,7 @@ using Shouldly;
 namespace KRAFT.Results.WebApi.IntegrationTests.Features.Meets;
 
 [Collection(nameof(MeetsCollection))]
-public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLifetime
+public sealed class UpdateParticipationBodyWeightTests(CollectionFixture fixture) : IAsyncLifetime
 {
     private readonly HttpClient _authorizedHttpClient = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _unauthorizedHttpClient = fixture.Factory!.CreateClient();
@@ -242,7 +242,7 @@ public sealed class UpdateBodyWeightTests(CollectionFixture fixture) : IAsyncLif
     }
 
     [Fact]
-    public async Task UpdateBodyWeight_SwapsTiebreaker_WhenLighterParticipantBecomesHeavier()
+    public async Task SwapsTiebreaker_WhenLighterParticipantBecomesHeavier()
     {
         // Arrange — two participants with the same total; lighter (75.0kg) is initially rank 1
         (int meetId, string meetSlug) = await CreateMeetAsync(new CreateMeetCommandBuilder());
