@@ -59,6 +59,18 @@
     color: var(--color-text-muted);
 }
 
+.entry-club {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-xs);
+}
+
+.entry-club ::deep .team-logo {
+    max-width: 100%;
+    overflow: hidden;
+}
+
 .entry-lift {
     vertical-align: top !important;
     padding-block: 0.5rem !important;
@@ -167,6 +179,15 @@
         min-width: 1.5rem;
     }
 
+    .entry-row > .entry-points {
+        display: none;
+    }
+
+    .entry-club {
+        flex: 0 1 auto;
+        max-width: 5rem;
+    }
+
     .entry-name {
         flex: 1 1 0;
     }
@@ -196,6 +217,20 @@
 }
 
 @container (max-width: 699px) {
+    /* Below the name, as its own line, so the name keeps the width. */
+    .entry-club {
+        order: 1;
+        flex-basis: 100%;
+        max-width: none;
+        margin-top: -0.375rem;
+        padding-inline-start: 2.125rem !important;
+        color: var(--color-text-muted);
+    }
+
+    .entry-club ::deep .team-logo-placeholder {
+        justify-content: flex-start;
+    }
+
     .entry-lift {
         flex-basis: 100%;
         display: grid;
