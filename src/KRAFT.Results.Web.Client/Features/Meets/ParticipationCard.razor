@@ -99,13 +99,7 @@
                             MeetAttempt? attempt = Participation.Attempts
                                 .FirstOrDefault(a => a.Discipline == d && a.Round == r);
 
-                            MeetAttempt displayAttempt = _savedAttempts.TryGetValue((d, r), out (decimal W, bool G) saved)
-                                ? new MeetAttempt(d, r, saved.W, saved.G)
-                                {
-                                    RecordAgeCategories = attempt?.RecordAgeCategories ?? [],
-                                    SingleLiftRecordAgeCategories = attempt?.SingleLiftRecordAgeCategories ?? [],
-                                }
-                                : attempt ?? new MeetAttempt(d, r, 0, false);
+                            MeetAttempt displayAttempt = GetDisplayAttempt(d, r, attempt);
 
                             @if (_editingAttempt.GetValueOrDefault((d, r)))
                             {
@@ -462,6 +456,11 @@
 
         if (string.IsNullOrWhiteSpace(value))
         {
+            if (GetEffectiveAttemptWeight(discipline, round) > 0)
+            {
+                await DeleteAttempt(discipline, round);
+            }
+
             return;
         }
 
@@ -504,6 +503,53 @@
             _savedAttempts.Remove((discipline, round));
             await OnSaveError.InvokeAsync("Villa kom upp. Reyndu aftur.");
         }
+    }
+
+    private async Task DeleteAttempt(Discipline discipline, short round)
+    {
+        _attemptErrors.Remove((discipline, round));
+        _savedAttempts[(discipline, round)] = (0m, false);
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.DeleteAsync(
+                $"/meets/{Participation.MeetId}/participants/{Participation.ParticipationId}/attempts/{(int)discipline}/{round}");
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _savedAttempts.Remove((discipline, round));
+                await OnSaveError.InvokeAsync("Villa kom upp. Reyndu aftur.");
+                return;
+            }
+
+            await RefreshParticipation();
+            await OnBodyWeightUpdated.InvokeAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _savedAttempts.Remove((discipline, round));
+            await OnSaveError.InvokeAsync("Villa kom upp. Reyndu aftur.");
+        }
+    }
+
+    private MeetAttempt GetDisplayAttempt(Discipline discipline, short round, MeetAttempt? attempt)
+    {
+        if (!_savedAttempts.TryGetValue((discipline, round), out (decimal W, bool G) saved))
+        {
+            return attempt ?? new MeetAttempt(discipline, round, 0, false);
+        }
+
+        // A deleted attempt keeps no record markers of the attempt it replaced.
+        if (saved.W == 0)
+        {
+            return new MeetAttempt(discipline, round, 0, false);
+        }
+
+        return new MeetAttempt(discipline, round, saved.W, saved.G)
+        {
+            RecordAgeCategories = attempt?.RecordAgeCategories ?? [],
+            SingleLiftRecordAgeCategories = attempt?.SingleLiftRecordAgeCategories ?? [],
+        };
     }
 
     private decimal GetEffectiveAttemptWeight(Discipline discipline, short round)

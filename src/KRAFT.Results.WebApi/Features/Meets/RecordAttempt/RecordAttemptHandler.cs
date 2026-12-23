@@ -13,9 +13,6 @@ namespace KRAFT.Results.WebApi.Features.Meets.RecordAttempt;
 
 internal sealed class RecordAttemptHandler
 {
-    private const short MinRound = 1;
-    private const short MaxRound = 3;
-
     private readonly ILogger<RecordAttemptHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly IHttpContextService _httpContextService;
@@ -41,10 +38,17 @@ internal sealed class RecordAttemptHandler
         RecordAttemptCommand command,
         CancellationToken cancellationToken)
     {
-        Result validationResult = Validate(discipline, round, command);
-        if (validationResult.IsFailure)
+        Result<AttemptSlot> slotResult = AttemptSlot.Create(discipline, round);
+        if (slotResult.IsFailure)
         {
-            return validationResult;
+            return Result.Failure(slotResult.Error);
+        }
+
+        if (command.Weight <= 0)
+        {
+            return new Error(
+                "Meets.InvalidWeight",
+                "Weight must be greater than 0.");
         }
 
         Participation? participation = await _dbContext.Set<Participation>()
@@ -65,8 +69,8 @@ internal sealed class RecordAttemptHandler
 
         foreach (Attempt existingAttempt in participation.Attempts
             .Where(a => a.Discipline == discipline)
-            .Where(a => a.Round >= MinRound)
-            .Where(a => a.Round <= MaxRound)
+            .Where(a => a.Round >= AttemptSlot.MinRound)
+            .Where(a => a.Round <= AttemptSlot.MaxRound)
             .Where(a => a.Weight > 0))
         {
             if (existingAttempt.Round < round && existingAttempt.Weight > command.Weight)
@@ -115,32 +119,6 @@ internal sealed class RecordAttemptHandler
             meetId,
             discipline,
             round);
-
-        return Result.Success();
-    }
-
-    private static Result Validate(Discipline discipline, short round, RecordAttemptCommand command)
-    {
-        if (discipline == Discipline.None || !Enum.IsDefined(discipline))
-        {
-            return new Error(
-                "Meets.InvalidDiscipline",
-                "Discipline is not valid. Must be Squat, Bench, or Deadlift.");
-        }
-
-        if (round < MinRound || round > MaxRound)
-        {
-            return new Error(
-                "Meets.InvalidRound",
-                $"Round {round} is not valid. Must be 1, 2, or 3.");
-        }
-
-        if (command.Weight <= 0)
-        {
-            return new Error(
-                "Meets.InvalidWeight",
-                "Weight must be greater than 0.");
-        }
 
         return Result.Success();
     }

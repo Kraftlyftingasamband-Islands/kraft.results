@@ -1,6 +1,7 @@
 using KRAFT.Results.WebApi.Features.Meets.AddParticipant;
 using KRAFT.Results.WebApi.Features.Meets.Create;
 using KRAFT.Results.WebApi.Features.Meets.Delete;
+using KRAFT.Results.WebApi.Features.Meets.DeleteAttempt;
 using KRAFT.Results.WebApi.Features.Meets.Get;
 using KRAFT.Results.WebApi.Features.Meets.GetDetails;
 using KRAFT.Results.WebApi.Features.Meets.GetMeetTypes;
@@ -24,6 +25,7 @@ internal static class MeetServices
     {
         services.AddScoped<AddParticipantHandler>();
         services.AddScoped<CreateMeetHandler>();
+        services.AddScoped<DeleteAttemptHandler>();
         services.AddScoped<DeleteMeetHandler>();
         services.AddScoped<GetMeetDetailsHandler>();
         services.AddScoped<GetMeetPhotosHandler>();
