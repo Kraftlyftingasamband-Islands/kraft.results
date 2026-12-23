@@ -17,7 +17,7 @@
         <tbody>
             @foreach (CareerRow row in Rows)
             {
-                <tr class="@(row.IsDisqualified ? "career-row--dq" : null)" @key="row.Key">
+                <tr class="@(row.IsDisqualified ? "career-row--dq" : null)">
                     <td><CareerDateTile Row="row" /></td>
                     <td><CareerRank Row="row" /></td>
                     <th scope="row" class="career-table-sticky">

@@ -5,7 +5,6 @@ using KRAFT.Results.Web.Client.Components.Cards;
 namespace KRAFT.Results.Web.Client.Features.Athletes.Components.Career;
 
 public sealed record CareerRow(
-    string Key,
     CareerTab Tab,
     string Day,
     string Month,
@@ -47,7 +46,6 @@ public sealed record CareerRow(
             && participation.Rank < int.MaxValue - 1;
 
         return new CareerRow(
-            Key: $"{participation.MeetSlug}/{participation.Date}",
             Tab: new CareerTab(meetType, participation.IsClassic),
             Day: day,
             Month: month,

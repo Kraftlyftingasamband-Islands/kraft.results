@@ -24,7 +24,7 @@
                     @foreach (AthleteRecord record in Records)
                     {
                         string weight = DisplayFormat.Weight(record.Weight);
-                        <tr @key="@($"{record.WeightCategory}/{record.AgeCategory}/{record.Type}/{record.Date}/{record.IsSingleLift}/{record.IsWithinPowerlifting}/{record.IsStandaloneDiscipline}")">
+                        <tr>
                             <th scope="row" class="records-table-sticky">
                                 <span class="records-table-discipline">
                                     @record.Type
