@@ -53,6 +53,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 IsRaw = m.IsRaw,
                 m.Category,
                 p.Disqualified,
+                BannedOnMeetDate = p.Athlete.Bans.Any(b => b.FromDate.Date <= m.StartDate.Date && b.ToDate.Date >= m.StartDate.Date),
                 GenderDisplay = p.Athlete.Gender == "f" ? "Konur" : "Karlar",
 
                 // Every round counts here, unlike Attempts below: a good 4th attempt can set a lift record.
@@ -148,6 +149,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     AgeCategoryPlace = ageCategoryPlaces.TryGetValue(r.ParticipationId, out int ageCategoryPlace) ? ageCategoryPlace : null,
                     HasRecord = r.HasRecord,
                     ClubId = r.ClubId,
+                    BannedOnMeetDate = r.BannedOnMeetDate,
                     EligibleAgeCategorySlugs = AgeCategory.ResolveEligibleSlugs(r.AthleteDoB, meetDate),
                 };
             })
