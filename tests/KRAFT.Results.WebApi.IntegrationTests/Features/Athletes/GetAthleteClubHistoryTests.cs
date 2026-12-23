@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -97,11 +96,11 @@ public sealed class GetAthleteClubHistoryTests(CollectionFixture fixture) : IAsy
     [Fact]
     public async Task ReturnsEntriesNewestFirst_EachEndingInTheYearOfTheDayBeforeTheNextStarts()
     {
-        // Arrange — no endpoint records a past club yet, so the earlier entries are inserted directly
+        // Arrange
         int year = DateTime.UtcNow.Year;
-        ClubSummary oldest = await CreateClubAsync();
-        ClubSummary middle = await CreateClubAsync();
-        ClubSummary previous = await CreateClubAsync();
+        CreatedClub oldest = await CreateClubAsync();
+        CreatedClub middle = await CreateClubAsync();
+        CreatedClub previous = await CreateClubAsync();
         string slug = await CreateAthleteAsync(TestSeedConstants.Club.Id);
         await InsertEntryAsync(slug, oldest, new DateOnly(year - 7, 2, 14));
         await InsertEntryAsync(slug, middle, new DateOnly(year - 2, 2, 11));
@@ -125,8 +124,8 @@ public sealed class GetAthleteClubHistoryTests(CollectionFixture fixture) : IAsy
     [Fact]
     public async Task LeavesOutFutureEntry_AndKeepsCurrentClubOpen()
     {
-        // Arrange — no endpoint records a future club yet, so the entry is inserted directly
-        ClubSummary future = await CreateClubAsync();
+        // Arrange
+        CreatedClub future = await CreateClubAsync();
         string slug = await CreateAthleteAsync(TestSeedConstants.Club.Id);
         await InsertEntryAsync(slug, future, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1));
 
@@ -157,7 +156,7 @@ public sealed class GetAthleteClubHistoryTests(CollectionFixture fixture) : IAsy
         return slug;
     }
 
-    private async Task<ClubSummary> CreateClubAsync()
+    private async Task<CreatedClub> CreateClubAsync()
     {
         CreateClubCommand command = new CreateClubCommandBuilder().Build();
         HttpResponseMessage response = await _authorizedClient.PostAsJsonAsync(
@@ -168,18 +167,18 @@ public sealed class GetAthleteClubHistoryTests(CollectionFixture fixture) : IAsy
             "/teams", TestContext.Current.CancellationToken);
         ClubSummary club = clubs!.First(c => c.ShortTitle == command.TitleShort);
         _clubSlugs.Add(club.Slug);
-        return club;
+        int id = int.Parse(response.Headers.Location!.ToString().TrimStart('/'), System.Globalization.CultureInfo.InvariantCulture);
+        return new CreatedClub(club.Slug, id);
     }
 
-    private async Task InsertEntryAsync(string athleteSlug, ClubSummary club, DateOnly startDate)
+    private async Task InsertEntryAsync(string athleteSlug, CreatedClub club, DateOnly startDate)
     {
-        string date = startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        await fixture.ExecuteSqlAsync(
-            $"""
-            INSERT INTO ClubHistory (AthleteId, ClubId, StartDate, IsEstimated, HasBoardExemption)
-            SELECT a.AthleteId, t.TeamId, {date}, 0, 0
-            FROM Athletes a CROSS JOIN Teams t
-            WHERE a.Slug = {athleteSlug} AND t.Slug = {club.Slug}
-            """);
+        HttpResponseMessage response = await _authorizedClient.PostAsJsonAsync(
+            $"{BasePath}/{athleteSlug}/clubhistory",
+            new AddClubHistoryEntryCommand(club.Id, startDate, HasBoardExemption: false),
+            TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
     }
+
+    private sealed record CreatedClub(string Slug, int Id);
 }

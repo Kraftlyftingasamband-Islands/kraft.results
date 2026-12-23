@@ -21,7 +21,7 @@ public sealed class RaisesAthleteResultInputsChangedEventTests
         ParticipationTestHelper.SetProperty(athlete, nameof(WebApi.Features.Athletes.Athlete.AthleteId), 7);
 
         // Act
-        athlete.Update(user, "John", "Doe", "m", Country.Iceland, DateOfBirth.AddYears(-30), null);
+        athlete.Update(user, "John", "Doe", "m", Country.Iceland, DateOfBirth.AddYears(-30));
 
         // Assert
         athlete.DomainEvents
@@ -38,7 +38,7 @@ public sealed class RaisesAthleteResultInputsChangedEventTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(user);
 
         // Act
-        athlete.Update(user, "John", "Doe", "m", Country.Iceland, null, null);
+        athlete.Update(user, "John", "Doe", "m", Country.Iceland, null);
 
         // Assert
         athlete.DomainEvents.OfType<AthleteResultInputsChangedEvent>().ShouldHaveSingleItem();
@@ -52,7 +52,7 @@ public sealed class RaisesAthleteResultInputsChangedEventTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(user);
 
         // Act
-        athlete.Update(user, "John", "Doe", "m", Country.Parse("NOR"), DateOfBirth, null);
+        athlete.Update(user, "John", "Doe", "m", Country.Parse("NOR"), DateOfBirth);
 
         // Assert
         athlete.DomainEvents.OfType<AthleteResultInputsChangedEvent>().ShouldHaveSingleItem();
@@ -66,7 +66,7 @@ public sealed class RaisesAthleteResultInputsChangedEventTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(user);
 
         // Act
-        athlete.Update(user, "John", "Doe", "f", Country.Iceland, DateOfBirth, null);
+        athlete.Update(user, "John", "Doe", "f", Country.Iceland, DateOfBirth);
 
         // Assert
         athlete.DomainEvents.OfType<AthleteResultInputsChangedEvent>().ShouldHaveSingleItem();
@@ -80,7 +80,7 @@ public sealed class RaisesAthleteResultInputsChangedEventTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(user);
 
         // Act
-        athlete.Update(user, "John", "Doe", "f", Country.Parse("NOR"), DateOfBirth.AddYears(-30), null);
+        athlete.Update(user, "John", "Doe", "f", Country.Parse("NOR"), DateOfBirth.AddYears(-30));
 
         // Assert
         athlete.DomainEvents.OfType<AthleteResultInputsChangedEvent>().ShouldHaveSingleItem();
@@ -94,7 +94,7 @@ public sealed class RaisesAthleteResultInputsChangedEventTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(user);
 
         // Act
-        athlete.Update(user, "Jane", "Smith", "m", Country.Parse("ISL"), DateOfBirth, null);
+        athlete.Update(user, "Jane", "Smith", "m", Country.Parse("ISL"), DateOfBirth);
 
         // Assert
         athlete.DomainEvents.OfType<AthleteResultInputsChangedEvent>().ShouldBeEmpty();
@@ -108,12 +108,12 @@ public sealed class RaisesAthleteResultInputsChangedEventTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(user);
 
         // Act — empty first name fails validation
-        athlete.Update(user, string.Empty, "Doe", "f", Country.Parse("NOR"), DateOfBirth.AddYears(-30), null);
+        athlete.Update(user, string.Empty, "Doe", "f", Country.Parse("NOR"), DateOfBirth.AddYears(-30));
 
         // Assert
         athlete.DomainEvents.OfType<AthleteResultInputsChangedEvent>().ShouldBeEmpty();
     }
 
     private static WebApi.Features.Athletes.Athlete CreateAthlete(User creator) =>
-        WebApi.Features.Athletes.Athlete.Create(creator, "John", "Doe", "m", Country.Iceland, DateOfBirth, new ClubBuilder().Build()).FromResult();
+        WebApi.Features.Athletes.Athlete.Create(creator, "John", "Doe", "m", Country.Iceland, DateOfBirth, new ClubBuilder().Build(), new DateOnly(2020, 1, 1)).FromResult();
 }

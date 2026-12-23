@@ -8,5 +8,10 @@ public static class ErrorCodes
 
     public const string AthletesAlreadyExists = "Athletes.AlreadyExists";
 
+    public const string ClubHistoryOneSwitchPerYear = "ClubHistory.OneSwitchPerYear";
+    public const string ClubHistoryDuplicateStartDate = "ClubHistory.DuplicateStartDate";
+    public const string ClubHistorySameClubInARow = "ClubHistory.SameClubInARow";
+    public const string ClubHistoryOnlyEntry = "ClubHistory.OnlyEntry";
+
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
 }

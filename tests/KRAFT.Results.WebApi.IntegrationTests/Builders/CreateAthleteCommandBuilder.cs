@@ -11,6 +11,7 @@ internal sealed class CreateAthleteCommandBuilder
     private DateOnly _dateOfBirth = DateOnly.FromDateTime(DateTime.Today.AddYears(-14));
     private string _countryCode = "ISL";
     private int? _clubId = TestSeedConstants.Club.Id;
+    private DateOnly? _clubStartDate;
 
     public CreateAthleteCommandBuilder WithFirstName(string firstName)
     {
@@ -48,6 +49,12 @@ internal sealed class CreateAthleteCommandBuilder
         return this;
     }
 
+    public CreateAthleteCommandBuilder WithClubStartDate(DateOnly? clubStartDate)
+    {
+        _clubStartDate = clubStartDate;
+        return this;
+    }
+
     public CreateAthleteCommand Build() =>
-        new(_firstName, _lastName, _countryCode, _clubId, _dateOfBirth, _gender);
+        new(_firstName, _lastName, _countryCode, _clubId, _dateOfBirth, _gender, _clubStartDate);
 }

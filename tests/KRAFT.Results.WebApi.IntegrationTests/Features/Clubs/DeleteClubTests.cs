@@ -116,7 +116,7 @@ public sealed class DeleteClubTests(CollectionFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task ReturnsConflict_WithErrorCode_WhenClubIsOnlyInAnAthletesPastClubHistory()
     {
-        // Arrange — no endpoint records a past club yet, so the earlier entry is inserted directly
+        // Arrange
         (string slug, int clubId) = await CreateClubWithIdAsync();
         _clubSlugs.Add(slug);
 
@@ -126,11 +126,11 @@ public sealed class DeleteClubTests(CollectionFixture fixture) : IAsyncLifetime
         string athleteSlug = Slug.Create($"{athleteCommand.FirstName} {athleteCommand.LastName}");
         _athleteSlugs.Add(athleteSlug);
 
-        await fixture.ExecuteSqlAsync(
-            $"""
-            INSERT INTO ClubHistory (AthleteId, ClubId, StartDate, IsEstimated, HasBoardExemption)
-            SELECT AthleteId, {clubId}, '2000-01-01', 0, 0 FROM Athletes WHERE Slug = {athleteSlug}
-            """);
+        HttpResponseMessage entryResponse = await _authorizedHttpClient.PostAsJsonAsync(
+            $"/athletes/{athleteSlug}/clubhistory",
+            new AddClubHistoryEntryCommand(clubId, new DateOnly(2000, 1, 1), HasBoardExemption: false),
+            CancellationToken.None);
+        entryResponse.EnsureSuccessStatusCode();
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);

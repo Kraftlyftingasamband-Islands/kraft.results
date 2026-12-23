@@ -30,20 +30,16 @@ public sealed class ClubMembersFromClubHistoryTests(CollectionFixture fixture) :
 
         CreateAthleteCommand created = new CreateAthleteCommandBuilder()
             .WithClubId(formerClubId)
+            .WithClubStartDate(new DateOnly(DateTime.UtcNow.Year - 1, 1, 1))
             .Build();
         HttpResponseMessage createResponse = await _authorizedHttpClient.PostAsJsonAsync("/athletes", created, CancellationToken.None);
         createResponse.EnsureSuccessStatusCode();
         _athleteSlug = Slug.Create($"{created.FirstName} {created.LastName}");
         _athleteSlugs.Add(_athleteSlug);
 
-        UpdateAthleteCommand update = new UpdateAthleteCommandBuilder()
-            .WithFirstName(created.FirstName)
-            .WithLastName(created.LastName)
-            .WithDateOfBirth(created.DateOfBirth)
-            .WithClubId(currentClubId)
-            .Build();
-        HttpResponseMessage updateResponse = await _authorizedHttpClient.PutAsJsonAsync($"/athletes/{_athleteSlug}", update, CancellationToken.None);
-        updateResponse.EnsureSuccessStatusCode();
+        AddClubHistoryEntryCommand clubSwitch = new(currentClubId, DateOnly.FromDateTime(DateTime.UtcNow), HasBoardExemption: false);
+        HttpResponseMessage switchResponse = await _authorizedHttpClient.PostAsJsonAsync($"/athletes/{_athleteSlug}/clubhistory", clubSwitch, CancellationToken.None);
+        switchResponse.EnsureSuccessStatusCode();
     }
 
     public async ValueTask DisposeAsync()

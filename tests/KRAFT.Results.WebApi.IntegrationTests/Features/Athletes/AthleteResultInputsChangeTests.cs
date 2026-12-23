@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
-using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Records;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
@@ -24,7 +23,6 @@ public sealed class AthleteResultInputsChangeTests(CollectionFixture fixture) : 
 
     private readonly List<string> _athleteSlugs = [];
     private readonly List<string> _meetSlugs = [];
-    private readonly List<string> _clubSlugs = [];
     private readonly List<(int MeetId, int ParticipationId)> _participations = [];
     private HttpClient _authorizedHttpClient = null!;
     private RecordComputationChannel _channel = null!;
@@ -59,11 +57,6 @@ public sealed class AthleteResultInputsChangeTests(CollectionFixture fixture) : 
         foreach (string slug in _athleteSlugs)
         {
             await _authorizedHttpClient.DeleteAsync($"/athletes/{slug}", CancellationToken.None);
-        }
-
-        foreach (string slug in _clubSlugs)
-        {
-            await _authorizedHttpClient.DeleteAsync($"/teams/{slug}", CancellationToken.None);
         }
 
         _authorizedHttpClient.Dispose();
@@ -118,8 +111,7 @@ public sealed class AthleteResultInputsChangeTests(CollectionFixture fixture) : 
         before.Rank.ShouldBe(1);
 
         // Act
-        int otherClubId = await CreateClubAsync();
-        await UpdateAthleteAsync(athlete, clubId: otherClubId);
+        await UpdateAthleteAsync(athlete);
 
         // Assert
         MeetParticipation after = (await GetParticipationsAsync(_meetSlugs[^1])).Single();
@@ -169,8 +161,7 @@ public sealed class AthleteResultInputsChangeTests(CollectionFixture fixture) : 
     private async Task UpdateAthleteAsync(
         CreateAthleteCommand athlete,
         DateOnly? dateOfBirth = null,
-        string? countryCode = null,
-        int? clubId = null)
+        string? countryCode = null)
     {
         UpdateAthleteCommand command = new UpdateAthleteCommandBuilder()
             .WithFirstName(athlete.FirstName)
@@ -178,7 +169,6 @@ public sealed class AthleteResultInputsChangeTests(CollectionFixture fixture) : 
             .WithGender(athlete.Gender)
             .WithDateOfBirth(dateOfBirth ?? athlete.DateOfBirth)
             .WithCountryCode(countryCode ?? athlete.CountryCode)
-            .WithClubId(clubId ?? athlete.ClubId)
             .Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync(
@@ -188,16 +178,6 @@ public sealed class AthleteResultInputsChangeTests(CollectionFixture fixture) : 
 
         response.IsSuccessStatusCode.ShouldBeTrue();
         await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
-    }
-
-    private async Task<int> CreateClubAsync()
-    {
-        CreateClubCommand command = new CreateClubCommandBuilder().Build();
-        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync("/teams", command, CancellationToken.None);
-        response.EnsureSuccessStatusCode();
-
-        _clubSlugs.Add(Slug.Create(command.Title));
-        return int.Parse(response.Headers.Location!.ToString().TrimStart('/'), System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private async Task<int> CreateMeetAsync()

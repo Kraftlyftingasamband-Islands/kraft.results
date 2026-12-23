@@ -6,4 +6,4 @@ public sealed record class AthleteFormInitialValues(
     DateOnly? DateOfBirth,
     string Gender,
     string CountryCode,
-    int ClubId);
+    string? Club);
