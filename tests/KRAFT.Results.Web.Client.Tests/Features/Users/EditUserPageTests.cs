@@ -87,7 +87,7 @@ public sealed class EditUserPageTests : IDisposable
     }
 
     [Fact]
-    public void DisablesRoleCheckboxes_WhenEditingSelf()
+    public void DisablesRoleSwitches_WhenEditingSelf()
     {
         // Arrange
         RegisterHttpClient(currentUserId: 1);
@@ -99,7 +99,7 @@ public sealed class EditUserPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            IReadOnlyList<AngleSharp.Dom.IElement> roleCheckboxes = cut.FindAll("input[type='checkbox']");
+            IReadOnlyList<AngleSharp.Dom.IElement> roleCheckboxes = cut.FindAll("button[role='switch']");
             roleCheckboxes.Count.ShouldBeGreaterThan(0);
             bool allDisabled = roleCheckboxes.All(cb => cb.GetAttribute("disabled") != null);
             allDisabled.ShouldBeTrue();
@@ -107,7 +107,7 @@ public sealed class EditUserPageTests : IDisposable
     }
 
     [Fact]
-    public void EnablesRoleCheckboxes_WhenEditingAnotherUser()
+    public void EnablesRoleSwitches_WhenEditingAnotherUser()
     {
         // Arrange
         RegisterHttpClient(currentUserId: 2);
@@ -119,7 +119,7 @@ public sealed class EditUserPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            IReadOnlyList<AngleSharp.Dom.IElement> roleCheckboxes = cut.FindAll("input[type='checkbox']");
+            IReadOnlyList<AngleSharp.Dom.IElement> roleCheckboxes = cut.FindAll("button[role='switch']");
             roleCheckboxes.Count.ShouldBeGreaterThan(0);
             bool allEnabled = roleCheckboxes.All(cb => cb.GetAttribute("disabled") is null);
             allEnabled.ShouldBeTrue();
@@ -142,10 +142,83 @@ public sealed class EditUserPageTests : IDisposable
             p => p.Add(c => c.UserId, 1));
 
         // Assert
-        cut.FindAll("[role='status']").Count.ShouldBe(0);
+        cut.FindAll(".visually-hidden").Count.ShouldBe(0);
         cut.Find("#firstname").GetAttribute("value").ShouldBe("Jon");
         cut.Find("#email").GetAttribute("value").ShouldBe("jon@example.com");
-        cut.Find("#role-admin").HasAttribute("checked").ShouldBeTrue();
+        cut.Find("#role-admin").GetAttribute("aria-checked").ShouldBe("true");
+    }
+
+    [Fact]
+    public void ExplainsEachRole_WithItsHint()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.FindAll(".toggle-hint").Select(h => h.TextContent.Trim()).ToList().ShouldBe(
+            [
+                "Getur breytt öllu, líka notendum",
+                "Veitir engin aukin réttindi eins og er",
+                "Venjulegur aðgangur",
+            ]));
+    }
+
+    [Fact]
+    public void ShowsDeleteInDangerZone_WithConfirmDialog()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".form-panel-danger .form-panel-title").TextContent.ShouldBe("Hættusvæði");
+            cut.Find("#delete-user-dialog-message").TextContent.ShouldBe("Ertu viss um að þú viljir eyða notandanum \"Jon Jonsson\"?");
+        });
+    }
+
+    [Fact]
+    public void ShowsCancelThenSave_InSaveBar()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".save-bar-cancel").TextContent.Trim().ShouldBe("Hætta við");
+            cut.Find(".save-bar button[type='submit']").TextContent.Trim().ShouldBe("Vista");
+        });
+    }
+
+    [Fact]
+    public void ShowsUnsavedChanges_WhenFieldEdited()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(
+            p => p.Add(c => c.UserId, 1));
+        cut.WaitForAssertion(() => cut.Find("#firstname"));
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
+
+        // Act
+        cut.Find("#firstname").Change("Nyr");
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.ShouldContain("Óvistaðar breytingar");
     }
 
     public void Dispose()

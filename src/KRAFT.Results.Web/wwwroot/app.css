@@ -1068,3 +1068,46 @@ h1:focus {
         display: none;
     }
 }
+
+/* User forms: cards, spacing between them and the danger zone */
+.user-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 40rem;
+    margin-block-start: 1rem;
+}
+
+.user-form .form-panel-danger {
+    margin-block-start: 1.5rem;
+    border-color: var(--color-danger-border);
+}
+
+.user-form .danger-zone-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.user-form .danger-zone-text {
+    flex: 1;
+    min-width: 12rem;
+    margin: 0;
+}
+
+.user-form .btn-delete-ghost {
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: var(--color-danger-dark);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.user-form .btn-delete-ghost:hover {
+    background: var(--color-danger-bg);
+}

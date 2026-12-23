@@ -7,15 +7,22 @@
 @using System.ComponentModel.DataAnnotations
 @using System.Net
 @using KRAFT.Results.Contracts.Users
+@using KRAFT.Results.Web.Client.Components
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 
 <h1>Nýr notandi</h1>
 
-<div class="form-card">
+<UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
+
+<div class="user-form">
     <EditForm Model="_model" OnValidSubmit="HandleSubmit" FormName="create-user">
         <DataAnnotationsValidator />
+
+        <div class="form-panel">
+        <fieldset class="form-panel-group">
+        <legend class="form-panel-title">Notandi</legend>
 
         <div class="form-field">
             <label class="form-label" for="username">Notandanafn</label>
@@ -69,23 +76,28 @@
                        disabled="@_isLoading" />
         </div>
 
-        <div class="form-actions">
-            <SubmitButton Label="Stofna notanda" IsLoading="@_isLoading" />
-
-            <a href="/users" class="btn-cancel">Til baka</a>
+        </fieldset>
         </div>
 
         @if (!string.IsNullOrEmpty(_errorMessage))
         {
             <ErrorMessage Id="create-error" Message="@_errorMessage" />
         }
+
+        <SaveBar HasUnsavedChanges="@HasUnsavedChanges()"
+                 CancelUrl="/users"
+                 SubmitLabel="Vista"
+                 IsLoading="@_isLoading" />
     </EditForm>
 </div>
 
 @code {
     private readonly CreateUserModel _model = new();
     private bool _isLoading;
+    private bool _saved;
     private string? _errorMessage;
+
+    private bool HasUnsavedChanges() => !_saved && _model.IsFilled;
 
     private bool HasError => !string.IsNullOrEmpty(_errorMessage);
 
@@ -117,6 +129,7 @@
                 return;
             }
 
+            _saved = true;
             NavigationManager.NavigateTo("/users");
         }
         catch (HttpRequestException)
@@ -146,5 +159,8 @@
 
         [Required]
         public string Password { get; set; } = string.Empty;
+
+        public bool IsFilled =>
+            UserName.Length > 0 || FirstName.Length > 0 || LastName.Length > 0 || Email.Length > 0 || Password.Length > 0;
     }
 }
