@@ -506,7 +506,7 @@ public sealed class GetAthletesOverviewTests(CollectionFixture fixture) : IAsync
     private async Task<string> CreateAthleteWithoutClubAsync(string prefix, string countryCode, int clubId)
     {
         string slug = await CreateAthleteAsync(prefix, countryCode, clubId);
-        await fixture.ExecuteSqlAsync($"UPDATE Athletes SET TeamId = NULL WHERE Slug = {slug}");
+        await fixture.ExecuteSqlAsync($"DELETE FROM ClubHistory WHERE AthleteId = (SELECT AthleteId FROM Athletes WHERE Slug = {slug})");
         return slug;
     }
 

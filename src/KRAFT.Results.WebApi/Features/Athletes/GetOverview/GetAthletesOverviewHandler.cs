@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Linq.Expressions;
 
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Participations;
 
 using Microsoft.EntityFrameworkCore;
@@ -27,16 +28,17 @@ internal sealed class GetAthletesOverviewHandler
         Expression<Func<Participation, bool>> competed = Competed.On(today);
 
         List<ActiveAthleteRow> rows = await _dbContext.Set<Athlete>()
+            .WithCurrentClub(DateOnly.FromDateTime(today))
             .Where(ActiveAthleteRule.On(today))
             .Select(x => new ActiveAthleteRow(
-                x.Slug,
-                x.Firstname + " " + x.Lastname,
-                x.DateOfBirth != null && x.DateOfBirth.Value.Year > 1 ? x.DateOfBirth : null,
-                x.Gender == "f" ? "f" : "m",
+                x.Athlete.Slug,
+                x.Athlete.Firstname + " " + x.Athlete.Lastname,
+                x.Athlete.DateOfBirth != null && x.Athlete.DateOfBirth.Value.Year > 1 ? x.Athlete.DateOfBirth : null,
+                x.Athlete.Gender == "f" ? "f" : "m",
                 x.Club != null ? x.Club.Title : null,
                 x.Club != null ? x.Club.Slug : null,
-                x.Participations.Count,
-                x.Participations.AsQueryable()
+                x.Athlete.Participations.Count,
+                x.Athlete.Participations.AsQueryable()
                     .Where(competed)
                     .Where(p => !p.Disqualified && p.Meet.StartDate >= activeFrom)
                     .Select(p => new RecentResult(p.WeightCategory.Slug, p.WeightCategory.Title, p.WeightCategory.MaxWeight, p.Meet.StartDate, p.ParticipationId))

@@ -62,17 +62,15 @@ internal sealed class AthleteConfiguration : IEntityTypeConfiguration<Athlete>
         builder.Property(e => e.Slug)
             .HasMaxLength(50);
 
-        builder.Property(e => e.ClubId)
-            .HasColumnName("TeamId");
-
-        builder.HasOne(d => d.Club)
-            .WithMany(p => p.Athletes)
-            .HasForeignKey(d => d.ClubId)
-            .HasConstraintName("FK_Athletes_Teams");
-
         builder.HasMany(a => a.Bans)
             .WithOne(b => b.Athlete)
             .HasForeignKey(b => b.AthleteId)
             .HasConstraintName("FK_Bans_Athletes");
+
+        builder.HasMany(a => a.ClubHistory)
+            .WithOne(e => e.Athlete)
+            .HasForeignKey(e => e.AthleteId)
+            .OnDelete(DeleteBehavior.Cascade)
+            .HasConstraintName("FK_ClubHistory_Athletes");
     }
 }

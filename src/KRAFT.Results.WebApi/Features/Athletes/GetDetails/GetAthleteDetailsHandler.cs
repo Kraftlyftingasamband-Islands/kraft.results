@@ -1,6 +1,7 @@
 ﻿using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Features.AgeCategories;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -12,18 +13,19 @@ internal sealed class GetAthleteDetailsHandler(ResultsDbContext dbContext)
     {
         var row = await dbContext.Set<Athlete>()
             .Where(x => x.Slug == slug)
+            .WithCurrentClub(CurrentClub.Today())
             .Select(x => new
             {
-                x.Slug,
-                Name = $"{x.Firstname} {x.Lastname}",
-                x.DateOfBirth,
-                x.Gender,
+                x.Athlete.Slug,
+                Name = $"{x.Athlete.Firstname} {x.Athlete.Lastname}",
+                x.Athlete.DateOfBirth,
+                x.Athlete.Gender,
                 Club = x.Club != null ? x.Club.TitleFull : null,
                 ClubSlug = x.Club != null ? x.Club.Slug : null,
                 ClubShortTitle = x.Club != null ? x.Club.TitleShort : null,
                 ClubLogoImageFilename = x.Club != null ? x.Club.LogoImageFilename : null,
-                x.ProfileImageFilename,
-                LatestWeightCategory = x.Participations
+                x.Athlete.ProfileImageFilename,
+                LatestWeightCategory = x.Athlete.Participations
                     .Where(p => !p.Disqualified)
                     .Where(p => p.Meet.PublishedResults)
                     .OrderByDescending(p => p.Meet.StartDate)

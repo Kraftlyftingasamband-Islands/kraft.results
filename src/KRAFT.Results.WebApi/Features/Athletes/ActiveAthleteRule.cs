@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.ValueObjects;
 
@@ -14,12 +15,12 @@ internal static class ActiveAthleteRule
     internal static DateTime ActiveFrom(DateTime today) =>
         new(ActiveFromYear(today), 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
-    internal static Expression<Func<Athlete, bool>> On(DateTime today)
+    internal static Expression<Func<AthleteWithCurrentClub, bool>> On(DateTime today)
     {
         DateTime activeFrom = ActiveFrom(today);
         Expression<Func<Participation, bool>> competed = Competed.On(today);
 
-        return x => (x.Country == Country.Iceland || (x.Club != null && x.Club.Country == Country.Iceland))
-            && x.Participations.AsQueryable().Where(competed).Any(p => p.Meet.StartDate >= activeFrom);
+        return x => (x.Athlete.Country == Country.Iceland || (x.Club != null && x.Club.Country == Country.Iceland))
+            && x.Athlete.Participations.AsQueryable().Where(competed).Any(p => p.Meet.StartDate >= activeFrom);
     }
 }

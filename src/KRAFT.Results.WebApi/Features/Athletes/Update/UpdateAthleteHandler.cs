@@ -34,6 +34,7 @@ internal sealed class UpdateAthleteHandler
         User modifier = modifierResult.FromResult();
 
         Athlete? athlete = await _dbContext.Set<Athlete>()
+            .Include(x => x.ClubHistory)
             .Where(x => x.Slug == slug)
             .FirstOrDefaultAsync(cancellationToken);
 

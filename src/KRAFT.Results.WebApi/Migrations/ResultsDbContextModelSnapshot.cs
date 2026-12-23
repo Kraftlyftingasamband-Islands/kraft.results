@@ -87,10 +87,6 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AthleteId"));
 
-                    b.Property<int?>("ClubId")
-                        .HasColumnType("int")
-                        .HasColumnName("TeamId");
-
                     b.Property<string>("Country")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -157,8 +153,6 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     b.HasKey("AthleteId");
 
-                    b.HasIndex("ClubId");
-
                     b.HasIndex(new[] { "Firstname", "Lastname", "DateOfBirth" }, "IX_Athletes_NameYearUnique")
                         .IsUnique()
                         .HasFilter("[DateOfBirth] IS NOT NULL");
@@ -196,6 +190,43 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.HasIndex("AthleteId");
 
                     b.ToTable("Bans", "dbo");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Athletes.ClubHistory.ClubHistoryEntry", b =>
+                {
+                    b.Property<int>("ClubHistoryEntryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ClubHistoryEntryId"));
+
+                    b.Property<int>("AthleteId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ClubId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HasBoardExemption")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsEstimated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("ClubHistoryEntryId");
+
+                    b.HasIndex(new[] { "AthleteId", "StartDate" }, "IX_ClubHistory_AthleteId_StartDate")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "ClubId" }, "IX_ClubHistory_ClubId");
+
+                    b.ToTable("ClubHistory", "dbo");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Attempts.Attempt", b =>
@@ -1080,16 +1111,6 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.ToTable("Wilks", "dbo");
                 });
 
-            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Athletes.Athlete", b =>
-                {
-                    b.HasOne("KRAFT.Results.WebApi.Features.Clubs.Club", "Club")
-                        .WithMany("Athletes")
-                        .HasForeignKey("ClubId")
-                        .HasConstraintName("FK_Athletes_Teams");
-
-                    b.Navigation("Club");
-                });
-
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Athletes.Ban", b =>
                 {
                     b.HasOne("KRAFT.Results.WebApi.Features.Athletes.Athlete", "Athlete")
@@ -1100,6 +1121,27 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasConstraintName("FK_Bans_Athletes");
 
                     b.Navigation("Athlete");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Athletes.ClubHistory.ClubHistoryEntry", b =>
+                {
+                    b.HasOne("KRAFT.Results.WebApi.Features.Athletes.Athlete", "Athlete")
+                        .WithMany("ClubHistory")
+                        .HasForeignKey("AthleteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_ClubHistory_Athletes");
+
+                    b.HasOne("KRAFT.Results.WebApi.Features.Clubs.Club", "Club")
+                        .WithMany()
+                        .HasForeignKey("ClubId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ClubHistory_Teams");
+
+                    b.Navigation("Athlete");
+
+                    b.Navigation("Club");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Attempts.Attempt", b =>
@@ -1271,6 +1313,8 @@ namespace KRAFT.Results.WebApi.Migrations
                 {
                     b.Navigation("Bans");
 
+                    b.Navigation("ClubHistory");
+
                     b.Navigation("Participations");
                 });
 
@@ -1281,8 +1325,6 @@ namespace KRAFT.Results.WebApi.Migrations
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Clubs.Club", b =>
                 {
-                    b.Navigation("Athletes");
-
                     b.Navigation("Participations");
                 });
 

@@ -84,6 +84,13 @@ public sealed class CollectionFixture : IAsyncLifetime
         await dbContext.Database.ExecuteSqlAsync(sql);
     }
 
+    public async Task<List<T>> SqlQueryAsync<T>(FormattableString sql)
+    {
+        await using AsyncServiceScope scope = Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+        return await dbContext.Database.SqlQuery<T>(sql).ToListAsync();
+    }
+
     public async ValueTask DisposeAsync()
     {
         foreach (WebApplicationFactory<Program> childFactory in _childFactories)
