@@ -39,7 +39,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.Find("#team-input").GetAttribute("value").ShouldBe("Ármann");
+            cut.Find("#team-input option[selected]").TextContent.ShouldBe("Ármann");
             cut.Find("#age-category-select").InnerHtml.ShouldContain("value=\"junior\"");
             cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse();
         });
@@ -57,7 +57,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
-        (cut.Find("#team-input").GetAttribute("value") ?? string.Empty).ShouldBeEmpty();
+        cut.Find("#team-input option[selected]").TextContent.ShouldBe("Ekkert félag");
     }
 
     [Fact]

@@ -16,8 +16,8 @@ internal sealed class GetClubOptionsHandler
 
     public Task<List<ClubOption>> Handle(CancellationToken cancellationToken) =>
         _dbContext.Set<Club>()
-        .Where(x => x.Country == Country.Iceland)
-        .OrderBy(x => x.Title)
+        .OrderBy(x => x.Country != Country.Iceland)
+        .ThenBy(x => x.Title)
         .Select(x => new ClubOption(
             x.ClubId,
             x.Title))
