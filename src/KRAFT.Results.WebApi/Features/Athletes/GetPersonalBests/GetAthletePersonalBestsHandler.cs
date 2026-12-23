@@ -65,7 +65,7 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
                     p.Total,
                     p.WeightCategory.Title,
                     p.Weight.Value,
-                    p.Meet.Title,
+                    p.Meet.Slug,
                     p.Meet.Category,
                     p.Meet.StartDate,
                     SourceAttemptId: null,
