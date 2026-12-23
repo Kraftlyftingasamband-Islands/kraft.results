@@ -78,7 +78,7 @@
                 <div class="form-panel">
                     <fieldset class="form-panel-group" aria-describedby="@(_rolesError is not null ? "roles-error" : null)">
                         <legend class="form-panel-title">Hlutverk</legend>
-                        @foreach (RoleOption option in _roleOptions)
+                        @foreach (RoleOption option in s_roleOptions)
                         {
                             <ToggleSwitch Id="@($"role-{option.Role.ToLowerInvariant()}")"
                                           Label="@option.Role"
@@ -146,7 +146,7 @@
     private bool _isSelfEdit;
     private sealed record RoleOption(string Role, string Hint);
 
-    private static readonly RoleOption[] _roleOptions =
+    private static readonly RoleOption[] s_roleOptions =
     [
         new("Admin", "Getur breytt öllu, líka notendum"),
         new("Editor", "Veitir engin aukin réttindi eins og er"),
