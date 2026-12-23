@@ -86,6 +86,10 @@ public sealed class GetTeamCompetitionTests(CollectionFixture fixture) : IAsyncL
     private string _alphaTeamName = string.Empty;
     private string _alphaTeamSlug = string.Empty;
     private string _betaTeamName = string.Empty;
+    private string _meet1In2025Slug = string.Empty;
+    private string _meet2In2025Slug = string.Empty;
+    private string _unpublishedIn2025Slug = string.Empty;
+    private string _withoutResultsIn2025Slug = string.Empty;
     private int _alphaClubId;
     private int _betaClubId;
 
@@ -101,7 +105,15 @@ public sealed class GetTeamCompetitionTests(CollectionFixture fixture) : IAsyncL
 
         // Create 2025 meets (two meets in same year for cross-meet totals)
         int meet1In2025Id = await CreateMeetAndGetIdAsync(new DateOnly(Year2025, 6, 1));
+        _meet1In2025Slug = _meetSlugs[^1];
         int meet2In2025Id = await CreateMeetAndGetIdAsync(new DateOnly(Year2025, 9, 1));
+        _meet2In2025Slug = _meetSlugs[^1];
+
+        // A meet before both whose results are unpublished, and a published meet after both without results
+        int unpublishedIn2025Id = await CreateMeetAndGetIdAsync(new DateOnly(Year2025, 3, 1), publishedResults: false);
+        _unpublishedIn2025Slug = _meetSlugs[^1];
+        await CreateMeetAndGetIdAsync(new DateOnly(Year2025, 11, 1));
+        _withoutResultsIn2025Slug = _meetSlugs[^1];
 
         // Create athletes for 2025
         string alphaMaleSlug = await CreateAthleteAsync("AlphaM", "m");
@@ -142,6 +154,10 @@ public sealed class GetTeamCompetitionTests(CollectionFixture fixture) : IAsyncL
         // betaFemale: Total=220 → Place 2 → TeamPoints=9
         await RecordFullTotalAsync(meet1In2025Id, alphaFemalePid, AlphaFemaleMeet1Squat, AlphaFemaleMeet1Bench, AlphaFemaleMeet1Deadlift);
         await RecordFullTotalAsync(meet1In2025Id, betaFemalePid, BetaFemaleMeet1Squat, BetaFemaleMeet1Bench, BetaFemaleMeet1Deadlift);
+
+        // Unpublished meet: alphaMale wins, but the points must not count
+        int alphaMaleUnpublishedPid = await AddParticipantAsync(unpublishedIn2025Id, alphaMaleSlug, _alphaClubId);
+        await RecordFullTotalAsync(unpublishedIn2025Id, alphaMaleUnpublishedPid, AlphaMaleMeet1Squat, AlphaMaleMeet1Bench, AlphaMaleMeet1Deadlift);
 
         // Add participants for 2025 meet2 — men (82.0m body weight)
         int alphaMalePid2 = await AddParticipantAsync(meet2In2025Id, alphaMaleSlug, _alphaClubId);
@@ -404,6 +420,119 @@ public sealed class GetTeamCompetitionTests(CollectionFixture fixture) : IAsyncL
         alpha.TotalPoints.ShouldBe(BestNExpectedTotal);
     }
 
+    [Fact]
+    public async Task ListsTheYearsTeamCompetitionMeetsInDateOrder()
+    {
+        // Arrange
+
+        // Act
+        TeamCompetitionResponse? response = await _httpClient.GetFromJsonAsync<TeamCompetitionResponse>(
+            $"{BasePath}/{Year2025}", CancellationToken.None);
+
+        // Assert
+        string[] ours = [_unpublishedIn2025Slug, _meet1In2025Slug, _meet2In2025Slug, _withoutResultsIn2025Slug];
+        response!.Meets.Select(m => m.Slug).Where(ours.Contains).ShouldBe(ours);
+    }
+
+    [Fact]
+    public async Task MarksUnpublishedMeet_AsNotSelectable()
+    {
+        // Arrange
+
+        // Act
+        TeamCompetitionResponse? response = await _httpClient.GetFromJsonAsync<TeamCompetitionResponse>(
+            $"{BasePath}/{Year2025}", CancellationToken.None);
+
+        // Assert
+        response!.Meets.Single(m => m.Slug == _unpublishedIn2025Slug).IsSelectable.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task MarksMeetWithoutResults_AsNotSelectable()
+    {
+        // Arrange
+
+        // Act
+        TeamCompetitionResponse? response = await _httpClient.GetFromJsonAsync<TeamCompetitionResponse>(
+            $"{BasePath}/{Year2025}", CancellationToken.None);
+
+        // Assert
+        response!.Meets.Single(m => m.Slug == _withoutResultsIn2025Slug).IsSelectable.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ReturnsOneSnapshotPerSelectableMeet()
+    {
+        // Arrange
+
+        // Act
+        TeamCompetitionResponse? response = await _httpClient.GetFromJsonAsync<TeamCompetitionResponse>(
+            $"{BasePath}/{Year2025}", CancellationToken.None);
+
+        // Assert
+        response!.Snapshots.Select(s => s.MeetSlug)
+            .ShouldBe(response.Meets.Where(m => m.IsSelectable).Select(m => m.Slug));
+    }
+
+    [Fact]
+    public async Task SnapshotAfterFirstMeet_CountsOnlyThatMeet()
+    {
+        // Arrange — after meet1: Alpha 12, Beta 8
+
+        // Act
+        TeamCompetitionResponse? response = await _httpClient.GetFromJsonAsync<TeamCompetitionResponse>(
+            $"{BasePath}/{Year2025}", CancellationToken.None);
+
+        // Assert
+        TeamCompetitionSnapshot snapshot = response!.Snapshots.Single(s => s.MeetSlug == _meet1In2025Slug);
+        snapshot.Men.Single(s => s.TeamName == _alphaTeamName).TotalPoints.ShouldBe(AlphaMenMeet1Points);
+        snapshot.Men.Single(s => s.TeamName == _betaTeamName).TotalPoints.ShouldBe(BetaMenMeet1Points);
+        snapshot.Men.Single(s => s.TeamName == _alphaTeamName).MeetPoints.ShouldBe([AlphaMenMeet1Points]);
+    }
+
+    [Fact]
+    public async Task LastSnapshotMatchesTheFinalStandings()
+    {
+        // Arrange
+
+        // Act
+        TeamCompetitionResponse? response = await _httpClient.GetFromJsonAsync<TeamCompetitionResponse>(
+            $"{BasePath}/{Year2025}", CancellationToken.None);
+
+        // Assert
+        TeamCompetitionSnapshot last = response!.Snapshots[^1];
+        last.Men.Select(s => (s.Rank, s.TeamSlug, s.TotalPoints))
+            .ShouldBe(response.Men.Select(s => (s.Rank, s.TeamSlug!, s.TotalPoints)));
+        last.Women.Select(s => (s.Rank, s.TeamSlug, s.TotalPoints))
+            .ShouldBe(response.Women.Select(s => (s.Rank, s.TeamSlug!, s.TotalPoints)));
+    }
+
+    [Fact]
+    public async Task GivesEachMeetTheSumOfItsCountedPoints()
+    {
+        // Arrange — meet2 men: Beta 12 + Alpha 9
+
+        // Act
+        TeamCompetitionResponse? response = await _httpClient.GetFromJsonAsync<TeamCompetitionResponse>(
+            $"{BasePath}/{Year2025}", CancellationToken.None);
+
+        // Assert
+        response!.Meets.Single(m => m.Slug == _meet2In2025Slug).PointsGiven.ShouldBe(BetaMenMeet2Points + AlphaMenMeet2Points);
+    }
+
+    [Fact]
+    public async Task IsFinal_ForAPastYear()
+    {
+        // Arrange
+
+        // Act
+        TeamCompetitionResponse? response = await _httpClient.GetFromJsonAsync<TeamCompetitionResponse>(
+            $"{BasePath}/{Year2025}", CancellationToken.None);
+
+        // Assert
+        response!.IsFinal.ShouldBeTrue();
+    }
+
     private async Task RecordFullTotalAsync(
         int meetId,
         int participationId,
@@ -449,9 +578,9 @@ public sealed class GetTeamCompetitionTests(CollectionFixture fixture) : IAsyncL
         return int.Parse(location, System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    private async Task<int> CreateMeetAndGetIdAsync(DateOnly startDate)
+    private async Task<int> CreateMeetAndGetIdAsync(DateOnly startDate, bool publishedResults = true)
     {
-        string slug = await CreateMeetSlugAsync(startDate);
+        string slug = await CreateMeetSlugAsync(startDate, publishedResults);
 
         MeetDetails? meetDetails = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>(
             $"/meets/{slug}", CancellationToken.None);
@@ -459,10 +588,11 @@ public sealed class GetTeamCompetitionTests(CollectionFixture fixture) : IAsyncL
         return meetDetails!.MeetId;
     }
 
-    private async Task<string> CreateMeetSlugAsync(DateOnly startDate)
+    private async Task<string> CreateMeetSlugAsync(DateOnly startDate, bool publishedResults)
     {
         CreateMeetCommand command = new CreateMeetCommandBuilder()
             .WithStartDate(startDate)
+            .WithPublishedResults(publishedResults)
             .WithIsInTeamCompetition(true)
             .WithShowTeamPoints(true)
             .Build();

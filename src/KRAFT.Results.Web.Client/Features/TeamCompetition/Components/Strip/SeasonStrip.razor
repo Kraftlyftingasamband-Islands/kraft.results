@@ -1,0 +1,76 @@
+@using KRAFT.Results.Contracts.TeamCompetition
+
+<section class="season-strip" aria-label="Mót tímabilsins">
+    <div class="season-strip-now">
+        <button type="button" class="season-strip-step" aria-label="Fyrra mót"
+                disabled="@(_previous is null)" @onclick="() => SelectAsync(_previous)">‹</button>
+        <div class="season-strip-current" aria-live="polite">
+            <b>@_selected.Title</b>
+            <span>@DisplayFormat.DayMonthShort(_selected.StartDate), staðan eftir mót @(_selectedPosition + 1) af @Meets.Count</span>
+        </div>
+        <button type="button" class="season-strip-step" aria-label="Næsta mót"
+                disabled="@(_next is null)" @onclick="() => SelectAsync(_next)">›</button>
+    </div>
+    <div class="season-strip-bars">
+        @for (int i = 0; i < Meets.Count; i++)
+        {
+            TeamCompetitionMeet meet = Meets[i];
+            <button type="button"
+                    class="season-strip-bar @BarClass(meet, i)"
+                    title="@meet.Title"
+                    aria-label="@($"{meet.Title}, {DisplayFormat.DayMonthShort(meet.StartDate)}")"
+                    aria-current="@(meet.Slug == SelectedSlug ? "true" : null)"
+                    disabled="@(!meet.IsSelectable)"
+                    @onclick="() => SelectedSlugChanged.InvokeAsync(meet.Slug)">
+                <i style="@($"height: max(4px, {DisplayFormat.SvgNumber(BarHeightPercent(meet))}%)")"></i>
+            </button>
+        }
+    </div>
+</section>
+
+@code {
+    private TeamCompetitionMeet _selected = null!;
+    private int _selectedPosition;
+    private string? _previous;
+    private string? _next;
+    private int _maxPointsGiven;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamCompetitionMeet> Meets { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string SelectedSlug { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public EventCallback<string> SelectedSlugChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _selectedPosition = Meets.ToList().FindIndex(m => m.Slug == SelectedSlug);
+        _selected = Meets[_selectedPosition];
+        _previous = Meets.Take(_selectedPosition).LastOrDefault(m => m.IsSelectable)?.Slug;
+        _next = Meets.Skip(_selectedPosition + 1).FirstOrDefault(m => m.IsSelectable)?.Slug;
+        _maxPointsGiven = Math.Max(1, Meets.Max(m => m.PointsGiven));
+    }
+
+    private Task SelectAsync(string? slug) =>
+        slug is null ? Task.CompletedTask : SelectedSlugChanged.InvokeAsync(slug);
+
+    private double BarHeightPercent(TeamCompetitionMeet meet) =>
+        meet.IsSelectable ? meet.PointsGiven * 100.0 / _maxPointsGiven : 0;
+
+    private string BarClass(TeamCompetitionMeet meet, int position)
+    {
+        if (!meet.IsSelectable)
+        {
+            return "is-unavailable";
+        }
+
+        if (position == _selectedPosition)
+        {
+            return "is-selected";
+        }
+
+        return position < _selectedPosition ? "is-counted" : string.Empty;
+    }
+}
