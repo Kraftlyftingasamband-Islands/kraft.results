@@ -1,4 +1,5 @@
 ﻿using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Tests.Shared;
 
 namespace KRAFT.Results.WebApi.IntegrationTests.Builders;
 
@@ -9,7 +10,7 @@ internal sealed class CreateAthleteCommandBuilder
     private string _gender = "m";
     private DateOnly _dateOfBirth = DateOnly.FromDateTime(DateTime.Today.AddYears(-14));
     private string _countryCode = "ISL";
-    private int? _clubId;
+    private int? _clubId = TestSeedConstants.Club.Id;
 
     public CreateAthleteCommandBuilder WithFirstName(string firstName)
     {

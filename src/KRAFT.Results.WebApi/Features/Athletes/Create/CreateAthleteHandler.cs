@@ -58,19 +58,27 @@ internal sealed class CreateAthleteHandler
 
         Country country = countryResult.FromResult();
 
-        Club? club = command.ClubId is int clubId
-            ? await GetClubAsync(clubId, cancellationToken)
-            : null;
+        if (command.ClubId is not int clubId)
+        {
+            _logger.LogWarning(
+                "Failed to create athlete {First} {Last}: No club was given",
+                command.FirstName,
+                command.LastName);
 
-        if (command.ClubId.HasValue && club is null)
+            return AthleteErrors.ClubRequired;
+        }
+
+        Club? club = await GetClubAsync(clubId, cancellationToken);
+
+        if (club is null)
         {
             _logger.LogWarning(
                 "Failed to create athlete {First} {Last}: Club with Id {ClubId} does not exist",
                 command.FirstName,
                 command.LastName,
-                command.ClubId);
+                clubId);
 
-            return ClubErrors.ClubDoesNotExist(command.ClubId.Value);
+            return ClubErrors.ClubDoesNotExist(clubId);
         }
 
         Result<Athlete> result = Athlete.Create(

@@ -19,7 +19,7 @@ public sealed class RaisesAthleteCreatedEventTests
 
         // Act
         WebApi.Features.Athletes.Athlete athlete = WebApi.Features.Athletes.Athlete.Create(
-            creator, "John", "Doe", "m", country, null, null).FromResult();
+            creator, "John", "Doe", "m", country, null, new ClubBuilder().Build()).FromResult();
 
         // Assert
         athlete.DomainEvents.Count.ShouldBe(1);

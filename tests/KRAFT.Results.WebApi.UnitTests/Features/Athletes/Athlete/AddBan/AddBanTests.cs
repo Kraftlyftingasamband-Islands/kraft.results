@@ -52,6 +52,6 @@ public sealed class AddBanTests
         User creator = new UserBuilder().Build();
         Country country = Country.Iceland;
         return WebApi.Features.Athletes.Athlete.Create(
-            creator, "John", "Doe", "m", country, null, null).FromResult();
+            creator, "John", "Doe", "m", country, null, new ClubBuilder().Build()).FromResult();
     }
 }
