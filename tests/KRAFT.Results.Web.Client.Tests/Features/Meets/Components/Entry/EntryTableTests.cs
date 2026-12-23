@@ -26,13 +26,14 @@ public sealed class EntryTableTests : IDisposable
     private readonly BunitContext _context = new();
     private readonly FakeHttpHandler _http = new();
     private readonly HttpClient _httpClient;
-    private readonly List<string> _errors = [];
+    private readonly ManualTimeProvider _time = new();
     private int _changes;
 
     public EntryTableTests()
     {
         _httpClient = new HttpClient(_http) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(_httpClient);
+        _context.Services.AddSingleton<TimeProvider>(_time);
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ImageBaseUrl"] = "https://images.example.com" })
             .Build());
@@ -244,33 +245,273 @@ public sealed class EntryTableTests : IDisposable
     }
 
     [Fact]
-    public async Task KeepsTypedValueAndReportsError_WhenSaveFails()
+    public async Task KeepsTypedValueAndMarksItUnsaved_WhenSaveFails()
     {
         // Arrange
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)])]);
         _http.WriteStatus = HttpStatusCode.InternalServerError;
 
         // Act
-        await CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
 
         // Assert
-        Field(cut, Discipline.Squat, 1).GetAttribute("value").ShouldBe("205,0");
-        _errors.ShouldBe(["Villa kom upp. Reyndu aftur."]);
+        await cut.WaitForAssertionAsync(() => Field(cut, Discipline.Squat, 1).ClassList.ShouldContain("is-unsaved"));
+        IElement field = Field(cut, Discipline.Squat, 1);
+        field.GetAttribute("value").ShouldBe("205,0");
+        field.GetAttribute("data-unsaved").ShouldBe("Ekki vistað enn");
     }
 
     [Fact]
-    public async Task KeepsTypedValueAndReportsError_WhenServerCannotBeReached()
+    public async Task KeepsTypedValueAndMarksItUnsaved_WhenServerCannotBeReached()
     {
         // Arrange
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
         _http.ThrowOnWrite = true;
 
         // Act
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => Field(cut, Discipline.Squat, 1).ClassList.ShouldContain("is-unsaved"));
+        Field(cut, Discipline.Squat, 1).GetAttribute("value").ShouldBe("205,0");
+    }
+
+    [Fact]
+    public async Task RetriesTheSave_WhenTheRequestTimesOut()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.TimeOutNextWrites = 1;
+
+        // Act
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        await WaitForRetryTimerAsync(cut);
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _http.Writes.Count.ShouldBe(2));
+        await cut.WaitForAssertionAsync(() => Field(cut, Discipline.Squat, 1).ClassList.ShouldNotContain("is-unsaved"));
+    }
+
+    [Fact]
+    public async Task RetriesThreeTimesWithGrowingDelays_WhenTheServerKeepsFailing()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteStatus = HttpStatusCode.ServiceUnavailable;
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        List<int> writesBeforeEachDelayEnds = [];
+
+        // Act: each delay is its base of 1, 2 or 4 seconds, give or take 20 %.
+        foreach (double seconds in new[] { 1d, 2d, 4d })
+        {
+            await WaitForRetryTimerAsync(cut);
+            int before = _http.Writes.Count;
+            _time.Advance(TimeSpan.FromSeconds(seconds * 0.79));
+            writesBeforeEachDelayEnds.Add(_http.Writes.Count - before);
+            _time.Advance(TimeSpan.FromSeconds(seconds * 0.42));
+            await cut.WaitForAssertionAsync(() => _http.Writes.Count.ShouldBe(before + 1));
+        }
+
+        // Assert
+        writesBeforeEachDelayEnds.ShouldBe([0, 0, 0]);
+        await cut.WaitForAssertionAsync(() => _http.Writes.Count.ShouldBe(4));
+        await cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(0));
+        Field(cut, Discipline.Squat, 1).ClassList.ShouldContain("is-unsaved");
+    }
+
+    [Fact]
+    public async Task SavesAndClearsTheMark_WhenARetrySucceeds()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.FailNextWrites = 1;
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        await WaitForRetryTimerAsync(cut);
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => Field(cut, Discipline.Squat, 1).ClassList.ShouldNotContain("is-unsaved"));
+        Field(cut, Discipline.Squat, 1).HasAttribute("data-unsaved").ShouldBeFalse();
+        _http.Writes.ShouldBe(
+        [
+            "PUT /meets/1/participants/1/attempts/1/1 205 True",
+            "PUT /meets/1/participants/1/attempts/1/1 205 True",
+        ]);
+    }
+
+    [Fact]
+    public async Task RetriesAFailedDelete()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)])]);
+        _http.FailNextWrites = 1;
+        _ = CommitAsync(cut, Discipline.Squat, 1, string.Empty, good: true);
+        await WaitForRetryTimerAsync(cut);
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        [
+            "DELETE /meets/1/participants/1/attempts/1/1",
+            "DELETE /meets/1/participants/1/attempts/1/1",
+        ]));
+        await cut.WaitForAssertionAsync(() => Field(cut, Discipline.Squat, 1).ClassList.ShouldNotContain("is-unsaved"));
+    }
+
+    [Fact]
+    public async Task SendsTheNewestValue_WhenAFailedFieldIsEditedWhileItsRetryWaits()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.FailNextWrites = 1;
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        await WaitForRetryTimerAsync(cut);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "207,5", good: true);
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => Field(cut, Discipline.Squat, 1).ClassList.ShouldNotContain("is-unsaved"));
+        _http.Writes.ShouldBe(
+        [
+            "PUT /meets/1/participants/1/attempts/1/1 205 True",
+            "PUT /meets/1/participants/1/attempts/1/1 207.5 True",
+        ]);
+    }
+
+    [Fact]
+    public async Task KeepsTheLiftersSaveOrder_WhileARetryWaits()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.FailNextWrites = 1;
+        _ = CommitAsync(cut, Discipline.Squat, 1, "200", good: true);
+        await WaitForRetryTimerAsync(cut);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 2, "210", good: true);
+        List<string> whileRetryWaits = [.. _http.Writes];
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        whileRetryWaits.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1 200 True"]);
+        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        [
+            "PUT /meets/1/participants/1/attempts/1/1 200 True",
+            "PUT /meets/1/participants/1/attempts/1/1 200 True",
+            "PUT /meets/1/participants/1/attempts/1/2 210 True",
+        ]));
+    }
+
+    [Fact]
+    public async Task ShowsOutOfOrderMessageUnderTheFieldAndDoesNotRetry_WhenServerRejectsTheOrder()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteStatus = HttpStatusCode.BadRequest;
+        _http.WriteError = new ErrorResponse("Meets.AttemptOutOfOrder", "Attempt weight must not decrease from a previous round or increase beyond a later round.");
+
+        // Act
         await CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
 
         // Assert
-        Field(cut, Discipline.Squat, 1).GetAttribute("value").ShouldBe("205,0");
-        _errors.ShouldBe(["Villa kom upp. Reyndu aftur."]);
+        IElement field = Field(cut, Discipline.Squat, 1);
+        cut.Find($"#{field.GetAttribute("aria-describedby")}").TextContent.ShouldBe("Tilraunin er ekki í réttri röð");
+        field.ClassList.ShouldContain("is-unsaved");
+        field.GetAttribute("value").ShouldBe("205,0");
+        _http.Writes.Count.ShouldBe(1);
+        _time.ActiveTimerCount.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Conflict)]
+    public async Task ShowsGeneralMessageAndDoesNotRetry_WhenServerRejectsTheValueOtherwise(HttpStatusCode status)
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteStatus = status;
+        _http.WriteError = new ErrorResponse("Meets.ParticipationNotFound", "Participation was not found.");
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+
+        // Assert
+        cut.Find(".entry-message").TextContent.ShouldBe("Villa kom upp. Reyndu aftur síðar.");
+        Field(cut, Discipline.Squat, 1).ClassList.ShouldContain("is-unsaved");
+        _http.Writes.Count.ShouldBe(1);
+        _time.ActiveTimerCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ShowsGeneralMessage_WhenRejectionHasNoReadableBody()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteStatus = HttpStatusCode.BadRequest;
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+
+        // Assert
+        cut.Find(".entry-message").TextContent.ShouldBe("Villa kom upp. Reyndu aftur síðar.");
+    }
+
+    [Fact]
+    public async Task NeitherRetriesNorShowsAMessage_WhenTheSessionHasExpired()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteStatus = HttpStatusCode.Unauthorized;
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+
+        // Assert
+        cut.FindAll(".entry-message").ShouldBeEmpty();
+        _http.Writes.Count.ShouldBe(1);
+        _time.ActiveTimerCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ClearsTheMessageAndTheMark_WhenTheRejectedFieldIsEditedAndSaved()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteStatus = HttpStatusCode.BadRequest;
+        await CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        _http.WriteStatus = HttpStatusCode.NoContent;
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "200", good: true);
+
+        // Assert
+        cut.FindAll(".entry-message").ShouldBeEmpty();
+        Field(cut, Discipline.Squat, 1).ClassList.ShouldNotContain("is-unsaved");
+    }
+
+    [Fact]
+    public async Task StopsWaitingToRetry_WhenTheTableIsRemoved()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteStatus = HttpStatusCode.InternalServerError;
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        await WaitForRetryTimerAsync(cut);
+
+        // Act
+        await _context.DisposeComponentsAsync();
+
+        // Assert
+        _time.ActiveTimerCount.ShouldBe(0);
+        _http.Writes.Count.ShouldBe(1);
     }
 
     [Theory]
@@ -373,10 +614,11 @@ public sealed class EntryTableTests : IDisposable
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
         _http.WriteStatus = HttpStatusCode.InternalServerError;
 
-        // Act
-        await CommitAsync(cut, Discipline.Squat, 1, "201", good: true);
+        // Act: the save waits to be retried, so the commit is not awaited.
+        _ = CommitAsync(cut, Discipline.Squat, 1, "201", good: true);
 
         // Assert
+        await cut.WaitForAssertionAsync(() => Field(cut, Discipline.Squat, 1).ClassList.ShouldContain("is-unsaved"));
         Field(cut, Discipline.Squat, 1).HasAttribute("data-warning").ShouldBeFalse();
     }
 
@@ -562,6 +804,9 @@ public sealed class EntryTableTests : IDisposable
             Disqualified: disqualified,
             Attempts: attempts ?? []);
 
+    private Task WaitForRetryTimerAsync(IRenderedComponent<EntryTable> cut) =>
+        cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(1));
+
     private IRenderedComponent<EntryTable> Render(
         List<MeetParticipation> lifters,
         bool isInternational = false,
@@ -570,7 +815,6 @@ public sealed class EntryTableTests : IDisposable
             .Add(c => c.Participations, lifters)
             .Add(c => c.Disciplines, disciplines ?? Powerlifting)
             .Add(c => c.IsInternational, isInternational)
-            .Add(c => c.OnSaveError, (string message) => _errors.Add(message))
             .Add(c => c.OnParticipantChanged, () => _changes++));
 
     private sealed class FakeHttpHandler : HttpMessageHandler
@@ -580,6 +824,12 @@ public sealed class EntryTableTests : IDisposable
         public HttpStatusCode WriteStatus { get; set; } = HttpStatusCode.NoContent;
 
         public bool ThrowOnWrite { get; set; }
+
+        public int FailNextWrites { get; set; }
+
+        public int TimeOutNextWrites { get; set; }
+
+        public ErrorResponse? WriteError { get; set; }
 
         public Task? HoldNextWrite { get; set; }
 
@@ -621,7 +871,21 @@ public sealed class EntryTableTests : IDisposable
                 throw new HttpRequestException("Connection refused");
             }
 
-            return new HttpResponseMessage(WriteStatus);
+            if (TimeOutNextWrites > 0)
+            {
+                TimeOutNextWrites--;
+                throw new TaskCanceledException("The request timed out.");
+            }
+
+            if (FailNextWrites > 0)
+            {
+                FailNextWrites--;
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            }
+
+            return WriteError is null
+                ? new HttpResponseMessage(WriteStatus)
+                : new HttpResponseMessage(WriteStatus) { Content = JsonContent.Create(WriteError) };
         }
     }
 }

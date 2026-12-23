@@ -8,9 +8,16 @@ using Bunit;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Web.Client.Features.Auth;
 using KRAFT.Results.Web.Client.Features.Meets;
+using KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
+using KRAFT.Results.Web.Client.Tests.Features.Auth;
 
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,7 +27,11 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 
 public sealed class MeetResultsEntryPageTests : IDisposable
 {
+    private const string ConfirmIdentifier = "confirm";
+
     private readonly BunitContext _context = new();
+    private readonly ManualTimeProvider _time = new();
+    private readonly AttemptWrites _writes = new();
 
     [Fact]
     public void RequiresAdminRole()
@@ -313,6 +324,224 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public async Task ShowsAllSavedAboveTheTable_WhenLoaded()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-status-row [role='status']").TextContent.Trim().ShouldBe("Allt vistað"));
+        cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task CountsValuesThatFailTheChecksAsUnsaved()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson"), MakeParticipation(2, "Gunnar Gunnarsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        await CommitAsync(cut, 1, Discipline.Squat, 1, "abc");
+
+        // Act
+        await CommitAsync(cut, 2, Discipline.Bench, 1, "xyz");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("2 óvistaðar"));
+        _writes.Sent.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ShowsSaving_WhileASaveIsOnItsWay()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _writes.Hold = answer.Task;
+
+        // Act
+        Task commit = CommitAsync(cut, 1, Discipline.Squat, 1, "200");
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("Vista…"));
+        answer.SetResult();
+        await commit;
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("Allt vistað"));
+    }
+
+    [Fact]
+    public async Task OffersRetryOnlyOnceTheAutomaticRetriesAreUsedUp()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        _writes.Status = HttpStatusCode.InternalServerError;
+        _ = CommitAsync(cut, 1, Discipline.Squat, 1, "200");
+        await WaitForRetryTimerAsync(cut);
+        bool offeredWhileRetrying = cut.FindAll(".entry-save-retry").Count > 0;
+
+        // Act
+        await UseUpRetriesAsync(cut, alreadyWaiting: true);
+
+        // Assert
+        offeredWhileRetrying.ShouldBeFalse();
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry").TextContent.ShouldBe("Reyna aftur"));
+        StatusText(cut).ShouldBe("1 óvistuð");
+        _writes.Sent.Count.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task SavesEveryFailedValue_WhenRetryIsPressed()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson"), MakeParticipation(2, "Gunnar Gunnarsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        _writes.Status = HttpStatusCode.InternalServerError;
+        _ = CommitAsync(cut, 1, Discipline.Squat, 1, "200");
+        await UseUpRetriesAsync(cut);
+        _ = CommitAsync(cut, 2, Discipline.Squat, 1, "180");
+        await UseUpRetriesAsync(cut);
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("2 óvistaðar"));
+        _writes.Status = HttpStatusCode.NoContent;
+        _writes.Sent.Clear();
+
+        // Act
+        await cut.Find(".entry-save-retry").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("Allt vistað"));
+        _writes.Sent.Order().ShouldBe(
+        [
+            "PUT /meets/1/participants/1/attempts/1/1",
+            "PUT /meets/1/participants/2/attempts/1/1",
+        ]);
+        cut.FindAll(".entry-save-retry").ShouldBeEmpty();
+        cut.FindAll(".attempt-input.is-unsaved").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task KeepsRetryWithoutNewAutomaticRetries_WhenTheRetryFailsAgain()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        _writes.Status = HttpStatusCode.InternalServerError;
+        _ = CommitAsync(cut, 1, Discipline.Squat, 1, "200");
+        await UseUpRetriesAsync(cut);
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
+
+        // Act
+        await cut.Find(".entry-save-retry").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _writes.Sent.Count.ShouldBe(5));
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry").ShouldNotBeNull());
+        _time.ActiveTimerCount.ShouldBe(0);
+        StatusText(cut).ShouldBe("1 óvistuð");
+    }
+
+    [Fact]
+    public async Task DoesNotResendValuesTheServerRejected_WhenRetryIsPressed()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson"), MakeParticipation(2, "Gunnar Gunnarsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        _writes.Status = HttpStatusCode.BadRequest;
+        await CommitAsync(cut, 2, Discipline.Squat, 1, "180");
+        _writes.Status = HttpStatusCode.InternalServerError;
+        _ = CommitAsync(cut, 1, Discipline.Squat, 1, "200");
+        await UseUpRetriesAsync(cut);
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
+        _writes.Sent.Clear();
+
+        // Act
+        await cut.Find(".entry-save-retry").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _writes.Sent.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1"]));
+    }
+
+    [Fact]
+    public async Task AsksBeforeLeaving_WhenValuesAreUnsaved()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        _context.JSInterop.Setup<bool>(ConfirmIdentifier, _ => true).SetResult(false);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        await CommitAsync(cut, 1, Discipline.Squat, 1, "abc");
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        navigation.NavigateTo("/meets/test-meet");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _context.JSInterop.VerifyInvoke(ConfirmIdentifier));
+        navigation.Uri.ShouldBe("http://localhost/");
+        cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task LeavesWithoutAsking_WhenEverythingIsSaved()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        await CommitAsync(cut, 1, Discipline.Squat, 1, "200");
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        navigation.NavigateTo("/meets/test-meet");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => navigation.Uri.ShouldBe("http://localhost/meets/test-meet"));
+        _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
+        cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task StopsCountingALiftersValues_WhenTheLifterIsRemoved()
+    {
+        // Arrange
+        List<MeetParticipation> participations = [MakeParticipation(1, "Jón Jónsson"), MakeParticipation(2, "Gunnar Gunnarsson")];
+        RegisterAdmin(participations);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        await CommitAsync(cut, 1, Discipline.Squat, 1, "abc");
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("1 óvistuð"));
+        participations.RemoveAt(0);
+
+        // Act
+        await cut.Find("[aria-label='Breyta: Jón Jónsson']").ClickAsync(new MouseEventArgs());
+        await cut.Find("#edit-participant-1 .edit-dialog-remove").ClickAsync(new MouseEventArgs());
+        await cut.Find("#edit-participant-1 .edit-dialog-remove").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".entry-row").Count.ShouldBe(1));
+        StatusText(cut).ShouldBe("Allt vistað");
+    }
+
+    [Fact]
+    public async Task GoesToLoginWithoutAsking_WhenTheSessionExpiresWithUnsavedValues()
+    {
+        // Arrange
+        NavigationManager navigation = RegisterSignedInAdminWithRealSession([MakeParticipation(1, "Jón Jónsson"), MakeParticipation(2, "Gunnar Gunnarsson")]);
+        _context.JSInterop.Setup<bool>(ConfirmIdentifier, _ => true).SetResult(false);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        await CommitAsync(cut, 1, Discipline.Squat, 1, "abc");
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("1 óvistuð"));
+        _writes.Status = HttpStatusCode.Unauthorized;
+
+        // Act
+        await CommitAsync(cut, 2, Discipline.Squat, 1, "200");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => navigation.Uri.ShouldStartWith("http://localhost/login?reason=session-expired"));
+        _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
+    }
+
+    [Fact]
     public void ShowsNotFoundMessage_WhenMeetReturnsNull()
     {
         // Arrange
@@ -363,6 +592,39 @@ public sealed class MeetResultsEntryPageTests : IDisposable
             Disqualified: false,
             Attempts: attempts ?? []);
 
+    private static string StatusText(IRenderedComponent<MeetResultsEntryPage> cut) =>
+        cut.Find(".entry-status-row [role='status']").TextContent.Trim();
+
+    private static Task CommitAsync(IRenderedComponent<MeetResultsEntryPage> cut, int participationId, Discipline discipline, int round, string value) =>
+        cut.InvokeAsync(() => cut.Find($"#attempt-{participationId}-{(int)discipline}-{round}")
+            .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value, Good = true }));
+
+    private async Task<IRenderedComponent<MeetResultsEntryPage>> RenderLoadedPageAsync()
+    {
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        await cut.WaitForAssertionAsync(() => cut.FindAll("input.attempt-input").ShouldNotBeEmpty());
+        return cut;
+    }
+
+    private Task WaitForRetryTimerAsync(IRenderedComponent<MeetResultsEntryPage> cut) =>
+        cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(1));
+
+    // Lets the three automatic retries of one failing save run out; each delay is at most 4,8 seconds.
+    private async Task UseUpRetriesAsync(IRenderedComponent<MeetResultsEntryPage> cut, bool alreadyWaiting = false)
+    {
+        for (int retry = 0; retry < 3; retry++)
+        {
+            if (retry > 0 || !alreadyWaiting)
+            {
+                await WaitForRetryTimerAsync(cut);
+            }
+
+            _time.Advance(TimeSpan.FromSeconds(5));
+        }
+
+        await cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(0));
+    }
+
     private IRenderedComponent<MeetResultsEntryPage> RenderPage() =>
         _context.Render<MeetResultsEntryPage>(parameters => parameters.Add(p => p.Slug, "test-meet"));
 
@@ -397,12 +659,79 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     {
         List<string> requestedPaths = [];
         MeetDetailsPageMockHandler mock = new(participations, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode);
-        RecordingHandler handler = new(new DelayingHandler(mock, responseDelay), requestedPaths);
+        RecordingHandler handler = new(new DelayingHandler(new AttemptWriteHandler(mock, _writes), responseDelay), requestedPaths);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
+        _context.Services.AddSingleton<TimeProvider>(_time);
         _context.AddAuthorization().SetRoles("Admin");
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         return requestedPaths;
+    }
+
+    // The page with the app's own session handling: a 401 signs the user out and goes to the login page.
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private NavigationManager RegisterSignedInAdminWithRealSession(List<MeetParticipation> participations)
+    {
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        TokenStorageService tokenStorage = new(_context.JSInterop.JSRuntime);
+        JwtAuthenticationStateProvider authStateProvider = new(tokenStorage, _time);
+        authStateProvider.MarkUserAsAuthenticated(TestJwt.ExpiringAt(_time.GetUtcNow().AddMinutes(60)));
+        Uri baseAddress = new("http://localhost/");
+        _context.Services.AddSingleton<TimeProvider>(_time);
+        _context.Services.AddSingleton<AuthenticationStateProvider>(authStateProvider);
+        _context.Services.AddSingleton(services => new HttpClient(
+            new AuthorizationMessageHandler(tokenStorage, authStateProvider, services.GetRequiredService<NavigationManager>(), baseAddress)
+            {
+                InnerHandler = new AttemptWriteHandler(new MeetDetailsPageMockHandler(participations), _writes),
+            })
+        {
+            BaseAddress = baseAddress,
+        });
+        return _context.Services.GetRequiredService<NavigationManager>();
+    }
+
+    private sealed class AttemptWrites
+    {
+        public List<string> Sent { get; } = [];
+
+        public HttpStatusCode Status { get; set; } = HttpStatusCode.NoContent;
+
+        public Task? Hold { get; set; }
+    }
+
+    // Answers attempt saves and deletes as told; everything else goes to the meet page mock.
+    private sealed class AttemptWriteHandler(HttpMessageHandler inner, AttemptWrites writes) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string path = request.RequestUri?.AbsolutePath ?? string.Empty;
+
+            // A saved row reloads its own lifter; it keeps what it shows when the reload fails.
+            if (request.Method == HttpMethod.Get && path.Contains("/participations/", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
+            if (request.Method == HttpMethod.Delete && !path.Contains("/attempts/", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            if (request.Method == HttpMethod.Get || !path.Contains("/attempts/", StringComparison.Ordinal))
+            {
+                return await base.SendAsync(request, cancellationToken);
+            }
+
+            writes.Sent.Add($"{request.Method} {path}");
+
+            if (writes.Hold is { } hold)
+            {
+                writes.Hold = null;
+                await hold;
+            }
+
+            return new HttpResponseMessage(writes.Status);
+        }
     }
 
     private sealed class RecordingHandler(HttpMessageHandler inner, List<string> paths) : DelegatingHandler(inner)

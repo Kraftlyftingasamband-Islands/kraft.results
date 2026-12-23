@@ -8,11 +8,14 @@
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Entry
 
-@implements IAsyncDisposable
+@implements IDisposable
 
 @inject HttpClient HttpClient
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Skrá úrslit</PageTitle>
+
+<UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
 
 <a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
 <h1>Skrá úrslit</h1>
@@ -47,52 +50,38 @@
                                 OnParticipantAdded="ReloadParticipations" />
         }
 
-        <EntryArea>
-            @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(Participations))
-            {
-                <section class="entry-group">
-                    <h2>@group.Key.Gender — @group.Key.AgeCategory</h2>
-                    <EntryTable Participations="group"
-                                Disciplines="Disciplines"
-                                IsInternational="Meet?.IsInternational ?? false"
-                                OnParticipantChanged="ReloadParticipations"
-                                OnSaveError="AddToast" />
-                </section>
-            }
-        </EntryArea>
+        <div class="entry-status-row">
+            <EntrySaveStatus IsSaving="_saves.IsSaving"
+                             Unsaved="_saves.Unsaved"
+                             CanRetry="_saves.CanRetry"
+                             OnRetry="_saves.RetryAsync" />
+        </div>
+
+        <CascadingValue Value="_saves" IsFixed="true">
+            <EntryArea>
+                @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(Participations))
+                {
+                    <section class="entry-group">
+                        <h2>@group.Key.Gender — @group.Key.AgeCategory</h2>
+                        <EntryTable Participations="group"
+                                    Disciplines="Disciplines"
+                                    IsInternational="Meet?.IsInternational ?? false"
+                                    OnParticipantChanged="ReloadParticipations" />
+                    </section>
+                }
+            </EntryArea>
+        </CascadingValue>
     </ChildContent>
 </DataLoader>
 
-<div class="toast-stack" aria-live="polite">
-    @foreach (ToastItem toast in _toasts)
-    {
-        <div class="toast-item @(toast.IsExiting ? "toast-item-exiting" : null)" @key="toast.Id">
-            <span>@toast.Message</span>
-            <button class="toast-close" @onclick="() => DismissToast(toast.Id)" aria-label="Loka"><span aria-hidden="true">×</span></button>
-        </div>
-    }
-</div>
-
 @code {
-    private sealed class ToastItem(Guid Id, string Message)
-    {
-        public Guid Id { get; } = Id;
-        public string Message { get; } = Message;
-        public bool IsExiting { get; set; }
-    }
-
     private sealed record EntryPageData(
         MeetDetails Meet,
         IReadOnlyList<MeetParticipation> Participations,
         Dictionary<Discipline, bool> IncludedDisciplines);
 
-    private const int MaxToasts = 5;
-    private const int ToastDurationMs = 4000;
-    private const int ToastExitDurationMs = 300;
-
-    private readonly List<ToastItem> _toasts = [];
-    private readonly Dictionary<Guid, CancellationTokenSource> _toastTimers = [];
-    private readonly CancellationTokenSource _disposeCts = new();
+    private readonly EntrySaveTracker _saves = new();
+    private bool _sessionEnded;
 
     private EntryPageData? _lastPageData;
 
@@ -129,93 +118,29 @@
         return new EntryPageData(meet, participations, includedDisciplines);
     }
 
-    private async Task AddToast(string message)
+    protected override void OnInitialized()
     {
-        if (_toasts.Count >= MaxToasts)
-        {
-            ToastItem oldest = _toasts[0];
-            if (_toastTimers.TryGetValue(oldest.Id, out CancellationTokenSource? oldestCts))
-            {
-                await oldestCts.CancelAsync();
-                oldestCts.Dispose();
-                _toastTimers.Remove(oldest.Id);
-            }
+        _saves.Changed += OnSavesChanged;
+        AuthenticationStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
+    }
 
-            _toasts.Remove(oldest);
-        }
+    // The session-expired redirect must not stop to ask; what was not saved is lost with the session.
+    private bool HasUnsavedChanges() => _saves.Unsaved > 0 && !_sessionEnded;
 
-        Guid id = Guid.NewGuid();
-        CancellationTokenSource cts = new();
-        _toastTimers[id] = cts;
-        _toasts.Add(new ToastItem(id, message));
-        StateHasChanged();
+    private void OnSavesChanged() => _ = InvokeAsync(StateHasChanged);
 
-        try
+    private void OnAuthenticationStateChanged(Task<AuthenticationState> state)
+    {
+        if (state.IsCompletedSuccessfully)
         {
-            await Task.Delay(ToastDurationMs, cts.Token);
-            await RemoveToast(id);
-        }
-        catch (OperationCanceledException)
-        {
-            // Dismissed manually or page disposed
+            _sessionEnded = state.Result.User.Identity?.IsAuthenticated != true;
         }
     }
 
-    private async Task DismissToast(Guid id)
+    public void Dispose()
     {
-        if (_toastTimers.TryGetValue(id, out CancellationTokenSource? cts))
-        {
-            await cts.CancelAsync();
-        }
-
-        await RemoveToast(id);
-    }
-
-    private async Task RemoveToast(Guid id)
-    {
-        ToastItem? toast = _toasts.FirstOrDefault(t => t.Id == id);
-        if (toast is null || toast.IsExiting)
-        {
-            return;
-        }
-
-        toast.IsExiting = true;
-        StateHasChanged();
-
-        try
-        {
-            await Task.Delay(ToastExitDurationMs, _disposeCts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // Page disposed — stop without further UI updates
-            return;
-        }
-
-        _toasts.Remove(toast);
-
-        if (_toastTimers.TryGetValue(id, out CancellationTokenSource? cts))
-        {
-            cts.Dispose();
-            _toastTimers.Remove(id);
-        }
-
-        StateHasChanged();
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await _disposeCts.CancelAsync();
-
-        foreach (CancellationTokenSource cts in _toastTimers.Values)
-        {
-            await cts.CancelAsync();
-            cts.Dispose();
-        }
-
-        _toastTimers.Clear();
-        _toasts.Clear();
-        _disposeCts.Dispose();
+        _saves.Changed -= OnSavesChanged;
+        AuthenticationStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
     }
 
     private async Task ReloadParticipations()

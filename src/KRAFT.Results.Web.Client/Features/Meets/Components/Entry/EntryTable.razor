@@ -42,8 +42,7 @@
                           IsInternational="IsInternational"
                           WeightClass="@weightClass"
                           ClassRowCount="@(i == 0 ? lifters.Count : 0)"
-                          OnParticipantChanged="OnParticipantChanged"
-                          OnSaveError="OnSaveError" />
+                          OnParticipantChanged="OnParticipantChanged" />
             }
         </tbody>
     }
@@ -63,9 +62,6 @@
 
     [Parameter]
     public EventCallback OnParticipantChanged { get; init; }
-
-    [Parameter]
-    public EventCallback<string> OnSaveError { get; init; }
 
     protected override void OnParametersSet() =>
         _classes = [.. MeetParticipationGroups.ByWeightCategory(Participations)

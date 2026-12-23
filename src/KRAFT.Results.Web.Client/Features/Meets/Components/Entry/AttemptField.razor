@@ -2,20 +2,23 @@
     <input type="text"
            inputmode="decimal"
            autocomplete="off"
-           class="attempt-input @StateClass"
+           class="@InputClass"
            id="@Id"
            aria-label="@Label"
            aria-invalid="@(Invalid ? "true" : null)"
-           aria-describedby="@(Invalid ? MessageId : null)"
+           aria-describedby="@MessageId"
            title="@Warning"
            data-slot="@Slot"
            data-good="@(Good ? "true" : "false")"
            data-warning="@Warning"
+           data-unsaved="@(Unsaved ? UnsavedNote : null)"
            value="@Text"
            onattemptcommit="@_commit" />
 </div>
 
 @code {
+    private const string UnsavedNote = "Ekki vistað enn";
+
     private EventCallback<AttemptCommitEventArgs> _commit;
 
     [Parameter, EditorRequired]
@@ -37,6 +40,11 @@
     [Parameter]
     public bool Invalid { get; init; }
 
+    // A save of this field failed and its value is still not on the server.
+    [Parameter]
+    public bool Unsaved { get; init; }
+
+    // The message under the discipline's fields, when it has one.
     [Parameter]
     public string? MessageId { get; init; }
 
@@ -50,6 +58,8 @@
     // only knows @on... directives declared in another assembly.
     protected override void OnInitialized() =>
         _commit = EventCallback.Factory.Create<AttemptCommitEventArgs>(this, e => OnCommit.InvokeAsync(e));
+
+    private string InputClass => Unsaved ? $"attempt-input {StateClass} is-unsaved" : $"attempt-input {StateClass}";
 
     // app.js sets the same classes while typing, so the field looks the same before and after it is left.
     private string StateClass => (Invalid, string.IsNullOrWhiteSpace(Text), Good) switch
