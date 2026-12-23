@@ -1078,6 +1078,12 @@ h1:focus {
     margin-block-start: 1rem;
 }
 
+.user-form form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
 .user-form .form-panel-danger {
     margin-block-start: 1.5rem;
     border-color: var(--color-danger-border);
