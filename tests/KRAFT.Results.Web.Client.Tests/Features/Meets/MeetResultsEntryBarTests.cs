@@ -12,6 +12,8 @@ using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -40,7 +42,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             cut.Find("#age-category-select").InnerHtml.ShouldContain("value=\"junior\"");
             cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse();
         });
-        _context.JSInterop.Invocations.Count(i => i.Identifier == "Blazor._internal.domWrapper.focus").ShouldBeGreaterThan(0);
+        cut.WaitForAssertion(() => FocusedIds().Count.ShouldBe(1));
     }
 
     [Fact]
@@ -78,9 +80,12 @@ public sealed class MeetResultsEntryBarTests : IDisposable
     {
         // Arrange
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find(".add-toggle"));
+        cut.Find(".add-toggle").Click();
+        string athleteInputId = FocusedIds().ShouldHaveSingleItem();
         ChooseAthlete(cut, "Jón");
         cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
-        int focusesBefore = _context.JSInterop.Invocations.Count(i => i.Identifier == "Blazor._internal.domWrapper.focus");
+        string bodyWeightInputId = FocusedIds()[^1];
 
         // Act
         cut.Find("#bodyweight-input").Input("82,5");
@@ -94,7 +99,28 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             cut.Find("#athlete-input").GetAttribute("value").ShouldBeNullOrEmpty();
         });
         _api.PostedBodyWeights.ShouldBe([82.5m]);
-        _context.JSInterop.Invocations.Count(i => i.Identifier == "Blazor._internal.domWrapper.focus").ShouldBeGreaterThan(focusesBefore);
+        bodyWeightInputId.ShouldNotBe(athleteInputId);
+        FocusedIds()[^1].ShouldBe(athleteInputId);
+    }
+
+    [Fact]
+    public void AddsLifter_WhenAthleteIsChosenWithEnterAndBodyWeightIsSubmittedWithEnter()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        cut.Find("#athlete-input").Input("Jón");
+        cut.WaitForAssertion(() => cut.FindAll("#athlete-listbox li").Count.ShouldBe(1));
+        cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+
+        // Act
+        cut.Find("#bodyweight-input").Input("82,5");
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".entry-row.is-new").Count.ShouldBe(1));
+        _api.PostedBodyWeights.ShouldBe([82.5m]);
     }
 
     [Fact]
@@ -224,6 +250,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         cut.Find(".add-toggle").TextContent.ShouldBe("Loka");
         cut.Find(".add-toggle").GetAttribute("aria-expanded").ShouldBe("true");
         cut.Find(".add-participant-form").ClassList.ShouldContain("is-open");
+        FocusedIds().ShouldHaveSingleItem().ShouldNotBeNullOrEmpty();
     }
 
     public void Dispose()
@@ -271,6 +298,12 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         cut.WaitForAssertion(() => cut.FindAll("#athlete-listbox li").Count.ShouldBe(1));
         cut.Find("#athlete-listbox li").MouseDown();
     }
+
+    private List<string> FocusedIds() =>
+        _context.JSInterop.Invocations
+            .Where(i => i.Identifier == "Blazor._internal.domWrapper.focus")
+            .Select(i => i.Arguments[0].ShouldBeOfType<ElementReference>().Id)
+            .ToList();
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private IRenderedComponent<MeetResultsEntryPage> RenderPage()

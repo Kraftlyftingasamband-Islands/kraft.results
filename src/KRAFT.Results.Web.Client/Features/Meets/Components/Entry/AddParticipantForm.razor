@@ -133,8 +133,8 @@
 
             <div class="field field-submit">
                 <button type="submit"
-                        class="btn-action submit-btn @(IsFormValid && !_isSubmitting ? "btn-ready" : "")"
-                        disabled="@(!IsFormValid || _isSubmitting)"
+                        class="btn-action submit-btn @(IsSubmitEnabled ? "btn-ready" : "")"
+                        disabled="@(!IsSubmitEnabled)"
                         aria-busy="@_isSubmitting.ToString().ToLowerInvariant()"
                         title="@(IsFormValid ? "" : SubmitHint)">
                     @if (_isSubmitting)
@@ -209,6 +209,9 @@
         && DisplayFormat.TryParseWeight(_bodyWeightText, out decimal _bw)
         && _bw > 0;
 
+    // The browser submits the form on Enter only while the submit button is enabled, so only then is there a submit to swallow.
+    private bool IsSubmitEnabled => IsFormValid && !_isSubmitting;
+
     private string SubmitHint
     {
         get
@@ -267,14 +270,10 @@
         }
     }
 
-    private async Task ToggleOpen()
+    private void ToggleOpen()
     {
         _isOpen = !_isOpen;
-
-        if (_isOpen)
-        {
-            await _athleteInput.FocusAsync();
-        }
+        _focusAthleteAfterRender = _isOpen;
     }
 
     private async Task HandleSearchInput(ChangeEventArgs e)
@@ -347,8 +346,8 @@
         {
             if (_showDropdown && _filteredAthletes.Count > 0)
             {
+                _suppressNextSubmit = IsSubmitEnabled;
                 SelectAthlete(_filteredAthletes[_highlightedAthleteIndex]);
-                _suppressNextSubmit = true;
                 _preventDefaultOnAthleteInput = false;
             }
             else
@@ -435,8 +434,8 @@
         {
             if (_showClubDropdown && _filteredClubs.Count > 0)
             {
+                _suppressNextSubmit = IsSubmitEnabled;
                 SelectClub(_filteredClubs[_highlightedClubIndex]);
-                _suppressNextSubmit = true;
                 _preventDefaultOnClubInput = false;
             }
             else

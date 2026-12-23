@@ -17,7 +17,6 @@
 
 <UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
 
-
 <DataLoader T="EntryPageData" Loader="LoadAsync" Noun="mót">
     <ChildContent Context="pageData">
         @{
@@ -149,6 +148,7 @@
 
         return new EntryPageData(meet, participations);
     }
+
     protected override void OnInitialized()
     {
         _saves.Changed += OnSavesChanged;
