@@ -74,6 +74,8 @@ internal sealed class Meet : AggregateRoot
 
     public ICollection<Photo> Photos { get; } = [];
 
+    internal MeetRegistrationWindow RegistrationWindow => new(DateOnly.FromDateTime(StartDate), RegistrationOpensOn);
+
     internal static Result<Meet> Create(
         User creator,
         MeetCategory category,
@@ -293,8 +295,10 @@ internal sealed class Meet : AggregateRoot
         return Result.Success();
     }
 
-    // Unpublished results stay visible to admins so they can review them before publishing.
-    internal bool WithholdsResultsFrom(bool isAdmin) => !PublishedResults && !isAdmin;
+    // Unpublished results stay visible to admins so they can review them before publishing, and so do the
+    // participations of a meet open for registration, which the results entry page reads.
+    internal bool WithholdsResultsFrom(bool isAdmin, DateOnly today) =>
+        !isAdmin && (!PublishedResults || RegistrationWindow.IsOpenOn(today));
 
     // Team standings come from automatic places, and an international meet is not part of the Icelandic team competition.
     private static Error? ContradictingTeamSettings(bool isInternational, bool calcPlaces, bool isInTeamCompetition, bool showTeamPoints)

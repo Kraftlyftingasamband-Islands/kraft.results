@@ -27,5 +27,7 @@
   "isInternational": false,
   "registrationOpensOn": "2027-01-06",
   "isChampionship": true,
-  "ageGroups": 1
+  "ageGroups": 1,
+  "isRegistrationOpen": true,
+  "showsRegistrations": false
 }

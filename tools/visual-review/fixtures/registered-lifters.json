@@ -1,0 +1,130 @@
+[
+  {
+    "athlete": "Guðrún Helgadóttir",
+    "athleteSlug": "gudrun-helgadottir",
+    "gender": "Konur",
+    "yearOfBirth": 2006,
+    "ageCategory": "Unglingaflokkur",
+    "ageCategorySlug": "junior",
+    "weightCategory": "63",
+    "weightCategoryMaxWeight": 63,
+    "club": "Stjarnan",
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    }
+  },
+  {
+    "athlete": "Katrín Jónsdóttir",
+    "athleteSlug": "katrin-jonsdottir",
+    "gender": "Konur",
+    "yearOfBirth": 2005,
+    "ageCategory": "Unglingaflokkur",
+    "ageCategorySlug": "junior",
+    "weightCategory": "69",
+    "weightCategoryMaxWeight": 69,
+    "club": "Ármann",
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    }
+  },
+  {
+    "athlete": "Sara Björnsdóttir",
+    "athleteSlug": "sara-bjornsdottir",
+    "gender": "Konur",
+    "yearOfBirth": 2007,
+    "ageCategory": "Unglingaflokkur",
+    "ageCategorySlug": "junior",
+    "weightCategory": "69",
+    "weightCategoryMaxWeight": 69,
+    "club": "",
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    }
+  },
+  {
+    "athlete": "Elín Margrét Sigurbjörnsdóttir Kristjánsdóttir",
+    "athleteSlug": "elin-margret",
+    "gender": "Konur",
+    "yearOfBirth": 2004,
+    "ageCategory": "Unglingaflokkur",
+    "ageCategorySlug": "junior",
+    "weightCategory": "84+",
+    "weightCategoryMaxWeight": 999,
+    "club": "Breiðablik",
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    }
+  },
+  {
+    "athlete": "Jón Prófsson",
+    "athleteSlug": "jon-profsson",
+    "gender": "Karlar",
+    "yearOfBirth": 2005,
+    "ageCategory": "Unglingaflokkur",
+    "ageCategorySlug": "junior",
+    "weightCategory": "83",
+    "weightCategoryMaxWeight": 83,
+    "club": "Stjarnan",
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    }
+  },
+  {
+    "athlete": "Ari Pálsson",
+    "athleteSlug": "ari-palsson",
+    "gender": "Karlar",
+    "yearOfBirth": 2008,
+    "ageCategory": "Drengja- og stúlknaflokkur",
+    "ageCategorySlug": "subjunior",
+    "weightCategory": "74",
+    "weightCategoryMaxWeight": 74,
+    "club": "Grótta",
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    }
+  },
+  {
+    "athlete": "Bjarki Þór Sveinsson",
+    "athleteSlug": "bjarki-thor-sveinsson",
+    "gender": "Karlar",
+    "yearOfBirth": 2006,
+    "ageCategory": "Unglingaflokkur",
+    "ageCategorySlug": "junior",
+    "weightCategory": "120+",
+    "weightCategoryMaxWeight": 999,
+    "club": "Ármann",
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    }
+  },
+  {
+    "athlete": "Óskar Hrafn",
+    "athleteSlug": "oskar-hrafn",
+    "gender": "Karlar",
+    "yearOfBirth": 2005,
+    "ageCategory": "Unglingaflokkur",
+    "ageCategorySlug": "junior",
+    "weightCategory": "93",
+    "weightCategoryMaxWeight": 93,
+    "club": "Breiðablik",
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    }
+  }
+]

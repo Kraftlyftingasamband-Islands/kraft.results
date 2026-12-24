@@ -27,4 +27,6 @@ public sealed record class MeetDetails(
     bool IsInternational,
     DateOnly? RegistrationOpensOn,
     bool IsChampionship,
-    MeetAgeGroups AgeGroups);
+    MeetAgeGroups AgeGroups,
+    bool IsRegistrationOpen,
+    bool ShowsRegistrations);

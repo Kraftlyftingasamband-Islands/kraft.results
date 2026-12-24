@@ -77,7 +77,7 @@
         }
 
         // DOMAIN.md § Registration vs competitor count.
-        _count = Meet.IsUpcoming
+        _count = MeetCounts.CountsRegistrations(Meet)
             ? DisplayFormat.RegistrationCount(Meet.ParticipantCount)
             : DisplayFormat.AthleteCount(Meet.ParticipantCount);
 

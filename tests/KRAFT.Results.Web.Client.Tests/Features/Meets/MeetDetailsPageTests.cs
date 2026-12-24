@@ -1070,6 +1070,92 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsOpenRegistrationMessageWithoutNamesOrCount_WhileRegistrationIsOpen()
+    {
+        // Arrange
+        RegisterHttpClient(
+            participations: [MakeParticipation()],
+            startDate: new DateOnly(2027, 2, 6),
+            isUpcoming: true,
+            isRegistrationOpen: true,
+            registeredLifters: [MakeRegisteredLifter("Anna Jónsdóttir")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-message").TextContent.Trim()
+            .ShouldBe("Skráning er opin til 16.01.2027. Listi yfir keppendur birtist þegar henni lýkur."));
+        cut.FindAll("h2#skradir").Count.ShouldBe(0);
+        cut.FindAll(".registration-name").Count.ShouldBe(0);
+        cut.FindAll(".meet-header-tags .meet-tag").ShouldNotContain(t => t.TextContent.Contains("skráð", StringComparison.Ordinal) || t.TextContent.Contains("keppend", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ListsRegisteredLiftersWithRegistrationCount_AfterMeetWithoutResults()
+    {
+        // Arrange
+        RegisterHttpClient(
+            startDate: new DateOnly(2026, 12, 19),
+            publishedResults: false,
+            showsRegistrations: true,
+            registeredLifters: [MakeRegisteredLifter("Anna Jónsdóttir"), MakeRegisteredLifter("Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#skradir").TextContent.ShouldBe("Skráðir keppendur"));
+        cut.FindAll(".registration-name").Select(n => n.TextContent).ShouldBe(["Anna Jónsdóttir", "Jón Jónsson"]);
+        cut.FindAll(".meet-header-tags .meet-tag").ShouldContain(t => t.TextContent == "2 skráðir");
+        cut.FindAll(".meet-message").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void CountsOneRegisteredLifterInSingular()
+    {
+        // Arrange
+        RegisterHttpClient(
+            startDate: new DateOnly(2027, 1, 9),
+            isUpcoming: true,
+            showsRegistrations: true,
+            registeredLifters: [MakeRegisteredLifter("Anna Jónsdóttir")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".meet-header-tags .meet-tag").ShouldContain(t => t.TextContent == "1 skráður"));
+    }
+
+    [Fact]
+    public void ShowsMeetDateMessage_WhenRegistrationClosedWithNobodyRegistered()
+    {
+        // Arrange
+        RegisterHttpClient(startDate: new DateOnly(2027, 1, 9), isUpcoming: true, showsRegistrations: true, registeredLifters: []);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-message").TextContent.Trim().ShouldBe("Mótið fer fram 09.01.2027."));
+        cut.FindAll("h2#skradir").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsNoResultsMessage_WhenPastMeetHasNobodyRegistered()
+    {
+        // Arrange
+        RegisterHttpClient(startDate: new DateOnly(2026, 12, 19), showsRegistrations: true, registeredLifters: []);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-message").TextContent.Trim().ShouldBe("Engin úrslit hafa verið skráð."));
+    }
+
+    [Fact]
     public void ShowsMeetDateMessage_WhenUpcomingUnpublishedMeetAndVisitor()
     {
         // Arrange
@@ -1435,6 +1521,19 @@ public sealed class MeetDetailsPageTests : IDisposable
             AgeCategoryPlace = ageCategoryPlace,
         };
 
+    private static MeetRegisteredLifter MakeRegisteredLifter(string name) =>
+        new(
+            name,
+            name.ToLowerInvariant().Replace(' ', '-'),
+            "Konur",
+            1995,
+            "Opinn flokkur",
+            "open",
+            "63",
+            63m,
+            "Stjarnan",
+            new ParticipationCountry("ISL", "IS", "Ísland"));
+
     private static MeetTeamPointsResponse MakeTeamPoints() =>
         new(true, [], [new TeamCompetitionStanding(1, "Ármann", "ÁRM", "armann", null, 12)], []);
 
@@ -1474,7 +1573,10 @@ public sealed class MeetDetailsPageTests : IDisposable
         bool isInternational = false,
         bool showBodyWeight = true,
         string resultMode = "Standard",
-        MeetAgeGroups ageGroups = MeetAgeGroups.None)
+        MeetAgeGroups ageGroups = MeetAgeGroups.None,
+        bool isRegistrationOpen = false,
+        bool showsRegistrations = false,
+        List<MeetRegisteredLifter>? registeredLifters = null)
     {
         MeetDetailsPageMockHandler handler = new(
             participations ?? [],
@@ -1490,7 +1592,10 @@ public sealed class MeetDetailsPageTests : IDisposable
             isInternational,
             showBodyWeight,
             resultMode,
-            ageGroups);
+            ageGroups,
+            isRegistrationOpen: isRegistrationOpen,
+            showsRegistrations: showsRegistrations,
+            registeredLifters: registeredLifters);
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
@@ -1648,7 +1753,9 @@ public sealed class MeetDetailsPageTests : IDisposable
                     IsInternational: false,
                     RegistrationOpensOn: null,
                     IsChampionship: false,
-                    AgeGroups: MeetAgeGroups.None)
+                    AgeGroups: MeetAgeGroups.None,
+                    IsRegistrationOpen: false,
+                    ShowsRegistrations: false)
                 : new List<MeetParticipation>
                 {
                     MakeParticipation(athlete: $"Athlete of {slug}", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)]),

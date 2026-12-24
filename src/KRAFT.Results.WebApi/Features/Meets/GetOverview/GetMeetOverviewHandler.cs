@@ -20,7 +20,7 @@ internal sealed class GetMeetOverviewHandler(ResultsDbContext dbContext)
             .Where(m => m.StartDate >= today || m.EndDate >= today)
             .OrderBy(m => m.StartDate)
             .ThenBy(m => m.MeetId)
-            .ToMeetSummariesAsync(todayDate, cancellationToken);
+            .ToMeetSummariesAsync(dbContext, todayDate, cancellationToken);
 
         List<MeetSummary> upcoming = calendar
             .OrderByDescending(m => m.IsOngoing)
@@ -31,7 +31,7 @@ internal sealed class GetMeetOverviewHandler(ResultsDbContext dbContext)
             .Where(m => m.StartDate < today && m.EndDate < today)
             .NewestWithPublishedResults()
             .Take(LatestResultsCount)
-            .ToMeetSummariesAsync(todayDate, cancellationToken);
+            .ToMeetSummariesAsync(dbContext, todayDate, cancellationToken);
 
         return new MeetOverview(upcoming, latestResults);
     }

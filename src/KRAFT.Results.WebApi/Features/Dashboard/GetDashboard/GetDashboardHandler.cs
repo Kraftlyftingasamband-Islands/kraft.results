@@ -29,7 +29,7 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
         List<MeetSummary> latestMeets = await dbContext.Set<Meet>()
             .EligiblePast(today)
             .Take(LatestMeetCount)
-            .ToMeetSummariesAsync(todayDate, cancellationToken);
+            .ToMeetSummariesAsync(dbContext, todayDate, cancellationToken);
 
         DashboardSpotlight? spotlight = latestMeets.Count == 0
             ? null
@@ -42,7 +42,7 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
             .Where(m => m.StartDate > today)
             .OrderBy(m => m.StartDate)
             .Take(3)
-            .ToMeetSummariesAsync(todayDate, cancellationToken);
+            .ToMeetSummariesAsync(dbContext, todayDate, cancellationToken);
 
         List<RankingEntry> rankingsMen = await GetTopRankingsAsync("m", seasonYear, cancellationToken);
         List<RankingEntry> rankingsWomen = await GetTopRankingsAsync("f", seasonYear, cancellationToken);

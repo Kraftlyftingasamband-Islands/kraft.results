@@ -108,7 +108,7 @@ public sealed class MeetYearListTests : IDisposable
     private static MeetSummary Ongoing(string slug, int month, int day) => Meet(slug, month, day, isUpcoming: false, isOngoing: true);
 
     private static MeetSummary Meet(string slug, int month, int day, bool isUpcoming, bool isOngoing) =>
-        new(slug, slug, "Reykjavík", new DateOnly(2026, month, day), null, "Kraftlyftingar", "Kraftlyftingar", false, false, isUpcoming, isOngoing, 0, MeetAgeGroups.None);
+        new(slug, slug, "Reykjavík", new DateOnly(2026, month, day), null, "Kraftlyftingar", "Kraftlyftingar", false, false, isUpcoming, isOngoing, 0, MeetAgeGroups.None, false, false);
 
     // Meet links and the today line in document order.
     private static List<string> Sequence(IRenderedComponent<MeetYearList> cut) =>

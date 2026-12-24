@@ -36,10 +36,10 @@
     {
         bool hasParticipants = Meet.ParticipantCount > 0;
 
-        string variant = (Meet.IsUpcoming, hasParticipants) switch
+        // DOMAIN.md § Meet card states.
+        string variant = (Meet.IsRegistrationOpen, hasParticipants) switch
         {
-            (true, true) => "meet-card--active",
-            (true, false) => "meet-card--ghost",
+            (true, _) => "meet-card--active",
             (false, false) => "meet-card--ghost",
             _ => string.Empty,
         };
@@ -70,7 +70,7 @@
             locationText = Meet.Location is null ? dateText : $"{dateText} · {Meet.Location}";
         }
 
-        string countLabel = Meet.IsUpcoming ? "skráðir" : "keppendur";
+        string countLabel = MeetCounts.CountsRegistrations(Meet) ? "skráðir" : "keppendur";
         string? statLabel = ShowStat ? countLabel : null;
 
         if (variant == "meet-card--active")

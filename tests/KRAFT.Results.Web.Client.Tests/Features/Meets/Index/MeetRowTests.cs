@@ -138,6 +138,31 @@ public sealed class MeetRowTests : IDisposable
     }
 
     [Theory]
+    [InlineData(4, "4 skráðir")]
+    [InlineData(1, "1 skráður")]
+    public void PastMeetListingRegistrations_CountsRegistrations(int count, string expected)
+    {
+        // Act
+        IRenderedComponent<MeetRow> cut = Render(MakeMeet() with { ShowsRegistrations = true, ParticipantCount = count });
+
+        // Assert
+        cut.Find(".meet-row-count").TextContent.ShouldBe(expected);
+        cut.Find(".meet-row-count-inline").TextContent.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void MeetOpenForRegistration_HasNoRegistrationBadge()
+    {
+        // Act
+        IRenderedComponent<MeetRow> cut = Render(MakeMeet() with { IsUpcoming = true, IsRegistrationOpen = true, ParticipantCount = 0 });
+
+        // Assert
+        cut.Find("a.meet-row").ClassName.ShouldBe("meet-row");
+        cut.Markup.ShouldNotContain("Skráning opin");
+        cut.FindAll(".meet-row-count").ShouldBeEmpty();
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void WhenCountIsZero_ShowsNoCount(bool isUpcoming)
@@ -226,7 +251,9 @@ public sealed class MeetRowTests : IDisposable
             IsUpcoming: false,
             IsOngoing: false,
             ParticipantCount: 38,
-            AgeGroups: MeetAgeGroups.None);
+            AgeGroups: MeetAgeGroups.None,
+            IsRegistrationOpen: false,
+            ShowsRegistrations: false);
 
     private IRenderedComponent<MeetRow> Render(MeetSummary meet) =>
         _context.Render<MeetRow>(p => p.Add(c => c.Meet, meet));

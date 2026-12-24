@@ -1,28 +1,28 @@
 @using KRAFT.Results.Contracts.Meets
 
 <div class="registrations">
-    @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetParticipation> group in MeetParticipationGroups.ByGenderAndAgeCategory(Participations))
+    @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetRegisteredLifter> group in MeetParticipationGroups.ByGenderAndAgeCategory(Lifters))
     {
         <section class="registration-group">
             <h3>@group.Key.Gender — @group.Key.AgeCategory</h3>
             <div class="registration-card">
-                @foreach (IGrouping<string, MeetParticipation> weightCategory in MeetParticipationGroups.ByWeightCategory(group))
+                @foreach (IGrouping<string, MeetRegisteredLifter> weightCategory in group.GroupBy(x => x.WeightCategory).OrderBy(x => x.Max(y => y.WeightCategoryMaxWeight)))
                 {
                     <div class="registration-class">
                         <span class="registration-class-label">@weightCategory.Key kg</span>
                         <ul class="registration-list">
-                            @foreach (MeetParticipation p in weightCategory.OrderBy(x => x.Athlete, StringComparer.CurrentCulture))
+                            @foreach (MeetRegisteredLifter lifter in weightCategory.OrderBy(x => x.Athlete, StringComparer.CurrentCulture))
                             {
                                 <li>
-                                    <a class="registration-name" href="@($"/athletes/{p.AthleteSlug}")">@p.Athlete</a>
+                                    <a class="registration-name" href="@($"/athletes/{lifter.AthleteSlug}")">@lifter.Athlete</a>
                                     @if (IsInternational)
                                     {
                                         <span class="registration-meta registration-meta-country">
-                                            <CountryFlag Country="p.Country" />
-                                            @BirthYear(p)
+                                            <CountryFlag Country="lifter.Country" />
+                                            @BirthYear(lifter)
                                         </span>
                                     }
-                                    else if (DomesticMeta(p) is { Length: > 0 } meta)
+                                    else if (DomesticMeta(lifter) is { Length: > 0 } meta)
                                     {
                                         <span class="registration-meta">@meta</span>
                                     }
@@ -38,16 +38,16 @@
 
 @code {
     [Parameter, EditorRequired]
-    public IReadOnlyList<MeetParticipation> Participations { get; set; } = [];
+    public IReadOnlyList<MeetRegisteredLifter> Lifters { get; set; } = [];
 
     // Lifters at international meets compete for their countries, so the country replaces the club.
     [Parameter]
     public bool IsInternational { get; set; }
 
     // YearOfBirth is 0 when the athlete's date of birth is unknown.
-    private static string BirthYear(MeetParticipation participation) =>
-        participation.YearOfBirth > 0 ? participation.YearOfBirth.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
+    private static string BirthYear(MeetRegisteredLifter lifter) =>
+        lifter.YearOfBirth > 0 ? lifter.YearOfBirth.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
 
-    private static string DomesticMeta(MeetParticipation participation) =>
-        string.Join(", ", new[] { BirthYear(participation), participation.Club }.Where(part => !string.IsNullOrWhiteSpace(part)));
+    private static string DomesticMeta(MeetRegisteredLifter lifter) =>
+        string.Join(", ", new[] { BirthYear(lifter), lifter.Club }.Where(part => !string.IsNullOrWhiteSpace(part)));
 }

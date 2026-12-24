@@ -902,7 +902,7 @@ public sealed class MeetIndexTests : IDisposable
     }
 
     private static MeetSummary Meet(string slug, DateOnly startDate, bool isUpcoming = false, DateOnly? endDate = null) =>
-        new(slug, slug, "Reykjavík", startDate, endDate, "Kraftlyftingar", "Kraftlyftingar", false, false, isUpcoming, false, 0, MeetAgeGroups.None);
+        new(slug, slug, "Reykjavík", startDate, endDate, "Kraftlyftingar", "Kraftlyftingar", false, false, isUpcoming, false, 0, MeetAgeGroups.None, false, false);
 
     private static List<MeetSummary> UpcomingMeets(int count) =>
         Enumerable.Range(1, count)
