@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
@@ -51,6 +52,7 @@ internal sealed class GetAllMeetNominationsHandler(ResultsDbContext dbContext, T
         Dictionary<int, NominationCandidate> candidates = await dbContext.GetCandidatesAsync(meet.MeetId, athleteIds, cancellationToken);
         NominationClassOptions classOptions = await NominationClassOptions.LoadAsync(dbContext, meet.StartDate, cancellationToken);
         bool marksAbsentees = await dbContext.MarksAbsenteesAsync(meetRow, today, cancellationToken);
+        ILookup<int, ClubEnteredStartDate> clubEntered = await dbContext.GetClubEnteredStartDatesAsync(athleteIds, cancellationToken);
 
         List<AdminRegisteredLifter> rows = registered
             .Select(r => (Row: r, Lifter: lifterById[r.AthleteId], Candidate: candidates[r.AthleteId]))
@@ -67,7 +69,8 @@ internal sealed class GetAllMeetNominationsHandler(ResultsDbContext dbContext, T
                 x.Lifter.Kennitala?.Formatted,
                 !x.Row.HasParticipation,
                 classOptions.For(NominationRules.OfferedAgeCategorySlugs(meet, x.Lifter.DateOfBirth), x.Lifter.Gender),
-                x.Row.Marks(meet, x.Candidate, marksAbsentees)))
+                x.Row.Marks(meet, x.Candidate, marksAbsentees),
+                ClubEnteredJoiningDate(meet, x.Candidate, clubEntered[x.Row.AthleteId])))
             .ToList();
 
         return new AllMeetNominations(
@@ -81,6 +84,13 @@ internal sealed class GetAllMeetNominationsHandler(ResultsDbContext dbContext, T
             meet.WindowOn(today),
             meet.GlobalAdminWindowErrorOn(today) is null,
             rows);
+    }
+
+    // The mark shows on the entry that gives the lifter's joining date for the meet.
+    private static ClubEnteredStartDate? ClubEnteredJoiningDate(NominationMeet meet, NominationCandidate candidate, IEnumerable<ClubEnteredStartDate> entered)
+    {
+        DateOnly? joinedOn = NominationRules.JoinedIcelandicClubsOn(candidate.ClubHistory, meet.StartDate);
+        return joinedOn is null ? null : entered.FirstOrDefault(e => e.StartDate == joinedOn);
     }
 
     private sealed record class LifterRow(

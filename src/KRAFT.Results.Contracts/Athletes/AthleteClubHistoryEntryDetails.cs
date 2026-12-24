@@ -1,5 +1,6 @@
 namespace KRAFT.Results.Contracts.Athletes;
 
+// The stamps are null on entries stored before they were kept; Changed is null while never changed.
 public sealed record class AthleteClubHistoryEntryDetails(
     int ClubHistoryEntryId,
     int ClubId,
@@ -11,4 +12,9 @@ public sealed record class AthleteClubHistoryEntryDetails(
     bool IsEstimated,
     bool HasBoardExemption,
     int StartYear,
-    int? EndYear);
+    int? EndYear,
+    string? CreatedBy = null,
+    DateTime? CreatedOn = null,
+    string? ChangedBy = null,
+    DateTime? ChangedOn = null,
+    ClubEnteredStartDate? ClubEntered = null);
