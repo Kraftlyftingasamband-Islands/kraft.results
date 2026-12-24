@@ -10,6 +10,7 @@
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Career
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Claim
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.ClubHistory
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Kennitala
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Progression
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
 @using Microsoft.AspNetCore.Components.Routing
@@ -57,6 +58,19 @@
                      PersonalBests="@pageData.PersonalBests"
                      Records="@pageData.Records"
                      Participations="@pageData.Participations" />
+
+        @* Global admins and the athlete's own user see the kennitala; visitors and club admins call nothing. *@
+        <AuthorizeView Roles="Admin">
+            <Authorized>
+                <KennitalaCard @key="pageData.Slug" Slug="@pageData.Slug" IsGlobalAdmin="true" OnSaved="() => RefreshAthleteAsync(pageData.Slug)" />
+            </Authorized>
+            <NotAuthorized>
+                @if (ClaimStateFor(pageData.Slug)?.Offer == AthleteClaimOffer.Mine)
+                {
+                    <KennitalaCard @key="pageData.Slug" Slug="@pageData.Slug" OnSaved="() => RefreshAthleteAsync(pageData.Slug)" />
+                }
+            </NotAuthorized>
+        </AuthorizeView>
 
         <AuthorizeView Roles="Admin">
             <Authorized>
