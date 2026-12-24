@@ -140,7 +140,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".add-participant-form").ShouldNotBeNull());
         cut.FindAll("#team-input").Count.ShouldBe(0);
-        cut.Markup.ShouldNotContain("Félag");
+        cut.Find("#add-participant-fields").InnerHtml.ShouldNotContain("Félag");
         paths.ShouldNotContain("/teams/options");
     }
 

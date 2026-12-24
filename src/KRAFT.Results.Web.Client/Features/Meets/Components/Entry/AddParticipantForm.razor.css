@@ -91,6 +91,30 @@
     padding-left: calc(0.75rem - 3px);
 }
 
+.typeahead-dropdown li.typeahead-empty {
+    color: var(--color-text-muted);
+    cursor: default;
+}
+
+.typeahead-dropdown li.typeahead-empty:hover {
+    background: transparent;
+}
+
+/* Sticks to the bottom so the create row stays in view however many athletes match. */
+.typeahead-dropdown li.typeahead-create {
+    position: sticky;
+    bottom: 0;
+    background: var(--color-white);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.typeahead-dropdown li.typeahead-create:hover,
+.typeahead-dropdown li.typeahead-create.highlighted {
+    background: var(--color-primary-light);
+}
+
 .typeahead-year {
     color: var(--color-text-muted);
     font-size: var(--text-xs);

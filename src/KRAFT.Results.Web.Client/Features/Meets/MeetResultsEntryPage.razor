@@ -45,6 +45,7 @@
             <div class="entry-bar">
                 <AddParticipantForm MeetId="Meet.MeetId"
                                     MeetStartDate="Meet.StartDate"
+                                    MeetTitle="@Meet.Title"
                                     IsInternational="Meet.IsInternational"
                                     RegisteredAthletes="@Participations.Select(p => p.AthleteSlug).ToHashSet()"
                                     OnParticipantAdded="OnParticipantAdded" />

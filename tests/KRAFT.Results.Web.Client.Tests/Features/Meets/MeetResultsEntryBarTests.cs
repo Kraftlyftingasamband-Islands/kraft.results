@@ -7,6 +7,7 @@ using Bunit;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
@@ -22,6 +23,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 
 public sealed class MeetResultsEntryBarTests : IDisposable
 {
+    private const string AthleteOptionSelector = "#athlete-listbox [id^='athlete-option-']";
+
     private readonly BunitContext _context = new();
     private readonly List<MeetParticipation> _participations = [];
     private readonly BarApi _api = new();
@@ -175,7 +178,159 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => _api.Requests.ShouldContain(r => r.Contains("/athletes?search=", StringComparison.Ordinal)));
-        cut.FindAll("#athlete-listbox li").ShouldBeEmpty();
+        cut.FindAll(AthleteOptionSelector).ShouldBeEmpty();
+        cut.FindAll("#athlete-listbox li").Select(li => li.TextContent.Trim()).ShouldBe(["Enginn keppandi fannst", "Stofna nýjan keppanda"]);
+    }
+
+    [Fact]
+    public void EndsSearchListWithCreateRow_WhenAthletesMatch()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+
+        // Act
+        cut.Find("#athlete-input").Input("Jón");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("#athlete-listbox [role='option']").Select(li => li.TextContent.Trim())
+            .ShouldBe(["Jón Jónsson2005", "Stofna nýjan keppanda"]));
+    }
+
+    [Fact]
+    public void ShowsNoMatchAboveCreateRowAndOffersOnlyTheCreateRow_WhenNoAthleteMatches()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+
+        // Act
+        cut.Find("#athlete-input").Input("Zzz");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("#athlete-listbox li").Select(li => li.TextContent.Trim())
+            .ShouldBe(["Enginn keppandi fannst", "Stofna nýjan keppanda"]));
+        cut.FindAll("#athlete-listbox [role='option']").ShouldHaveSingleItem().Id.ShouldBe("create-option");
+        cut.Find("#athlete-input").GetAttribute("aria-activedescendant").ShouldBe("create-option");
+    }
+
+    [Fact]
+    public void ShowsNoMatchAboveCreateRow_WhenSearchFails()
+    {
+        // Arrange
+        _api.SearchFails = true;
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+
+        // Act
+        cut.Find("#athlete-input").Input("Jón");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("#athlete-listbox li").Select(li => li.TextContent.Trim())
+            .ShouldBe(["Enginn keppandi fannst", "Stofna nýjan keppanda"]));
+    }
+
+    [Fact]
+    public void HighlightsCreateRowAsLastOption_WhenArrowDownPassesTheAthletes()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        cut.Find("#athlete-input").Input("Jón");
+        cut.WaitForAssertion(() => cut.FindAll(AthleteOptionSelector).Count.ShouldBe(1));
+
+        // Act
+        cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        // Assert
+        cut.Find("#athlete-input").GetAttribute("aria-activedescendant").ShouldBe("create-option");
+        cut.Find("#create-option").GetAttribute("aria-selected").ShouldBe("true");
+        cut.Find("#athlete-option-0").GetAttribute("aria-selected").ShouldBe("false");
+    }
+
+    [Fact]
+    public void OpensNewAthleteDialogWithSearchedName_WhenEnterIsPressedOnCreateRow()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        cut.Find("#athlete-input").Input("Guðrún Helgadóttir");
+        cut.WaitForAssertion(() => cut.Find("#create-option"));
+
+        // Act
+        cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        cut.WaitForAssertion(() => DialogShown().ShouldBeTrue());
+        cut.Find("#new-athlete-first-name").GetAttribute("value").ShouldBe("Guðrún");
+        cut.Find("#new-athlete-last-name").GetAttribute("value").ShouldBe("Helgadóttir");
+    }
+
+    [Fact]
+    public void OpensNewAthleteDialog_WhenCreateRowIsClicked()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        cut.Find("#athlete-input").Input("Jón");
+        cut.WaitForAssertion(() => cut.Find("#create-option"));
+
+        // Act
+        cut.Find("#create-option").MouseDown();
+
+        // Assert
+        cut.WaitForAssertion(() => DialogShown().ShouldBeTrue());
+        cut.Find("#new-athlete-first-name").GetAttribute("value").ShouldBe("Jón");
+    }
+
+    [Fact]
+    public void SelectsCreatedAthleteWithClubOnMeetDateAndFocusesBodyWeight_WhenAthleteIsCreated()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        ChooseAthlete(cut, "Jón");
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+        string bodyWeightInputId = FocusedIds().ShouldHaveSingleItem();
+        OpenNewAthleteDialog(cut, "Guðrún Helgadóttir");
+        cut.Find("#new-athlete-date-of-birth").Change("2001-09-04");
+        cut.Find("#new-athlete-gender").Change("f");
+        cut.Find("#new-athlete-club").Change("2");
+
+        // Act
+        cut.Find("#new-athlete form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Guðrún Helgadóttir");
+            cut.Find("#team-input option").TextContent.ShouldBe("Stjarnan");
+            cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse();
+        });
+        _api.CreatedAthletes.ShouldHaveSingleItem().ClubStartDate.ShouldBe(new DateOnly(2024, 1, 1));
+        cut.WaitForAssertion(() => FocusedIds().Count.ShouldBe(2));
+        FocusedIds()[^1].ShouldBe(bodyWeightInputId);
+    }
+
+    [Fact]
+    public void KeepsAddBarAndFocusesAthleteSearch_WhenNewAthleteDialogIsCancelled()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find(".add-toggle"));
+        cut.Find(".add-toggle").Click();
+        string athleteInputId = FocusedIds().ShouldHaveSingleItem();
+        OpenNewAthleteDialog(cut, "Zzz");
+
+        // Act
+        cut.Find("#new-athlete .edit-dialog-cancel").Click();
+
+        // Assert
+        _api.CreatedAthletes.ShouldBeEmpty();
+        cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Zzz");
+        cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeTrue();
+        cut.WaitForAssertion(() => FocusedIds().Count.ShouldBe(2));
+        FocusedIds()[^1].ShouldBe(athleteInputId);
     }
 
     [Fact]
@@ -213,7 +368,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
         cut.WaitForAssertion(() => cut.Find("#athlete-input"));
         cut.Find("#athlete-input").Input("Jón");
-        cut.WaitForAssertion(() => cut.FindAll("#athlete-listbox li").Count.ShouldBe(1));
+        cut.WaitForAssertion(() => cut.FindAll(AthleteOptionSelector).Count.ShouldBe(1));
         cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "Enter" });
         cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
 
@@ -461,13 +616,26 @@ public sealed class MeetResultsEntryBarTests : IDisposable
     {
         cut.WaitForAssertion(() => cut.Find("#athlete-input"));
         cut.Find("#athlete-input").Input(search);
-        cut.WaitForAssertion(() => cut.FindAll("#athlete-listbox li").Count.ShouldBe(1));
-        cut.Find("#athlete-listbox li").MouseDown();
+        cut.WaitForAssertion(() => cut.FindAll(AthleteOptionSelector).Count.ShouldBe(1));
+        cut.Find(AthleteOptionSelector).MouseDown();
     }
 
     private static Task CommitAsync(IRenderedComponent<MeetResultsEntryPage> cut, int participationId, Discipline discipline, int round, string value) =>
         cut.InvokeAsync(() => cut.Find($"#attempt-{participationId}-{(int)discipline}-{round}")
             .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value, Good = true }));
+
+    private void OpenNewAthleteDialog(IRenderedComponent<MeetResultsEntryPage> cut, string search)
+    {
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        cut.Find("#athlete-input").Input(search);
+        cut.WaitForAssertion(() => cut.Find("#create-option"));
+        cut.Find("#create-option").MouseDown();
+        cut.WaitForAssertion(() => DialogShown().ShouldBeTrue());
+        cut.WaitForAssertion(() => cut.FindAll("#new-athlete-club option").Count.ShouldBe(3));
+    }
+
+    private bool DialogShown() =>
+        _context.JSInterop.Invocations.Any(i => i.Identifier == "Kraftresults.showDialog" && (string?)i.Arguments[0] == "new-athlete");
 
     private List<string> FocusedIds() =>
         _context.JSInterop.Invocations
@@ -498,6 +666,8 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             new("petur-petursson", "Pétur Pétursson", 1990, "M", ["open"], 0, null, true),
         ];
 
+        private static readonly ClubOption[] Clubs = [new(1, "Ármann"), new(2, "Stjarnan")];
+
         public List<string> Requests { get; } = [];
 
         public List<decimal> PostedBodyWeights { get; } = [];
@@ -508,6 +678,10 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
         public List<MeetParticipation> Participations { get; set; } = [];
 
+        public bool SearchFails { get; set; }
+
+        public List<CreateAthleteCommand> CreatedAthletes { get; } = [];
+
         public List<string> AttemptWrites { get; } = [];
 
         public void UseInner(HttpMessageHandler inner) => InnerHandler = inner;
@@ -517,10 +691,34 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             string path = request.RequestUri?.AbsolutePath ?? string.Empty;
             Requests.Add(request.RequestUri?.PathAndQuery ?? path);
 
+            if (request.Method == HttpMethod.Post && path.Equals("/athletes", StringComparison.Ordinal))
+            {
+                CreateAthleteCommand created = (await request.Content!.ReadFromJsonAsync<CreateAthleteCommand>(cancellationToken))!;
+                CreatedAthletes.Add(created);
+                return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(new CreateAthleteResponse(99, "gudrun-helgadottir")) };
+            }
+
             if (path.Equals("/athletes", StringComparison.Ordinal))
             {
+                if (SearchFails)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+                }
+
                 string search = request.RequestUri!.Query;
-                return Json(Athletes.Where(a => search.Contains(Uri.EscapeDataString(a.Name[..3]), StringComparison.OrdinalIgnoreCase)));
+                IEnumerable<AthleteSummary> created = CreatedAthletes.Select(c => new AthleteSummary(
+                    "gudrun-helgadottir", $"{c.FirstName} {c.LastName}", c.DateOfBirth.Year, c.Gender, ["junior", "open"], 0, Clubs.First(o => o.Id == c.ClubId).Title, false));
+                return Json(Athletes.Concat(created).Where(a => search.Contains(Uri.EscapeDataString(a.Name[..3]), StringComparison.OrdinalIgnoreCase)));
+            }
+
+            if (path.Equals("/countries", StringComparison.Ordinal))
+            {
+                return Json(new CountrySummary[] { new("ISL", "Ísland") });
+            }
+
+            if (path.Equals("/teams/options", StringComparison.Ordinal))
+            {
+                return Json(Clubs);
             }
 
             if (path.Contains("/attempts/", StringComparison.Ordinal))
