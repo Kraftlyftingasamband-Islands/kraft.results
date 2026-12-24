@@ -33,6 +33,7 @@ Capture:
 - <http://localhost:5100/meets/visual-review-meet/results> and <http://localhost:5100/meets/visual-review-international/results> — results entry (Admin role, as above): type "an" in the add bar for two lifters, one with a club on the meet date and one without; "Breyta" on a row opens "Breyta keppanda" with the club as text
 - <http://localhost:5100/users/1/edit> — the user edit page (Admin role, as above): the "Stjórnandi félags" picker with the user as admin of Stjarnan; choosing "Ekkert félag" and "Vista" shows the dialog "Félagið verður án stjórnanda", and "Fjarlægja samt" saves
 - <http://localhost:5100/athletes/visual-review-athlete> signed in as a user without the Admin role (an unsigned JWT with only `name` and `exp`) — the claim card "Ert þetta þú?"; "Þetta er ég" opens the dialog and "Senda beiðni" shows the waiting claim. `curl -X POST localhost:5199/visual-review/claim/2` makes the athlete the user's own ("Þetta er ekki ég" at the bottom, "Mín síða" in the menu and top bar); `/visual-review/claim/0` resets
+- <http://localhost:5100/athletes/visual-review-athlete> as the user's own athlete (`/visual-review/claim/2`, above) or signed in as Admin — the card "Kennitala" under the hero, "Ekki skráð" with "Skrá kennitölu". In the dialog, `150394-2389` saves (Admins then see "Breyta" and "Fjarlægja"), `010190-…` shows the "already registered" message and any other date the date-of-birth message; `curl -X POST localhost:5199/visual-review/kennitala/clear` removes it
 - <http://localhost:5100/claims> — "Beiðnir" (Admin role): four waiting claims, two of them for the same athlete, and three answered ones with "Sýna fleiri"; `curl -X POST localhost:5199/visual-review/claims/empty/true` shows the empty lists
 - <http://localhost:5100/rankings> — rankings with 40 fictional lifters (`?discipline=squat&equipmentType=all&year=all` for the squat labels, equipped marks and all years; the strength map shows under the podium, and below rank 10 on a phone)
 
@@ -60,6 +61,7 @@ Capture:
 | `GET /meets/visual-review-old-meet/photos` | `fixtures/photos-empty.json` (no photos) |
 | `GET /images/{file}` | an SVG placeholder of the requested size; `broken-` files return 404 and the large variant of `slow-` files waits 30 seconds |
 | `GET /athletes/visual-review-athlete/claim`, `POST .../claims`, `POST /claims/{id}/withdraw`, `POST /users/me/athlete/undo`, `GET /users/me` | one claim held in memory; `POST /visual-review/claim/{offer}` sets it (0 CanClaim, 1 Waiting, 2 Mine, 3 NotOffered) |
+| `GET`, `PUT /athletes/visual-review-athlete/kennitala` | one kennitala held in memory; `010190-…` answers 409, a date other than `150394` answers 400; `POST /visual-review/kennitala/clear` removes it |
 | `GET /claims/waiting`, `GET /claims/answered` | `fixtures/claims-waiting.json`, `fixtures/claims-answered.json`; `POST /visual-review/claims/empty/{true\|false}` empties both |
 | `GET /meets/{slug}/team-points` | empty standings (not called: `showTeamPoints` is false) |
 | `GET /athletes?search=` | `fixtures/athlete-search.json` (`AthleteSummary[]`, one lifter with a club, one without); `[]` without a search |

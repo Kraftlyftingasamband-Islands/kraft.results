@@ -395,6 +395,19 @@ A logged-in user claims that an athlete is them with "Þetta er ég" on the athl
 - A claim is never deleted when it ends. It keeps who asked, answered, withdrew or undid it and when, with usernames stored as text. Deleting a user withdraws their waiting claim and undoes their approved one, then sets `UserId` to null.
 - An athlete with a waiting or approved claim cannot be deleted (409 `Athletes.HasActiveClaim`); ended claims are deleted with the athlete.
 
+### Kennitala
+
+An athlete's **kennitala** is the Icelandic national id. It is optional, stored on the athlete (`Athletes.Kennitala`, `char(10)`) and seen by very few. KRAFT requires one when a club registers a lifter for a meet, so meet registration will refuse a lifter without one (#257). The value object is `Kennitala` (`ValueObjects/Kennitala.cs`).
+
+- It is ten digits, typed with or without a hyphen after the sixth and stored without it; it is shown as `DDMMYY-NNNN`. Digits 1–6 are the day, month and year of birth, and the tenth gives the century: 8 → 1800s, 9 → 1900s, 0 → 2000s. Ten digits that form no real date of birth (a company's day + 40, another last digit, a date in the future) are refused with `Kennitala.Invalid`.
+- The check digit (the ninth) is not validated: Þjóðskrá issues kennitölur without a valid check digit (<https://www.skra.is/folk/eg-i-thjodskra/um-kennitolur/kennitolur-an-vartolu/>).
+- A global admin, the athlete's linked user (an approved claim) and the active club admins of the athlete's current club read and save it. Everyone else gets 403. Once saved, the linked user and club admins can still read it, but only a global admin changes or removes it.
+- No two athletes have the same kennitala: a filtered unique index on `Kennitala`, answered as 409 `Kennitala.Taken` ("Þessi kennitala er þegar skráð. Hafðu samband við KRAFT.").
+- Its date must equal the athlete's date of birth, or it is refused with `Kennitala.DateOfBirthMismatch` ("Kennitalan passar ekki við fæðingardaginn. Hafðu samband við KRAFT."). An athlete without a date of birth gets it from the kennitala, which raises `AthleteResultInputsChangedEvent` and recalculates results as when an admin edits the date of birth. Removing the kennitala keeps the date of birth.
+- Only `GET /athletes/{slug}/kennitala` returns it, and `PUT /athletes/{slug}/kennitala` saves it (null removes it). It never appears in a route, a query string, a log or an error description.
+- The athlete page shows the card "Kennitala" only to global admins and to the linked user (claim state `Mine`): "Ekki skráð" with "Skrá kennitölu", or the kennitala, with "Breyta" for global admins.
+- Undoing a claim leaves the kennitala on the athlete.
+
 ## Records
 
 ### Record slot

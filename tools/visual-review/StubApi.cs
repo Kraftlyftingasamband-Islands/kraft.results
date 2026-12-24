@@ -210,6 +210,46 @@ app.MapGet("/claims/answered", () => claimsEmpty
     ? Results.Text("{\"items\":[],\"page\":1,\"pageSize\":20,\"totalCount\":0}", "application/json")
     : Fixture("claims-answered.json"));
 app.MapPost("/claims/{claimId:int}/{action}", (int claimId, string action) => Results.NoContent());
+
+// The kennitala card on visual-review-athlete (born 15.03.1994). PUT answers 409 for 010190-…, 400
+// Kennitala.DateOfBirthMismatch for any other date than 150394, and saves the rest; null removes it.
+// POST /visual-review/kennitala/clear removes the saved one.
+string? kennitala = null;
+IResult KennitalaBody() => Results.Text(
+    kennitala is null ? "{\"kennitala\":null}" : $"{{\"kennitala\":\"{kennitala}\"}}",
+    "application/json");
+app.MapGet("/athletes/visual-review-athlete/kennitala", KennitalaBody);
+app.MapPut("/athletes/visual-review-athlete/kennitala", async (HttpRequest request) =>
+{
+    System.Text.Json.Nodes.JsonNode? body = await System.Text.Json.Nodes.JsonNode.ParseAsync(request.Body);
+    string? value = (string?)body?["kennitala"];
+
+    if (value is null)
+    {
+        kennitala = null;
+        return KennitalaBody();
+    }
+
+    string digits = value.Trim().Replace("-", string.Empty, StringComparison.Ordinal);
+
+    if (digits.StartsWith("010190", StringComparison.Ordinal))
+    {
+        return Results.Text("{\"code\":\"Kennitala.Taken\",\"description\":\"Another athlete has this kennitala.\"}", "application/json", statusCode: 409);
+    }
+
+    if (digits.Length != 10 || !digits.StartsWith("150394", StringComparison.Ordinal))
+    {
+        return Results.Text("{\"code\":\"Kennitala.DateOfBirthMismatch\",\"description\":\"The kennitala does not match the athlete's date of birth.\"}", "application/json", statusCode: 400);
+    }
+
+    kennitala = $"{digits[..6]}-{digits[6..]}";
+    return KennitalaBody();
+});
+app.MapPost("/visual-review/kennitala/clear", () =>
+{
+    kennitala = null;
+    return Results.NoContent();
+});
 app.MapFallback(() => Results.NotFound());
 
 await app.RunAsync();
