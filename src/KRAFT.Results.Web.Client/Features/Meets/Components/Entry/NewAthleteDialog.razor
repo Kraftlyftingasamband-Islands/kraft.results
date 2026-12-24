@@ -1,0 +1,296 @@
+@using System.Net
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Clubs
+@using KRAFT.Results.Contracts.Countries
+@using KRAFT.Results.Web.Client.Features.Athletes
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@Id" class="new-athlete-dialog" aria-labelledby="@($"{Id}-title")" @oncancel="HandleCancel">
+    <EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmit" FormName="@Id">
+        <DataAnnotationsValidator />
+        <div class="edit-dialog-content">
+            <h2 id="@($"{Id}-title")" class="edit-dialog-title">Nýr keppandi</h2>
+            <p class="edit-dialog-context">@MeetTitle, @DisplayFormat.Date(MeetStartDate)</p>
+
+            <div class="new-athlete-pair">
+                <div class="edit-dialog-field">
+                    <label class="form-label" for="@($"{Id}-first-name")">Fornafn</label>
+                    <InputText id="@($"{Id}-first-name")" class="form-input" aria-required="true" @bind-Value="_model.FirstName" />
+                    <ValidationMessage For="@(() => _model.FirstName)" />
+                </div>
+                <div class="edit-dialog-field">
+                    <label class="form-label" for="@($"{Id}-last-name")">Eftirnafn</label>
+                    <InputText id="@($"{Id}-last-name")" class="form-input" aria-required="true" @bind-Value="_model.LastName" />
+                    <ValidationMessage For="@(() => _model.LastName)" />
+                </div>
+            </div>
+
+            <div class="new-athlete-pair">
+                <div class="edit-dialog-field">
+                    <label class="form-label" for="@($"{Id}-date-of-birth")">Fæðingardagur</label>
+                    <InputDate id="@($"{Id}-date-of-birth")"
+                               class="form-input"
+                               aria-required="true"
+                               max="@DisplayFormat.IsoDate(DateOnly.FromDateTime(DateTime.Today))"
+                               @bind-Value="_model.DateOfBirth" />
+                    <ValidationMessage For="@(() => _model.DateOfBirth)" />
+                </div>
+                <div class="edit-dialog-field">
+                    <label class="form-label" for="@($"{Id}-gender")">Kyn</label>
+                    <InputSelect id="@($"{Id}-gender")" class="form-input form-select" aria-required="true" @bind-Value="_model.Gender">
+                        <option value="">-- Veldu kyn --</option>
+                        <option value="m">@("m".ToGenderSingularLabel())</option>
+                        <option value="f">@("f".ToGenderSingularLabel())</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => _model.Gender)" />
+                </div>
+            </div>
+
+            <div class="edit-dialog-field">
+                <label class="form-label" for="@($"{Id}-country")">Land</label>
+                <InputSelect id="@($"{Id}-country")" class="form-input form-select" aria-required="true" @bind-Value="_model.CountryCode">
+                    <option value="">-- Veldu land --</option>
+                    @foreach (CountrySummary country in _countries)
+                    {
+                        <option value="@country.Code">@country.Name</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="@(() => _model.CountryCode)" />
+            </div>
+
+            <div class="edit-dialog-field">
+                <label class="form-label" for="@($"{Id}-club")">Félag</label>
+                <InputSelect id="@($"{Id}-club")" class="form-input form-select" aria-required="true" @bind-Value="_model.ClubId">
+                    <option value="0">-- Veldu félag --</option>
+                    @foreach (ClubOption club in _clubs)
+                    {
+                        <option value="@club.Id">@club.Title</option>
+                    }
+                </InputSelect>
+                <div id="@($"{Id}-club-error")">
+                    <ValidationMessage For="@(() => _model.ClubId)" />
+                </div>
+            </div>
+
+            <div class="edit-dialog-field">
+                <label class="form-label" for="@($"{Id}-club-start-date")">Í félaginu frá</label>
+                <InputDate id="@($"{Id}-club-start-date")"
+                           class="form-input"
+                           aria-required="true"
+                           aria-describedby="@($"{Id}-club-start-date-hint")"
+                           @bind-Value="_model.ClubStartDate" />
+                <span id="@($"{Id}-club-start-date-hint")" class="form-hint">Úrslit frá þessum degi fá félagið</span>
+                <ValidationMessage For="@(() => _model.ClubStartDate)" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <p class="edit-dialog-error" role="alert">@_errorMessage</p>
+            }
+
+            <div class="edit-dialog-actions">
+                <button type="button" class="edit-dialog-cancel" @onclick="HandleCancel" disabled="@_isSaving">Hætta við</button>
+                <button type="submit" class="btn-action" disabled="@_isSaving" aria-busy="@_isSaving.ToString().ToLowerInvariant()">
+                    @if (_isSaving)
+                    {
+                        <span class="btn-spinner" aria-hidden="true"></span>
+                        <span class="visually-hidden">Hleður...</span>
+                    }
+                    else
+                    {
+                        <span>Stofna og velja</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </EditForm>
+</dialog>
+
+@code {
+    private const string ClubRequiredMessage = "Vinsamlegast veldu félag";
+    private const string DuplicateMessage = "Keppandi með þessu nafni og fæðingardegi er þegar til.";
+    private const string GenericError = "Villa kom upp. Reyndu aftur síðar.";
+
+    private AthleteFormModel _model = new();
+    private EditContext _editContext = null!;
+    private ValidationMessageStore _clubMessages = null!;
+    private IReadOnlyCollection<CountrySummary> _countries = [];
+    private IReadOnlyCollection<ClubOption> _clubs = [];
+    private bool _optionsLoaded;
+    private bool _isSaving;
+    private string? _errorMessage;
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string MeetTitle { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public DateOnly MeetStartDate { get; set; }
+
+    // Receives the new athlete as the meet-date athlete search returns them, with the club and age categories on the meet date.
+    [Parameter, EditorRequired]
+    public EventCallback<AthleteSummary> OnCreated { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    protected override void OnInitialized() => ResetModel(string.Empty);
+
+    public async Task ShowAsync(string searchText)
+    {
+        ResetModel(searchText);
+        _errorMessage = null;
+
+        await InvokeAsync(StateHasChanged);
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", Id);
+        await LoadOptionsAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void ResetModel(string searchText)
+    {
+        (string firstName, string lastName) = SplitName(searchText);
+
+        _model = new AthleteFormModel
+        {
+            FirstName = firstName,
+            LastName = lastName,
+            ClubStartDate = new DateOnly(MeetStartDate.Year, 1, 1),
+        };
+        _editContext = new EditContext(_model);
+        _clubMessages = new ValidationMessageStore(_editContext);
+        _editContext.OnValidationRequested += (_, _) => ValidateClub();
+        _editContext.OnFieldChanged += (_, e) =>
+        {
+            if (e.FieldIdentifier.FieldName == nameof(AthleteFormModel.ClubId))
+            {
+                ValidateClub();
+            }
+        };
+    }
+
+    // The last word is the last name; a single word is taken as the first name.
+    private static (string FirstName, string LastName) SplitName(string searchText)
+    {
+        string[] words = searchText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+        return words.Length switch
+        {
+            0 => (string.Empty, string.Empty),
+            1 => (words[0], string.Empty),
+            _ => (string.Join(' ', words[..^1]), words[^1]),
+        };
+    }
+
+    private void ValidateClub()
+    {
+        _clubMessages.Clear();
+
+        if (_model.ClubId == 0)
+        {
+            _clubMessages.Add(() => _model.ClubId, ClubRequiredMessage);
+        }
+
+        _editContext.NotifyValidationStateChanged();
+    }
+
+    private async Task LoadOptionsAsync()
+    {
+        if (_optionsLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            Task<IReadOnlyCollection<CountrySummary>?> countriesTask =
+                HttpClient.GetFromJsonAsync<IReadOnlyCollection<CountrySummary>>("/countries");
+            Task<IReadOnlyCollection<ClubOption>?> clubsTask =
+                HttpClient.GetFromJsonAsync<IReadOnlyCollection<ClubOption>>("/teams/options");
+
+            await Task.WhenAll(countriesTask, clubsTask);
+
+            _countries = await countriesTask ?? [];
+            _clubs = await clubsTask ?? [];
+            _optionsLoaded = true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _errorMessage = GenericError;
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (_isSaving)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            CreateAthleteCommand command = new(
+                _model.FirstName,
+                _model.LastName,
+                _model.CountryCode,
+                _model.ClubId,
+                _model.DateOfBirth.GetValueOrDefault(),
+                _model.Gender,
+                _model.ClubStartDate);
+
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync("/athletes", command);
+
+            if (response.StatusCode == HttpStatusCode.Conflict
+                && (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Code == ErrorCodes.AthletesAlreadyExists)
+            {
+                _errorMessage = DuplicateMessage;
+                return;
+            }
+
+            CreateAthleteResponse? created = response.IsSuccessStatusCode
+                ? await response.Content.ReadFromJsonAsync<CreateAthleteResponse>()
+                : null;
+            AthleteSummary? athlete = created is null ? null : await FindOnMeetDateAsync(command, created.Slug);
+
+            if (athlete is null)
+            {
+                _errorMessage = GenericError;
+                return;
+            }
+
+            await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", Id);
+            await OnCreated.InvokeAsync(athlete);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _errorMessage = GenericError;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task<AthleteSummary?> FindOnMeetDateAsync(CreateAthleteCommand command, string slug)
+    {
+        string search = Uri.EscapeDataString($"{command.FirstName} {command.LastName}");
+        List<AthleteSummary> matches = await HttpClient.GetFromJsonAsync<List<AthleteSummary>>(
+            $"/athletes?search={search}&meetDate={DisplayFormat.IsoDate(MeetStartDate)}") ?? [];
+
+        return matches.FirstOrDefault(a => a.Slug == slug);
+    }
+
+    private async Task HandleCancel()
+    {
+        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", Id);
+        await OnCancel.InvokeAsync();
+    }
+}

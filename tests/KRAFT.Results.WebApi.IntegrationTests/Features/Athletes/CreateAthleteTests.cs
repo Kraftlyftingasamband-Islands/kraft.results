@@ -34,6 +34,31 @@ public sealed class CreateAthleteTests(CollectionFixture fixture)
     }
 
     [Fact]
+    public async Task ReturnsIdAndSlugOfCreatedAthlete_WhenSuccessful()
+    {
+        // Arrange
+        CreateAthleteCommand command = new CreateAthleteCommandBuilder().Build();
+        string expectedSlug = Slug.Create($"{command.FirstName} {command.LastName}");
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.Created);
+            CreateAthleteResponse? body = await response.Content.ReadFromJsonAsync<CreateAthleteResponse>(CancellationToken.None);
+            body.ShouldNotBeNull();
+            body.Slug.ShouldBe(expectedSlug);
+            body.AthleteId.ShouldBePositive();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{Path}/{expectedSlug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task ReturnsUnauthorized_WhenHttpClientIsUnauthorized()
     {
         // Arrange

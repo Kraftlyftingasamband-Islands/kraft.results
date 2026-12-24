@@ -1,4 +1,4 @@
-using KRAFT.Results.Contracts.Athletes;
+﻿using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Users;
@@ -22,7 +22,7 @@ internal sealed class CreateAthleteHandler
         _httpContextService = httpContextService;
     }
 
-    public async Task<Result<int>> Handle(CreateAthleteCommand command, CancellationToken cancellationToken)
+    public async Task<Result<CreateAthleteResponse>> Handle(CreateAthleteCommand command, CancellationToken cancellationToken)
     {
         Result<User> creatorResult = await _dbContext.GetUserAsync(_httpContextService, cancellationToken);
 
@@ -103,7 +103,7 @@ internal sealed class CreateAthleteHandler
 
         _logger.LogInformation("Created athlete {First} {Last} with Id {AthleteId}", athlete.Firstname, athlete.Lastname, athlete.AthleteId);
 
-        return athlete.AthleteId;
+        return new CreateAthleteResponse(athlete.AthleteId, athlete.Slug);
     }
 
     private Task<Club?> GetClubAsync(int clubId, CancellationToken cancellationToken) =>

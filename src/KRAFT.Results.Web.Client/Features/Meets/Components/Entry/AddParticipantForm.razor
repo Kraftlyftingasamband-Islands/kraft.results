@@ -24,15 +24,15 @@
                            role="combobox"
                            aria-autocomplete="list"
                            aria-controls="athlete-listbox"
-                           aria-expanded="@_showDropdown.ToString().ToLowerInvariant()"
-                           aria-activedescendant="@(_showDropdown && _filteredAthletes.Count > 0 ? $"athlete-option-{_highlightedAthleteIndex}" : "")"
+                           aria-expanded="@ShowsList.ToString().ToLowerInvariant()"
+                           aria-activedescendant="@(ShowsList ? HighlightedOptionId : "")"
                            value="@_searchText"
                            @oninput="HandleSearchInput"
                            @onfocus="() => _showDropdown = true"
                            @onblur="HandleBlur"
                            @onkeydown="HandleAthleteKeyDown"
                            @onkeydown:preventDefault="@_preventDefaultOnAthleteInput" />
-                    @if (_showDropdown && _filteredAthletes.Count > 0)
+                    @if (ShowsList)
                     {
                         <ul id="athlete-listbox" class="typeahead-dropdown" role="listbox">
                             @for (int i = 0; i < _filteredAthletes.Count; i++)
@@ -50,6 +50,17 @@
                                     }
                                 </li>
                             }
+                            @if (_filteredAthletes.Count == 0)
+                            {
+                                <li class="typeahead-empty" role="presentation">Enginn keppandi fannst</li>
+                            }
+                            <li id="@CreateOptionId"
+                                role="option"
+                                aria-selected="@(IsCreateHighlighted.ToString().ToLowerInvariant())"
+                                class="typeahead-create @(IsCreateHighlighted ? "highlighted" : "")"
+                                @onmousedown="OpenNewAthleteDialog">
+                                Stofna nýjan keppanda
+                            </li>
                         </ul>
                     }
                 </div>
@@ -123,10 +134,18 @@
             <div class="form-error" role="alert">@_errorMessage</div>
         }
     </form>
+
+    <NewAthleteDialog @ref="_newAthleteDialog"
+                      Id="new-athlete"
+                      MeetTitle="@MeetTitle"
+                      MeetStartDate="MeetStartDate"
+                      OnCreated="SelectAthlete"
+                      OnCancel="HandleNewAthleteCancel" />
 </div>
 
 @code {
     private const int MinSearchLength = 2;
+    private const string CreateOptionId = "create-option";
     private const string NoMatchingWeightCategoryCode = "Meets.NoMatchingWeightCategory";
 
     private bool _isSubmitting;
@@ -144,6 +163,7 @@
     private bool _isOpen;
     private bool _focusAthleteAfterRender;
     private ElementReference _athleteInput;
+    private NewAthleteDialog _newAthleteDialog = null!;
 
     private string? _selectedAthleteGender;
     private IReadOnlyList<string> _eligibleAgeCategorySlugs = [];
@@ -157,6 +177,9 @@
     [Parameter, EditorRequired]
     public DateOnly MeetStartDate { get; set; }
 
+    [Parameter, EditorRequired]
+    public string MeetTitle { get; set; } = string.Empty;
+
     [Parameter]
     public bool IsInternational { get; set; }
 
@@ -165,6 +188,16 @@
 
     [Parameter]
     public EventCallback<int> OnParticipantAdded { get; set; }
+
+    private bool ShowsList =>
+        _showDropdown && _searchText.Length >= MinSearchLength && string.IsNullOrEmpty(_selectedAthleteSlug);
+
+    // The create row follows the matching athletes as the last option.
+    private int CreateOptionIndex => _filteredAthletes.Count;
+
+    private bool IsCreateHighlighted => _highlightedAthleteIndex == CreateOptionIndex;
+
+    private string HighlightedOptionId => IsCreateHighlighted ? CreateOptionId : $"athlete-option-{_highlightedAthleteIndex}";
 
     private bool IsFormValid =>
         !string.IsNullOrEmpty(_selectedAthleteSlug)
@@ -271,11 +304,33 @@
         _selectedClub = athlete.Club;
     }
 
-    private void HandleAthleteKeyDown(KeyboardEventArgs e)
+    private async Task OpenNewAthleteDialog()
+    {
+        _showDropdown = false;
+        await _newAthleteDialog.ShowAsync(_searchText);
+    }
+
+    private void HandleNewAthleteCancel()
+    {
+        _focusAthleteAfterRender = true;
+    }
+
+    private async Task ChooseHighlightedOption()
+    {
+        if (IsCreateHighlighted)
+        {
+            await OpenNewAthleteDialog();
+            return;
+        }
+
+        SelectAthlete(_filteredAthletes[_highlightedAthleteIndex]);
+    }
+
+    private async Task HandleAthleteKeyDown(KeyboardEventArgs e)
     {
         if (e.Key == "ArrowDown")
         {
-            _highlightedAthleteIndex = Math.Min(_highlightedAthleteIndex + 1, _filteredAthletes.Count - 1);
+            _highlightedAthleteIndex = Math.Min(_highlightedAthleteIndex + 1, CreateOptionIndex);
             _preventDefaultOnAthleteInput = true;
         }
         else if (e.Key == "ArrowUp")
@@ -285,11 +340,11 @@
         }
         else if (e.Key == "Enter")
         {
-            if (_showDropdown && _filteredAthletes.Count > 0)
+            if (ShowsList)
             {
                 _suppressNextSubmit = IsSubmitEnabled;
-                SelectAthlete(_filteredAthletes[_highlightedAthleteIndex]);
                 _preventDefaultOnAthleteInput = false;
+                await ChooseHighlightedOption();
             }
             else
             {
@@ -298,12 +353,12 @@
         }
         else if (e.Key == "Tab")
         {
-            if (_showDropdown && _filteredAthletes.Count > 0)
-            {
-                SelectAthlete(_filteredAthletes[_highlightedAthleteIndex]);
-            }
-
             _preventDefaultOnAthleteInput = false;
+
+            if (ShowsList)
+            {
+                await ChooseHighlightedOption();
+            }
         }
         else if (e.Key == "Escape")
         {
