@@ -56,8 +56,12 @@
     font-weight: 600;
 }
 
+.registrations-others-head {
+    flex-wrap: wrap;
+}
+
 .registrations-others-heading {
-    flex: 1;
+    flex: 1 0 auto;
 }
 
 @media (max-width: 640px) {

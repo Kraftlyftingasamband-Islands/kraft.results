@@ -30,7 +30,7 @@
             <p class="club-lifter-dialog-hint">
                 @if (ClubLifterText.DateOfBirthIn(_kennitala) is DateOnly born)
                 {
-                    <span class="new-club-lifter-birth">@ClubLifterText.DateOfBirth(born) </span>
+                    <span class="new-club-lifter-birth">@ClubLifterText.DateOfBirth(born)</span>@(" ")
                 }
                 @ClubLifterText.KennitalaPrivacy
             </p>

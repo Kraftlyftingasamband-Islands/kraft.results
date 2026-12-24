@@ -214,7 +214,12 @@
       ],
       "joinedOn": "2026-12-01",
       "memberRequiredFrom": "2026-11-06",
-      "options": []
+      "options": [],
+      "correctableEntry": {
+        "clubHistoryEntryId": 41,
+        "clubId": 4,
+        "startDate": "2026-12-01"
+      }
     },
     {
       "athleteSlug": "lilja",

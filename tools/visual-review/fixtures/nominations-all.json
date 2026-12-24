@@ -150,6 +150,57 @@
       }
     },
     {
+      "nominationId": 5,
+      "athleteSlug": "hildur",
+      "name": "Hildur Björnsdóttir",
+      "clubTitle": "Stjarnan",
+      "ageCategorySlug": "open",
+      "ageCategory": "Opinn flokkur",
+      "weightCategoryId": 3,
+      "weightCategory": "63",
+      "kennitala": "060604-0000",
+      "canChange": true,
+      "options": [
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06",
+        "didNotCompete": true
+      },
+      "clubEntered": {
+        "enteredBy": "anna",
+        "enteredOn": "2027-01-10T12:00:00Z",
+        "startDate": "2026-09-01",
+        "previousStartDate": "2026-12-01"
+      }
+    },
+    {
       "nominationId": 4,
       "athleteSlug": "oskar",
       "name": "Óskar Ólafsson",

@@ -1,4 +1,4 @@
-.club-lifter-dialog-dialog {
+.club-lifter-dialog {
     border: none;
     border-radius: var(--radius-md);
     padding: 0;
@@ -7,7 +7,7 @@
     max-width: none;
 }
 
-.club-lifter-dialog-dialog::backdrop {
+.club-lifter-dialog::backdrop {
     background: var(--color-overlay);
 }
 
