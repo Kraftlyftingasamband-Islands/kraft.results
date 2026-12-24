@@ -1,5 +1,6 @@
 using KRAFT.Results.Contracts;
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,10 +14,11 @@ internal static class DeleteUserEndpoint
     {
         endpoints.MapDelete("/{userId:int}", static async (
             [FromRoute] int userId,
+            [FromQuery] bool? confirmed,
             [FromServices] DeleteUserHandler handler,
             CancellationToken cancellationToken) =>
         {
-            Result result = await handler.Handle(userId, cancellationToken);
+            Result result = await handler.Handle(userId, confirmed ?? false, cancellationToken);
 
             return result.Match<IResult>(
                 success: () => TypedResults.NoContent(),
@@ -24,13 +26,14 @@ internal static class DeleteUserEndpoint
                 {
                     UserErrors.UserNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     UserErrors.CannotDeleteSelfCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+                    ClubAdminErrors.LastClubAdminCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     UserErrors.UserNameClaimMissingCode => TypedResults.Unauthorized(),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                 });
         })
         .WithName(Name)
         .WithSummary("Deletes a user.")
-        .WithDescription("Deletes a user account. An admin cannot delete their own account.")
+        .WithDescription("Deletes a user account. An admin cannot delete their own account. Deleting a club's last admin needs confirmed=true.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)

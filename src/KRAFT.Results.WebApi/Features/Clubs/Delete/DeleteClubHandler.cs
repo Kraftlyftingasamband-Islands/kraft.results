@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Features.Participations;
 
 using Microsoft.EntityFrameworkCore;
@@ -63,6 +64,15 @@ internal sealed partial class DeleteClubHandler
             {
                 _logger.LogWarning("Cannot delete club '{Slug}' because it has results", slug);
                 return Result.Failure(ClubErrors.ClubHasParticipations);
+            }
+
+            bool hasAdmins = await _dbContext.Set<ClubAdmin>()
+                .AnyAsync(a => a.ClubId == club.ClubId, cancellationToken);
+
+            if (hasAdmins)
+            {
+                _logger.LogWarning("Cannot delete club '{Slug}' because it has club admin records", slug);
+                return Result.Failure(ClubErrors.ClubHasAdmins);
             }
 
             _dbContext.Set<Club>().Remove(club);

@@ -3,8 +3,13 @@ using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Users;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
 
@@ -65,6 +70,67 @@ public sealed class DeleteUserTests(CollectionFixture fixture)
     }
 
     [Fact]
+    public async Task ReturnsConflict_WithLastClubAdminCode_WhenDeletingClubsLastAdminUnconfirmed()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient);
+        int userId = await CreateUserAsync();
+        await ClubAdminTestApi.AppointAsync(_authorizedHttpClient, userId, clubId);
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.DeleteAsync(
+            $"{BasePath}/{userId}", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe("ClubAdmins.LastClubAdmin");
+        (await ClubAdminTestApi.GetClubAdminClubIdAsync(_authorizedHttpClient, userId)).ShouldBe(clubId);
+    }
+
+    [Fact]
+    public async Task EndsClubAdminRecordAndKeepsUsername_WhenDeletingClubsLastAdminConfirmed()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient);
+        (int userId, CreateUserCommand user) = await ClubAdminTestApi.CreateUserAsync(_authorizedHttpClient);
+        await ClubAdminTestApi.AppointAsync(_authorizedHttpClient, userId, clubId);
+        int recordId = (await GetClubAdminRecordsAsync(a => a.UserId == userId)).Single().ClubAdminId;
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.DeleteAsync(
+            $"{BasePath}/{userId}?confirmed=true", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        ClubAdmin record = (await GetClubAdminRecordsAsync(a => a.ClubAdminId == recordId)).ShouldHaveSingleItem();
+        record.UserId.ShouldBeNull();
+        record.Username.ShouldBe(user.UserName);
+        record.EndedOn.ShouldNotBeNull();
+        record.EndedBy.ShouldBe(Constants.TestUser.Username);
+    }
+
+    [Fact]
+    public async Task DeletesClubAdminWithoutConfirmation_WhenClubHasAnotherAdmin()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient);
+        int userId = await CreateUserAsync();
+        int otherUserId = await CreateUserAsync();
+        await ClubAdminTestApi.AppointAsync(_authorizedHttpClient, userId, clubId);
+        await ClubAdminTestApi.AppointAsync(_authorizedHttpClient, otherUserId, clubId);
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.DeleteAsync(
+            $"{BasePath}/{userId}", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ClubAdminTestApi.GetClubAdminClubIdAsync(_authorizedHttpClient, otherUserId)).ShouldBe(clubId);
+    }
+
+    [Fact]
     public async Task ReturnsForbidden_WhenUserIsNotAdmin()
     {
         // Arrange
@@ -99,6 +165,13 @@ public sealed class DeleteUserTests(CollectionFixture fixture)
         UserSummary user = users!.First(u => u.Email == createCommand.Email);
 
         return user.UserId;
+    }
+
+    private async Task<List<ClubAdmin>> GetClubAdminRecordsAsync(System.Linq.Expressions.Expression<Func<ClubAdmin, bool>> predicate)
+    {
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+        return await dbContext.Set<ClubAdmin>().AsNoTracking().Where(predicate).ToListAsync(CancellationToken.None);
     }
 
     private async Task<int> GetSeededUserIdAsync()

@@ -13,6 +13,7 @@ internal static class ClubErrors
     internal const string TitleExistsCode = "Teams.TitleExists";
     internal const string ClubHasAthletesCode = "Teams.HasAthletes";
     internal const string ClubHasParticipationsCode = "Teams.HasParticipations";
+    internal const string ClubHasAdminsCode = "Teams.HasAdmins";
     internal const string TitleFullTooLongCode = "Teams.TitleFullTooLong";
 
     internal static readonly Error EmptyTitle = new(
@@ -46,6 +47,10 @@ internal static class ClubErrors
     internal static readonly Error ClubHasParticipations = new(
         ClubHasParticipationsCode,
         "Cannot delete a club that has results.");
+
+    internal static readonly Error ClubHasAdmins = new(
+        ClubHasAdminsCode,
+        "Cannot delete a club that has or has had club admins.");
 
     internal static readonly Error ShortTitleExists = new(
         ShortTitleExistsCode,

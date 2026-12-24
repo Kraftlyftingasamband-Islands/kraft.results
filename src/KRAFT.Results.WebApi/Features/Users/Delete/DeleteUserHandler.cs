@@ -1,7 +1,11 @@
+using System.Data;
+
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Services;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KRAFT.Results.WebApi.Features.Users.Delete;
 
@@ -18,7 +22,7 @@ internal sealed class DeleteUserHandler
         _httpContextService = httpContextService;
     }
 
-    public async Task<Result> Handle(int userId, CancellationToken cancellationToken)
+    public async Task<Result> Handle(int userId, bool confirmed, CancellationToken cancellationToken)
     {
         Result<User> callerResult = await _dbContext.GetUserAsync(_httpContextService, cancellationToken);
 
@@ -35,19 +39,42 @@ internal sealed class DeleteUserHandler
             return Result.Failure(UserErrors.CannotDeleteSelf);
         }
 
-        User? user = await _dbContext.Set<User>()
-            .Where(x => x.UserId == userId)
-            .FirstOrDefaultAsync(cancellationToken);
+        IExecutionStrategy strategy = _dbContext.Database.CreateExecutionStrategy();
 
-        if (user is null)
+        return await strategy.ExecuteAsync(async () =>
         {
-            _logger.LogWarning("User with id '{UserId}' was not found", userId);
-            return Result.Failure(UserErrors.UserNotFound);
-        }
+            // Serializable so two concurrent deletions cannot both see another club admin left.
+            await using IDbContextTransaction transaction =
+                await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
-        _dbContext.Set<User>().Remove(user);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            User? user = await _dbContext.Set<User>()
+                .Where(x => x.UserId == userId)
+                .FirstOrDefaultAsync(cancellationToken);
 
-        return Result.Success();
+            if (user is null)
+            {
+                _logger.LogWarning("User with id '{UserId}' was not found", userId);
+                return Result.Failure(UserErrors.UserNotFound);
+            }
+
+            ClubAdmin? active = await _dbContext.GetActiveClubAdminAsync(userId, cancellationToken);
+
+            if (active is not null)
+            {
+                if (!confirmed && await _dbContext.IsLastActiveAdminAsync(active, cancellationToken))
+                {
+                    return Result.Failure(ClubAdminErrors.LastClubAdmin);
+                }
+
+                active.End(caller);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            _dbContext.Set<User>().Remove(user);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return Result.Success();
+        });
     }
 }

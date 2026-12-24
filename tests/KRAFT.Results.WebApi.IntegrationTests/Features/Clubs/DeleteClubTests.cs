@@ -10,6 +10,7 @@ using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.Data.SqlClient;
@@ -140,6 +141,25 @@ public sealed class DeleteClubTests(CollectionFixture fixture) : IAsyncLifetime
         ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
         error.ShouldNotBeNull();
         error.Code.ShouldBe("Teams.HasAthletes");
+    }
+
+    [Fact]
+    public async Task ReturnsConflict_WithErrorCode_WhenClubHasOnlyAnEndedClubAdminRecord()
+    {
+        // Arrange
+        (string slug, int clubId) = await CreateClubWithIdAsync();
+        (int userId, _) = await ClubAdminTestApi.CreateUserAsync(_authorizedHttpClient);
+        await ClubAdminTestApi.AppointAsync(_authorizedHttpClient, userId, clubId);
+        (await ClubAdminTestApi.ChangeAsync(_authorizedHttpClient, userId, null, confirmed: true)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe("Teams.HasAdmins");
     }
 
     [Fact]

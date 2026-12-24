@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
 
 using Shouldly;
 
@@ -39,7 +40,7 @@ public sealed class GetUserEditDetailsTests(CollectionFixture fixture) : IAsyncL
         {
             try
             {
-                await _authorizedHttpClient.DeleteAsync($"{BasePath}/{_userId}", CancellationToken.None);
+                await _authorizedHttpClient.DeleteAsync($"{BasePath}/{_userId}?confirmed=true", CancellationToken.None);
             }
             catch (HttpRequestException)
             {
@@ -67,6 +68,54 @@ public sealed class GetUserEditDetailsTests(CollectionFixture fixture) : IAsyncL
         details.ShouldNotBeNull();
         details.Email.ShouldBe(_email);
         details.Roles.ShouldContain("Admin");
+    }
+
+    [Fact]
+    public async Task ReturnsNoClubAdminClub_WhenUserIsNotClubAdmin()
+    {
+        // Act
+        UserEditDetails? details = await _authorizedHttpClient.GetFromJsonAsync<UserEditDetails>(
+            $"{BasePath}/{_userId}/edit", CancellationToken.None);
+
+        // Assert
+        details.ShouldNotBeNull();
+        details.ClubAdminClubId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ReturnsActiveClubAdminClub_WhenUserIsClubAdmin()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient);
+        await ClubAdminTestApi.AppointAsync(_authorizedHttpClient, _userId, clubId);
+
+        // Act
+        UserEditDetails? details = await _authorizedHttpClient.GetFromJsonAsync<UserEditDetails>(
+            $"{BasePath}/{_userId}/edit", CancellationToken.None);
+
+        // Assert
+        details.ShouldNotBeNull();
+        details.ClubAdminClubId.ShouldBe(clubId);
+    }
+
+    [Fact]
+    public async Task ListsOnlyIcelandicClubs_OrderedByTitle()
+    {
+        // Arrange
+        string prefix = Guid.NewGuid().ToString("N")[..8];
+        int laterClubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient, title: $"{prefix} B");
+        int earlierClubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient, title: $"{prefix} A");
+        int foreignClubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient, countryCode: "NOR", title: $"{prefix} C");
+
+        // Act
+        UserEditDetails? details = await _authorizedHttpClient.GetFromJsonAsync<UserEditDetails>(
+            $"{BasePath}/{_userId}/edit", CancellationToken.None);
+
+        // Assert
+        details.ShouldNotBeNull();
+        details.IcelandicClubs.Where(c => c.Title.StartsWith(prefix, StringComparison.Ordinal)).Select(c => c.Id)
+            .ShouldBe([earlierClubId, laterClubId]);
+        details.IcelandicClubs.ShouldNotContain(c => c.Id == foreignClubId);
     }
 
     [Fact]
