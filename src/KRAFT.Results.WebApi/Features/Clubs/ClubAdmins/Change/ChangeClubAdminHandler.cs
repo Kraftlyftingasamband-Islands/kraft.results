@@ -1,6 +1,9 @@
 using System.Data;
 
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -75,6 +78,14 @@ internal sealed class ChangeClubAdminHandler
                 {
                     _logger.LogWarning("Club with id '{ClubId}' is not Icelandic", clubId);
                     return Result.Failure(ClubAdminErrors.ClubNotIcelandic);
+                }
+
+                Athlete? athlete = await _dbContext.GetLinkedAthleteWithClubHistoryAsync(userId, cancellationToken);
+
+                if (athlete is not null && !ClubTimeline.Of(athlete.ClubHistory).StaysIn(club.ClubId, CurrentClub.Today()))
+                {
+                    _logger.LogWarning("User '{UserId}' cannot be admin of club '{ClubId}': their athlete is not in it from today on", userId, clubId);
+                    return Result.Failure(ClubAdminErrors.AthleteNotInClub);
                 }
             }
 

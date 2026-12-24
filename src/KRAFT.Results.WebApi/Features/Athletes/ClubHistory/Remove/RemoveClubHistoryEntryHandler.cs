@@ -47,7 +47,16 @@ internal sealed class RemoveClubHistoryEntryHandler(ILogger<RemoveClubHistoryEnt
             return result.Error;
         }
 
-        Result<int> synced = await resultClubSync.SyncAthleteAsync(athlete.AthleteId, before, ClubTimeline.Of(athlete.ClubHistory), cancellationToken);
+        ClubTimeline after = ClubTimeline.Of(athlete.ClubHistory);
+        Result stays = await dbContext.CheckClubAdminStaysAsync(athlete, after, cancellationToken);
+
+        if (stays.IsFailure)
+        {
+            logger.LogWarning("Failed to remove club history entry {EntryId} of athlete {Slug}: {Code}", clubHistoryEntryId, slug, stays.Error.Code);
+            return stays.Error;
+        }
+
+        Result<int> synced = await resultClubSync.SyncAthleteAsync(athlete.AthleteId, before, after, cancellationToken);
 
         if (synced.IsFailure)
         {

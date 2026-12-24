@@ -5,6 +5,7 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
 
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -24,12 +25,19 @@ public sealed class ChangeClubAdminTests(CollectionFixture fixture) : IAsyncDisp
     private readonly HttpClient _client = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _nonAdminClient = fixture.CreateNonAdminAuthorizedHttpClient();
     private readonly HttpClient _anonymousClient = fixture.Factory!.CreateClient();
+    private readonly List<ClaimTestUser> _users = [];
 
     public ValueTask DisposeAsync()
     {
         _client.Dispose();
         _nonAdminClient.Dispose();
         _anonymousClient.Dispose();
+
+        foreach (ClaimTestUser user in _users)
+        {
+            user.Client.Dispose();
+        }
+
         return ValueTask.CompletedTask;
     }
 
@@ -354,6 +362,106 @@ public sealed class ChangeClubAdminTests(CollectionFixture fixture) : IAsyncDisp
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    [Fact]
+    public async Task AppointsLinkedUser_ToTheAthletesClub()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_client);
+        (ClaimTestUser user, _) = await CreateLinkedUserAsync(clubId);
+
+        // Act
+        HttpResponseMessage response = await ClubAdminTestApi.ChangeAsync(_client, user.UserId, clubId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ClubAdminTestApi.GetClubAdminClubIdAsync(_client, user.UserId)).ShouldBe(clubId);
+    }
+
+    [Fact]
+    public async Task ReturnsConflict_WhenLinkedUserIsAppointedToAnotherClub()
+    {
+        // Arrange
+        int athleteClubId = await ClubAdminTestApi.CreateClubAsync(_client);
+        int otherClubId = await ClubAdminTestApi.CreateClubAsync(_client);
+        (ClaimTestUser user, _) = await CreateLinkedUserAsync(athleteClubId);
+
+        // Act
+        HttpResponseMessage response = await ClubAdminTestApi.ChangeAsync(_client, user.UserId, otherClubId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.ClubAdminsAthleteNotInClub);
+        (await GetRecordsAsync(user.UserId)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ReturnsConflict_WhenLinkedAthleteHasNoClubToday()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_client);
+        (ClaimTestUser user, string slug) = await CreateLinkedUserAsync(clubId);
+        int athleteId = await AthleteClaimTestApi.GetAthleteIdAsync(fixture, slug);
+        await fixture.ExecuteSqlAsync($"DELETE FROM ClubHistory WHERE AthleteId = {athleteId}");
+
+        // Act
+        HttpResponseMessage response = await ClubAdminTestApi.ChangeAsync(_client, user.UserId, clubId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.ClubAdminsAthleteNotInClub);
+    }
+
+    [Fact]
+    public async Task ReturnsConflict_WhenLinkedAthleteSwitchesClubLater()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_client);
+        int nextClubId = await ClubAdminTestApi.CreateClubAsync(_client);
+        (ClaimTestUser user, string slug) = await CreateLinkedUserAsync(clubId);
+        DateOnly later = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(2);
+        (await AthleteClaimTestApi.AddClubHistoryEntryAsync(_client, slug, nextClubId, later)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await ClubAdminTestApi.ChangeAsync(_client, user.UserId, clubId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.ClubAdminsAthleteNotInClub);
+    }
+
+    [Fact]
+    public async Task RemovesLinkedUsersAppointment()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_client);
+        (ClaimTestUser user, _) = await CreateLinkedUserAsync(clubId);
+        await ClubAdminTestApi.AppointAsync(_client, user.UserId, clubId);
+
+        // Act
+        HttpResponseMessage response = await ClubAdminTestApi.ChangeAsync(_client, user.UserId, null, confirmed: true);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ClubAdminTestApi.GetClubAdminClubIdAsync(_client, user.UserId)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task AppointsToAnyClub_AfterTheLinkIsUndone()
+    {
+        // Arrange
+        int athleteClubId = await ClubAdminTestApi.CreateClubAsync(_client);
+        int otherClubId = await ClubAdminTestApi.CreateClubAsync(_client);
+        (ClaimTestUser user, _) = await CreateLinkedUserAsync(athleteClubId);
+        (await AthleteClaimTestApi.PostAsync(user.Client, "/users/me/athlete/undo")).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await ClubAdminTestApi.ChangeAsync(_client, user.UserId, otherClubId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ClubAdminTestApi.GetClubAdminClubIdAsync(_client, user.UserId)).ShouldBe(otherClubId);
+    }
+
     private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
     {
         ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
@@ -375,6 +483,15 @@ public sealed class ChangeClubAdminTests(CollectionFixture fixture) : IAsyncDisp
             .Select(c => $"{c.Type}={c.Value}")
             .Order(StringComparer.Ordinal)
             .ToList();
+    }
+
+    private async Task<(ClaimTestUser User, string Slug)> CreateLinkedUserAsync(int clubId)
+    {
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_client, clubId: clubId, clubStartDate: new DateOnly(2020, 1, 1));
+        ClaimTestUser user = await AthleteClaimTestApi.CreateSignedInUserAsync(fixture, _client);
+        _users.Add(user);
+        await AthleteClaimTestApi.LinkAsync(_client, user, slug);
+        return (user, slug);
     }
 
     private async Task<List<ClubAdmin>> GetRecordsAsync(int userId)

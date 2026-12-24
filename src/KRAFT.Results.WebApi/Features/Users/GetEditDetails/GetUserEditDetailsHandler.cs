@@ -1,5 +1,8 @@
 using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Users;
+using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -23,7 +26,10 @@ internal sealed class GetUserEditDetailsHandler(ResultsDbContext dbContext)
                     .Where(a => a.UserId == x.UserId && a.EndedOn == null)
                     .Select(a => (int?)a.ClubId)
                     .FirstOrDefault(),
-                Array.Empty<ClubOption>()))
+                Array.Empty<ClubOption>(),
+                null,
+                null,
+                null))
             .FirstOrDefaultAsync(cancellationToken);
 
         if (user is null)
@@ -37,6 +43,23 @@ internal sealed class GetUserEditDetailsHandler(ResultsDbContext dbContext)
             .Select(c => new ClubOption(c.ClubId, c.Title))
             .ToListAsync(cancellationToken);
 
-        return user with { IcelandicClubs = icelandicClubs };
+        Athlete? athlete = await dbContext.GetLinkedAthleteWithClubHistoryAsync(userId, cancellationToken);
+
+        if (athlete is null)
+        {
+            return user with { IcelandicClubs = icelandicClubs };
+        }
+
+        ClubTimeline timeline = ClubTimeline.Of(athlete.ClubHistory);
+        DateOnly today = CurrentClub.Today();
+        int? clubToday = timeline.ClubIdOn(today);
+
+        return user with
+        {
+            IcelandicClubs = icelandicClubs,
+            LinkedAthleteName = $"{athlete.Firstname} {athlete.Lastname}",
+            LinkedAthleteClubId = clubToday is int clubId && timeline.StaysIn(clubId, today) ? clubId : null,
+            LinkedAthleteNextSwitch = timeline.NextSwitchAfter(today),
+        };
     }
 }

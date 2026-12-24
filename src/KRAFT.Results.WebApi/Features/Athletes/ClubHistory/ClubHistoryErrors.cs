@@ -31,10 +31,16 @@ internal static class ClubHistoryErrors
         ErrorCodes.ClubHistoryResultWouldLoseClub,
         "The change would leave a result that has a club without one.");
 
+    // The description is shown as is in the club history dialogs, so it is in Icelandic.
+    internal static Error AthleteIsClubAdmin(string athleteName, string clubTitle) => new(
+        ErrorCodes.ClubHistoryAthleteIsClubAdmin,
+        $"{athleteName} er stjórnandi félagsins {clubTitle}. Taka þarf það hlutverk af áður en skipt er um félag.");
+
     internal static bool IsConflict(string code) =>
         code is ErrorCodes.ClubHistoryOneSwitchPerYear
             or ErrorCodes.ClubHistoryDuplicateStartDate
             or ErrorCodes.ClubHistorySameClubInARow
             or ErrorCodes.ClubHistoryOnlyEntry
-            or ErrorCodes.ClubHistoryResultWouldLoseClub;
+            or ErrorCodes.ClubHistoryResultWouldLoseClub
+            or ErrorCodes.ClubHistoryAthleteIsClubAdmin;
 }

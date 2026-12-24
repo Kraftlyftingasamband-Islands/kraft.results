@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 
+using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
 
 using Shouldly;
@@ -18,6 +20,7 @@ public sealed class GetUserEditDetailsTests(CollectionFixture fixture) : IAsyncL
     private readonly HttpClient _authorizedHttpClient = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _nonAdminHttpClient = fixture.CreateNonAdminAuthorizedHttpClient();
     private readonly HttpClient _unauthorizedHttpClient = fixture.Factory!.CreateClient();
+    private readonly List<ClaimTestUser> _users = [];
 
     private int _userId;
     private string _email = string.Empty;
@@ -51,6 +54,11 @@ public sealed class GetUserEditDetailsTests(CollectionFixture fixture) : IAsyncL
         _authorizedHttpClient.Dispose();
         _nonAdminHttpClient.Dispose();
         _unauthorizedHttpClient.Dispose();
+
+        foreach (ClaimTestUser user in _users)
+        {
+            user.Client.Dispose();
+        }
     }
 
     [Fact]
@@ -96,6 +104,75 @@ public sealed class GetUserEditDetailsTests(CollectionFixture fixture) : IAsyncL
         // Assert
         details.ShouldNotBeNull();
         details.ClubAdminClubId.ShouldBe(clubId);
+    }
+
+    [Fact]
+    public async Task ReturnsNoLinkedAthlete_WhenUserHasNoAthlete()
+    {
+        // Act
+        UserEditDetails? details = await _authorizedHttpClient.GetFromJsonAsync<UserEditDetails>(
+            $"{BasePath}/{_userId}/edit", CancellationToken.None);
+
+        // Assert
+        details!.LinkedAthleteName.ShouldBeNull();
+        details.LinkedAthleteClubId.ShouldBeNull();
+        details.LinkedAthleteNextSwitch.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ReturnsLinkedAthletesClub_WhenAthleteStaysInIt()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient);
+        (ClaimTestUser user, string slug) = await CreateLinkedUserAsync(clubId);
+
+        // Act
+        UserEditDetails? details = await _authorizedHttpClient.GetFromJsonAsync<UserEditDetails>(
+            $"{BasePath}/{user.UserId}/edit", CancellationToken.None);
+
+        // Assert
+        details!.LinkedAthleteName.ShouldBe(await GetAthleteNameAsync(slug));
+        details.LinkedAthleteClubId.ShouldBe(clubId);
+        details.LinkedAthleteNextSwitch.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ReturnsNextSwitchAndNoClub_WhenLinkedAthleteSwitchesClubLater()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient);
+        int nextClubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient);
+        (ClaimTestUser user, string slug) = await CreateLinkedUserAsync(clubId);
+        DateOnly later = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(2);
+        (await AthleteClaimTestApi.AddClubHistoryEntryAsync(_authorizedHttpClient, slug, nextClubId, later)).EnsureSuccessStatusCode();
+
+        // Act
+        UserEditDetails? details = await _authorizedHttpClient.GetFromJsonAsync<UserEditDetails>(
+            $"{BasePath}/{user.UserId}/edit", CancellationToken.None);
+
+        // Assert
+        details!.LinkedAthleteName.ShouldNotBeNull();
+        details.LinkedAthleteClubId.ShouldBeNull();
+        details.LinkedAthleteNextSwitch.ShouldBe(later);
+    }
+
+    [Fact]
+    public async Task ReturnsNoClub_WhenLinkedAthleteHasNoClubToday()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient);
+        (ClaimTestUser user, string slug) = await CreateLinkedUserAsync(clubId);
+        int athleteId = await AthleteClaimTestApi.GetAthleteIdAsync(fixture, slug);
+        await fixture.ExecuteSqlAsync($"DELETE FROM ClubHistory WHERE AthleteId = {athleteId}");
+
+        // Act
+        UserEditDetails? details = await _authorizedHttpClient.GetFromJsonAsync<UserEditDetails>(
+            $"{BasePath}/{user.UserId}/edit", CancellationToken.None);
+
+        // Assert
+        details!.LinkedAthleteName.ShouldNotBeNull();
+        details.LinkedAthleteClubId.ShouldBeNull();
+        details.LinkedAthleteNextSwitch.ShouldBeNull();
     }
 
     [Fact]
@@ -151,5 +228,20 @@ public sealed class GetUserEditDetailsTests(CollectionFixture fixture) : IAsyncL
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    private async Task<(ClaimTestUser User, string Slug)> CreateLinkedUserAsync(int clubId)
+    {
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_authorizedHttpClient, clubId: clubId, clubStartDate: new DateOnly(2020, 1, 1));
+        ClaimTestUser user = await AthleteClaimTestApi.CreateSignedInUserAsync(fixture, _authorizedHttpClient);
+        _users.Add(user);
+        await AthleteClaimTestApi.LinkAsync(_authorizedHttpClient, user, slug);
+        return (user, slug);
+    }
+
+    private async Task<string> GetAthleteNameAsync(string slug)
+    {
+        List<AthleteSummary>? athletes = await _authorizedHttpClient.GetFromJsonAsync<List<AthleteSummary>>("/athletes", CancellationToken.None);
+        return athletes!.Single(a => a.Slug == slug).Name;
     }
 }

@@ -6,6 +6,7 @@ using KRAFT.Results.Contracts.Claims;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
 
 using Microsoft.Data.SqlClient;
 
@@ -548,6 +549,85 @@ public sealed class AthleteClaimTests(CollectionFixture fixture) : IAsyncDisposa
 
         // Assert
         exception.Number.ShouldBe(DuplicateKeyInUniqueIndexErrorNumber);
+    }
+
+    [Fact]
+    public async Task ApprovesClaim_WhenClubAdminClaimsAthleteOfTheirClub()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin, clubId: clubId, clubStartDate: new DateOnly(2020, 1, 1));
+        ClaimTestUser user = await CreateUserAsync();
+        await ClubAdminTestApi.AppointAsync(_admin, user.UserId, clubId);
+        int claimId = await AthleteClaimTestApi.RequestClaimAsync(user.Client, slug);
+
+        // Act
+        HttpResponseMessage response = await AthleteClaimTestApi.PostAsync(_admin, $"/claims/{claimId}/approve");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await AthleteClaimTestApi.GetClaimAsync(fixture, claimId)).Status.ShouldBe(AthleteClaimStatus.Approved);
+    }
+
+    [Fact]
+    public async Task ReturnsConflictAndKeepsClaimWaiting_WhenClubAdminClaimsAthleteOfAnotherClub()
+    {
+        // Arrange
+        int adminClubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        int athleteClubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin, clubId: athleteClubId, clubStartDate: new DateOnly(2020, 1, 1));
+        ClaimTestUser user = await CreateUserAsync();
+        await ClubAdminTestApi.AppointAsync(_admin, user.UserId, adminClubId);
+        int claimId = await AthleteClaimTestApi.RequestClaimAsync(user.Client, slug);
+
+        // Act
+        HttpResponseMessage response = await AthleteClaimTestApi.PostAsync(_admin, $"/claims/{claimId}/approve");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.AthleteClaimsClubAdminOfOtherClub);
+        (await AthleteClaimTestApi.GetClaimAsync(fixture, claimId)).Status.ShouldBe(AthleteClaimStatus.Waiting);
+    }
+
+    [Fact]
+    public async Task ReturnsConflict_WhenClubAdminClaimsAthleteWithNoClub()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin, clubId: clubId, clubStartDate: new DateOnly(2020, 1, 1));
+        int athleteId = await AthleteClaimTestApi.GetAthleteIdAsync(fixture, slug);
+        await fixture.ExecuteSqlAsync($"DELETE FROM ClubHistory WHERE AthleteId = {athleteId}");
+        ClaimTestUser user = await CreateUserAsync();
+        await ClubAdminTestApi.AppointAsync(_admin, user.UserId, clubId);
+        int claimId = await AthleteClaimTestApi.RequestClaimAsync(user.Client, slug);
+
+        // Act
+        HttpResponseMessage response = await AthleteClaimTestApi.PostAsync(_admin, $"/claims/{claimId}/approve");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.AthleteClaimsClubAdminOfOtherClub);
+    }
+
+    [Fact]
+    public async Task ReturnsConflict_WhenClubAdminClaimsAthleteWhoSwitchesClubLater()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        int nextClubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin, clubId: clubId, clubStartDate: new DateOnly(2020, 1, 1));
+        (await AthleteClaimTestApi.AddClubHistoryEntryAsync(_admin, slug, nextClubId, DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(2)))
+            .EnsureSuccessStatusCode();
+        ClaimTestUser user = await CreateUserAsync();
+        await ClubAdminTestApi.AppointAsync(_admin, user.UserId, clubId);
+        int claimId = await AthleteClaimTestApi.RequestClaimAsync(user.Client, slug);
+
+        // Act
+        HttpResponseMessage response = await AthleteClaimTestApi.PostAsync(_admin, $"/claims/{claimId}/approve");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.AthleteClaimsClubAdminOfOtherClub);
     }
 
     private async Task<ClaimTestUser> CreateUserAsync()

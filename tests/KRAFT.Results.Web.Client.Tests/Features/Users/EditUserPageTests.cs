@@ -643,7 +643,10 @@ public sealed class EditUserPageTests : IDisposable
             Email: "jon@example.com",
             Roles: ["Admin"],
             ClubAdminClubId: clubAdminClubId,
-            IcelandicClubs: [new ClubOption(ArmannId, "Ármann"), new ClubOption(StjarnanId, "Stjarnan")]);
+            IcelandicClubs: [new ClubOption(ArmannId, "Ármann"), new ClubOption(StjarnanId, "Stjarnan")],
+            LinkedAthleteName: null,
+            LinkedAthleteClubId: null,
+            LinkedAthleteNextSwitch: null);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

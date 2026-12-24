@@ -17,9 +17,14 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
 
 internal static class AthleteClaimTestApi
 {
-    internal static async Task<string> CreateAthleteAsync(HttpClient adminClient, DateOnly? dateOfBirth = null)
+    internal static async Task<string> CreateAthleteAsync(HttpClient adminClient, DateOnly? dateOfBirth = null, int? clubId = null, DateOnly? clubStartDate = null)
     {
         CreateAthleteCommandBuilder builder = new();
+
+        if (clubId is not null)
+        {
+            builder.WithClubId(clubId).WithClubStartDate(clubStartDate);
+        }
 
         if (dateOfBirth is not null)
         {
@@ -67,6 +72,12 @@ internal static class AthleteClaimTestApi
         AthleteClaimState? state = await response.Content.ReadFromJsonAsync<AthleteClaimState>(CancellationToken.None);
         return state!.ClaimId!.Value;
     }
+
+    internal static Task<HttpResponseMessage> AddClubHistoryEntryAsync(HttpClient adminClient, string slug, int clubId, DateOnly startDate) =>
+        adminClient.PostAsJsonAsync(
+            $"/athletes/{slug}/clubhistory",
+            new AddClubHistoryEntryCommand(clubId, startDate, HasBoardExemption: true),
+            CancellationToken.None);
 
     internal static Task<HttpResponseMessage> PostAsync(HttpClient client, string path) =>
         client.PostAsync(path, null, CancellationToken.None);

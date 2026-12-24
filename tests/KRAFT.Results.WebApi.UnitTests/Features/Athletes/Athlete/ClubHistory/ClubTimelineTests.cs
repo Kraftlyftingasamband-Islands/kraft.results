@@ -53,10 +53,107 @@ public sealed class ClubTimelineTests
         club.ShouldBeNull();
     }
 
-    private ClubTimeline CreateTimeline()
+    [Fact]
+    public void StaysIn_IsTrue_WhenInTheClubTodayAndNoLaterEntry()
+    {
+        // Arrange
+        ClubTimeline timeline = CreateTimeline();
+
+        // Act
+        bool stays = timeline.StaysIn(_clubB.ClubId, Switched);
+
+        // Assert
+        stays.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void StaysIn_IsFalse_WhenInAnotherClubToday()
+    {
+        // Arrange
+        ClubTimeline timeline = CreateTimeline();
+
+        // Act
+        bool stays = timeline.StaysIn(_clubA.ClubId, Switched);
+
+        // Assert
+        stays.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void StaysIn_IsFalse_WhenInNoClubToday()
+    {
+        // Arrange
+        ClubTimeline timeline = CreateTimeline();
+
+        // Act
+        bool stays = timeline.StaysIn(_clubA.ClubId, Joined.AddDays(-1));
+
+        // Assert
+        stays.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void StaysIn_IsFalse_WhenALaterEntrySwitchesAway()
+    {
+        // Arrange
+        ClubTimeline timeline = CreateTimeline();
+
+        // Act
+        bool stays = timeline.StaysIn(_clubA.ClubId, Switched.AddDays(-1));
+
+        // Assert
+        stays.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void StaysIn_IsFalse_WhenALaterEntrySwitchesAwayAndBack()
+    {
+        // Arrange
+        ClubTimeline timeline = CreateTimeline(new DateOnly(2023, 6, 1));
+
+        // Act
+        bool stays = timeline.StaysIn(_clubA.ClubId, Switched.AddDays(-1));
+
+        // Assert
+        stays.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void NextSwitchAfter_GivesTheFirstLaterStartDate()
+    {
+        // Arrange
+        ClubTimeline timeline = CreateTimeline(new DateOnly(2023, 6, 1));
+
+        // Act
+        DateOnly? next = timeline.NextSwitchAfter(Joined);
+
+        // Assert
+        next.ShouldBe(Switched);
+    }
+
+    [Fact]
+    public void NextSwitchAfter_GivesNothing_WhenNoEntryStartsLater()
+    {
+        // Arrange
+        ClubTimeline timeline = CreateTimeline();
+
+        // Act
+        DateOnly? next = timeline.NextSwitchAfter(Switched);
+
+        // Assert
+        next.ShouldBeNull();
+    }
+
+    private ClubTimeline CreateTimeline(DateOnly? returnedToA = null)
     {
         WebApi.Features.Athletes.Athlete athlete = ClubHistoryTestAthlete.CreateAthlete(_clubA, Joined);
         ClubHistoryTestAthlete.Add(athlete, _clubB, Switched);
+
+        if (returnedToA is not null)
+        {
+            ClubHistoryTestAthlete.Add(athlete, _clubA, returnedToA.Value);
+        }
+
         return ClubTimeline.Of(athlete.ClubHistory);
     }
 }

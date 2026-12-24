@@ -22,4 +22,16 @@ internal sealed class ClubTimeline
             .Where(e => e.StartDate <= day)
             .Select(e => (int?)e.ClubId)
             .FirstOrDefault();
+
+    // A club admin's athlete must be in the club they administer today and at every later recorded date
+    // (DOMAIN.md § Club admin).
+    internal bool StaysIn(int clubId, DateOnly today) =>
+        ClubIdOn(today) == clubId
+        && _entries.Where(e => e.StartDate > today).All(e => e.ClubId == clubId);
+
+    internal DateOnly? NextSwitchAfter(DateOnly today) =>
+        _entries
+            .Where(e => e.StartDate > today)
+            .Select(e => (DateOnly?)e.StartDate)
+            .LastOrDefault();
 }

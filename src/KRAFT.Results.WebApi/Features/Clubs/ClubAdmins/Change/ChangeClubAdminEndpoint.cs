@@ -27,7 +27,8 @@ internal static class ChangeClubAdminEndpoint
                 {
                     UserErrors.UserNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     ClubErrors.ClubNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
-                    ClubAdminErrors.LastClubAdminCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+                    ClubAdminErrors.LastClubAdminCode or ClubAdminErrors.AthleteNotInClubCode =>
+                        TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     UserErrors.UserNameClaimMissingCode => TypedResults.Unauthorized(),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                 });
