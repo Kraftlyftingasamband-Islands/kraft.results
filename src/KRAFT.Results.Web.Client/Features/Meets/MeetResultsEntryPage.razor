@@ -6,6 +6,7 @@
 
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.Nominations
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Entry
 
 @implements IDisposable
@@ -25,6 +26,7 @@
                 _lastPageData = pageData;
                 Meet = pageData.Meet;
                 Participations = pageData.Participations;
+                AwaitingLifters = pageData.Awaiting;
                 Disciplines = [.. pageData.Meet.Disciplines.OrderBy(d => (byte)d)];
             }
         }
@@ -48,6 +50,7 @@
                                     MeetTitle="@Meet.Title"
                                     IsInternational="Meet.IsInternational"
                                     RegisteredAthletes="@Participations.Select(p => p.AthleteSlug).ToHashSet()"
+                                    RegisteredClasses="@AwaitingLifters.ToDictionary(l => l.AthleteSlug, l => l.WeightCategory)"
                                     OnParticipantAdded="OnParticipantAdded" />
 
                 <div class="entry-status-row">
@@ -61,6 +64,11 @@
                                      OnRetry="_saves.RetryAsync" />
                 </div>
             </div>
+
+            <AwaitingWeighIn MeetId="Meet.MeetId"
+                             MeetSlug="@Slug"
+                             Lifters="AwaitingLifters"
+                             OnWeighedIn="OnParticipantAdded" />
         }
 
         <CascadingValue Value="_saves" IsFixed="true">
@@ -94,7 +102,8 @@
 @code {
     private sealed record EntryPageData(
         MeetDetails Meet,
-        IReadOnlyList<MeetParticipation> Participations);
+        IReadOnlyList<MeetParticipation> Participations,
+        IReadOnlyList<AwaitingWeighInLifter> Awaiting);
 
     private readonly EntrySaveTracker _saves = new();
     private bool _sessionEnded;
@@ -110,6 +119,9 @@
 
     private MeetDetails? Meet;
     private IReadOnlyList<MeetParticipation> Participations = [];
+
+    // Registered lifters without a participation, under "Bíða vigtunar".
+    private IReadOnlyList<AwaitingWeighInLifter> AwaitingLifters = [];
 
     // Every discipline of the meet has its fields, before any attempt is typed.
     private IReadOnlyList<Discipline> Disciplines = [];
@@ -150,7 +162,20 @@
         IReadOnlyList<MeetParticipation> participations =
             await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
 
-        return new EntryPageData(meet, participations);
+        return new EntryPageData(meet, participations, await LoadAwaitingAsync());
+    }
+
+    // The list is an aid to typing results; the page works without it.
+    private async Task<IReadOnlyList<AwaitingWeighInLifter>> LoadAwaitingAsync()
+    {
+        try
+        {
+            return await HttpClient.GetFromJsonAsync<IReadOnlyList<AwaitingWeighInLifter>>($"/meets/{Slug}/nominations/awaiting-weigh-in") ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            return AwaitingLifters;
+        }
     }
 
     protected override void OnInitialized()
@@ -187,6 +212,7 @@
         {
             Participations = await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
             _highlightedId = highlightedId;
+            AwaitingLifters = await LoadAwaitingAsync();
         }
         catch (HttpRequestException)
         {

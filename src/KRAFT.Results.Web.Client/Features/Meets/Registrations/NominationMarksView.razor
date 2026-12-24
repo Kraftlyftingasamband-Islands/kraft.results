@@ -1,6 +1,10 @@
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Contracts.Nominations
 
+@if (Marks.DidNotCompete)
+{
+    <span class="claim-pill nomination-mark">@NominationText.DidNotCompete</span>
+}
 @if (Marks.RegisteredAfterDeadline)
 {
     <span class="claim-pill claim-pill--waiting nomination-mark">@NominationText.RegisteredAfterDeadline</span>

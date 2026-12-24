@@ -461,18 +461,35 @@
 
     private async Task SaveDetailsAsync(UpdateParticipationCommand command)
     {
-        await ChangeParticipantAsync(() => HttpClient.PatchAsJsonAsync(
-            $"/meets/{_participation.MeetId}/participations/{_participation.ParticipationId}",
-            command));
+        await ChangeParticipantAsync(
+            () => HttpClient.PatchAsJsonAsync(
+                $"/meets/{_participation.MeetId}/participations/{_participation.ParticipationId}",
+                command),
+            code => code == ErrorCodes.MeetsOutsideRegisteredWeightClass
+                ? EntryText.AddParticipantError(code, command.BodyWeight, _participation.RegisteredWeightCategory)
+                : EditError);
     }
 
     private async Task RemoveAsync()
     {
-        await ChangeParticipantAsync(() => HttpClient.DeleteAsync(
-            $"/meets/{_participation.MeetId}/participants/{_participation.ParticipationId}"));
+        await ChangeParticipantAsync(
+            () => HttpClient.DeleteAsync($"/meets/{_participation.MeetId}/participants/{_participation.ParticipationId}"),
+            _ => EditError);
     }
 
-    private async Task ChangeParticipantAsync(Func<Task<HttpResponseMessage>> send)
+    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            return (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Code;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    private async Task ChangeParticipantAsync(Func<Task<HttpResponseMessage>> send, Func<string?, string> errorFor)
     {
         try
         {
@@ -483,7 +500,7 @@
 
             if (!response.IsSuccessStatusCode)
             {
-                _editErrorMessage = EditError;
+                _editErrorMessage = errorFor(await ReadErrorCodeAsync(response));
                 return;
             }
 

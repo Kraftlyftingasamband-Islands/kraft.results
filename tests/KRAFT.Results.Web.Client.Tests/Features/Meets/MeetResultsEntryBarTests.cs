@@ -10,6 +10,7 @@ using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Web.Client.Features.Meets;
 using KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
 
@@ -399,6 +400,25 @@ public sealed class MeetResultsEntryBarTests : IDisposable
     }
 
     [Fact]
+    public void ShowsRegisteredClassMessage_WhenRegisteredLifterIsOutsideRegisteredClass()
+    {
+        // Arrange
+        _api.Awaiting = [new AwaitingWeighInLifter("jon-jonsson", "Jón Jónsson", "junior", "Unglingaflokkur", 4, "74", "Ármann")];
+        _api.PostStatus = HttpStatusCode.Conflict;
+        _api.PostErrorCode = ErrorCodes.MeetsOutsideRegisteredWeightClass;
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        ChooseAthlete(cut, "Jón");
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+
+        // Act
+        cut.Find("#bodyweight-input").Input("82,45");
+        cut.Find(".add-participant-form form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".form-error").TextContent.ShouldBe("82,45 kg er utan 74 kg flokks"));
+    }
+
+    [Fact]
     public void ShowsNoWeightClassMessageAndKeepsValues_WhenNoClassMatchesBodyWeight()
     {
         // Arrange
@@ -676,6 +696,10 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
         public HttpStatusCode PostStatus { get; set; } = HttpStatusCode.Created;
 
+        public string? PostErrorCode { get; set; }
+
+        public List<AwaitingWeighInLifter> Awaiting { get; set; } = [];
+
         public List<MeetParticipation> Participations { get; set; } = [];
 
         public bool SearchFails { get; set; }
@@ -721,6 +745,11 @@ public sealed class MeetResultsEntryBarTests : IDisposable
                 return Json(Clubs);
             }
 
+            if (path.EndsWith("/nominations/awaiting-weigh-in", StringComparison.Ordinal))
+            {
+                return Json(Awaiting);
+            }
+
             if (path.Contains("/attempts/", StringComparison.Ordinal))
             {
                 AttemptWrites.Add($"{request.Method} {path}");
@@ -746,6 +775,11 @@ public sealed class MeetResultsEntryBarTests : IDisposable
                     {
                         Content = JsonContent.Create(new ErrorResponse("Meets.NoMatchingWeightCategory", "No class")),
                     };
+                }
+
+                if (PostStatus != HttpStatusCode.Created && PostErrorCode is not null)
+                {
+                    return new HttpResponseMessage(PostStatus) { Content = JsonContent.Create(new ErrorResponse(PostErrorCode, "Refused")) };
                 }
 
                 if (PostStatus != HttpStatusCode.Created)

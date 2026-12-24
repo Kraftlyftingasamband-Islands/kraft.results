@@ -1,0 +1,37 @@
+.awaiting-weigh-in {
+    margin-block-end: 1.375rem;
+}
+
+.awaiting-input {
+    flex: none;
+    width: 7rem;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: var(--text-base);
+}
+
+.awaiting-input--bad {
+    border-color: var(--color-danger);
+}
+
+.awaiting-error {
+    color: var(--color-danger-dark);
+    font-weight: 600;
+}
+
+.awaiting-note {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.awaiting-note a {
+    color: var(--color-primary);
+}
+
+@media (max-width: 640px) {
+    .awaiting-input {
+        flex: 1 1 auto;
+        width: auto;
+    }
+}
