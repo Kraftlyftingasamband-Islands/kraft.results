@@ -7,6 +7,9 @@
 @using System.ComponentModel.DataAnnotations
 @using System.Net
 @using System.Security.Claims
+@using System.Text.Json
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Clubs
 @using KRAFT.Results.Contracts.Users
 @using KRAFT.Results.Web.Client.Components
 
@@ -25,6 +28,8 @@
                 _lastUserData = data;
                 _model = data.Model;
                 _isSelfEdit = data.IsSelfEdit;
+                _icelandicClubs = data.IcelandicClubs;
+                _savedClubAdminClubId = data.Model.ClubAdminClubId;
                 _savedSnapshot = FormSnapshot.Of(_model);
             }
         }
@@ -91,6 +96,22 @@
                         {
                             <p class="role-note">Þú getur ekki breytt hlutverki þíns eigin aðgangs</p>
                         }
+
+                        <div class="club-admin-field">
+                            <label class="form-label" for="club-admin">Stjórnandi félags</label>
+                            <InputSelect id="club-admin"
+                                         class="form-input form-select"
+                                         aria-describedby="club-admin-hint"
+                                         @bind-Value="_model.ClubAdminClubId"
+                                         disabled="@_isLoading">
+                                <option value="">Ekkert félag</option>
+                                @foreach (ClubOption club in _icelandicClubs)
+                                {
+                                    <option value="@club.Id">@club.Title</option>
+                                }
+                            </InputSelect>
+                            <span class="form-hint" id="club-admin-hint">Ekki tengdur keppanda. Má velja hvaða íslenska félag sem er.</span>
+                        </div>
                     </fieldset>
                 </div>
 
@@ -122,11 +143,26 @@
                        OnConfirm="HandleDelete"
                        ErrorMessage="@_deleteErrorMessage"
                        IsLoading="_isDeleting" />
+
+        <ConfirmDialog @ref="_lastClubAdminDialog"
+                       Id="last-club-admin-dialog"
+                       Title="Félagið verður án stjórnanda"
+                       Message="@LastClubAdminMessage"
+                       ConfirmLabel="Fjarlægja samt"
+                       OnConfirm="HandleLastClubAdminConfirmed"
+                       ErrorMessage="@_lastClubAdminErrorMessage"
+                       IsLoading="_isConfirmingLastClubAdmin" />
     </ChildContent>
 </DataLoader>
 
 @code {
-    private sealed record EditUserData(EditUserModel Model, bool IsSelfEdit);
+    private sealed record EditUserData(EditUserModel Model, bool IsSelfEdit, IReadOnlyList<ClubOption> IcelandicClubs);
+
+    private enum LastClubAdminAction
+    {
+        Save,
+        Delete,
+    }
 
     [Parameter]
     public int UserId { get; set; }
@@ -138,7 +174,13 @@
     private string? _deleteErrorMessage;
     private bool _isDeleting;
     private ConfirmDialog? _deleteDialog;
-    private FormSnapshot _savedSnapshot = new(string.Empty, string.Empty, string.Empty, string.Empty);
+    private ConfirmDialog? _lastClubAdminDialog;
+    private LastClubAdminAction _lastClubAdminAction;
+    private string? _lastClubAdminErrorMessage;
+    private bool _isConfirmingLastClubAdmin;
+    private IReadOnlyList<ClubOption> _icelandicClubs = [];
+    private int? _savedClubAdminClubId;
+    private FormSnapshot _savedSnapshot = new(string.Empty, string.Empty, string.Empty, string.Empty, null);
     private bool _isSelfEdit;
     private sealed record RoleOption(string Role, string Label, string Hint);
 
@@ -147,13 +189,25 @@
         new("Admin", "Stjórnandi", "Getur breytt öllu, líka notendum og félögum"),
     ];
 
-    private sealed record FormSnapshot(string FirstName, string LastName, string Email, string Roles)
+    private sealed record FormSnapshot(string FirstName, string LastName, string Email, string Roles, int? ClubAdminClubId)
     {
         public static FormSnapshot Of(EditUserModel model) => new(
             model.FirstName,
             model.LastName,
             model.Email,
-            string.Join(',', model.Roles.Order(StringComparer.Ordinal)));
+            string.Join(',', model.Roles.Order(StringComparer.Ordinal)),
+            model.ClubAdminClubId);
+    }
+
+    private string LastClubAdminMessage
+    {
+        get
+        {
+            string name = $"{_model.FirstName} {_model.LastName}";
+            string? club = _icelandicClubs.FirstOrDefault(c => c.Id == _savedClubAdminClubId)?.Title;
+            string role = club is null ? $"{name} er eini stjórnandi félagsins." : $"{name} er eini stjórnandi félagsins {club}.";
+            return $"{role} Enginn getur þá skráð keppendur félagsins nema KRAFT.";
+        }
     }
 
     private bool HasUnsavedChanges() => FormSnapshot.Of(_model) != _savedSnapshot;
@@ -200,9 +254,10 @@
             LastName = user.LastName,
             Email = user.Email ?? string.Empty,
             Roles = [..user.Roles],
+            ClubAdminClubId = user.ClubAdminClubId,
         };
 
-        return new EditUserData(model, isSelfEdit);
+        return new EditUserData(model, isSelfEdit, user.IcelandicClubs);
     }
 
     private async Task HandleSubmit()
@@ -258,8 +313,24 @@
                 return;
             }
 
-            _savedSnapshot = FormSnapshot.Of(_model);
-            NavigationManager.NavigateTo("/users");
+            if (_model.ClubAdminClubId != _savedClubAdminClubId)
+            {
+                HttpResponseMessage clubAdminResponse = await SendClubAdminChangeAsync(confirmed: false);
+
+                if (await IsLastClubAdminConflictAsync(clubAdminResponse))
+                {
+                    await ShowLastClubAdminDialog(LastClubAdminAction.Save);
+                    return;
+                }
+
+                if (!clubAdminResponse.IsSuccessStatusCode)
+                {
+                    _errorMessage = "Villa kom upp við að breyta stjórnanda félags.";
+                    return;
+                }
+            }
+
+            LeaveAfterSave();
         }
         catch (HttpRequestException)
         {
@@ -268,6 +339,72 @@
         finally
         {
             _isLoading = false;
+        }
+    }
+
+    private Task<HttpResponseMessage> SendClubAdminChangeAsync(bool confirmed) =>
+        HttpClient.PutAsJsonAsync($"/users/{UserId}/club-admin", new ChangeClubAdminCommand(_model.ClubAdminClubId, confirmed));
+
+    private static async Task<bool> IsLastClubAdminConflictAsync(HttpResponseMessage response)
+    {
+        if (response.StatusCode != HttpStatusCode.Conflict)
+        {
+            return false;
+        }
+
+        try
+        {
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            return error?.Code == ErrorCodes.ClubAdminsLastClubAdmin;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private void LeaveAfterSave()
+    {
+        // Leaving discards nothing, so the leave warning must not fire.
+        _savedSnapshot = FormSnapshot.Of(_model);
+        NavigationManager.NavigateTo("/users");
+    }
+
+    private async Task ShowLastClubAdminDialog(LastClubAdminAction action)
+    {
+        _lastClubAdminAction = action;
+        _lastClubAdminErrorMessage = null;
+        await (_lastClubAdminDialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task HandleLastClubAdminConfirmed()
+    {
+        _isConfirmingLastClubAdmin = true;
+        _lastClubAdminErrorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = _lastClubAdminAction == LastClubAdminAction.Delete
+                ? await HttpClient.DeleteAsync($"/users/{UserId}?confirmed=true")
+                : await SendClubAdminChangeAsync(confirmed: true);
+
+            if (response.IsSuccessStatusCode)
+            {
+                LeaveAfterSave();
+                return;
+            }
+
+            _lastClubAdminErrorMessage = response.StatusCode == HttpStatusCode.NotFound
+                ? "Notandi eða félag fannst ekki."
+                : "Villa kom upp. Reyndu aftur síðar.";
+        }
+        catch (HttpRequestException)
+        {
+            _lastClubAdminErrorMessage = "Villa kom upp. Reyndu aftur síðar.";
+        }
+        finally
+        {
+            _isConfirmingLastClubAdmin = false;
         }
     }
 
@@ -291,6 +428,13 @@
                 // Deleting discards the form, so the leave warning must not fire.
                 _savedSnapshot = FormSnapshot.Of(_model);
                 NavigationManager.NavigateTo("/users");
+                return;
+            }
+
+            if (await IsLastClubAdminConflictAsync(response))
+            {
+                await (_deleteDialog?.CloseAsync() ?? Task.CompletedTask);
+                await ShowLastClubAdminDialog(LastClubAdminAction.Delete);
                 return;
             }
 
@@ -324,5 +468,7 @@
         public string Email { get; set; } = string.Empty;
 
         public List<string> Roles { get; set; } = [];
+
+        public int? ClubAdminClubId { get; set; }
     }
 }

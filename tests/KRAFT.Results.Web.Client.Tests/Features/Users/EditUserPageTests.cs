@@ -5,6 +5,8 @@ using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
 
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Users;
 
@@ -17,8 +19,13 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Users;
 
 public sealed class EditUserPageTests : IDisposable
 {
+    private const int ArmannId = 1;
+    private const int StjarnanId = 2;
+
     private readonly BunitContext _context = new();
     private readonly List<ChangeUserRoleCommand> _roleChanges = [];
+    private readonly List<ChangeClubAdminCommand> _clubAdminChanges = [];
+    private readonly List<string> _deleteUris = [];
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -248,7 +255,7 @@ public sealed class EditUserPageTests : IDisposable
     public void ShowsErrorInDialogAndStays_WhenDeleteFails(HttpStatusCode status, string expectedError)
     {
         // Arrange
-        RegisterHttpClient(onDelete: () => new HttpResponseMessage(status));
+        RegisterHttpClient(onDelete: _ => new HttpResponseMessage(status));
         IRenderedComponent<EditUserPage> cut = RenderLoaded();
         NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
 
@@ -265,7 +272,7 @@ public sealed class EditUserPageTests : IDisposable
     public void ShowsErrorInDialogAndStays_WhenDeleteRequestThrows()
     {
         // Arrange
-        RegisterHttpClient(onDelete: () => throw new HttpRequestException("Server error"));
+        RegisterHttpClient(onDelete: _ => throw new HttpRequestException("Server error"));
         IRenderedComponent<EditUserPage> cut = RenderLoaded();
         NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
 
@@ -281,7 +288,7 @@ public sealed class EditUserPageTests : IDisposable
     public void ClearsDeleteError_WhenDialogIsOpenedAgain()
     {
         // Arrange
-        RegisterHttpClient(onDelete: () => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        RegisterHttpClient(onDelete: _ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
         IRenderedComponent<EditUserPage> cut = RenderLoaded();
         cut.Find("#delete-user-dialog .btn-confirm").Click();
         cut.WaitForAssertion(() => cut.Find("#delete-user-dialog .confirm-dialog-error"));
@@ -297,7 +304,7 @@ public sealed class EditUserPageTests : IDisposable
     public void LeavesWithoutAsking_AfterDeleteWithUnsavedChanges()
     {
         // Arrange
-        RegisterHttpClient(onDelete: () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        RegisterHttpClient(onDelete: _ => new HttpResponseMessage(HttpStatusCode.NoContent));
         IRenderedComponent<EditUserPage> cut = RenderLoaded();
         cut.Find("#firstname").Change("Nyr");
         NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
@@ -310,10 +317,237 @@ public sealed class EditUserPageTests : IDisposable
         _context.JSInterop.VerifyNotInvoke("confirm");
     }
 
+    [Fact]
+    public void ShowsClubAdminPicker_WithNoClubAndEveryIcelandicClub()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+
+        // Assert
+        cut.Find("label[for='club-admin']").TextContent.Trim().ShouldBe("Stjórnandi félags");
+        cut.FindAll("#club-admin option").Select(o => o.TextContent.Trim()).ToList()
+            .ShouldBe(["Ekkert félag", "Ármann", "Stjarnan"]);
+        cut.Find("#club-admin-hint").TextContent.Trim().ShouldBe("Ekki tengdur keppanda. Má velja hvaða íslenska félag sem er.");
+    }
+
+    [Fact]
+    public void SelectsNoClub_WhenUserIsNotClubAdmin()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+
+        // Assert
+        cut.Find("#club-admin").GetAttribute("value").ShouldBeNullOrEmpty();
+    }
+
+    [Fact]
+    public void SelectsActiveClub_WhenUserIsClubAdmin()
+    {
+        // Arrange
+        RegisterHttpClient(clubAdminClubId: StjarnanId);
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+
+        // Assert
+        cut.Find("#club-admin").GetAttribute("value").ShouldBe("2");
+    }
+
+    [Fact]
+    public void KeepsClubAdminPickerEnabled_WhenEditingSelf()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 1);
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+
+        // Assert
+        cut.Find("#club-admin").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ShowsUnsavedChanges_WhenClubAdminPickerChanged()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+
+        // Act
+        cut.Find("#club-admin").Change("1");
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.ShouldContain("Óvistaðar breytingar");
+    }
+
+    [Fact]
+    public void ChangesNoClubAdmin_WhenSavedWithoutTouchingPicker()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 2, clubAdminClubId: StjarnanId);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#firstname").Change("Nyr");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        _clubAdminChanges.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AppointsChosenClub_WhenSaved()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 2);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#club-admin").Change("1");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        _clubAdminChanges.ShouldHaveSingleItem().ShouldBe(new ChangeClubAdminCommand(ArmannId, Confirmed: false));
+    }
+
+    [Fact]
+    public void AppointsClub_WhenAdminEditsSelf()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 1);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#club-admin").Change("1");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        _clubAdminChanges.ShouldHaveSingleItem().ClubId.ShouldBe(ArmannId);
+    }
+
+    [Fact]
+    public void WarnsClubWillHaveNoAdmin_WhenRemovingLastClubAdmin()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 2, clubAdminClubId: StjarnanId, onClubAdmin: LastAdminUnlessConfirmed);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#club-admin").Change(string.Empty);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
+        cut.Find("#last-club-admin-dialog-title").TextContent.ShouldBe("Félagið verður án stjórnanda");
+        cut.Find("#last-club-admin-dialog-message").TextContent
+            .ShouldBe("Jon Jonsson er eini stjórnandi félagsins Stjarnan. Enginn getur þá skráð keppendur félagsins nema KRAFT.");
+        cut.Find("#last-club-admin-dialog .btn-confirm").TextContent.Trim().ShouldBe("Fjarlægja samt");
+        cut.Find("#last-club-admin-dialog .btn-cancel").TextContent.Trim().ShouldBe("Hætta við");
+        navigation.Uri.ShouldBe("http://localhost/");
+    }
+
+    [Fact]
+    public void SavesConfirmedRemoval_AfterFjarlaegjaSamt()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 2, clubAdminClubId: StjarnanId, onClubAdmin: LastAdminUnlessConfirmed);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#club-admin").Change(string.Empty);
+        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => _clubAdminChanges.Count.ShouldBe(1));
+
+        // Act
+        cut.Find("#last-club-admin-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        _clubAdminChanges.ShouldBe([new ChangeClubAdminCommand(null, false), new ChangeClubAdminCommand(null, true)]);
+    }
+
+    [Fact]
+    public void ShowsError_WhenClubAdminSaveFails()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 2, onClubAdmin: _ => new HttpResponseMessage(HttpStatusCode.BadRequest));
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#club-admin").Change("1");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#edit-error").TextContent.ShouldContain("Villa kom upp við að breyta stjórnanda félags."));
+        navigation.Uri.ShouldBe("http://localhost/");
+    }
+
+    [Fact]
+    public void WarnsClubWillHaveNoAdmin_WhenDeletingLastClubAdmin()
+    {
+        // Arrange
+        RegisterHttpClient(clubAdminClubId: StjarnanId, onDelete: LastAdminDeleteUnlessConfirmed);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("#delete-user-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
+        cut.Find("#last-club-admin-dialog-message").TextContent.ShouldStartWith("Jon Jonsson er eini stjórnandi félagsins Stjarnan.");
+        cut.FindAll("#delete-user-dialog .confirm-dialog-error").ShouldBeEmpty();
+        navigation.Uri.ShouldBe("http://localhost/");
+    }
+
+    [Fact]
+    public void DeletesConfirmed_AfterFjarlaegjaSamt()
+    {
+        // Arrange
+        RegisterHttpClient(clubAdminClubId: StjarnanId, onDelete: LastAdminDeleteUnlessConfirmed);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#delete-user-dialog .btn-confirm").Click();
+        cut.WaitForAssertion(() => _deleteUris.Count.ShouldBe(1));
+
+        // Act
+        cut.Find("#last-club-admin-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        _deleteUris.ShouldBe(["/users/1", "/users/1?confirmed=true"]);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
+
+    private static HttpResponseMessage LastAdminConflict() => new(HttpStatusCode.Conflict)
+    {
+        Content = JsonContent.Create(new ErrorResponse(ErrorCodes.ClubAdminsLastClubAdmin, "Last club admin.")),
+    };
+
+    private static HttpResponseMessage LastAdminUnlessConfirmed(ChangeClubAdminCommand command) =>
+        command.Confirmed ? new HttpResponseMessage(HttpStatusCode.OK) : LastAdminConflict();
+
+    private static HttpResponseMessage LastAdminDeleteUnlessConfirmed(HttpRequestMessage request) =>
+        request.RequestUri!.Query.Contains("confirmed=true", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.NoContent)
+            : LastAdminConflict();
 
     private IRenderedComponent<EditUserPage> RenderLoaded()
     {
@@ -324,10 +558,15 @@ public sealed class EditUserPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, int currentUserId = 99, Func<HttpResponseMessage>? onDelete = null)
+    private void RegisterHttpClient(
+        bool delay = false,
+        int currentUserId = 99,
+        int? clubAdminClubId = null,
+        Func<HttpRequestMessage, HttpResponseMessage>? onDelete = null,
+        Func<ChangeClubAdminCommand, HttpResponseMessage>? onClubAdmin = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        EditUserPageMockHandler handler = new(_roleChanges, delay, onDelete);
+        EditUserPageMockHandler handler = new(_roleChanges, _clubAdminChanges, _deleteUris, clubAdminClubId, delay, onDelete, onClubAdmin);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         BunitAuthorizationContext authContext = _context.AddAuthorization();
@@ -353,13 +592,22 @@ public sealed class EditUserPageTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class EditUserPageMockHandler(List<ChangeUserRoleCommand> roleChanges, bool delay = false, Func<HttpResponseMessage>? onDelete = null) : HttpMessageHandler
+    private sealed class EditUserPageMockHandler(
+        List<ChangeUserRoleCommand> roleChanges,
+        List<ChangeClubAdminCommand> clubAdminChanges,
+        List<string> deleteUris,
+        int? clubAdminClubId,
+        bool delay,
+        Func<HttpRequestMessage, HttpResponseMessage>? onDelete,
+        Func<ChangeClubAdminCommand, HttpResponseMessage>? onClubAdmin) : HttpMessageHandler
     {
         private readonly UserEditDetails _user = new(
             FirstName: "Jon",
             LastName: "Jonsson",
             Email: "jon@example.com",
-            Roles: ["Admin"]);
+            Roles: ["Admin"],
+            ClubAdminClubId: clubAdminClubId,
+            IcelandicClubs: [new ClubOption(ArmannId, "Ármann"), new ClubOption(StjarnanId, "Stjarnan")]);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -374,9 +622,26 @@ public sealed class EditUserPageTests : IDisposable
                 return new HttpResponseMessage(HttpStatusCode.OK);
             }
 
-            if (request.Method == HttpMethod.Delete && onDelete is not null)
+            if (request.Method == HttpMethod.Put && request.RequestUri!.AbsolutePath.EndsWith("/club-admin", StringComparison.Ordinal))
             {
-                return onDelete();
+                ChangeClubAdminCommand command = (await request.Content!.ReadFromJsonAsync<ChangeClubAdminCommand>(cancellationToken))!;
+                clubAdminChanges.Add(command);
+                if (onClubAdmin is not null)
+                {
+                    return onClubAdmin(command);
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+
+            if (request.Method == HttpMethod.Delete)
+            {
+                deleteUris.Add(request.RequestUri!.PathAndQuery);
+
+                if (onDelete is not null)
+                {
+                    return onDelete(request);
+                }
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)
