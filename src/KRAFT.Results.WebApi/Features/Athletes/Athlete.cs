@@ -9,6 +9,8 @@ namespace KRAFT.Results.WebApi.Features.Athletes;
 
 internal sealed class Athlete : AggregateRoot
 {
+    internal const int SlugMaxLength = 50;
+
     // For EF core
     private Athlete()
     {
@@ -47,12 +49,16 @@ internal sealed class Athlete : AggregateRoot
     public ICollection<ClubHistoryEntry> ClubHistory { get; } = [];
 
     internal static Result<Athlete> Create(User creator, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club club, DateOnly clubStartDate) =>
-        Create(creator, firstName, lastName, gender, country, dateOfBirth, kennitala: null, club, clubStartDate, clubEnteredStartDate: false);
+        Create(creator, firstName, lastName, gender, country, dateOfBirth, kennitala: null, club, clubStartDate, clubEnteredStartDate: false, takenSlugs: new HashSet<string>());
 
     // A lifter added to a club with a kennitala: the date of birth comes from the kennitala. A joining date a club
     // admin entered is marked for KRAFT (DOMAIN.md § Club history).
-    internal static Result<Athlete> CreateForClub(User creator, Kennitala kennitala, string firstName, string lastName, string gender, Country country, Club club, DateOnly clubStartDate, bool enteredByClub) =>
-        Create(creator, firstName, lastName, gender, country, kennitala.DateOfBirth, kennitala, club, clubStartDate, clubEnteredStartDate: enteredByClub);
+    // A lifter may share a name with an athlete born on another day, so the slug takes the first free suffix.
+    internal static Result<Athlete> CreateForClub(User creator, Kennitala kennitala, string firstName, string lastName, string gender, Country country, Club club, DateOnly clubStartDate, bool enteredByClub, IReadOnlySet<string> takenSlugs) =>
+        Create(creator, firstName, lastName, gender, country, kennitala.DateOfBirth, kennitala, club, clubStartDate, clubEnteredStartDate: enteredByClub, takenSlugs);
+
+    internal static ValueObjects.Slug BaseSlug(string firstName, string lastName) =>
+        ValueObjects.Slug.Create($"{firstName} {lastName}");
 
     internal void AddBan(Ban ban)
     {
@@ -170,7 +176,7 @@ internal sealed class Athlete : AggregateRoot
         return entry;
     }
 
-    internal Result CorrectClubHistoryEntry(User modifier, int clubHistoryEntryId, Club club, DateOnly startDate, bool byClub = false)
+    internal Result CorrectClubHistoryEntry(User modifier, int clubHistoryEntryId, Club club, DateOnly startDate, bool byClub)
     {
         ClubHistoryEntry? entry = ClubHistory.FirstOrDefault(e => e.ClubHistoryEntryId == clubHistoryEntryId);
 
@@ -245,7 +251,8 @@ internal sealed class Athlete : AggregateRoot
         Kennitala? kennitala,
         Club club,
         DateOnly clubStartDate,
-        bool clubEnteredStartDate)
+        bool clubEnteredStartDate,
+        IReadOnlySet<string> takenSlugs)
     {
         if (string.IsNullOrWhiteSpace(firstName))
         {
@@ -275,7 +282,7 @@ internal sealed class Athlete : AggregateRoot
             DateOfBirth = dateOfBirth,
             Kennitala = kennitala,
             Country = country,
-            Slug = ValueObjects.Slug.Create($"{firstName} {lastName}"),
+            Slug = BaseSlug(firstName, lastName).WithFirstFreeSuffix(takenSlugs, SlugMaxLength),
             CreatedOn = DateTime.UtcNow,
             CreatedBy = creator.Username,
         };

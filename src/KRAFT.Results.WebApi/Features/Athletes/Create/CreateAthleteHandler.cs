@@ -33,7 +33,7 @@ internal sealed class CreateAthleteHandler
 
         User creator = creatorResult.FromResult();
 
-        if (await IsDuplicateAthlete(command.FirstName, command.LastName, command.DateOfBirth, cancellationToken))
+        if (await SameNameAndBirth.AnyAsync(_dbContext.Set<Athlete>(), command.FirstName, command.LastName, command.DateOfBirth, cancellationToken))
         {
             _logger.LogWarning(
                 "Failed to create athlete {First} {Last}: Athlete with date of birth {DateOfBirth:yyyy-MM-dd} already exists",
@@ -110,11 +110,4 @@ internal sealed class CreateAthleteHandler
         _dbContext.Set<Club>()
         .Where(x => x.ClubId == clubId)
         .FirstOrDefaultAsync(cancellationToken);
-
-    private Task<bool> IsDuplicateAthlete(string firstName, string lastName, DateOnly dateOfBirth, CancellationToken cancellationToken) =>
-        _dbContext.Set<Athlete>()
-        .Where(x => x.Firstname == firstName)
-        .Where(x => x.Lastname == lastName)
-        .Where(x => x.DateOfBirth == null || x.DateOfBirth == dateOfBirth)
-        .AnyAsync(cancellationToken);
 }

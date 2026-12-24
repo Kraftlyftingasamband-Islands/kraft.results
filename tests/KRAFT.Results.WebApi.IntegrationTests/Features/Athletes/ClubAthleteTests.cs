@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
@@ -225,6 +225,27 @@ public sealed class ClubAthleteTests(CollectionFixture fixture) : IAsyncDisposab
     }
 
     [Fact]
+    public async Task Create_GivesTheLifterAFreeSlug_WhenAnAthleteWithTheSameNameWasBornOnAnotherDay()
+    {
+        // Arrange
+        (int clubId, string clubSlug, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        DateOnly born = KennitalaTestApi.RandomDateOfBirth();
+        Contracts.Athletes.CreateClubAthleteCommand first = Command(KennitalaTestApi.KennitalaFor(born), Today.AddYears(-1));
+        HttpResponseMessage firstResponse = await PostAsync(clubAdmin.Client, clubSlug, first);
+        CreateAthleteResponse? existing = await firstResponse.Content.ReadFromJsonAsync<CreateAthleteResponse>(CancellationToken.None);
+        Contracts.Athletes.CreateClubAthleteCommand second = first with { Kennitala = KennitalaTestApi.KennitalaFor(born.AddDays(-1)) };
+
+        // Act
+        HttpResponseMessage response = await PostAsync(clubAdmin.Client, clubSlug, second);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        CreateAthleteResponse? created = await response.Content.ReadFromJsonAsync<CreateAthleteResponse>(CancellationToken.None);
+        created.ShouldNotBeNull().Slug.ShouldBe($"{existing!.Slug}-2");
+        (await GetEntriesAsync(created.Slug)).ShouldHaveSingleItem().ClubId.ShouldBe(clubId);
+    }
+
+    [Fact]
     public async Task Create_ReturnsBadRequest_WhenJoiningDateIsInTheFuture()
     {
         // Arrange
@@ -294,6 +315,19 @@ public sealed class ClubAthleteTests(CollectionFixture fixture) : IAsyncDisposab
 
         // Act
         HttpResponseMessage response = await PostAsync(clubAdmin.Client, clubSlug, Command("12345", Today.AddYears(-1)));
+
+        // Assert
+        await ShouldBeErrorAsync(response, HttpStatusCode.BadRequest, ErrorCodes.KennitalaInvalid);
+    }
+
+    [Fact]
+    public async Task Create_ReturnsInvalidKennitala_WhenJoiningDateIsAlsoMissing()
+    {
+        // Arrange
+        (_, string clubSlug, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+
+        // Act
+        HttpResponseMessage response = await PostAsync(clubAdmin.Client, clubSlug, Command("12345", clubStartDate: null));
 
         // Assert
         await ShouldBeErrorAsync(response, HttpStatusCode.BadRequest, ErrorCodes.KennitalaInvalid);

@@ -1,4 +1,4 @@
-using KRAFT.Results.Contracts.Athletes;
+﻿using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Athletes.SetKennitala;
@@ -38,11 +38,6 @@ internal sealed class CreateClubAthleteHandler(
 
         ClubAdminAccess access = accessResult.FromResult();
 
-        if (command.ClubStartDate is not DateOnly clubStartDate)
-        {
-            return ClubHistoryErrors.StartDateRequired;
-        }
-
         Result<Kennitala> kennitalaResult = Kennitala.Create(command.Kennitala ?? string.Empty);
 
         if (kennitalaResult.IsFailure)
@@ -51,6 +46,12 @@ internal sealed class CreateClubAthleteHandler(
         }
 
         Kennitala kennitala = kennitalaResult.FromResult();
+
+        if (command.ClubStartDate is not DateOnly clubStartDate)
+        {
+            return ClubHistoryErrors.StartDateRequired;
+        }
+
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
         // Global admins may record a future date, as on the admin endpoints (DOMAIN.md § Club history).
@@ -66,40 +67,46 @@ internal sealed class CreateClubAthleteHandler(
             return countryResult.Error;
         }
 
-        Result<Athlete> athleteResult = Athlete.CreateForClub(
-            access.Caller,
-            kennitala,
-            command.FirstName ?? string.Empty,
-            command.LastName ?? string.Empty,
-            command.Gender ?? string.Empty,
-            countryResult.FromResult(),
-            club,
-            clubStartDate,
-            enteredByClub: !access.IsGlobalAdmin);
+        string firstName = command.FirstName ?? string.Empty;
+        string lastName = command.LastName ?? string.Empty;
 
-        if (athleteResult.IsFailure)
-        {
-            return athleteResult.Error;
-        }
-
-        Athlete athlete = athleteResult.FromResult();
-
-        Result saved = await KennitalaWriteLock.RunAsync(
+        Result<Athlete> saved = await KennitalaWriteLock.RunAsync<Result<Athlete>>(
             dbContext,
             async () =>
             {
-                Result known = await CheckNotKnownAsync(club.ClubId, kennitala, athlete, today, cancellationToken);
+                Result known = await CheckNotKnownAsync(club.ClubId, kennitala, firstName, lastName, today, cancellationToken);
 
                 if (known.IsFailure)
                 {
-                    return known;
+                    return known.Error;
                 }
 
+                IReadOnlySet<string> takenSlugs = await GetTakenSlugsAsync(firstName, lastName, cancellationToken);
+
+                Result<Athlete> athleteResult = Athlete.CreateForClub(
+                    access.Caller,
+                    kennitala,
+                    firstName,
+                    lastName,
+                    command.Gender ?? string.Empty,
+                    countryResult.FromResult(),
+                    club,
+                    clubStartDate,
+                    enteredByClub: !access.IsGlobalAdmin,
+                    takenSlugs);
+
+                if (athleteResult.IsFailure)
+                {
+                    return athleteResult;
+                }
+
+                Athlete athlete = athleteResult.FromResult();
                 dbContext.Set<Athlete>().Add(athlete);
                 await dbContext.SaveChangesAsync(cancellationToken);
 
-                return Result.Success();
+                return athlete;
             },
+            error => error,
             cancellationToken);
 
         if (saved.IsFailure)
@@ -108,14 +115,16 @@ internal sealed class CreateClubAthleteHandler(
             return saved.Error;
         }
 
-        logger.LogInformation("Club {ClubSlug} added athlete {AthleteId}", clubSlug, athlete.AthleteId);
+        Athlete created = saved.FromResult();
 
-        return new CreateAthleteResponse(athlete.AthleteId, athlete.Slug);
+        logger.LogInformation("Club {ClubSlug} added athlete {AthleteId}", clubSlug, created.AthleteId);
+
+        return new CreateAthleteResponse(created.AthleteId, created.Slug);
     }
 
     // The kennitala decides first: in the club already, or elsewhere and needing a switch. Then the name and date of
     // birth check that KRAFT's own creation runs.
-    private async Task<Result> CheckNotKnownAsync(int clubId, Kennitala kennitala, Athlete athlete, DateOnly today, CancellationToken cancellationToken)
+    private async Task<Result> CheckNotKnownAsync(int clubId, Kennitala kennitala, string firstName, string lastName, DateOnly today, CancellationToken cancellationToken)
     {
         KennitalaHolder? holder = await dbContext.Set<Athlete>()
             .Where(a => a.Kennitala == kennitala)
@@ -128,11 +137,22 @@ internal sealed class CreateClubAthleteHandler(
             return holder.ClubId == clubId ? AthleteErrors.KennitalaInClub : AthleteErrors.KennitalaInOtherClub;
         }
 
-        bool sameNameAndBirth = await dbContext.Set<Athlete>()
-            .Where(a => a.Firstname == athlete.Firstname && a.Lastname == athlete.Lastname)
-            .AnyAsync(a => a.DateOfBirth == null || a.DateOfBirth == athlete.DateOfBirth, cancellationToken);
+        bool sameNameAndBirth = await SameNameAndBirth.AnyAsync(dbContext.Set<Athlete>(), firstName, lastName, kennitala.DateOfBirth, cancellationToken);
 
         return sameNameAndBirth ? AthleteErrors.AlreadyRegistered : Result.Success();
+    }
+
+    private async Task<IReadOnlySet<string>> GetTakenSlugsAsync(string firstName, string lastName, CancellationToken cancellationToken)
+    {
+        string prefix = Athlete.BaseSlug(firstName, lastName).SuffixedPrefix(Athlete.SlugMaxLength);
+
+        List<string> slugs = await dbContext.Set<Athlete>()
+            .Where(a => a.Slug.StartsWith(prefix))
+            .Select(a => a.Slug)
+            .ToListAsync(cancellationToken);
+
+        // The unique index compares slugs under the database's case-insensitive collation.
+        return slugs.ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     private sealed record class KennitalaHolder(int? ClubId);
