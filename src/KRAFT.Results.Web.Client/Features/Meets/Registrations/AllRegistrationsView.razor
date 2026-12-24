@@ -23,6 +23,8 @@ else
         }
     </div>
 
+    <NominationRequestsSection Requests="_page.Requests" MeetSlug="@Slug" ShowClub="true" OnChanged="LoadAsync" />
+
     <div class="claims-heading">
         <h2 id="skradir" class="all-registrations-heading">Skráðir</h2>
         <span class="claim-pill">@_page.Registered.Count</span>

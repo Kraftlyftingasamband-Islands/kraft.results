@@ -1,0 +1,15 @@
+.nomination-request-select {
+    min-height: 2.75rem;
+    padding: 0 2rem 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-white);
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+}
+
+@media (max-width: 640px) {
+    .nomination-request-select {
+        flex: 1 1 8rem;
+    }
+}

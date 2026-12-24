@@ -69,6 +69,8 @@ else
         <p class="claims-message" role="alert">@_message</p>
     }
 
+    <NominationRequestsSection Requests="_page.Requests" MeetSlug="@Slug" OnChanged="LoadAsync" />
+
     <div class="claims-heading">
         <h2 id="skradir">Skráðir</h2>
         <span class="claim-pill">@_page.Registered.Count</span>

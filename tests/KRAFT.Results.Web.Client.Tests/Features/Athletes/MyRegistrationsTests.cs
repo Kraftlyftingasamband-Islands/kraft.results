@@ -26,6 +26,7 @@ public sealed class MyRegistrationsTests : IDisposable
 {
     private const string Slug = "sigridur-jonsdottir";
     private const string MyRegistrationsPath = "/users/me/nominations";
+    private const string RequestablePath = "/users/me/nominations/requestable";
 
     private static readonly AthleteDetails Athlete = new(
         Slug: Slug,
@@ -128,6 +129,85 @@ public sealed class MyRegistrationsTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".athlete-claim"));
         cut.FindAll(".my-registrations").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsWaitingRequest_WithTheLastDayAndWithdraw()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration() with { Status = MyRegistrationStatus.Waiting }]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration-status").TextContent.ShouldBe("Bíður samþykkis félags"));
+        cut.Find(".my-registration-note").TextContent.Trim().ShouldBe("félagið þarf að svara í síðasta lagi 27.02.2027");
+        cut.Find(".my-registration-withdraw").TextContent.ShouldBe("Draga til baka");
+    }
+
+    [Fact]
+    public void ShowsLapsedRequest_WithoutClassOrButton()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration() with { Status = MyRegistrationStatus.Lapsed }]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration-status").TextContent.ShouldBe("Rann út"));
+        cut.Find(".my-registration-note").TextContent.Trim().ShouldBe("félagið svaraði ekki í síðasta lagi 27.02.2027");
+        cut.FindAll(".my-registration-class").ShouldBeEmpty();
+        cut.FindAll(".my-registration .claim-actions button").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsDeclinedRequest_WithReasonAndAskAgain_WhileOpen()
+    {
+        // Arrange
+        Register(
+            AthleteClaimState.Mine,
+            isAdmin: false,
+            [Registration() with { Status = MyRegistrationStatus.Declined, DeclineReason = "Of seint" }],
+            [Requestable("bikarmeistaramot", [])]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration-status").TextContent.ShouldBe("Hafnað"));
+        cut.Find(".my-registration-note").TextContent.Trim().ShouldBe("Of seint");
+        cut.Find(".my-registration-ask").TextContent.ShouldBe("Óska eftir skráningu");
+    }
+
+    [Fact]
+    public void ListsOpenMeet_WithAskButton()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [], [Requestable("vormot", [])]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration-open").TextContent.ShouldBe("Skráning er opin til 20.03.2027"));
+        cut.Find(".my-registration-ask").TextContent.ShouldBe("Óska eftir skráningu");
+        cut.FindAll(".my-registrations-none").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ListsOpenMeet_WithTheReason_WhenTheLifterCannotCompete()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [], [Requestable("vormot", [ErrorCodes.NominationsAthleteBanned])]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration-refusal").TextContent.ShouldBe("Þú ert í keppnisbanni á mótsdegi."));
+        cut.FindAll(".my-registration-ask").ShouldBeEmpty();
     }
 
     [Fact]
@@ -256,16 +336,33 @@ public sealed class MyRegistrationsTests : IDisposable
         RemovalReason: null,
         Ineligibility: [],
         JoinedOn: new DateOnly(2020, 1, 1),
-        MemberRequiredFrom: new DateOnly(2027, 2, 20));
+        MemberRequiredFrom: new DateOnly(2027, 2, 20),
+        NominationId: 1,
+        AnswerBy: new DateOnly(2027, 2, 27),
+        DeclineReason: null);
+
+    private static RequestableMeet Requestable(string slug, IReadOnlyList<string> refusals) => new(
+        MeetSlug: slug,
+        MeetTitle: "Vormót",
+        StartDate: new DateOnly(2027, 4, 10),
+        IsChampionship: false,
+        AgeGroups: MeetAgeGroups.None,
+        AnswerBy: new DateOnly(2027, 3, 20),
+        ClubTitle: "Stjarnan",
+        HasKennitala: true,
+        Refusals: refusals,
+        JoinedOn: new DateOnly(2020, 1, 1),
+        MemberRequiredFrom: new DateOnly(2027, 3, 10),
+        Options: refusals.Count == 0 ? [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63")])] : []);
 
     private IRenderedComponent<AthleteDetailsPage> Render() =>
         _context.Render<AthleteDetailsPage>(parameters => parameters.Add(p => p.Slug, Slug));
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void Register(AthleteClaimState state, bool isAdmin, IReadOnlyList<MyRegistration> registrations)
+    private void Register(AthleteClaimState state, bool isAdmin, IReadOnlyList<MyRegistration> registrations, IReadOnlyList<RequestableMeet>? requestable = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        _handler = new RegistrationsFlowHandler(state, registrations);
+        _handler = new RegistrationsFlowHandler(state, registrations, requestable ?? []);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ImageBaseUrl"] = "https://example.com" })
@@ -281,7 +378,7 @@ public sealed class MyRegistrationsTests : IDisposable
         }
     }
 
-    private sealed class RegistrationsFlowHandler(AthleteClaimState state, IReadOnlyList<MyRegistration> registrations) : HttpMessageHandler
+    private sealed class RegistrationsFlowHandler(AthleteClaimState state, IReadOnlyList<MyRegistration> registrations, IReadOnlyList<RequestableMeet> requestable) : HttpMessageHandler
     {
         private readonly List<string> _requestedPaths = [];
         private AthleteClaimState _state = state;
@@ -310,6 +407,7 @@ public sealed class MyRegistrationsTests : IDisposable
             {
                 ("POST", "/users/me/athlete/undo") => Undo(),
                 ("GET", MyRegistrationsPath) => Ok(registrations),
+                ("GET", RequestablePath) => Ok(requestable),
                 ("GET", "/users/me") => Ok(new CurrentUser(null, null)),
                 (_, _) when path.EndsWith("/kennitala", StringComparison.Ordinal) => Ok(new AthleteKennitala(null)),
                 (_, _) when path.EndsWith("/claim", StringComparison.Ordinal) => Ok(_state),

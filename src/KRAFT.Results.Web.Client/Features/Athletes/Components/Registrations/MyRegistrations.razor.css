@@ -51,3 +51,13 @@
 .my-registration--off .claim-pill:not(.claim-pill--rejected) {
     background: var(--color-white);
 }
+
+.my-registration-refusal {
+    color: var(--color-danger-dark);
+    font-weight: 600;
+}
+
+.my-registration-error {
+    margin: 0.5rem 0 0;
+    color: var(--color-danger-dark);
+}

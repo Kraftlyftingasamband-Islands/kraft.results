@@ -45,18 +45,6 @@
   ],
   "upcomingMeets": [
     {
-      "slug": "visual-review-meet",
-      "title": "Byrjendamót og dómarapróf",
-      "startDate": "2027-01-23",
-      "window": 3,
-      "deadlines": {
-        "registrationCloses": "2027-01-02",
-        "weightClassChangesClose": "2027-01-09"
-      },
-      "registeredCount": 3,
-      "classesChangeable": true
-    },
-    {
       "slug": "visual-review-upcoming",
       "title": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum",
       "startDate": "2027-02-06",
@@ -66,7 +54,21 @@
         "weightClassChangesClose": "2027-01-23"
       },
       "registeredCount": 2,
-      "classesChangeable": true
+      "classesChangeable": true,
+      "waitingRequestCount": 1
+    },
+    {
+      "slug": "visual-review-meet",
+      "title": "Byrjendamót og dómarapróf",
+      "startDate": "2027-01-23",
+      "window": 3,
+      "deadlines": {
+        "registrationCloses": "2027-01-02",
+        "weightClassChangesClose": "2027-01-09"
+      },
+      "registeredCount": 3,
+      "classesChangeable": true,
+      "waitingRequestCount": 0
     }
   ],
   "nextOpening": null

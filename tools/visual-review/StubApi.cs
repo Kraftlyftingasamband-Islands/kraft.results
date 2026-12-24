@@ -256,6 +256,29 @@ app.MapGet("/users/me/nominations", () =>
 
     return myRegistrationsEmpty ? Results.Text("[]", "application/json") : Fixture("my-registrations.json");
 });
+
+// The open meets the lifter may ask to be registered for (/visual-review/claim/2): the upcoming meet and one more,
+// without a kennitala; POST /visual-review/requestable/refused/{true|false} shows both refused for time in a club.
+bool requestableRefused = false;
+app.MapGet("/users/me/nominations/requestable", () =>
+{
+    if (claimOffer != 2)
+    {
+        return Results.Text("{\"title\":\"Nominations.NoLinkedAthlete\"}", "application/problem+json", statusCode: StatusCodes.Status403Forbidden);
+    }
+
+    return Fixture(requestableRefused ? "my-requestable-refused.json" : "my-requestable.json");
+});
+app.MapPost("/visual-review/requestable/refused/{refused:bool}", (bool refused) =>
+{
+    requestableRefused = refused;
+    return Results.NoContent();
+});
+app.MapPost("/meets/{slug}/nominations/requests", (string slug) => Results.Text("{\"nominationId\":91}", "application/json", statusCode: StatusCodes.Status201Created));
+app.MapDelete("/meets/{slug}/nominations/requests/{id:int}", (string slug, int id) => Results.NoContent());
+app.MapPost("/meets/{slug}/nominations/{id:int}/approval", (string slug, int id) => Results.NoContent());
+app.MapPost("/meets/{slug}/nominations/{id:int}/decline", (string slug, int id) => Results.NoContent());
+app.MapGet("/nomination-requests/waiting-on-kraft", () => claimsEmpty ? Results.Text("[]", "application/json") : Fixture("nomination-requests-waiting.json"));
 app.MapPost("/visual-review/my-registrations/empty/{empty:bool}", (bool empty) =>
 {
     myRegistrationsEmpty = empty;

@@ -6,6 +6,7 @@ using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Claims;
+using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Web.Client.Features.Claims;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,38 @@ public sealed class ClaimsPageTests : IDisposable
             "Tenging við keppanda · Notandi: Páll Þórsson, pall@example.com · Keppandi: f. 1988, Ármann · Send 05.01.2027");
         cut.FindAll(".waiting-claim button").Select(b => b.TextContent).ShouldBe(["Samþykkja", "Hafna"]);
         cut.FindAll(".waiting-claim .claim-pill").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ListsMeetRequestsWaitingOnKraft_WithALinkToTheRegistrationPage()
+    {
+        // Arrange
+        Register(meetRequests:
+        [
+            new WaitingNominationRequest(
+                5,
+                "islandsmot-bekkpressa",
+                "Íslandsmeistaramót í bekkpressu",
+                new DateOnly(2027, 2, 27),
+                "tinna",
+                "Tinna Þórsdóttir",
+                "Opinn flokkur",
+                "63",
+                "Ármann",
+                new DateOnly(2027, 2, 6)),
+        ]);
+
+        // Act
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#bida-kraft-list .waiting-meet-request"));
+        cut.Find("#bida-kraft-list .waiting-meet-request .claim-row-meta").TextContent
+            .ShouldBe("Skráning á mót · Íslandsmeistaramót í bekkpressu, 27.02.2027 · Opinn flokkur · 63 kg · Ármann · Rennur út 06.02.2027");
+        AngleSharp.Dom.IElement link = cut.Find(".waiting-meet-request-view");
+        link.TextContent.ShouldBe("Skoða");
+        link.GetAttribute("href").ShouldBe("/meets/islandsmot-bekkpressa/registrations");
+        cut.Find(".claims-heading .claim-pill").TextContent.ShouldBe("1");
     }
 
     [Fact]
@@ -246,10 +279,11 @@ public sealed class ClaimsPageTests : IDisposable
         List<WaitingAthleteClaim>? waiting = null,
         List<AnsweredAthleteClaim>? answered = null,
         HttpStatusCode answerStatus = HttpStatusCode.NoContent,
-        string? answerErrorCode = null)
+        string? answerErrorCode = null,
+        List<WaitingNominationRequest>? meetRequests = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        _handler = new ClaimsHandler(waiting ?? [], answered ?? [], answerStatus, answerErrorCode);
+        _handler = new ClaimsHandler(waiting ?? [], answered ?? [], answerStatus, answerErrorCode, meetRequests ?? []);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
     }
@@ -260,7 +294,8 @@ public sealed class ClaimsPageTests : IDisposable
         List<WaitingAthleteClaim> waiting,
         List<AnsweredAthleteClaim> answered,
         HttpStatusCode answerStatus,
-        string? answerErrorCode)
+        string? answerErrorCode,
+        List<WaitingNominationRequest> meetRequests)
         : HttpMessageHandler
     {
         private const int PageSize = 20;
@@ -298,6 +333,11 @@ public sealed class ClaimsPageTests : IDisposable
 
                 waiting.Clear();
                 return Task.FromResult(new HttpResponseMessage(answerStatus));
+            }
+
+            if (path == "/nomination-requests/waiting-on-kraft")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(meetRequests) });
             }
 
             if (path == "/claims/waiting")

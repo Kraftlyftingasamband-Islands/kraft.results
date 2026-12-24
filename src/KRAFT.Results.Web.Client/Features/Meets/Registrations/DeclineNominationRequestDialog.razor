@@ -1,0 +1,93 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Nominations
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@DialogId" class="nomination-dialog-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
+    <form class="nomination-dialog-content" @onsubmit="DeclineAsync">
+        <h2 id="@($"{DialogId}-title")" class="nomination-dialog-title">Hafna beiðni</h2>
+
+        @if (_request is not null)
+        {
+            <p class="nomination-dialog-lifter">@_request.Name</p>
+        }
+
+        <label class="form-label" for="@($"{DialogId}-reason")">Ástæða (valfrjáls, keppandinn sér hana)</label>
+        <input id="@($"{DialogId}-reason")" class="nomination-dialog-input" maxlength="@ReasonMaxLength" value="@_reason" @oninput="e => _reason = e.Value?.ToString() ?? string.Empty" />
+
+        @if (_errorMessage is not null)
+        {
+            <p class="nomination-dialog-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="nomination-dialog-actions">
+            <button type="button" class="nomination-dialog-cancel" disabled="@_isSaving" @onclick="CloseAsync">Hætta við</button>
+            <button type="submit" class="nomination-dialog-danger" disabled="@_isSaving" aria-busy="@_isSaving">Hafna</button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    private const string DialogId = "decline-nomination-request-dialog";
+    private const int ReasonMaxLength = 200;
+
+    private NominationRequest? _request;
+    private string _reason = string.Empty;
+    private string? _errorMessage;
+    private bool _isSaving;
+
+    [Parameter, EditorRequired]
+    public string MeetSlug { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback OnDeclined { get; set; }
+
+    public async Task ShowAsync(NominationRequest request)
+    {
+        _request = request;
+        _reason = string.Empty;
+        _errorMessage = null;
+        StateHasChanged();
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
+    }
+
+    private async Task CloseAsync() => await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
+
+    private async Task DeclineAsync()
+    {
+        if (_request is null)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            string? reason = string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim();
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
+                $"/meets/{MeetSlug}/nominations/{_request.NominationId}/decline",
+                new DeclineNominationRequestCommand(reason));
+
+            // A request already answered elsewhere leaves the list too.
+            if (response.IsSuccessStatusCode || response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Conflict)
+            {
+                await CloseAsync();
+                await OnDeclined.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = NominationRequestText.Failed;
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = NominationRequestText.Failed;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

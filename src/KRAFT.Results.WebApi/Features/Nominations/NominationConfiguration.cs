@@ -17,7 +17,7 @@ internal sealed class NominationConfiguration : IEntityTypeConfiguration<Nominat
 
         builder.HasKey(e => e.NominationId);
 
-        // One active registration per athlete and meet; withdrawn ones stay as history.
+        // One active registration or unanswered request per athlete and meet; withdrawn ones stay as history.
         builder.HasIndex(e => new { e.MeetId, e.AthleteId }, "IX_Nominations_MeetId_AthleteId_Active")
             .IsUnique()
             .HasFilter("[WithdrawnOn] IS NULL");
@@ -50,6 +50,27 @@ internal sealed class NominationConfiguration : IEntityTypeConfiguration<Nominat
 
         builder.Property(e => e.RemovalReason)
             .HasMaxLength(Nomination.RemovalReasonMaxLength);
+
+        builder.Property(e => e.RequestedOn)
+            .HasColumnType("datetime2");
+
+        builder.Property(e => e.RequestedBy)
+            .HasMaxLength(Nomination.UsernameMaxLength);
+
+        builder.Property(e => e.ApprovedOn)
+            .HasColumnType("datetime2");
+
+        builder.Property(e => e.ApprovedBy)
+            .HasMaxLength(Nomination.UsernameMaxLength);
+
+        builder.Property(e => e.DeclinedOn)
+            .HasColumnType("datetime2");
+
+        builder.Property(e => e.DeclinedBy)
+            .HasMaxLength(Nomination.UsernameMaxLength);
+
+        builder.Property(e => e.DeclineReason)
+            .HasMaxLength(Nomination.DeclineReasonMaxLength);
 
         // Deleting a meet or an athlete is refused while a registration is active and removes withdrawn ones explicitly.
         builder.HasOne<Meet>()

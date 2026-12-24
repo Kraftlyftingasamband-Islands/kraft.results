@@ -1,0 +1,128 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Nominations
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@DialogId" class="nomination-dialog-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
+    <form class="nomination-dialog-content" @onsubmit="SendAsync">
+        <h2 id="@($"{DialogId}-title")" class="nomination-dialog-title">@NominationRequestText.Ask</h2>
+
+        @if (_meet is not null)
+        {
+            <p class="nomination-dialog-lifter request-nomination-meet">@_meet.MeetTitle, @DisplayFormat.Date(_meet.StartDate)</p>
+
+            <label class="form-label" for="@($"{DialogId}-age")">Aldursflokkur</label>
+            <select id="@($"{DialogId}-age")" class="nomination-dialog-select" aria-label="Aldursflokkur" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+                @foreach (NominationAgeCategoryOption option in _meet.Options)
+                {
+                    <option value="@option.Slug">@option.Title</option>
+                }
+            </select>
+
+            <label class="form-label" for="@($"{DialogId}-weight")">Þyngdarflokkur</label>
+            <select id="@($"{DialogId}-weight")" class="nomination-dialog-select" aria-label="Þyngdarflokkur" value="@WeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
+                <option value="">Þyngdarflokkur</option>
+                @foreach (NominationWeightCategoryOption option in ChosenAgeCategory?.WeightCategories ?? [])
+                {
+                    <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
+                }
+            </select>
+
+            @if (!_meet.HasKennitala)
+            {
+                <label class="form-label" for="@($"{DialogId}-kennitala")">Kennitala</label>
+                <input id="@($"{DialogId}-kennitala")" class="nomination-dialog-input request-nomination-kennitala" placeholder="000000-0000" inputmode="numeric" autocomplete="off" value="@_kennitala" @oninput="e => _kennitala = e.Value?.ToString() ?? string.Empty" />
+                <p class="nomination-dialog-hint">@NominationRequestText.KennitalaHint</p>
+            }
+        }
+
+        @if (_errorMessage is not null)
+        {
+            <p class="nomination-dialog-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="nomination-dialog-actions">
+            <button type="button" class="nomination-dialog-cancel" disabled="@_isSaving" @onclick="CloseAsync">Hætta við</button>
+            <button type="submit" class="btn-action" disabled="@(_isSaving || !CanSend)" aria-busy="@_isSaving">Senda beiðni</button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    private const string DialogId = "request-nomination-dialog";
+
+    private RequestableMeet? _meet;
+    private string? _ageCategorySlug;
+    private int? _weightCategoryId;
+    private string _kennitala = string.Empty;
+    private string? _errorMessage;
+    private bool _isSaving;
+
+    [Parameter]
+    public EventCallback OnSent { get; set; }
+
+    private NominationAgeCategoryOption? ChosenAgeCategory => _meet?.Options.FirstOrDefault(o => o.Slug == _ageCategorySlug);
+
+    private string WeightValue => _weightCategoryId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private bool CanSend => _weightCategoryId is not null && (_meet?.HasKennitala == true || !string.IsNullOrWhiteSpace(_kennitala));
+
+    public async Task ShowAsync(RequestableMeet meet)
+    {
+        _meet = meet;
+        _ageCategorySlug = meet.Options.FirstOrDefault()?.Slug;
+        _weightCategoryId = null;
+        _kennitala = string.Empty;
+        _errorMessage = null;
+        StateHasChanged();
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
+    }
+
+    private void ChooseAgeCategory(string? slug)
+    {
+        _ageCategorySlug = slug;
+        _weightCategoryId = null;
+    }
+
+    private void ChooseWeightCategory(string? value) =>
+        _weightCategoryId = int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int id) ? id : null;
+
+    private async Task CloseAsync() => await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
+
+    private async Task SendAsync()
+    {
+        if (_meet is null || _ageCategorySlug is null || _weightCategoryId is not int weightCategoryId || !CanSend)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            string? kennitala = _meet.HasKennitala ? null : _kennitala.Trim();
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
+                $"/meets/{_meet.MeetSlug}/nominations/requests",
+                new RequestNominationCommand(_ageCategorySlug, weightCategoryId, kennitala));
+
+            if (response.IsSuccessStatusCode)
+            {
+                await CloseAsync();
+                await OnSent.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = await NominationRequestText.ErrorMessageForAsync(response, _meet);
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = NominationRequestText.Failed;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

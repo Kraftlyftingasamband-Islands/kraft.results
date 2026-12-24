@@ -12,7 +12,7 @@ namespace KRAFT.Results.WebApi.Features.Nominations;
 internal static class ClubUpcomingMeets
 {
     // Every meet open for registration today, and every meet not yet started with a lifter registered for the
-    // club, by start date. A lifter counts for the club their history gives on the meet date.
+    // club, by start date, meets with lifters' waiting requests first. A lifter counts for the club their history gives on the meet date.
     internal static async Task<IReadOnlyList<ClubUpcomingMeet>> LoadAsync(DbContext dbContext, int clubId, DateOnly today, CancellationToken cancellationToken)
     {
         DateTime tomorrow = today.AddDays(1).ToDateTime(TimeOnly.MinValue);
@@ -21,7 +21,7 @@ internal static class ClubUpcomingMeets
         List<NominationMeetRow> meets = await dbContext.Set<Meet>()
             .Where(m => m.StartDate >= tomorrow)
             .Where(m => (!m.IsInternational && m.RegistrationOpensOn != null && m.RegistrationOpensOn <= today && m.StartDate >= lastOpenStart)
-                || dbContext.Set<Nomination>().Any(n => n.MeetId == m.MeetId && n.WithdrawnOn == null))
+                || dbContext.Set<Nomination>().Where(NominationQueries.IsRegistration).Any(n => n.MeetId == m.MeetId))
             .Select(m => new NominationMeetRow(
                 m.MeetId,
                 m.Slug,
@@ -40,7 +40,12 @@ internal static class ClubUpcomingMeets
         {
             NominationMeet meet = row.ToRules();
             NominationWindow window = meet.WindowOn(today);
-            int registered = await CountRegisteredAsync(dbContext, clubId, meet, cancellationToken);
+            int registered = await CountAsync(dbContext.ActiveNominations(), dbContext, clubId, meet, cancellationToken);
+
+            // Requests lapse after the registration deadline and then wait for nobody.
+            int waiting = window == NominationWindow.Open
+                ? await CountAsync(dbContext.UnansweredRequests(), dbContext, clubId, meet, cancellationToken)
+                : 0;
 
             if (window != NominationWindow.Open && registered == 0)
             {
@@ -54,10 +59,12 @@ internal static class ClubUpcomingMeets
                 window,
                 meet.Deadlines,
                 registered,
-                meet.AcceptsChangesOn(today)));
+                meet.AcceptsChangesOn(today),
+                waiting));
         }
 
-        return rows;
+        // Meets with waiting requests come first; the sort is stable, so each group stays by start date.
+        return [.. rows.OrderBy(r => r.WaitingRequestCount > 0 ? 0 : 1)];
     }
 
     // The domestic meet whose registration opens soonest after today.
@@ -70,14 +77,14 @@ internal static class ClubUpcomingMeets
             .Select(m => new NextRegistrationOpening(m.Title, m.RegistrationOpensOn!.Value))
             .FirstOrDefaultAsync(cancellationToken);
 
-    private static Task<int> CountRegisteredAsync(DbContext dbContext, int clubId, NominationMeet meet, CancellationToken cancellationToken)
+    private static Task<int> CountAsync(IQueryable<Nomination> nominations, DbContext dbContext, int clubId, NominationMeet meet, CancellationToken cancellationToken)
     {
         IQueryable<int> inClub = dbContext.Set<Athlete>()
             .WithCurrentClub(meet.StartDate)
             .Where(x => x.Club != null && x.Club.ClubId == clubId)
             .Select(x => x.Athlete.AthleteId);
 
-        return dbContext.ActiveNominations()
+        return nominations
             .CountAsync(n => n.MeetId == meet.MeetId && inClub.Contains(n.AthleteId), cancellationToken);
     }
 }

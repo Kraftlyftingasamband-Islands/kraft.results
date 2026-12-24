@@ -1,5 +1,37 @@
 [
   {
+    "meetSlug": "visual-review-meet-lapsed",
+    "meetTitle": "Opið mót í kraftlyftingum",
+    "startDate": "2027-02-13",
+    "ageGroups": 0,
+    "ageCategory": "Opinn flokkur",
+    "weightCategory": "69",
+    "status": 4,
+    "removalReason": null,
+    "ineligibility": [],
+    "joinedOn": "2019-01-01",
+    "memberRequiredFrom": "2027-01-13",
+    "nominationId": 90,
+    "answerBy": "2027-01-23",
+    "declineReason": null
+  },
+  {
+    "meetSlug": "visual-review-waiting",
+    "meetTitle": "Íslandsmeistaramót í kraftlyftingum",
+    "startDate": "2027-02-27",
+    "ageGroups": 0,
+    "ageCategory": "Opinn flokkur",
+    "weightCategory": "69",
+    "status": 3,
+    "removalReason": null,
+    "ineligibility": [],
+    "joinedOn": "2019-01-01",
+    "memberRequiredFrom": "2027-01-27",
+    "nominationId": 91,
+    "answerBy": "2027-02-06",
+    "declineReason": null
+  },
+  {
     "meetSlug": "visual-review-upcoming",
     "meetTitle": "Íslandsmeistaramót í bekkpressu",
     "startDate": "2027-02-27",
@@ -10,7 +42,10 @@
     "removalReason": "Rangur þyngdarflokkur, félagið skráir aftur",
     "ineligibility": [],
     "joinedOn": "2019-01-01",
-    "memberRequiredFrom": "2027-01-27"
+    "memberRequiredFrom": "2027-01-27",
+    "nominationId": 100,
+    "answerBy": "2027-01-27",
+    "declineReason": null
   },
   {
     "meetSlug": "visual-review-meet",
@@ -23,7 +58,10 @@
     "removalReason": null,
     "ineligibility": [],
     "joinedOn": "2019-01-01",
-    "memberRequiredFrom": "2027-02-20"
+    "memberRequiredFrom": "2027-02-20",
+    "nominationId": 101,
+    "answerBy": "2027-02-20",
+    "declineReason": null
   },
   {
     "meetSlug": "visual-review-registered",
@@ -34,9 +72,14 @@
     "weightCategory": "69",
     "status": 0,
     "removalReason": null,
-    "ineligibility": [ "Nominations.AthleteBanned" ],
+    "ineligibility": [
+      "Nominations.AthleteBanned"
+    ],
     "joinedOn": "2019-01-01",
-    "memberRequiredFrom": "2027-03-10"
+    "memberRequiredFrom": "2027-03-10",
+    "nominationId": 102,
+    "answerBy": "2027-03-10",
+    "declineReason": null
   },
   {
     "meetSlug": "visual-review-old-meet",
@@ -49,6 +92,9 @@
     "removalReason": null,
     "ineligibility": [],
     "joinedOn": "2019-01-01",
-    "memberRequiredFrom": "2027-04-08"
+    "memberRequiredFrom": "2027-04-08",
+    "nominationId": 103,
+    "answerBy": "2027-04-08",
+    "declineReason": null
   }
 ]

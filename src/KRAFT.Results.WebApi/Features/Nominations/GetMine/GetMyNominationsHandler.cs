@@ -36,10 +36,7 @@ internal sealed class GetMyNominationsHandler(
 
         int userId = callerResult.FromResult().UserId;
 
-        LinkedAthleteRow? athlete = await dbContext.Set<AthleteClaim>()
-            .Where(c => c.UserId == userId && c.Status == AthleteClaimStatus.Approved)
-            .Join(dbContext.Set<Athlete>(), c => c.AthleteId, a => a.AthleteId, (c, a) => new LinkedAthleteRow(a.AthleteId, a.Gender))
-            .FirstOrDefaultAsync(cancellationToken);
+        NominationQueries.LinkedAthlete? athlete = await dbContext.GetLinkedAthleteAsync(userId, cancellationToken);
 
         if (athlete is null)
         {
@@ -53,6 +50,9 @@ internal sealed class GetMyNominationsHandler(
         // (DOMAIN.md § Ongoing meet).
         List<RegistrationRow> rows = await dbContext.Set<Nomination>()
             .Where(n => n.AthleteId == athleteId)
+
+            // A request the lifter withdrew shows as if never made.
+            .Where(n => !(n.RequestedOn != null && n.ApprovedOn == null && n.DeclinedOn == null && n.WithdrawnOn != null))
             .Join(
                 dbContext.Set<Meet>().Where(m => m.StartDate >= today || m.EndDate >= today),
                 n => n.MeetId,
@@ -84,13 +84,20 @@ internal sealed class GetMyNominationsHandler(
                         x.Nomination.HasBoardExemption,
                         x.Nomination.ParticipationId != null),
                     x.Nomination.WithdrawnOn,
-                    x.Nomination.RemovalReason))
+                    x.Nomination.RemovalReason,
+                    x.Nomination.RequestedOn != null && x.Nomination.ApprovedOn == null,
+                    x.Nomination.DeclinedOn != null,
+                    x.Nomination.DeclineReason))
             .ToListAsync(cancellationToken);
 
-        // One row per meet: the active registration, otherwise the latest withdrawn one.
+        // One row per meet: the registration, otherwise the unanswered request, otherwise the latest declined request,
+        // otherwise the latest withdrawn registration.
         List<RegistrationRow> shown = rows
             .GroupBy(r => r.Meet.MeetId)
-            .Select(g => g.FirstOrDefault(r => r.WithdrawnOn is null) ?? g.OrderByDescending(r => r.WithdrawnOn).First())
+            .Select(g => g
+                .OrderBy(r => r.Priority)
+                .ThenByDescending(r => r.WithdrawnOn)
+                .First())
             .OrderBy(r => r.Meet.StartDate)
             .ThenBy(r => r.Meet.Title, IcelandicOrder)
             .ToList();
@@ -101,19 +108,23 @@ internal sealed class GetMyNominationsHandler(
         foreach (RegistrationRow row in shown)
         {
             Dictionary<int, NominationCandidate> candidates = await dbContext.GetCandidatesAsync(row.Meet.MeetId, athleteIds, cancellationToken);
-            registrations.Add(ToRegistration(row, candidates[athleteId], athlete.Gender));
+            registrations.Add(ToRegistration(row, candidates[athleteId], athlete.Gender, DateOnly.FromDateTime(today)));
         }
 
         return registrations;
     }
 
-    private static MyRegistration ToRegistration(RegistrationRow row, NominationCandidate candidate, Gender gender)
+    private static MyRegistration ToRegistration(RegistrationRow row, NominationCandidate candidate, Gender gender, DateOnly today)
     {
+        NominationMeet meet = row.Meet.ToRules();
+
         // Only meets that have not ended are listed, so "Keppti ekki" never applies here.
-        NominationMarks marks = row.Registration.Marks(row.Meet.ToRules(), candidate, marksAbsentees: false);
+        NominationMarks marks = row.Registration.Marks(meet, candidate, marksAbsentees: false);
         MyRegistrationStatus status = row switch
         {
+            { IsRequest: true, WithdrawnOn: null } => meet.IsAfterDeadlineOn(today) ? MyRegistrationStatus.Lapsed : MyRegistrationStatus.Waiting,
             { WithdrawnOn: null } => MyRegistrationStatus.Registered,
+            { IsDeclined: true } => MyRegistrationStatus.Declined,
             { RemovalReason: not null } => MyRegistrationStatus.RemovedByKraft,
             _ => MyRegistrationStatus.WithdrawnByClub,
         };
@@ -129,14 +140,28 @@ internal sealed class GetMyNominationsHandler(
             row.RemovalReason,
             status == MyRegistrationStatus.Registered ? marks.Ineligibility : [],
             marks.JoinedOn,
-            marks.MemberRequiredFrom);
+            marks.MemberRequiredFrom,
+            row.Registration.NominationId,
+            meet.Deadlines.RegistrationCloses,
+            row.DeclineReason);
     }
 
-    private sealed record class LinkedAthleteRow(int AthleteId, Gender Gender);
-
+    // IsRequest holds for a request not approved.
     private sealed record class RegistrationRow(
         NominationMeetRow Meet,
         NominationRegistrationRow Registration,
         DateTime? WithdrawnOn,
-        string? RemovalReason);
+        string? RemovalReason,
+        bool IsRequest,
+        bool IsDeclined,
+        string? DeclineReason)
+    {
+        internal int Priority => this switch
+        {
+            { WithdrawnOn: null, IsRequest: false } => 0,
+            { WithdrawnOn: null } => 1,
+            { IsDeclined: true } => 2,
+            _ => 3,
+        };
+    }
 }

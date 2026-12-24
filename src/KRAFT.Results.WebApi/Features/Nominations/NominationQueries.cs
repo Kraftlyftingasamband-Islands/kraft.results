@@ -1,8 +1,11 @@
+using System.Linq.Expressions;
+
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
@@ -15,8 +18,30 @@ namespace KRAFT.Results.WebApi.Features.Nominations;
 
 internal static class NominationQueries
 {
+    // A registration; the one predicate every count and list of registrations reads, so requests are in none.
+    internal static readonly Expression<Func<Nomination, bool>> IsRegistration =
+        n => n.WithdrawnOn == null && (n.RequestedOn == null || n.ApprovedOn != null);
+
+    internal static readonly Expression<Func<Nomination, bool>> IsUnansweredRequest =
+        n => n.WithdrawnOn == null && n.RequestedOn != null && n.ApprovedOn == null;
+
     internal static IQueryable<Nomination> ActiveNominations(this DbContext dbContext) =>
-        dbContext.Set<Nomination>().Where(n => n.WithdrawnOn == null);
+        dbContext.Set<Nomination>().Where(IsRegistration);
+
+    // Requests nobody has answered or withdrawn, lapsed ones included (DOMAIN.md § Registration).
+    internal static IQueryable<Nomination> UnansweredRequests(this DbContext dbContext) =>
+        dbContext.Set<Nomination>().Where(IsUnansweredRequest);
+
+    // The athlete linked to the user by an approved claim (DOMAIN.md § Club admin).
+    internal static Task<LinkedAthlete?> GetLinkedAthleteAsync(this DbContext dbContext, int userId, CancellationToken cancellationToken) =>
+        dbContext.Set<AthleteClaim>()
+            .Where(c => c.UserId == userId && c.Status == AthleteClaimStatus.Approved)
+            .Join(
+                dbContext.Set<Athlete>(),
+                c => c.AthleteId,
+                a => a.AthleteId,
+                (c, a) => new LinkedAthlete(a.AthleteId, a.Slug, a.Gender, a.Kennitala != null))
+            .FirstOrDefaultAsync(cancellationToken);
 
     // The meet's active registrations with their classes, for the given lifters or, without them, every lifter.
     internal static Task<List<NominationRegistrationRow>> GetRegistrationRowsAsync(
@@ -48,6 +73,38 @@ internal static class NominationQueries
                     x.Nomination.HasBoardExemption,
                     x.Nomination.ParticipationId != null))
             .ToListAsync(cancellationToken);
+    }
+
+    // The meet's unanswered requests with the classes asked for, for the given lifters or, without them, every lifter.
+    internal static async Task<List<NominationRequestRow>> GetRequestRowsAsync(
+        this DbContext dbContext,
+        int meetId,
+        IReadOnlyCollection<int>? athleteIds,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<Nomination> requests = dbContext.UnansweredRequests().Where(n => n.MeetId == meetId);
+
+        if (athleteIds is not null)
+        {
+            requests = requests.Where(n => athleteIds.Contains(n.AthleteId));
+        }
+
+        List<NominationRequestRow> rows = await requests
+            .Join(dbContext.Set<AgeCategory>(), n => n.AgeCategoryId, c => c.AgeCategoryId, (n, c) => new { Nomination = n, AgeCategory = c })
+            .Join(
+                dbContext.Set<WeightCategory>(),
+                x => x.Nomination.WeightCategoryId,
+                w => w.WeightCategoryId,
+                (x, w) => new NominationRequestRow(
+                    x.Nomination.NominationId,
+                    x.Nomination.AthleteId,
+                    x.Nomination.RequestedOn!.Value,
+                    x.AgeCategory.Slug ?? string.Empty,
+                    w.WeightCategoryId,
+                    w.Title))
+            .ToListAsync(cancellationToken);
+
+        return [.. rows.OrderBy(r => r.RequestedOn).ThenBy(r => r.NominationId)];
     }
 
     // "Keppti ekki" shows once the meet's last day has passed and the meet has actual results (DOMAIN.md § Has actual
@@ -180,6 +237,16 @@ internal static class NominationQueries
             .Where(g => g.Count() == 1 && g.Single().ClubId == clubId)
             .ToDictionary(g => g.Key, g => new CorrectableClubHistoryEntry(g.Single().ClubHistoryEntryId, clubId, g.Single().StartDate));
     }
+
+    internal sealed record class NominationRequestRow(
+        int NominationId,
+        int AthleteId,
+        DateTime RequestedOn,
+        string AgeCategorySlug,
+        int WeightCategoryId,
+        string WeightCategory);
+
+    internal sealed record class LinkedAthlete(int AthleteId, string Slug, Gender Gender, bool HasKennitala);
 
     private sealed record class ClubEnteredRow(int AthleteId, string EnteredBy, DateTime EnteredOn, DateOnly StartDate, DateOnly? PreviousStartDate);
 

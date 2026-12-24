@@ -41,5 +41,11 @@ internal static class NominationErrors
 
     internal static readonly Error RemovalReasonRequired = new(ErrorCodes.NominationsRemovalReasonRequired, $"A removal needs a reason of 1 to {Nomination.RemovalReasonMaxLength} characters.");
 
+    internal static readonly Error NoClub = new(ErrorCodes.NominationsNoClub, "The lifter has no club on the meet's start date.");
+
+    internal static readonly Error RequestNotWaiting = new(ErrorCodes.NominationsRequestNotWaiting, "The request has already been answered or withdrawn.");
+
+    internal static readonly Error DeclineReasonTooLong = new(ErrorCodes.NominationsDeclineReasonTooLong, $"A decline reason is at most {Nomination.DeclineReasonMaxLength} characters.");
+
     internal static readonly Error NoLinkedAthlete = new(ErrorCodes.NominationsNoLinkedAthlete, "The caller has no athlete linked to their user.");
 }

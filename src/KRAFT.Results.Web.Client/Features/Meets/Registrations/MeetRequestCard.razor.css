@@ -1,0 +1,13 @@
+.meet-request-card {
+    margin-top: 0.75rem;
+}
+
+.meet-request-why {
+    color: var(--color-danger-dark);
+    font-weight: 600;
+}
+
+.meet-request-error {
+    margin: 0.5rem 0 0;
+    color: var(--color-danger-dark);
+}

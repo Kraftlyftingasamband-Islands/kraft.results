@@ -792,6 +792,13 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<int>("AgeCategoryId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("AthleteId")
                         .HasColumnType("int");
 
@@ -800,6 +807,17 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTime?>("ChangedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeclineReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("DeclinedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("DeclinedOn")
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("HasBoardExemption")
@@ -825,6 +843,13 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<string>("RemovalReason")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("RequestedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("RequestedOn")
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("WeightCategoryId")
                         .HasColumnType("int");

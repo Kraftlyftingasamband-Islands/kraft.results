@@ -33,7 +33,12 @@ internal sealed class GetAllMeetNominationsHandler(ResultsDbContext dbContext, T
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
         List<NominationRegistrationRow> registered = await dbContext.GetRegistrationRowsAsync(meet.MeetId, athleteIds: null, cancellationToken);
-        List<int> athleteIds = [.. registered.Select(r => r.AthleteId)];
+
+        // Requests lapse after the registration deadline and are then no longer shown to answer.
+        List<NominationQueries.NominationRequestRow> requestRows = meet.IsAfterDeadlineOn(today)
+            ? []
+            : await dbContext.GetRequestRowsAsync(meet.MeetId, athleteIds: null, cancellationToken);
+        List<int> athleteIds = [.. registered.Select(r => r.AthleteId).Concat(requestRows.Select(r => r.AthleteId)).Distinct()];
 
         List<LifterRow> lifters = await dbContext.Set<Athlete>()
             .Where(a => athleteIds.Contains(a.AthleteId))
@@ -73,6 +78,22 @@ internal sealed class GetAllMeetNominationsHandler(ResultsDbContext dbContext, T
                 ClubEnteredJoiningDate(meet, x.Candidate, clubEntered[x.Row.AthleteId])))
             .ToList();
 
+        List<NominationRequest> requests = requestRows
+            .Select(r => (Row: r, Lifter: lifterById[r.AthleteId]))
+            .Select(x => new NominationRequest(
+                x.Row.NominationId,
+                x.Lifter.Slug,
+                x.Lifter.Name,
+                x.Lifter.DateOfBirth?.Year,
+                x.Lifter.ClubTitle,
+                DateOnly.FromDateTime(x.Row.RequestedOn),
+                x.Row.AgeCategorySlug,
+                x.Row.AgeCategorySlug.ToAgeCategoryLabel(x.Lifter.Gender.Value),
+                x.Row.WeightCategoryId,
+                x.Row.WeightCategory,
+                classOptions.For(NominationRules.OfferedAgeCategorySlugs(meet, x.Lifter.DateOfBirth), x.Lifter.Gender)))
+            .ToList();
+
         return new AllMeetNominations(
             meetRow.Slug,
             meetRow.Title,
@@ -83,7 +104,8 @@ internal sealed class GetAllMeetNominationsHandler(ResultsDbContext dbContext, T
             meet.Deadlines,
             meet.WindowOn(today),
             meet.GlobalAdminWindowErrorOn(today) is null,
-            rows);
+            rows,
+            requests);
     }
 
     // The mark shows on the entry that gives the lifter's joining date for the meet.

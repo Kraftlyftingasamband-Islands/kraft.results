@@ -1,0 +1,151 @@
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+
+@implements IDisposable
+
+@inject HttpClient HttpClient
+@inject MyAthleteState MyAthleteState
+
+@if (_registration is { Status: MyRegistrationStatus.Waiting } waiting)
+{
+    <div class="claim-card meet-request-card">
+        <div class="claim-row">
+            <div class="claim-row-text">
+                <div class="claim-row-title">
+                    @NominationRequestText.Waiting
+                </div>
+                <div class="claim-row-meta">@waiting.AgeCategory · @NominationText.WeightClass(waiting.WeightCategory) · @NominationRequestText.AnswerBy(waiting.AnswerBy)</div>
+            </div>
+            <div class="claim-actions">
+                <button type="button" class="claim-btn meet-request-withdraw" disabled="@_isBusy" @onclick="() => WithdrawAsync(waiting)">@NominationRequestText.Withdraw</button>
+            </div>
+        </div>
+    </div>
+}
+else if (_registration is { Status: MyRegistrationStatus.Registered } registered)
+{
+    <div class="claim-card meet-request-card">
+        <div class="claim-row">
+            <div class="claim-row-text">
+                <div class="claim-row-title">Skráð</div>
+                <div class="claim-row-meta">@registered.AgeCategory · @NominationText.WeightClass(registered.WeightCategory) · hafðu samband við félagið til að breyta</div>
+            </div>
+        </div>
+    </div>
+}
+else if (_requestable is { Refusals.Count: > 0 } refused)
+{
+    <div class="claim-card meet-request-card meet-request-card--refused">
+        <div class="claim-row">
+            <div class="claim-row-text">
+                <div class="claim-row-title">@NominationRequestText.CannotCompete</div>
+                <div class="claim-row-meta meet-request-why">@NominationRequestText.Refusals(refused)</div>
+            </div>
+        </div>
+    </div>
+}
+else if (_requestable is not null)
+{
+    <div class="claim-card meet-request-card">
+        <div class="claim-row">
+            <div class="claim-row-text">
+                <div class="claim-row-title">@NominationRequestText.WantToCompete</div>
+                <div class="claim-row-meta">@NominationRequestText.ClubAnswers(_requestable)</div>
+            </div>
+            <div class="claim-actions">
+                <button type="button" class="claim-btn claim-btn--primary meet-request-ask" @onclick="() => _dialog!.ShowAsync(_requestable)">@NominationRequestText.Ask</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_errorMessage is not null)
+{
+    <p class="meet-request-error" role="alert">@_errorMessage</p>
+}
+
+@if (_requestable is { Refusals.Count: 0 })
+{
+    <RequestNominationDialog @ref="_dialog" OnSent="ReloadAsync" />
+}
+
+@code {
+    private string? _loadedFor;
+    private MyRegistration? _registration;
+    private RequestableMeet? _requestable;
+    private RequestNominationDialog? _dialog;
+    private string? _errorMessage;
+    private bool _isBusy;
+
+    // The linked lifter's own state on a meet that takes registrations: ask, why not, waiting or registered.
+    [Parameter, EditorRequired]
+    public MeetDetails Meet { get; set; } = default!;
+
+    protected override void OnInitialized() => MyAthleteState.Changed += OnChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await MyAthleteState.EnsureLoadedAsync();
+        await LoadAsync();
+    }
+
+    public void Dispose() => MyAthleteState.Changed -= OnChanged;
+
+    private void OnChanged(object? sender, EventArgs e) =>
+        InvokeAsync(async () =>
+        {
+            _loadedFor = null;
+            await LoadAsync();
+            StateHasChanged();
+        });
+
+    private async Task ReloadAsync()
+    {
+        _loadedFor = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        string key = $"{Meet.Slug}|{MyAthleteState.Athlete?.Slug}";
+
+        if (key == _loadedFor)
+        {
+            return;
+        }
+
+        _loadedFor = key;
+        _registration = null;
+        _requestable = null;
+
+        if (MyAthleteState.Athlete is null || Meet.IsInternational || Meet.RegistrationOpensOn is null)
+        {
+            return;
+        }
+
+        MyRequests? mine = await MyRequests.LoadAsync(HttpClient);
+
+        if (mine is null)
+        {
+            return;
+        }
+
+        _registration = mine.Registrations.FirstOrDefault(r => r.MeetSlug == Meet.Slug);
+        _requestable = mine.Requestable.FirstOrDefault(r => r.MeetSlug == Meet.Slug);
+    }
+
+    private async Task WithdrawAsync(MyRegistration registration)
+    {
+        _isBusy = true;
+        _errorMessage = null;
+
+        if (!await MyRequests.WithdrawAsync(HttpClient, registration.MeetSlug, registration.NominationId))
+        {
+            _errorMessage = NominationRequestText.Failed;
+        }
+
+        _isBusy = false;
+        await ReloadAsync();
+    }
+}
