@@ -1,0 +1,54 @@
+[
+  {
+    "meetSlug": "visual-review-upcoming",
+    "meetTitle": "Íslandsmeistaramót í bekkpressu",
+    "startDate": "2027-02-27",
+    "ageGroups": 0,
+    "ageCategory": "Opinn flokkur",
+    "weightCategory": "69",
+    "status": 2,
+    "removalReason": "Rangur þyngdarflokkur, félagið skráir aftur",
+    "ineligibility": [],
+    "joinedOn": "2019-01-01",
+    "memberRequiredFrom": "2027-01-27"
+  },
+  {
+    "meetSlug": "visual-review-meet",
+    "meetTitle": "Bikarmeistaramót í kraftlyftingum með búnaði",
+    "startDate": "2027-03-20",
+    "ageGroups": 0,
+    "ageCategory": "Opinn flokkur",
+    "weightCategory": "69",
+    "status": 0,
+    "removalReason": null,
+    "ineligibility": [],
+    "joinedOn": "2019-01-01",
+    "memberRequiredFrom": "2027-02-20"
+  },
+  {
+    "meetSlug": "visual-review-registered",
+    "meetTitle": "Bikarmeistaramót í klassískum kraftlyftingum",
+    "startDate": "2027-04-10",
+    "ageGroups": 0,
+    "ageCategory": "Opinn flokkur",
+    "weightCategory": "69",
+    "status": 0,
+    "removalReason": null,
+    "ineligibility": [ "Nominations.AthleteBanned" ],
+    "joinedOn": "2019-01-01",
+    "memberRequiredFrom": "2027-03-10"
+  },
+  {
+    "meetSlug": "visual-review-old-meet",
+    "meetTitle": "Opið mót í kraftlyftingum",
+    "startDate": "2027-05-08",
+    "ageGroups": 0,
+    "ageCategory": "Opinn flokkur",
+    "weightCategory": "76",
+    "status": 1,
+    "removalReason": null,
+    "ineligibility": [],
+    "joinedOn": "2019-01-01",
+    "memberRequiredFrom": "2027-04-08"
+  }
+]

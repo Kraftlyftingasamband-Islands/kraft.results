@@ -47,3 +47,7 @@
     font-weight: 400;
     color: var(--color-text-muted);
 }
+
+.my-registration--off .claim-pill:not(.claim-pill--rejected) {
+    background: var(--color-white);
+}
