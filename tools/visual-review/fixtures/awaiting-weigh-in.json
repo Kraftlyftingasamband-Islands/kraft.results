@@ -1,0 +1,29 @@
+[
+  {
+    "athleteSlug": "gudrun-helgadottir",
+    "name": "Guðrún Helgadóttir",
+    "ageCategorySlug": "junior",
+    "ageCategory": "Unglingaflokkur",
+    "weightCategoryId": 3,
+    "weightCategory": "69",
+    "club": "Stjarnan"
+  },
+  {
+    "athleteSlug": "oskar-olafsson",
+    "name": "Óskar Ólafsson",
+    "ageCategorySlug": "junior",
+    "ageCategory": "Unglingaflokkur",
+    "weightCategoryId": 4,
+    "weightCategory": "74",
+    "club": "Massi"
+  },
+  {
+    "athleteSlug": "pall-thorsson",
+    "name": "Páll Þórsson",
+    "ageCategorySlug": "open",
+    "ageCategory": "Opinn flokkur",
+    "weightCategoryId": 5,
+    "weightCategory": "93",
+    "club": "Ármann"
+  }
+]
