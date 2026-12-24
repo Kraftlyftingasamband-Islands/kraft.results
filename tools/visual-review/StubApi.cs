@@ -227,6 +227,16 @@ app.MapGet("/teams/stjarnan/admin-panel", () => clubAdminState switch
     1 => Fixture("club-admin-panel.json"),
     _ => Fixture("club-admin-panel-last.json"),
 });
+
+// The registration page of Stjarnan for visual-review-meet; POST /visual-review/nominations/closed/{true|false}
+// shows it after the registration deadline.
+bool nominationsClosed = false;
+app.MapGet("/meets/visual-review-meet/nominations", () => Fixture(nominationsClosed ? "nominations-closed.json" : "nominations.json"));
+app.MapPost("/visual-review/nominations/closed/{closed:bool}", (bool closed) =>
+{
+    nominationsClosed = closed;
+    return Results.NoContent();
+});
 app.MapPost("/visual-review/claim/{offer:int}", (int offer) =>
 {
     claimOffer = offer;
