@@ -1,0 +1,480 @@
+@page "/my-club"
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@attribute [Authorize]
+
+@implements IDisposable
+
+@using System.Net
+@using System.Text.Json
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Claims
+@using KRAFT.Results.Contracts.Clubs
+@using KRAFT.Results.Contracts.Users
+@using KRAFT.Results.Web.Client.Features.Claims
+@using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+
+@inject HttpClient HttpClient
+@inject MyAthleteState MyAthleteState
+
+<PageHeader Title="Mitt félag" />
+
+@if (!_meLoaded)
+{
+    <LoadingSpinner />
+}
+else if (MyAthleteState.AdministeredClub is null)
+{
+    <p class="my-club-only" role="status">@OnlyForClubAdminsMessage</p>
+}
+else if (_loadFailed)
+{
+    <ErrorMessage Message="Ekki tókst að sækja upplýsingar um félagið." OnRetry="LoadPanelAsync" />
+}
+else if (_panel is null)
+{
+    <LoadingSpinner />
+}
+else
+{
+    <div class="my-club-subtitle">
+        <span>@_panel.Title</span>
+        <a href="@($"/teams/{_panel.Slug}")">Síða félagsins</a>
+    </div>
+
+    @if (_message is not null)
+    {
+        <p class="claims-message" role="status">@_message</p>
+    }
+
+    <div class="claims-heading">
+        <h2 id="beidnir">Beiðnir um tengingu við keppanda</h2>
+        @if (_panel.WaitingClaims.Count > 0)
+        {
+            <span class="claim-pill claim-pill--count">@_panel.WaitingClaims.Count</span>
+        }
+    </div>
+
+    <div class="claim-card">
+        @if (_panel.WaitingClaims.Count == 0)
+        {
+            <div class="claim-row">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">Engar beiðnir bíða</div>
+                </div>
+            </div>
+        }
+        @foreach (WaitingAthleteClaim claim in _panel.WaitingClaims)
+        {
+            <div class="claim-row my-club-claim" @key="claim.ClaimId">
+                <div class="claim-row-text">
+                    <div class="claim-row-title"><a href="@($"/athletes/{claim.AthleteSlug}")">@claim.AthleteName</a></div>
+                    <div class="claim-row-meta">
+                        @ClaimsPage.WaitingMeta(claim, withKind: false)
+                        @if (claim.ClaimantCount > 1)
+                        {
+                            <span class="claim-pill claim-pill--waiting">@claim.ClaimantCount vilja þennan keppanda</span>
+                        }
+                    </div>
+                </div>
+                <div class="claim-actions">
+                    <button type="button" class="claim-btn claim-btn--primary" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
+                    <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="claims-heading">
+        <h2 id="stjornendur">Stjórnendur félags</h2>
+    </div>
+
+    <div class="claim-card">
+        @foreach (ClubAdminMember admin in _panel.Admins)
+        {
+            <div class="claim-row my-club-admin" @key="admin.UserId">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">@AdminName(admin)</div>
+                    <div class="claim-row-meta">@AdminMeta(admin, IsLastAdmin)</div>
+                </div>
+                <div class="claim-actions">
+                    @if (admin.IsCaller)
+                    {
+                        <button type="button" class="claim-btn" disabled="@(_isBusy || IsLastAdmin)" @onclick="() => ShowRemoveDialog(admin)">Hætta sem stjórnandi</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="claim-btn claim-btn--danger" disabled="@(_isBusy || IsLastAdmin)" @onclick="() => ShowRemoveDialog(admin)">Taka af</button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="claims-heading">
+        <h2 id="notendur">Aðrir notendur í félaginu</h2>
+    </div>
+
+    <div class="claim-card">
+        @if (_panel.LinkedUsers.Count == 0)
+        {
+            <div class="claim-row">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">Engir aðrir notendur</div>
+                </div>
+            </div>
+        }
+        @foreach (ClubLinkedUser user in _panel.LinkedUsers)
+        {
+            <div class="claim-row my-club-user" @key="user.ClaimId">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">@user.Name</div>
+                    <div class="claim-row-meta">@LinkedUserMeta(user)</div>
+                </div>
+                <div class="claim-actions">
+                    <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AppointAsync(user)">Gera að stjórnanda</button>
+                    <button type="button" class="claim-btn claim-btn--danger" disabled="@_isBusy" @onclick="() => ShowUndoDialog(user)">Rjúfa tengingu</button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <p class="claim-row-meta my-club-note">Hér sjást notendur sem eru tengdir keppanda í félaginu. KRAFT getur gert aðra að stjórnendum.</p>
+
+    <ConfirmDialog @ref="_removeDialog"
+                   Id="remove-club-admin-dialog"
+                   Title="@RemoveTitle()"
+                   Message="@RemoveMessage()"
+                   ConfirmLabel="@RemoveTitle()"
+                   OnConfirm="RemoveAsync"
+                   ErrorMessage="@_dialogError"
+                   IsLoading="_isBusy" />
+
+    <ConfirmDialog @ref="_undoDialog"
+                   Id="undo-link-dialog"
+                   Title="Rjúfa tengingu"
+                   Message="@UndoMessage()"
+                   ConfirmLabel="Rjúfa tengingu"
+                   OnConfirm="UndoAsync"
+                   ErrorMessage="@_dialogError"
+                   IsLoading="_isBusy" />
+}
+
+@code {
+    internal const string OnlyForClubAdminsMessage = "Þessi síða er aðeins fyrir stjórnendur félaga.";
+    internal const string LastAdminMessage = "Félagið verður að hafa stjórnanda. Gerðu annan að stjórnanda fyrst.";
+    internal const string OwnClaimMessage = "Þú getur ekki samþykkt eigin beiðni. Annar stjórnandi félagsins eða KRAFT þarf að gera það.";
+
+    private const string Approve = "approve";
+    private const string Reject = "reject";
+    private const string AlreadyAnsweredMessage = "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður.";
+    private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
+    private const string ClubAdminOfOtherClubMessage = "Notandinn er stjórnandi annars félags en keppandinn er í. Taka þarf það hlutverk af áður en beiðnin er samþykkt.";
+
+    private bool _meLoaded;
+    private string? _loadedSlug;
+    private ClubAdminPanel? _panel;
+    private bool _loadFailed;
+    private bool _isBusy;
+    private string? _message;
+    private string? _dialogError;
+    private ConfirmDialog? _removeDialog;
+    private ConfirmDialog? _undoDialog;
+    private ClubAdminMember? _removeAdmin;
+    private ClubLinkedUser? _undoUser;
+
+    private bool IsLastAdmin => _panel?.Admins.Count <= 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        MyAthleteState.Changed += OnMeChanged;
+        await MyAthleteState.EnsureLoadedAsync();
+        _meLoaded = true;
+        await LoadPanelAsync();
+    }
+
+    public void Dispose() => MyAthleteState.Changed -= OnMeChanged;
+
+    internal static string AdminName(ClubAdminMember admin) => admin.IsCaller ? $"{admin.Name} (þú)" : admin.Name;
+
+    internal static string AdminMeta(ClubAdminMember admin, bool isLastAdmin)
+    {
+        string since = $"Frá {DisplayFormat.Date(admin.AppointedOn.ToLocalTime())}, skráð af {admin.AppointedBy}";
+        return isLastAdmin ? $"{since} · {LastAdminMessage}" : since;
+    }
+
+    internal static string LinkedUserMeta(ClubLinkedUser user)
+    {
+        List<string> parts = [];
+
+        if (!string.IsNullOrEmpty(user.Email))
+        {
+            parts.Add(user.Email);
+        }
+
+        if (user.AthleteBirthYear is int year)
+        {
+            parts.Add($"f. {year}");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private void OnMeChanged(object? sender, EventArgs e) => _ = InvokeAsync(async () =>
+    {
+        await LoadPanelAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadPanelAsync()
+    {
+        CurrentUserClub? club = MyAthleteState.AdministeredClub;
+
+        if (club is null)
+        {
+            _panel = null;
+            _loadedSlug = null;
+            return;
+        }
+
+        if (_panel is not null && _loadedSlug == club.Slug && !_loadFailed)
+        {
+            return;
+        }
+
+        await ReloadPanelAsync(club.Slug);
+    }
+
+    private async Task ReloadPanelAsync(string slug)
+    {
+        _loadFailed = false;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync($"/teams/{slug}/admin-panel");
+
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                // The appointment ended since the menu was read; the page closes for this user.
+                await MyAthleteState.RefreshAsync();
+                return;
+            }
+
+            response.EnsureSuccessStatusCode();
+            _panel = await response.Content.ReadFromJsonAsync<ClubAdminPanel>();
+            _loadedSlug = slug;
+        }
+        catch (HttpRequestException)
+        {
+            _loadFailed = true;
+        }
+    }
+
+    private async Task AnswerAsync(int claimId, string action)
+    {
+        _isBusy = true;
+        _message = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsync($"/claims/{claimId}/{action}", null);
+            string? code = await ReadErrorCodeAsync(response);
+
+            if (response.StatusCode == HttpStatusCode.Forbidden && code == ErrorCodes.AthleteClaimsOwnClaim)
+            {
+                _message = OwnClaimMessage;
+                return;
+            }
+
+            if (response.StatusCode == HttpStatusCode.Conflict && code == ErrorCodes.AthleteClaimsClubAdminOfOtherClub)
+            {
+                _message = ClubAdminOfOtherClubMessage;
+                return;
+            }
+
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound)
+            {
+                _message = AlreadyAnsweredMessage;
+            }
+            else if (!response.IsSuccessStatusCode)
+            {
+                _message = FailedMessage;
+                return;
+            }
+
+            await ReloadPanelAsync(_panel!.Slug);
+        }
+        catch (HttpRequestException)
+        {
+            _message = FailedMessage;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task AppointAsync(ClubLinkedUser user)
+    {
+        _isBusy = true;
+        _message = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PutAsJsonAsync(
+                $"/users/{user.UserId}/club-admin", new ChangeClubAdminCommand(_panel!.ClubId, Confirmed: false));
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _message = FailedMessage;
+            }
+
+            await ReloadPanelAsync(_panel.Slug);
+        }
+        catch (HttpRequestException)
+        {
+            _message = FailedMessage;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private string RemoveTitle() => _removeAdmin?.IsCaller == true ? "Hætta sem stjórnandi" : "Taka af";
+
+    private string RemoveMessage() =>
+        _removeAdmin switch
+        {
+            null => string.Empty,
+            { IsCaller: true } => $"Þú verður ekki lengur stjórnandi félagsins {_panel?.Title} og síðan lokast fyrir þér.",
+            _ => $"{_removeAdmin.Name} verður ekki lengur stjórnandi félagsins {_panel?.Title}.",
+        };
+
+    private string UndoMessage() =>
+        _undoUser is null
+            ? string.Empty
+            : $"{_undoUser.Name} verður ekki lengur tengdur keppandanum {_undoUser.AthleteName}.";
+
+    private async Task ShowRemoveDialog(ClubAdminMember admin)
+    {
+        _removeAdmin = admin;
+        _dialogError = null;
+        await (_removeDialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task ShowUndoDialog(ClubLinkedUser user)
+    {
+        _undoUser = user;
+        _dialogError = null;
+        await (_undoDialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task RemoveAsync()
+    {
+        if (_removeAdmin is null || _panel is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _dialogError = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PutAsJsonAsync(
+                $"/users/{_removeAdmin.UserId}/club-admin", new ChangeClubAdminCommand(null, Confirmed: false));
+
+            if (response.StatusCode == HttpStatusCode.Conflict)
+            {
+                _dialogError = LastAdminMessage;
+                await ReloadPanelAsync(_panel.Slug);
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _dialogError = FailedMessage;
+                return;
+            }
+
+            await (_removeDialog?.CloseAsync() ?? Task.CompletedTask);
+
+            if (_removeAdmin.IsCaller)
+            {
+                // Stepping down closes the page and takes "Mitt félag" out of the menu.
+                await MyAthleteState.RefreshAsync();
+                return;
+            }
+
+            await ReloadPanelAsync(_panel.Slug);
+        }
+        catch (HttpRequestException)
+        {
+            _dialogError = FailedMessage;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_undoUser is null || _panel is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _dialogError = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsync($"/claims/{_undoUser.ClaimId}/undo", null);
+
+            if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.Conflict)
+            {
+                _dialogError = FailedMessage;
+                return;
+            }
+
+            await (_undoDialog?.CloseAsync() ?? Task.CompletedTask);
+            await ReloadPanelAsync(_panel.Slug);
+        }
+        catch (HttpRequestException)
+        {
+            _dialogError = FailedMessage;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    // 409 answers carry an ErrorResponse and 403 answers a problem whose title is the code.
+    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        try
+        {
+            using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+            if (body.RootElement.TryGetProperty("code", out JsonElement code))
+            {
+                return code.GetString();
+            }
+
+            return body.RootElement.TryGetProperty("title", out JsonElement title) ? title.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}

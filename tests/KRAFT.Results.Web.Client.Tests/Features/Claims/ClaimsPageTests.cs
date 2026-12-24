@@ -40,6 +40,30 @@ public sealed class ClaimsPageTests : IDisposable
     }
 
     [Fact]
+    public void SplitsWaitingClaimsIntoThoseWaitingOnKraftAndThoseWaitingOnClub()
+    {
+        // Arrange
+        Register(waiting:
+        [
+            Waiting(1, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1, waitsOnClub: false),
+            Waiting(2, "Guðrún Helgadóttir", "gudrun@example.com", 2006, "Stjarnan", claimants: 1, waitsOnClub: true),
+            Waiting(3, "Gunna", "gunna@example.com", 2007, "Stjarnan", claimants: 1, waitsOnClub: true),
+        ]);
+
+        // Act
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").Count.ShouldBe(3));
+        cut.FindAll(".claims-heading h2").Select(h => h.TextContent).ShouldBe(["Bíða svars frá KRAFT", "Bíða svars frá félagi", "Afgreiddar"]);
+        cut.FindAll(".claims-heading .claim-pill").Select(p => p.TextContent).ShouldBe(["1", "2"]);
+        cut.Find(".claims-hint").TextContent.ShouldBe("Félagið hefur engan stjórnanda, eða keppandinn er ekki í félagi.");
+        cut.FindAll("#bida-kraft-list .waiting-claim .claim-row-meta").Single().TextContent.ShouldContain("Páll Þórsson");
+        cut.FindAll("#bida-felag-list .waiting-claim").Count.ShouldBe(2);
+        cut.FindAll("#bida-felag-list .waiting-claim button").Select(b => b.TextContent).Distinct().ShouldBe(["Samþykkja", "Hafna"]);
+    }
+
+    [Fact]
     public void LeavesOutMissingBirthYearAndClub()
     {
         // Arrange
@@ -203,8 +227,8 @@ public sealed class ClaimsPageTests : IDisposable
         _handler?.Dispose();
     }
 
-    private static WaitingAthleteClaim Waiting(int id, string user, string email, int? year, string? club, int claimants) =>
-        new(id, user, email, "sigridur-jonsdottir", "Sigríður Jónsdóttir", year, club, RequestedOn, claimants);
+    private static WaitingAthleteClaim Waiting(int id, string user, string email, int? year, string? club, int claimants, bool waitsOnClub = false) =>
+        new(id, user, email, "sigridur-jonsdottir", "Sigríður Jónsdóttir", year, club, RequestedOn, claimants, waitsOnClub);
 
     private static AnsweredAthleteClaim Answered(int id, AnsweredAthleteClaimOutcome outcome) =>
         new(

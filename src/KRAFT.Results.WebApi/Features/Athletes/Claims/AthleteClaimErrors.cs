@@ -12,6 +12,7 @@ internal static class AthleteClaimErrors
     internal const string UserHasClaimCode = ErrorCodes.AthleteClaimsUserHasClaim;
     internal const string NotOwnerCode = ErrorCodes.AthleteClaimsNotOwner;
     internal const string ClubAdminOfOtherClubCode = ErrorCodes.AthleteClaimsClubAdminOfOtherClub;
+    internal const string OwnClaimCode = ErrorCodes.AthleteClaimsOwnClaim;
 
     internal static readonly Error NotFound = new(NotFoundCode, "Claim not found.");
 
@@ -28,4 +29,6 @@ internal static class AthleteClaimErrors
         "The user is admin of a club the athlete is not in today or at a later recorded date.");
 
     internal static readonly Error NotOwner = new(NotOwnerCode, "Only the user who made the claim can withdraw it.");
+
+    internal static readonly Error OwnClaim = new(OwnClaimCode, "A club admin cannot approve their own claim.");
 }

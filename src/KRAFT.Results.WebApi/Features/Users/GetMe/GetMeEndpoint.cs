@@ -22,7 +22,7 @@ internal static class GetMeEndpoint
                 failure: _ => TypedResults.Unauthorized());
         })
         .WithName(Name)
-        .WithSummary("Gets the caller's own athlete, or none.")
+        .WithSummary("Gets the caller's own athlete and the club they administer, each or none.")
         .Produces<CurrentUser>()
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .RequireAuthorization();

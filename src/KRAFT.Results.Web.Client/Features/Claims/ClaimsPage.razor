@@ -26,43 +26,8 @@ else
         <p class="claims-message" role="status">@_message</p>
     }
 
-    <div class="claims-heading">
-        <h2 id="bida">Bíða svars</h2>
-        @if (_waiting.Count > 0)
-        {
-            <span class="claim-pill claim-pill--count">@_waiting.Count</span>
-        }
-    </div>
-
-    <div class="claim-card">
-        @if (_waiting.Count == 0)
-        {
-            <div class="claim-row">
-                <div class="claim-row-text">
-                    <div class="claim-row-title">Engar beiðnir bíða</div>
-                </div>
-            </div>
-        }
-        @foreach (WaitingAthleteClaim claim in _waiting)
-        {
-            <div class="claim-row waiting-claim" @key="claim.ClaimId">
-                <div class="claim-row-text">
-                    <div class="claim-row-title"><a href="@($"/athletes/{claim.AthleteSlug}")">@claim.AthleteName</a></div>
-                    <div class="claim-row-meta">
-                        @WaitingMeta(claim)
-                        @if (claim.ClaimantCount > 1)
-                        {
-                            <span class="claim-pill claim-pill--waiting">@claim.ClaimantCount vilja þennan keppanda</span>
-                        }
-                    </div>
-                </div>
-                <div class="claim-actions">
-                    <button type="button" class="claim-btn claim-btn--primary" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
-                    <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
-                </div>
-            </div>
-        }
-    </div>
+    @WaitingSection("bida-kraft", "Bíða svars frá KRAFT", WaitsOnKraftHint, [.. _waiting.Where(c => !c.WaitsOnClub)], primary: true)
+    @WaitingSection("bida-felag", "Bíða svars frá félagi", null, [.. _waiting.Where(c => c.WaitsOnClub)], primary: false)
 
     <div class="claims-heading">
         <h2 id="afgreiddar">Afgreiddar</h2>
@@ -126,6 +91,8 @@ else
     private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
     private const string ClubAdminOfOtherClubMessage = "Notandinn er stjórnandi annars félags en keppandinn er í. Taka þarf það hlutverk af áður en beiðnin er samþykkt.";
 
+    internal const string WaitsOnKraftHint = "Félagið hefur engan stjórnanda, eða keppandinn er ekki í félagi.";
+
     private List<WaitingAthleteClaim>? _waiting;
     private List<AnsweredAthleteClaim>? _answered;
     private int _answeredTotal;
@@ -139,8 +106,55 @@ else
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    // "Tenging við keppanda · Notandi: {name}, {email} · Keppandi: f. {year}, {club} · Send {date}"
-    internal static string WaitingMeta(WaitingAthleteClaim claim)
+    private RenderFragment WaitingSection(string id, string title, string? hint, List<WaitingAthleteClaim> claims, bool primary) => __builder =>
+    {
+        <div class="claims-heading">
+            <h2 id="@id">@title</h2>
+            @if (claims.Count > 0)
+            {
+                <span class="claim-pill @(primary ? "claim-pill--count" : null)">@claims.Count</span>
+            }
+        </div>
+
+        @if (hint is not null)
+        {
+            <p class="claim-row-meta claims-hint">@hint</p>
+        }
+
+        <div class="claim-card waiting-section" id="@($"{id}-list")">
+            @if (claims.Count == 0)
+            {
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">Engar beiðnir bíða</div>
+                    </div>
+                </div>
+            }
+            @foreach (WaitingAthleteClaim claim in claims)
+            {
+                <div class="claim-row waiting-claim" @key="claim.ClaimId">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title"><a href="@($"/athletes/{claim.AthleteSlug}")">@claim.AthleteName</a></div>
+                        <div class="claim-row-meta">
+                            @WaitingMeta(claim)
+                            @if (claim.ClaimantCount > 1)
+                            {
+                                <span class="claim-pill claim-pill--waiting">@claim.ClaimantCount vilja þennan keppanda</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn @(primary ? "claim-btn--primary" : null)" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
+                        <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
+                    </div>
+                </div>
+            }
+        </div>
+    };
+
+    // "Tenging við keppanda · Notandi: {name}, {email} · Keppandi: f. {year}, {club} · Send {date}"; "Mitt félag"
+    // lists only claims, so it leaves out the kind.
+    internal static string WaitingMeta(WaitingAthleteClaim claim, bool withKind = true)
     {
         List<string> athlete = [];
 
@@ -154,7 +168,8 @@ else
             athlete.Add(claim.AthleteClub);
         }
 
-        List<string> parts = ["Tenging við keppanda", $"Notandi: {UserText(claim.UserName, claim.UserEmail)}"];
+        List<string> parts = withKind ? ["Tenging við keppanda"] : [];
+        parts.Add($"Notandi: {UserText(claim.UserName, claim.UserEmail)}");
 
         if (athlete.Count > 0)
         {

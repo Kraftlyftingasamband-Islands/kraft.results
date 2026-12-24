@@ -24,12 +24,13 @@ internal static class AnswerAthleteClaimEndpoints
         })
         .WithName(ApproveName)
         .WithSummary("Approves a waiting claim and rejects every other waiting claim on the same athlete.")
+        .WithDescription("Open to global admins and to admins of the athlete's current club, who cannot approve their own claim.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)
-        .RequireAuthorization(policy => policy.RequireRole("Admin"));
+        .RequireAuthorization();
 
         endpoints.MapPost("/{claimId:int}/reject", static async (
             [FromRoute] int claimId,
@@ -44,12 +45,13 @@ internal static class AnswerAthleteClaimEndpoints
         })
         .WithName(RejectName)
         .WithSummary("Rejects a waiting claim.")
+        .WithDescription("Open to global admins and to admins of the athlete's current club.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)
-        .RequireAuthorization(policy => policy.RequireRole("Admin"));
+        .RequireAuthorization();
 
         return endpoints;
     }

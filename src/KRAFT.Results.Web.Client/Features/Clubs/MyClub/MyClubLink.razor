@@ -1,0 +1,25 @@
+@using KRAFT.Results.Contracts.Users
+@using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+@implements IDisposable
+@inject MyAthleteState MyAthleteState
+
+@if (MyAthleteState.AdministeredClub is CurrentUserClub club)
+{
+    @ChildContent(club)
+}
+
+@code {
+    /// <summary>Rendered only for a club admin, with the club they administer.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<CurrentUserClub> ChildContent { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        MyAthleteState.Changed += OnChanged;
+        await MyAthleteState.EnsureLoadedAsync();
+    }
+
+    public void Dispose() => MyAthleteState.Changed -= OnChanged;
+
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+}
