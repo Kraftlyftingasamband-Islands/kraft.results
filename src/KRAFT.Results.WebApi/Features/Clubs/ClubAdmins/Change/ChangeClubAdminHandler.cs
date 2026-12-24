@@ -8,7 +8,6 @@ using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 using KRAFT.Results.WebApi.ValueObjects;
 
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -16,8 +15,6 @@ namespace KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.Change;
 
 internal sealed class ChangeClubAdminHandler
 {
-    private const int Deadlock = 1205;
-
     private readonly ILogger<ChangeClubAdminHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly IHttpContextService _httpContextService;
@@ -31,28 +28,32 @@ internal sealed class ChangeClubAdminHandler
 
     public async Task<Result> Handle(int userId, int? clubId, bool confirmed, CancellationToken cancellationToken)
     {
-        Result<ClubAdminAccess> accessResult = await ClubAdminAccess.ForCallerAsync(_dbContext, _httpContextService, cancellationToken);
-
-        if (accessResult.IsFailure)
-        {
-            return Result.Failure(accessResult.Error);
-        }
-
-        ClubAdminAccess access = accessResult.FromResult();
-        User caller = access.Caller;
-
-        // Only a global admin may knowingly leave a club without an admin (DOMAIN.md § Club admin).
-        bool mayLeaveClubWithoutAdmin = access.IsGlobalAdmin && confirmed;
-
+        bool removing = false;
         IExecutionStrategy strategy = _dbContext.Database.CreateExecutionStrategy();
 
         try
         {
             return await strategy.ExecuteAsync(async () =>
             {
+                removing = false;
+
                 // Serializable so two concurrent removals cannot both see another admin left.
                 await using IDbContextTransaction transaction =
                     await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+                // Read inside the transaction so a removal of the caller that commits first ends their rights here too.
+                Result<ClubAdminAccess> accessResult = await ClubAdminAccess.ForCallerAsync(_dbContext, _httpContextService, cancellationToken);
+
+                if (accessResult.IsFailure)
+                {
+                    return Result.Failure(accessResult.Error);
+                }
+
+                ClubAdminAccess access = accessResult.FromResult();
+                User caller = access.Caller;
+
+                // Only a global admin may knowingly leave a club without an admin (DOMAIN.md § Club admin).
+                bool mayLeaveClubWithoutAdmin = access.IsGlobalAdmin && confirmed;
 
                 User? user = await _dbContext.Set<User>()
                     .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
@@ -107,6 +108,8 @@ internal sealed class ChangeClubAdminHandler
 
                 if (active is not null)
                 {
+                    removing = true;
+
                     if (!mayLeaveClubWithoutAdmin && await _dbContext.IsLastActiveAdminAsync(active, cancellationToken))
                     {
                         return Result.Failure(ClubAdminErrors.LastClubAdmin);
@@ -129,27 +132,12 @@ internal sealed class ChangeClubAdminHandler
                 return Result.Success();
             });
         }
-        catch (Exception ex) when (IsDeadlock(ex))
+        catch (Exception ex) when (removing && SerializableTransaction.IsDeadlock(ex))
         {
             // Two admins removing each other at once: the loser is the deadlock victim, and by the time it
             // could retry the other has left only one admin.
             return Result.Failure(ClubAdminErrors.LastClubAdmin);
         }
-    }
-
-    // https://learn.microsoft.com/sql/relational-databases/errors-events/database-engine-events-and-errors-1000-to-1999
-    // EF Core wraps the SqlException, once or twice depending on where the deadlock hits.
-    private static bool IsDeadlock(Exception ex)
-    {
-        for (Exception? current = ex; current is not null; current = current.InnerException)
-        {
-            if (current is SqlException { Number: Deadlock })
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     // A club admin may appoint a user linked to an athlete of their club who administers no club, and

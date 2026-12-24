@@ -44,14 +44,28 @@ internal static class SerializableTransaction
 
                 return result;
             }
-            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: DuplicateKeyInUniqueIndex or UniqueConstraintViolation or Deadlock })
+            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: DuplicateKeyInUniqueIndex or UniqueConstraintViolation })
             {
                 return Result.Failure(conflict);
             }
-            catch (SqlException ex) when (ex.Number == Deadlock)
+            catch (Exception ex) when (IsDeadlock(ex))
             {
                 return Result.Failure(conflict);
             }
         });
+    }
+
+    // EF Core wraps the SqlException, once or twice depending on where the deadlock hits.
+    internal static bool IsDeadlock(Exception ex)
+    {
+        for (Exception? current = ex; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException { Number: Deadlock })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
