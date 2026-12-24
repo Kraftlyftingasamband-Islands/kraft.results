@@ -69,6 +69,7 @@ internal sealed class GetMyNominationsHandler(
                         x.Meet.Slug,
                         x.Meet.Title,
                         x.Meet.StartDate,
+                        x.Meet.EndDate,
                         x.Meet.IsChampionship,
                         x.Meet.IsInternational,
                         x.Meet.AgeGroups,
@@ -80,7 +81,8 @@ internal sealed class GetMyNominationsHandler(
                         w.WeightCategoryId,
                         w.Title,
                         x.Nomination.RegisteredAfterDeadline,
-                        x.Nomination.HasBoardExemption),
+                        x.Nomination.HasBoardExemption,
+                        x.Nomination.ParticipationId != null),
                     x.Nomination.WithdrawnOn,
                     x.Nomination.RemovalReason))
             .ToListAsync(cancellationToken);
@@ -107,7 +109,8 @@ internal sealed class GetMyNominationsHandler(
 
     private static MyRegistration ToRegistration(RegistrationRow row, NominationCandidate candidate, Gender gender)
     {
-        NominationMarks marks = row.Registration.Marks(row.Meet.ToRules(), candidate);
+        // Only meets that have not ended are listed, so "Keppti ekki" never applies here.
+        NominationMarks marks = row.Registration.Marks(row.Meet.ToRules(), candidate, marksAbsentees: false);
         MyRegistrationStatus status = row switch
         {
             { WithdrawnOn: null } => MyRegistrationStatus.Registered,
