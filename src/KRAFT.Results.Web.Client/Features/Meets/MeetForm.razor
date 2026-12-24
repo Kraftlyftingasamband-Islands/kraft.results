@@ -8,7 +8,7 @@
 
 <UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
 
-<EditForm Model="_model" OnValidSubmit="HandleValidSubmit" FormName="meet-form" class="meet-form">
+<EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmit" FormName="meet-form" class="meet-form">
     <DataAnnotationsValidator />
 
     <div class="form-layout">
@@ -24,6 +24,7 @@
                                    aria-required="true"
                                    aria-describedby="@GetAriaDescribedBy("title-error")"
                                    @bind-Value="_model.Title"
+                                   @bind-Value:after="OnTitleChanged"
                                    disabled="@_isSaving" />
                         <div id="title-error">
                             <ValidationMessage For="@(() => _model.Title)" />
@@ -38,6 +39,7 @@
                                        aria-required="true"
                                        aria-describedby="@GetAriaDescribedBy("start-date-error")"
                                        @bind-Value="_model.StartDate"
+                                       @bind-Value:after="OnStartDateChanged"
                                        disabled="@_isSaving" />
                             <div id="start-date-error">
                                 <ValidationMessage For="@(() => _model.StartDate)" />
@@ -116,10 +118,18 @@
                                   Hint="Mótið er klassískt og úrslitin fara á klassíska lista"
                                   Disabled="@_isSaving" />
 
-                    <ToggleSwitch @bind-Value="_model.IsInternational"
+                    <ToggleSwitch Value="@_model.IsInternational"
+                                  ValueChanged="@((bool value) => OnInternationalChanged(value))"
                                   Label="Alþjóðlegt mót"
                                   Id="is-international"
                                   Hint="Keppt fyrir lönd í stað félaga"
+                                  Disabled="@_isSaving" />
+
+                    <ToggleSwitch Value="@_model.IsChampionship"
+                                  ValueChanged="@((bool value) => OnChampionshipChanged(value))"
+                                  Label="Meistaramót"
+                                  Id="is-championship"
+                                  Hint="Keppendur þurfa að hafa verið í félagi í 3 mánuði í stað eins"
                                   Disabled="@_isSaving" />
 
                     <ToggleSwitch @bind-Value="_model.CalcPlaces"
@@ -140,6 +150,30 @@
                                   Id="is-in-team-competition"
                                   Hint="@(TeamSettingsLockReason ?? TeamCompetitionHint)"
                                   Disabled="@(_isSaving || TeamSettingsLocked)" />
+                </fieldset>
+            </div>
+
+            <div class="form-panel">
+                <fieldset class="form-panel-group">
+                    <legend class="form-panel-title">Skráning</legend>
+
+                    <div class="form-field form-field--last">
+                        <label class="form-label" for="@RegistrationOpening.FieldId">Skráning opnar</label>
+                        <InputDate id="@RegistrationOpening.FieldId"
+                                   class="form-input"
+                                   aria-describedby="@RegistrationOpensHintId"
+                                   @bind-Value="_model.RegistrationOpensOn"
+                                   @bind-Value:after="OnRegistrationOpensChanged"
+                                   disabled="@(_isSaving || _model.IsInternational)" />
+                        @if (RegistrationOpensError is string registrationOpensError)
+                        {
+                            <span class="form-hint form-hint--error" id="@RegistrationOpensHintId" role="alert">@registrationOpensError</span>
+                        }
+                        else
+                        {
+                            <span class="form-hint" id="@RegistrationOpensHintId">@RegistrationOpensHint</span>
+                        }
+                    </div>
                 </fieldset>
             </div>
 
@@ -210,12 +244,17 @@
 
 @code {
     private readonly MeetFormModel _model = new();
+    private EditContext _editContext = null!;
+    private ValidationMessageStore _registrationOpensMessages = null!;
     private bool _initialized;
     private FormSnapshot _savedSnapshot = null!;
     private bool _previewOpen;
     private ElementReference _preview;
     private bool _isSaving;
     private string? _saveError;
+    private string? _registrationOpensSaveError;
+    private bool _registrationOpensEdited;
+    private bool _championshipEdited;
 
     [Parameter, EditorRequired]
     public IReadOnlyList<MeetTypeSummary> MeetTypes { get; set; } = [];
@@ -237,6 +276,10 @@
     [Parameter]
     public MeetFormInitialValues? InitialValues { get; set; }
 
+    // Only a new meet gets an opening date and championship mark worked out for it; an existing meet keeps what was saved.
+    [Parameter]
+    public bool SuggestsDefaults { get; set; }
+
     private string? Error => _saveError ?? (string.IsNullOrEmpty(ErrorMessage) ? null : ErrorMessage);
 
     private bool HasError => Error is not null;
@@ -255,6 +298,20 @@
     private bool CountsInTeamCompetition => !TeamSettingsLocked && _model.IsInTeamCompetition;
 
     private bool ShowsTeamPoints => !TeamSettingsLocked && _model.ShowTeamPoints;
+
+    private static string RegistrationOpensHintId => $"{RegistrationOpening.FieldId}-hint";
+
+    private string RegistrationOpensHint => _model.IsInternational
+        ? "Á ekki við um alþjóðleg mót"
+        : RegistrationOpening.Hint(_model.StartDate);
+
+    private string? RegistrationOpensError => _registrationOpensSaveError ?? LiveRegistrationOpensError;
+
+    private string? LiveRegistrationOpensError =>
+        _model is { IsInternational: false, StartDate: DateOnly startDate, RegistrationOpensOn: DateOnly opensOn }
+            && RegistrationOpening.OpensAfterDeadline(startDate, opensOn)
+            ? RegistrationOpening.AfterDeadlineMessage(startDate)
+            : null;
 
     private string TeamCompetitionHint => _model.StartDate is DateOnly startDate
         ? $"Stigin fara í Liðakeppni {startDate.Year}"
@@ -297,10 +354,82 @@
         Disciplines: [],
         PhotoCount: 0,
         IsUpcoming: false,
-        IsInternational: _model.IsInternational);
+        IsInternational: _model.IsInternational,
+        RegistrationOpensOn: _model.RegistrationOpensOn,
+        IsChampionship: _model.IsChampionship);
 
     private static (bool Holds, string Text) Effect(bool holds, string whenHolds, string otherwise) =>
         (holds, holds ? whenHolds : otherwise);
+
+    private void OnTitleChanged()
+    {
+        if (SuggestsDefaults && !_championshipEdited)
+        {
+            _model.IsChampionship = RegistrationOpening.IsChampionshipTitle(_model.Title);
+        }
+    }
+
+    private void OnStartDateChanged()
+    {
+        _registrationOpensSaveError = null;
+        SuggestRegistrationOpening();
+        ValidateRegistrationOpening();
+    }
+
+    private void OnRegistrationOpensChanged()
+    {
+        _registrationOpensEdited = true;
+        _registrationOpensSaveError = null;
+        ValidateRegistrationOpening();
+    }
+
+    private void OnInternationalChanged(bool isInternational)
+    {
+        _model.IsInternational = isInternational;
+        _registrationOpensSaveError = null;
+
+        // An international meet takes no registrations.
+        if (isInternational)
+        {
+            _model.RegistrationOpensOn = null;
+        }
+        else
+        {
+            SuggestRegistrationOpening();
+        }
+
+        ValidateRegistrationOpening();
+    }
+
+    private void OnChampionshipChanged(bool isChampionship)
+    {
+        _model.IsChampionship = isChampionship;
+        _championshipEdited = true;
+    }
+
+    // The opening date is checked against the start date as it is typed, and a refusal from the save stays until either changes.
+    private void ValidateRegistrationOpening()
+    {
+        FieldIdentifier field = _editContext.Field(nameof(MeetFormModel.RegistrationOpensOn));
+        _registrationOpensMessages.Clear(field);
+
+        if (RegistrationOpensError is string error)
+        {
+            _registrationOpensMessages.Add(field, error);
+        }
+
+        _editContext.NotifyValidationStateChanged();
+    }
+
+    private void SuggestRegistrationOpening()
+    {
+        if (!SuggestsDefaults || _registrationOpensEdited || _model.IsInternational || _model.StartDate is not DateOnly startDate)
+        {
+            return;
+        }
+
+        _model.RegistrationOpensOn = RegistrationOpening.Suggested(startDate);
+    }
 
     private bool HasUnsavedChanges() => FormSnapshot.Of(_model) != _savedSnapshot;
 
@@ -323,6 +452,8 @@
 
     protected override void OnInitialized()
     {
+        _editContext = new EditContext(_model);
+        _registrationOpensMessages = new ValidationMessageStore(_editContext);
         _savedSnapshot = FormSnapshot.Of(_model);
     }
 
@@ -345,6 +476,8 @@
             _model.RecordsPossible = InitialValues.RecordsPossible;
             _model.IsRaw = InitialValues.IsRaw;
             _model.IsInternational = InitialValues.IsInternational;
+            _model.RegistrationOpensOn = InitialValues.RegistrationOpensOn;
+            _model.IsChampionship = InitialValues.IsChampionship;
             _savedSnapshot = FormSnapshot.Of(_model);
             _initialized = true;
             return;
@@ -391,10 +524,13 @@
             _model.ShowTeamPoints && !TeamSettingsLocked,
             _model.RecordsPossible,
             _model.IsRaw,
-            _model.IsInternational);
+            _model.IsInternational,
+            _model.IsInternational ? null : _model.RegistrationOpensOn,
+            _model.IsChampionship);
 
         _isSaving = true;
         _saveError = null;
+        _registrationOpensSaveError = null;
         SaveResult result;
 
         try
@@ -404,6 +540,13 @@
         finally
         {
             _isSaving = false;
+        }
+
+        if (!result.IsSaved && result.FieldId == RegistrationOpening.FieldId)
+        {
+            _registrationOpensSaveError = result.Error;
+            ValidateRegistrationOpening();
+            return;
         }
 
         if (!result.IsSaved)
@@ -431,7 +574,9 @@
         bool ShowTeamPoints,
         bool RecordsPossible,
         bool IsRaw,
-        bool IsInternational)
+        bool IsInternational,
+        DateOnly? RegistrationOpensOn,
+        bool IsChampionship)
     {
         public static FormSnapshot Of(MeetFormModel model) => new(
             model.Title,
@@ -448,7 +593,9 @@
             model.ShowTeamPoints,
             model.RecordsPossible,
             model.IsRaw,
-            model.IsInternational);
+            model.IsInternational,
+            model.RegistrationOpensOn,
+            model.IsChampionship);
     }
 
     private sealed class MeetFormModel
@@ -488,5 +635,9 @@
         public bool IsRaw { get; set; }
 
         public bool IsInternational { get; set; }
+
+        public DateOnly? RegistrationOpensOn { get; set; }
+
+        public bool IsChampionship { get; set; }
     }
 }

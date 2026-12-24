@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -427,6 +428,100 @@ public sealed class UpdateMeetTests(CollectionFixture fixture)
             MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{BasePath}/{slug}", CancellationToken.None);
             details.ShouldNotBeNull();
             details.CalculatePlaces.ShouldBeTrue();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task StoresRegistrationOpeningAndChampionship_WhenChanged()
+    {
+        // Arrange
+        string slug = await CreateMeetAsync();
+        UpdateMeetCommand command = new UpdateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2027, 2, 6))
+            .WithRegistrationOpensOn(new DateOnly(2027, 1, 16))
+            .WithIsChampionship(true)
+            .Build();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{slug}", command, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{BasePath}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.RegistrationOpensOn.ShouldBe(new DateOnly(2027, 1, 16));
+            details.IsChampionship.ShouldBeTrue();
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, "2027-01-17", ErrorCodes.MeetsRegistrationOpensAfterDeadline)]
+    [InlineData(true, "2027-01-06", ErrorCodes.MeetsRegistrationOnInternationalMeet)]
+    public async Task ReturnsBadRequest_WhenRegistrationOpeningIsRefused(bool isInternational, string registrationOpensOn, string expectedCode)
+    {
+        // Arrange
+        string slug = await CreateMeetAsync();
+        UpdateMeetCommand command = new UpdateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2027, 2, 6))
+            .WithIsInternational(isInternational)
+            .WithShowTeamPoints(!isInternational)
+            .WithRegistrationOpensOn(DateOnly.Parse(registrationOpensOn, CultureInfo.InvariantCulture))
+            .Build();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{slug}", command, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+            error.ShouldNotBeNull();
+            error.Code.ShouldBe(expectedCode);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task ReturnsBadRequest_WhenOnlyStartDateMovesPastOpeningDeadline()
+    {
+        // Arrange
+        CreateMeetCommand createCommand = new CreateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2027, 2, 6))
+            .WithRegistrationOpensOn(new DateOnly(2027, 1, 16))
+            .Build();
+        HttpResponseMessage createResponse = await _authorizedHttpClient.PostAsJsonAsync(BasePath, createCommand, CancellationToken.None);
+        createResponse.EnsureSuccessStatusCode();
+        string slug = createResponse.Headers.Location!.ToString().TrimStart('/');
+        UpdateMeetCommand command = new UpdateMeetCommandBuilder()
+            .WithTitle(createCommand.Title)
+            .WithStartDate(new DateOnly(2027, 2, 5))
+            .WithRegistrationOpensOn(new DateOnly(2027, 1, 16))
+            .Build();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{slug}", command, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+            error.ShouldNotBeNull();
+            error.Code.ShouldBe(ErrorCodes.MeetsRegistrationOpensAfterDeadline);
         }
         finally
         {

@@ -6,6 +6,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
@@ -45,7 +46,7 @@ public sealed class CreateMeetPageTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Keppnin", new[] { "Án búnaðar", "Alþjóðlegt mót", "Sjálfvirk úrslit", "Met möguleg", "Telur í liðakeppni ársins" })]
+    [InlineData("Keppnin", new[] { "Án búnaðar", "Alþjóðlegt mót", "Meistaramót", "Sjálfvirk úrslit", "Met möguleg", "Telur í liðakeppni ársins" })]
     [InlineData("Birting", new[] { "Sýna stöðu félaga á mótssíðunni", "Birta í mótaskrá", "Birta úrslit" })]
     public void GroupsSwitchesInOrder(string group, string[] expectedLabels)
     {
@@ -64,6 +65,7 @@ public sealed class CreateMeetPageTests : IDisposable
     [Theory]
     [InlineData("#is-raw", "Mótið er klassískt og úrslitin fara á klassíska lista")]
     [InlineData("#is-international", "Keppt fyrir lönd í stað félaga")]
+    [InlineData("#is-championship", "Keppendur þurfa að hafa verið í félagi í 3 mánuði í stað eins")]
     [InlineData("#calc-places", "Sætin reiknast af lyftunum")]
     [InlineData("#records-possible", "Íslandsmet geta fallið á mótinu")]
     [InlineData("#is-in-team-competition", "Stigin fara í Liðakeppni 2025")]
@@ -621,6 +623,282 @@ public sealed class CreateMeetPageTests : IDisposable
         labels.ShouldNotContain("Einstaklingsstig");
     }
 
+    [Fact]
+    public void ShowsBothDeadlinesInRegistrationHint_WhenStartDateIsSet()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#start-date").Change("2027-02-06");
+
+        // Assert
+        cut.Find("#registration-opens-on-hint").TextContent.ShouldBe(
+            "Félög geta skráð keppendur frá þessum degi til 16.01.2027 og breytt þyngdarflokkum til 23.01.2027. Autt þýðir að ekki er tekið við skráningum.");
+    }
+
+    [Fact]
+    public void DescribesEmptyOpening_WhenNoStartDate()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        cut.Find("#registration-opens-on-hint").TextContent.ShouldBe("Autt þýðir að ekki er tekið við skráningum.");
+    }
+
+    [Fact]
+    public void PlacesOpeningInRegistrationPanel()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        IElement fieldset = cut.FindAll("fieldset").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == "Skráning");
+        fieldset.QuerySelector("label[for='registration-opens-on']")!.TextContent.ShouldBe("Skráning opnar");
+    }
+
+    [Fact]
+    public void SuggestsOpeningOneMonthBeforeStartDate_WhenStartDateIsChosen()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#start-date").Change("2027-02-06");
+
+        // Assert
+        cut.Find("#registration-opens-on").GetAttribute("value").ShouldBe("2027-01-06");
+    }
+
+    [Fact]
+    public void FollowsStartDate_WhileOpeningIsUntouched()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#start-date").Change("2027-02-06");
+
+        // Act
+        cut.Find("#start-date").Change("2027-03-31");
+
+        // Assert
+        cut.Find("#registration-opens-on").GetAttribute("value").ShouldBe("2027-02-28");
+    }
+
+    [Fact]
+    public void KeepsAdminsOpening_WhenStartDateChanges()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#start-date").Change("2027-02-06");
+        cut.Find("#registration-opens-on").Change("2027-01-10");
+
+        // Act
+        cut.Find("#start-date").Change("2027-03-06");
+
+        // Assert
+        cut.Find("#registration-opens-on").GetAttribute("value").ShouldBe("2027-01-10");
+    }
+
+    [Fact]
+    public void LocksAndClearsOpening_WhenInternationalIsOn()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#start-date").Change("2027-02-06");
+
+        // Act
+        cut.Find("#is-international").Click();
+
+        // Assert
+        IElement input = cut.Find("#registration-opens-on");
+        input.HasAttribute("disabled").ShouldBeTrue();
+        input.GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.Find("#registration-opens-on-hint").TextContent.ShouldBe("Á ekki við um alþjóðleg mót");
+    }
+
+    [Fact]
+    public void SendsNoOpening_WhenInternationalIsOn()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        cut.Find("#is-international").Click();
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.RegistrationOpensOn.ShouldBeNull();
+        });
+    }
+
+    [Fact]
+    public void SuggestsOpeningAgain_WhenInternationalIsSwitchedOff()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#start-date").Change("2027-02-06");
+        cut.Find("#is-international").Click();
+
+        // Act
+        cut.Find("#is-international").Click();
+
+        // Assert
+        cut.Find("#registration-opens-on").GetAttribute("value").ShouldBe("2027-01-06");
+    }
+
+    [Fact]
+    public void ShowsDeadlineError_WhileOpeningIsAfterDeadline()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#start-date").Change("2027-02-06");
+
+        // Act
+        cut.Find("#registration-opens-on").Change("2027-01-17");
+
+        // Assert
+        cut.Find("#registration-opens-on-hint[role='alert']").TextContent.ShouldBe("Skráning þarf að opna í síðasta lagi 16.01.2027, 21 degi fyrir mót.");
+        cut.Find("#registration-opens-on").GetAttribute("aria-invalid").ShouldBe("true");
+    }
+
+    [Fact]
+    public void ShowsHint_WhenOpeningIsOnDeadline()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#start-date").Change("2027-02-06");
+
+        // Act
+        cut.Find("#registration-opens-on").Change("2027-01-16");
+
+        // Assert
+        cut.Find("#registration-opens-on-hint").HasAttribute("role").ShouldBeFalse();
+        cut.Find("#registration-opens-on").HasAttribute("aria-invalid").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ShowsDeadlineUnderOpeningField_WhenServerRefusesOpening()
+    {
+        // Arrange
+        RegisterHttpClient(HttpStatusCode.BadRequest, ErrorCodes.MeetsRegistrationOpensAfterDeadline);
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.Find("#registration-opens-on-hint[role='alert']").TextContent.ShouldBe("Skráning þarf að opna í síðasta lagi 25.05.2025, 21 degi fyrir mót."));
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SendsOpeningAndChampionship_WhenSaved()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslandsmeistaramót í kraftlyftingum");
+        cut.Find("#start-date").Change("2027-02-06");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.RegistrationOpensOn.ShouldBe(new DateOnly(2027, 1, 6));
+            _sentCommand.IsChampionship.ShouldBeTrue();
+        });
+    }
+
+    [Theory]
+    [InlineData("Íslandsmeistaramót í kraftlyftingum")]
+    [InlineData("íslandsmeistaramót í réttstöðulyftu")]
+    [InlineData("BIKARMEISTARAMÓT")]
+    [InlineData("  Bikarmót í bekkpressu")]
+    public void TurnsChampionshipOn_WhenTitleStartsWithChampionshipName(string title)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input(title);
+
+        // Assert
+        cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("true");
+    }
+
+    [Theory]
+    [InlineData("Ársþing")]
+    [InlineData("Haustmót Íslandsmeistaramót")]
+    public void LeavesChampionshipOff_WhenTitleDoesNotStartWithChampionshipName(string title)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input(title);
+
+        // Assert
+        cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("false");
+    }
+
+    [Fact]
+    public void TurnsChampionshipOff_WhenTitleStopsMatching()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Bikarmót");
+
+        // Act
+        cut.Find("#title").Input("Haustmót");
+
+        // Assert
+        cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("false");
+    }
+
+    [Fact]
+    public void KeepsAdminsChampionshipChoice_WhenTitleChanges()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Bikarmót");
+        cut.Find("#is-championship").Click();
+
+        // Act
+        cut.Find("#title").Input("Bikarmót í kraftlyftingum");
+
+        // Assert
+        cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("false");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -653,16 +931,16 @@ public sealed class CreateMeetPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private BunitAuthorizationContext RegisterHttpClient(HttpStatusCode postStatus = HttpStatusCode.Created)
+    private BunitAuthorizationContext RegisterHttpClient(HttpStatusCode postStatus = HttpStatusCode.Created, string? postErrorCode = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        CreateMeetPageMockHandler handler = new(postStatus, command => _sentCommand = command);
+        CreateMeetPageMockHandler handler = new(postStatus, postErrorCode, command => _sentCommand = command);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         return _context.AddAuthorization();
     }
 
-    private sealed class CreateMeetPageMockHandler(HttpStatusCode postStatus, Action<CreateMeetCommand> onPost) : HttpMessageHandler
+    private sealed class CreateMeetPageMockHandler(HttpStatusCode postStatus, string? postErrorCode, Action<CreateMeetCommand> onPost) : HttpMessageHandler
     {
         private readonly List<MeetTypeSummary> _meetTypes =
         [
@@ -674,7 +952,9 @@ public sealed class CreateMeetPageTests : IDisposable
             if (request.Method == HttpMethod.Post)
             {
                 onPost((await request.Content!.ReadFromJsonAsync<CreateMeetCommand>(cancellationToken))!);
-                return new HttpResponseMessage(postStatus);
+                return postErrorCode is null
+                    ? new HttpResponseMessage(postStatus)
+                    : new HttpResponseMessage(postStatus) { Content = JsonContent.Create(new ErrorResponse(postErrorCode, "Refused.")) };
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)

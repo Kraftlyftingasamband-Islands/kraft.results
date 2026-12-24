@@ -15,4 +15,6 @@ public sealed record MeetFormValues(
     bool ShowTeamPoints,
     bool RecordsPossible,
     bool IsRaw,
-    bool IsInternational);
+    bool IsInternational,
+    DateOnly? RegistrationOpensOn,
+    bool IsChampionship);

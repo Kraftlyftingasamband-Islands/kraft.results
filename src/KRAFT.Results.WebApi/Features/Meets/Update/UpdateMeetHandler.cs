@@ -76,7 +76,9 @@ internal sealed class UpdateMeetHandler
             command.ShowTeamPoints,
             command.RecordsPossible,
             command.IsRaw,
-            command.IsInternational);
+            command.IsInternational,
+            command.RegistrationOpensOn,
+            command.IsChampionship);
 
         if (result.IsFailure)
         {

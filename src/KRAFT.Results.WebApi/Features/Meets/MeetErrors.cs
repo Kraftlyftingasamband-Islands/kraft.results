@@ -1,3 +1,5 @@
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 
@@ -100,6 +102,14 @@ internal static class MeetErrors
     internal static readonly Error TeamSettingsWithoutCalcPlaces = new(
         "Meets.TeamSettingsWithoutCalcPlaces",
         "A meet without automatic places cannot be in the team competition or show team points.");
+
+    internal static readonly Error RegistrationOnInternationalMeet = new(
+        ErrorCodes.MeetsRegistrationOnInternationalMeet,
+        "An international meet does not take registrations.");
+
+    internal static readonly Error RegistrationOpensAfterDeadline = new(
+        ErrorCodes.MeetsRegistrationOpensAfterDeadline,
+        $"Registration must open no later than {RegistrationDeadlines.RegistrationClosesDaysBefore} days before the meet.");
 
     internal static Error InvalidStartDate(DateOnly startDate) => new(
         "Meets.InvalidStartDate",

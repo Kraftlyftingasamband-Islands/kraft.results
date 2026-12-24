@@ -20,4 +20,6 @@ public sealed record class CreateMeetCommand(
     bool ShowTeamPoints = true,
     bool RecordsPossible = true,
     bool IsRaw = false,
-    bool IsInternational = false);
+    bool IsInternational = false,
+    DateOnly? RegistrationOpensOn = null,
+    bool IsChampionship = false);

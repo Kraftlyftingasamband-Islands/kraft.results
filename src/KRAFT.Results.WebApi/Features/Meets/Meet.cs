@@ -1,4 +1,5 @@
-﻿using KRAFT.Results.WebApi.Abstractions;
+﻿using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Photos;
@@ -53,6 +54,10 @@ internal sealed class Meet : AggregateRoot
 
     public bool IsInternational { get; private set; }
 
+    public DateOnly? RegistrationOpensOn { get; private set; }
+
+    public bool IsChampionship { get; private set; }
+
     public DateTime CreatedOn { get; private set; }
 
     public DateTime ModifiedOn { get; private set; }
@@ -84,7 +89,9 @@ internal sealed class Meet : AggregateRoot
         bool showTeamPoints = true,
         bool recordsPossible = true,
         bool isRaw = false,
-        bool isInternational = false)
+        bool isInternational = false,
+        DateOnly? registrationOpensOn = null,
+        bool isChampionship = false)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -132,6 +139,11 @@ internal sealed class Meet : AggregateRoot
             return teamSettingsError;
         }
 
+        if (InvalidRegistrationOpening(isInternational, startDate, registrationOpensOn) is Error registrationError)
+        {
+            return registrationError;
+        }
+
         DateTime startDateTime = startDate.ToDateTime(TimeOnly.MinValue);
 
         Meet meet = new()
@@ -152,6 +164,8 @@ internal sealed class Meet : AggregateRoot
             RecordsPossible = recordsPossible,
             IsRaw = isRaw,
             IsInternational = isInternational,
+            RegistrationOpensOn = registrationOpensOn,
+            IsChampionship = isChampionship,
             Slug = BaseSlug(title, startDate).WithFirstFreeSuffix(takenSlugs, SlugMaxLength),
             CreatedOn = DateTime.UtcNow,
             CreatedBy = creator.Username,
@@ -179,7 +193,9 @@ internal sealed class Meet : AggregateRoot
         bool showTeamPoints = true,
         bool recordsPossible = true,
         bool isRaw = false,
-        bool isInternational = false)
+        bool isInternational = false,
+        DateOnly? registrationOpensOn = null,
+        bool isChampionship = false)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -225,6 +241,11 @@ internal sealed class Meet : AggregateRoot
         if (ContradictingTeamSettings(isInternational, calcPlaces, isInTeamCompetition, showTeamPoints) is Error teamSettingsError)
         {
             return teamSettingsError;
+        }
+
+        if (InvalidRegistrationOpening(isInternational, startDate, registrationOpensOn) is Error registrationError)
+        {
+            return registrationError;
         }
 
         DateTime startDateTime = startDate.ToDateTime(TimeOnly.MinValue);
@@ -253,6 +274,8 @@ internal sealed class Meet : AggregateRoot
         RecordsPossible = recordsPossible;
         IsRaw = isRaw;
         IsInternational = isInternational;
+        RegistrationOpensOn = registrationOpensOn;
+        IsChampionship = isChampionship;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifier.Username;
 
@@ -281,6 +304,23 @@ internal sealed class Meet : AggregateRoot
         }
 
         return calcPlaces ? null : MeetErrors.TeamSettingsWithoutCalcPlaces;
+    }
+
+    private static Error? InvalidRegistrationOpening(bool isInternational, DateOnly startDate, DateOnly? registrationOpensOn)
+    {
+        if (registrationOpensOn is not DateOnly opensOn)
+        {
+            return null;
+        }
+
+        if (isInternational)
+        {
+            return MeetErrors.RegistrationOnInternationalMeet;
+        }
+
+        return opensOn > RegistrationDeadlines.For(startDate).RegistrationCloses
+            ? MeetErrors.RegistrationOpensAfterDeadline
+            : null;
     }
 
     private static bool IsValidResultMode(int resultModeId) =>

@@ -15,4 +15,6 @@ public static class ErrorCodes
     public const string ClubHistoryResultWouldLoseClub = "ClubHistory.ResultWouldLoseClub";
 
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
+    public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";
+    public const string MeetsRegistrationOpensAfterDeadline = "Meets.RegistrationOpensAfterDeadline";
 }

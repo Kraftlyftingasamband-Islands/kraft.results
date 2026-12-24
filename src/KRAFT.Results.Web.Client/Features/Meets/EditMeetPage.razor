@@ -5,6 +5,8 @@
 @attribute [Authorize(Roles = "Admin")]
 
 @using System.Net
+@using System.Text.Json
+@using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Web.Client.Components
 
@@ -61,7 +63,9 @@
             meet.RecordsPossible,
             // IsClassic carries the IsRaw value (naming mismatch in MeetDetails — see issue tracker)
             meet.IsClassic,
-            meet.IsInternational);
+            meet.IsInternational,
+            meet.RegistrationOpensOn,
+            meet.IsChampionship);
 
         return new EditMeetData(initialValues, meetTypes);
     }
@@ -94,7 +98,9 @@
                 values.ShowTeamPoints,
                 values.RecordsPossible,
                 values.IsRaw,
-                values.IsInternational);
+                values.IsInternational,
+                values.RegistrationOpensOn,
+                values.IsChampionship);
             HttpResponseMessage response = await HttpClient.PutAsJsonAsync($"/meets/{Slug}", command);
 
             if (response.StatusCode == HttpStatusCode.NotFound)
@@ -107,6 +113,12 @@
                 return SaveResult.Failed("Mót með þessu nafni og dagsetningu er þegar til.");
             }
 
+            if (response.StatusCode == HttpStatusCode.BadRequest
+                && await ReadErrorCodeAsync(response) == ErrorCodes.MeetsRegistrationOpensAfterDeadline)
+            {
+                return SaveResult.FailedOn(RegistrationOpening.FieldId, RegistrationOpening.AfterDeadlineMessage(values.StartDate));
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
@@ -117,6 +129,19 @@
         catch (HttpRequestException)
         {
             return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
+        }
+    }
+
+    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            return error?.Code;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 }
