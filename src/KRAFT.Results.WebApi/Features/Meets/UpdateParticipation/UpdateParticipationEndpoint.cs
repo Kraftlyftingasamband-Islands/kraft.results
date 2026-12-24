@@ -28,6 +28,7 @@ internal static class UpdateParticipationEndpoint
                 {
                     MeetErrors.ParticipationNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     MeetErrors.AgeCategoryNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
+                    MeetErrors.OutsideRegisteredWeightClassCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     UserErrors.UserNameClaimMissingCode => TypedResults.Unauthorized(),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                 });
@@ -38,6 +39,7 @@ internal static class UpdateParticipationEndpoint
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict)
         .ProducesProblem(StatusCodes.Status500InternalServerError)
         .RequireAuthorization(policy => policy.RequireRole("Admin"));
 

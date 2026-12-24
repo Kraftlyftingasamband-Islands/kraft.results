@@ -9,10 +9,11 @@ internal sealed record class NominationRegistrationRow(
     int WeightCategoryId,
     string WeightCategory,
     bool RegisteredAfterDeadline,
-    bool HasBoardExemption)
+    bool HasBoardExemption,
+    bool HasParticipation)
 {
     // Worked out on every read, so a new ban, a corrected club date or a moved meet shows at once.
-    internal NominationMarks Marks(NominationMeet meet, NominationCandidate candidate)
+    internal NominationMarks Marks(NominationMeet meet, NominationCandidate candidate, bool marksAbsentees)
     {
         NominationCheck check = NominationRules.Check(meet, candidate);
 
@@ -22,6 +23,7 @@ internal sealed record class NominationRegistrationRow(
             !candidate.HasKennitala,
             [.. check.Ineligibility(HasBoardExemption).Select(e => e.Code)],
             check.JoinedOn,
-            check.MemberRequiredFrom);
+            check.MemberRequiredFrom,
+            marksAbsentees && !HasParticipation);
     }
 }

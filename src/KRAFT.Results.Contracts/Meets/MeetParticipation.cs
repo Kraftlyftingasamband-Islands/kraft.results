@@ -45,4 +45,8 @@ public sealed record class MeetParticipation(
 
     // The age categories the lifter may be moved to at this meet, by DOMAIN.md § Correcting a participation.
     public IReadOnlyList<string> EligibleAgeCategorySlugs { get; init; } = [];
+
+    // The weight class of the registration weighed in with this participation, which a corrected body weight or age
+    // category must keep (DOMAIN.md § Correcting a participation); null without a registration.
+    public string? RegisteredWeightCategory { get; init; }
 }

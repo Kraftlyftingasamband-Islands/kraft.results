@@ -1,6 +1,7 @@
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
+using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.WeightCategories;
@@ -78,10 +79,26 @@ internal sealed class UpdateParticipationHandler(
             return Result.Failure(weightCategoryResult.Error);
         }
 
+        WeightCategory weightCategory = weightCategoryResult.FromResult();
+        bool detailsChange = bodyWeight.Value != participation.Weight.Value || ageCategory.AgeCategoryId != participation.AgeCategoryId;
+
+        if (detailsChange)
+        {
+            Nomination? nomination = await _dbContext.ActiveNominations()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(n => n.ParticipationId == participationId, cancellationToken);
+
+            if (nomination is not null && !nomination.Admits(weightCategory))
+            {
+                _logger.LogWarning("Body weight {BodyWeight} is outside the registered weight class of nomination {NominationId}", command.BodyWeight, nomination.NominationId);
+                return MeetErrors.OutsideRegisteredWeightClass;
+            }
+        }
+
         participation.UpdateDetails(
             bodyWeight,
             ageCategory.AgeCategoryId,
-            weightCategoryResult.FromResult().WeightCategoryId,
+            weightCategory.WeightCategoryId,
             userResult.FromResult().Username);
 
         await _dbContext.SaveChangesAsync(cancellationToken);

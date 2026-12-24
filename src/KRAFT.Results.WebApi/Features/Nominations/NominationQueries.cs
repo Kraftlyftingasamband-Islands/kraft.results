@@ -43,9 +43,16 @@ internal static class NominationQueries
                     w.WeightCategoryId,
                     w.Title,
                     x.Nomination.RegisteredAfterDeadline,
-                    x.Nomination.HasBoardExemption))
+                    x.Nomination.HasBoardExemption,
+                    x.Nomination.ParticipationId != null))
             .ToListAsync(cancellationToken);
     }
+
+    // "Keppti ekki" shows once the meet's last day has passed and the meet has actual results (DOMAIN.md § Has actual
+    // results), since results are often typed days after the meet.
+    internal static async Task<bool> MarksAbsenteesAsync(this DbContext dbContext, NominationMeetRow meet, DateOnly today, CancellationToken cancellationToken) =>
+        today > meet.LastDay
+        && await dbContext.Set<Participation>().AnyAsync(p => p.MeetId == meet.MeetId && p.Attempts.Count > 0, cancellationToken);
 
     internal static Task<NominationMeetRow?> GetNominationMeetAsync(this DbContext dbContext, string slug, CancellationToken cancellationToken) =>
         dbContext.Set<Meet>()
@@ -55,6 +62,7 @@ internal static class NominationQueries
                 m.Slug,
                 m.Title,
                 m.StartDate,
+                m.EndDate,
                 m.IsChampionship,
                 m.IsInternational,
                 m.AgeGroups,

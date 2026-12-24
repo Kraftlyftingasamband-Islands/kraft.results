@@ -50,6 +50,7 @@ internal sealed class GetAllMeetNominationsHandler(ResultsDbContext dbContext, T
         Dictionary<int, LifterRow> lifterById = lifters.ToDictionary(l => l.AthleteId);
         Dictionary<int, NominationCandidate> candidates = await dbContext.GetCandidatesAsync(meet.MeetId, athleteIds, cancellationToken);
         NominationClassOptions classOptions = await NominationClassOptions.LoadAsync(dbContext, meet.StartDate, cancellationToken);
+        bool marksAbsentees = await dbContext.MarksAbsenteesAsync(meetRow, today, cancellationToken);
 
         List<AdminRegisteredLifter> rows = registered
             .Select(r => (Row: r, Lifter: lifterById[r.AthleteId], Candidate: candidates[r.AthleteId]))
@@ -64,9 +65,9 @@ internal sealed class GetAllMeetNominationsHandler(ResultsDbContext dbContext, T
                 x.Row.WeightCategoryId,
                 x.Row.WeightCategory,
                 x.Lifter.Kennitala?.Formatted,
-                !x.Candidate.HasParticipation,
+                !x.Row.HasParticipation,
                 classOptions.For(NominationRules.OfferedAgeCategorySlugs(meet, x.Lifter.DateOfBirth), x.Lifter.Gender),
-                x.Row.Marks(meet, x.Candidate)))
+                x.Row.Marks(meet, x.Candidate, marksAbsentees)))
             .ToList();
 
         return new AllMeetNominations(

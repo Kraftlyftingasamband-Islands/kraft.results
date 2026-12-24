@@ -3,6 +3,7 @@ using KRAFT.Results.WebApi.Features.Nominations.CheckCandidate;
 using KRAFT.Results.WebApi.Features.Nominations.Create;
 using KRAFT.Results.WebApi.Features.Nominations.Get;
 using KRAFT.Results.WebApi.Features.Nominations.GetAll;
+using KRAFT.Results.WebApi.Features.Nominations.GetAwaitingWeighIn;
 using KRAFT.Results.WebApi.Features.Nominations.GetMine;
 using KRAFT.Results.WebApi.Features.Nominations.GetRegistered;
 using KRAFT.Results.WebApi.Features.Nominations.Remove;
@@ -23,6 +24,7 @@ internal static class NominationServices
         services.AddScoped<GetAllMeetNominationsHandler>();
         services.AddScoped<CheckNominationCandidateHandler>();
         services.AddScoped<GetMyNominationsHandler>();
+        services.AddScoped<GetAwaitingWeighInHandler>();
 
         return services;
     }

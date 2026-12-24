@@ -29,6 +29,7 @@ internal static class AddParticipantEndpoint
                     MeetErrors.MeetNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     AthleteErrors.AthleteNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     MeetErrors.AthleteAlreadyRegisteredCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+                    MeetErrors.OutsideRegisteredWeightClassCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     MeetErrors.NoMatchingWeightCategoryCode => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                     UserErrors.UserNameClaimMissingCode => TypedResults.Unauthorized(),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
@@ -36,7 +37,7 @@ internal static class AddParticipantEndpoint
         })
         .WithName(Name)
         .WithSummary("Adds a participant to a meet.")
-        .WithDescription("Registers an athlete as a participant in a meet.")
+        .WithDescription("Weighs an athlete in at a meet. An athlete registered for the meet keeps the registered weight class, and the registration is attached to the participation.")
         .Produces<AddParticipantResponse>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)

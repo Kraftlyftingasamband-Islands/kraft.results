@@ -1,5 +1,6 @@
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Users;
+using KRAFT.Results.WebApi.Features.WeightCategories;
 
 namespace KRAFT.Results.WebApi.Features.Nominations;
 
@@ -48,7 +49,13 @@ internal sealed class Nomination
     // Set when KRAFT removed the registration ("Fjarlægja"); the club's admins see it.
     public string? RemovalReason { get; private set; }
 
+    // The participation the lifter was weighed in with; cleared by the database when the participation is removed,
+    // which puts the lifter back among those waiting for the weigh-in.
+    public int? ParticipationId { get; private set; }
+
     internal bool IsActive => WithdrawnOn is null;
+
+    internal bool HasParticipation => ParticipationId is not null;
 
     internal static Nomination Register(
         User registrar,
@@ -70,6 +77,11 @@ internal sealed class Nomination
             RegisteredAfterDeadline = registeredAfterDeadline,
             HasBoardExemption = hasBoardExemption,
         };
+
+    // IPF technical rules § 5 items 4 and 6: a lifter weighs in only in the nominated weight class.
+    internal bool Admits(WeightCategory weightCategory) => weightCategory.WeightCategoryId == WeightCategoryId;
+
+    internal void AttachTo(int participationId) => ParticipationId = participationId;
 
     internal void Change(User changer, int ageCategoryId, int weightCategoryId, DateTime now)
     {

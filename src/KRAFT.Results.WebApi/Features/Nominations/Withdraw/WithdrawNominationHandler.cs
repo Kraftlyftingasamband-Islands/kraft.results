@@ -48,6 +48,11 @@ internal sealed class WithdrawNominationHandler(
             return NominationErrors.AthleteNotInClub;
         }
 
+        if (nomination.HasParticipation)
+        {
+            return NominationErrors.HasParticipation;
+        }
+
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
 
         if (meet.HasStartedOn(DateOnly.FromDateTime(now)))

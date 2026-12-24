@@ -1,6 +1,7 @@
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Meets;
+using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,11 @@ internal sealed class NominationConfiguration : IEntityTypeConfiguration<Nominat
             .HasFilter("[WithdrawnOn] IS NULL");
 
         builder.HasIndex(e => e.AthleteId, "IX_Nominations_AthleteId");
+
+        // A participation weighs in one registration; the index also refuses the second of two simultaneous weigh-ins.
+        builder.HasIndex(e => e.ParticipationId, "IX_Nominations_ParticipationId")
+            .IsUnique()
+            .HasFilter("[ParticipationId] IS NOT NULL");
 
         builder.Property(e => e.RegisteredOn)
             .HasColumnType("datetime2");
@@ -57,6 +63,12 @@ internal sealed class NominationConfiguration : IEntityTypeConfiguration<Nominat
             .HasForeignKey(e => e.AthleteId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_Nominations_Athletes");
+
+        builder.HasOne<Participation>()
+            .WithMany()
+            .HasForeignKey(e => e.ParticipationId)
+            .OnDelete(DeleteBehavior.SetNull)
+            .HasConstraintName("FK_Nominations_Participations");
 
         builder.HasOne<AgeCategory>()
             .WithMany()

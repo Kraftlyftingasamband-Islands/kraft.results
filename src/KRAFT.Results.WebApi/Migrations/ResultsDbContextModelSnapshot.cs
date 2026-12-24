@@ -784,6 +784,9 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<int>("MeetId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ParticipationId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("RegisteredAfterDeadline")
                         .HasColumnType("bit");
 
@@ -820,6 +823,10 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.HasIndex(new[] { "MeetId", "AthleteId" }, "IX_Nominations_MeetId_AthleteId_Active")
                         .IsUnique()
                         .HasFilter("[WithdrawnOn] IS NULL");
+
+                    b.HasIndex(new[] { "ParticipationId" }, "IX_Nominations_ParticipationId")
+                        .IsUnique()
+                        .HasFilter("[ParticipationId] IS NOT NULL");
 
                     b.ToTable("Nominations", "dbo");
                 });
@@ -1435,6 +1442,12 @@ namespace KRAFT.Results.WebApi.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_Nominations_Meets");
+
+                    b.HasOne("KRAFT.Results.WebApi.Features.Participations.Participation", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_Nominations_Participations");
 
                     b.HasOne("KRAFT.Results.WebApi.Features.WeightCategories.WeightCategory", null)
                         .WithMany()

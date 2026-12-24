@@ -27,6 +27,7 @@ internal static class ClubUpcomingMeets
                 m.Slug,
                 m.Title,
                 m.StartDate,
+                m.EndDate,
                 m.IsChampionship,
                 m.IsInternational,
                 m.AgeGroups,

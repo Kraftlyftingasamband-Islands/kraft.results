@@ -1,7 +1,6 @@
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Meets;
-using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 
@@ -39,10 +38,7 @@ internal sealed class RemoveNominationHandler(
             return NominationErrors.NotFound;
         }
 
-        bool hasParticipation = await dbContext.Set<Participation>()
-            .AnyAsync(p => p.MeetId == meetRow.MeetId && p.AthleteId == nomination.AthleteId, cancellationToken);
-
-        if (hasParticipation)
+        if (nomination.HasParticipation)
         {
             return NominationErrors.HasParticipation;
         }

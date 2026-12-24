@@ -163,4 +163,42 @@ internal static class NominationTestApi
             .AsNoTracking()
             .SingleAsync(n => n.NominationId == nominationId, CancellationToken.None);
     }
+
+    // Registers the lifter as a global admin in the given offered class of the age category, and answers its limit.
+    internal static async Task<(int NominationId, decimal Limit)> RegisterInClassAsync(
+        HttpClient adminClient,
+        string meetSlug,
+        string athleteSlug,
+        int classIndex = 0,
+        string ageCategorySlug = "open")
+    {
+        NominationCandidateCheck check = await CheckAsync(adminClient, meetSlug, athleteSlug);
+        NominationWeightCategoryOption weightCategory = check.Options.Single(o => o.Slug == ageCategorySlug).WeightCategories[classIndex];
+        HttpResponseMessage response = await PostAsync(adminClient, meetSlug, athleteSlug, ageCategorySlug, weightCategory.WeightCategoryId);
+        response.EnsureSuccessStatusCode();
+        CreatedNomination? created = await response.Content.ReadFromJsonAsync<CreatedNomination>(CancellationToken.None);
+        return (created!.NominationId, decimal.Parse(weightCategory.Title, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    internal static async Task<HttpResponseMessage> WeighInAsync(HttpClient adminClient, string meetSlug, string athleteSlug, decimal bodyWeight, string? ageCategorySlug = null)
+    {
+        int meetId = await MeetIdAsync(adminClient, meetSlug);
+        return await adminClient.PostAsJsonAsync(
+            $"/meets/{meetId}/participants",
+            new AddParticipantCommand(athleteSlug, bodyWeight, ageCategorySlug),
+            CancellationToken.None);
+    }
+
+    internal static async Task<int> MeetIdAsync(HttpClient adminClient, string meetSlug)
+    {
+        MeetDetails? details = await adminClient.GetFromJsonAsync<MeetDetails>($"/meets/{meetSlug}", CancellationToken.None);
+        return details!.MeetId;
+    }
+
+    internal static async Task<List<AwaitingWeighInLifter>> ReadAwaitingWeighInAsync(HttpClient adminClient, string meetSlug)
+    {
+        HttpResponseMessage response = await adminClient.GetAsync($"/meets/{meetSlug}/nominations/awaiting-weigh-in", CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<List<AwaitingWeighInLifter>>(CancellationToken.None))!;
+    }
 }
