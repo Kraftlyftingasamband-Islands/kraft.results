@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using KRAFT.Results.Contracts.Meets;
+
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KRAFT.Results.WebApi.Features.Meets;
@@ -57,6 +59,9 @@ internal sealed class MeetConfiguration : IEntityTypeConfiguration<Meet>
 
         builder.Property(e => e.IsChampionship)
             .HasDefaultValue(false, "DF_Meets_IsChampionship");
+
+        builder.Property(e => e.AgeGroups)
+            .HasDefaultValue(MeetAgeGroups.None, "DF_Meets_AgeGroups");
 
         builder.Property(e => e.PublishedInCalendar)
             .HasDefaultValue(true, "DF_Meets_PublishedInCalendar");

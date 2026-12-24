@@ -341,7 +341,7 @@ public sealed class GlobalSearchTests : IDisposable
         new(slug, name, 1990, "m", ["open"], 1, club, false);
 
     private static MeetSummary Meet(string slug, string title, DateOnly startDate) =>
-        new(slug, title, "Reykjavík", startDate, null, "Kraftlyftingar", "Kraftlyftingar", false, false, false, false, 10);
+        new(slug, title, "Reykjavík", startDate, null, "Kraftlyftingar", "Kraftlyftingar", false, false, false, false, 10, MeetAgeGroups.None);
 
     private sealed class SearchHttpMessageHandler : HttpMessageHandler
     {

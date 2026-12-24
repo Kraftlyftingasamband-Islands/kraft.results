@@ -495,4 +495,61 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
         error.ShouldNotBeNull();
         error.Code.ShouldBe(expectedCode);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StoresAgeGroups_WhenSet(bool isInternational)
+    {
+        // Arrange
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithIsInternational(isInternational)
+            .WithShowTeamPoints(!isInternational)
+            .WithAgeGroups(MeetAgeGroups.Juniors | MeetAgeGroups.Masters)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        string slug = response.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{Path}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.AgeGroups.ShouldBe(MeetAgeGroups.Juniors | MeetAgeGroups.Masters);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{Path}/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task StoresNoAgeGroups_WhenNoneAreSent()
+    {
+        // Arrange
+        JsonObject body = JsonSerializer.SerializeToNode(new CreateMeetCommandBuilder().Build(), JsonSerializerOptions.Web)!.AsObject();
+        body.Remove("ageGroups");
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, body, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        string slug = response.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{Path}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.AgeGroups.ShouldBe(MeetAgeGroups.None);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{Path}/{slug}", CancellationToken.None);
+        }
+    }
 }

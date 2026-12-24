@@ -30,7 +30,7 @@
     private RenderFragment? _metaContent;
     private string? _label;
     private string? _value;
-        private string _cssClass = string.Empty;
+    private string _cssClass = string.Empty;
 
     protected override void OnParametersSet()
     {
@@ -50,7 +50,12 @@
 
         PillKind equipmentKind = Meet.IsClassic ? PillKind.EquipmentClassic : PillKind.EquipmentEquipped;
         string equipmentText = DisplayNames.EquipmentType(Meet.IsClassic);
-        _pills = [new MetaPill(PillKind.MeetCategory, Meet.Category), new MetaPill(equipmentKind, equipmentText)];
+        _pills =
+        [
+            new MetaPill(PillKind.MeetCategory, Meet.Category),
+            new MetaPill(equipmentKind, equipmentText),
+            .. Meet.AgeGroups.Labels().Select(label => new MetaPill(PillKind.AgeGroup, label)),
+        ];
 
         _leading = ShowDateTile ? CardLeading.Date(Meet.StartDate, Meet.IsUpcoming) : null;
 

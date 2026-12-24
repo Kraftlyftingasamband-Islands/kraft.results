@@ -899,6 +899,91 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("false");
     }
 
+    [Fact]
+    public void OffersAgeGroupsFirstInRegistrationPanel()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        IElement fieldset = cut.FindAll("fieldset").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == "Skráning");
+        IElement field = fieldset.QuerySelector(".form-field")!;
+        field.QuerySelector(".form-label")!.TextContent.ShouldBe("Mótið er fyrir");
+        string[] labels = [.. field.QuerySelectorAll("label").Select(l => l.TextContent.Trim())];
+        labels.ShouldBe(["Unglinga", "Opinn flokk", "Öldunga"]);
+        field.QuerySelectorAll("input[type='checkbox']:checked").Length.ShouldBe(0);
+    }
+
+    [Fact]
+    public void SendsCheckedAgeGroups()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Bikarmót");
+        cut.Find("#start-date").Change("2027-06-15");
+
+        // Act
+        cut.Find("#age-group-open").Change(true);
+        cut.Find("#age-group-masters").Change(true);
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.AgeGroups.ShouldBe(MeetAgeGroups.Open | MeetAgeGroups.Masters);
+        });
+    }
+
+    [Fact]
+    public void KeepsAgeGroupsEnabled_WhenInternationalIsOn()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#is-international").Click();
+
+        // Assert
+        string[] enabled = [.. cut.FindAll("input[type='checkbox']:not([disabled])").Select(c => c.Id ?? string.Empty)];
+        enabled.ShouldBe(["age-group-juniors", "age-group-open", "age-group-masters"]);
+    }
+
+    [Fact]
+    public void ShowsUnsavedChanges_WhenAgeGroupIsChecked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#age-group-juniors").Change(true);
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBe("Óvistaðar breytingar");
+    }
+
+    [Fact]
+    public void PreviewsAgeGroupLabels_AsTheyAreChecked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#age-group-masters").Change(true);
+        cut.Find("#age-group-juniors").Change(true);
+
+        // Assert
+        string[] tags = [.. cut.Find("#meet-preview").QuerySelectorAll(".meet-tag").Select(t => t.TextContent.Trim())];
+        tags.ShouldBe(["Kraftlyftingar", "Með búnaði", "Unglingar", "Öldungar"]);
+    }
+
     public void Dispose()
     {
         _context.Dispose();

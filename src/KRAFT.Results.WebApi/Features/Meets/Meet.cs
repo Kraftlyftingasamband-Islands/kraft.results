@@ -58,6 +58,8 @@ internal sealed class Meet : AggregateRoot
 
     public bool IsChampionship { get; private set; }
 
+    public MeetAgeGroups AgeGroups { get; private set; }
+
     public DateTime CreatedOn { get; private set; }
 
     public DateTime ModifiedOn { get; private set; }
@@ -91,7 +93,8 @@ internal sealed class Meet : AggregateRoot
         bool isRaw = false,
         bool isInternational = false,
         DateOnly? registrationOpensOn = null,
-        bool isChampionship = false)
+        bool isChampionship = false,
+        MeetAgeGroups ageGroups = MeetAgeGroups.None)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -166,6 +169,7 @@ internal sealed class Meet : AggregateRoot
             IsInternational = isInternational,
             RegistrationOpensOn = registrationOpensOn,
             IsChampionship = isChampionship,
+            AgeGroups = ageGroups,
             Slug = BaseSlug(title, startDate).WithFirstFreeSuffix(takenSlugs, SlugMaxLength),
             CreatedOn = DateTime.UtcNow,
             CreatedBy = creator.Username,
@@ -195,7 +199,8 @@ internal sealed class Meet : AggregateRoot
         bool isRaw = false,
         bool isInternational = false,
         DateOnly? registrationOpensOn = null,
-        bool isChampionship = false)
+        bool isChampionship = false,
+        MeetAgeGroups ageGroups = MeetAgeGroups.None)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -276,6 +281,7 @@ internal sealed class Meet : AggregateRoot
         IsInternational = isInternational;
         RegistrationOpensOn = registrationOpensOn;
         IsChampionship = isChampionship;
+        AgeGroups = ageGroups;
         ModifiedOn = DateTime.UtcNow;
         ModifiedBy = modifier.Username;
 

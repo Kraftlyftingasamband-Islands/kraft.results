@@ -644,6 +644,27 @@ public sealed class GetMeetsTests(CollectionFixture fixture) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ReturnsAgeGroupsOfEachMeet()
+    {
+        // Arrange
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithStartDate(new DateOnly(2099, 2, 1))
+            .WithAgeGroups(MeetAgeGroups.Open)
+            .Build();
+
+        HttpResponseMessage createResponse = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+        createResponse.EnsureSuccessStatusCode();
+        _disciplineMeetSlug = createResponse.Headers.Location!.ToString().TrimStart('/');
+
+        // Act
+        IReadOnlyList<MeetSummary>? response = await _unauthorizedHttpClient.GetFromJsonAsync<IReadOnlyList<MeetSummary>>(Path, CancellationToken.None);
+
+        // Assert
+        IReadOnlyList<MeetSummary> meets = response.ShouldNotBeNull();
+        meets.First(x => x.Slug == _disciplineMeetSlug).AgeGroups.ShouldBe(MeetAgeGroups.Open);
+    }
+
     private async Task<(string DomesticSlug, string InternationalSlug, string Search)> CreateDomesticAndInternationalAsync()
     {
         string search = $"Umfang {Guid.NewGuid()}";

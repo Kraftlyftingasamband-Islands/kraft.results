@@ -19,7 +19,8 @@ internal sealed class MeetDetailsPageMockHandler(
     bool isClassic = true,
     bool isInternational = false,
     bool showBodyWeight = true,
-    string resultMode = "Standard") : HttpMessageHandler
+    string resultMode = "Standard",
+    MeetAgeGroups ageGroups = MeetAgeGroups.None) : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -45,7 +46,8 @@ internal sealed class MeetDetailsPageMockHandler(
         IsUpcoming: isUpcoming,
         IsInternational: isInternational,
         RegistrationOpensOn: null,
-        IsChampionship: false);
+        IsChampionship: false,
+        AgeGroups: ageGroups);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

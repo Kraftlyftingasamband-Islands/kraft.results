@@ -113,6 +113,10 @@
     --pill-tint-meet-category: color-mix(in oklch, var(--color-text-secondary) 12%, transparent);
     --pill-text-meet-category: var(--color-text-secondary);
 
+    /* Age-group pill — the meet-category slate, so a meet's facts read as one family */
+    --pill-tint-age-group: var(--pill-tint-meet-category);
+    --pill-text-age-group: var(--pill-text-meet-category);
+
     /* Athlete hero — identity tags, club monogram and best-total panel */
     --hero-tag-neutral-bg: var(--color-surface-subtle);
     --hero-tag-neutral-text: var(--color-text-secondary);
@@ -512,6 +516,33 @@ h1:focus {
 }
 
 /* Inline field row — equal-width fields side by side */
+/* Inline checkboxes; each row is a 44px touch target */
+.checkbox-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1.25rem;
+    min-height: 2.75rem;
+}
+
+.checkbox-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    font-size: var(--text-base);
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.checkbox-field input[type="checkbox"] {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+}
+
 .form-field-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

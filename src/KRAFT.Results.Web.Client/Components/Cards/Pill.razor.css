@@ -32,6 +32,11 @@
     color: var(--pill-text-equipment-equipped);
 }
 
+.esc-pill--age-group {
+    background: var(--pill-tint-age-group);
+    color: var(--pill-text-age-group);
+}
+
 .esc-pill--single-lift {
     background: var(--pill-tint-single-lift);
 }

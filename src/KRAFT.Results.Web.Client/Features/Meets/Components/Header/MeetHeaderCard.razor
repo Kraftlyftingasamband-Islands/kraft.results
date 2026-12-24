@@ -25,6 +25,10 @@
                 {
                     <span class="meet-tag meet-tag--equipped">Með búnaði</span>
                 }
+                @foreach (string label in Meet.AgeGroups.Labels())
+                {
+                    <span class="meet-tag">@label</span>
+                }
                 @if (ParticipantCount > 0)
                 {
                     <span class="meet-tag">@DisplayFormat.AthleteCount(ParticipantCount)</span>

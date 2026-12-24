@@ -34,6 +34,7 @@ internal sealed class GetMeetDetailsHandler(ResultsDbContext dbContext)
                 x.IsInternational,
                 x.RegistrationOpensOn,
                 x.IsChampionship,
+                x.AgeGroups,
                 PhotoCount = dbContext.Set<Photo>()
                     .Where(p => p.Meet!.Slug == slug)
                     .Where(p => p.ImageFilename != null)
@@ -73,6 +74,7 @@ internal sealed class GetMeetDetailsHandler(ResultsDbContext dbContext)
             startDate > today,
             raw.IsInternational,
             raw.RegistrationOpensOn,
-            raw.IsChampionship);
+            raw.IsChampionship,
+            raw.AgeGroups);
     }
 }

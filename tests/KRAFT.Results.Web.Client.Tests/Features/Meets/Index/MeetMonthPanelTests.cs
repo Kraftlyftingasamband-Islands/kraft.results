@@ -53,7 +53,7 @@ public sealed class MeetMonthPanelTests : IDisposable
     }
 
     private static MeetSummary MakeMeet(string slug) =>
-        new(slug, slug, null, new DateOnly(2026, 2, 7), null, "Kraftlyftingar", "Kraftlyftingar", true, false, false, false, 5);
+        new(slug, slug, null, new DateOnly(2026, 2, 7), null, "Kraftlyftingar", "Kraftlyftingar", true, false, false, false, 5, MeetAgeGroups.None);
 
     private IRenderedComponent<MeetMonthPanel> Render(string month, IReadOnlyList<MeetSummary> meets) =>
         _context.Render<MeetMonthPanel>(p => p

@@ -1,6 +1,7 @@
 @using System.Globalization
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Web.Client.Components.Cards
 
 <li class="meet-row-item">
     <a class="meet-row" href="@($"/meets/{Meet.Slug}")">
@@ -22,6 +23,10 @@
                     <span class="meet-row-place">@Meet.Location</span>
                 }
                 <span class="meet-row-kind">@_kind</span>
+                @foreach (string label in Meet.AgeGroups.Labels())
+                {
+                    <Pill Value="new MetaPill(PillKind.AgeGroup, label)" />
+                }
                 @if (_count is not null)
                 {
                     <span class="meet-row-count-inline">@_count</span>

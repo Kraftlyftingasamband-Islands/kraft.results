@@ -78,7 +78,8 @@ internal sealed class UpdateMeetHandler
             command.IsRaw,
             command.IsInternational,
             command.RegistrationOpensOn,
-            command.IsChampionship);
+            command.IsChampionship,
+            command.AgeGroups);
 
         if (result.IsFailure)
         {

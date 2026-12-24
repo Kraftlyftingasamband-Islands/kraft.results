@@ -1296,6 +1296,36 @@ public sealed class MeetDetailsPageTests : IDisposable
         cut.FindAll(".country-flag").Count.ShouldBe(0);
     }
 
+    [Fact]
+    public void ShowsAgeGroupTagsAfterEquipmentTag_WhenMeetIsLimited()
+    {
+        // Arrange
+        RegisterHttpClient(
+            participations: [MakeParticipation(participationId: 1)],
+            ageGroups: MeetAgeGroups.Juniors | MeetAgeGroups.Open);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".meet-header-tags .meet-tag").Select(t => t.TextContent.Trim())
+            .ShouldBe(["Powerlifting", "Klassískt", "Unglingar", "Opinn flokkur", "1 keppandi"]));
+    }
+
+    [Fact]
+    public void ShowsNoAgeGroupTag_WhenMeetIsForEveryGroup()
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".meet-header-tags .meet-tag").Select(t => t.TextContent.Trim())
+            .ShouldBe(["Powerlifting", "Klassískt"]));
+    }
+
     public void Dispose()
     {
         _meetSwitchHandler?.Dispose();
@@ -1416,7 +1446,8 @@ public sealed class MeetDetailsPageTests : IDisposable
         bool isClassic = true,
         bool isInternational = false,
         bool showBodyWeight = true,
-        string resultMode = "Standard")
+        string resultMode = "Standard",
+        MeetAgeGroups ageGroups = MeetAgeGroups.None)
     {
         MeetDetailsPageMockHandler handler = new(
             participations ?? [],
@@ -1431,7 +1462,8 @@ public sealed class MeetDetailsPageTests : IDisposable
             isClassic,
             isInternational,
             showBodyWeight,
-            resultMode);
+            resultMode,
+            ageGroups);
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
@@ -1548,7 +1580,8 @@ public sealed class MeetDetailsPageTests : IDisposable
                     IsUpcoming: false,
                     IsInternational: false,
                     RegistrationOpensOn: null,
-                    IsChampionship: false)
+                    IsChampionship: false,
+                    AgeGroups: MeetAgeGroups.None)
                 : new List<MeetParticipation>
                 {
                     MakeParticipation(athlete: $"Athlete of {slug}", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)]),

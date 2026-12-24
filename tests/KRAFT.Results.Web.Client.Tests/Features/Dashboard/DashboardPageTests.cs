@@ -195,7 +195,8 @@ public sealed class DashboardPageTests : IDisposable
             IsInternational: false,
             IsUpcoming: upcoming,
             IsOngoing: false,
-            ParticipantCount: participants);
+            ParticipantCount: participants,
+            AgeGroups: MeetAgeGroups.None);
 
     private static DashboardSummary MakeSummary(
         IReadOnlyList<MeetSummary>? upcomingMeets = null,

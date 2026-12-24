@@ -9,5 +9,6 @@ public enum PillKind
     Record,
     EquipmentClassic,
     EquipmentEquipped,
+    AgeGroup,
     Neutral,
 }
