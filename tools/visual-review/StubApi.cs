@@ -243,6 +243,24 @@ app.MapGet("/meets/visual-review-upcoming/nominations", () => Fixture("nominatio
 // and one who is no longer eligible; the check of any lifter needs the board's exemption.
 app.MapGet("/meets/{slug}/nominations/all", (string slug) => Fixture("nominations-all.json"));
 app.MapGet("/meets/{slug}/nominations/check", (string slug) => Fixture("nominations-check.json"));
+
+// "Mínar skráningar" on the user's own athlete (/visual-review/claim/2): removed by KRAFT, registered, no longer
+// eligible and withdrawn by the club; POST /visual-review/my-registrations/empty/{true|false} shows none.
+bool myRegistrationsEmpty = false;
+app.MapGet("/users/me/nominations", () =>
+{
+    if (claimOffer != 2)
+    {
+        return Results.Text("{\"title\":\"Nominations.NoLinkedAthlete\"}", "application/problem+json", statusCode: StatusCodes.Status403Forbidden);
+    }
+
+    return myRegistrationsEmpty ? Results.Text("[]", "application/json") : Fixture("my-registrations.json");
+});
+app.MapPost("/visual-review/my-registrations/empty/{empty:bool}", (bool empty) =>
+{
+    myRegistrationsEmpty = empty;
+    return Results.NoContent();
+});
 app.MapPost("/visual-review/nominations/closed/{closed:bool}", (bool closed) =>
 {
     nominationsClosed = closed;

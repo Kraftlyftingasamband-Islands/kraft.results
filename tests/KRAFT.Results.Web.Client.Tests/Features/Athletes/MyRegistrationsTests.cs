@@ -1,0 +1,336 @@
+using System.Net;
+using System.Net.Http.Json;
+
+using AngleSharp.Dom;
+
+using Bunit;
+using Bunit.TestDoubles;
+
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Claims;
+using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
+using KRAFT.Results.Contracts.Users;
+using KRAFT.Results.Web.Client.Features.Athletes;
+using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+using Shouldly;
+
+namespace KRAFT.Results.Web.Client.Tests.Features.Athletes;
+
+public sealed class MyRegistrationsTests : IDisposable
+{
+    private const string Slug = "sigridur-jonsdottir";
+    private const string MyRegistrationsPath = "/users/me/nominations";
+
+    private static readonly AthleteDetails Athlete = new(
+        Slug: Slug,
+        Name: "Sigríður Jónsdóttir",
+        YearOfBirth: 1994,
+        Club: "Stjarnan",
+        ClubSlug: "stjarnan",
+        ClubShortTitle: "STJ",
+        ClubLogoImageFilename: null,
+        ProfileImageFilename: null,
+        AgeCategory: "Opinn flokkur",
+        LatestWeightCategory: "-69");
+
+    private readonly BunitContext _context = new();
+    private RegistrationsFlowHandler? _handler;
+
+    [Fact]
+    public void ShowsSection_OnUsersOwnAthlete()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration()]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registrations h2").TextContent.ShouldBe("Mínar skráningar"));
+    }
+
+    [Fact]
+    public void PlacesSection_RightAfterTopCard()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration()]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registrations"));
+        cut.Find(".my-registrations").PreviousElementSibling!.ClassList.ShouldContain("hero");
+    }
+
+    [Fact]
+    public void ShowsNoSectionAndAsksNothing_OnAnotherAthlete()
+    {
+        // Arrange
+        Register(AthleteClaimState.CanClaim, isAdmin: false, [Registration()]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.RequestedPaths.ShouldContain($"/athletes/{Slug}/claim"));
+        cut.WaitForAssertion(() => cut.Find("h1").TextContent.ShouldContain("Sigríður"));
+        cut.FindAll(".my-registrations").ShouldBeEmpty();
+        _handler!.RequestedPaths.ShouldNotContain(MyRegistrationsPath);
+    }
+
+    [Fact]
+    public void ShowsNoSection_ToGlobalAdminOnAnotherAthlete()
+    {
+        // Arrange
+        Register(AthleteClaimState.NotOffered, isAdmin: true, [Registration()]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".kennitala-card"));
+        cut.FindAll(".my-registrations").ShouldBeEmpty();
+        _handler!.RequestedPaths.ShouldNotContain(MyRegistrationsPath);
+    }
+
+    [Fact]
+    public void ShowsSection_ToGlobalAdminOnOwnAthlete()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: true, []);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registrations h2").TextContent.ShouldBe("Mínar skráningar"));
+    }
+
+    [Fact]
+    public void HidesSection_AfterNotMe()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration()]);
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".my-registrations"));
+        cut.Find(".not-me-action button").Click();
+
+        // Act
+        cut.Find("#not-me-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".athlete-claim"));
+        cut.FindAll(".my-registrations").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsEmptyMessage_WithoutRegistrations()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, []);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registrations-none").TextContent.ShouldBe("Engar skráningar"));
+        cut.FindAll(".my-registration").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsActiveRegistration_WithDateClassAndRegisteredMark()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration()]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration"));
+        IElement row = cut.Find(".my-registration");
+        row.QuerySelector(".my-registration-day")!.TextContent.ShouldBe("20");
+        row.QuerySelector(".my-registration-month")!.TextContent.ShouldBe("mar.");
+        row.QuerySelector("time")!.GetAttribute("datetime").ShouldBe("2027-03-20");
+        row.QuerySelector(".claim-row-title a")!.TextContent.ShouldBe("Bikarmeistaramót");
+        row.QuerySelector(".claim-row-title a")!.GetAttribute("href").ShouldBe("/meets/bikarmeistaramot");
+        row.QuerySelector(".my-registration-class")!.TextContent.ShouldBe("Opinn flokkur · 69 kg");
+        row.QuerySelector(".my-registration-status")!.TextContent.ShouldBe("Skráð");
+        row.QuerySelector(".my-registration-note")!.TextContent.Trim().ShouldBe("hafðu samband við félagið til að breyta");
+        row.QuerySelectorAll("button").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsIneligibilityWithReason_OnActiveRegistration()
+    {
+        // Arrange
+        MyRegistration banned = Registration() with
+        {
+            Ineligibility = [ErrorCodes.NominationsAthleteBanned, ErrorCodes.NominationsMembershipTooShort],
+            JoinedOn = new DateOnly(2027, 1, 10),
+            MemberRequiredFrom = new DateOnly(2026, 12, 20),
+        };
+        Register(AthleteClaimState.Mine, isAdmin: false, [banned]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration-ineligible"));
+        cut.Find(".my-registration-ineligible").TextContent.ShouldBe("Ekki lengur hlutgengur");
+        cut.Find(".my-registration-ineligibility").TextContent.Trim()
+            .ShouldBe("Í keppnisbanni á mótsdegi. · Byrjaði í félagi 10.01.2027. Þarf að hafa verið í félagi frá 20.12.2026.");
+        cut.Find(".my-registration-status").TextContent.ShouldBe("Skráð");
+    }
+
+    [Fact]
+    public void ShowsRemovalByKraft_WithReason()
+    {
+        // Arrange
+        MyRegistration removed = Registration() with { Status = MyRegistrationStatus.RemovedByKraft, RemovalReason = "Greiddi ekki" };
+        Register(AthleteClaimState.Mine, isAdmin: false, [removed]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration-status"));
+        cut.Find(".my-registration-status").TextContent.ShouldBe("Fjarlægð af KRAFT");
+        cut.Find(".my-registration-note").TextContent.Trim().ShouldBe("Greiddi ekki");
+        cut.Find(".my-registration").ClassList.ShouldContain("my-registration--off");
+    }
+
+    [Fact]
+    public void ShowsWithdrawalByClub()
+    {
+        // Arrange
+        MyRegistration withdrawn = Registration() with { Status = MyRegistrationStatus.WithdrawnByClub };
+        Register(AthleteClaimState.Mine, isAdmin: false, [withdrawn]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration-status"));
+        cut.Find(".my-registration-status").TextContent.ShouldBe("Afturkölluð af félagi");
+        cut.FindAll(".my-registration-note").ShouldBeEmpty();
+        cut.Find(".my-registration-class").TextContent.ShouldBe("Opinn flokkur · 69 kg");
+    }
+
+    [Fact]
+    public void ListsRegistrations_InOrderReceived()
+    {
+        // Arrange
+        MyRegistration second = Registration() with { MeetSlug = "islandsmot", MeetTitle = "Íslandsmót", StartDate = new DateOnly(2027, 4, 10) };
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration(), second]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".my-registration").Count.ShouldBe(2));
+        cut.FindAll(".my-registration .claim-row-title a").Select(a => a.TextContent).ShouldBe(["Bikarmeistaramót", "Íslandsmót"]);
+    }
+
+    public void Dispose()
+    {
+        _context.Dispose();
+        _handler?.Dispose();
+    }
+
+    private static MyRegistration Registration() => new(
+        MeetSlug: "bikarmeistaramot",
+        MeetTitle: "Bikarmeistaramót",
+        StartDate: new DateOnly(2027, 3, 20),
+        AgeGroups: MeetAgeGroups.None,
+        AgeCategory: "Opinn flokkur",
+        WeightCategory: "69",
+        Status: MyRegistrationStatus.Registered,
+        RemovalReason: null,
+        Ineligibility: [],
+        JoinedOn: new DateOnly(2020, 1, 1),
+        MemberRequiredFrom: new DateOnly(2027, 2, 20));
+
+    private IRenderedComponent<AthleteDetailsPage> Render() =>
+        _context.Render<AthleteDetailsPage>(parameters => parameters.Add(p => p.Slug, Slug));
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void Register(AthleteClaimState state, bool isAdmin, IReadOnlyList<MyRegistration> registrations)
+    {
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        _handler = new RegistrationsFlowHandler(state, registrations);
+        _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
+        _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ImageBaseUrl"] = "https://example.com" })
+            .Build());
+        _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
+        _context.Services.AddScoped<MyAthleteState>();
+        BunitAuthorizationContext authorization = _context.AddAuthorization();
+        authorization.SetAuthorized("sigga");
+
+        if (isAdmin)
+        {
+            authorization.SetRoles("Admin");
+        }
+    }
+
+    private sealed class RegistrationsFlowHandler(AthleteClaimState state, IReadOnlyList<MyRegistration> registrations) : HttpMessageHandler
+    {
+        private readonly List<string> _requestedPaths = [];
+        private AthleteClaimState _state = state;
+
+        internal IReadOnlyList<string> RequestedPaths
+        {
+            get
+            {
+                lock (_requestedPaths)
+                {
+                    return [.. _requestedPaths];
+                }
+            }
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string path = request.RequestUri?.AbsolutePath ?? string.Empty;
+
+            lock (_requestedPaths)
+            {
+                _requestedPaths.Add(path);
+            }
+
+            HttpResponseMessage response = (request.Method.Method, path) switch
+            {
+                ("POST", "/users/me/athlete/undo") => Undo(),
+                ("GET", MyRegistrationsPath) => Ok(registrations),
+                ("GET", "/users/me") => Ok(new CurrentUser(null, null)),
+                (_, _) when path.EndsWith("/kennitala", StringComparison.Ordinal) => Ok(new AthleteKennitala(null)),
+                (_, _) when path.EndsWith("/claim", StringComparison.Ordinal) => Ok(_state),
+                (_, _) when path.EndsWith("/records", StringComparison.Ordinal)
+                    || path.EndsWith("/personalbests", StringComparison.Ordinal)
+                    || path.EndsWith("/participations", StringComparison.Ordinal)
+                    || path.EndsWith("/clubhistory", StringComparison.Ordinal)
+                    || path.EndsWith("/entries", StringComparison.Ordinal)
+                    || path.EndsWith("/options", StringComparison.Ordinal) => Ok(Array.Empty<object>()),
+                _ => Ok(Athlete),
+            };
+
+            return Task.FromResult(response);
+        }
+
+        private static HttpResponseMessage Ok<T>(T body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
+
+        private HttpResponseMessage Undo()
+        {
+            _state = AthleteClaimState.CanClaim;
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
+    }
+}

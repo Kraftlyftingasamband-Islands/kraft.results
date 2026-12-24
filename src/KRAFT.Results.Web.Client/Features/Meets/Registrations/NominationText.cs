@@ -59,6 +59,9 @@ internal static class NominationText
     internal static string Ineligibility(NominationMarks marks, MeetAgeGroups ageGroups) =>
         string.Join(" · ", marks.Ineligibility.Select(code => Reason(code, marks.JoinedOn, marks.MemberRequiredFrom, ageGroups)));
 
+    internal static string Ineligibility(MyRegistration registration) =>
+        string.Join(" · ", registration.Ineligibility.Select(code => Reason(code, registration.JoinedOn, registration.MemberRequiredFrom, registration.AgeGroups)));
+
     internal static string RegisterLabel(NominationWindow window) =>
         window == NominationWindow.Closed ? RegisterLifterLate : RegisterLifter;
 

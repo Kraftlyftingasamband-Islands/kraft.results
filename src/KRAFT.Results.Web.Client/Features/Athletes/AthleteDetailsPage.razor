@@ -12,6 +12,7 @@
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.ClubHistory
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Kennitala
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Progression
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Registrations
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
 @using Microsoft.AspNetCore.Components.Routing
 
@@ -58,6 +59,12 @@
                      PersonalBests="@pageData.PersonalBests"
                      Records="@pageData.Records"
                      Participations="@pageData.Participations" />
+
+        @* Only on the user's own athlete, also for a global admin; the API answers for the caller's athlete alone. *@
+        @if (ClaimStateFor(pageData.Slug)?.Offer == AthleteClaimOffer.Mine)
+        {
+            <MyRegistrations @key="pageData.Slug" />
+        }
 
         @* Global admins and the athlete's own user see the kennitala; visitors and club admins call nothing. *@
         <AuthorizeView Roles="Admin">
