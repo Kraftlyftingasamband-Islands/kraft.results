@@ -352,13 +352,9 @@
             state,
             showUnpublishedNotice);
 
-    // DOMAIN.md § Registration vs competitor count: no count while registration is open.
-    private static int HeaderCount(MeetPageData pageData) => pageData.State switch
-    {
-        MeetPageState.Registrations => pageData.RegisteredLifters.Count,
-        MeetPageState.RegistrationOpen => 0,
-        _ => pageData.Participations.Count,
-    };
+    // A message page holds no participations, so it shows no count.
+    private static int HeaderCount(MeetPageData pageData) =>
+        pageData.State == MeetPageState.Registrations ? pageData.RegisteredLifters.Count : pageData.Participations.Count;
 
     private static string RegistrationOpenMessage(MeetDetails meet) =>
         $"Skráning er opin til {DisplayFormat.Date(RegistrationDeadlines.For(meet.StartDate).RegistrationCloses)}. Listi yfir keppendur birtist þegar henni lýkur.";
