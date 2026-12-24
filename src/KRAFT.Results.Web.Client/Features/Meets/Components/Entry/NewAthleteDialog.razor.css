@@ -106,3 +106,10 @@ dialog::backdrop {
         transition: none;
     }
 }
+
+/* Two date fields side by side leave too little room for a full date on a phone. */
+@media (max-width: 400px) {
+    .edit-dialog-field ::deep input[type="date"] {
+        padding-inline: 0.5rem;
+    }
+}
