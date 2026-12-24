@@ -17,6 +17,7 @@ public sealed class AdminClubHistoryTests : IDisposable
 {
     private const string AddDialog = "#add-club-history-dialog";
     private const string CorrectDialog = "#correct-club-history-dialog";
+    private const string ClubAdminReason = "Sigríður Jónsdóttir er stjórnandi félagsins Stjarnan. Taka þarf það hlutverk af áður en skipt er um félag.";
 
     private static readonly AthleteClubHistoryEntryDetails Stjarnan = new(
         3, 3, "Stjarnan", "stjarnan", "STJ", null, new DateOnly(2024, 10, 22), IsEstimated: false, HasBoardExemption: true, StartYear: 2024, EndYear: null);
@@ -262,6 +263,35 @@ public sealed class AdminClubHistoryTests : IDisposable
         cut.WaitForAssertion(() => cut.Find($"{AddDialog} .edit-dialog-error").TextContent
             .ShouldBe("Úrslit sem hafa félag yrðu án félags. Breyttu dagsetningunni eða fjarlægðu ekki elstu færsluna."));
         cut.Find($"{AddDialog} button[type='submit']").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AddDialog_ShowsReasonAndKeepsSaveOff_WhenTheLifterIsAClubAdmin()
+    {
+        // Arrange
+        IRenderedComponent<AdminClubHistory> cut = OpenAddDialog([Stjarnan, Massi, Armann]);
+        _handler!.RespondToNextPreview(HttpStatusCode.Conflict, ErrorCodes.ClubHistoryAthleteIsClubAdmin, ClubAdminReason);
+
+        // Act
+        cut.Find($"{AddDialog}-club").Change("4");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"{AddDialog} .edit-dialog-error").TextContent.ShouldBe(ClubAdminReason));
+        cut.Find($"{AddDialog} button[type='submit']").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void CorrectDialog_ShowsReason_WhenRemovingAClubAdminsCurrentEntry()
+    {
+        // Arrange
+        IRenderedComponent<AdminClubHistory> cut = OpenCorrectDialog([Stjarnan, Massi, Armann], rowIndex: 0);
+        _handler!.RespondToNextPreview(HttpStatusCode.Conflict, ErrorCodes.ClubHistoryAthleteIsClubAdmin, ClubAdminReason);
+
+        // Act
+        cut.Find($"{CorrectDialog} .edit-dialog-remove").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"{CorrectDialog} .edit-dialog-error").TextContent.ShouldBe(ClubAdminReason));
     }
 
     [Fact]

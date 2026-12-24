@@ -334,6 +334,92 @@ public sealed class EditUserPageTests : IDisposable
     }
 
     [Fact]
+    public void OffersOnlyTheAthletesClub_WhenUserIsLinkedToAnAthlete()
+    {
+        // Arrange
+        RegisterHttpClient(linked: new LinkedAthlete("Anna Prófdóttir", StjarnanId, null));
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+
+        // Assert
+        cut.FindAll("#club-admin option").Select(o => o.TextContent.Trim()).ToList()
+            .ShouldBe(["Ekkert félag", "Stjarnan"]);
+        cut.Find("#club-admin").HasAttribute("disabled").ShouldBeFalse();
+        cut.Find("#club-admin-hint").TextContent.Trim()
+            .ShouldBe("Tengdur keppandanum Anna Prófdóttir. Getur aðeins verið stjórnandi í félagi keppandans.");
+    }
+
+    [Fact]
+    public void DisablesPickerAndSaysWhen_WhenLinkedAthleteSwitchesClubLater()
+    {
+        // Arrange
+        RegisterHttpClient(linked: new LinkedAthlete("Anna Prófdóttir", null, new DateOnly(2027, 3, 1)));
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+
+        // Assert
+        cut.FindAll("#club-admin option").Select(o => o.TextContent.Trim()).ToList().ShouldBe(["Ekkert félag"]);
+        cut.Find("#club-admin").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find("#club-admin-hint").TextContent.Trim()
+            .ShouldBe("Keppandinn skiptir um félag 01.03.2027. Getur orðið stjórnandi eftir það.");
+    }
+
+    [Fact]
+    public void DisablesPickerAndSaysWhy_WhenLinkedAthleteHasNoClub()
+    {
+        // Arrange
+        RegisterHttpClient(linked: new LinkedAthlete("Anna Prófdóttir", null, null));
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+
+        // Assert
+        cut.FindAll("#club-admin option").Select(o => o.TextContent.Trim()).ToList().ShouldBe(["Ekkert félag"]);
+        cut.Find("#club-admin").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find("#club-admin-hint").TextContent.Trim()
+            .ShouldBe("Keppandinn Anna Prófdóttir er ekki í félagi. Getur ekki verið stjórnandi félags.");
+    }
+
+    [Fact]
+    public void KeepsActiveClubAndNoClub_WhenLinkedAthleteNoLongerStaysInIt()
+    {
+        // Arrange
+        RegisterHttpClient(clubAdminClubId: StjarnanId, linked: new LinkedAthlete("Anna Prófdóttir", null, new DateOnly(2027, 3, 1)));
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+
+        // Assert
+        cut.FindAll("#club-admin option").Select(o => o.TextContent.Trim()).ToList().ShouldBe(["Ekkert félag", "Stjarnan"]);
+        cut.Find("#club-admin").HasAttribute("disabled").ShouldBeFalse();
+        cut.Find("#club-admin").GetAttribute("value").ShouldBe("2");
+    }
+
+    [Fact]
+    public void SaysWhy_WhenApiRefusesTheClubForTheLinkedAthlete()
+    {
+        // Arrange
+        RegisterHttpClient(
+            currentUserId: 2,
+            linked: new LinkedAthlete("Anna Prófdóttir", StjarnanId, null),
+            onClubAdmin: _ => new HttpResponseMessage(HttpStatusCode.Conflict)
+            {
+                Content = JsonContent.Create(new ErrorResponse(ErrorCodes.ClubAdminsAthleteNotInClub, "error")),
+            });
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        cut.Find("#club-admin").Change("2");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#edit-error").TextContent
+            .ShouldContain("Keppandinn er ekki lengur í þessu félagi. Getur aðeins verið stjórnandi í félagi keppandans."));
+    }
+
+    [Fact]
     public void SelectsNoClub_WhenUserIsNotClubAdmin()
     {
         // Arrange
@@ -598,10 +684,21 @@ public sealed class EditUserPageTests : IDisposable
         int currentUserId = 99,
         int? clubAdminClubId = null,
         Func<HttpRequestMessage, HttpResponseMessage>? onDelete = null,
-        Func<ChangeClubAdminCommand, HttpResponseMessage>? onClubAdmin = null)
+        Func<ChangeClubAdminCommand, HttpResponseMessage>? onClubAdmin = null,
+        LinkedAthlete? linked = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        EditUserPageMockHandler handler = new(_roleChanges, _clubAdminChanges, _deleteUris, currentUserId, clubAdminClubId, delay, onDelete, onClubAdmin);
+        UserEditDetails user = new(
+            FirstName: "Jon",
+            LastName: "Jonsson",
+            Email: "jon@example.com",
+            Roles: ["Admin"],
+            ClubAdminClubId: clubAdminClubId,
+            IcelandicClubs: [new ClubOption(ArmannId, "Ármann"), new ClubOption(StjarnanId, "Stjarnan")],
+            LinkedAthleteName: linked?.Name,
+            LinkedAthleteClubId: linked?.ClubId,
+            LinkedAthleteNextSwitch: linked?.NextSwitch);
+        EditUserPageMockHandler handler = new(_roleChanges, _clubAdminChanges, _deleteUris, currentUserId, user, delay, onDelete, onClubAdmin);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         BunitAuthorizationContext authContext = _context.AddAuthorization();
@@ -632,22 +729,11 @@ public sealed class EditUserPageTests : IDisposable
         List<ChangeClubAdminCommand> clubAdminChanges,
         List<string> deleteUris,
         int currentUserId,
-        int? clubAdminClubId,
+        UserEditDetails user,
         bool delay,
         Func<HttpRequestMessage, HttpResponseMessage>? onDelete,
         Func<ChangeClubAdminCommand, HttpResponseMessage>? onClubAdmin) : HttpMessageHandler
     {
-        private readonly UserEditDetails _user = new(
-            FirstName: "Jon",
-            LastName: "Jonsson",
-            Email: "jon@example.com",
-            Roles: ["Admin"],
-            ClubAdminClubId: clubAdminClubId,
-            IcelandicClubs: [new ClubOption(ArmannId, "Ármann"), new ClubOption(StjarnanId, "Stjarnan")],
-            LinkedAthleteName: null,
-            LinkedAthleteClubId: null,
-            LinkedAthleteNextSwitch: null);
-
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (delay)
@@ -689,7 +775,7 @@ public sealed class EditUserPageTests : IDisposable
 
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(_user),
+                Content = JsonContent.Create(user),
             };
         }
     }
@@ -704,4 +790,6 @@ public sealed class EditUserPageTests : IDisposable
             });
         }
     }
+
+    private sealed record class LinkedAthlete(string Name, int? ClubId, DateOnly? NextSwitch);
 }

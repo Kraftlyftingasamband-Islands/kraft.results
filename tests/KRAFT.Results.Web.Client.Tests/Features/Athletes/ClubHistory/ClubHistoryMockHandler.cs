@@ -10,7 +10,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Athletes.ClubHistory;
 internal sealed class ClubHistoryMockHandler(List<AthleteClubHistoryEntryDetails> entries) : HttpMessageHandler
 {
     private readonly Queue<(HttpStatusCode Status, string? ErrorCode)> _writeResponses = new();
-    private readonly Queue<(HttpStatusCode Status, string? ErrorCode)> _previewResponses = new();
+    private readonly Queue<(HttpStatusCode Status, string? ErrorCode, string Description)> _previewResponses = new();
 
     internal static List<ClubOption> Clubs { get; } =
     [
@@ -28,7 +28,8 @@ internal sealed class ClubHistoryMockHandler(List<AthleteClubHistoryEntryDetails
 
     internal void RespondToNextWrite(HttpStatusCode status, string? errorCode = null) => _writeResponses.Enqueue((status, errorCode));
 
-    internal void RespondToNextPreview(HttpStatusCode status, string errorCode) => _previewResponses.Enqueue((status, errorCode));
+    internal void RespondToNextPreview(HttpStatusCode status, string errorCode, string description = "error") =>
+        _previewResponses.Enqueue((status, errorCode, description));
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -47,8 +48,8 @@ internal sealed class ClubHistoryMockHandler(List<AthleteClubHistoryEntryDetails
             {
                 if (_previewResponses.Count > 0)
                 {
-                    (HttpStatusCode previewStatus, string? previewError) = _previewResponses.Dequeue();
-                    return new HttpResponseMessage(previewStatus) { Content = JsonContent.Create(new ErrorResponse(previewError!, "error")) };
+                    (HttpStatusCode previewStatus, string? previewError, string description) = _previewResponses.Dequeue();
+                    return new HttpResponseMessage(previewStatus) { Content = JsonContent.Create(new ErrorResponse(previewError!, description)) };
                 }
 
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new ClubHistoryChangePreview(ChangedResultCount)) };
