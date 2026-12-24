@@ -37,8 +37,7 @@ internal static class NominationRules
             }
             else
             {
-                IReadOnlyList<string> offered = meet.AgeGroups.AgeCategorySlugs();
-                eligibleSlugs = [.. AgeCategory.ResolveEligibleSlugs(dateOfBirth, meet.StartDate).Where(offered.Contains)];
+                eligibleSlugs = OfferedAgeCategorySlugs(meet, dateOfBirth);
 
                 if (eligibleSlugs.Count == 0)
                 {
@@ -62,6 +61,18 @@ internal static class NominationRules
         }
 
         return new NominationCheck(refusals, joinedOn, meet.MemberRequiredFrom, eligibleSlugs);
+    }
+
+    // The age categories the lifter belongs to on the meet date, limited to the meet's age groups.
+    internal static IReadOnlyList<string> OfferedAgeCategorySlugs(NominationMeet meet, DateOnly? dateOfBirth)
+    {
+        if (dateOfBirth is null)
+        {
+            return [];
+        }
+
+        IReadOnlyList<string> offered = meet.AgeGroups.AgeCategorySlugs();
+        return [.. AgeCategory.ResolveEligibleSlugs(dateOfBirth, meet.StartDate).Where(offered.Contains)];
     }
 
     // The start of the latest unbroken run of Icelandic clubs on or before the day. A switch between Icelandic

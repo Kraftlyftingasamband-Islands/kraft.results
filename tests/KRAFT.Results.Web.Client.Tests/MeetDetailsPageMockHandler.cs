@@ -20,7 +20,8 @@ internal sealed class MeetDetailsPageMockHandler(
     bool isInternational = false,
     bool showBodyWeight = true,
     string resultMode = "Standard",
-    MeetAgeGroups ageGroups = MeetAgeGroups.None) : HttpMessageHandler
+    MeetAgeGroups ageGroups = MeetAgeGroups.None,
+    DateOnly? registrationOpensOn = null) : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -45,7 +46,7 @@ internal sealed class MeetDetailsPageMockHandler(
         PhotoCount: photoCount,
         IsUpcoming: isUpcoming,
         IsInternational: isInternational,
-        RegistrationOpensOn: null,
+        RegistrationOpensOn: registrationOpensOn,
         IsChampionship: false,
         AgeGroups: ageGroups);
 

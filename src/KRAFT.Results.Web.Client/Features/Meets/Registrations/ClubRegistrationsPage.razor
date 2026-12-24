@@ -79,10 +79,17 @@ else
                     <div class="claim-row-title">@lifter.Name</div>
                     <div class="claim-row-meta">@RegisteredMeta(lifter)</div>
                 </div>
-                @if (_page.CanWithdraw)
+                @if (lifter.CanChange || _page.CanWithdraw)
                 {
                     <div class="claim-actions">
-                        <button type="button" class="claim-btn claim-btn--danger" disabled="@_isBusy" @onclick="() => ShowWithdrawDialog(lifter)">Afturkalla</button>
+                        @if (lifter.CanChange)
+                        {
+                            <button type="button" class="claim-btn registered-change" disabled="@_isBusy" @onclick="() => ShowChangeDialog(lifter)">Breyta</button>
+                        }
+                        @if (_page.CanWithdraw)
+                        {
+                            <button type="button" class="claim-btn claim-btn--danger" disabled="@_isBusy" @onclick="() => ShowWithdrawDialog(lifter)">Afturkalla</button>
+                        }
                     </div>
                 }
             </div>
@@ -165,6 +172,8 @@ else
                    ErrorMessage="@_dialogError"
                    IsLoading="_isBusy" />
 
+    <ChangeNominationDialog @ref="_changeDialog" MeetSlug="@Slug" WeightClassChangesClose="_page.Deadlines.WeightClassChangesClose" OnSaved="LoadAsync" />
+
     <KennitalaDialog @ref="_kennitalaDialog" Slug="@(_kennitalaLifter?.AthleteSlug ?? string.Empty)" AthleteName="@_kennitalaLifter?.Name" OnSaved="KennitalaSavedAsync" />
 }
 
@@ -182,6 +191,7 @@ else
     private string? _dialogError;
     private ConfirmDialog? _withdrawDialog;
     private RegisteredLifter? _withdrawLifter;
+    private ChangeNominationDialog? _changeDialog;
     private KennitalaDialog? _kennitalaDialog;
     private ClubLifter? _kennitalaLifter;
 
@@ -370,6 +380,9 @@ else
             _isBusy = false;
         }
     }
+
+    private Task ShowChangeDialog(RegisteredLifter lifter) =>
+        _changeDialog?.ShowAsync(lifter) ?? Task.CompletedTask;
 
     private async Task ShowKennitalaDialog(ClubLifter lifter)
     {

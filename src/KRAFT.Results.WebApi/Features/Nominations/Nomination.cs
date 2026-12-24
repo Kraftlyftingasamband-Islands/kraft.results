@@ -31,6 +31,10 @@ internal sealed class Nomination
 
     public string? WithdrawnBy { get; private set; }
 
+    public DateTime? ChangedOn { get; private set; }
+
+    public string? ChangedBy { get; private set; }
+
     internal bool IsActive => WithdrawnOn is null;
 
     internal static Nomination Register(User registrar, int meetId, int athleteId, int ageCategoryId, int weightCategoryId, DateTime now) =>
@@ -43,6 +47,14 @@ internal sealed class Nomination
             RegisteredOn = now,
             RegisteredBy = registrar.Username,
         };
+
+    internal void Change(User changer, int ageCategoryId, int weightCategoryId, DateTime now)
+    {
+        AgeCategoryId = ageCategoryId;
+        WeightCategoryId = weightCategoryId;
+        ChangedOn = now;
+        ChangedBy = changer.Username;
+    }
 
     internal void Withdraw(User withdrawer, DateTime now)
     {

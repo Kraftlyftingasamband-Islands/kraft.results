@@ -84,7 +84,98 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
         cut.Find(".registered-lifter .claim-row-meta").TextContent.ShouldBe("2005 · Unglingaflokkur · 63 kg");
-        cut.Find(".registered-lifter button").TextContent.ShouldBe("Afturkalla");
+        cut.FindAll(".registered-lifter button").Select(b => b.TextContent).ShouldBe(["Breyta", "Afturkalla"]);
+    }
+
+    [Fact]
+    public void HidesChange_WhenRegistrationCannotBeChanged()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin() with { CanChange = false }]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.FindAll(".registered-lifter button").Select(b => b.TextContent).ShouldBe(["Afturkalla"]);
+    }
+
+    [Fact]
+    public void ChangeDialog_OffersRegisteringChoicesWithCurrentClassesChosen()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Assert
+        cut.Find("#change-nomination-dialog-title").TextContent.ShouldBe("Breyta skráningu");
+        cut.Find("#change-nomination-dialog .change-nomination-lifter").TextContent.ShouldBe("Katrín Jónsdóttir");
+        cut.FindAll("#change-nomination-dialog select[aria-label=Aldursflokkur] option").Select(o => o.TextContent).ShouldBe(["Unglingaflokkur", "Opinn flokkur"]);
+        cut.Find("#change-nomination-dialog select[aria-label=Aldursflokkur]").GetAttribute("value").ShouldBe("junior");
+        cut.FindAll("#change-nomination-dialog select[aria-label=Þyngdarflokkur] option").Select(o => o.TextContent).ShouldBe(["Þyngdarflokkur", "63 kg", "69 kg", "47 kg"]);
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("3");
+    }
+
+    [Fact]
+    public void ChangeDialog_SavesChosenClasses()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Act
+        cut.Find("#change-nomination-dialog select[aria-label=Aldursflokkur]").Change("open");
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").Change("4");
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+            [$"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"open\",\"weightCategoryId\":4}}"]));
+        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+    }
+
+    [Fact]
+    public void ChangeDialog_ClearsWeightClassTheNewAgeCategoryDoesNotOffer()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin() with { WeightCategoryId = 5, WeightCategory = "47" }]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Act
+        cut.Find("#change-nomination-dialog select[aria-label=Aldursflokkur]").Change("open");
+
+        // Assert
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe(string.Empty);
+        cut.Find("#change-nomination-dialog button[type=submit]").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ChangeDialog_SaysUntilWhenClassesCouldChange_WhenServerSaysTheyNoLongerCan()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()]));
+        _handler!.ChangeAnswer = new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = JsonContent.Create(new ErrorResponse(ErrorCodes.NominationsWeightClassChangesClosed, "closed")),
+        };
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Act
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#change-nomination-dialog [role=alert]").TextContent.ShouldBe("Þyngdarflokkum mátti breyta til 23.01.2027"));
     }
 
     [Fact]
@@ -195,7 +286,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
 
         // Act
-        cut.Find(".registered-lifter button").Click();
+        cut.Find(".registered-lifter .claim-btn--danger").Click();
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("#withdraw-nomination-dialog-message").TextContent.ShouldBe(expected));
@@ -208,7 +299,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         Register(Stjarnan, Page(registered: [Katrin()]));
         IRenderedComponent<ClubRegistrationsPage> cut = Render();
         cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
-        cut.Find(".registered-lifter button").Click();
+        cut.Find(".registered-lifter .claim-btn--danger").Click();
 
         // Act
         cut.Find("#withdraw-nomination-dialog .btn-confirm").Click();
@@ -240,7 +331,20 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         _handler?.Dispose();
     }
 
-    private static RegisteredLifter Katrin() => new(7, "katrin", "Katrín Jónsdóttir", 2005, "junior", "Unglingaflokkur", "63");
+    private static RegisteredLifter Katrin() => new(
+        7,
+        "katrin",
+        "Katrín Jónsdóttir",
+        2005,
+        "junior",
+        "Unglingaflokkur",
+        3,
+        "63",
+        CanChange: true,
+        [
+            new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69"), new(5, "47")]),
+            new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")]),
+        ]);
 
     private static ClubLifter Eva() => Lifter("eva", "Eva Ármannsdóttir", 2007, ClubLifterStatus.Registrable, []) with
     {
@@ -283,6 +387,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     {
         private readonly List<string> _sent = [];
         private readonly List<string> _requested = [];
+
+        internal HttpResponseMessage? ChangeAnswer { get; set; }
 
         internal IReadOnlyList<string> Sent
         {
@@ -327,6 +433,11 @@ public sealed class ClubRegistrationsPageTests : IDisposable
             lock (_sent)
             {
                 _sent.Add($"{request.Method} {path}{body}");
+            }
+
+            if (request.Method == HttpMethod.Put && path.StartsWith("/meets/", StringComparison.Ordinal))
+            {
+                return ChangeAnswer ?? new HttpResponseMessage(HttpStatusCode.NoContent);
             }
 
             if (request.Method == HttpMethod.Put)

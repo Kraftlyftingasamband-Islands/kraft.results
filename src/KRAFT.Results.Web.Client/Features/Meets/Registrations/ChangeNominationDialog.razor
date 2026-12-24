@@ -1,0 +1,158 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Nominations
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@DialogId" class="change-nomination-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
+    <form class="change-nomination-content" @onsubmit="SaveAsync">
+        <h2 id="@($"{DialogId}-title")" class="change-nomination-title">Breyta skráningu</h2>
+
+        @if (_lifter is not null)
+        {
+            <p class="change-nomination-lifter">@_lifter.Name</p>
+
+            <label class="form-label" for="@($"{DialogId}-age")">Aldursflokkur</label>
+            <select id="@($"{DialogId}-age")" class="change-nomination-select" aria-label="Aldursflokkur" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+                @foreach (NominationAgeCategoryOption option in _lifter.Options)
+                {
+                    <option value="@option.Slug">@option.Title</option>
+                }
+            </select>
+
+            <label class="form-label" for="@($"{DialogId}-weight")">Þyngdarflokkur</label>
+            <select id="@($"{DialogId}-weight")" class="change-nomination-select" aria-label="Þyngdarflokkur" value="@WeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
+                <option value="">Þyngdarflokkur</option>
+                @foreach (NominationWeightCategoryOption option in ChosenAgeCategory?.WeightCategories ?? [])
+                {
+                    <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
+                }
+            </select>
+        }
+
+        @if (_errorMessage is not null)
+        {
+            <p class="change-nomination-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="change-nomination-actions">
+            <button type="button" class="change-nomination-cancel" disabled="@_isSaving" @onclick="CloseAsync">Hætta við</button>
+            <button type="submit" class="btn-action" disabled="@(_isSaving || _weightCategoryId is null)" aria-busy="@_isSaving">Vista</button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    internal const string HasParticipationMessage = "Keppandinn er þegar skráður í úrslit mótsins";
+
+    private const string DialogId = "change-nomination-dialog";
+    private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
+
+    private RegisteredLifter? _lifter;
+    private string? _ageCategorySlug;
+    private int? _weightCategoryId;
+    private string? _errorMessage;
+    private bool _isSaving;
+
+    [Parameter, EditorRequired]
+    public string MeetSlug { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public DateOnly WeightClassChangesClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    private NominationAgeCategoryOption? ChosenAgeCategory =>
+        _lifter?.Options.FirstOrDefault(o => o.Slug == _ageCategorySlug);
+
+    private string WeightValue =>
+        _weightCategoryId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+    public async Task ShowAsync(RegisteredLifter lifter)
+    {
+        _lifter = lifter;
+        _ageCategorySlug = lifter.AgeCategorySlug;
+        _weightCategoryId = lifter.WeightCategoryId;
+        _errorMessage = null;
+        StateHasChanged();
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
+    }
+
+    private async Task CloseAsync()
+    {
+        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
+    }
+
+    private void ChooseAgeCategory(string? slug)
+    {
+        _ageCategorySlug = slug;
+
+        // A class that the new category does not offer, such as a juniors-only one, is cleared.
+        if (ChosenAgeCategory?.WeightCategories.Any(w => w.WeightCategoryId == _weightCategoryId) != true)
+        {
+            _weightCategoryId = null;
+        }
+    }
+
+    private void ChooseWeightCategory(string? value) =>
+        _weightCategoryId = int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int id)
+            ? id
+            : null;
+
+    private async Task SaveAsync()
+    {
+        if (_lifter is null || _ageCategorySlug is null || _weightCategoryId is not int weightCategoryId)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PutAsJsonAsync(
+                $"/meets/{MeetSlug}/nominations/{_lifter.NominationId}",
+                new ChangeNominationCommand(_ageCategorySlug, weightCategoryId));
+
+            if (response.IsSuccessStatusCode)
+            {
+                await CloseAsync();
+                await OnSaved.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = await ErrorMessageForAsync(response);
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = FailedMessage;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task<string> ErrorMessageForAsync(HttpResponseMessage response)
+    {
+        ErrorResponse? error;
+
+        try
+        {
+            error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return FailedMessage;
+        }
+
+        return error?.Code switch
+        {
+            ErrorCodes.NominationsWeightClassChangesClosed => NominationText.WeightClassChangesClosed(WeightClassChangesClose),
+            ErrorCodes.NominationsHasParticipation => HasParticipationMessage,
+            _ => FailedMessage,
+        };
+    }
+}

@@ -1,0 +1,92 @@
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Contracts.Users
+@using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+
+@implements IDisposable
+
+@inject HttpClient HttpClient
+@inject MyAthleteState MyAthleteState
+
+@if (_nominations is not null)
+{
+    <div class="claim-card club-registration-bar">
+        <div class="claim-row">
+            <div class="claim-row-text">
+                <div class="claim-row-title">@_nominations.ClubTitle: @DisplayFormat.RegistrationCount(_nominations.Registered.Count)</div>
+                <div class="claim-row-meta">@(_nominations.Window == NominationWindow.Open ? "Skráningu lýkur" : "Skráningu lauk") @DisplayFormat.Date(_nominations.Deadlines.RegistrationCloses)</div>
+            </div>
+            <div class="claim-actions">
+                <a class="claim-btn claim-btn--primary club-registration-link" href="@($"/meets/{Meet.Slug}/registrations")">Skrá keppendur</a>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string? _loadedFor;
+    private MeetNominations? _nominations;
+
+    // A club admin's own club on a meet that takes registrations, from the opening day until the meet starts.
+    [Parameter, EditorRequired]
+    public MeetDetails Meet { get; set; } = default!;
+
+    protected override void OnInitialized() => MyAthleteState.Changed += OnChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await MyAthleteState.EnsureLoadedAsync();
+        await LoadAsync();
+    }
+
+    public void Dispose() => MyAthleteState.Changed -= OnChanged;
+
+    private void OnChanged(object? sender, EventArgs e) =>
+        InvokeAsync(async () =>
+        {
+            _loadedFor = null;
+            await LoadAsync();
+            StateHasChanged();
+        });
+
+    private async Task LoadAsync()
+    {
+        CurrentUserClub? club = MyAthleteState.AdministeredClub;
+        string key = $"{Meet.Slug}|{club?.Slug}";
+
+        if (key == _loadedFor)
+        {
+            return;
+        }
+
+        _loadedFor = key;
+        _nominations = null;
+
+        if (club is null || Meet.IsInternational || Meet.RegistrationOpensOn is null)
+        {
+            return;
+        }
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Meet.Slug}/nominations?club={club.Slug}");
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return;
+            }
+
+            MeetNominations? nominations = await response.Content.ReadFromJsonAsync<MeetNominations>();
+
+            // CanWithdraw holds until the meet starts.
+            bool shown = nominations is not null
+                && nominations.CanWithdraw
+                && nominations.Window is NominationWindow.Open or NominationWindow.Closed;
+            _nominations = shown ? nominations : null;
+        }
+        catch (HttpRequestException)
+        {
+            // Without the answer the page simply shows no bar.
+        }
+    }
+}

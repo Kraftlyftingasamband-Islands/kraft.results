@@ -1,0 +1,93 @@
+.change-nomination-dialog {
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+    width: min(26rem, calc(100vw - 2rem));
+    max-width: none;
+}
+
+.change-nomination-dialog::backdrop {
+    background: var(--color-overlay);
+}
+
+.change-nomination-content {
+    padding: 1.25rem;
+}
+
+.change-nomination-title {
+    margin: 0 0 0.25rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.change-nomination-lifter {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-secondary);
+}
+
+.change-nomination-content .form-label {
+    margin-top: 0.875rem;
+}
+
+.change-nomination-select {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 2rem 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-white);
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+}
+
+.change-nomination-error {
+    margin: 0.75rem 0 0;
+    padding: 0.625rem 0.75rem;
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-danger-dark);
+    font-size: var(--text-base);
+}
+
+.change-nomination-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-block-start: 1rem;
+}
+
+.change-nomination-cancel {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.change-nomination-cancel:hover {
+    background: var(--color-bg);
+}
+
+.change-nomination-cancel:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.change-nomination-cancel:disabled,
+.change-nomination-actions .btn-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

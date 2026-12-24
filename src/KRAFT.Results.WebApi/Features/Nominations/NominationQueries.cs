@@ -1,7 +1,10 @@
+using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +37,34 @@ internal static class NominationQueries
             .WithCurrentClub(day)
             .Select(a => a.Club == null ? (int?)null : a.Club.ClubId)
             .FirstOrDefaultAsync(cancellationToken);
+
+    // The age category must be one the lifter is offered and the weight class one valid on the meet date for the
+    // lifter's gender and that category. Answers the age category's id.
+    internal static async Task<Result<int>> CheckClassChoiceAsync(
+        this DbContext dbContext,
+        NominationMeet meet,
+        Gender gender,
+        IReadOnlyList<string> eligibleAgeCategorySlugs,
+        string ageCategorySlug,
+        int weightCategoryId,
+        CancellationToken cancellationToken)
+    {
+        if (!eligibleAgeCategorySlugs.Contains(ageCategorySlug))
+        {
+            return NominationErrors.AgeCategoryNotOffered;
+        }
+
+        int ageCategoryId = await dbContext.Set<AgeCategory>()
+            .Where(c => c.Slug == ageCategorySlug)
+            .Select(c => c.AgeCategoryId)
+            .FirstAsync(cancellationToken);
+
+        bool weightCategoryOffered = await dbContext.ValidOn(meet.StartDate.ToDateTime(TimeOnly.MinValue), gender)
+            .Where(WeightCategoryQueries.OpenTo(ageCategorySlug))
+            .AnyAsync(w => w.WeightCategoryId == weightCategoryId, cancellationToken);
+
+        return weightCategoryOffered ? ageCategoryId : NominationErrors.WeightCategoryNotOffered;
+    }
 
     internal static async Task<Dictionary<int, NominationCandidate>> GetCandidatesAsync(
         this DbContext dbContext,

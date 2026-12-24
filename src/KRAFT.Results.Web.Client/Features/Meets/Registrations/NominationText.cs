@@ -42,6 +42,8 @@ internal static class NominationText
     internal static string Reasons(ClubLifter lifter, MeetAgeGroups ageGroups) =>
         string.Join(" · ", lifter.Refusals.Select(code => Reason(code, lifter, ageGroups)));
 
+    internal static string WeightClassChangesClosed(DateOnly lastDay) => $"Þyngdarflokkum mátti breyta til {DisplayFormat.Date(lastDay)}";
+
     internal static string WeightClass(string title) => $"{title} kg";
 
     internal static string WithdrawMessage(RegisteredLifter lifter, bool registrationClosed)

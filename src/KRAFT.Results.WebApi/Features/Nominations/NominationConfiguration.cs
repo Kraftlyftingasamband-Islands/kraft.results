@@ -36,6 +36,12 @@ internal sealed class NominationConfiguration : IEntityTypeConfiguration<Nominat
         builder.Property(e => e.WithdrawnBy)
             .HasMaxLength(Nomination.UsernameMaxLength);
 
+        builder.Property(e => e.ChangedOn)
+            .HasColumnType("datetime2");
+
+        builder.Property(e => e.ChangedBy)
+            .HasMaxLength(Nomination.UsernameMaxLength);
+
         // Deleting a meet or an athlete is refused while a registration is active and removes withdrawn ones explicitly.
         builder.HasOne<Meet>()
             .WithMany()

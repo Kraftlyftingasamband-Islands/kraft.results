@@ -42,6 +42,9 @@ internal sealed record class NominationMeet(
             _ => null,
         };
 
+    // Weight classes and age categories may change through the 14th day before the meet, that day included.
+    internal bool AcceptsChangesOn(DateOnly today) => today <= Deadlines.WeightClassChangesClose;
+
     // A registration can be withdrawn until the meet starts.
     internal bool HasStartedOn(DateOnly today) => today >= StartDate;
 }

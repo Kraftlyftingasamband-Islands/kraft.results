@@ -33,5 +33,9 @@ internal static class NominationErrors
 
     internal static readonly Error WeightCategoryNotOffered = new(ErrorCodes.NominationsWeightCategoryNotOffered, "The weight class is not offered to the lifter in that age category at this meet.");
 
+    internal static readonly Error WeightClassChangesClosed = new(ErrorCodes.NominationsWeightClassChangesClosed, "Weight classes can no longer be changed for the meet.");
+
+    internal static readonly Error HasParticipation = new(ErrorCodes.NominationsHasParticipation, "The lifter already has a result in the meet.");
+
     internal static readonly Error MeetStarted = new(ErrorCodes.NominationsMeetStarted, "The meet has started; the registration can no longer be withdrawn.");
 }

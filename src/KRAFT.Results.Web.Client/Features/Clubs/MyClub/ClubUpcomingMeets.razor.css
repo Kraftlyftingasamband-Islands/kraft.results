@@ -1,0 +1,27 @@
+.upcoming-meet-date {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    width: 3rem;
+    padding-block: 0.25rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-subtle);
+    line-height: 1.1;
+}
+
+.upcoming-meet-day {
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.upcoming-meet-month {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.upcoming-meet-link {
+    text-decoration: none;
+}

@@ -771,6 +771,13 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<int>("AthleteId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ChangedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("ChangedOn")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("MeetId")
                         .HasColumnType("int");
 
