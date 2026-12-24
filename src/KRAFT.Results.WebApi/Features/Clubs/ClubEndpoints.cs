@@ -1,3 +1,4 @@
+using KRAFT.Results.WebApi.Features.Athletes.CreateForClub;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.GetPanel;
 using KRAFT.Results.WebApi.Features.Clubs.Create;
 using KRAFT.Results.WebApi.Features.Clubs.Delete;
@@ -26,6 +27,7 @@ internal static class ClubEndpoints
         group.MapUpdateClubEndpoint();
         group.MapDeleteClubEndpoint();
         group.MapGetClubAdminPanelEndpoint();
+        group.MapCreateClubAthleteEndpoint();
 
         return group;
     }

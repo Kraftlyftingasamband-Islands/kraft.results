@@ -27,6 +27,11 @@ internal static class ClubHistoryErrors
         ErrorCodes.ClubHistoryOnlyEntry,
         "The only club history entry cannot be removed.");
 
+    // The description is shown as is on the registration page, so it is in Icelandic.
+    internal static Error StartDateInFuture => new(
+        ErrorCodes.ClubHistoryStartDateInFuture,
+        "Dagsetningin má ekki vera í framtíðinni.");
+
     internal static Error ResultWouldLoseClub => new(
         ErrorCodes.ClubHistoryResultWouldLoseClub,
         "The change would leave a result that has a club without one.");

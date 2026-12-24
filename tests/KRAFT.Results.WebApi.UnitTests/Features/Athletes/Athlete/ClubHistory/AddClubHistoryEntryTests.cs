@@ -27,7 +27,7 @@ public sealed class AddClubHistoryEntryTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(_clubA, Joined);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubB, March2024, hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubB, March2024, hasBoardExemption: false);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -45,7 +45,7 @@ public sealed class AddClubHistoryEntryTests
         DateOnly future = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(2);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubB, future, hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubB, future, hasBoardExemption: false);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -60,7 +60,7 @@ public sealed class AddClubHistoryEntryTests
         Add(athlete, _clubB, March2024);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubC, October2024, hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubC, October2024, hasBoardExemption: false);
 
         // Assert
         result.Error.Code.ShouldBe(ErrorCodes.ClubHistoryOneSwitchPerYear);
@@ -75,7 +75,7 @@ public sealed class AddClubHistoryEntryTests
         Add(athlete, _clubB, March2024);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubC, October2024, hasBoardExemption: true);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubC, October2024, hasBoardExemption: true);
 
         // Assert
         result.FromResult().HasBoardExemption.ShouldBeTrue();
@@ -89,7 +89,7 @@ public sealed class AddClubHistoryEntryTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(_clubA, Joined);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubB, March2024, hasBoardExemption: true);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubB, March2024, hasBoardExemption: true);
 
         // Assert
         result.FromResult().HasBoardExemption.ShouldBeFalse();
@@ -102,7 +102,7 @@ public sealed class AddClubHistoryEntryTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(_clubA, new DateOnly(2024, 1, 1));
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubB, March2024, hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubB, March2024, hasBoardExemption: false);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -116,7 +116,7 @@ public sealed class AddClubHistoryEntryTests
         Add(athlete, _clubB, October2024);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubC, new DateOnly(2024, 1, 15), hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubC, new DateOnly(2024, 1, 15), hasBoardExemption: false);
 
         // Assert
         result.FromResult().HasBoardExemption.ShouldBeFalse();
@@ -132,7 +132,7 @@ public sealed class AddClubHistoryEntryTests
         Add(athlete, _clubC, new DateOnly(2024, 6, 1), hasBoardExemption: true);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubA, October2024, hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubA, October2024, hasBoardExemption: false);
 
         // Assert
         result.Error.Code.ShouldBe(ErrorCodes.ClubHistoryOneSwitchPerYear);
@@ -145,7 +145,7 @@ public sealed class AddClubHistoryEntryTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(_clubA, Joined);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubB, Joined, hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubB, Joined, hasBoardExemption: false);
 
         // Assert
         result.Error.Code.ShouldBe(ErrorCodes.ClubHistoryDuplicateStartDate);
@@ -158,7 +158,7 @@ public sealed class AddClubHistoryEntryTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(_clubA, Joined);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubA, March2024, hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubA, March2024, hasBoardExemption: false);
 
         // Assert
         result.Error.Code.ShouldBe(ErrorCodes.ClubHistorySameClubInARow);
@@ -173,7 +173,7 @@ public sealed class AddClubHistoryEntryTests
         Add(athlete, _clubB, October2024);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubB, March2024, hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubB, March2024, hasBoardExemption: false);
 
         // Assert
         result.Error.Code.ShouldBe(ErrorCodes.ClubHistorySameClubInARow);
@@ -187,7 +187,7 @@ public sealed class AddClubHistoryEntryTests
         Add(athlete, _clubC, October2024);
 
         // Act
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(_clubB, new DateOnly(2023, 6, 1), hasBoardExemption: false);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(new UserBuilder().Build(), _clubB, new DateOnly(2023, 6, 1), hasBoardExemption: false);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();

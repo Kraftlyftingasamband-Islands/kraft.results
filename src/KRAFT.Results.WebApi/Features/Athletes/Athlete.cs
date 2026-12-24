@@ -46,46 +46,13 @@ internal sealed class Athlete : AggregateRoot
 
     public ICollection<ClubHistoryEntry> ClubHistory { get; } = [];
 
-    internal static Result<Athlete> Create(User creator, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club club, DateOnly clubStartDate)
-    {
-        if (string.IsNullOrWhiteSpace(firstName))
-        {
-            return AthleteErrors.FirstNameIsEmpty;
-        }
+    internal static Result<Athlete> Create(User creator, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club club, DateOnly clubStartDate) =>
+        Create(creator, firstName, lastName, gender, country, dateOfBirth, kennitala: null, club, clubStartDate, clubEnteredStartDate: false);
 
-        if (string.IsNullOrWhiteSpace(lastName))
-        {
-            return AthleteErrors.LastNameIsEmpty;
-        }
-
-        if (!Gender.TryParse(gender, out Gender? parsedGender))
-        {
-            return AthleteErrors.InvalidGender;
-        }
-
-        if (dateOfBirth.HasValue && dateOfBirth.Value > DateOnly.FromDateTime(DateTime.UtcNow))
-        {
-            return AthleteErrors.DateOfBirthInFuture;
-        }
-
-        Athlete athlete = new()
-        {
-            Firstname = firstName,
-            Lastname = lastName,
-            Gender = parsedGender,
-            DateOfBirth = dateOfBirth,
-            Country = country,
-            Slug = ValueObjects.Slug.Create($"{firstName} {lastName}"),
-            CreatedOn = DateTime.UtcNow,
-            CreatedBy = creator.Username,
-        };
-
-        athlete.ClubHistory.Add(ClubHistoryEntry.Create(club, clubStartDate));
-
-        athlete.Raise(new AthleteCreatedEvent(athlete));
-
-        return athlete;
-    }
+    // A club adds its own new lifter: the date of birth comes from the kennitala, and the joining date the club
+    // entered is marked for KRAFT (DOMAIN.md § Club history).
+    internal static Result<Athlete> CreateForClub(User creator, Kennitala kennitala, string firstName, string lastName, string gender, Country country, Club club, DateOnly clubStartDate) =>
+        Create(creator, firstName, lastName, gender, country, kennitala.DateOfBirth, kennitala, club, clubStartDate, clubEnteredStartDate: true);
 
     internal void AddBan(Ban ban)
     {
@@ -173,7 +140,7 @@ internal sealed class Athlete : AggregateRoot
 
     // KRAFT's "Reglugerð um félagsaðild innan KRAFT" (§ Um félagaskipti) allows one switch per
     // calendar year unless the board grants an exemption. The oldest entry is joining, not a switch.
-    internal Result<ClubHistoryEntry> AddClubHistoryEntry(Club club, DateOnly startDate, bool hasBoardExemption)
+    internal Result<ClubHistoryEntry> AddClubHistoryEntry(User creator, Club club, DateOnly startDate, bool hasBoardExemption)
     {
         if (ClubHistory.Any(e => e.StartDate == startDate))
         {
@@ -197,13 +164,13 @@ internal sealed class Athlete : AggregateRoot
             return ClubHistoryErrors.OneSwitchPerYear;
         }
 
-        ClubHistoryEntry entry = ClubHistoryEntry.Create(club, startDate, needsExemption);
+        ClubHistoryEntry entry = ClubHistoryEntry.Create(creator, club, startDate, needsExemption);
         ClubHistory.Add(entry);
 
         return entry;
     }
 
-    internal Result CorrectClubHistoryEntry(int clubHistoryEntryId, Club club, DateOnly startDate)
+    internal Result CorrectClubHistoryEntry(User modifier, int clubHistoryEntryId, Club club, DateOnly startDate, bool byClub = false)
     {
         ClubHistoryEntry? entry = ClubHistory.FirstOrDefault(e => e.ClubHistoryEntryId == clubHistoryEntryId);
 
@@ -224,7 +191,7 @@ internal sealed class Athlete : AggregateRoot
             return ClubHistoryErrors.SameClubInARow;
         }
 
-        entry.Correct(club, startDate);
+        entry.Correct(modifier, club, startDate, byClub);
 
         return Result.Success();
     }
@@ -266,5 +233,57 @@ internal sealed class Athlete : AggregateRoot
         List<int> clubIds = entries.OrderBy(e => e.StartDate).Select(e => e.ClubId).ToList();
 
         return clubIds.Zip(clubIds.Skip(1)).Any(pair => pair.First == pair.Second);
+    }
+
+    private static Result<Athlete> Create(
+        User creator,
+        string firstName,
+        string lastName,
+        string gender,
+        Country country,
+        DateOnly? dateOfBirth,
+        Kennitala? kennitala,
+        Club club,
+        DateOnly clubStartDate,
+        bool clubEnteredStartDate)
+    {
+        if (string.IsNullOrWhiteSpace(firstName))
+        {
+            return AthleteErrors.FirstNameIsEmpty;
+        }
+
+        if (string.IsNullOrWhiteSpace(lastName))
+        {
+            return AthleteErrors.LastNameIsEmpty;
+        }
+
+        if (!Gender.TryParse(gender, out Gender? parsedGender))
+        {
+            return AthleteErrors.InvalidGender;
+        }
+
+        if (dateOfBirth.HasValue && dateOfBirth.Value > DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            return AthleteErrors.DateOfBirthInFuture;
+        }
+
+        Athlete athlete = new()
+        {
+            Firstname = firstName,
+            Lastname = lastName,
+            Gender = parsedGender,
+            DateOfBirth = dateOfBirth,
+            Kennitala = kennitala,
+            Country = country,
+            Slug = ValueObjects.Slug.Create($"{firstName} {lastName}"),
+            CreatedOn = DateTime.UtcNow,
+            CreatedBy = creator.Username,
+        };
+
+        athlete.ClubHistory.Add(ClubHistoryEntry.Create(creator, club, clubStartDate, enteredByClub: clubEnteredStartDate));
+
+        athlete.Raise(new AthleteCreatedEvent(athlete));
+
+        return athlete;
     }
 }

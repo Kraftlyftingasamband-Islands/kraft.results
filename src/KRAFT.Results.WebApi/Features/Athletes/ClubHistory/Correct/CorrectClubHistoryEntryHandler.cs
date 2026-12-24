@@ -1,13 +1,20 @@
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Clubs;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
+using KRAFT.Results.WebApi.Services;
 
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Correct;
 
-internal sealed class CorrectClubHistoryEntryHandler(ILogger<CorrectClubHistoryEntryHandler> logger, ResultsDbContext dbContext, ResultClubSync resultClubSync)
+internal sealed class CorrectClubHistoryEntryHandler(
+    ILogger<CorrectClubHistoryEntryHandler> logger,
+    ResultsDbContext dbContext,
+    ResultClubSync resultClubSync,
+    IHttpContextService httpContextService,
+    TimeProvider timeProvider)
 {
     public async Task<Result> Handle(string slug, int clubHistoryEntryId, CorrectClubHistoryEntryCommand command, CancellationToken cancellationToken)
     {
@@ -45,11 +52,30 @@ internal sealed class CorrectClubHistoryEntryHandler(ILogger<CorrectClubHistoryE
 
     private async Task<Result<int>> ApplyAsync(string slug, int clubHistoryEntryId, CorrectClubHistoryEntryCommand command, CancellationToken cancellationToken)
     {
+        Result<ClubAdminAccess> accessResult = await ClubAdminAccess.ForCallerAsync(dbContext, httpContextService, cancellationToken);
+
+        if (accessResult.IsFailure)
+        {
+            return accessResult.Error;
+        }
+
+        ClubAdminAccess access = accessResult.FromResult();
         Athlete? athlete = await dbContext.GetAthleteWithClubHistoryAsync(slug, cancellationToken);
 
         if (athlete is null)
         {
             return AthleteErrors.AthleteNotFound;
+        }
+
+        if (!access.IsGlobalAdmin)
+        {
+            Result allowed = CheckClubMayCorrect(access, athlete, clubHistoryEntryId, command);
+
+            if (allowed.IsFailure)
+            {
+                logger.LogWarning("Refused club correction of club history entry {EntryId} of athlete {Slug}: {Code}", clubHistoryEntryId, slug, allowed.Error.Code);
+                return allowed.Error;
+            }
         }
 
         // Checked before the club so an unknown entry answers 404 even when the club is unknown too.
@@ -66,7 +92,7 @@ internal sealed class CorrectClubHistoryEntryHandler(ILogger<CorrectClubHistoryE
         }
 
         ClubTimeline before = ClubTimeline.Of(athlete.ClubHistory);
-        Result result = athlete.CorrectClubHistoryEntry(clubHistoryEntryId, club, command.StartDate);
+        Result result = athlete.CorrectClubHistoryEntry(access.Caller, clubHistoryEntryId, club, command.StartDate, byClub: !access.IsGlobalAdmin);
 
         if (result.IsFailure)
         {
@@ -91,5 +117,28 @@ internal sealed class CorrectClubHistoryEntryHandler(ILogger<CorrectClubHistoryE
         }
 
         return synced;
+    }
+
+    // A club corrects only the joining date of a lifter whose history is that one entry in its own club, and never to
+    // a future date; club switches stay with KRAFT (DOMAIN.md § Club history).
+    private Result CheckClubMayCorrect(ClubAdminAccess access, Athlete athlete, int clubHistoryEntryId, CorrectClubHistoryEntryCommand command)
+    {
+        if (athlete.ClubHistory.Count != 1)
+        {
+            return ClubAdminErrors.Forbidden;
+        }
+
+        ClubHistoryEntry entry = athlete.ClubHistory.Single();
+
+        if (entry.ClubHistoryEntryId != clubHistoryEntryId || entry.ClubId != access.ClubId || command.ClubId != entry.ClubId)
+        {
+            return ClubAdminErrors.Forbidden;
+        }
+
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+
+        return command.StartDate > today
+            ? ClubHistoryErrors.StartDateInFuture
+            : Result.Success();
     }
 }

@@ -1,13 +1,19 @@
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Clubs;
+using KRAFT.Results.WebApi.Features.Users;
+using KRAFT.Results.WebApi.Services;
 
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Add;
 
-internal sealed class AddClubHistoryEntryHandler(ILogger<AddClubHistoryEntryHandler> logger, ResultsDbContext dbContext, ResultClubSync resultClubSync)
+internal sealed class AddClubHistoryEntryHandler(
+    ILogger<AddClubHistoryEntryHandler> logger,
+    ResultsDbContext dbContext,
+    ResultClubSync resultClubSync,
+    IHttpContextService httpContextService)
 {
     public async Task<Result<int>> Handle(string slug, AddClubHistoryEntryCommand command, CancellationToken cancellationToken)
     {
@@ -45,6 +51,13 @@ internal sealed class AddClubHistoryEntryHandler(ILogger<AddClubHistoryEntryHand
 
     private async Task<Result<(ClubHistoryEntry Entry, int ChangedResultCount)>> ApplyAsync(string slug, AddClubHistoryEntryCommand command, CancellationToken cancellationToken)
     {
+        Result<User> creator = await dbContext.GetUserAsync(httpContextService, cancellationToken);
+
+        if (creator.IsFailure)
+        {
+            return creator.Error;
+        }
+
         Athlete? athlete = await dbContext.GetAthleteWithClubHistoryAsync(slug, cancellationToken);
 
         if (athlete is null)
@@ -60,7 +73,7 @@ internal sealed class AddClubHistoryEntryHandler(ILogger<AddClubHistoryEntryHand
         }
 
         ClubTimeline before = ClubTimeline.Of(athlete.ClubHistory);
-        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(club, command.StartDate, command.HasBoardExemption);
+        Result<ClubHistoryEntry> result = athlete.AddClubHistoryEntry(creator.FromResult(), club, command.StartDate, command.HasBoardExemption);
 
         if (result.IsFailure)
         {

@@ -8,6 +8,8 @@ public static class ErrorCodes
 
     public const string AthletesAlreadyExists = "Athletes.AlreadyExists";
     public const string AthletesHasActiveClaim = "Athletes.HasActiveClaim";
+    public const string AthletesKennitalaInClub = "Athletes.KennitalaInClub";
+    public const string AthletesKennitalaInOtherClub = "Athletes.KennitalaInOtherClub";
 
     public const string AthleteClaimsNotFound = "AthleteClaims.NotFound";
     public const string AthleteClaimsNotWaiting = "AthleteClaims.NotWaiting";
@@ -30,6 +32,7 @@ public static class ErrorCodes
     public const string ClubHistoryOnlyEntry = "ClubHistory.OnlyEntry";
     public const string ClubHistoryResultWouldLoseClub = "ClubHistory.ResultWouldLoseClub";
     public const string ClubHistoryAthleteIsClubAdmin = "ClubHistory.AthleteIsClubAdmin";
+    public const string ClubHistoryStartDateInFuture = "ClubHistory.StartDateInFuture";
 
     public const string ClubAdminsClubNotIcelandic = "ClubAdmins.ClubNotIcelandic";
     public const string ClubAdminsLastClubAdmin = "ClubAdmins.LastClubAdmin";

@@ -15,6 +15,19 @@ internal static class AthleteErrors
         AlreadyExistsCode,
         "An athlete with that name and date of birth already exists.");
 
+    // The descriptions below are shown as is in the registration page's dialog, so they are in Icelandic.
+    internal static readonly Error AlreadyRegistered = new(
+        AlreadyExistsCode,
+        "Þessi keppandi er þegar skráður. Hafðu samband við KRAFT.");
+
+    internal static readonly Error KennitalaInClub = new(
+        ErrorCodes.AthletesKennitalaInClub,
+        "Þessi keppandi er þegar í félaginu.");
+
+    internal static readonly Error KennitalaInOtherClub = new(
+        ErrorCodes.AthletesKennitalaInOtherClub,
+        "Þessi keppandi er skráður í annað félag. Hafðu samband við KRAFT til að skrá félagaskipti.");
+
     internal static Error FirstNameIsEmpty => new(
         "Athletes.FirstNameIsEmpty",
         "First name cannot be empty.");
