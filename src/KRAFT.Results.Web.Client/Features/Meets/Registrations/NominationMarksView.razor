@@ -1,0 +1,28 @@
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.Nominations
+
+@if (Marks.RegisteredAfterDeadline)
+{
+    <span class="claim-pill claim-pill--waiting nomination-mark">@NominationText.RegisteredAfterDeadline</span>
+}
+@if (Marks.KennitalaMissing)
+{
+    <span class="claim-pill claim-pill--waiting nomination-mark">@NominationText.KennitalaMissingMark</span>
+}
+@if (Marks.HasBoardExemption)
+{
+    <span class="claim-pill nomination-mark">@NominationText.BoardExemption</span>
+}
+@if (Marks.Ineligibility.Count > 0)
+{
+    <span class="claim-pill claim-pill--rejected nomination-mark">@NominationText.NoLongerEligible</span>
+    <span class="nomination-ineligibility"> @NominationText.Ineligibility(Marks, AgeGroups)</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public NominationMarks Marks { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public MeetAgeGroups AgeGroups { get; set; }
+}

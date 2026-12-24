@@ -48,7 +48,7 @@
     private const string DialogId = "change-nomination-dialog";
     private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
 
-    private RegisteredLifter? _lifter;
+    private Registration? _lifter;
     private string? _ageCategorySlug;
     private int? _weightCategoryId;
     private string? _errorMessage;
@@ -69,7 +69,13 @@
     private string WeightValue =>
         _weightCategoryId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
-    public async Task ShowAsync(RegisteredLifter lifter)
+    public Task ShowAsync(RegisteredLifter lifter) =>
+        ShowAsync(new Registration(lifter.NominationId, lifter.Name, lifter.AgeCategorySlug, lifter.WeightCategoryId, lifter.Options));
+
+    public Task ShowAsync(AdminRegisteredLifter lifter) =>
+        ShowAsync(new Registration(lifter.NominationId, lifter.Name, lifter.AgeCategorySlug, lifter.WeightCategoryId, lifter.Options));
+
+    private async Task ShowAsync(Registration lifter)
     {
         _lifter = lifter;
         _ageCategorySlug = lifter.AgeCategorySlug;
@@ -155,4 +161,11 @@
             _ => FailedMessage,
         };
     }
+
+    private sealed record class Registration(
+        int NominationId,
+        string Name,
+        string AgeCategorySlug,
+        int WeightCategoryId,
+        IReadOnlyList<NominationAgeCategoryOption> Options);
 }

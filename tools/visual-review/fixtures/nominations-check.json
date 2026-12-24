@@ -1,0 +1,35 @@
+{
+  "athleteSlug": "rakel",
+  "name": "Rakel Óladóttir",
+  "clubTitle": "Massi",
+  "refusals": [
+    "Nominations.MembershipTooShort"
+  ],
+  "needsBoardExemption": true,
+  "joinedOn": "2026-12-01",
+  "memberRequiredFrom": "2026-11-06",
+  "options": [
+    {
+      "slug": "open",
+      "title": "Opinn flokkur",
+      "weightCategories": [
+        {
+          "weightCategoryId": 3,
+          "title": "63"
+        },
+        {
+          "weightCategoryId": 6,
+          "title": "69"
+        },
+        {
+          "weightCategoryId": 7,
+          "title": "76"
+        },
+        {
+          "weightCategoryId": 8,
+          "title": "84"
+        }
+      ]
+    }
+  ]
+}

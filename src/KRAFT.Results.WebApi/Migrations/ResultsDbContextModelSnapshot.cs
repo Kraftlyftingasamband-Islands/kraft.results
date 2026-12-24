@@ -778,8 +778,14 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<DateTime?>("ChangedOn")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("HasBoardExemption")
+                        .HasColumnType("bit");
+
                     b.Property<int>("MeetId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("RegisteredAfterDeadline")
+                        .HasColumnType("bit");
 
                     b.Property<string>("RegisteredBy")
                         .IsRequired()
@@ -788,6 +794,10 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     b.Property<DateTime>("RegisteredOn")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("RemovalReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("WeightCategoryId")
                         .HasColumnType("int");

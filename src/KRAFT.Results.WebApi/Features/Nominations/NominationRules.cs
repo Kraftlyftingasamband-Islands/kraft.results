@@ -35,14 +35,13 @@ internal static class NominationRules
             {
                 refusals.Add(NominationErrors.TooYoung);
             }
-            else
-            {
-                eligibleSlugs = OfferedAgeCategorySlugs(meet, dateOfBirth);
 
-                if (eligibleSlugs.Count == 0)
-                {
-                    refusals.Add(NominationErrors.AgeGroupNotOffered);
-                }
+            // A lifter refused as too young is still offered categories, since the board may exempt them.
+            eligibleSlugs = OfferedAgeCategorySlugs(meet, dateOfBirth);
+
+            if (eligibleSlugs.Count == 0)
+            {
+                refusals.Add(NominationErrors.AgeGroupNotOffered);
             }
         }
         else

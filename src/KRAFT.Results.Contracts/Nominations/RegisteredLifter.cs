@@ -11,4 +11,5 @@ public sealed record class RegisteredLifter(
     int WeightCategoryId,
     string WeightCategory,
     bool CanChange,
-    IReadOnlyList<NominationAgeCategoryOption> Options);
+    IReadOnlyList<NominationAgeCategoryOption> Options,
+    NominationMarks Marks);

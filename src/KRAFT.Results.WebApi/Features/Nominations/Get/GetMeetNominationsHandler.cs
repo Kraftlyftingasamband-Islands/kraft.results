@@ -80,18 +80,10 @@ internal sealed class GetMeetNominationsHandler(
             .Select(x => x.Athlete.AthleteId)
             .ToListAsync(cancellationToken)).ToHashSet();
 
-        List<RegisteredRow> registered = await dbContext.ActiveNominations()
-            .Where(n => n.MeetId == meet.MeetId && athleteIds.Contains(n.AthleteId))
-            .Join(dbContext.Set<AgeCategory>(), n => n.AgeCategoryId, c => c.AgeCategoryId, (n, c) => new { Nomination = n, AgeCategory = c })
-            .Join(
-                dbContext.Set<WeightCategory>(),
-                x => x.Nomination.WeightCategoryId,
-                w => w.WeightCategoryId,
-                (x, w) => new RegisteredRow(x.Nomination.NominationId, x.Nomination.AthleteId, x.AgeCategory.Slug ?? string.Empty, w.WeightCategoryId, w.Title))
-            .ToListAsync(cancellationToken);
+        List<NominationRegistrationRow> registered = await dbContext.GetRegistrationRowsAsync(meet.MeetId, athleteIds, cancellationToken);
 
         Dictionary<int, NominationCandidate> candidates = await dbContext.GetCandidatesAsync(meet.MeetId, athleteIds, cancellationToken);
-        Dictionary<string, List<WeightCategory>> weightCategories = await LoadWeightCategoriesAsync(meetRow.StartDate, cancellationToken);
+        NominationClassOptions classOptions = await NominationClassOptions.LoadAsync(dbContext, meet.StartDate, cancellationToken);
         Dictionary<int, LifterRow> lifterById = lifters.ToDictionary(l => l.AthleteId);
         bool acceptsChanges = meet.AcceptsChangesOn(today);
 
@@ -108,7 +100,8 @@ internal sealed class GetMeetNominationsHandler(
                 x.Row.WeightCategoryId,
                 x.Row.WeightCategory,
                 acceptsChanges && !candidates[x.Row.AthleteId].HasParticipation,
-                AgeCategoryOptions(NominationRules.OfferedAgeCategorySlugs(meet, x.Lifter.DateOfBirth), x.Lifter.Gender, weightCategories)))
+                classOptions.For(NominationRules.OfferedAgeCategorySlugs(meet, x.Lifter.DateOfBirth), x.Lifter.Gender),
+                x.Row.Marks(meet, candidates[x.Row.AthleteId])))
             .ToList();
 
         HashSet<int> registeredIds = [.. registered.Select(r => r.AthleteId)];
@@ -127,8 +120,10 @@ internal sealed class GetMeetNominationsHandler(
                 [.. x.Check.Refusals.Select(r => r.Code)],
                 x.Check.JoinedOn,
                 x.Check.MemberRequiredFrom,
-                Options(x.Check, x.Lifter.Gender, weightCategories)))
+                x.Check.Status == ClubLifterStatus.Registrable ? classOptions.For(x.Check.EligibleAgeCategorySlugs, x.Lifter.Gender) : []))
             .ToList();
+
+        List<RemovedLifter> removed = await RemovedAsync(meet.MeetId, athleteIds, registeredIds, lifterById, cancellationToken);
 
         return new MeetNominations(
             meetRow.Slug,
@@ -143,55 +138,49 @@ internal sealed class GetMeetNominationsHandler(
             club.Slug,
             club.Title,
             registeredLifters,
-            others);
+            others,
+            removed);
     }
 
     private static int? BirthYear(DateOnly? dateOfBirth) => dateOfBirth?.Year;
 
-    // Only a lifter who can be registered is offered classes.
-    private static List<NominationAgeCategoryOption> Options(
-        NominationCheck check,
-        Gender gender,
-        Dictionary<string, List<WeightCategory>> weightCategories)
+    // The club's registrations KRAFT removed, the latest per lifter, unless the lifter is registered again.
+    private async Task<List<RemovedLifter>> RemovedAsync(
+        int meetId,
+        List<int> athleteIds,
+        HashSet<int> registeredIds,
+        Dictionary<int, LifterRow> lifterById,
+        CancellationToken cancellationToken)
     {
-        if (check.Status != ClubLifterStatus.Registrable)
-        {
-            return [];
-        }
+        List<RemovedRow> rows = await dbContext.Set<Nomination>()
+            .Where(n => n.MeetId == meetId && n.RemovalReason != null && athleteIds.Contains(n.AthleteId))
+            .Join(dbContext.Set<AgeCategory>(), n => n.AgeCategoryId, c => c.AgeCategoryId, (n, c) => new { Nomination = n, AgeCategory = c })
+            .Join(
+                dbContext.Set<WeightCategory>(),
+                x => x.Nomination.WeightCategoryId,
+                w => w.WeightCategoryId,
+                (x, w) => new RemovedRow(
+                    x.Nomination.NominationId,
+                    x.Nomination.AthleteId,
+                    x.Nomination.WithdrawnOn!.Value,
+                    x.AgeCategory.Slug ?? string.Empty,
+                    w.Title,
+                    x.Nomination.RemovalReason!))
+            .ToListAsync(cancellationToken);
 
-        return AgeCategoryOptions(check.EligibleAgeCategorySlugs, gender, weightCategories);
-    }
-
-    private static List<NominationAgeCategoryOption> AgeCategoryOptions(
-        IReadOnlyList<string> ageCategorySlugs,
-        Gender gender,
-        Dictionary<string, List<WeightCategory>> weightCategories) =>
-        ageCategorySlugs
-            .Select(slug => new NominationAgeCategoryOption(slug, slug.ToAgeCategoryLabel(gender.Value), WeightOptions(slug, gender, weightCategories)))
+        return rows
+            .Where(r => !registeredIds.Contains(r.AthleteId))
+            .GroupBy(r => r.AthleteId)
+            .Select(g => g.OrderByDescending(r => r.RemovedOn).First())
+            .Select(r => (Row: r, Lifter: lifterById[r.AthleteId]))
+            .OrderBy(x => x.Lifter.Name, IcelandicOrder)
+            .Select(x => new RemovedLifter(
+                x.Row.NominationId,
+                x.Lifter.Name,
+                x.Row.AgeCategorySlug.ToAgeCategoryLabel(x.Lifter.Gender.Value),
+                x.Row.WeightCategory,
+                x.Row.Reason))
             .ToList();
-
-    private static List<NominationWeightCategoryOption> WeightOptions(
-        string ageCategorySlug,
-        Gender gender,
-        Dictionary<string, List<WeightCategory>> weightCategories) =>
-        weightCategories[gender.Value]
-            .Where(WeightCategoryQueries.OpenTo(ageCategorySlug).Compile())
-            .Select(w => new NominationWeightCategoryOption(w.WeightCategoryId, w.Title))
-            .ToList();
-
-    private async Task<Dictionary<string, List<WeightCategory>>> LoadWeightCategoriesAsync(DateTime meetStartDate, CancellationToken cancellationToken)
-    {
-        Dictionary<string, List<WeightCategory>> byGender = [];
-
-        foreach (Gender gender in new[] { Gender.Male, Gender.Female })
-        {
-            byGender[gender.Value] = await dbContext.ValidOn(meetStartDate, gender)
-                .AsNoTracking()
-                .OrderBy(w => w.MaxWeight)
-                .ToListAsync(cancellationToken);
-        }
-
-        return byGender;
     }
 
     private Task<Club?> FindClubAsync(ClubAdminAccess access, string? clubSlug, CancellationToken cancellationToken)
@@ -211,5 +200,5 @@ internal sealed class GetMeetNominationsHandler(
 
     private sealed record class LifterRow(int AthleteId, string Slug, string Name, DateOnly? DateOfBirth, Gender Gender);
 
-    private sealed record class RegisteredRow(int NominationId, int AthleteId, string AgeCategorySlug, int WeightCategoryId, string WeightCategory);
+    private sealed record class RemovedRow(int NominationId, int AthleteId, DateTime RemovedOn, string AgeCategorySlug, string WeightCategory, string Reason);
 }

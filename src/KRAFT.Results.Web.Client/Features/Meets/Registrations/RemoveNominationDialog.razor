@@ -1,0 +1,113 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Nominations
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@DialogId" class="nomination-dialog-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
+    <form class="nomination-dialog-content" @onsubmit="RemoveAsync">
+        <h2 id="@($"{DialogId}-title")" class="nomination-dialog-title">Fjarlægja skráningu</h2>
+
+        @if (_lifter is not null)
+        {
+            <p class="nomination-dialog-lifter">@_lifter.Name, @NominationText.WeightClass(_lifter.WeightCategory)</p>
+        }
+
+        <label class="form-label" for="@($"{DialogId}-reason")">Ástæða (stjórnendur félagsins og keppandinn sjá hana)</label>
+        <input id="@($"{DialogId}-reason")" class="nomination-dialog-input" maxlength="@ReasonMaxLength" value="@_reason" @oninput="e => _reason = e.Value?.ToString() ?? string.Empty" />
+
+        @if (_errorMessage is not null)
+        {
+            <p class="nomination-dialog-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="nomination-dialog-actions">
+            <button type="button" class="nomination-dialog-cancel" disabled="@_isSaving" @onclick="CloseAsync">Hætta við</button>
+            <button type="submit" class="nomination-dialog-danger" disabled="@(_isSaving || string.IsNullOrWhiteSpace(_reason))" aria-busy="@_isSaving">Fjarlægja</button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    internal const string HasParticipationMessage = ChangeNominationDialog.HasParticipationMessage;
+    internal const string ReasonRequiredMessage = "Skrifaðu ástæðu, mest 200 stafi.";
+
+    private const string DialogId = "remove-nomination-dialog";
+    private const int ReasonMaxLength = 200;
+    private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
+
+    private AdminRegisteredLifter? _lifter;
+    private string _reason = string.Empty;
+    private string? _errorMessage;
+    private bool _isSaving;
+
+    [Parameter, EditorRequired]
+    public string MeetSlug { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback OnRemoved { get; set; }
+
+    public async Task ShowAsync(AdminRegisteredLifter lifter)
+    {
+        _lifter = lifter;
+        _reason = string.Empty;
+        _errorMessage = null;
+        StateHasChanged();
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
+    }
+
+    private async Task CloseAsync() => await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
+
+    private async Task RemoveAsync()
+    {
+        if (_lifter is null || string.IsNullOrWhiteSpace(_reason))
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
+                $"/meets/{MeetSlug}/nominations/{_lifter.NominationId}/removal",
+                new RemoveNominationCommand(_reason.Trim()));
+
+            if (response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                await CloseAsync();
+                await OnRemoved.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = await ErrorMessageForAsync(response);
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = FailedMessage;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private static async Task<string> ErrorMessageForAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            return error?.Code switch
+            {
+                ErrorCodes.NominationsHasParticipation => HasParticipationMessage,
+                ErrorCodes.NominationsRemovalReasonRequired => ReasonRequiredMessage,
+                _ => FailedMessage,
+            };
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return FailedMessage;
+        }
+    }
+}

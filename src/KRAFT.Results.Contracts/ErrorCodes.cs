@@ -60,4 +60,5 @@ public static class ErrorCodes
     public const string NominationsMeetStarted = "Nominations.MeetStarted";
     public const string NominationsWeightClassChangesClosed = "Nominations.WeightClassChangesClosed";
     public const string NominationsHasParticipation = "Nominations.HasParticipation";
+    public const string NominationsRemovalReasonRequired = "Nominations.RemovalReasonRequired";
 }

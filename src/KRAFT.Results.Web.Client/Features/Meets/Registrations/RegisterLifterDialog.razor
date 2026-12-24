@@ -1,0 +1,278 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.Nominations
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@DialogId" class="nomination-dialog-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
+    <form class="nomination-dialog-content" @onsubmit="RegisterAsync">
+        <h2 id="@($"{DialogId}-title")" class="nomination-dialog-title">@NominationText.RegisterLabel(Window)</h2>
+
+        <label class="form-label" for="@($"{DialogId}-search")">Keppandi</label>
+        <input id="@($"{DialogId}-search")" class="nomination-dialog-input" type="search" autocomplete="off" placeholder="Leita að nafni" value="@_query" @oninput="SearchAsync" />
+
+        @if (_check is null && _results.Count > 0)
+        {
+            <ul class="nomination-dialog-results">
+                @foreach (AthleteSummary athlete in _results)
+                {
+                    <li @key="athlete.Slug">
+                        <button type="button" class="nomination-dialog-result" @onclick="() => ChooseAsync(athlete)">
+                            @athlete.Name
+                            <small>@ResultMeta(athlete)</small>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (_check is not null)
+        {
+            <p class="nomination-dialog-club">@(_check.ClubTitle ?? NominationText.NoClub)</p>
+
+            @if (_check.Options.Count > 0)
+            {
+                <label class="form-label" for="@($"{DialogId}-age")">Aldursflokkur</label>
+                <select id="@($"{DialogId}-age")" class="nomination-dialog-select" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+                    @foreach (NominationAgeCategoryOption option in _check.Options)
+                    {
+                        <option value="@option.Slug">@option.Title</option>
+                    }
+                </select>
+
+                <label class="form-label" for="@($"{DialogId}-weight")">Þyngdarflokkur</label>
+                <select id="@($"{DialogId}-weight")" class="nomination-dialog-select" value="@WeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
+                    <option value="">Þyngdarflokkur</option>
+                    @foreach (NominationWeightCategoryOption option in ChosenAgeCategory?.WeightCategories ?? [])
+                    {
+                        <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
+                    }
+                </select>
+            }
+
+            @if (_check.Refusals.Count > 0)
+            {
+                <p class="nomination-dialog-why">@NominationText.Reasons(_check, AgeGroups)</p>
+            }
+
+            @if (_check.NeedsBoardExemption)
+            {
+                <label class="nomination-dialog-exemption">
+                    <input type="checkbox" checked="@_hasBoardExemption" @onchange="e => _hasBoardExemption = e.Value is true" />
+                    @NominationText.BoardExemption
+                </label>
+            }
+        }
+
+        @if (_errorMessage is not null)
+        {
+            <p class="nomination-dialog-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="nomination-dialog-actions">
+            <button type="button" class="nomination-dialog-cancel" disabled="@_isSaving" @onclick="CloseAsync">Hætta við</button>
+            <button type="submit" class="btn-action" disabled="@(!CanRegister)" aria-busy="@_isSaving">Skrá</button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    private const string DialogId = "register-lifter-dialog";
+    private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
+    private const int MinimumQueryLength = 2;
+
+    private string _query = string.Empty;
+    private IReadOnlyList<AthleteSummary> _results = [];
+    private NominationCandidateCheck? _check;
+    private string? _ageCategorySlug;
+    private int? _weightCategoryId;
+    private bool _hasBoardExemption;
+    private string? _errorMessage;
+    private bool _isSaving;
+
+    [Parameter, EditorRequired]
+    public string MeetSlug { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public DateOnly StartDate { get; set; }
+
+    [Parameter, EditorRequired]
+    public NominationWindow Window { get; set; }
+
+    [Parameter, EditorRequired]
+    public MeetAgeGroups AgeGroups { get; set; }
+
+    [Parameter]
+    public EventCallback OnRegistered { get; set; }
+
+    private NominationAgeCategoryOption? ChosenAgeCategory =>
+        _check?.Options.FirstOrDefault(o => o.Slug == _ageCategorySlug);
+
+    private string WeightValue =>
+        _weightCategoryId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+    // Every refusal must be one the board's exemption covers, and the box must then be ticked.
+    private bool CanRegister =>
+        !_isSaving
+        && _check is not null
+        && _weightCategoryId is not null
+        && (_check.Refusals.Count == 0 || (_check.NeedsBoardExemption && _hasBoardExemption));
+
+    public async Task ShowAsync()
+    {
+        _query = string.Empty;
+        _results = [];
+        Reset();
+        StateHasChanged();
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
+    }
+
+    private static string ResultMeta(AthleteSummary athlete)
+    {
+        List<string> parts = [];
+
+        if (athlete.YearOfBirth is int year)
+        {
+            parts.Add(year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        parts.Add(athlete.Club ?? NominationText.NoClub);
+        return string.Join(" · ", parts);
+    }
+
+    private void Reset()
+    {
+        _check = null;
+        _ageCategorySlug = null;
+        _weightCategoryId = null;
+        _hasBoardExemption = false;
+        _errorMessage = null;
+    }
+
+    private async Task CloseAsync() => await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
+
+    private async Task SearchAsync(ChangeEventArgs e)
+    {
+        string query = e.Value?.ToString() ?? string.Empty;
+        _query = query;
+        Reset();
+
+        if (query.Trim().Length < MinimumQueryLength)
+        {
+            _results = [];
+            return;
+        }
+
+        try
+        {
+            List<AthleteSummary> results = await HttpClient.GetFromJsonAsync<List<AthleteSummary>>(
+                $"/athletes?search={Uri.EscapeDataString(query.Trim())}&meetDate={DisplayFormat.IsoDate(StartDate)}") ?? [];
+
+            // An answer to an older query is dropped.
+            if (query == _query)
+            {
+                _results = results.Where(a => a.Slug is not null).ToList();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = FailedMessage;
+        }
+    }
+
+    private async Task ChooseAsync(AthleteSummary athlete)
+    {
+        Reset();
+        _query = athlete.Name;
+
+        try
+        {
+            _check = await HttpClient.GetFromJsonAsync<NominationCandidateCheck>(
+                $"/meets/{MeetSlug}/nominations/check?athlete={Uri.EscapeDataString(athlete.Slug!)}");
+            _ageCategorySlug = _check?.Options.FirstOrDefault()?.Slug;
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = FailedMessage;
+        }
+    }
+
+    private void ChooseAgeCategory(string? slug)
+    {
+        _ageCategorySlug = slug;
+
+        // A class that the new category does not offer, such as a juniors-only one, is cleared.
+        if (ChosenAgeCategory?.WeightCategories.Any(w => w.WeightCategoryId == _weightCategoryId) != true)
+        {
+            _weightCategoryId = null;
+        }
+    }
+
+    private void ChooseWeightCategory(string? value) =>
+        _weightCategoryId = int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int id)
+            ? id
+            : null;
+
+    private async Task RegisterAsync()
+    {
+        if (!CanRegister || _check is null || _ageCategorySlug is null || _weightCategoryId is not int weightCategoryId)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
+                $"/meets/{MeetSlug}/nominations",
+                new CreateNominationCommand(_check.AthleteSlug, _ageCategorySlug, weightCategoryId, _check.NeedsBoardExemption && _hasBoardExemption));
+
+            if (response.IsSuccessStatusCode)
+            {
+                await CloseAsync();
+                await OnRegistered.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = await ErrorMessageForAsync(response);
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = FailedMessage;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task<string> ErrorMessageForAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+
+            return error?.Code switch
+            {
+                null => FailedMessage,
+                ErrorCodes.NominationsRegistrationClosed => "Mótið er hafið.",
+                ErrorCodes.NominationsRegistrationNotOpen => "Skráning er ekki opin.",
+                ErrorCodes.NominationsMembershipTooShort
+                    or ErrorCodes.NominationsAthleteBanned
+                    or ErrorCodes.NominationsTooYoung
+                    or ErrorCodes.NominationsDateOfBirthMissing
+                    or ErrorCodes.NominationsAgeGroupNotOffered
+                    or ErrorCodes.NominationsAlreadyRegistered => NominationText.Reason(error.Code, _check?.JoinedOn, _check?.MemberRequiredFrom ?? StartDate, AgeGroups),
+                _ => FailedMessage,
+            };
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return FailedMessage;
+        }
+    }
+}

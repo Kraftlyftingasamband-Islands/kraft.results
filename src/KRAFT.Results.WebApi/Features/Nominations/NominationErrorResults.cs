@@ -23,7 +23,8 @@ internal static class NominationErrorResults
                 title: error.Code,
                 detail: error.Description),
             ErrorCodes.NominationsAgeCategoryNotOffered
-                or ErrorCodes.NominationsWeightCategoryNotOffered => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
+                or ErrorCodes.NominationsWeightCategoryNotOffered
+                or ErrorCodes.NominationsRemovalReasonRequired => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
             _ => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
         };
 }

@@ -55,7 +55,8 @@ internal sealed class ChangeNominationHandler(
 
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
 
-        if (!meet.AcceptsChangesOn(DateOnly.FromDateTime(now)))
+        // A global admin corrects classes with no date limit, since results are often typed days after the meet.
+        if (!access.IsGlobalAdmin && !meet.AcceptsChangesOn(DateOnly.FromDateTime(now)))
         {
             return NominationErrors.WeightClassChangesClosed;
         }

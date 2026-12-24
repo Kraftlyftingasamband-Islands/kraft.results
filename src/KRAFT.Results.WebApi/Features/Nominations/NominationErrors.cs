@@ -38,4 +38,6 @@ internal static class NominationErrors
     internal static readonly Error HasParticipation = new(ErrorCodes.NominationsHasParticipation, "The lifter already has a result in the meet.");
 
     internal static readonly Error MeetStarted = new(ErrorCodes.NominationsMeetStarted, "The meet has started; the registration can no longer be withdrawn.");
+
+    internal static readonly Error RemovalReasonRequired = new(ErrorCodes.NominationsRemovalReasonRequired, $"A removal needs a reason of 1 to {Nomination.RemovalReasonMaxLength} characters.");
 }

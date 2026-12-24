@@ -69,7 +69,15 @@
             }
           ]
         }
-      ]
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
     },
     {
       "nominationId": 8,
@@ -126,7 +134,15 @@
             }
           ]
         }
-      ]
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
     }
   ],
   "others": [
@@ -224,5 +240,6 @@
       "memberRequiredFrom": "2026-11-06",
       "options": []
     }
-  ]
+  ],
+  "removed": []
 }
