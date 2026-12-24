@@ -1,4 +1,5 @@
 ﻿using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Countries;
 using KRAFT.Results.WebApi.Features.Dashboard;
@@ -16,6 +17,7 @@ internal static class FeatureEndpoints
     internal static IEndpointRouteBuilder MapFeatureEndpoints(this IEndpointRouteBuilder builder)
     {
         builder.MapAthleteEndpoints();
+        builder.MapAthleteClaimEndpoints();
         builder.MapCountryEndpoints();
         builder.MapDashboardEndpoints();
         builder.MapEraEndpoints();

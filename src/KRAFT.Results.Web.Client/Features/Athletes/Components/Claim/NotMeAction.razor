@@ -1,0 +1,59 @@
+@inject HttpClient HttpClient
+
+<div class="claim-actions not-me-action">
+    <button type="button" class="claim-btn claim-btn--danger" @onclick="ShowDialog">Þetta er ekki ég</button>
+</div>
+
+<ConfirmDialog @ref="_dialog"
+               Id="not-me-dialog"
+               Title="Þetta er ekki ég"
+               Message="Tengingin við keppandann rofnar. Þú getur sent nýja beiðni síðar."
+               ConfirmLabel="Rjúfa tengingu"
+               OnConfirm="Undo"
+               ErrorMessage="@_errorMessage"
+               IsLoading="_isBusy" />
+
+@code {
+    private ConfirmDialog? _dialog;
+    private bool _isBusy;
+    private string? _errorMessage;
+
+    /// <summary>Raised after the link ended on the server, so the page reloads the state.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private async Task ShowDialog()
+    {
+        _errorMessage = null;
+        await (_dialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task Undo()
+    {
+        _isBusy = true;
+        _errorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsync("/users/me/athlete/undo", null);
+
+            if (response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                // Not found means the link already ended, for example undone by KRAFT.
+                await (_dialog?.CloseAsync() ?? Task.CompletedTask);
+                await OnChanged.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

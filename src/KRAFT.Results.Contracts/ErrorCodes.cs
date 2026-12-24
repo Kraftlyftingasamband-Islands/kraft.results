@@ -7,6 +7,14 @@ public static class ErrorCodes
     public const string TeamsHasParticipations = "Teams.HasParticipations";
 
     public const string AthletesAlreadyExists = "Athletes.AlreadyExists";
+    public const string AthletesHasActiveClaim = "Athletes.HasActiveClaim";
+
+    public const string AthleteClaimsNotFound = "AthleteClaims.NotFound";
+    public const string AthleteClaimsNotWaiting = "AthleteClaims.NotWaiting";
+    public const string AthleteClaimsNotApproved = "AthleteClaims.NotApproved";
+    public const string AthleteClaimsAthleteLinked = "AthleteClaims.AthleteLinked";
+    public const string AthleteClaimsUserHasClaim = "AthleteClaims.UserHasClaim";
+    public const string AthleteClaimsNotOwner = "AthleteClaims.NotOwner";
 
     public const string ClubHistoryOneSwitchPerYear = "ClubHistory.OneSwitchPerYear";
     public const string ClubHistoryDuplicateStartDate = "ClubHistory.DuplicateStartDate";

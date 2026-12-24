@@ -1,10 +1,12 @@
-﻿using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.Change;
+﻿using KRAFT.Results.WebApi.Features.Athletes.Claims.Undo;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.Change;
 using KRAFT.Results.WebApi.Features.Users.ChangePassword;
 using KRAFT.Results.WebApi.Features.Users.ChangeRole;
 using KRAFT.Results.WebApi.Features.Users.Create;
 using KRAFT.Results.WebApi.Features.Users.Delete;
 using KRAFT.Results.WebApi.Features.Users.Get;
 using KRAFT.Results.WebApi.Features.Users.GetEditDetails;
+using KRAFT.Results.WebApi.Features.Users.GetMe;
 using KRAFT.Results.WebApi.Features.Users.Login;
 using KRAFT.Results.WebApi.Features.Users.Update;
 
@@ -26,6 +28,8 @@ internal static class UserEndpoints
         group.MapChangeUserRoleEndpoint();
         group.MapChangePasswordEndpoint();
         group.MapChangeClubAdminEndpoint();
+        group.MapGetMeEndpoint();
+        group.MapUndoMyAthleteEndpoint();
 
         return endpoints;
     }

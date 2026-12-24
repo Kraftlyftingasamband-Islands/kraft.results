@@ -1,4 +1,5 @@
-﻿using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+﻿using KRAFT.Results.WebApi.Features.Athletes.Claims;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Add;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Correct;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.GetEntries;
@@ -36,6 +37,7 @@ internal static class AthleteServices
         services.AddScoped<RemoveClubHistoryEntryHandler>();
         services.AddScoped<ResultClubSync>();
         services.AddScoped<UpdateAthleteHandler>();
+        services.AddAthleteClaims();
 
         return services;
     }

@@ -2,17 +2,21 @@
 
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Claims
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Hero
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.BestLifts
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Records
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Career
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Claim
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.ClubHistory
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Progression
+@using KRAFT.Results.Web.Client.Features.Users.MyAthlete
 @using Microsoft.AspNetCore.Components.Routing
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
+@inject MyAthleteState MyAthleteState
 
 <DataLoader @key="Slug" T="AthletePageData" Loader="LoadAsync" Noun="keppanda" OnLoaded="SelectInitialEquipment">
     <ChildContent Context="pageData">
@@ -41,6 +45,13 @@
                 </button>
             </div>
         </AuthorizeView>
+
+        @if (ClaimStateFor(pageData.Slug) is { Offer: AthleteClaimOffer.CanClaim or AthleteClaimOffer.Waiting } claimState)
+        {
+            <AthleteClaimCard Athlete="@pageData.Athlete"
+                              State="@claimState"
+                              OnChanged="() => ReloadClaimStateAsync(pageData.Slug)" />
+        }
 
         <AthleteHero Athlete="@(_refreshedAthlete?.Slug == pageData.Slug ? _refreshedAthlete : pageData.Athlete)"
                      PersonalBests="@pageData.PersonalBests"
@@ -134,6 +145,11 @@
             </NotAuthorized>
         </AuthorizeView>
 
+        @if (ClaimStateFor(pageData.Slug)?.Offer == AthleteClaimOffer.Mine)
+        {
+            <NotMeAction OnChanged="() => ReloadClaimStateAsync(pageData.Slug)" />
+        }
+
         <ConfirmDialog @ref="_deleteDialog"
                        Id="delete-athlete-dialog"
                        Title="Eyða keppanda"
@@ -177,10 +193,17 @@
     private bool _isDeleting;
     private string? _deleteErrorMessage;
 
+    // Only a signed-in caller asks; the answer never tells a visitor whether the athlete has a user.
+    private AthleteClaimState? _claimState;
+    private string? _claimStateSlug;
+
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
-    protected override void OnParametersSet()
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnParametersSetAsync()
     {
         if (Slug == _lastSlug)
         {
@@ -190,6 +213,44 @@
         _lastSlug = Slug;
         _careerTab = null;
         _refreshedAthlete = null;
+        _claimState = null;
+        _claimStateSlug = null;
+
+        await LoadClaimStateAsync(Slug);
+    }
+
+    private AthleteClaimState? ClaimStateFor(string slug) => _claimStateSlug == slug ? _claimState : null;
+
+    private async Task LoadClaimStateAsync(string slug)
+    {
+        if (AuthenticationState is null || (await AuthenticationState).User.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync($"/athletes/{slug}/claim");
+            AthleteClaimState? state = response.IsSuccessStatusCode
+                ? await response.Content.ReadFromJsonAsync<AthleteClaimState>()
+                : null;
+
+            if (slug == Slug)
+            {
+                _claimState = state;
+                _claimStateSlug = slug;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            // Without the answer the page offers no claim actions.
+        }
+    }
+
+    private async Task ReloadClaimStateAsync(string slug)
+    {
+        await LoadClaimStateAsync(slug);
+        await MyAthleteState.RefreshAsync();
     }
 
     private async Task<AthletePageData?> LoadAsync()
