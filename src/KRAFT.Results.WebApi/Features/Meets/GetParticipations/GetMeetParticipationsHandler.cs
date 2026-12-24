@@ -3,7 +3,9 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Attempts;
+using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Records;
+using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.Services;
 using KRAFT.Results.WebApi.ValueObjects;
 
@@ -55,6 +57,10 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 p.Disqualified,
                 BannedOnMeetDate = p.Athlete.Bans.Any(b => b.FromDate.Date <= m.StartDate.Date && b.ToDate.Date >= m.StartDate.Date),
                 GenderDisplay = p.Athlete.Gender == "f" ? "Konur" : "Karlar",
+                RegisteredWeightCategory = dbContext.Set<Nomination>()
+                    .Where(n => n.ParticipationId == p.ParticipationId && n.WithdrawnOn == null)
+                    .Join(dbContext.Set<WeightCategory>(), n => n.WeightCategoryId, w => w.WeightCategoryId, (n, w) => w.Title)
+                    .FirstOrDefault(),
 
                 // Every round counts here, unlike Attempts below: a good 4th attempt can set a lift record.
                 HasRecord = p.Attempts.Any(a => a.Records.AsQueryable().Any(MeetRecordFilter.SetAtMeet)),
@@ -150,6 +156,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     HasRecord = r.HasRecord,
                     ClubId = r.ClubId,
                     BannedOnMeetDate = r.BannedOnMeetDate,
+                    RegisteredWeightCategory = r.RegisteredWeightCategory,
                     EligibleAgeCategorySlugs = AgeCategory.ResolveEligibleSlugs(r.AthleteDoB, meetDate),
                 };
             })

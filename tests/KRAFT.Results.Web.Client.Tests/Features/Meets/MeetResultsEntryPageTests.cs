@@ -8,6 +8,7 @@ using Bunit;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Web.Client.Features.Auth;
 using KRAFT.Results.Web.Client.Features.Meets;
 using KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
@@ -44,6 +45,36 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         attribute.ShouldNotBeNull();
         attribute.Roles.ShouldBe("Admin");
+    }
+
+    [Fact]
+    public void ShowsLiftersAwaitingWeighIn_WhenRegisteredLiftersHaveNoParticipation()
+    {
+        // Arrange
+        RegisterAdmin(
+            [MakeParticipation(1, "Jón Jónsson")],
+            awaitingWeighIn: [new AwaitingWeighInLifter("oskar", "Óskar Ólafsson", "junior", "Unglingaflokkur", 4, "74", "Massi")]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".awaiting-weigh-in h2").TextContent.ShouldBe("Bíða vigtunar"));
+        cut.Find(".awaiting-weigh-in .claim-row-title").TextContent.ShouldBe("Óskar Ólafsson");
+    }
+
+    [Fact]
+    public void LeavesOutAwaitingWeighIn_WhenNobodyWaits()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".entry-row").Count.ShouldBeGreaterThan(0));
+        cut.FindAll(".awaiting-weigh-in").ShouldBeEmpty();
     }
 
     [Fact]
@@ -680,10 +711,11 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         bool isInternational = false,
         bool showBodyWeight = true,
         string resultMode = "Standard",
-        TimeSpan responseDelay = default)
+        TimeSpan responseDelay = default,
+        List<AwaitingWeighInLifter>? awaitingWeighIn = null)
     {
         List<string> requestedPaths = [];
-        MeetDetailsPageMockHandler mock = new(participations, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode);
+        MeetDetailsPageMockHandler mock = new(participations, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode, awaitingWeighIn: awaitingWeighIn);
         RecordingHandler handler = new(new DelayingHandler(new AttemptWriteHandler(mock, _writes), responseDelay), requestedPaths);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);

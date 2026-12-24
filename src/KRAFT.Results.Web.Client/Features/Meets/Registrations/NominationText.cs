@@ -20,6 +20,7 @@ internal static class NominationText
     internal const string BoardExemption = "Undanþága stjórnar";
     internal const string KennitalaMissingMark = "Kennitölu vantar";
     internal const string NoLongerEligible = "Ekki lengur hlutgengur";
+    internal const string DidNotCompete = "Keppti ekki";
     internal const string NoClub = "Ekkert félag";
     internal const string RemovedByKraft = "Fjarlægð af KRAFT";
     internal const string RegisterLifter = "Skrá keppanda";

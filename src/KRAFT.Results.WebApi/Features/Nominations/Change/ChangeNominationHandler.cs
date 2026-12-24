@@ -3,7 +3,6 @@ using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Features.Meets;
-using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Services;
 using KRAFT.Results.WebApi.ValueObjects;
 
@@ -61,10 +60,7 @@ internal sealed class ChangeNominationHandler(
             return NominationErrors.WeightClassChangesClosed;
         }
 
-        bool hasParticipation = await dbContext.Set<Participation>()
-            .AnyAsync(p => p.MeetId == meet.MeetId && p.AthleteId == nomination.AthleteId, cancellationToken);
-
-        if (hasParticipation)
+        if (nomination.HasParticipation)
         {
             return NominationErrors.HasParticipation;
         }

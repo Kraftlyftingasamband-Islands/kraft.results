@@ -1,0 +1,134 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.Nominations
+
+@inject HttpClient HttpClient
+
+@if (Lifters.Count > 0)
+{
+    <section class="awaiting-weigh-in" aria-labelledby="awaiting-weigh-in-heading">
+        <div class="claims-heading">
+            <h2 id="awaiting-weigh-in-heading">Bíða vigtunar</h2>
+            <span class="claim-pill claim-pill--count">@Lifters.Count</span>
+        </div>
+
+        <div class="claim-card">
+            @foreach (AwaitingWeighInLifter lifter in Lifters)
+            {
+                RowState row = Row(lifter.AthleteSlug);
+                string inputId = $"weigh-in-{lifter.AthleteSlug}";
+                string errorId = $"{inputId}-error";
+
+                <form class="claim-row awaiting-row" @key="lifter.AthleteSlug" @onsubmit="() => WeighInAsync(lifter)" @onsubmit:preventDefault="true">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">@lifter.Name</div>
+                        <div class="claim-row-meta">@lifter.WeightCategory kg · @lifter.AgeCategory · @lifter.Club</div>
+                        @if (row.Error is not null)
+                        {
+                            <div id="@errorId" class="claim-row-meta awaiting-error" role="alert">@row.Error</div>
+                        }
+                    </div>
+                    <input id="@inputId"
+                           class="form-input awaiting-input @(row.Error is null ? "" : "awaiting-input--bad")"
+                           type="text"
+                           inputmode="decimal"
+                           autocomplete="off"
+                           placeholder="kg"
+                           aria-label="Líkamsþyngd @lifter.Name"
+                           aria-invalid="@((row.Error is not null).ToString().ToLowerInvariant())"
+                           aria-describedby="@(row.Error is null ? null : errorId)"
+                           value="@row.Text"
+                           @oninput="e => row.Text = e.Value?.ToString() ?? string.Empty" />
+                    <div class="claim-actions">
+                        <button type="submit"
+                                class="claim-btn claim-btn--primary awaiting-submit"
+                                disabled="@row.IsSaving"
+                                aria-busy="@row.IsSaving.ToString().ToLowerInvariant()">Skrá vigt</button>
+                    </div>
+                </form>
+            }
+        </div>
+
+        <p class="awaiting-note">Keppendur sem mæta ekki eða ná ekki vigt verða hér áfram og fá engin úrslit. <a href="/meets/@MeetSlug/registrations">Breyta skráningu</a></p>
+    </section>
+}
+
+@code {
+    private readonly Dictionary<string, RowState> _rows = new(StringComparer.Ordinal);
+
+    [Parameter, EditorRequired]
+    public int MeetId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string MeetSlug { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AwaitingWeighInLifter> Lifters { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<int> OnWeighedIn { get; set; }
+
+    private RowState Row(string athleteSlug)
+    {
+        if (!_rows.TryGetValue(athleteSlug, out RowState? row))
+        {
+            row = new RowState();
+            _rows[athleteSlug] = row;
+        }
+
+        return row;
+    }
+
+    private async Task WeighInAsync(AwaitingWeighInLifter lifter)
+    {
+        RowState row = Row(lifter.AthleteSlug);
+
+        if (row.IsSaving)
+        {
+            return;
+        }
+
+        if (!DisplayFormat.TryParseWeight(row.Text, out decimal bodyWeight) || bodyWeight <= 0)
+        {
+            row.Error = EntryText.InvalidBodyWeight;
+            return;
+        }
+
+        row.Error = null;
+        row.IsSaving = true;
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
+                $"/meets/{MeetId}/participants",
+                new AddParticipantCommand(lifter.AthleteSlug, bodyWeight, lifter.AgeCategorySlug));
+
+            if (response.IsSuccessStatusCode)
+            {
+                AddParticipantResponse? added = await response.Content.ReadFromJsonAsync<AddParticipantResponse>();
+                _rows.Remove(lifter.AthleteSlug);
+                await OnWeighedIn.InvokeAsync(added?.ParticipationId ?? 0);
+                return;
+            }
+
+            row.Error = EntryText.AddParticipantError(await EntryText.ReadErrorCodeAsync(response), bodyWeight, lifter.WeightCategory);
+        }
+        catch (HttpRequestException)
+        {
+            row.Error = EntryText.SaveFailed;
+        }
+        finally
+        {
+            row.IsSaving = false;
+        }
+    }
+
+    private sealed class RowState
+    {
+        public string Text { get; set; } = string.Empty;
+
+        public string? Error { get; set; }
+
+        public bool IsSaving { get; set; }
+    }
+}

@@ -24,6 +24,8 @@ internal static class MeetErrors
 
     internal const string NoMatchingWeightCategoryCode = "Meets.NoMatchingWeightCategory";
 
+    internal const string OutsideRegisteredWeightClassCode = ErrorCodes.MeetsOutsideRegisteredWeightClass;
+
     internal static readonly Error EmptyTitle = new(
         "Meets.TitleIsEmpty",
         "Title cannot be empty.");
@@ -71,6 +73,10 @@ internal static class MeetErrors
     internal static readonly Error NoMatchingWeightCategory = new(
         NoMatchingWeightCategoryCode,
         "No matching weight category found for the given body weight.");
+
+    internal static readonly Error OutsideRegisteredWeightClass = new(
+        OutsideRegisteredWeightClassCode,
+        "The body weight is outside the weight class the lifter is registered in.");
 
     internal static readonly Error AgeCategoryNotEligible = new(
         "Meets.AgeCategoryNotEligible",

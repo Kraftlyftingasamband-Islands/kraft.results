@@ -180,7 +180,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
             canWithdraw,
             "stjarnan",
             "Stjarnan",
-            [.. Enumerable.Range(1, registered).Select(i => new RegisteredLifter(i, $"l{i}", $"Lifter {i}", 2005, "open", "Opinn flokkur", 3, "63", CanChange: true, [], new NominationMarks(false, false, false, [], null, StartDate)))],
+            [.. Enumerable.Range(1, registered).Select(i => new RegisteredLifter(i, $"l{i}", $"Lifter {i}", 2005, "open", "Opinn flokkur", 3, "63", CanChange: true, [], new NominationMarks(false, false, false, [], null, StartDate, false)))],
             [],
             []);
 
@@ -198,7 +198,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
             [.. Enumerable.Range(1, registered).Select(Lifter)]);
 
     private static AdminRegisteredLifter Lifter(int i) =>
-        new(i, $"l{i}", $"Lifter {i}", "Stjarnan", "open", "Opinn flokkur", 3, "63", null, CanChange: true, [], new NominationMarks(false, false, false, [], null, StartDate));
+        new(i, $"l{i}", $"Lifter {i}", "Stjarnan", "open", "Opinn flokkur", 3, "63", null, CanChange: true, [], new NominationMarks(false, false, false, [], null, StartDate, false));
 
     private IRenderedComponent<ClubRegistrationBar> Render(MeetDetails meet) =>
         _context.Render<ClubRegistrationBar>(parameters => parameters.Add(p => p.Meet, meet));

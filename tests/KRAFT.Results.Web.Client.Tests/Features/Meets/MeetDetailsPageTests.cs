@@ -1673,7 +1673,7 @@ public sealed class MeetDetailsPageTests : IDisposable
                     CanWithdraw: true,
                     "stjarnan",
                     "Stjarnan",
-                    [new RegisteredLifter(1, "katrin", "Katrín Jónsdóttir", 2005, "open", "Opinn flokkur", 3, "63", CanChange: true, [], new NominationMarks(false, false, false, [], null, startDate))],
+                    [new RegisteredLifter(1, "katrin", "Katrín Jónsdóttir", 2005, "open", "Opinn flokkur", 3, "63", CanChange: true, [], new NominationMarks(false, false, false, [], null, startDate, false))],
                     [],
                     []);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(nominations) });

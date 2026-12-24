@@ -55,7 +55,8 @@
           "Nominations.AthleteBanned"
         ],
         "joinedOn": null,
-        "memberRequiredFrom": "2027-01-06"
+        "memberRequiredFrom": "2027-01-06",
+        "didNotCompete": false
       }
     },
     {
@@ -99,7 +100,8 @@
         "kennitalaMissing": true,
         "ineligibility": [],
         "joinedOn": null,
-        "memberRequiredFrom": "2027-01-06"
+        "memberRequiredFrom": "2027-01-06",
+        "didNotCompete": false
       }
     },
     {
@@ -143,7 +145,8 @@
         "kennitalaMissing": false,
         "ineligibility": [],
         "joinedOn": null,
-        "memberRequiredFrom": "2027-01-06"
+        "memberRequiredFrom": "2027-01-06",
+        "didNotCompete": true
       }
     },
     {
@@ -187,7 +190,8 @@
         "kennitalaMissing": false,
         "ineligibility": [],
         "joinedOn": null,
-        "memberRequiredFrom": "2027-01-06"
+        "memberRequiredFrom": "2027-01-06",
+        "didNotCompete": false
       }
     }
   ]

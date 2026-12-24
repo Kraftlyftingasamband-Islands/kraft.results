@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
 
 namespace KRAFT.Results.Web.Client.Tests;
 
@@ -24,7 +25,8 @@ internal sealed class MeetDetailsPageMockHandler(
     DateOnly? registrationOpensOn = null,
     bool isRegistrationOpen = false,
     bool showsRegistrations = false,
-    List<MeetRegisteredLifter>? registeredLifters = null) : HttpMessageHandler
+    List<MeetRegisteredLifter>? registeredLifters = null,
+    List<AwaitingWeighInLifter>? awaitingWeighIn = null) : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -87,6 +89,14 @@ internal sealed class MeetDetailsPageMockHandler(
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(registeredLifters ?? [.. participations.Select(ToRegisteredLifter)]),
+            };
+        }
+
+        if (path.EndsWith("/nominations/awaiting-weigh-in", StringComparison.OrdinalIgnoreCase))
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(awaitingWeighIn ?? []),
             };
         }
 

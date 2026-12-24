@@ -2,7 +2,9 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Attempts;
+using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Records;
+using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +48,10 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
                     p.Disqualified,
                     BannedOnMeetDate = p.Athlete.Bans.Any(b => b.FromDate.Date <= meet.StartDate.Date && b.ToDate.Date >= meet.StartDate.Date),
                     GenderDisplay = p.Athlete.Gender == "f" ? "Konur" : "Karlar",
+                    RegisteredWeightCategory = dbContext.Set<Nomination>()
+                        .Where(n => n.ParticipationId == p.ParticipationId && n.WithdrawnOn == null)
+                        .Join(dbContext.Set<WeightCategory>(), n => n.WeightCategoryId, w => w.WeightCategoryId, (n, w) => w.Title)
+                        .FirstOrDefault(),
                     Attempts = p.Attempts
                         .Where(a => a.Round < 4)
                         .Select(a => new
@@ -112,6 +118,7 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
             TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(row.Attempts.Select(a => a.Records), row.Gender),
             ClubId = row.ClubId,
             BannedOnMeetDate = row.BannedOnMeetDate,
+            RegisteredWeightCategory = row.RegisteredWeightCategory,
             EligibleAgeCategorySlugs = AgeCategory.ResolveEligibleSlugs(row.AthleteDoB, DateOnly.FromDateTime(row.MeetStartDate)),
         };
     }

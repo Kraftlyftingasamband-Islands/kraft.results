@@ -39,6 +39,7 @@ public static class ErrorCodes
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";
     public const string MeetsRegistrationOpensAfterDeadline = "Meets.RegistrationOpensAfterDeadline";
+    public const string MeetsOutsideRegisteredWeightClass = "Meets.OutsideRegisteredWeightClass";
 
     public const string MeetsHasNominations = "Meets.HasNominations";
     public const string AthletesHasNominations = "Athletes.HasNominations";

@@ -22,7 +22,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
 {
     private const string MeetSlug = "islandsmot-2027";
     private static readonly DateOnly StartDate = new(2027, 2, 6);
-    private static readonly NominationMarks NoMarks = new(false, false, false, [], null, new DateOnly(2027, 1, 6));
+    private static readonly NominationMarks NoMarks = new(false, false, false, [], null, new DateOnly(2027, 1, 6), false);
 
     private readonly BunitContext _context = new();
     private AdminHandler? _handler;
@@ -72,6 +72,20 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.Find(".all-registered-lifter .claim-row-meta").TextContent.ShouldStartWith("Ekkert félag · Opinn flokkur · 69 kg");
         cut.FindAll(".all-registered-lifter .nomination-mark").Select(m => m.TextContent).ShouldBe(
             ["Skráð eftir frest", "Kennitölu vantar", "Undanþága stjórnar"]);
+    }
+
+    [Fact]
+    public void MarksRegistrationDidNotCompete()
+    {
+        // Arrange
+        Register(Page(registered: [Katrin() with { Marks = NoMarks with { DidNotCompete = true } }]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+        cut.FindAll(".all-registered-lifter .nomination-mark").Select(m => m.TextContent).ShouldBe(["Keppti ekki"]);
     }
 
     [Fact]

@@ -22,7 +22,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     private const string MeetSlug = "islandsmot-2027";
     private static readonly CurrentUserClub Stjarnan = new("stjarnan", "Stjarnan");
 
-    private static readonly NominationMarks NoMarks = new(false, false, false, [], null, new DateOnly(2027, 1, 6));
+    private static readonly NominationMarks NoMarks = new(false, false, false, [], null, new DateOnly(2027, 1, 6), false);
 
     private readonly BunitContext _context = new();
     private RegistrationsHandler? _handler;
@@ -99,7 +99,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
             KennitalaMissing: true,
             [ErrorCodes.NominationsAthleteBanned],
             null,
-            new DateOnly(2027, 1, 6));
+            new DateOnly(2027, 1, 6),
+            DidNotCompete: false);
         Register(Stjarnan, Page(registered: [Katrin() with { Marks = marks }]));
 
         // Act

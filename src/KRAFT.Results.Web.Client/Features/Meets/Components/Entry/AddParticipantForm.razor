@@ -186,6 +186,10 @@
     [Parameter]
     public IReadOnlyCollection<string> RegisteredAthletes { get; set; } = [];
 
+    // The registered weight class of each lifter waiting for the weigh-in, by athlete slug.
+    [Parameter]
+    public IReadOnlyDictionary<string, string> RegisteredClasses { get; set; } = new Dictionary<string, string>();
+
     [Parameter]
     public EventCallback<int> OnParticipantAdded { get; set; }
 
@@ -406,20 +410,23 @@
 
             if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
             {
-                _errorMessage = "Keppandi er þegar skráður í þetta mót";
+                string? code = await EntryText.ReadErrorCodeAsync(response);
+                _errorMessage = code == ErrorCodes.MeetsOutsideRegisteredWeightClass
+                    ? EntryText.AddParticipantError(code, parsedBodyWeight, RegisteredClasses.GetValueOrDefault(_selectedAthleteSlug))
+                    : EntryText.AlreadyAdded;
                 return;
             }
 
             if (response.StatusCode == System.Net.HttpStatusCode.BadRequest
                 && (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Code == NoMatchingWeightCategoryCode)
             {
-                _errorMessage = "Enginn þyngdarflokkur passar við þessa líkamsþyngd.";
+                _errorMessage = EntryText.NoMatchingWeightCategory;
                 return;
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
+                _errorMessage = EntryText.SaveFailed;
                 return;
             }
 

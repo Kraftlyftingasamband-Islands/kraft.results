@@ -86,6 +86,7 @@ internal sealed class GetMeetNominationsHandler(
         NominationClassOptions classOptions = await NominationClassOptions.LoadAsync(dbContext, meet.StartDate, cancellationToken);
         Dictionary<int, LifterRow> lifterById = lifters.ToDictionary(l => l.AthleteId);
         bool acceptsChanges = meet.AcceptsChangesOn(today);
+        bool marksAbsentees = await dbContext.MarksAbsenteesAsync(meetRow, today, cancellationToken);
 
         List<RegisteredLifter> registeredLifters = registered
             .Select(r => (Row: r, Lifter: lifterById[r.AthleteId]))
@@ -99,9 +100,9 @@ internal sealed class GetMeetNominationsHandler(
                 x.Row.AgeCategorySlug.ToAgeCategoryLabel(x.Lifter.Gender.Value),
                 x.Row.WeightCategoryId,
                 x.Row.WeightCategory,
-                acceptsChanges && !candidates[x.Row.AthleteId].HasParticipation,
+                acceptsChanges && !x.Row.HasParticipation,
                 classOptions.For(NominationRules.OfferedAgeCategorySlugs(meet, x.Lifter.DateOfBirth), x.Lifter.Gender),
-                x.Row.Marks(meet, candidates[x.Row.AthleteId])))
+                x.Row.Marks(meet, candidates[x.Row.AthleteId], marksAbsentees)))
             .ToList();
 
         HashSet<int> registeredIds = [.. registered.Select(r => r.AthleteId)];

@@ -261,6 +261,19 @@ app.MapPost("/visual-review/my-registrations/empty/{empty:bool}", (bool empty) =
     myRegistrationsEmpty = empty;
     return Results.NoContent();
 });
+
+// "Bíða vigtunar" on the results entry page; "Skrá vigt" for Óskar Ólafsson answers that the body weight is outside
+// his registered class, the others are weighed in.
+app.MapGet("/meets/visual-review-meet/nominations/awaiting-weigh-in", () => Fixture("awaiting-weigh-in.json"));
+app.MapGet("/meets/{slug}/nominations/awaiting-weigh-in", (string slug) => Results.Text("[]", "application/json"));
+app.MapPost("/meets/{meetId:int}/participants", async (int meetId, HttpRequest request) =>
+{
+    System.Text.Json.Nodes.JsonNode? body = await System.Text.Json.Nodes.JsonNode.ParseAsync(request.Body);
+    return (string?)body?["athleteSlug"] == "oskar-olafsson"
+        ? Results.Text("{\"code\":\"Meets.OutsideRegisteredWeightClass\",\"description\":\"error\"}", "application/json", statusCode: StatusCodes.Status409Conflict)
+        : Results.Text("{\"participationId\":999}", "application/json", statusCode: StatusCodes.Status201Created);
+});
+
 app.MapPost("/visual-review/nominations/closed/{closed:bool}", (bool closed) =>
 {
     nominationsClosed = closed;

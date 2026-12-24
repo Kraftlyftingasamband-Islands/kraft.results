@@ -745,6 +745,23 @@ public sealed class EntryTableTests : IDisposable
     }
 
     [Fact]
+    public async Task ShowsRegisteredClassInTheDialog_WhenBodyWeightLeavesRegisteredClass()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson") with { BodyWeight = 82.45m, RegisteredWeightCategory = "74" }]);
+        await cut.Find("button.btn-edit-participant").ClickAsync(new MouseEventArgs());
+        _http.WriteStatus = HttpStatusCode.Conflict;
+        _http.WriteError = new ErrorResponse(ErrorCodes.MeetsOutsideRegisteredWeightClass, "Outside the registered class.");
+
+        // Act
+        await cut.Find(".edit-participant-dialog form").SubmitAsync();
+
+        // Assert
+        cut.Find(".edit-participant-dialog .edit-dialog-error").TextContent.ShouldBe("82,45 kg er utan 74 kg flokks");
+        _changes.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task DeletesTheLifterAndReloadsTheTable_WhenRemoveIsClickedTwice()
     {
         // Arrange
