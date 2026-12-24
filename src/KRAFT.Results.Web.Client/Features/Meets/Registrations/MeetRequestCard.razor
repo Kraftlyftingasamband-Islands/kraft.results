@@ -65,7 +65,10 @@ else if (_requestable is not null)
     <p class="meet-request-error" role="alert">@_errorMessage</p>
 }
 
-<RequestNominationDialog @ref="_dialog" OnSent="ReloadAsync" />
+@if (_requestable is { Refusals.Count: 0 })
+{
+    <RequestNominationDialog @ref="_dialog" OnSent="ReloadAsync" />
+}
 
 @code {
     private string? _loadedFor;

@@ -255,6 +255,7 @@ public sealed class KennitalaCardTests : IDisposable
             return (request.Method.Method, path) switch
             {
                 ("GET", "/users/me/nominations") => Ok(Array.Empty<object>()),
+                ("GET", "/users/me/nominations/requestable") => Ok(Array.Empty<object>()),
                 ("GET", "/users/me") => Ok(new CurrentUser(null, null)),
                 (_, _) when path.EndsWith("/kennitala", StringComparison.Ordinal) => Ok(new AthleteKennitala(_kennitala)),
                 (_, _) when path.EndsWith("/claim", StringComparison.Ordinal) => Ok(state),

@@ -67,6 +67,43 @@ public sealed class MyClubPageTests : IDisposable
         cut.FindAll(".upcoming-meet-month").Select(e => e.TextContent).ShouldBe(["jan.", "feb."]);
     }
 
+    [Theory]
+    [InlineData(1, "1 beiðni")]
+    [InlineData(2, "2 beiðnir")]
+    [InlineData(11, "11 beiðnir")]
+    [InlineData(21, "21 beiðni")]
+    public void ShowsWaitingRequestCount_OnTheMeet(int waiting, string pill)
+    {
+        // Arrange
+        Register(Stjarnan, Panel(upcoming:
+        [
+            Upcoming("islandsmot-unglinga", "Íslandsmeistaramót unglinga", new DateOnly(2027, 2, 6), NominationWindow.Open, 2, waitingRequests: waiting),
+        ]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".upcoming-meet-requests").TextContent.ShouldBe(pill));
+    }
+
+    [Fact]
+    public void ShowsNoRequestCount_WithoutWaitingRequests()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(upcoming:
+        [
+            Upcoming("islandsmot-unglinga", "Íslandsmeistaramót unglinga", new DateOnly(2027, 2, 6), NominationWindow.Open, 2),
+        ]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".upcoming-meet"));
+        cut.FindAll(".upcoming-meet-requests").ShouldBeEmpty();
+    }
+
     [Fact]
     public void LinksToRegistrationPage_ToRegisterWhileOpenAndToViewOnceClosed()
     {
@@ -323,8 +360,8 @@ public sealed class MyClubPageTests : IDisposable
             upcoming ?? [],
             nextOpening);
 
-    private static ClubUpcomingMeet Upcoming(string slug, string title, DateOnly startDate, NominationWindow window, int registered, bool classesChangeable = true) =>
-        new(slug, title, startDate, window, RegistrationDeadlines.For(startDate), registered, classesChangeable);
+    private static ClubUpcomingMeet Upcoming(string slug, string title, DateOnly startDate, NominationWindow window, int registered, bool classesChangeable = true, int waitingRequests = 0) =>
+        new(slug, title, startDate, window, RegistrationDeadlines.For(startDate), registered, classesChangeable, waitingRequests);
 
     private static WaitingAthleteClaim Waiting(int id) =>
         new(

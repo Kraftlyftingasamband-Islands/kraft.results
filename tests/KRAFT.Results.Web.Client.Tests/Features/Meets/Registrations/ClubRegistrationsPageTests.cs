@@ -75,6 +75,72 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     }
 
     [Fact]
+    public void ListsWaitingRequestsFirst_WithTheLiftersChoicePreselected()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()], requests: [Request()]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#beidnir").TextContent.ShouldBe("Beiðnir frá keppendum"));
+        cut.FindAll(".claims-heading h2").Select(h => h.TextContent).Take(2).ShouldBe(["Beiðnir frá keppendum", "Skráðir"]);
+        cut.Find(".nomination-request .claim-row-meta").TextContent.ShouldBe("2006 · Óskaði 08.01.2027");
+        cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("4");
+        cut.FindAll(".nomination-request button").Select(b => b.TextContent).ShouldBe(["Samþykkja", "Hafna"]);
+    }
+
+    [Fact]
+    public void ApprovesRequest_WithTheClassesTheClubChose()
+    {
+        // Arrange
+        Register(Stjarnan, Page(requests: [Request()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+        cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").Change("3");
+
+        // Act
+        cut.Find(".nomination-request-approve").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+            [$"POST /meets/{MeetSlug}/nominations/12/approval {{\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3}}"]));
+    }
+
+    [Fact]
+    public void DeclinesRequest_WithTheReason()
+    {
+        // Arrange
+        Register(Stjarnan, Page(requests: [Request()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+        cut.Find(".nomination-request-decline").Click();
+
+        // Act
+        cut.Find("#decline-nomination-request-dialog-reason").Input("Of seint");
+        cut.Find("#decline-nomination-request-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+            [$"POST /meets/{MeetSlug}/nominations/12/decline {{\"reason\":\"Of seint\"}}"]));
+    }
+
+    [Fact]
+    public void ShowsNoRequestSection_WithoutRequests()
+    {
+        // Arrange
+        Register(Stjarnan, Page());
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#skradir"));
+        cut.FindAll("h2#beidnir").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void ListsRegisteredLiftersWithWithdraw()
     {
         // Arrange
@@ -573,10 +639,25 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     private static ClubLifter Lifter(string slug, string name, int? birthYear, ClubLifterStatus status, IReadOnlyList<string> refusals) =>
         new(slug, name, birthYear, status, refusals, null, new DateOnly(2027, 1, 6), []);
 
+    private static NominationRequest Request() =>
+        new(
+            12,
+            "gudrun",
+            "Guðrún Helgadóttir",
+            2006,
+            "Stjarnan",
+            new DateOnly(2027, 1, 8),
+            "junior",
+            "Unglingaflokkur",
+            4,
+            "69",
+            [new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69")])]);
+
     private static MeetNominations Page(
         IReadOnlyList<RegisteredLifter>? registered = null,
         IReadOnlyList<ClubLifter>? others = null,
-        IReadOnlyList<RemovedLifter>? removed = null) =>
+        IReadOnlyList<RemovedLifter>? removed = null,
+        IReadOnlyList<NominationRequest>? requests = null) =>
         new(
             MeetSlug,
             "Íslandsmeistaramót unglinga",
@@ -591,7 +672,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
             "Stjarnan",
             registered ?? [],
             others ?? [],
-            removed ?? []);
+            removed ?? [],
+            requests ?? []);
 
     private static void FillNewLifter(IRenderedComponent<ClubRegistrationsPage> cut, string? startDate)
     {

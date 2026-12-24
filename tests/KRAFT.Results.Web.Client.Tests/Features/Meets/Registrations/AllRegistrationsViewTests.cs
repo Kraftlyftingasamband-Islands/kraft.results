@@ -326,7 +326,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         new DateOnly(2027, 1, 6),
         [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")])]);
 
-    private static AllMeetNominations Page(IReadOnlyList<AdminRegisteredLifter>? registered = null) =>
+    private static AllMeetNominations Page(IReadOnlyList<AdminRegisteredLifter>? registered = null, IReadOnlyList<NominationRequest>? requests = null) =>
         new(
             MeetSlug,
             "Íslandsmeistaramót unglinga",
@@ -337,7 +337,8 @@ public sealed class AllRegistrationsViewTests : IDisposable
             RegistrationDeadlines.For(StartDate),
             NominationWindow.Open,
             CanRegister: true,
-            registered ?? []);
+            registered ?? [],
+            requests ?? []);
 
     private IRenderedComponent<ClubRegistrationsPage> Render() =>
         _context.Render<ClubRegistrationsPage>(parameters => parameters.Add(p => p.Slug, MeetSlug));
