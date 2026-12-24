@@ -130,7 +130,9 @@ public sealed class ClubRegistrationBarTests : IDisposable
             IsInternational: false,
             RegistrationOpensOn: new DateOnly(2027, 1, 6),
             IsChampionship: true,
-            AgeGroups: MeetAgeGroups.None);
+            AgeGroups: MeetAgeGroups.None,
+            IsRegistrationOpen: false,
+            ShowsRegistrations: false);
 
     private static MeetNominations Nominations(NominationWindow window, int registered, bool canWithdraw) =>
         new(

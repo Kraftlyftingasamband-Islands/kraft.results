@@ -20,9 +20,9 @@ public sealed class DashboardPageTests : IDisposable
     private readonly BunitContext _context = new();
 
     [Fact]
-    public void WhenUpcomingMeetHasParticipants_RendersActiveRowWithLinkStatusAndCount()
+    public void WhenRegistrationIsOpen_RendersActiveRowWithLinkAndStatus()
     {
-        DashboardSummary summary = MakeSummary(upcomingMeets: [MakeMeet("next", "Næsta mót", upcoming: true, participants: 7)]);
+        DashboardSummary summary = MakeSummary(upcomingMeets: [MakeMeet("next", "Næsta mót", upcoming: true, participants: 0, registrationOpen: true)]);
 
         IRenderedComponent<DashboardPage> cut = Render(summary);
 
@@ -30,6 +30,20 @@ public sealed class DashboardPageTests : IDisposable
         {
             cut.Find("article.meet-card--active a[href='/meets/next']").TextContent.ShouldBe("Næsta mót");
             cut.Markup.ShouldContain("Skráning opin");
+        });
+    }
+
+    [Fact]
+    public void WhenUpcomingMeetListsRegistrations_RendersPlainRowWithRegistrationCount()
+    {
+        DashboardSummary summary = MakeSummary(upcomingMeets: [MakeMeet("next", "Næsta mót", upcoming: true, participants: 7, showsRegistrations: true)]);
+
+        IRenderedComponent<DashboardPage> cut = Render(summary);
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("article.meet-card--active").Count.ShouldBe(0);
+            cut.Markup.ShouldNotContain("Skráning opin");
             cut.Markup.ShouldContain("skráðir");
         });
     }
@@ -182,7 +196,14 @@ public sealed class DashboardPageTests : IDisposable
         _context.Dispose();
     }
 
-    private static MeetSummary MakeMeet(string slug, string title, bool upcoming = false, int participants = 5, DateOnly? date = null) =>
+    private static MeetSummary MakeMeet(
+        string slug,
+        string title,
+        bool upcoming = false,
+        int participants = 5,
+        DateOnly? date = null,
+        bool registrationOpen = false,
+        bool showsRegistrations = false) =>
         new(
             Slug: slug,
             Title: title,
@@ -196,7 +217,9 @@ public sealed class DashboardPageTests : IDisposable
             IsUpcoming: upcoming,
             IsOngoing: false,
             ParticipantCount: participants,
-            AgeGroups: MeetAgeGroups.None);
+            AgeGroups: MeetAgeGroups.None,
+            IsRegistrationOpen: registrationOpen,
+            ShowsRegistrations: showsRegistrations);
 
     private static DashboardSummary MakeSummary(
         IReadOnlyList<MeetSummary>? upcomingMeets = null,

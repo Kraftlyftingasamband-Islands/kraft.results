@@ -31,7 +31,7 @@
                 }
                 @if (ParticipantCount > 0)
                 {
-                    <span class="meet-tag">@DisplayFormat.AthleteCount(ParticipantCount)</span>
+                    <span class="meet-tag">@(CountsRegistrations ? DisplayFormat.RegistrationCount(ParticipantCount) : DisplayFormat.AthleteCount(ParticipantCount))</span>
                 }
                 @if (!Preview && Meet.PhotoCount > 0)
                 {
@@ -98,6 +98,10 @@
 
     [Parameter, EditorRequired]
     public int ParticipantCount { get; set; }
+
+    // DOMAIN.md § Registration vs competitor count: "n skráðir" while the page lists registered lifters.
+    [Parameter]
+    public bool CountsRegistrations { get; set; }
 
     [Parameter, EditorRequired]
     public required IReadOnlyList<MeetParticipation> Winners { get; set; }

@@ -13,12 +13,11 @@ internal static class MeetParticipationGroups
 
     internal static IEnumerable<IGrouping<GenderAgeCategory, MeetParticipation>> ByGenderAndAgeCategory(
         IEnumerable<MeetParticipation> participations) =>
-        participations
-            .Where(x => !string.IsNullOrEmpty(x.AgeCategory))
-            .GroupBy(x => new GenderAgeCategory(x.Gender, x.AgeCategory, x.AgeCategorySlug))
-            .OrderBy(x => AgeCategoryRank(x.Key.AgeCategorySlug))
-            .ThenBy(x => x.Key.AgeCategorySlug)
-            .ThenByDescending(x => x.Key.Gender);
+        ByGenderAndAgeCategory(participations, x => new GenderAgeCategory(x.Gender, x.AgeCategory, x.AgeCategorySlug));
+
+    internal static IEnumerable<IGrouping<GenderAgeCategory, MeetRegisteredLifter>> ByGenderAndAgeCategory(
+        IEnumerable<MeetRegisteredLifter> lifters) =>
+        ByGenderAndAgeCategory(lifters, x => new GenderAgeCategory(x.Gender, x.AgeCategory, x.AgeCategorySlug));
 
     // At a meet with open and age classes everyone competes in the open class, ranked by the stored place, and
     // each other age class lists its own lifters again, ranked by their place within that class.
@@ -90,6 +89,16 @@ internal static class MeetParticipationGroups
             .OrderBy(x => x.PointsRank)
             .GroupBy(x => x.Gender)
             .OrderByDescending(x => x.Key);
+
+    private static IEnumerable<IGrouping<GenderAgeCategory, T>> ByGenderAndAgeCategory<T>(
+        IEnumerable<T> lifters,
+        Func<T, GenderAgeCategory> key) =>
+        lifters
+            .GroupBy(key)
+            .Where(x => !string.IsNullOrEmpty(x.Key.AgeCategory))
+            .OrderBy(x => AgeCategoryRank(x.Key.AgeCategorySlug))
+            .ThenBy(x => x.Key.AgeCategorySlug)
+            .ThenByDescending(x => x.Key.Gender);
 
     internal readonly record struct GenderAgeCategory(string Gender, string AgeCategory, string AgeCategorySlug);
 

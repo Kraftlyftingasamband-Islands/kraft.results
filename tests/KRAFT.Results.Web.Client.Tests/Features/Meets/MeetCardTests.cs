@@ -76,10 +76,10 @@ public sealed class MeetCardTests : IDisposable
     }
 
     [Fact]
-    public void WhenUpcomingMeetWithParticipants_HasActiveModifier()
+    public void WhenRegistrationIsOpen_HasActiveModifier()
     {
         // Arrange
-        MeetSummary meet = MakeUpcomingMeet(participantCount: 15);
+        MeetSummary meet = MakeUpcomingMeet() with { IsRegistrationOpen = true };
 
         // Act
         IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
@@ -151,7 +151,9 @@ public sealed class MeetCardTests : IDisposable
             IsUpcoming: false,
             IsOngoing: false,
             ParticipantCount: 0,
-            AgeGroups: MeetAgeGroups.None);
+            AgeGroups: MeetAgeGroups.None,
+            IsRegistrationOpen: false,
+            ShowsRegistrations: false);
 
         // Act
         IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
@@ -178,7 +180,9 @@ public sealed class MeetCardTests : IDisposable
             IsUpcoming: false,
             IsOngoing: false,
             ParticipantCount: 10,
-            AgeGroups: MeetAgeGroups.None);
+            AgeGroups: MeetAgeGroups.None,
+            IsRegistrationOpen: false,
+            ShowsRegistrations: false);
 
         // Act
         IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
@@ -232,7 +236,24 @@ public sealed class MeetCardTests : IDisposable
     }
 
     [Fact]
-    public void WhenActiveMeet_RendersSkraningOpinBadge()
+    public void WhenUpcomingMeetListsRegistrationsAfterDeadline_IsPlainWithoutBadge()
+    {
+        // Arrange
+        MeetSummary meet = MakeUpcomingMeet(participantCount: 15) with { ShowsRegistrations = true };
+
+        // Act
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet));
+
+        // Assert
+        cut.FindAll("article.meet-card--active").Count.ShouldBe(0);
+        cut.FindAll("article.meet-card--ghost").Count.ShouldBe(0);
+        cut.FindAll(".card-status--active").Count.ShouldBe(0);
+        cut.Find(".esc-label").TextContent.Trim().ShouldBe("skráðir");
+    }
+
+    [Fact]
+    public void WhenUpcomingMeetHasParticipationsButRegistrationIsNotOpen_HasNoBadge()
     {
         // Arrange
         MeetSummary meet = MakeUpcomingMeet(participantCount: 15);
@@ -242,7 +263,38 @@ public sealed class MeetCardTests : IDisposable
             p => p.Add(c => c.Meet, meet));
 
         // Assert
+        cut.FindAll("article.meet-card--active").Count.ShouldBe(0);
+        cut.FindAll(".card-status--active").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void WhenPastMeetListsRegistrations_LabelIsSkradir()
+    {
+        // Arrange
+        MeetSummary meet = MakePastMeet(participantCount: 7) with { ShowsRegistrations = true };
+
+        // Act
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet));
+
+        // Assert
+        cut.Find(".esc-label").TextContent.Trim().ShouldBe("skráðir");
+        cut.Find(".esc-value").TextContent.Trim().ShouldBe("7");
+    }
+
+    [Fact]
+    public void WhenRegistrationIsOpen_RendersSkraningOpinBadgeWithoutCount()
+    {
+        // Arrange
+        MeetSummary meet = MakeUpcomingMeet() with { IsRegistrationOpen = true };
+
+        // Act
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet));
+
+        // Assert
         cut.Find(".card-status--active").TextContent.Trim().ShouldBe("Skráning opin");
+        cut.FindAll(".esc-stat").Count.ShouldBe(0);
     }
 
     [Fact]
@@ -436,7 +488,9 @@ public sealed class MeetCardTests : IDisposable
             IsUpcoming: false,
             IsOngoing: false,
             ParticipantCount: participantCount,
-            AgeGroups: MeetAgeGroups.None);
+            AgeGroups: MeetAgeGroups.None,
+            IsRegistrationOpen: false,
+            ShowsRegistrations: false);
 
     private static MeetSummary MakeUpcomingMeet(int participantCount = 0) =>
         new(
@@ -452,5 +506,7 @@ public sealed class MeetCardTests : IDisposable
             IsUpcoming: true,
             IsOngoing: false,
             ParticipantCount: participantCount,
-            AgeGroups: MeetAgeGroups.None);
+            AgeGroups: MeetAgeGroups.None,
+            IsRegistrationOpen: false,
+            ShowsRegistrations: false);
 }

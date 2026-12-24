@@ -1,4 +1,5 @@
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.WebApi.Features.Nominations;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,7 @@ internal static class MeetQueries
 
     internal static async Task<List<MeetSummary>> ToMeetSummariesAsync(
         this IQueryable<Meet> meets,
+        DbContext dbContext,
         DateOnly today,
         CancellationToken cancellationToken)
     {
@@ -45,7 +47,11 @@ internal static class MeetQueries
                 m.IsRaw,
                 m.IsInternational,
                 m.Participations.Count,
-                m.AgeGroups))
+                m.AgeGroups,
+                m.RegistrationOpensOn,
+                m.Participations.Any(p => p.Attempts.Count > 0),
+                dbContext.ActiveNominations()
+                    .Count(n => n.MeetId == m.MeetId && !m.Participations.Any(p => p.AthleteId == n.AthleteId))))
             .ToListAsync(cancellationToken);
 
         return raw

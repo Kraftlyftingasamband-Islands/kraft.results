@@ -20,15 +20,15 @@ public sealed class MeetRegistrationsTests : IDisposable
     public void GroupsByGenderAndAgeCategory_InResultsOrder()
     {
         // Arrange
-        List<MeetParticipation> participations =
+        List<MeetRegisteredLifter> lifters =
         [
-            MakeParticipation(1, "Karlar", "Opinn flokkur", "open", "83"),
-            MakeParticipation(2, "Konur", "Opinn flokkur", "open", "63"),
-            MakeParticipation(3, "Karlar", "Unglingaflokkur", "junior", "93"),
+            MakeLifter(1, "Karlar", "Opinn flokkur", "open", "83"),
+            MakeLifter(2, "Konur", "Opinn flokkur", "open", "63"),
+            MakeLifter(3, "Karlar", "Unglingaflokkur", "junior", "93"),
         ];
 
         // Act
-        IRenderedComponent<MeetRegistrations> cut = Render(participations);
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
 
         // Assert
         cut.FindAll("h3").Select(h => h.TextContent).ShouldBe(
@@ -40,18 +40,18 @@ public sealed class MeetRegistrationsTests : IDisposable
     }
 
     [Fact]
-    public void GroupsWeightClassesByBodyWeight_WithinAgeCategory()
+    public void OrdersWeightClassesByTheirUpperLimit_WithinAgeCategory()
     {
         // Arrange
-        List<MeetParticipation> participations =
+        List<MeetRegisteredLifter> lifters =
         [
-            MakeParticipation(1, "Karlar", "Opinn flokkur", "open", "120+", bodyWeight: 130m),
-            MakeParticipation(2, "Karlar", "Opinn flokkur", "open", "83", bodyWeight: 82m),
-            MakeParticipation(3, "Karlar", "Opinn flokkur", "open", "83", bodyWeight: 80m),
+            MakeLifter(1, "Karlar", "Opinn flokkur", "open", "120+", maxWeight: 999m),
+            MakeLifter(2, "Karlar", "Opinn flokkur", "open", "83", maxWeight: 83m),
+            MakeLifter(3, "Karlar", "Opinn flokkur", "open", "83", maxWeight: 83m),
         ];
 
         // Act
-        IRenderedComponent<MeetRegistrations> cut = Render(participations);
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
 
         // Assert
         cut.FindAll(".registration-class-label").Select(l => l.TextContent).ShouldBe(["83 kg", "120+ kg"]);
@@ -62,13 +62,13 @@ public sealed class MeetRegistrationsTests : IDisposable
     public void ShowsNameLinkBirthYearAndClub()
     {
         // Arrange
-        List<MeetParticipation> participations =
+        List<MeetRegisteredLifter> lifters =
         [
-            MakeParticipation(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR", yearOfBirth: 1978),
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR", yearOfBirth: 1978),
         ];
 
         // Act
-        IRenderedComponent<MeetRegistrations> cut = Render(participations);
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
 
         // Assert
         IElement name = cut.Find(".registration-name");
@@ -81,13 +81,13 @@ public sealed class MeetRegistrationsTests : IDisposable
     public void LeavesOutClubAndBirthYear_WhenUnknown()
     {
         // Arrange
-        List<MeetParticipation> participations =
+        List<MeetRegisteredLifter> lifters =
         [
-            MakeParticipation(1, "Konur", "Opinn flokkur", "open", "57", club: string.Empty, yearOfBirth: 0),
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: string.Empty, yearOfBirth: 0),
         ];
 
         // Act
-        IRenderedComponent<MeetRegistrations> cut = Render(participations);
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
 
         // Assert
         cut.FindAll(".registration-meta").Count.ShouldBe(0);
@@ -97,13 +97,13 @@ public sealed class MeetRegistrationsTests : IDisposable
     public void ShowsFlagBeforeBirthYear_AndNoClub_WhenMeetIsInternational()
     {
         // Arrange
-        List<MeetParticipation> participations =
+        List<MeetRegisteredLifter> lifters =
         [
-            MakeParticipation(1, "Konur", "Opinn flokkur", "open", "57", club: "ISL", yearOfBirth: 1998, country: Norway),
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: "ISL", yearOfBirth: 1998, country: Norway),
         ];
 
         // Act
-        IRenderedComponent<MeetRegistrations> cut = Render(participations, isInternational: true);
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters, isInternational: true);
 
         // Assert
         IElement meta = cut.Find(".registration-meta");
@@ -118,13 +118,13 @@ public sealed class MeetRegistrationsTests : IDisposable
     public void ShowsFlag_WhenMeetIsInternationalAndBirthYearIsUnknown()
     {
         // Arrange
-        List<MeetParticipation> participations =
+        List<MeetRegisteredLifter> lifters =
         [
-            MakeParticipation(1, "Konur", "Opinn flokkur", "open", "57", yearOfBirth: 0, country: Norway),
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", yearOfBirth: 0, country: Norway),
         ];
 
         // Act
-        IRenderedComponent<MeetRegistrations> cut = Render(participations, isInternational: true);
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters, isInternational: true);
 
         // Assert
         cut.Find(".registration-meta .country-flag").GetAttribute("title").ShouldBe("Noregur");
@@ -136,40 +136,50 @@ public sealed class MeetRegistrationsTests : IDisposable
     public void ShowsNoFlag_WhenMeetIsDomestic()
     {
         // Arrange
-        List<MeetParticipation> participations =
+        List<MeetRegisteredLifter> lifters =
         [
-            MakeParticipation(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR", country: Norway),
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR", country: Norway),
         ];
 
         // Act
-        IRenderedComponent<MeetRegistrations> cut = Render(participations);
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
 
         // Assert
         cut.FindAll(".country-flag").Count.ShouldBe(0);
     }
 
     [Fact]
-    public void ShowsNoAttemptsTotalRankOrPoints()
+    public void ShowsOnlyNameAndMeta_WithoutRankOrPoints()
     {
         // Arrange
-        List<MeetParticipation> participations =
+        List<MeetRegisteredLifter> lifters =
         [
-            MakeParticipation(1, "Konur", "Opinn flokkur", "open", "57") with
-            {
-                Total = 300m,
-                IpfPoints = 70m,
-                Attempts = [new MeetAttempt(KRAFT.Results.Contracts.Discipline.Squat, 1, 100m, true)],
-            },
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR"),
         ];
 
         // Act
-        IRenderedComponent<MeetRegistrations> cut = Render(participations);
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
 
         // Assert
-        cut.Markup.ShouldNotContain("100,0");
-        cut.Markup.ShouldNotContain("300,0");
-        cut.Markup.ShouldNotContain("70,00");
+        cut.Find(".registration-list li").Children.Select(c => c.ClassName).ShouldBe(["registration-name", "registration-meta"]);
         cut.FindAll(".medal-badge").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void LeavesOutLifterWithoutAgeCategory()
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57"),
+            MakeLifter(2, "Konur", string.Empty, string.Empty, "57"),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
+
+        // Assert
+        cut.FindAll(".registration-name").ShouldHaveSingleItem().TextContent.ShouldBe("Lifter 1");
     }
 
     public void Dispose()
@@ -177,20 +187,17 @@ public sealed class MeetRegistrationsTests : IDisposable
         _context.Dispose();
     }
 
-    private static MeetParticipation MakeParticipation(
+    private static MeetRegisteredLifter MakeLifter(
         int id,
         string gender,
         string ageCategory,
         string ageCategorySlug,
         string weightCategory,
-        decimal bodyWeight = 0m,
+        decimal maxWeight = 0m,
         string club = "",
         int yearOfBirth = 1990,
         ParticipationCountry? country = null) =>
         new(
-            ParticipationId: id,
-            MeetId: 1,
-            Rank: 0,
             Athlete: $"Lifter {id}",
             AthleteSlug: $"lifter-{id}",
             Gender: gender,
@@ -198,18 +205,12 @@ public sealed class MeetRegistrationsTests : IDisposable
             AgeCategory: ageCategory,
             AgeCategorySlug: ageCategorySlug,
             WeightCategory: weightCategory,
+            WeightCategoryMaxWeight: maxWeight,
             Club: club,
-            ClubSlug: string.Empty,
-            ClubLogoImageFilename: null,
-            Country: country ?? new ParticipationCountry("ISL", "IS", "Ísland"),
-            BodyWeight: bodyWeight,
-            Total: 0m,
-            IpfPoints: 0m,
-            Disqualified: false,
-            Attempts: []);
+            Country: country ?? new ParticipationCountry("ISL", "IS", "Ísland"));
 
-    private IRenderedComponent<MeetRegistrations> Render(List<MeetParticipation> participations, bool isInternational = false) =>
+    private IRenderedComponent<MeetRegistrations> Render(List<MeetRegisteredLifter> lifters, bool isInternational = false) =>
         _context.Render<MeetRegistrations>(parameters => parameters
-            .Add(p => p.Participations, participations)
+            .Add(p => p.Lifters, lifters)
             .Add(p => p.IsInternational, isInternational));
 }

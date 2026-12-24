@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Meets.GetParticipations;
 
-internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, IHttpContextService httpContextService)
+internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
     public async Task<List<MeetParticipation>> Handle(string slug, CancellationToken cancellationToken)
     {
@@ -19,7 +19,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
             .AsNoTracking()
             .FirstOrDefaultAsync(m => m.Slug == slug, cancellationToken);
 
-        if (meet is null || meet.WithholdsResultsFrom(httpContextService.IsInRole("Admin")))
+        if (meet is null || meet.WithholdsResultsFrom(httpContextService.IsInRole("Admin"), DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)))
         {
             return [];
         }

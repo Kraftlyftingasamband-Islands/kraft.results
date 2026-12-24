@@ -35,6 +35,7 @@ internal sealed class GetMeetDetailsHandler(ResultsDbContext dbContext)
                 x.RegistrationOpensOn,
                 x.IsChampionship,
                 x.AgeGroups,
+                HasResults = x.Participations.Any(p => p.Attempts.Count > 0),
                 PhotoCount = dbContext.Set<Photo>()
                     .Where(p => p.Meet!.Slug == slug)
                     .Where(p => p.ImageFilename != null)
@@ -49,6 +50,7 @@ internal sealed class GetMeetDetailsHandler(ResultsDbContext dbContext)
 
         DateOnly startDate = DateOnly.FromDateTime(raw.StartDate);
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+        MeetRegistrationWindow registrationWindow = new(startDate, raw.RegistrationOpensOn);
 
         return new MeetDetails(
             raw.MeetId,
@@ -75,6 +77,8 @@ internal sealed class GetMeetDetailsHandler(ResultsDbContext dbContext)
             raw.IsInternational,
             raw.RegistrationOpensOn,
             raw.IsChampionship,
-            raw.AgeGroups);
+            raw.AgeGroups,
+            registrationWindow.IsOpenOn(today),
+            registrationWindow.ShowsRegistrationsOn(today, raw.HasResults));
     }
 }

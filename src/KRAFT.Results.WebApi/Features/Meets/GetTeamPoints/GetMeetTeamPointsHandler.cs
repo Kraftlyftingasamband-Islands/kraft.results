@@ -10,7 +10,7 @@ using static KRAFT.Results.WebApi.Features.TeamCompetition.TeamStandingsBuilder;
 
 namespace KRAFT.Results.WebApi.Features.Meets.GetTeamPoints;
 
-internal sealed class GetMeetTeamPointsHandler(ResultsDbContext dbContext, IHttpContextService httpContextService)
+internal sealed class GetMeetTeamPointsHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
     public async Task<MeetTeamPointsResponse?> Handle(string slug, CancellationToken cancellationToken)
     {
@@ -27,7 +27,7 @@ internal sealed class GetMeetTeamPointsHandler(ResultsDbContext dbContext, IHttp
         bool isGenderSplit = year >= GenderSplitStartYear;
         int bestN = GetBestN(year);
 
-        if (meet.WithholdsResultsFrom(httpContextService.IsInRole("Admin")))
+        if (meet.WithholdsResultsFrom(httpContextService.IsInRole("Admin"), DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)))
         {
             return new MeetTeamPointsResponse(isGenderSplit, [], [], []);
         }

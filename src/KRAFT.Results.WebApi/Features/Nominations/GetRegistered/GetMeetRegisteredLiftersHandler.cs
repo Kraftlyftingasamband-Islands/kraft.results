@@ -1,0 +1,141 @@
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.WebApi.Features.AgeCategories;
+using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+using KRAFT.Results.WebApi.Features.Meets;
+using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.WeightCategories;
+using KRAFT.Results.WebApi.Services;
+using KRAFT.Results.WebApi.ValueObjects;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace KRAFT.Results.WebApi.Features.Nominations.GetRegistered;
+
+// The meet page's "Skráðir keppendur" (DOMAIN.md § Registration vs competitor count).
+internal sealed class GetMeetRegisteredLiftersHandler(
+    ResultsDbContext dbContext,
+    IHttpContextService httpContextService,
+    TimeProvider timeProvider)
+{
+    private const string Women = "Konur";
+    private const string Men = "Karlar";
+
+    public async Task<List<MeetRegisteredLifter>?> Handle(string slug, CancellationToken cancellationToken)
+    {
+        Meet? meet = await dbContext.Set<Meet>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Slug == slug, cancellationToken);
+
+        if (meet is null)
+        {
+            return null;
+        }
+
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        int meetId = meet.MeetId;
+
+        bool hasResults = await dbContext.Set<Participation>()
+            .AnyAsync(p => p.MeetId == meetId && p.Attempts.Count > 0, cancellationToken);
+
+        if (meet.RegistrationWindow.ShowsRegistrationsOn(today, hasResults))
+        {
+            List<LifterRow> participations = await ParticipationRowsAsync(meetId, cancellationToken);
+            List<LifterRow> registrations = await RegistrationRowsAsync(meetId, DateOnly.FromDateTime(meet.StartDate), cancellationToken);
+            return ToLifters([.. participations, .. registrations]);
+        }
+
+        // Before registration opens, and on a meet that takes no registrations, an upcoming meet lists its
+        // participations as its registered lifters.
+        bool isUpcoming = DateOnly.FromDateTime(meet.StartDate) > today;
+
+        if (!isUpcoming || meet.WithholdsResultsFrom(httpContextService.IsInRole("Admin"), today))
+        {
+            return [];
+        }
+
+        return ToLifters(await ParticipationRowsAsync(meetId, cancellationToken));
+    }
+
+    private static List<MeetRegisteredLifter> ToLifters(IEnumerable<LifterRow> rows) =>
+        rows
+            .Select(r => new MeetRegisteredLifter(
+                r.Name,
+                r.Slug,
+                r.Gender == Gender.Female ? Women : Men,
+                r.DateOfBirth?.Year ?? 0,
+                r.AgeCategorySlug is { Length: > 0 } ageCategorySlug ? ageCategorySlug.ToAgeCategoryLabel(r.Gender.Value) : string.Empty,
+                r.AgeCategorySlug ?? string.Empty,
+                r.WeightCategory,
+                r.WeightCategoryMaxWeight,
+                r.Club ?? string.Empty,
+                r.Country.ToParticipationCountry()))
+            .OrderBy(l => l.Athlete, StringComparer.Ordinal)
+            .ToList();
+
+    // A lifter with a participation is listed by it: its class comes from body weight and its club is the one results use.
+    private Task<List<LifterRow>> ParticipationRowsAsync(int meetId, CancellationToken cancellationToken) =>
+        dbContext.Set<Participation>()
+            .Where(p => p.MeetId == meetId)
+            .Select(p => new LifterRow(
+                p.Athlete.AthleteId,
+                p.Athlete.Firstname + " " + p.Athlete.Lastname,
+                p.Athlete.Slug,
+                p.Athlete.Gender,
+                p.Athlete.DateOfBirth,
+                p.Athlete.Country,
+                p.AgeCategory.TitleShort != null ? p.AgeCategory.Slug : null,
+                p.WeightCategory.Title,
+                p.WeightCategory.MaxWeight,
+                p.Club != null ? p.Club.TitleShort : null))
+            .ToListAsync(cancellationToken);
+
+    // Registrations store no club; it is the one the lifter's history gives on the meet's start date.
+    private async Task<List<LifterRow>> RegistrationRowsAsync(int meetId, DateOnly meetDate, CancellationToken cancellationToken)
+    {
+        List<LifterRow> rows = await dbContext.ActiveNominations()
+            .Where(n => n.MeetId == meetId)
+            .Where(n => !dbContext.Set<Participation>().Any(p => p.MeetId == meetId && p.AthleteId == n.AthleteId))
+            .Join(dbContext.Set<Athlete>(), n => n.AthleteId, a => a.AthleteId, (n, a) => new { Nomination = n, Athlete = a })
+            .Join(dbContext.Set<AgeCategory>(), x => x.Nomination.AgeCategoryId, c => c.AgeCategoryId, (x, c) => new { x.Nomination, x.Athlete, AgeCategory = c })
+            .Join(
+                dbContext.Set<WeightCategory>(),
+                x => x.Nomination.WeightCategoryId,
+                w => w.WeightCategoryId,
+                (x, w) => new LifterRow(
+                    x.Athlete.AthleteId,
+                    x.Athlete.Firstname + " " + x.Athlete.Lastname,
+                    x.Athlete.Slug,
+                    x.Athlete.Gender,
+                    x.Athlete.DateOfBirth,
+                    x.Athlete.Country,
+                    x.AgeCategory.Slug,
+                    w.Title,
+                    w.MaxWeight,
+                    null))
+            .ToListAsync(cancellationToken);
+
+        List<int> athleteIds = [.. rows.Select(r => r.AthleteId)];
+
+        Dictionary<int, string?> clubs = await dbContext.Set<Athlete>()
+            .Where(a => athleteIds.Contains(a.AthleteId))
+            .WithCurrentClub(meetDate)
+            .Select(a => new { a.Athlete.AthleteId, Club = a.Club == null ? null : a.Club.TitleShort })
+            .ToDictionaryAsync(a => a.AthleteId, a => a.Club, cancellationToken);
+
+        return [.. rows.Select(r => r with { Club = clubs[r.AthleteId] })];
+    }
+
+    private sealed record class LifterRow(
+        int AthleteId,
+        string Name,
+        string Slug,
+        Gender Gender,
+        DateOnly? DateOfBirth,
+        Country Country,
+        string? AgeCategorySlug,
+        string WeightCategory,
+        decimal WeightCategoryMaxWeight,
+        string? Club);
+}

@@ -21,13 +21,13 @@ internal sealed class GetMeetsHandler(ResultsDbContext dbContext)
             return await query
                 .OrderBy(x => x.StartDate)
                 .ThenBy(x => x.MeetId)
-                .ToMeetSummariesAsync(today, cancellationToken);
+                .ToMeetSummariesAsync(dbContext, today, cancellationToken);
         }
 
         return await Matching(query, search.Trim())
             .OrderByDescending(x => x.StartDate)
             .ThenByDescending(x => x.MeetId)
-            .ToMeetSummariesAsync(today, cancellationToken);
+            .ToMeetSummariesAsync(dbContext, today, cancellationToken);
     }
 
     private static IQueryable<Meet> Matching(IQueryable<Meet> query, string search)

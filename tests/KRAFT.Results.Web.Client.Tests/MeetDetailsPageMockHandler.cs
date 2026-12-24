@@ -21,7 +21,10 @@ internal sealed class MeetDetailsPageMockHandler(
     bool showBodyWeight = true,
     string resultMode = "Standard",
     MeetAgeGroups ageGroups = MeetAgeGroups.None,
-    DateOnly? registrationOpensOn = null) : HttpMessageHandler
+    DateOnly? registrationOpensOn = null,
+    bool isRegistrationOpen = false,
+    bool showsRegistrations = false,
+    List<MeetRegisteredLifter>? registeredLifters = null) : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -48,7 +51,9 @@ internal sealed class MeetDetailsPageMockHandler(
         IsInternational: isInternational,
         RegistrationOpensOn: registrationOpensOn,
         IsChampionship: false,
-        AgeGroups: ageGroups);
+        AgeGroups: ageGroups,
+        IsRegistrationOpen: isRegistrationOpen,
+        ShowsRegistrations: showsRegistrations);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -75,6 +80,16 @@ internal sealed class MeetDetailsPageMockHandler(
             };
         }
 
+        // Without registered lifters of its own, the list holds the participations, as the API answers for an
+        // upcoming meet that takes no registrations.
+        if (path.EndsWith("/registered-lifters", StringComparison.OrdinalIgnoreCase))
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(registeredLifters ?? [.. participations.Select(ToRegisteredLifter)]),
+            };
+        }
+
         if (path.EndsWith("/team-points", StringComparison.OrdinalIgnoreCase))
         {
             return new HttpResponseMessage(HttpStatusCode.OK)
@@ -88,4 +103,17 @@ internal sealed class MeetDetailsPageMockHandler(
             Content = JsonContent.Create(_meet),
         };
     }
+
+    private static MeetRegisteredLifter ToRegisteredLifter(MeetParticipation participation) =>
+        new(
+            participation.Athlete,
+            participation.AthleteSlug,
+            participation.Gender,
+            participation.YearOfBirth,
+            participation.AgeCategory,
+            participation.AgeCategorySlug,
+            participation.WeightCategory,
+            participation.BodyWeight,
+            participation.Club,
+            participation.Country);
 }
