@@ -19,6 +19,8 @@ internal sealed class UpdateMeetCommandBuilder
     private bool _recordsPossible = true;
     private bool _isRaw;
     private bool _isInternational;
+    private DateOnly? _registrationOpensOn;
+    private bool _isChampionship;
 
     public UpdateMeetCommandBuilder WithTitle(string title)
     {
@@ -110,6 +112,18 @@ internal sealed class UpdateMeetCommandBuilder
         return this;
     }
 
+    public UpdateMeetCommandBuilder WithRegistrationOpensOn(DateOnly? registrationOpensOn)
+    {
+        _registrationOpensOn = registrationOpensOn;
+        return this;
+    }
+
+    public UpdateMeetCommandBuilder WithIsChampionship(bool isChampionship)
+    {
+        _isChampionship = isChampionship;
+        return this;
+    }
+
     public UpdateMeetCommand Build() =>
         new(
             _title,
@@ -126,5 +140,7 @@ internal sealed class UpdateMeetCommandBuilder
             _showTeamPoints,
             _recordsPossible,
             _isRaw,
-            _isInternational);
+            _isInternational,
+            _registrationOpensOn,
+            _isChampionship);
 }

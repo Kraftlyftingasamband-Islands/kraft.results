@@ -52,6 +52,12 @@ internal sealed class MeetConfiguration : IEntityTypeConfiguration<Meet>
         builder.Property(e => e.IsInternational)
             .HasDefaultValue(false, "DF_Meets_IsInternational");
 
+        builder.Property(e => e.RegistrationOpensOn)
+            .HasColumnType("date");
+
+        builder.Property(e => e.IsChampionship)
+            .HasDefaultValue(false, "DF_Meets_IsChampionship");
+
         builder.Property(e => e.PublishedInCalendar)
             .HasDefaultValue(true, "DF_Meets_PublishedInCalendar");
 

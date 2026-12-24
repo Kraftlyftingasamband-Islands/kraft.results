@@ -493,6 +493,11 @@ h1:focus {
     margin-block-start: 0.25rem;
 }
 
+.form-hint--error {
+    color: var(--color-danger-dark);
+    font-weight: 600;
+}
+
 .form-actions {
     display: flex;
     flex-direction: row;

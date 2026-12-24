@@ -43,7 +43,9 @@ internal sealed class MeetDetailsPageMockHandler(
         Disciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
         PhotoCount: photoCount,
         IsUpcoming: isUpcoming,
-        IsInternational: isInternational);
+        IsInternational: isInternational,
+        RegistrationOpensOn: null,
+        IsChampionship: false);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

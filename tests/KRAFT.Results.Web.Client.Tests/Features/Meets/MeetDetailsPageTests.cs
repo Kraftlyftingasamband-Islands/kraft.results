@@ -1546,7 +1546,9 @@ public sealed class MeetDetailsPageTests : IDisposable
                     Disciplines: [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
                     PhotoCount: 0,
                     IsUpcoming: false,
-                    IsInternational: false)
+                    IsInternational: false,
+                    RegistrationOpensOn: null,
+                    IsChampionship: false)
                 : new List<MeetParticipation>
                 {
                     MakeParticipation(athlete: $"Athlete of {slug}", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)]),

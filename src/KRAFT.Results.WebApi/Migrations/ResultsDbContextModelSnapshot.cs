@@ -526,6 +526,11 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<DateTime>("EndDate")
                         .HasColumnType("datetime");
 
+                    b.Property<bool>("IsChampionship")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false, "DF_Meets_IsChampionship");
+
                     b.Property<bool>("IsInTeamCompetition")
                         .HasColumnType("bit");
 
@@ -569,6 +574,9 @@ namespace KRAFT.Results.WebApi.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true, "DF_Meets_RecordsPossible");
+
+                    b.Property<DateOnly?>("RegistrationOpensOn")
+                        .HasColumnType("date");
 
                     b.Property<int>("ResultModeId")
                         .ValueGeneratedOnAdd()

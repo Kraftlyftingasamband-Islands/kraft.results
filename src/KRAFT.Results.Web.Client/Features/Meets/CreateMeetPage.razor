@@ -5,6 +5,8 @@
 @attribute [Authorize(Roles = "Admin")]
 
 @using System.Net
+@using System.Text.Json
+@using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
 
 @inject HttpClient HttpClient
@@ -16,7 +18,8 @@
           OnSubmit="HandleSubmit"
           ErrorMessage="@_errorMessage"
           SubmitLabel="Vista"
-          BackUrl="/meets" />
+          BackUrl="/meets"
+          SuggestsDefaults="true" />
 
 @code {
     private IReadOnlyList<MeetTypeSummary> _meetTypes = [];
@@ -53,12 +56,20 @@
                 values.ShowTeamPoints,
                 values.RecordsPossible,
                 values.IsRaw,
-                values.IsInternational);
+                values.IsInternational,
+                values.RegistrationOpensOn,
+                values.IsChampionship);
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync("/meets", command);
 
             if (response.StatusCode == HttpStatusCode.Conflict)
             {
                 return SaveResult.Failed("Mót með þessu nafni og dagsetningu er þegar til.");
+            }
+
+            if (response.StatusCode == HttpStatusCode.BadRequest
+                && await ReadErrorCodeAsync(response) == ErrorCodes.MeetsRegistrationOpensAfterDeadline)
+            {
+                return SaveResult.FailedOn(RegistrationOpening.FieldId, RegistrationOpening.AfterDeadlineMessage(values.StartDate));
             }
 
             if (!response.IsSuccessStatusCode)
@@ -71,6 +82,19 @@
         catch (HttpRequestException)
         {
             return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
+        }
+    }
+
+    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            return error?.Code;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 }

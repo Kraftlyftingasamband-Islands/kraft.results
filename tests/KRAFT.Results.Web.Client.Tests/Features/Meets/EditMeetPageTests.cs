@@ -276,16 +276,109 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find(".save-bar-status").TextContent.Trim().ShouldBe("Óvistaðar breytingar");
     }
 
+    [Fact]
+    public void ShowsStoredRegistrationOpeningAndChampionship_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient(registrationOpensOn: new DateOnly(2023, 12, 1), isChampionship: true);
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#registration-opens-on").GetAttribute("value").ShouldBe("2023-12-01");
+            cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("true");
+        });
+    }
+
+    [Fact]
+    public void KeepsStoredRegistrationOpeningAndChampionship_WhenSaved()
+    {
+        // Arrange
+        RegisterHttpClient(registrationOpensOn: new DateOnly(2023, 12, 1), isChampionship: true);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.RegistrationOpensOn.ShouldBe(new DateOnly(2023, 12, 1));
+            _sentCommand.IsChampionship.ShouldBeTrue();
+        });
+    }
+
+    [Fact]
+    public void LeavesRegistrationOpeningEmpty_WhenStartDateChanges()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("#start-date").Change("2027-02-06");
+
+        // Assert
+        cut.Find("#registration-opens-on").GetAttribute("value").ShouldBeNullOrEmpty();
+    }
+
+    [Fact]
+    public void LeavesChampionshipOff_WhenTitleStartsWithChampionshipName()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("#title").Input("Íslandsmeistaramót í kraftlyftingum");
+
+        // Assert
+        cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("false");
+    }
+
+    [Fact]
+    public void ShowsDeadlineUnderOpeningField_WhenServerRefusesOpening()
+    {
+        // Arrange
+        RegisterHttpClient(
+            registrationOpensOn: new DateOnly(2023, 12, 1),
+            putStatus: HttpStatusCode.BadRequest,
+            putErrorCode: ErrorCodes.MeetsRegistrationOpensAfterDeadline);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            cut.Find("#registration-opens-on-hint[role='alert']").TextContent.ShouldBe("Skráning þarf að opna í síðasta lagi 11.12.2023, 21 degi fyrir mót."));
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
+        cut.Find("#registration-opens-on").GetAttribute("aria-invalid").ShouldBe("true");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK)
+    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, command => _sentCommand = command);
+        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, registrationOpensOn, isChampionship, putErrorCode, command => _sentCommand = command);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -309,7 +402,15 @@ public sealed class EditMeetPageTests : IDisposable
         _context.AddAuthorization();
     }
 
-    private sealed class EditMeetPageMockHandler(bool delay, bool isInternational, bool teamSettingsOn, HttpStatusCode putStatus, Action<UpdateMeetCommand> onPut) : HttpMessageHandler
+    private sealed class EditMeetPageMockHandler(
+        bool delay,
+        bool isInternational,
+        bool teamSettingsOn,
+        HttpStatusCode putStatus,
+        DateOnly? registrationOpensOn,
+        bool isChampionship,
+        string? putErrorCode,
+        Action<UpdateMeetCommand> onPut) : HttpMessageHandler
     {
         private readonly MeetDetails _meet = new(
             MeetId: 1,
@@ -333,7 +434,9 @@ public sealed class EditMeetPageTests : IDisposable
             Disciplines: [],
             PhotoCount: 0,
             IsUpcoming: false,
-            IsInternational: isInternational);
+            IsInternational: isInternational,
+            RegistrationOpensOn: registrationOpensOn,
+            IsChampionship: isChampionship);
 
         private readonly List<MeetTypeSummary> _meetTypes =
         [
@@ -352,7 +455,9 @@ public sealed class EditMeetPageTests : IDisposable
             if (request.Method == HttpMethod.Put)
             {
                 onPut((await request.Content!.ReadFromJsonAsync<UpdateMeetCommand>(cancellationToken))!);
-                return new HttpResponseMessage(putStatus);
+                return putErrorCode is null
+                    ? new HttpResponseMessage(putStatus)
+                    : new HttpResponseMessage(putStatus) { Content = JsonContent.Create(new ErrorResponse(putErrorCode, "Refused.")) };
             }
 
             if (path.StartsWith("/meets/types", StringComparison.OrdinalIgnoreCase))

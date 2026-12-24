@@ -172,6 +172,21 @@ Admins set it with the "Alþjóðlegt mót" switch in the meet form. Existing me
 
 An international meet, or a meet with `CalcPlaces` off, is never in the team competition (`IsInTeamCompetition`) and never shows team points (`ShowTeamPoints`): team standings come from automatic places, and an international meet is not part of the Icelandic team competition. `POST /meets` and `PUT /meets/{slug}` refuse such a combination with 400 (`Meets.TeamSettingsOnInternationalMeet`, checked first, or `Meets.TeamSettingsWithoutCalcPlaces`) and never correct it silently. The meet form locks the "Telur í liðakeppni ársins" and "Sýna stöðu félaga á mótssíðunni" switches off with the reason "Á ekki við um alþjóðleg mót" or, for a domestic meet, "Krefst sjálfvirkra úrslita"; undoing the cause before saving gives the switches back the values they had. `ShowTeamPoints` may be on while `IsInTeamCompetition` is off: a meet can show its own standings without counting in the yearly competition. `IsInternational` never changes `CalcPlaces`. The `ClearTeamSettingsOnInternationalAndManualPlacesMeets` migration switched both settings off on the meets stored before the rule; it recalculated no places.
 
+### Registration opening and championships
+
+`Meet.RegistrationOpensOn` is the day clubs can start registering lifters for a meet ("Skráning opnar" in the meet form, panel "Skráning"). Empty means the meet takes no registrations. An international meet takes none: `POST /meets` and `PUT /meets/{slug}` refuse a date on it with 400 (`Meets.RegistrationOnInternationalMeet`), and the form disables the field with "Á ekki við um alþjóðleg mót" and clears it when "Alþjóðlegt mót" is switched on.
+
+Two deadlines follow from the meet's start date (KRAFT's competition regulation of 11 June 2026, articles 8, 11, 14 and 19):
+
+- **Registration closes** 21 days before the start date. That day is included: clubs can register through the end of it. A meet on 06.02.2027 closes registration on 16.01.2027.
+- **Weight class changes close** 14 days before the start date, also included: 23.01.2027 for the same meet.
+
+`RegistrationDeadlines.For(startDate)` in `Contracts` is the one place that works them out; the API validates with it and the meet form shows both deadlines in the hint under "Skráning opnar". The opening day must be no later than the day registration closes; the API refuses a later one with 400 (`Meets.RegistrationOpensAfterDeadline`), also when only the start date changes, and the form shows "Skráning þarf að opna í síðasta lagi {date}, 21 degi fyrir mót." under the field. There is no earliest opening day. Dates are the server's UTC date, which is Icelandic time.
+
+On the create page, choosing a start date fills in the opening day one calendar month before it, for a domestic meet whose field the admin has not touched. Editing a meet never fills it in. Existing meets have no opening day.
+
+`Meet.IsChampionship` ("Meistaramót") marks a championship: lifters must have been in a club for 3 months before the meet instead of 1. It may be set on any meet, domestic or international. On the create page the switch follows the title, on when it starts with "Íslandsmeistaramót", "Bikarmeistaramót" or "Bikarmót" (ignoring case and leading spaces), until the admin changes the switch. The `AddMeetRegistrationOpensOnAndIsChampionship` migration marked the existing domestic meets whose titles start that way (ignoring case); the title is never read again, so a typo cannot change who may compete.
+
 ---
 
 ### Unknown body weights
