@@ -7,8 +7,10 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Claims
 @using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
 @inject HttpClient HttpClient
+@inject WaitingRequestsState WaitingRequestsState
 
 <PageHeader Title="Beiðnir" />
 
@@ -321,7 +323,7 @@ else
                 return;
             }
 
-            await LoadAsync();
+            await Task.WhenAll(LoadAsync(), WaitingRequestsState.RefreshAsync());
         }
         catch (HttpRequestException)
         {

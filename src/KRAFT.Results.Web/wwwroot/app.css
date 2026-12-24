@@ -24,6 +24,9 @@
     --color-danger-border: #fecaca;
     --color-danger-dark: #b91c1c;
     --color-success-dark: #15803d;
+    --color-notice-bg: #fef3c7;
+    --color-notice-border: #f3d27a;
+    --color-notice-text: #5c3a00;
     --color-error-boundary-bg: #b32121;
 
     --color-overlay: rgba(0, 0, 0, 0.5);

@@ -11,6 +11,7 @@ using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Meets.Registrations;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -350,6 +351,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         _handler = new AdminHandler(page, administeredClub);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddScoped<WaitingRequestsState>();
         _context.AddAuthorization().SetAuthorized("kraft").SetRoles("Admin");
     }
 

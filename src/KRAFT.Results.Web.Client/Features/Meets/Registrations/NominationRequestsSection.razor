@@ -1,7 +1,9 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
 @inject HttpClient HttpClient
+@inject WaitingRequestsState WaitingRequestsState
 
 @if (Requests.Count > 0)
 {
@@ -46,7 +48,7 @@
     </div>
 }
 
-<DeclineNominationRequestDialog @ref="_declineDialog" MeetSlug="@MeetSlug" OnDeclined="OnChanged" />
+<DeclineNominationRequestDialog @ref="_declineDialog" MeetSlug="@MeetSlug" OnDeclined="AnsweredAsync" />
 
 @code {
     private readonly Dictionary<int, string> _ageChoice = [];
@@ -124,6 +126,9 @@
     private void ChooseWeightCategory(NominationRequest request, string? value) =>
         _weightChoice[request.NominationId] = int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int id) ? id : null;
 
+    // The page's list and the numbers in the menu both lose the answered request.
+    private Task AnsweredAsync() => Task.WhenAll(OnChanged.InvokeAsync(), WaitingRequestsState.RefreshAsync());
+
     private async Task ApproveAsync(NominationRequest request)
     {
         if (ChosenAgeCategory(request) is not NominationAgeCategoryOption ageCategory || ChosenWeight(request) is not int weightCategoryId)
@@ -142,14 +147,14 @@
 
             if (response.IsSuccessStatusCode)
             {
-                await OnChanged.InvokeAsync();
+                await AnsweredAsync();
                 return;
             }
 
             _message = await ErrorMessageForAsync(response);
 
             // A request answered or lapsed elsewhere leaves the list.
-            await OnChanged.InvokeAsync();
+            await AnsweredAsync();
         }
         catch (HttpRequestException)
         {
