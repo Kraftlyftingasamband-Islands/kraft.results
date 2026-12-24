@@ -94,4 +94,17 @@ public sealed class MeetAgeGroupsTests
         // Assert
         slugs.ShouldBe(["subjunior", "junior", "open", "masters1", "masters2", "masters3", "masters4"]);
     }
+
+    [Theory]
+    [InlineData(MeetAgeGroups.Juniors, "Mótið er aðeins fyrir unglinga.")]
+    [InlineData(MeetAgeGroups.Juniors | MeetAgeGroups.Masters, "Mótið er aðeins fyrir unglinga og öldunga.")]
+    [InlineData(MeetAgeGroups.Open, "Mótið er aðeins fyrir opinn flokk.")]
+    public void OnlyForSentence_NamesGroupsInOrderJoinedByOg(MeetAgeGroups groups, string expected)
+    {
+        // Act
+        string sentence = groups.OnlyForSentence();
+
+        // Assert
+        sentence.ShouldBe(expected);
+    }
 }
