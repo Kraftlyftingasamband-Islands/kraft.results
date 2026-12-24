@@ -3,7 +3,7 @@
 
 @inject HttpClient HttpClient
 
-@if (_registrations is not null)
+@if (_rows is not null)
 {
     <section class="my-registrations" aria-labelledby="minar-skraningar">
         <div class="claims-heading">
@@ -11,7 +11,7 @@
         </div>
 
         <div class="claim-card">
-            @if (_registrations.Count == 0)
+            @if (_rows.Count == 0)
             {
                 <div class="claim-row">
                     <div class="claim-row-text">
@@ -19,20 +19,25 @@
                     </div>
                 </div>
             }
-            @foreach (MyRegistration registration in _registrations)
+            @foreach (Row row in _rows)
             {
-                (string day, string month) = DisplayFormat.DayMonth(registration.StartDate);
-                bool active = registration.Status == MyRegistrationStatus.Registered;
-                <div class="claim-row my-registration @(active ? null : "my-registration--off")" @key="registration.MeetSlug">
-                    <time class="my-registration-date" datetime="@DisplayFormat.IsoDate(registration.StartDate)">
+                (string day, string month) = DisplayFormat.DayMonth(row.StartDate);
+                MyRegistration? registration = row.Registration;
+                RequestableMeet? requestable = row.Requestable;
+                bool off = registration is { Status: MyRegistrationStatus.WithdrawnByClub or MyRegistrationStatus.RemovedByKraft or MyRegistrationStatus.Lapsed };
+                <div class="claim-row my-registration @(off ? "my-registration--off" : null)" @key="row.MeetSlug">
+                    <time class="my-registration-date" datetime="@DisplayFormat.IsoDate(row.StartDate)">
                         <span class="my-registration-day">@day</span>
                         <span class="my-registration-month">@month</span>
                     </time>
                     <div class="claim-row-text">
-                        <div class="claim-row-title"><a href="@($"/meets/{registration.MeetSlug}")">@registration.MeetTitle</a></div>
+                        <div class="claim-row-title"><a href="@($"/meets/{row.MeetSlug}")">@row.MeetTitle</a></div>
                         <div class="claim-row-meta">
-                            <span class="my-registration-class">@ClassText(registration)</span>
-                            @switch (registration.Status)
+                            @if (registration is not null && registration.Status != MyRegistrationStatus.Lapsed)
+                            {
+                                <span class="my-registration-class">@ClassText(registration)</span>
+                            }
+                            @switch (registration?.Status)
                             {
                                 case MyRegistrationStatus.Registered:
                                     <span class="claim-pill my-registration-pill--registered my-registration-status">@RegisteredText</span>
@@ -43,20 +48,64 @@
                                         <span class="my-registration-ineligibility"> @NominationText.Ineligibility(registration)</span>
                                     }
                                     break;
+                                case MyRegistrationStatus.Waiting:
+                                    <span class="claim-pill claim-pill--waiting my-registration-status">@NominationRequestText.Waiting</span>
+                                    <span class="my-registration-note"> @NominationRequestText.AnswerBy(registration.AnswerBy)</span>
+                                    break;
+                                case MyRegistrationStatus.Lapsed:
+                                    <span class="claim-pill claim-pill--rejected my-registration-status">@NominationRequestText.Lapsed</span>
+                                    <span class="my-registration-note"> @NominationRequestText.NotAnsweredBy(registration.AnswerBy)</span>
+                                    break;
+                                case MyRegistrationStatus.Declined:
+                                    <span class="claim-pill claim-pill--rejected my-registration-status">@NominationRequestText.Declined</span>
+                                    @if (registration.DeclineReason is not null)
+                                    {
+                                        <span class="my-registration-note"> @registration.DeclineReason</span>
+                                    }
+                                    break;
                                 case MyRegistrationStatus.RemovedByKraft:
                                     <span class="claim-pill claim-pill--rejected my-registration-status">@NominationText.RemovedByKraft</span>
                                     <span class="my-registration-note"> @registration.RemovalReason</span>
                                     break;
-                                default:
+                                case MyRegistrationStatus.WithdrawnByClub:
                                     <span class="claim-pill my-registration-status">@WithdrawnByClubText</span>
+                                    break;
+                                default:
+                                    @if (requestable is { Refusals.Count: > 0 })
+                                    {
+                                        <span class="my-registration-refusal">@NominationRequestText.Refusals(requestable)</span>
+                                    }
+                                    else if (requestable is not null)
+                                    {
+                                        <span class="my-registration-open">@NominationRequestText.OpenUntil(requestable)</span>
+                                    }
                                     break;
                             }
                         </div>
                     </div>
+                    @if (registration is { Status: MyRegistrationStatus.Waiting })
+                    {
+                        <div class="claim-actions">
+                            <button type="button" class="claim-btn my-registration-withdraw" disabled="@_isBusy" @onclick="() => WithdrawAsync(registration)">@NominationRequestText.Withdraw</button>
+                        </div>
+                    }
+                    else if (requestable is { Refusals.Count: 0 })
+                    {
+                        <div class="claim-actions">
+                            <button type="button" class="claim-btn claim-btn--primary my-registration-ask" @onclick="() => _dialog!.ShowAsync(requestable)">@NominationRequestText.Ask</button>
+                        </div>
+                    }
                 </div>
             }
         </div>
+
+        @if (_errorMessage is not null)
+        {
+            <p class="my-registration-error" role="alert">@_errorMessage</p>
+        }
     </section>
+
+    <RequestNominationDialog @ref="_dialog" OnSent="LoadAsync" />
 }
 
 @code {
@@ -65,25 +114,48 @@
     internal const string ContactClubText = "hafðu samband við félagið til að breyta";
     internal const string WithdrawnByClubText = "Afturkölluð af félagi";
 
-    private IReadOnlyList<MyRegistration>? _registrations;
+    private List<Row>? _rows;
+    private RequestNominationDialog? _dialog;
+    private string? _errorMessage;
+    private bool _isBusy;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    // One row per meet: the lifter's registration or request, and the open meets they may ask for, by date.
+    private async Task LoadAsync()
     {
-        try
-        {
-            HttpResponseMessage response = await HttpClient.GetAsync("/users/me/nominations");
+        MyRequests? mine = await MyRequests.LoadAsync(HttpClient);
 
-            if (response.IsSuccessStatusCode)
-            {
-                _registrations = await response.Content.ReadFromJsonAsync<List<MyRegistration>>();
-            }
-        }
-        catch (HttpRequestException)
+        if (mine is null)
         {
             // Without the answer the page shows no section.
+            return;
         }
+
+        Dictionary<string, RequestableMeet> requestable = mine.Requestable.ToDictionary(r => r.MeetSlug);
+        List<Row> rows = [.. mine.Registrations.Select(r => new Row(r.MeetSlug, r.MeetTitle, r.StartDate, r, requestable.GetValueOrDefault(r.MeetSlug)))];
+        HashSet<string> listed = [.. rows.Select(r => r.MeetSlug)];
+        rows.AddRange(mine.Requestable.Where(r => !listed.Contains(r.MeetSlug)).Select(r => new Row(r.MeetSlug, r.MeetTitle, r.StartDate, null, r)));
+
+        _rows = [.. rows.OrderBy(r => r.StartDate).ThenBy(r => r.MeetTitle, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    private async Task WithdrawAsync(MyRegistration registration)
+    {
+        _isBusy = true;
+        _errorMessage = null;
+
+        if (!await MyRequests.WithdrawAsync(HttpClient, registration.MeetSlug, registration.NominationId))
+        {
+            _errorMessage = NominationRequestText.Failed;
+        }
+
+        _isBusy = false;
+        await LoadAsync();
     }
 
     private static string ClassText(MyRegistration registration) =>
         $"{registration.AgeCategory} · {NominationText.WeightClass(registration.WeightCategory)}";
+
+    private sealed record class Row(string MeetSlug, string MeetTitle, DateOnly StartDate, MyRegistration? Registration, RequestableMeet? Requestable);
 }

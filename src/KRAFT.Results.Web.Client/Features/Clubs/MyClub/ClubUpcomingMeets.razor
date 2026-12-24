@@ -1,4 +1,5 @@
 @using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Meets.Registrations
 
 <div class="claims-heading">
     <h2 id="naestu-mot">Næstu mót</h2>
@@ -28,7 +29,13 @@
             </time>
             <div class="claim-row-text">
                 <div class="claim-row-title">@meet.Title</div>
-                <div class="claim-row-meta">@Meta(meet)</div>
+                <div class="claim-row-meta">
+                    @Meta(meet)
+                    @if (meet.WaitingRequestCount > 0)
+                    {
+                        <span class="claim-pill claim-pill--waiting upcoming-meet-requests">@NominationRequestText.Count(meet.WaitingRequestCount)</span>
+                    }
+                </div>
             </div>
             <div class="claim-actions">
                 <a class="claim-btn upcoming-meet-link @(open ? "claim-btn--primary" : null)" href="@($"/meets/{meet.Slug}/registrations")">@(open ? "Skrá keppendur" : "Skoða skráningu")</a>

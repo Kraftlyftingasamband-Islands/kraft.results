@@ -1,0 +1,129 @@
+.nomination-dialog-dialog {
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+    width: min(26rem, calc(100vw - 2rem));
+    max-width: none;
+}
+
+.nomination-dialog-dialog::backdrop {
+    background: var(--color-overlay);
+}
+
+.nomination-dialog-content {
+    padding: 1.25rem;
+}
+
+.nomination-dialog-title {
+    margin: 0 0 0.25rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.nomination-dialog-lifter {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-secondary);
+}
+
+.nomination-dialog-content .form-label {
+    margin-top: 0.875rem;
+}
+
+.nomination-dialog-select {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 2rem 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-white);
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+}
+
+.nomination-dialog-error {
+    margin: 0.75rem 0 0;
+    padding: 0.625rem 0.75rem;
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-danger-dark);
+    font-size: var(--text-base);
+}
+
+.nomination-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-block-start: 1rem;
+}
+
+.nomination-dialog-cancel {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.nomination-dialog-cancel:hover {
+    background: var(--color-bg);
+}
+
+.nomination-dialog-cancel:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.nomination-dialog-cancel:disabled,
+.nomination-dialog-actions .btn-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.nomination-dialog-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+}
+
+.nomination-dialog-danger {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    background: var(--color-white);
+    color: var(--color-danger-dark);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    font: 600 var(--text-base) var(--font-body);
+    cursor: pointer;
+}
+
+.nomination-dialog-danger:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.nomination-dialog-hint {
+    margin: 0.25rem 0 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}

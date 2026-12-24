@@ -1,0 +1,186 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Nominations
+
+@inject HttpClient HttpClient
+
+@if (Requests.Count > 0)
+{
+    <div class="claims-heading">
+        <h2 id="beidnir">@NominationRequestText.RequestsHeading</h2>
+        <span class="claim-pill claim-pill--count">@Requests.Count</span>
+    </div>
+
+    @if (_message is not null)
+    {
+        <p class="claims-message" role="alert">@_message</p>
+    }
+
+    <div class="claim-card nomination-requests">
+        @foreach (NominationRequest request in Requests)
+        {
+            NominationAgeCategoryOption? ageCategory = ChosenAgeCategory(request);
+            <div class="claim-row nomination-request" @key="request.NominationId">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">@request.Name</div>
+                    <div class="claim-row-meta">@Meta(request)</div>
+                </div>
+                <select class="nomination-request-select" aria-label="Aldursflokkur" value="@ageCategory?.Slug" @onchange="e => ChooseAgeCategory(request, e.Value?.ToString())">
+                    @foreach (NominationAgeCategoryOption option in request.Options)
+                    {
+                        <option value="@option.Slug">@option.Title</option>
+                    }
+                </select>
+                <select class="nomination-request-select" aria-label="Þyngdarflokkur" value="@ChosenWeightValue(request)" @onchange="e => ChooseWeightCategory(request, e.Value?.ToString())">
+                    <option value="">Þyngdarflokkur</option>
+                    @foreach (NominationWeightCategoryOption option in ageCategory?.WeightCategories ?? [])
+                    {
+                        <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
+                    }
+                </select>
+                <div class="claim-actions">
+                    <button type="button" class="claim-btn claim-btn--primary nomination-request-approve" disabled="@(_isBusy || ChosenWeight(request) is null)" @onclick="() => ApproveAsync(request)">@NominationRequestText.Approve</button>
+                    <button type="button" class="claim-btn nomination-request-decline" disabled="@_isBusy" @onclick="() => _declineDialog!.ShowAsync(request)">@NominationRequestText.Decline</button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<DeclineNominationRequestDialog @ref="_declineDialog" MeetSlug="@MeetSlug" OnDeclined="OnChanged" />
+
+@code {
+    private readonly Dictionary<int, string> _ageChoice = [];
+    private readonly Dictionary<int, int?> _weightChoice = [];
+
+    private DeclineNominationRequestDialog? _declineDialog;
+    private bool _isBusy;
+    private string? _message;
+
+    // The waiting requests from lifters on the registration page; the club answers each before the deadline.
+    [Parameter, EditorRequired]
+    public IReadOnlyList<NominationRequest> Requests { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string MeetSlug { get; set; } = string.Empty;
+
+    // The global admin's view lists every club's requests, so it names the club.
+    [Parameter]
+    public bool ShowClub { get; set; }
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private string Meta(NominationRequest request)
+    {
+        List<string> parts = [];
+
+        if (ShowClub)
+        {
+            parts.Add(request.ClubTitle ?? NominationText.NoClub);
+        }
+
+        if (request.BirthYear is int year)
+        {
+            parts.Add(year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        parts.Add(NominationRequestText.RequestedOn(request.RequestedOn));
+        return string.Join(" · ", parts);
+    }
+
+    private NominationAgeCategoryOption? ChosenAgeCategory(NominationRequest request)
+    {
+        string slug = _ageChoice.GetValueOrDefault(request.NominationId, request.AgeCategorySlug);
+        return request.Options.FirstOrDefault(o => o.Slug == slug) ?? request.Options.FirstOrDefault();
+    }
+
+    private int? ChosenWeight(NominationRequest request)
+    {
+        if (_weightChoice.TryGetValue(request.NominationId, out int? chosen))
+        {
+            return chosen;
+        }
+
+        // The lifter's own choice, while the age category offers it.
+        return ChosenAgeCategory(request)?.WeightCategories.Any(w => w.WeightCategoryId == request.WeightCategoryId) == true
+            ? request.WeightCategoryId
+            : null;
+    }
+
+    private string ChosenWeightValue(NominationRequest request) =>
+        ChosenWeight(request)?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private void ChooseAgeCategory(NominationRequest request, string? slug)
+    {
+        if (slug is null)
+        {
+            return;
+        }
+
+        _ageChoice[request.NominationId] = slug;
+        _weightChoice[request.NominationId] = null;
+    }
+
+    private void ChooseWeightCategory(NominationRequest request, string? value) =>
+        _weightChoice[request.NominationId] = int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int id) ? id : null;
+
+    private async Task ApproveAsync(NominationRequest request)
+    {
+        if (ChosenAgeCategory(request) is not NominationAgeCategoryOption ageCategory || ChosenWeight(request) is not int weightCategoryId)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _message = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
+                $"/meets/{MeetSlug}/nominations/{request.NominationId}/approval",
+                new ApproveNominationRequestCommand(ageCategory.Slug, weightCategoryId));
+
+            if (response.IsSuccessStatusCode)
+            {
+                await OnChanged.InvokeAsync();
+                return;
+            }
+
+            _message = await ErrorMessageForAsync(response);
+
+            // A request answered or lapsed elsewhere leaves the list.
+            await OnChanged.InvokeAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _message = NominationRequestText.Failed;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private static async Task<string> ErrorMessageForAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            return error?.Code switch
+            {
+                ErrorCodes.NominationsRequestNotWaiting => RequestNotWaitingMessage,
+                ErrorCodes.NominationsRegistrationClosed => NominationText.OnlyKraftRegistersAgain,
+                ErrorCodes.NominationsAgeCategoryNotOffered or ErrorCodes.NominationsWeightCategoryNotOffered => NominationRequestText.Failed,
+                null => NominationRequestText.Failed,
+                _ => NotEligibleMessage,
+            };
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return NominationRequestText.Failed;
+        }
+    }
+
+    internal const string NotEligibleMessage = "Keppandinn uppfyllir ekki skilyrði til að keppa á mótinu.";
+    internal const string RequestNotWaitingMessage = "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður.";
+}

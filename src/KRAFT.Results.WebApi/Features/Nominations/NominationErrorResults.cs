@@ -27,7 +27,8 @@ internal static class NominationErrorResults
             ErrorCodes.NominationsAgeCategoryNotOffered
                 or ErrorCodes.NominationsWeightCategoryNotOffered
                 or ErrorCodes.NominationsRemovalReasonRequired
-                or ErrorCodes.NominationsDeclineReasonTooLong => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
+                or ErrorCodes.NominationsDeclineReasonTooLong
+                or ErrorCodes.KennitalaInvalid => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
             _ => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
         };
 }

@@ -6,6 +6,7 @@
 
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Claims
+@using KRAFT.Results.Contracts.Nominations
 
 @inject HttpClient HttpClient
 
@@ -26,8 +27,8 @@ else
         <p class="claims-message" role="status">@_message</p>
     }
 
-    @WaitingSection("bida-kraft", "Bíða svars frá KRAFT", WaitsOnKraftHint, [.. _waiting.Where(c => !c.WaitsOnClub)], primary: true)
-    @WaitingSection("bida-felag", "Bíða svars frá félagi", null, [.. _waiting.Where(c => c.WaitsOnClub)], primary: false)
+    @WaitingSection("bida-kraft", "Bíða svars frá KRAFT", WaitsOnKraftHint, [.. _waiting.Where(c => !c.WaitsOnClub)], primary: true, _meetRequests ?? [])
+    @WaitingSection("bida-felag", "Bíða svars frá félagi", null, [.. _waiting.Where(c => c.WaitsOnClub)], primary: false, [])
 
     <div class="claims-heading">
         <h2 id="afgreiddar">Afgreiddar</h2>
@@ -94,6 +95,7 @@ else
     internal const string WaitsOnKraftHint = "Félagið hefur engan stjórnanda, eða keppandinn er ekki í félagi.";
 
     private List<WaitingAthleteClaim>? _waiting;
+    private List<WaitingNominationRequest>? _meetRequests;
     private List<AnsweredAthleteClaim>? _answered;
     private int _answeredTotal;
     private int _answeredPage;
@@ -106,13 +108,14 @@ else
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    private RenderFragment WaitingSection(string id, string title, string? hint, List<WaitingAthleteClaim> claims, bool primary) => __builder =>
+    private RenderFragment WaitingSection(string id, string title, string? hint, List<WaitingAthleteClaim> claims, bool primary, IReadOnlyList<WaitingNominationRequest> meetRequests) => __builder =>
     {
+        int count = claims.Count + meetRequests.Count;
         <div class="claims-heading">
             <h2 id="@id">@title</h2>
-            @if (claims.Count > 0)
+            @if (count > 0)
             {
-                <span class="claim-pill @(primary ? "claim-pill--count" : null)">@claims.Count</span>
+                <span class="claim-pill @(primary ? "claim-pill--count" : null)">@count</span>
             }
         </div>
 
@@ -122,7 +125,7 @@ else
         }
 
         <div class="claim-card waiting-section" id="@($"{id}-list")">
-            @if (claims.Count == 0)
+            @if (count == 0)
             {
                 <div class="claim-row">
                     <div class="claim-row-text">
@@ -146,6 +149,18 @@ else
                     <div class="claim-actions">
                         <button type="button" class="claim-btn @(primary ? "claim-btn--primary" : null)" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
                         <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
+                    </div>
+                </div>
+            }
+            @foreach (WaitingNominationRequest request in meetRequests)
+            {
+                <div class="claim-row waiting-meet-request" @key="request">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title"><a href="@($"/athletes/{request.AthleteSlug}")">@request.AthleteName</a></div>
+                        <div class="claim-row-meta">@MeetRequestMeta(request)</div>
+                    </div>
+                    <div class="claim-actions">
+                        <a class="claim-btn claim-btn--primary waiting-meet-request-view" href="@($"/meets/{request.MeetSlug}/registrations")">Skoða</a>
                     </div>
                 </div>
             }
@@ -178,6 +193,26 @@ else
 
         parts.Add($"Send {DisplayFormat.Date(claim.RequestedOn.ToLocalTime())}");
 
+        return string.Join(" · ", parts);
+    }
+
+    // "Skráning á mót · {meet}, {date} · {age category} · {class} kg · {club} · Rennur út {last day}"
+    internal static string MeetRequestMeta(WaitingNominationRequest request)
+    {
+        List<string> parts =
+        [
+            "Skráning á mót",
+            $"{request.MeetTitle}, {DisplayFormat.Date(request.MeetStartDate)}",
+            request.AgeCategory,
+            $"{request.WeightCategory} kg",
+        ];
+
+        if (!string.IsNullOrEmpty(request.ClubTitle))
+        {
+            parts.Add(request.ClubTitle);
+        }
+
+        parts.Add($"Rennur út {DisplayFormat.Date(request.AnswerBy)}");
         return string.Join(" · ", parts);
     }
 
@@ -216,6 +251,20 @@ else
         catch (HttpRequestException)
         {
             _loadFailed = true;
+        }
+        await LoadMeetRequestsAsync();
+    }
+
+    // Meet requests waiting on KRAFT; without them the page still lists the claims.
+    private async Task LoadMeetRequestsAsync()
+    {
+        try
+        {
+            _meetRequests = await HttpClient.GetFromJsonAsync<List<WaitingNominationRequest>>("/nomination-requests/waiting-on-kraft") ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            _meetRequests = [];
         }
     }
 
