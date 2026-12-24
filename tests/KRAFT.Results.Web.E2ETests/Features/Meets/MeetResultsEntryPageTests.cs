@@ -248,19 +248,8 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         await Expect(field).ToHaveValueAsync("130,0");
     }
 
-    private async Task<ILocator> OpenFieldAsync(IPage page, string athlete, string discipline, int round)
-    {
-        await _fixture.LoginAsync(page);
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
-        ILocator field = page.GetByLabel($"{athlete}, {discipline}, {round}. tilraun");
-        await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        await WaitForKeyboardHandlingAsync(page);
-
-        return field;
-    }
-
     // The keyboard handling is set up once the table has rendered and the circuit is live.
-    private static Task WaitForKeyboardHandlingAsync(IPage page) =>
+    private static Task<IJSHandle> WaitForKeyboardHandlingAsync(IPage page) =>
         page.WaitForFunctionAsync(
             "() => document.querySelector('.entry-results')?._attemptEntry === true",
             null,
@@ -285,5 +274,16 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         }
 
         await Expect(field).ToHaveValueAsync(expected);
+    }
+
+    private async Task<ILocator> OpenFieldAsync(IPage page, string athlete, string discipline, int round)
+    {
+        await _fixture.LoginAsync(page);
+        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
+        ILocator field = page.GetByLabel($"{athlete}, {discipline}, {round}. tilraun");
+        await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await WaitForKeyboardHandlingAsync(page);
+
+        return field;
     }
 }
