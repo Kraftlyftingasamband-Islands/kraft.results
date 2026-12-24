@@ -61,4 +61,5 @@ public static class ErrorCodes
     public const string NominationsWeightClassChangesClosed = "Nominations.WeightClassChangesClosed";
     public const string NominationsHasParticipation = "Nominations.HasParticipation";
     public const string NominationsRemovalReasonRequired = "Nominations.RemovalReasonRequired";
+    public const string NominationsNoLinkedAthlete = "Nominations.NoLinkedAthlete";
 }

@@ -259,6 +259,7 @@ public sealed class AthleteClaimTests : IDisposable
                 ("POST", _) when path.EndsWith("/claims", StringComparison.Ordinal) => Claim(),
                 ("POST", _) when path.EndsWith("/withdraw", StringComparison.Ordinal) => NoContent(),
                 ("POST", "/users/me/athlete/undo") => NoContent(),
+                ("GET", "/users/me/nominations") => Ok(Array.Empty<object>()),
                 ("GET", "/users/me") => Ok(new CurrentUser(null, null)),
                 (_, _) when path.EndsWith("/claim", StringComparison.Ordinal) => Ok(_state),
                 (_, _) when path.EndsWith("/records", StringComparison.Ordinal)

@@ -1,0 +1,89 @@
+@using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Meets.Registrations
+
+@inject HttpClient HttpClient
+
+@if (_registrations is not null)
+{
+    <section class="my-registrations" aria-labelledby="minar-skraningar">
+        <div class="claims-heading">
+            <h2 id="minar-skraningar">Mínar skráningar</h2>
+        </div>
+
+        <div class="claim-card">
+            @if (_registrations.Count == 0)
+            {
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title my-registrations-none">@NoneText</div>
+                    </div>
+                </div>
+            }
+            @foreach (MyRegistration registration in _registrations)
+            {
+                (string day, string month) = DisplayFormat.DayMonth(registration.StartDate);
+                bool active = registration.Status == MyRegistrationStatus.Registered;
+                <div class="claim-row my-registration @(active ? null : "my-registration--off")" @key="registration.MeetSlug">
+                    <time class="my-registration-date" datetime="@DisplayFormat.IsoDate(registration.StartDate)">
+                        <span class="my-registration-day">@day</span>
+                        <span class="my-registration-month">@month</span>
+                    </time>
+                    <div class="claim-row-text">
+                        <div class="claim-row-title"><a href="@($"/meets/{registration.MeetSlug}")">@registration.MeetTitle</a></div>
+                        <div class="claim-row-meta">
+                            <span class="my-registration-class">@ClassText(registration)</span>
+                            @switch (registration.Status)
+                            {
+                                case MyRegistrationStatus.Registered:
+                                    <span class="claim-pill my-registration-pill--registered my-registration-status">@RegisteredText</span>
+                                    <span class="my-registration-note"> @ContactClubText</span>
+                                    @if (registration.Ineligibility.Count > 0)
+                                    {
+                                        <span class="claim-pill claim-pill--rejected my-registration-ineligible">@NominationText.NoLongerEligible</span>
+                                        <span class="my-registration-ineligibility"> @NominationText.Ineligibility(registration)</span>
+                                    }
+                                    break;
+                                case MyRegistrationStatus.RemovedByKraft:
+                                    <span class="claim-pill claim-pill--rejected my-registration-status">@NominationText.RemovedByKraft</span>
+                                    <span class="my-registration-note"> @registration.RemovalReason</span>
+                                    break;
+                                default:
+                                    <span class="claim-pill my-registration-status">@WithdrawnByClubText</span>
+                                    break;
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    internal const string NoneText = "Engar skráningar";
+    internal const string RegisteredText = "Skráð";
+    internal const string ContactClubText = "hafðu samband við félagið til að breyta";
+    internal const string WithdrawnByClubText = "Afturkölluð af félagi";
+
+    private IReadOnlyList<MyRegistration>? _registrations;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync("/users/me/nominations");
+
+            if (response.IsSuccessStatusCode)
+            {
+                _registrations = await response.Content.ReadFromJsonAsync<List<MyRegistration>>();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            // Without the answer the page shows no section.
+        }
+    }
+
+    private static string ClassText(MyRegistration registration) =>
+        $"{registration.AgeCategory} · {NominationText.WeightClass(registration.WeightCategory)}";
+}

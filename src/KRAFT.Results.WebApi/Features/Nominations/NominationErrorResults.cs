@@ -18,7 +18,9 @@ internal static class NominationErrorResults
                 or AthleteErrors.AthleteNotFoundCode
                 or ClubErrors.ClubNotFoundCode
                 or ErrorCodes.NominationsNotFound => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
-            ClubAdminErrors.ForbiddenCode or ErrorCodes.NominationsAthleteNotInClub => TypedResults.Problem(
+            ClubAdminErrors.ForbiddenCode
+                or ErrorCodes.NominationsAthleteNotInClub
+                or ErrorCodes.NominationsNoLinkedAthlete => TypedResults.Problem(
                 statusCode: StatusCodes.Status403Forbidden,
                 title: error.Code,
                 detail: error.Description),

@@ -1,0 +1,49 @@
+.my-registration-date {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    width: 3rem;
+    padding-block: 0.25rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-subtle);
+    line-height: 1.1;
+}
+
+.my-registration-day {
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.my-registration-month {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.my-registration--off {
+    background: var(--color-surface-subtle);
+}
+
+.my-registration--off .my-registration-date {
+    background: var(--color-white);
+}
+
+.my-registration--off .claim-row-title {
+    color: var(--color-text-muted);
+}
+
+.my-registration-pill--registered {
+    background: var(--attempt-good-bg);
+    color: var(--attempt-good-fg);
+}
+
+.my-registration-class + .claim-pill {
+    margin-left: 0.5rem;
+}
+
+.my-registrations-none {
+    font-weight: 400;
+    color: var(--color-text-muted);
+}

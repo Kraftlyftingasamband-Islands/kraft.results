@@ -40,4 +40,6 @@ internal static class NominationErrors
     internal static readonly Error MeetStarted = new(ErrorCodes.NominationsMeetStarted, "The meet has started; the registration can no longer be withdrawn.");
 
     internal static readonly Error RemovalReasonRequired = new(ErrorCodes.NominationsRemovalReasonRequired, $"A removal needs a reason of 1 to {Nomination.RemovalReasonMaxLength} characters.");
+
+    internal static readonly Error NoLinkedAthlete = new(ErrorCodes.NominationsNoLinkedAthlete, "The caller has no athlete linked to their user.");
 }
