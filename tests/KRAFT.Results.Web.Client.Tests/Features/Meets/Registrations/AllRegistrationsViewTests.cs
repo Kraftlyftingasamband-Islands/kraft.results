@@ -75,6 +75,51 @@ public sealed class AllRegistrationsViewTests : IDisposable
     }
 
     [Fact]
+    public void MarksJoiningDateTheClubEntered_WithBothDates()
+    {
+        // Arrange
+        ClubEnteredStartDate entered = new("felag", new DateTime(2027, 1, 10, 12, 0, 0, DateTimeKind.Utc), new DateOnly(2026, 9, 1), new DateOnly(2026, 12, 1));
+        Register(Page(registered: [Katrin() with { ClubEntered = entered }]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+        cut.Find(".all-registered-lifter .club-entered-mark").TextContent.ShouldBe("Skráð af félagi");
+        cut.Find(".all-registered-lifter .club-entered-dates").TextContent.Trim().ShouldBe("í félaginu frá 01.09.2026, var 01.12.2026");
+    }
+
+    [Fact]
+    public void MarksJoiningDateTheClubEntered_WithoutEarlierDate()
+    {
+        // Arrange
+        ClubEnteredStartDate entered = new("felag", new DateTime(2027, 1, 10, 12, 0, 0, DateTimeKind.Utc), new DateOnly(2026, 9, 1), null);
+        Register(Page(registered: [Katrin() with { ClubEntered = entered }]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+        cut.Find(".all-registered-lifter .club-entered-dates").TextContent.Trim().ShouldBe("í félaginu frá 01.09.2026");
+    }
+
+    [Fact]
+    public void ShowsNoClubMark_WhenKraftEnteredTheDate()
+    {
+        // Arrange
+        Register(Page(registered: [Katrin()]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+        cut.FindAll(".club-entered-mark").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void MarksRegistrationDidNotCompete()
     {
         // Arrange

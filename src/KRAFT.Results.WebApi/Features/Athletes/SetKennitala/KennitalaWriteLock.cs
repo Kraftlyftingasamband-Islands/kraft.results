@@ -1,4 +1,4 @@
-using KRAFT.Results.WebApi.Abstractions;
+﻿using KRAFT.Results.WebApi.Abstractions;
 
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +15,11 @@ internal static class KennitalaWriteLock
     private const int DuplicateKeyInUniqueIndex = 2601;
     private const int UniqueConstraintViolation = 2627;
 
-    internal static async Task<Result> RunAsync(DbContext dbContext, Func<Task<Result>> work, CancellationToken cancellationToken)
+    internal static Task<Result> RunAsync(DbContext dbContext, Func<Task<Result>> work, CancellationToken cancellationToken) =>
+        RunAsync(dbContext, work, Result.Failure, cancellationToken);
+
+    internal static async Task<TResult> RunAsync<TResult>(DbContext dbContext, Func<Task<TResult>> work, Func<Error, TResult> failure, CancellationToken cancellationToken)
+        where TResult : Result
     {
         await dbContext.Database.OpenConnectionAsync(cancellationToken);
 
@@ -36,7 +40,7 @@ internal static class KennitalaWriteLock
             }
             catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: DuplicateKeyInUniqueIndex or UniqueConstraintViolation })
             {
-                return Result.Failure(KennitalaErrors.Taken);
+                return failure(KennitalaErrors.Taken);
             }
             finally
             {

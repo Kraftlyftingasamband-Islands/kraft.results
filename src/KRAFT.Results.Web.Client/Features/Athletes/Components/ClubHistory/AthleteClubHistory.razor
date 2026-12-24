@@ -36,6 +36,10 @@
                                         {
                                             <span class="club-history-detail">@row.Detail</span>
                                         }
+                                        @if (row.Entry?.ClubEntered is ClubEnteredStartDate entered)
+                                        {
+                                            <span class="club-history-detail"><ClubEnteredMark Entered="entered" ShowWho="true" /></span>
+                                        }
                                     </th>
                                     <td class="club-history-period">@row.Period</td>
                                     @if (OnEdit.HasDelegate && row.Entry is not null)

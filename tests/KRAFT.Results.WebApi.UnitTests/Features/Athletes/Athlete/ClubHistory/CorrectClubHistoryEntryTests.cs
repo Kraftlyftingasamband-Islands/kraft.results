@@ -1,4 +1,4 @@
-using KRAFT.Results.Contracts;
+﻿using KRAFT.Results.Contracts;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Clubs;
@@ -29,7 +29,7 @@ public sealed class CorrectClubHistoryEntryTests
         ClubHistoryEntry entry = Add(athlete, _clubB, March2024);
 
         // Act
-        Result result = athlete.CorrectClubHistoryEntry(entry.ClubHistoryEntryId, _clubC, October2024);
+        Result result = athlete.CorrectClubHistoryEntry(new UserBuilder().Build(), entry.ClubHistoryEntryId, _clubC, October2024, byClub: false);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -45,7 +45,7 @@ public sealed class CorrectClubHistoryEntryTests
         ParticipationTestHelper.SetProperty(entry, nameof(ClubHistoryEntry.IsEstimated), true);
 
         // Act
-        athlete.CorrectClubHistoryEntry(entry.ClubHistoryEntryId, _clubA, Joined.AddDays(10));
+        athlete.CorrectClubHistoryEntry(new UserBuilder().Build(), entry.ClubHistoryEntryId, _clubA, Joined.AddDays(10), byClub: false);
 
         // Assert
         entry.IsEstimated.ShouldBeFalse();
@@ -60,7 +60,7 @@ public sealed class CorrectClubHistoryEntryTests
         ClubHistoryEntry exempted = Add(athlete, _clubC, October2024, hasBoardExemption: true);
 
         // Act
-        athlete.CorrectClubHistoryEntry(exempted.ClubHistoryEntryId, _clubC, October2024.AddDays(1));
+        athlete.CorrectClubHistoryEntry(new UserBuilder().Build(), exempted.ClubHistoryEntryId, _clubC, October2024.AddDays(1), byClub: false);
 
         // Assert
         exempted.HasBoardExemption.ShouldBeTrue();
@@ -75,7 +75,7 @@ public sealed class CorrectClubHistoryEntryTests
         ClubHistoryEntry later = Add(athlete, _clubC, new DateOnly(2025, 5, 1));
 
         // Act
-        Result result = athlete.CorrectClubHistoryEntry(later.ClubHistoryEntryId, _clubC, October2024);
+        Result result = athlete.CorrectClubHistoryEntry(new UserBuilder().Build(), later.ClubHistoryEntryId, _clubC, October2024, byClub: false);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -88,7 +88,7 @@ public sealed class CorrectClubHistoryEntryTests
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete(_clubA, Joined);
 
         // Act
-        Result result = athlete.CorrectClubHistoryEntry(999, _clubB, March2024);
+        Result result = athlete.CorrectClubHistoryEntry(new UserBuilder().Build(), 999, _clubB, March2024, byClub: false);
 
         // Assert
         result.Error.Code.ShouldBe(ClubHistoryErrors.EntryNotFoundCode);
@@ -102,7 +102,7 @@ public sealed class CorrectClubHistoryEntryTests
         ClubHistoryEntry entry = Add(athlete, _clubB, March2024);
 
         // Act
-        Result result = athlete.CorrectClubHistoryEntry(entry.ClubHistoryEntryId, _clubB, Joined);
+        Result result = athlete.CorrectClubHistoryEntry(new UserBuilder().Build(), entry.ClubHistoryEntryId, _clubB, Joined, byClub: false);
 
         // Assert
         result.Error.Code.ShouldBe(ErrorCodes.ClubHistoryDuplicateStartDate);
@@ -117,7 +117,7 @@ public sealed class CorrectClubHistoryEntryTests
         ClubHistoryEntry entry = Add(athlete, _clubB, March2024);
 
         // Act
-        Result result = athlete.CorrectClubHistoryEntry(entry.ClubHistoryEntryId, _clubA, March2024);
+        Result result = athlete.CorrectClubHistoryEntry(new UserBuilder().Build(), entry.ClubHistoryEntryId, _clubA, March2024, byClub: false);
 
         // Assert
         result.Error.Code.ShouldBe(ErrorCodes.ClubHistorySameClubInARow);
@@ -133,7 +133,7 @@ public sealed class CorrectClubHistoryEntryTests
         Add(athlete, _clubA, new DateOnly(2025, 3, 1));
 
         // Act
-        Result result = athlete.CorrectClubHistoryEntry(middle.ClubHistoryEntryId, _clubB, new DateOnly(2026, 3, 1));
+        Result result = athlete.CorrectClubHistoryEntry(new UserBuilder().Build(), middle.ClubHistoryEntryId, _clubB, new DateOnly(2026, 3, 1), byClub: false);
 
         // Assert
         result.Error.Code.ShouldBe(ErrorCodes.ClubHistorySameClubInARow);

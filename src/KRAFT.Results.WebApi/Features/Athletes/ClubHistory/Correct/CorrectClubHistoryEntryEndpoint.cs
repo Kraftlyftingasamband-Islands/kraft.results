@@ -27,13 +27,14 @@ internal static class CorrectClubHistoryEntryEndpoint
         })
         .WithName(Name)
         .WithSummary("Corrects a club history entry.")
-        .WithDescription("Sets the club and start date of an entry in an athlete's club history and clears its estimated mark.")
+        .WithDescription("Sets the club and start date of an entry in an athlete's club history and clears its estimated mark. A club admin may correct only the start date of a lifter whose history is one entry in their club.")
         .Produces(StatusCodes.Status200OK)
         .Produces<ErrorResponse>(StatusCodes.Status400BadRequest)
         .Produces<ErrorResponse>(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status403Forbidden)
         .Produces<ErrorResponse>(StatusCodes.Status409Conflict)
         .ProducesProblem(StatusCodes.Status500InternalServerError)
-        .RequireAuthorization(policy => policy.RequireRole("Admin"));
+        .RequireAuthorization(policy => policy.RequireAuthenticatedUser());
 
         return endpoints;
     }

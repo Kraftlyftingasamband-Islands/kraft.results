@@ -87,6 +87,7 @@ internal sealed class GetMeetNominationsHandler(
         Dictionary<int, LifterRow> lifterById = lifters.ToDictionary(l => l.AthleteId);
         bool acceptsChanges = meet.AcceptsChangesOn(today);
         bool marksAbsentees = await dbContext.MarksAbsenteesAsync(meetRow, today, cancellationToken);
+        Dictionary<int, CorrectableClubHistoryEntry> correctable = await dbContext.GetCorrectableEntriesAsync(clubId, athleteIds, cancellationToken);
 
         List<RegisteredLifter> registeredLifters = registered
             .Select(r => (Row: r, Lifter: lifterById[r.AthleteId]))
@@ -121,7 +122,8 @@ internal sealed class GetMeetNominationsHandler(
                 [.. x.Check.Refusals.Select(r => r.Code)],
                 x.Check.JoinedOn,
                 x.Check.MemberRequiredFrom,
-                x.Check.Status == ClubLifterStatus.Registrable ? classOptions.For(x.Check.EligibleAgeCategorySlugs, x.Lifter.Gender) : []))
+                x.Check.Status == ClubLifterStatus.Registrable ? classOptions.For(x.Check.EligibleAgeCategorySlugs, x.Lifter.Gender) : [],
+                x.Check.Refusals.Contains(NominationErrors.MembershipTooShort) ? correctable.GetValueOrDefault(x.Lifter.AthleteId) : null))
             .ToList();
 
         List<RemovedLifter> removed = await RemovedAsync(meet.MeetId, athleteIds, registeredIds, lifterById, cancellationToken);

@@ -1,0 +1,246 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Countries
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@DialogId" class="club-lifter-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
+    <form class="club-lifter-dialog-content" @onsubmit="SaveAsync">
+        <h2 id="@($"{DialogId}-title")" class="club-lifter-dialog-title">Nýr keppandi</h2>
+
+        <label class="form-label" for="@($"{DialogId}-kennitala")">Kennitala</label>
+        <input id="@($"{DialogId}-kennitala")"
+               class="form-input club-lifter-dialog-input @(KennitalaRefused ? "club-lifter-dialog-input--bad" : null)"
+               type="text"
+               inputmode="numeric"
+               autocomplete="off"
+               maxlength="11"
+               placeholder="DDMMÁÁ-NNNN"
+               aria-required="true"
+               aria-invalid="@(KennitalaRefused ? "true" : "false")"
+               @bind="_kennitala"
+               @bind:event="oninput" />
+        @if (KennitalaRefused)
+        {
+            <p class="club-lifter-dialog-refusal new-club-lifter-refusal" role="alert">@_kennitalaRefusal</p>
+        }
+        else
+        {
+            <p class="club-lifter-dialog-hint">
+                @if (ClubLifterText.DateOfBirthIn(_kennitala) is DateOnly born)
+                {
+                    <span class="new-club-lifter-birth">@ClubLifterText.DateOfBirth(born)</span>@(" ")
+                }
+                @ClubLifterText.KennitalaPrivacy
+            </p>
+        }
+
+        <label class="form-label" for="@($"{DialogId}-first-name")">Fornafn</label>
+        <input id="@($"{DialogId}-first-name")" class="form-input club-lifter-dialog-input" type="text" autocomplete="off" aria-required="true" @bind="_firstName" @bind:event="oninput" />
+
+        <label class="form-label" for="@($"{DialogId}-last-name")">Eftirnafn</label>
+        <input id="@($"{DialogId}-last-name")" class="form-input club-lifter-dialog-input" type="text" autocomplete="off" aria-required="true" @bind="_lastName" @bind:event="oninput" />
+
+        <label class="form-label" for="@($"{DialogId}-gender")">Kyn</label>
+        <select id="@($"{DialogId}-gender")" class="club-lifter-dialog-select" aria-required="true" @bind="_gender">
+            <option value="">-- Veldu kyn --</option>
+            <option value="f">@("f".ToGenderSingularLabel())</option>
+            <option value="m">@("m".ToGenderSingularLabel())</option>
+        </select>
+
+        <label class="form-label" for="@($"{DialogId}-country")">Land</label>
+        <select id="@($"{DialogId}-country")" class="club-lifter-dialog-select" aria-required="true" @bind="_countryCode">
+            @if (_countries.Count == 0)
+            {
+                <option value="@IcelandCode">Ísland</option>
+            }
+            @foreach (CountrySummary country in _countries)
+            {
+                <option value="@country.Code">@country.Name</option>
+            }
+        </select>
+
+        <label class="form-label" for="@($"{DialogId}-club-start-date")">Í félaginu frá</label>
+        <input id="@($"{DialogId}-club-start-date")"
+               class="form-input club-lifter-dialog-input"
+               type="date"
+               aria-required="true"
+               max="@DisplayFormat.IsoDate(Today)"
+               @bind="_clubStartDate" />
+        <p class="club-lifter-dialog-hint">@ClubLifterText.AddedDateNotice</p>
+
+        @if (_errorMessage is not null)
+        {
+            <p class="club-lifter-dialog-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="club-lifter-dialog-actions">
+            <button type="button" class="club-lifter-dialog-cancel" disabled="@_isSaving" @onclick="CloseAsync">Hætta við</button>
+            <button type="submit" class="btn-action" disabled="@(!CanSave)" aria-busy="@_isSaving">Bæta við</button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    private const string DialogId = "new-club-lifter-dialog";
+    private const string IcelandCode = "ISL";
+
+    private IReadOnlyCollection<CountrySummary> _countries = [];
+    private string? _kennitala;
+    private string? _firstName;
+    private string? _lastName;
+    private string _gender = string.Empty;
+    private string _countryCode = IcelandCode;
+    private DateOnly? _clubStartDate;
+    private string? _kennitalaRefusal;
+    private string? _refusedKennitala;
+    private string? _refusedForm;
+    private string? _errorMessage;
+    private bool _isSaving;
+
+    [Parameter, EditorRequired]
+    public string ClubSlug { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback OnCreated { get; set; }
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    private bool KennitalaRefused => _kennitalaRefusal is not null && _kennitala == _refusedKennitala;
+
+    private string FormSignature => string.Join('|', _kennitala, _firstName, _lastName, _gender, _countryCode, _clubStartDate);
+
+    // Every field is required; a refused kennitala, or a refused lifter, must change before saving again.
+    private bool CanSave =>
+        !_isSaving
+        && ClubLifterText.DateOfBirthIn(_kennitala) is not null
+        && !string.IsNullOrWhiteSpace(_firstName)
+        && !string.IsNullOrWhiteSpace(_lastName)
+        && _gender.Length > 0
+        && _countryCode.Length > 0
+        && _clubStartDate is not null
+        && !KennitalaRefused
+        && FormSignature != _refusedForm;
+
+    public async Task ShowAsync()
+    {
+        _kennitala = null;
+        _firstName = null;
+        _lastName = null;
+        _gender = string.Empty;
+        _countryCode = IcelandCode;
+        _clubStartDate = null;
+        _kennitalaRefusal = null;
+        _refusedKennitala = null;
+        _refusedForm = null;
+        _errorMessage = null;
+        StateHasChanged();
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
+        await LoadCountriesAsync();
+    }
+
+    private async Task LoadCountriesAsync()
+    {
+        if (_countries.Count > 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _countries = await HttpClient.GetFromJsonAsync<IReadOnlyCollection<CountrySummary>>("/countries") ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            // Ísland stays the only choice, which is what most new lifters need.
+            _countries = [];
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task CloseAsync()
+    {
+        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!CanSave || _clubStartDate is not DateOnly clubStartDate)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+        _kennitalaRefusal = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
+                $"/teams/{ClubSlug}/athletes",
+                new CreateClubAthleteCommand(_kennitala!.Trim(), _firstName!.Trim(), _lastName!.Trim(), _gender, _countryCode, clubStartDate));
+
+            if (response.IsSuccessStatusCode)
+            {
+                await CloseAsync();
+                await OnCreated.InvokeAsync();
+                return;
+            }
+
+            await ShowRefusalAsync(response);
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = ClubLifterText.Failed;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task ShowRefusalAsync(HttpResponseMessage response)
+    {
+        string? code = await ReadErrorCodeAsync(response);
+        string? kennitalaRefusal = code switch
+        {
+            ErrorCodes.AthletesKennitalaInClub => ClubLifterText.KennitalaInClub,
+            ErrorCodes.AthletesKennitalaInOtherClub or ErrorCodes.KennitalaTaken => ClubLifterText.KennitalaInOtherClub,
+            ErrorCodes.KennitalaInvalid => ClubLifterText.KennitalaInvalid,
+            _ => null,
+        };
+
+        if (kennitalaRefusal is not null)
+        {
+            _kennitalaRefusal = kennitalaRefusal;
+            _refusedKennitala = _kennitala;
+            return;
+        }
+
+        if (code == ErrorCodes.AthletesAlreadyExists)
+        {
+            _refusedForm = FormSignature;
+        }
+
+        _errorMessage = code switch
+        {
+            ErrorCodes.AthletesAlreadyExists => ClubLifterText.AlreadyRegistered,
+            ErrorCodes.ClubHistoryStartDateInFuture => ClubLifterText.StartDateInFuture,
+            _ => ClubLifterText.Failed,
+        };
+    }
+
+    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            return (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Code;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+}

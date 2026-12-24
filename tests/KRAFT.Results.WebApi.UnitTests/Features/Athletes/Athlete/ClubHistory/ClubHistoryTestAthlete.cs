@@ -19,7 +19,7 @@ internal static class ClubHistoryTestAthlete
     // Stands in for the ids the database assigns, so entries can be addressed as in production.
     internal static ClubHistoryEntry Add(WebApi.Features.Athletes.Athlete athlete, Club club, DateOnly startDate, bool hasBoardExemption = false)
     {
-        ClubHistoryEntry entry = athlete.AddClubHistoryEntry(club, startDate, hasBoardExemption).FromResult();
+        ClubHistoryEntry entry = athlete.AddClubHistoryEntry(new UserBuilder().Build(), club, startDate, hasBoardExemption).FromResult();
         NumberEntries(athlete);
         return entry;
     }

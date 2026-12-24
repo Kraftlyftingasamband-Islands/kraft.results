@@ -1,4 +1,6 @@
+@using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.ClubHistory
 
 @inject HttpClient HttpClient
 
@@ -40,7 +42,10 @@ else
             <div class="claim-row all-registered-lifter" @key="lifter.NominationId">
                 <div class="claim-row-text">
                     <div class="claim-row-title">@lifter.Name</div>
-                    <div class="claim-row-meta">@Meta(lifter)<NominationMarksView Marks="lifter.Marks" AgeGroups="_page.AgeGroups" /></div>
+                    <div class="claim-row-meta">@Meta(lifter)<NominationMarksView Marks="lifter.Marks" AgeGroups="_page.AgeGroups" />@if (lifter.ClubEntered is ClubEnteredStartDate entered)
+                        {
+                            <text> </text><ClubEnteredMark Entered="entered" />
+                        }</div>
                 </div>
                 @if (lifter.CanChange)
                 {

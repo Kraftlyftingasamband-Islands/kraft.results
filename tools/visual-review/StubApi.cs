@@ -274,6 +274,17 @@ app.MapPost("/meets/{meetId:int}/participants", async (int meetId, HttpRequest r
         : Results.Text("{\"participationId\":999}", "application/json", statusCode: StatusCodes.Status201Created);
 });
 
+// "Bæta við nýjum keppanda" on the registration page: a kennitala starting 030303 belongs to a lifter in another
+// club, any other is added. "Leiðrétta dagsetningu" for Hildur Björnsdóttir saves.
+app.MapPost("/teams/stjarnan/athletes", async (HttpRequest request) =>
+{
+    System.Text.Json.Nodes.JsonNode? body = await System.Text.Json.Nodes.JsonNode.ParseAsync(request.Body);
+    return ((string?)body?["kennitala"] ?? string.Empty).StartsWith("030303", StringComparison.Ordinal)
+        ? Results.Text("{\"code\":\"Athletes.KennitalaInOtherClub\",\"description\":\"error\"}", "application/json", statusCode: StatusCodes.Status409Conflict)
+        : Results.Text("{\"athleteId\":999,\"slug\":\"nanna-nylidadottir\"}", "application/json", statusCode: StatusCodes.Status201Created);
+});
+app.MapPut("/athletes/hildur/clubhistory/41", () => Results.Ok());
+
 app.MapPost("/visual-review/nominations/closed/{closed:bool}", (bool closed) =>
 {
     nominationsClosed = closed;

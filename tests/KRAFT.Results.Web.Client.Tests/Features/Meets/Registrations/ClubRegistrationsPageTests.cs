@@ -395,6 +395,154 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.FindAll(".club-lifter button").ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(NominationWindow.Open)]
+    [InlineData(NominationWindow.Closed)]
+    public void OffersAddingNewLifter_InEveryWindowState(NominationWindow window)
+    {
+        // Arrange
+        Register(Stjarnan, Page() with { Window = window });
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".add-club-lifter").TextContent.ShouldBe("Bæta við nýjum keppanda"));
+    }
+
+    [Fact]
+    public void NewLifterDialog_ShowsDateOfBirthFromKennitala()
+    {
+        // Arrange
+        Register(Stjarnan, Page());
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".add-club-lifter").Click());
+
+        // Act
+        cut.Find("#new-club-lifter-dialog-kennitala").Input("090909-2340");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".new-club-lifter-birth").TextContent.Trim().ShouldBe("Fæðingardagur: 09.09.2009."));
+    }
+
+    [Fact]
+    public void NewLifterDialog_KeepsAddOff_UntilEveryFieldIsFilled()
+    {
+        // Arrange
+        Register(Stjarnan, Page());
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".add-club-lifter").Click());
+
+        // Act
+        FillNewLifter(cut, startDate: null);
+
+        // Assert
+        cut.Find("#new-club-lifter-dialog .btn-action").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find("#new-club-lifter-dialog-country").GetAttribute("value").ShouldBe("ISL");
+    }
+
+    [Fact]
+    public void NewLifterDialog_SendsLifterForTheClubAndReloads()
+    {
+        // Arrange
+        Register(Stjarnan, Page());
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".add-club-lifter").Click());
+        FillNewLifter(cut, startDate: "2026-09-01");
+
+        // Act
+        cut.Find("#new-club-lifter-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+            ["POST /teams/stjarnan/athletes {\"kennitala\":\"0909092340\",\"firstName\":\"Nanna\",\"lastName\":\"N\\u00FDli\\u00F0ad\\u00F3ttir\",\"gender\":\"f\",\"countryCode\":\"ISL\",\"clubStartDate\":\"2026-09-01\"}"]));
+        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+    }
+
+    [Theory]
+    [InlineData(ErrorCodes.AthletesKennitalaInOtherClub, "Þessi keppandi er skráður í annað félag. Hafðu samband við KRAFT til að skrá félagaskipti.")]
+    [InlineData(ErrorCodes.AthletesKennitalaInClub, "Þessi keppandi er þegar í félaginu.")]
+    public void NewLifterDialog_SaysWhereKennitalaBelongs_AndKeepsAddOffUntilItChanges(string code, string expected)
+    {
+        // Arrange
+        Register(Stjarnan, Page());
+        _handler!.PostAnswer = new HttpResponseMessage(HttpStatusCode.Conflict) { Content = JsonContent.Create(new ErrorResponse(code, "x")) };
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".add-club-lifter").Click());
+        FillNewLifter(cut, startDate: "2026-09-01");
+
+        // Act
+        cut.Find("#new-club-lifter-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".new-club-lifter-refusal").TextContent.ShouldBe(expected));
+        cut.Find("#new-club-lifter-dialog .btn-action").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find("#new-club-lifter-dialog-kennitala").Input("0909092350");
+        cut.Find("#new-club-lifter-dialog .btn-action").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void NewLifterDialog_SaysToContactKraft_WhenSameNameAndDateOfBirthExist()
+    {
+        // Arrange
+        Register(Stjarnan, Page());
+        _handler!.PostAnswer = new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = JsonContent.Create(new ErrorResponse(ErrorCodes.AthletesAlreadyExists, "x")),
+        };
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".add-club-lifter").Click());
+        FillNewLifter(cut, startDate: "2026-09-01");
+
+        // Act
+        cut.Find("#new-club-lifter-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#new-club-lifter-dialog .club-lifter-dialog-error").TextContent.ShouldBe("Þessi keppandi er þegar skráður. Hafðu samband við KRAFT."));
+    }
+
+    [Fact]
+    public void OffersDateCorrection_OnLifterRefusedForTimeInTheClub()
+    {
+        // Arrange
+        ClubLifter hildur = Lifter("hildur", "Hildur Björnsdóttir", 2004, ClubLifterStatus.Refused, [ErrorCodes.NominationsMembershipTooShort]) with
+        {
+            JoinedOn = new DateOnly(2026, 12, 1),
+            CorrectableEntry = new CorrectableClubHistoryEntry(41, 5, new DateOnly(2026, 12, 1)),
+        };
+        Register(Stjarnan, Page(others: [hildur]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".correct-joining-date").TextContent.ShouldBe("Leiðrétta dagsetningu"));
+
+        // Act
+        cut.Find(".correct-joining-date").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".correct-joining-date-notice").TextContent.ShouldBe("Var 01.12.2026. KRAFT sér að félagið breytti dagsetningunni."));
+        cut.Find("#correct-joining-date-dialog .club-lifter-dialog-lifter").TextContent.ShouldBe("Hildur Björnsdóttir");
+    }
+
+    [Fact]
+    public void DateCorrection_SendsTheDateForTheEntryAndReloads()
+    {
+        // Arrange
+        ClubLifter hildur = Lifter("hildur", "Hildur Björnsdóttir", 2004, ClubLifterStatus.Refused, [ErrorCodes.NominationsMembershipTooShort]) with
+        {
+            CorrectableEntry = new CorrectableClubHistoryEntry(41, 5, new DateOnly(2026, 12, 1)),
+        };
+        Register(Stjarnan, Page(others: [hildur]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".correct-joining-date").Click());
+        cut.Find("#correct-joining-date-dialog-start-date").Change("2026-09-01");
+
+        // Act
+        cut.Find("#correct-joining-date-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(["PUT /athletes/hildur/clubhistory/41 {\"clubId\":5,\"startDate\":\"2026-09-01\"}"]));
+        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -445,6 +593,19 @@ public sealed class ClubRegistrationsPageTests : IDisposable
             others ?? [],
             removed ?? []);
 
+    private static void FillNewLifter(IRenderedComponent<ClubRegistrationsPage> cut, string? startDate)
+    {
+        cut.Find("#new-club-lifter-dialog-kennitala").Input("0909092340");
+        cut.Find("#new-club-lifter-dialog-first-name").Input("Nanna");
+        cut.Find("#new-club-lifter-dialog-last-name").Input("Nýliðadóttir");
+        cut.Find("#new-club-lifter-dialog-gender").Change("f");
+
+        if (startDate is not null)
+        {
+            cut.Find("#new-club-lifter-dialog-club-start-date").Change(startDate);
+        }
+    }
+
     private IRenderedComponent<ClubRegistrationsPage> Render() =>
         _context.Render<ClubRegistrationsPage>(parameters => parameters.Add(p => p.Slug, MeetSlug));
 
@@ -464,6 +625,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         private readonly List<string> _requested = [];
 
         internal HttpResponseMessage? ChangeAnswer { get; set; }
+
+        internal HttpResponseMessage? PostAnswer { get; set; }
 
         internal IReadOnlyList<string> Sent
         {
@@ -518,6 +681,11 @@ public sealed class ClubRegistrationsPageTests : IDisposable
             if (request.Method == HttpMethod.Put)
             {
                 return Ok(new Contracts.Athletes.AthleteKennitala("060606-2390"));
+            }
+
+            if (request.Method == HttpMethod.Post && PostAnswer is not null)
+            {
+                return PostAnswer;
             }
 
             return request.Method == HttpMethod.Post

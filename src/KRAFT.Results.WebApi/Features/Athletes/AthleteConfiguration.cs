@@ -70,7 +70,7 @@ internal sealed class AthleteConfiguration : IEntityTypeConfiguration<Athlete>
             .HasMaxLength(200);
 
         builder.Property(e => e.Slug)
-            .HasMaxLength(50);
+            .HasMaxLength(Athlete.SlugMaxLength);
 
         builder.HasMany(a => a.Bans)
             .WithOne(b => b.Athlete)

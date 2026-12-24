@@ -1,0 +1,22 @@
+@using KRAFT.Results.Contracts.Athletes
+
+@* A club entered this joining date (DOMAIN.md § Club history); only global admins are given it. *@
+<span class="claim-pill claim-pill--waiting club-entered-mark">@Label</span><span class="club-entered-dates"> @Dates(Entered)</span>@if (ShowWho)
+{
+    <span class="club-entered-who"> · @Entered.EnteredBy, @DisplayFormat.Date(DateOnly.FromDateTime(Entered.EnteredOn))</span>
+}
+
+@code {
+    internal const string Label = "Skráð af félagi";
+
+    [Parameter, EditorRequired]
+    public ClubEnteredStartDate Entered { get; set; } = default!;
+
+    [Parameter]
+    public bool ShowWho { get; set; }
+
+    internal static string Dates(ClubEnteredStartDate entered) =>
+        entered.PreviousStartDate is DateOnly previous
+            ? $"í félaginu frá {DisplayFormat.Date(entered.StartDate)}, var {DisplayFormat.Date(previous)}"
+            : $"í félaginu frá {DisplayFormat.Date(entered.StartDate)}";
+}

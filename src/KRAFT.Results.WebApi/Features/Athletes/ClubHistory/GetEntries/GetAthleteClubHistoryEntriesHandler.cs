@@ -26,6 +26,13 @@ internal sealed class GetAthleteClubHistoryEntriesHandler(ResultsDbContext dbCon
                         e.StartDate,
                         e.IsEstimated,
                         e.HasBoardExemption,
+                        e.CreatedBy,
+                        e.CreatedOn,
+                        e.ChangedBy,
+                        e.ChangedOn,
+                        e.EnteredByClubBy,
+                        e.EnteredByClubOn,
+                        e.EnteredByClubPreviousStartDate,
                     })
                     .ToList(),
             })
@@ -49,7 +56,17 @@ internal sealed class GetAthleteClubHistoryEntriesHandler(ResultsDbContext dbCon
                 e.IsEstimated,
                 e.HasBoardExemption,
                 e.StartDate.Year,
-                i == 0 ? null : athlete.Entries[i - 1].StartDate.AddDays(-1).Year))
+                i == 0 ? null : athlete.Entries[i - 1].StartDate.AddDays(-1).Year,
+                e.CreatedBy,
+                e.CreatedOn,
+                e.ChangedBy,
+                e.ChangedOn,
+                ClubEntered(e.EnteredByClubBy, e.EnteredByClubOn, e.StartDate, e.EnteredByClubPreviousStartDate)))
             .ToList();
     }
+
+    private static ClubEnteredStartDate? ClubEntered(string? enteredBy, DateTime? enteredOn, DateOnly startDate, DateOnly? previousStartDate) =>
+        enteredBy is not null && enteredOn is DateTime on
+            ? new ClubEnteredStartDate(enteredBy, on, startDate, previousStartDate)
+            : null;
 }

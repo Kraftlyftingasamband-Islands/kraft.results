@@ -25,6 +25,27 @@ internal sealed class ClubHistoryEntryConfiguration : IEntityTypeConfiguration<C
         builder.Property(e => e.HasBoardExemption)
             .HasDefaultValue(false);
 
+        builder.Property(e => e.CreatedBy)
+            .HasMaxLength(ClubHistoryEntry.UsernameMaxLength);
+
+        builder.Property(e => e.CreatedOn)
+            .HasColumnType("datetime2");
+
+        builder.Property(e => e.ChangedBy)
+            .HasMaxLength(ClubHistoryEntry.UsernameMaxLength);
+
+        builder.Property(e => e.ChangedOn)
+            .HasColumnType("datetime2");
+
+        builder.Property(e => e.EnteredByClubBy)
+            .HasMaxLength(ClubHistoryEntry.UsernameMaxLength);
+
+        builder.Property(e => e.EnteredByClubOn)
+            .HasColumnType("datetime2");
+
+        builder.Property(e => e.EnteredByClubPreviousStartDate)
+            .HasColumnType("date");
+
         builder.HasOne(e => e.Club)
             .WithMany()
             .HasForeignKey(e => e.ClubId)

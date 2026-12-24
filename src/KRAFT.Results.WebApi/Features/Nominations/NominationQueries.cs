@@ -1,3 +1,5 @@
+using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
@@ -146,6 +148,42 @@ internal static class NominationQueries
                 withParticipation.Contains(a.AthleteId),
                 withNomination.Contains(a.AthleteId)));
     }
+
+    // The entries a club entered the start date of, per lifter (DOMAIN.md § Club history).
+    internal static async Task<ILookup<int, ClubEnteredStartDate>> GetClubEnteredStartDatesAsync(
+        this DbContext dbContext,
+        IReadOnlyCollection<int> athleteIds,
+        CancellationToken cancellationToken)
+    {
+        List<ClubEnteredRow> rows = await dbContext.Set<ClubHistoryEntry>()
+            .Where(e => athleteIds.Contains(e.AthleteId) && e.EnteredByClubBy != null && e.EnteredByClubOn != null)
+            .Select(e => new ClubEnteredRow(e.AthleteId, e.EnteredByClubBy!, e.EnteredByClubOn!.Value, e.StartDate, e.EnteredByClubPreviousStartDate))
+            .ToListAsync(cancellationToken);
+
+        return rows.ToLookup(r => r.AthleteId, r => new ClubEnteredStartDate(r.EnteredBy, r.EnteredOn, r.StartDate, r.PreviousStartDate));
+    }
+
+    // A club may correct the joining date of a lifter whose history is one entry, in that club (DOMAIN.md § Club history).
+    internal static async Task<Dictionary<int, CorrectableClubHistoryEntry>> GetCorrectableEntriesAsync(
+        this DbContext dbContext,
+        int clubId,
+        IReadOnlyCollection<int> athleteIds,
+        CancellationToken cancellationToken)
+    {
+        List<CorrectableRow> rows = await dbContext.Set<ClubHistoryEntry>()
+            .Where(e => athleteIds.Contains(e.AthleteId))
+            .Select(e => new CorrectableRow(e.AthleteId, e.ClubHistoryEntryId, e.ClubId, e.StartDate))
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(r => r.AthleteId)
+            .Where(g => g.Count() == 1 && g.Single().ClubId == clubId)
+            .ToDictionary(g => g.Key, g => new CorrectableClubHistoryEntry(g.Single().ClubHistoryEntryId, clubId, g.Single().StartDate));
+    }
+
+    private sealed record class ClubEnteredRow(int AthleteId, string EnteredBy, DateTime EnteredOn, DateOnly StartDate, DateOnly? PreviousStartDate);
+
+    private sealed record class CorrectableRow(int AthleteId, int ClubHistoryEntryId, int ClubId, DateOnly StartDate);
 
     private sealed record class AthleteRow(int AthleteId, DateOnly? DateOfBirth, bool HasKennitala);
 

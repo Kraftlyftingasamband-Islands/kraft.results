@@ -130,8 +130,9 @@ else
         </div>
     }
 
-    <div class="claims-heading">
-        <h2 id="adrir">Aðrir í félaginu</h2>
+    <div class="claims-heading registrations-others-head">
+        <h2 id="adrir" class="registrations-others-heading">Aðrir í félaginu</h2>
+        <button type="button" class="claim-btn add-club-lifter" disabled="@_isBusy" @onclick="ShowNewLifterDialog">Bæta við nýjum keppanda</button>
     </div>
 
     <div class="claim-card">
@@ -167,7 +168,13 @@ else
                         }
                     </div>
                 </div>
-                @if (lifter.Status == ClubLifterStatus.LacksKennitala)
+                @if (lifter.CorrectableEntry is not null)
+                {
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn correct-joining-date" disabled="@_isBusy" @onclick="() => ShowCorrectDialog(lifter)">Leiðrétta dagsetningu</button>
+                    </div>
+                }
+                else if (lifter.Status == ClubLifterStatus.LacksKennitala)
                 {
                     <div class="claim-actions">
                         <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => ShowKennitalaDialog(lifter)">Skrá kennitölu</button>
@@ -208,6 +215,10 @@ else
 
     <ChangeNominationDialog @ref="_changeDialog" MeetSlug="@Slug" WeightClassChangesClose="_page.Deadlines.WeightClassChangesClose" OnSaved="LoadAsync" />
 
+    <NewClubLifterDialog @ref="_newLifterDialog" ClubSlug="@_page.ClubSlug" OnCreated="LoadAsync" />
+
+    <CorrectJoiningDateDialog @ref="_correctDialog" OnSaved="LoadAsync" />
+
     <KennitalaDialog @ref="_kennitalaDialog" Slug="@(_kennitalaLifter?.AthleteSlug ?? string.Empty)" AthleteName="@_kennitalaLifter?.Name" OnSaved="KennitalaSavedAsync" />
 }
 
@@ -229,6 +240,8 @@ else
     private ChangeNominationDialog? _changeDialog;
     private KennitalaDialog? _kennitalaDialog;
     private ClubLifter? _kennitalaLifter;
+    private NewClubLifterDialog? _newLifterDialog;
+    private CorrectJoiningDateDialog? _correctDialog;
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
@@ -434,6 +447,12 @@ else
         _kennitalaLifter = lifter;
         await (_kennitalaDialog?.ShowAsync() ?? Task.CompletedTask);
     }
+
+    private Task ShowNewLifterDialog() =>
+        _newLifterDialog?.ShowAsync() ?? Task.CompletedTask;
+
+    private Task ShowCorrectDialog(ClubLifter lifter) =>
+        _correctDialog?.ShowAsync(lifter) ?? Task.CompletedTask;
 
     private async Task KennitalaSavedAsync(string? kennitala) => await LoadAsync();
 
