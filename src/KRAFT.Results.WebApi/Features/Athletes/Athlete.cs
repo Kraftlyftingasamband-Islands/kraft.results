@@ -38,6 +38,8 @@ internal sealed class Athlete : AggregateRoot
 
     public Country Country { get; private set; } = Country.Iceland;
 
+    public Kennitala? Kennitala { get; private set; }
+
     public ICollection<Participation> Participations { get; } = [];
 
     public ICollection<Ban> Bans { get; } = [];
@@ -140,6 +142,29 @@ internal sealed class Athlete : AggregateRoot
 
         if (resultInputsChanged)
         {
+            Raise(new AthleteResultInputsChangedEvent(AthleteId));
+        }
+
+        return Result.Success();
+    }
+
+    // Who may set, change or remove the kennitala is decided by the caller (DOMAIN.md § Kennitala).
+    internal Result SetKennitala(User modifier, Kennitala? kennitala)
+    {
+        if (kennitala is not null && DateOfBirth is DateOnly dateOfBirth && dateOfBirth != kennitala.DateOfBirth)
+        {
+            return KennitalaErrors.DateOfBirthMismatch;
+        }
+
+        bool fillsDateOfBirth = kennitala is not null && DateOfBirth is null;
+
+        Kennitala = kennitala;
+        ModifiedOn = DateTime.UtcNow;
+        ModifiedBy = modifier.Username;
+
+        if (fillsDateOfBirth)
+        {
+            DateOfBirth = kennitala!.DateOfBirth;
             Raise(new AthleteResultInputsChangedEvent(AthleteId));
         }
 

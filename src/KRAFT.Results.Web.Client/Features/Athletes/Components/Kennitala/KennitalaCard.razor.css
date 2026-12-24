@@ -1,0 +1,102 @@
+.kennitala-value {
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-base);
+    color: var(--color-text);
+}
+
+.kennitala-dialog {
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+    width: min(26rem, calc(100vw - 2rem));
+    max-width: none;
+}
+
+.kennitala-dialog::backdrop {
+    background: var(--color-overlay);
+}
+
+.kennitala-dialog-content {
+    padding: 1.25rem;
+}
+
+.kennitala-dialog-title {
+    margin: 0 0 0.75rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.kennitala-input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.kennitala-input[aria-invalid="true"] {
+    border-color: var(--color-danger);
+}
+
+.kennitala-dialog-error {
+    margin: 0.75rem 0 0;
+    padding: 0.625rem 0.75rem;
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-danger-dark);
+    font-size: var(--text-base);
+}
+
+.kennitala-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-block-start: 1rem;
+}
+
+.kennitala-dialog-cancel,
+.kennitala-dialog-remove {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.kennitala-dialog-remove {
+    margin-inline-end: auto;
+    color: var(--color-danger-dark);
+    border-color: var(--color-danger-border);
+}
+
+.kennitala-dialog-cancel:hover {
+    background: var(--color-bg);
+}
+
+.kennitala-dialog-remove:hover {
+    background: var(--color-danger-bg);
+}
+
+.kennitala-dialog-cancel:focus-visible,
+.kennitala-dialog-remove:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.kennitala-dialog-cancel:disabled,
+.kennitala-dialog-remove:disabled,
+.kennitala-dialog-actions .btn-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

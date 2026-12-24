@@ -125,6 +125,12 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasColumnType("varchar(1)")
                         .HasDefaultValue("m", "DF_Athletes_Gender");
 
+                    b.Property<string>("Kennitala")
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("char(10)")
+                        .IsFixedLength();
+
                     b.Property<string>("Lastname")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -152,6 +158,10 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.HasKey("AthleteId");
+
+                    b.HasIndex(new[] { "Kennitala" }, "IX_Athletes_Kennitala_Unique")
+                        .IsUnique()
+                        .HasFilter("[Kennitala] IS NOT NULL");
 
                     b.HasIndex(new[] { "Firstname", "Lastname", "DateOfBirth" }, "IX_Athletes_NameYearUnique")
                         .IsUnique()
