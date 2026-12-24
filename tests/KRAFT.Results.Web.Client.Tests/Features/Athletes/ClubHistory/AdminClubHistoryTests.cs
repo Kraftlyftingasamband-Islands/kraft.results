@@ -47,6 +47,26 @@ public sealed class AdminClubHistoryTests : IDisposable
     }
 
     [Fact]
+    public void MarksEntryTheClubEntered_WithWhoWhenAndBothDates()
+    {
+        // Arrange
+        AthleteClubHistoryEntryDetails marked = Stjarnan with
+        {
+            HasBoardExemption = false,
+            ClubEntered = new ClubEnteredStartDate("felag", new DateTime(2027, 1, 10, 12, 0, 0, DateTimeKind.Utc), new DateOnly(2024, 10, 22), new DateOnly(2024, 12, 1)),
+        };
+
+        // Act
+        IRenderedComponent<AdminClubHistory> cut = Render([marked, Massi]);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-entered-mark").Count.ShouldBe(1));
+        cut.Find(".club-entered-mark").TextContent.ShouldBe("Skráð af félagi");
+        cut.Find(".club-entered-dates").TextContent.Trim().ShouldBe("í félaginu frá 22.10.2024, var 01.12.2024");
+        cut.Find(".club-entered-who").TextContent.Trim().ShouldBe("· felag, 10.01.2027");
+    }
+
+    [Fact]
     public void ShowsBreytaOnEachEntryAndSkraFelagaskiptiInTheHeading()
     {
         // Act

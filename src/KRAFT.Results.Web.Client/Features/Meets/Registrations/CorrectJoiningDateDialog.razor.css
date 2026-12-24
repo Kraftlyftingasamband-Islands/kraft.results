@@ -1,0 +1,116 @@
+.club-lifter-dialog-dialog {
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+    width: min(26rem, calc(100vw - 2rem));
+    max-width: none;
+}
+
+.club-lifter-dialog-dialog::backdrop {
+    background: var(--color-overlay);
+}
+
+.club-lifter-dialog-content {
+    padding: 1.25rem;
+}
+
+.club-lifter-dialog-title {
+    margin: 0 0 0.25rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.club-lifter-dialog-lifter {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-secondary);
+}
+
+.club-lifter-dialog-content .form-label {
+    margin-top: 0.875rem;
+}
+
+.club-lifter-dialog-select {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 2rem 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-white);
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+}
+
+.club-lifter-dialog-error {
+    margin: 0.75rem 0 0;
+    padding: 0.625rem 0.75rem;
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-danger-dark);
+    font-size: var(--text-base);
+}
+
+.club-lifter-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-block-start: 1rem;
+}
+
+.club-lifter-dialog-cancel {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.club-lifter-dialog-cancel:hover {
+    background: var(--color-bg);
+}
+
+.club-lifter-dialog-cancel:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.club-lifter-dialog-cancel:disabled,
+.club-lifter-dialog-actions .btn-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.club-lifter-dialog-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.club-lifter-dialog-input--bad {
+    border-color: var(--color-danger);
+}
+
+.club-lifter-dialog-hint {
+    margin: 0.25rem 0 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.club-lifter-dialog-refusal {
+    margin: 0.25rem 0 0;
+    font-size: var(--text-sm);
+    color: var(--color-danger-dark);
+    font-weight: 600;
+}

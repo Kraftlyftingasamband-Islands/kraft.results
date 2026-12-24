@@ -1,0 +1,121 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Nominations
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@DialogId" class="club-lifter-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
+    <form class="club-lifter-dialog-content" @onsubmit="SaveAsync">
+        <h2 id="@($"{DialogId}-title")" class="club-lifter-dialog-title">Leiðrétta dagsetningu</h2>
+
+        @if (_lifter?.CorrectableEntry is CorrectableClubHistoryEntry entry)
+        {
+            <p class="club-lifter-dialog-lifter">@_lifter.Name</p>
+
+            <label class="form-label" for="@($"{DialogId}-start-date")">Í félaginu frá</label>
+            <input id="@($"{DialogId}-start-date")"
+                   class="form-input club-lifter-dialog-input"
+                   type="date"
+                   aria-required="true"
+                   max="@DisplayFormat.IsoDate(Today)"
+                   @bind="_startDate" />
+            <p class="club-lifter-dialog-hint correct-joining-date-notice">@ClubLifterText.CorrectedDateNotice(entry.StartDate)</p>
+        }
+
+        @if (_errorMessage is not null)
+        {
+            <p class="club-lifter-dialog-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="club-lifter-dialog-actions">
+            <button type="button" class="club-lifter-dialog-cancel" disabled="@_isSaving" @onclick="CloseAsync">Hætta við</button>
+            <button type="submit" class="btn-action" disabled="@(_isSaving || _startDate is null)" aria-busy="@_isSaving">Vista</button>
+        </div>
+    </form>
+</dialog>
+
+@code {
+    private const string DialogId = "correct-joining-date-dialog";
+
+    private ClubLifter? _lifter;
+    private DateOnly? _startDate;
+    private string? _errorMessage;
+    private bool _isSaving;
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    public async Task ShowAsync(ClubLifter lifter)
+    {
+        _lifter = lifter;
+        _startDate = lifter.CorrectableEntry?.StartDate;
+        _errorMessage = null;
+        StateHasChanged();
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
+    }
+
+    private async Task CloseAsync()
+    {
+        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_lifter?.CorrectableEntry is not CorrectableClubHistoryEntry entry || _startDate is not DateOnly startDate)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PutAsJsonAsync(
+                $"/athletes/{_lifter.AthleteSlug}/clubhistory/{entry.ClubHistoryEntryId}",
+                new CorrectClubHistoryEntryCommand(entry.ClubId, startDate));
+
+            if (response.IsSuccessStatusCode)
+            {
+                await CloseAsync();
+                await OnSaved.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = await ErrorMessageForAsync(response);
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = ClubLifterText.Failed;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private static async Task<string> ErrorMessageForAsync(HttpResponseMessage response)
+    {
+        ErrorResponse? error;
+
+        try
+        {
+            error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return ClubLifterText.Failed;
+        }
+
+        return error?.Code switch
+        {
+            ErrorCodes.ClubHistoryStartDateInFuture => ClubLifterText.StartDateInFuture,
+            ErrorCodes.ClubHistoryResultWouldLoseClub => ClubLifterText.ResultWouldLoseClub,
+            ErrorCodes.ClubHistoryAthleteIsClubAdmin => error.Description,
+            _ => ClubLifterText.Failed,
+        };
+    }
+}
