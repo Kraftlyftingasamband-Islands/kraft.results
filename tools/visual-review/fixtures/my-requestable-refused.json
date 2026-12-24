@@ -1,0 +1,34 @@
+[
+  {
+    "meetSlug": "visual-review-upcoming",
+    "meetTitle": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum",
+    "startDate": "2027-02-06",
+    "isChampionship": true,
+    "ageGroups": 0,
+    "answerBy": "2027-01-16",
+    "clubTitle": "Stjarnan",
+    "hasKennitala": false,
+    "refusals": [
+      "Nominations.MembershipTooShort"
+    ],
+    "joinedOn": "2026-12-01",
+    "memberRequiredFrom": "2026-11-06",
+    "options": []
+  },
+  {
+    "meetSlug": "visual-review-open",
+    "meetTitle": "Bikarmeistaramót í klassískum kraftlyftingum",
+    "startDate": "2027-04-10",
+    "isChampionship": false,
+    "ageGroups": 0,
+    "answerBy": "2027-03-20",
+    "clubTitle": "Stjarnan",
+    "hasKennitala": false,
+    "refusals": [
+      "Nominations.MembershipTooShort"
+    ],
+    "joinedOn": "2026-12-01",
+    "memberRequiredFrom": "2027-03-10",
+    "options": []
+  }
+]

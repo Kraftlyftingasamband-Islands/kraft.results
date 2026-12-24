@@ -246,5 +246,43 @@
       "options": []
     }
   ],
-  "removed": []
+  "removed": [],
+  "requests": [
+    {
+      "nominationId": 61,
+      "athleteSlug": "gudrun-helgadottir",
+      "name": "Guðrún Helgadóttir",
+      "birthYear": 2006,
+      "clubTitle": "Stjarnan",
+      "requestedOn": "2027-01-08",
+      "ageCategorySlug": "junior",
+      "ageCategory": "Unglingaflokkur",
+      "weightCategoryId": 5,
+      "weightCategory": "69",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 4,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 5,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "84"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

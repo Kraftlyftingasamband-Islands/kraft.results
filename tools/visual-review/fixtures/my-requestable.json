@@ -1,0 +1,84 @@
+[
+  {
+    "meetSlug": "visual-review-upcoming",
+    "meetTitle": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum",
+    "startDate": "2027-02-06",
+    "isChampionship": true,
+    "ageGroups": 0,
+    "answerBy": "2027-01-16",
+    "clubTitle": "Stjarnan",
+    "hasKennitala": false,
+    "refusals": [],
+    "joinedOn": "2019-01-01",
+    "memberRequiredFrom": "2026-11-06",
+    "options": [
+      {
+        "slug": "open",
+        "title": "Opinn flokkur",
+        "weightCategories": [
+          {
+            "weightCategoryId": 3,
+            "title": "57"
+          },
+          {
+            "weightCategoryId": 4,
+            "title": "63"
+          },
+          {
+            "weightCategoryId": 5,
+            "title": "69"
+          },
+          {
+            "weightCategoryId": 6,
+            "title": "76"
+          },
+          {
+            "weightCategoryId": 7,
+            "title": "84"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "meetSlug": "visual-review-open",
+    "meetTitle": "Bikarmeistaramót í klassískum kraftlyftingum",
+    "startDate": "2027-04-10",
+    "isChampionship": false,
+    "ageGroups": 0,
+    "answerBy": "2027-03-20",
+    "clubTitle": "Stjarnan",
+    "hasKennitala": false,
+    "refusals": [],
+    "joinedOn": "2019-01-01",
+    "memberRequiredFrom": "2027-03-10",
+    "options": [
+      {
+        "slug": "open",
+        "title": "Opinn flokkur",
+        "weightCategories": [
+          {
+            "weightCategoryId": 3,
+            "title": "57"
+          },
+          {
+            "weightCategoryId": 4,
+            "title": "63"
+          },
+          {
+            "weightCategoryId": 5,
+            "title": "69"
+          },
+          {
+            "weightCategoryId": 6,
+            "title": "76"
+          },
+          {
+            "weightCategoryId": 7,
+            "title": "84"
+          }
+        ]
+      }
+    ]
+  }
+]
