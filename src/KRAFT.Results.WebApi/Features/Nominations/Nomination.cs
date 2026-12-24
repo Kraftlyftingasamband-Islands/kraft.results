@@ -12,6 +12,8 @@ internal sealed class Nomination
 
     internal const int RemovalReasonMaxLength = 200;
 
+    internal const int DeclineReasonMaxLength = 200;
+
     // For EF Core
     private Nomination()
     {
@@ -53,7 +55,28 @@ internal sealed class Nomination
     // which puts the lifter back among those waiting for the weigh-in.
     public int? ParticipationId { get; private set; }
 
-    internal bool IsActive => WithdrawnOn is null;
+    // A lifter's request to be registered ("Beiðni um skráningu"); the same row becomes the registration when answered
+    // with approval. Until then RegisteredOn/RegisteredBy hold the request's time and requester.
+    public DateTime? RequestedOn { get; private set; }
+
+    public string? RequestedBy { get; private set; }
+
+    public DateTime? ApprovedOn { get; private set; }
+
+    public string? ApprovedBy { get; private set; }
+
+    public DateTime? DeclinedOn { get; private set; }
+
+    public string? DeclinedBy { get; private set; }
+
+    // Set when the club declined the request; the lifter sees it.
+    public string? DeclineReason { get; private set; }
+
+    // A registration: not withdrawn and either made directly or an approved request (DOMAIN.md § Registration).
+    internal bool IsActive => WithdrawnOn is null && (RequestedOn is null || ApprovedOn is not null);
+
+    // A request nobody has answered or withdrawn; past the registration deadline it has lapsed ("Rann út").
+    internal bool IsUnansweredRequest => WithdrawnOn is null && RequestedOn is not null && ApprovedOn is null;
 
     internal bool HasParticipation => ParticipationId is not null;
 
@@ -77,6 +100,82 @@ internal sealed class Nomination
             RegisteredAfterDeadline = registeredAfterDeadline,
             HasBoardExemption = hasBoardExemption,
         };
+
+    internal static Nomination Request(
+        User requester,
+        int meetId,
+        int athleteId,
+        int ageCategoryId,
+        int weightCategoryId,
+        DateTime now) =>
+        new()
+        {
+            MeetId = meetId,
+            AthleteId = athleteId,
+            AgeCategoryId = ageCategoryId,
+            WeightCategoryId = weightCategoryId,
+            RegisteredOn = now,
+            RegisteredBy = requester.Username,
+            RequestedOn = now,
+            RequestedBy = requester.Username,
+        };
+
+    // Turns an unanswered request into the registration, keeping who asked and when.
+    internal Result Approve(
+        User answerer,
+        int ageCategoryId,
+        int weightCategoryId,
+        DateTime now,
+        bool registeredAfterDeadline = false,
+        bool hasBoardExemption = false)
+    {
+        if (!IsUnansweredRequest)
+        {
+            return NominationErrors.RequestNotWaiting;
+        }
+
+        AgeCategoryId = ageCategoryId;
+        WeightCategoryId = weightCategoryId;
+        ApprovedOn = now;
+        ApprovedBy = answerer.Username;
+        RegisteredOn = now;
+        RegisteredBy = answerer.Username;
+        RegisteredAfterDeadline = registeredAfterDeadline;
+        HasBoardExemption = hasBoardExemption;
+        return Result.Success();
+    }
+
+    internal Result Decline(User answerer, string? reason, DateTime now)
+    {
+        if (!IsUnansweredRequest)
+        {
+            return NominationErrors.RequestNotWaiting;
+        }
+
+        string? trimmed = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+
+        if (trimmed is { Length: > DeclineReasonMaxLength })
+        {
+            return NominationErrors.DeclineReasonTooLong;
+        }
+
+        Withdraw(answerer, now);
+        DeclinedOn = now;
+        DeclinedBy = answerer.Username;
+        DeclineReason = trimmed;
+        return Result.Success();
+    }
+
+    internal Result WithdrawRequest(User requester, DateTime now)
+    {
+        if (!IsUnansweredRequest)
+        {
+            return NominationErrors.RequestNotWaiting;
+        }
+
+        Withdraw(requester, now);
+        return Result.Success();
+    }
 
     // IPF technical rules § 5 items 4 and 6: a lifter weighs in only in the nominated weight class.
     internal bool Admits(WeightCategory weightCategory) => weightCategory.WeightCategoryId == WeightCategoryId;

@@ -14,4 +14,5 @@ public sealed record class AllMeetNominations(
     RegistrationDeadlines Deadlines,
     NominationWindow Window,
     bool CanRegister,
-    IReadOnlyList<AdminRegisteredLifter> Registered);
+    IReadOnlyList<AdminRegisteredLifter> Registered,
+    IReadOnlyList<NominationRequest> Requests);

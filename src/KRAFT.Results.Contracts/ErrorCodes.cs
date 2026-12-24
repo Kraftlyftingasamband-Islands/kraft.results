@@ -67,4 +67,7 @@ public static class ErrorCodes
     public const string NominationsHasParticipation = "Nominations.HasParticipation";
     public const string NominationsRemovalReasonRequired = "Nominations.RemovalReasonRequired";
     public const string NominationsNoLinkedAthlete = "Nominations.NoLinkedAthlete";
+    public const string NominationsNoClub = "Nominations.NoClub";
+    public const string NominationsRequestNotWaiting = "Nominations.RequestNotWaiting";
+    public const string NominationsDeclineReasonTooLong = "Nominations.DeclineReasonTooLong";
 }

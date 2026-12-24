@@ -11,7 +11,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Nominations.Create;
 
-// Registers a lifter for a meet. It counts at once; KRAFT approves nothing (DOMAIN.md § Registration).
+// Registers a lifter for a meet. It counts at once; KRAFT approves nothing (DOMAIN.md § Registration). A lifter's
+// unanswered request becomes the registration instead of a second record.
 internal sealed class CreateNominationHandler(
     ResultsDbContext dbContext,
     IHttpContextService httpContextService,
@@ -68,17 +69,42 @@ internal sealed class CreateNominationHandler(
                 }
 
                 Registration registration = checkResult.FromResult();
-                Nomination nomination = Nomination.Register(
-                    access.Caller,
-                    meet.MeetId,
-                    athlete.AthleteId,
-                    registration.AgeCategoryId,
-                    command.WeightCategoryId,
-                    now,
-                    registeredAfterDeadline: meet.IsAfterDeadlineOn(today),
-                    hasBoardExemption: registration.HasBoardExemption);
+                bool afterDeadline = meet.IsAfterDeadlineOn(today);
 
-                dbContext.Set<Nomination>().Add(nomination);
+                // A waiting or lapsed request of the lifter becomes the registration, so nothing is typed twice.
+                Nomination? nomination = await dbContext.UnansweredRequests()
+                    .FirstOrDefaultAsync(n => n.MeetId == meet.MeetId && n.AthleteId == athlete.AthleteId, cancellationToken);
+
+                if (nomination is null)
+                {
+                    nomination = Nomination.Register(
+                        access.Caller,
+                        meet.MeetId,
+                        athlete.AthleteId,
+                        registration.AgeCategoryId,
+                        command.WeightCategoryId,
+                        now,
+                        registeredAfterDeadline: afterDeadline,
+                        hasBoardExemption: registration.HasBoardExemption);
+
+                    dbContext.Set<Nomination>().Add(nomination);
+                }
+                else
+                {
+                    Result approved = nomination.Approve(
+                        access.Caller,
+                        registration.AgeCategoryId,
+                        command.WeightCategoryId,
+                        now,
+                        registeredAfterDeadline: afterDeadline,
+                        hasBoardExemption: registration.HasBoardExemption);
+
+                    if (approved.IsFailure)
+                    {
+                        return approved;
+                    }
+                }
+
                 await dbContext.SaveChangesAsync(cancellationToken);
                 nominationId = nomination.NominationId;
 

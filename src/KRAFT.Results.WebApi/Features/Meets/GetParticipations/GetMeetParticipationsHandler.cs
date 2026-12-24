@@ -58,7 +58,8 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 BannedOnMeetDate = p.Athlete.Bans.Any(b => b.FromDate.Date <= m.StartDate.Date && b.ToDate.Date >= m.StartDate.Date),
                 GenderDisplay = p.Athlete.Gender == "f" ? "Konur" : "Karlar",
                 RegisteredWeightCategory = dbContext.Set<Nomination>()
-                    .Where(n => n.ParticipationId == p.ParticipationId && n.WithdrawnOn == null)
+                        .Where(NominationQueries.IsRegistration)
+                    .Where(n => n.ParticipationId == p.ParticipationId)
                     .Join(dbContext.Set<WeightCategory>(), n => n.WeightCategoryId, w => w.WeightCategoryId, (n, w) => w.Title)
                     .FirstOrDefault(),
 

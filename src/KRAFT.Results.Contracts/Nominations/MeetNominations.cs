@@ -2,7 +2,7 @@ using KRAFT.Results.Contracts.Meets;
 
 namespace KRAFT.Results.Contracts.Nominations;
 
-// A club's registrations for a meet and the club's other lifters (DOMAIN.md § Registration).
+// A club's registrations for a meet, its lifters' waiting requests and the club's other lifters (DOMAIN.md § Registration).
 public sealed record class MeetNominations(
     string MeetSlug,
     string MeetTitle,
@@ -17,4 +17,5 @@ public sealed record class MeetNominations(
     string ClubTitle,
     IReadOnlyList<RegisteredLifter> Registered,
     IReadOnlyList<ClubLifter> Others,
-    IReadOnlyList<RemovedLifter> Removed);
+    IReadOnlyList<RemovedLifter> Removed,
+    IReadOnlyList<NominationRequest> Requests);

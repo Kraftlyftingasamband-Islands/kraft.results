@@ -108,8 +108,30 @@ internal sealed class GetMeetNominationsHandler(
 
         HashSet<int> registeredIds = [.. registered.Select(r => r.AthleteId)];
 
+        // Requests lapse after the registration deadline and are then no longer shown to answer.
+        List<NominationQueries.NominationRequestRow> requestRows = meet.IsAfterDeadlineOn(today)
+            ? []
+            : await dbContext.GetRequestRowsAsync(meet.MeetId, athleteIds, cancellationToken);
+        HashSet<int> requestingIds = [.. requestRows.Select(r => r.AthleteId)];
+
+        List<NominationRequest> requests = requestRows
+            .Select(r => (Row: r, Lifter: lifterById[r.AthleteId]))
+            .Select(x => new NominationRequest(
+                x.Row.NominationId,
+                x.Lifter.Slug,
+                x.Lifter.Name,
+                BirthYear(x.Lifter.DateOfBirth),
+                club.Title,
+                DateOnly.FromDateTime(x.Row.RequestedOn),
+                x.Row.AgeCategorySlug,
+                x.Row.AgeCategorySlug.ToAgeCategoryLabel(x.Lifter.Gender.Value),
+                x.Row.WeightCategoryId,
+                x.Row.WeightCategory,
+                classOptions.For(NominationRules.OfferedAgeCategorySlugs(meet, x.Lifter.DateOfBirth), x.Lifter.Gender)))
+            .ToList();
+
         List<ClubLifter> others = lifters
-            .Where(l => !registeredIds.Contains(l.AthleteId))
+            .Where(l => !registeredIds.Contains(l.AthleteId) && !requestingIds.Contains(l.AthleteId))
             .Select(l => (Lifter: l, Check: NominationRules.Check(meet, candidates[l.AthleteId])))
             .OrderBy(x => x.Check.Status)
             .ThenBy(x => active.Contains(x.Lifter.AthleteId) ? 0 : 1)
@@ -142,7 +164,8 @@ internal sealed class GetMeetNominationsHandler(
             club.Title,
             registeredLifters,
             others,
-            removed);
+            removed,
+            requests);
     }
 
     private static int? BirthYear(DateOnly? dateOfBirth) => dateOfBirth?.Year;

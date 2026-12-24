@@ -171,7 +171,8 @@ internal sealed class AddParticipantHandler
             await _dbContext.SaveChangesAsync(cancellationToken);
 
             int attached = await _dbContext.Set<Nomination>()
-                .Where(n => n.NominationId == nominationId && n.ParticipationId == null && n.WithdrawnOn == null)
+                .Where(NominationQueries.IsRegistration)
+                .Where(n => n.NominationId == nominationId && n.ParticipationId == null)
                 .ExecuteUpdateAsync(n => n.SetProperty(x => x.ParticipationId, participation.ParticipationId), cancellationToken);
 
             if (attached == 0)
