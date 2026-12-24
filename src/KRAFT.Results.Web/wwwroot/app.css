@@ -1203,3 +1203,133 @@ h1:focus {
 .attempt-switch button[data-good="false"][aria-pressed="true"] {
     color: var(--attempt-bad-fg);
 }
+
+/* Claim rows: the athlete page's "Þetta er ég" card and the "Beiðnir" lists */
+.claim-card {
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+.claim-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    padding: 0.875rem 1.25rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.claim-row:first-child {
+    border-top: 0;
+}
+
+.claim-row-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.claim-row-title {
+    font-weight: 600;
+    font-size: var(--text-md);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+}
+
+.claim-row-meta {
+    margin-top: 0.125rem;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.claim-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.claim-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-white);
+    color: var(--color-text);
+    font: 600 var(--text-sm) var(--font-body);
+    cursor: pointer;
+}
+
+.claim-btn:hover {
+    border-color: var(--color-border-strong);
+}
+
+.claim-btn:focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+}
+
+.claim-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.claim-btn--primary {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-white);
+}
+
+.claim-btn--primary:hover {
+    background: var(--color-primary-dark);
+    border-color: var(--color-primary-dark);
+}
+
+.claim-btn--danger {
+    color: var(--color-danger-dark);
+    border-color: var(--color-danger-border);
+}
+
+.claim-pill {
+    display: inline-block;
+    padding: 0.1875rem 0.625rem;
+    border-radius: var(--radius-full);
+    font: 600 var(--text-xs) / 1.5 var(--font-body);
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+}
+
+.claim-pill--waiting {
+    background: #fef3c7;
+    color: #7a4d00;
+}
+
+.claim-pill--rejected {
+    background: var(--color-danger-bg);
+    color: var(--color-danger-dark);
+}
+
+.claim-pill--count {
+    background: var(--color-primary);
+    color: var(--color-white);
+}
+
+@media (max-width: 640px) {
+    .claim-row {
+        padding: 0.875rem 1rem;
+    }
+
+    .claim-row > .claim-actions {
+        width: 100%;
+    }
+
+    .claim-row > .claim-actions > .claim-btn {
+        flex: 1;
+    }
+}

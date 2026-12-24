@@ -1,0 +1,146 @@
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Claims
+
+@inject HttpClient HttpClient
+
+@if (State.Offer == AthleteClaimOffer.CanClaim)
+{
+    <div class="claim-card athlete-claim">
+        <div class="claim-row">
+            <div class="claim-row-text">
+                <div class="claim-row-title">Ert þetta þú?</div>
+            </div>
+            <div class="claim-actions">
+                <button type="button" class="claim-btn claim-btn--primary" @onclick="ShowClaimDialog">Þetta er ég</button>
+            </div>
+        </div>
+    </div>
+
+    <ConfirmDialog @ref="_claimDialog"
+                   Id="claim-athlete-dialog"
+                   Title="Þetta er ég"
+                   Message="@ClaimMessage(Athlete)"
+                   ConfirmLabel="Senda beiðni"
+                   OnConfirm="SendClaim"
+                   ErrorMessage="@_errorMessage"
+                   IsLoading="_isBusy" />
+}
+else if (State is { Offer: AthleteClaimOffer.Waiting, ClaimId: int claimId })
+{
+    <div class="claim-card athlete-claim">
+        <div class="claim-row">
+            <div class="claim-row-text">
+                <div class="claim-row-title">
+                    Beiðni send @(State.RequestedOn is DateTime requestedOn ? DisplayFormat.Date(requestedOn.ToLocalTime()) : null)
+                    <span class="claim-pill claim-pill--waiting">Bíður samþykkis</span>
+                </div>
+                <div class="claim-row-meta">KRAFT svarar.</div>
+            </div>
+            <div class="claim-actions">
+                <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => Withdraw(claimId)">Draga til baka</button>
+            </div>
+        </div>
+        @if (_errorMessage is not null)
+        {
+            <div class="claim-row" role="alert"><span class="claim-row-meta">@_errorMessage</span></div>
+        }
+    </div>
+}
+
+@code {
+    private ConfirmDialog? _claimDialog;
+    private bool _isBusy;
+    private string? _errorMessage;
+
+    [Parameter, EditorRequired]
+    public AthleteDetails Athlete { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public AthleteClaimState State { get; set; } = default!;
+
+    /// <summary>Raised after the claim changed on the server, so the page reloads the state.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    // "{name}, f. {year}, {club}. KRAFT samþykkir beiðnina." without the parts the athlete lacks.
+    internal static string ClaimMessage(AthleteDetails athlete)
+    {
+        List<string> parts = [athlete.Name];
+
+        if (athlete.YearOfBirth is int year)
+        {
+            parts.Add($"f. {year}");
+        }
+
+        if (!string.IsNullOrEmpty(athlete.Club))
+        {
+            parts.Add(athlete.Club);
+        }
+
+        return $"{string.Join(", ", parts)}. KRAFT samþykkir beiðnina.";
+    }
+
+    private async Task ShowClaimDialog()
+    {
+        _errorMessage = null;
+        await (_claimDialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task SendClaim()
+    {
+        _isBusy = true;
+        _errorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsync($"/athletes/{Athlete.Slug}/claims", null);
+
+            if (response.IsSuccessStatusCode)
+            {
+                await (_claimDialog?.CloseAsync() ?? Task.CompletedTask);
+                await OnChanged.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = response.StatusCode == System.Net.HttpStatusCode.Conflict
+                ? "Ekki er hægt að senda beiðnina. Keppandinn er þegar tengdur notanda eða þú átt aðra beiðni."
+                : "Villa kom upp. Reyndu aftur síðar.";
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task Withdraw(int claimId)
+    {
+        _isBusy = true;
+        _errorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsync($"/claims/{claimId}/withdraw", null);
+
+            if (response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                // A conflict means the claim was answered meanwhile; the reloaded state shows the outcome.
+                await OnChanged.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = "Villa kom upp. Reyndu aftur síðar.";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

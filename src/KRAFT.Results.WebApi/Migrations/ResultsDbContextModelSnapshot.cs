@@ -192,6 +192,75 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.ToTable("Bans", "dbo");
                 });
 
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Athletes.Claims.AthleteClaim", b =>
+                {
+                    b.Property<int>("AthleteClaimId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AthleteClaimId"));
+
+                    b.Property<string>("AnsweredBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("AnsweredOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("AthleteId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("RequestedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("UndoneBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("UndoneOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("WithdrawnBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("WithdrawnOn")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("AthleteClaimId");
+
+                    b.HasIndex(new[] { "AthleteId" }, "IX_AthleteClaims_AthleteId_Approved")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'Approved'");
+
+                    b.HasIndex(new[] { "AthleteId", "Status" }, "IX_AthleteClaims_AthleteId_Status");
+
+                    b.HasIndex(new[] { "UserId" }, "IX_AthleteClaims_UserId_Active")
+                        .IsUnique()
+                        .HasFilter("[Status] IN ('Waiting', 'Approved')");
+
+                    b.ToTable("AthleteClaims", "dbo");
+                });
+
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Athletes.ClubHistory.ClubHistoryEntry", b =>
                 {
                     b.Property<int>("ClubHistoryEntryId")
@@ -1179,6 +1248,22 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasConstraintName("FK_Bans_Athletes");
 
                     b.Navigation("Athlete");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Athletes.Claims.AthleteClaim", b =>
+                {
+                    b.HasOne("KRAFT.Results.WebApi.Features.Athletes.Athlete", null)
+                        .WithMany()
+                        .HasForeignKey("AthleteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_AthleteClaims_Athletes");
+
+                    b.HasOne("KRAFT.Results.WebApi.Features.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_AthleteClaims_Users");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Athletes.ClubHistory.ClubHistoryEntry", b =>

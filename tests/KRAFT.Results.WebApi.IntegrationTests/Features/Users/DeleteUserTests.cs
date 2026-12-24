@@ -2,10 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Claims;
 using KRAFT.Results.Contracts.Users;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
 
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +26,49 @@ public sealed class DeleteUserTests(CollectionFixture fixture)
     private readonly HttpClient _authorizedHttpClient = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _nonAdminHttpClient = fixture.CreateNonAdminAuthorizedHttpClient();
     private readonly HttpClient _unauthorizedHttpClient = fixture.Factory!.CreateClient();
+
+    [Fact]
+    public async Task WithdrawsWaitingClaimAndKeepsIt_WhenDeletingUser()
+    {
+        // Arrange
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_authorizedHttpClient);
+        ClaimTestUser user = await AthleteClaimTestApi.CreateSignedInUserAsync(fixture, _authorizedHttpClient);
+        int claimId = await AthleteClaimTestApi.RequestClaimAsync(user.Client, slug);
+        user.Client.Dispose();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.DeleteAsync($"{BasePath}/{user.UserId}", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        AthleteClaim claim = await AthleteClaimTestApi.GetClaimAsync(fixture, claimId);
+        claim.Status.ShouldBe(AthleteClaimStatus.Withdrawn);
+        claim.WithdrawnBy.ShouldBe(Constants.TestUser.Username);
+        claim.UserId.ShouldBeNull();
+        claim.Username.ShouldBe(user.Command.UserName);
+    }
+
+    [Fact]
+    public async Task UndoesApprovedClaimSoAthleteIsFree_WhenDeletingUser()
+    {
+        // Arrange
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_authorizedHttpClient);
+        ClaimTestUser user = await AthleteClaimTestApi.CreateSignedInUserAsync(fixture, _authorizedHttpClient);
+        ClaimTestUser other = await AthleteClaimTestApi.CreateSignedInUserAsync(fixture, _authorizedHttpClient);
+        int claimId = await AthleteClaimTestApi.LinkAsync(_authorizedHttpClient, user, slug);
+        user.Client.Dispose();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.DeleteAsync($"{BasePath}/{user.UserId}", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        AthleteClaim claim = await AthleteClaimTestApi.GetClaimAsync(fixture, claimId);
+        claim.Status.ShouldBe(AthleteClaimStatus.Undone);
+        claim.UndoneBy.ShouldBe(Constants.TestUser.Username);
+        (await AthleteClaimTestApi.GetStateAsync(other.Client, slug)).ShouldBe(AthleteClaimState.CanClaim);
+        other.Client.Dispose();
+    }
 
     [Fact]
     public async Task ReturnsNoContent_WhenSuccessful()

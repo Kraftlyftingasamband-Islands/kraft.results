@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Claims;
 using KRAFT.Results.Contracts.Clubs;
 
 namespace KRAFT.Results.Web.Client.Tests;
@@ -77,6 +78,10 @@ internal sealed class AthleteDetailsPageMockHandler(
         {
             _clubHistoryChanged = true;
             response = new(HttpStatusCode.Created);
+        }
+        else if (path.EndsWith("/claim", StringComparison.OrdinalIgnoreCase))
+        {
+            response = new(HttpStatusCode.OK) { Content = JsonContent.Create(AthleteClaimState.NotOffered) };
         }
         else if (path.EndsWith("/records", StringComparison.OrdinalIgnoreCase))
         {

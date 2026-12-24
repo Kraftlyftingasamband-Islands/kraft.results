@@ -1,4 +1,5 @@
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Users.MyAthlete
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
 @implements IAsyncDisposable
@@ -138,6 +139,12 @@
                         <span class="bi bi-gear-nav-menu" aria-hidden="true"></span> Notendur
                     </NavLink>
                 </div>
+
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="claims" @onclick="CloseNav">
+                        <span class="bi bi-inbox-nav-menu" aria-hidden="true"></span> Beiðnir
+                    </NavLink>
+                </div>
             </Authorized>
         </AuthorizeView>
 
@@ -151,11 +158,13 @@
                     </span>
                 </div>
 
-                <div class="nav-item mobile-only">
-                    <NavLink class="nav-link" href="profile" @onclick="CloseNav">
-                        <span class="bi bi-person-nav-menu" aria-hidden="true"></span> Profill
-                    </NavLink>
-                </div>
+                <MyAthleteLink Context="athlete">
+                    <div class="nav-item mobile-only">
+                        <NavLink class="nav-link" href="@($"athletes/{athlete.Slug}")" @onclick="CloseNav">
+                            <span class="bi bi-person-nav-menu" aria-hidden="true"></span> Mín síða
+                        </NavLink>
+                    </div>
+                </MyAthleteLink>
 
                 <div class="nav-item mobile-only">
                     <NavLink class="nav-link" href="change-password" @onclick="CloseNav">

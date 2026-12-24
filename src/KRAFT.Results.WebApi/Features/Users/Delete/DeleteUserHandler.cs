@@ -1,6 +1,7 @@
 using System.Data;
 
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Services;
 
@@ -68,6 +69,18 @@ internal sealed class DeleteUserHandler
 
                 active.End(caller);
                 await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            // The claim outlives the account as history, and the athlete is free to be claimed again.
+            AthleteClaim? claim = await _dbContext.ActiveClaimsOf(userId).FirstOrDefaultAsync(cancellationToken);
+
+            if (claim?.Status == AthleteClaimStatus.Waiting)
+            {
+                claim.Withdraw(caller);
+            }
+            else
+            {
+                claim?.Undo(caller);
             }
 
             _dbContext.Set<User>().Remove(user);

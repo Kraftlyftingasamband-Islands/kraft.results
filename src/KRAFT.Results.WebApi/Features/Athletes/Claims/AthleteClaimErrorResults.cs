@@ -1,0 +1,26 @@
+using KRAFT.Results.Contracts;
+using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Users;
+
+namespace KRAFT.Results.WebApi.Features.Athletes.Claims;
+
+internal static class AthleteClaimErrorResults
+{
+    internal static IResult ToHttpResult(Error error) =>
+        error.Code switch
+        {
+            UserErrors.UserNameClaimMissingCode => TypedResults.Unauthorized(),
+            AthleteErrors.AthleteNotFoundCode or AthleteClaimErrors.NotFoundCode =>
+                TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
+            AthleteClaimErrors.NotOwnerCode => TypedResults.Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: error.Code,
+                detail: error.Description),
+            AthleteClaimErrors.NotWaitingCode
+                or AthleteClaimErrors.NotApprovedCode
+                or AthleteClaimErrors.AthleteLinkedCode
+                or AthleteClaimErrors.UserHasClaimCode =>
+                TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+            _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
+        };
+}

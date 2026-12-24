@@ -5,6 +5,7 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Web.Client.Features.Athletes;
+using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -1472,6 +1473,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
             .Build();
         _context.Services.AddSingleton(configuration);
         _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
+        _context.Services.AddScoped<MyAthleteState>();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]

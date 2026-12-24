@@ -4,6 +4,7 @@ using KRAFT.Results.WebApi.Features.Users.Create;
 using KRAFT.Results.WebApi.Features.Users.Delete;
 using KRAFT.Results.WebApi.Features.Users.Get;
 using KRAFT.Results.WebApi.Features.Users.GetEditDetails;
+using KRAFT.Results.WebApi.Features.Users.GetMe;
 using KRAFT.Results.WebApi.Features.Users.Infrastructure;
 using KRAFT.Results.WebApi.Features.Users.Login;
 using KRAFT.Results.WebApi.Features.Users.Update;
@@ -23,6 +24,7 @@ internal static class UserServices
         services.AddScoped<UpdateUserHandler>();
         services.AddScoped<ChangeUserRoleHandler>();
         services.AddScoped<ChangePasswordHandler>();
+        services.AddScoped<GetMeHandler>();
 
         services.AddOptions<JwtOptions>()
             .Configure<IConfiguration>((options, configuration)

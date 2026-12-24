@@ -1,4 +1,5 @@
-﻿using KRAFT.Results.WebApi.Abstractions;
+﻿using KRAFT.Results.Contracts;
+using KRAFT.Results.WebApi.Abstractions;
 
 namespace KRAFT.Results.WebApi.Features.Athletes;
 
@@ -7,6 +8,7 @@ internal static class AthleteErrors
     internal const string AlreadyExistsCode = "Athletes.AlreadyExists";
     internal const string AthleteNotFoundCode = "Athletes.NotFound";
     internal const string AthleteHasParticipationsCode = "Athletes.HasParticipations";
+    internal const string AthleteHasActiveClaimCode = ErrorCodes.AthletesHasActiveClaim;
 
     internal static readonly Error AlreadyExists = new(
         AlreadyExistsCode,
@@ -35,6 +37,10 @@ internal static class AthleteErrors
     internal static Error AthleteNotFound => new(
         AthleteNotFoundCode,
         "Athlete not found.");
+
+    internal static Error AthleteHasActiveClaim => new(
+        AthleteHasActiveClaimCode,
+        "Cannot delete an athlete that has a waiting or approved claim.");
 
     internal static Error AthleteHasParticipations => new(
         AthleteHasParticipationsCode,

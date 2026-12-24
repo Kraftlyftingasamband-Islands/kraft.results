@@ -1,0 +1,24 @@
+@using KRAFT.Results.Contracts.Users
+@implements IDisposable
+@inject MyAthleteState MyAthleteState
+
+@if (MyAthleteState.Athlete is CurrentUserAthlete athlete)
+{
+    @ChildContent(athlete)
+}
+
+@code {
+    /// <summary>Rendered only for a user with an athlete, with that athlete.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<CurrentUserAthlete> ChildContent { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        MyAthleteState.Changed += OnChanged;
+        await MyAthleteState.EnsureLoadedAsync();
+    }
+
+    public void Dispose() => MyAthleteState.Changed -= OnChanged;
+
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+}

@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.RegularExpressions;
 
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Participations;
 
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,22 @@ internal sealed partial class DeleteAthleteHandler
                 _logger.LogWarning("Cannot delete athlete with slug '{Slug}' because they have participations", slug);
                 return Result.Failure(AthleteErrors.AthleteHasParticipations);
             }
+
+            bool hasActiveClaim = await _dbContext.Set<AthleteClaim>()
+                .AnyAsync(
+                    c => c.AthleteId == athlete.AthleteId
+                        && (c.Status == AthleteClaimStatus.Waiting || c.Status == AthleteClaimStatus.Approved),
+                    cancellationToken);
+
+            if (hasActiveClaim)
+            {
+                _logger.LogWarning("Cannot delete athlete with slug '{Slug}' because a claim on them is waiting or approved", slug);
+                return Result.Failure(AthleteErrors.AthleteHasActiveClaim);
+            }
+
+            await _dbContext.Set<AthleteClaim>()
+                .Where(c => c.AthleteId == athlete.AthleteId)
+                .ExecuteDeleteAsync(cancellationToken);
 
             _dbContext.Set<Athlete>().Remove(athlete);
             await _dbContext.SaveChangesAsync(cancellationToken);
