@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Features.Nominations;
@@ -70,6 +71,65 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncDisposable
 
         // Assert
         awaiting.ShouldHaveSingleItem().Club.ShouldBe("Ekkert félag");
+    }
+
+    [Fact]
+    public async Task AwaitingWeighIn_ListsLiftersByNameInIcelandicOrder()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string lastName = Guid.NewGuid().ToString()[..12];
+        foreach (string firstName in new[] { "Birna", "Ásta", "Aron" })
+        {
+            string lifter = await CreateNamedLifterAsync(clubId, firstName, lastName);
+            await NominationTestApi.RegisterInClassAsync(_admin, meet, lifter);
+        }
+
+        // Act
+        List<AwaitingWeighInLifter> awaiting = await NominationTestApi.ReadAwaitingWeighInAsync(_admin, meet);
+
+        // Assert
+        awaiting.Select(l => l.Name).ShouldBe([$"Aron {lastName}", $"Ásta {lastName}", $"Birna {lastName}"]);
+    }
+
+    [Fact]
+    public async Task AwaitingWeighIn_ReturnsNotFound_WhenMeetDoesNotExist()
+    {
+        // Act
+        HttpResponseMessage response = await _admin.GetAsync($"/meets/{Guid.NewGuid():N}/nominations/awaiting-weigh-in", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task AwaitingWeighIn_ReturnsForbidden_ForUserWithoutAdminRole()
+    {
+        // Arrange
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        ClaimTestUser user = await AthleteClaimTestApi.CreateSignedInUserAsync(fixture, _admin);
+        _users.Add(user);
+
+        // Act
+        HttpResponseMessage response = await user.Client.GetAsync($"/meets/{meet}/nominations/awaiting-weigh-in", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task AwaitingWeighIn_ReturnsUnauthorized_ForVisitor()
+    {
+        // Arrange
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        using HttpClient visitor = fixture.Factory!.CreateClient();
+
+        // Act
+        HttpResponseMessage response = await visitor.GetAsync($"/meets/{meet}/nominations/awaiting-weigh-in", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -351,6 +411,22 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncDisposable
     {
         using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(CancellationToken.None));
         return body.RootElement.TryGetProperty("code", out JsonElement code) ? code.GetString() : null;
+    }
+
+    private async Task<string> CreateNamedLifterAsync(int clubId, string firstName, string lastName)
+    {
+        CreateAthleteCommand command = new CreateAthleteCommandBuilder()
+            .WithFirstName(firstName)
+            .WithLastName(lastName)
+            .WithDateOfBirth(NominationTestApi.AdultDateOfBirth())
+            .WithClubId(clubId)
+            .WithClubStartDate(Today.AddYears(-1))
+            .Build();
+        HttpResponseMessage response = await _admin.PostAsJsonAsync("/athletes", command, CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+
+        List<AthleteSummary>? athletes = await _admin.GetFromJsonAsync<List<AthleteSummary>>("/athletes", CancellationToken.None);
+        return athletes!.First(a => a.Name == $"{firstName} {lastName}").Slug!;
     }
 
     private async Task<int> WeighInAsync(string meet, string lifter, decimal bodyWeight)

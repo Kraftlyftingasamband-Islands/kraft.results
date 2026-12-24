@@ -81,8 +81,6 @@ internal sealed class Nomination
     // IPF technical rules § 5 items 4 and 6: a lifter weighs in only in the nominated weight class.
     internal bool Admits(WeightCategory weightCategory) => weightCategory.WeightCategoryId == WeightCategoryId;
 
-    internal void AttachTo(int participationId) => ParticipationId = participationId;
-
     internal void Change(User changer, int ageCategoryId, int weightCategoryId, DateTime now)
     {
         AgeCategoryId = ageCategoryId;

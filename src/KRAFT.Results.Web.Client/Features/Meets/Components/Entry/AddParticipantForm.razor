@@ -410,7 +410,7 @@
 
             if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
             {
-                string? code = await ReadErrorCodeAsync(response);
+                string? code = await EntryText.ReadErrorCodeAsync(response);
                 _errorMessage = code == ErrorCodes.MeetsOutsideRegisteredWeightClass
                     ? EntryText.AddParticipantError(code, parsedBodyWeight, RegisteredClasses.GetValueOrDefault(_selectedAthleteSlug))
                     : EntryText.AlreadyAdded;
@@ -450,18 +450,6 @@
         finally
         {
             _isSubmitting = false;
-        }
-    }
-
-    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
-    {
-        try
-        {
-            return (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Code;
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return null;
         }
     }
 

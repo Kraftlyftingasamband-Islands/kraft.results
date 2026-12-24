@@ -477,18 +477,6 @@
             _ => EditError);
     }
 
-    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
-    {
-        try
-        {
-            return (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Code;
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return null;
-        }
-    }
-
     private async Task ChangeParticipantAsync(Func<Task<HttpResponseMessage>> send, Func<string?, string> errorFor)
     {
         try
@@ -500,7 +488,7 @@
 
             if (!response.IsSuccessStatusCode)
             {
-                _editErrorMessage = errorFor(await ReadErrorCodeAsync(response));
+                _editErrorMessage = errorFor(await EntryText.ReadErrorCodeAsync(response));
                 return;
             }
 

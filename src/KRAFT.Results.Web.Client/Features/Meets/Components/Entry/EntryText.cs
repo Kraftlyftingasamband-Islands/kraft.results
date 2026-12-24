@@ -1,3 +1,6 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+
 using KRAFT.Results.Contracts;
 
 namespace KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
@@ -26,4 +29,17 @@ internal static class EntryText
             NoMatchingWeightCategoryCode => NoMatchingWeightCategory,
             _ => SaveFailed,
         };
+
+    // An error body that is not an ErrorResponse (a proxy page, an empty body) reads as no code.
+    internal static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            return (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Code;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }

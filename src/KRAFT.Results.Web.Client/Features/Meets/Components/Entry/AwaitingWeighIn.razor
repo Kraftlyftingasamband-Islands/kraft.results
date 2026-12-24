@@ -111,8 +111,7 @@
                 return;
             }
 
-            ErrorResponse? error = await ReadErrorAsync(response);
-            row.Error = EntryText.AddParticipantError(error?.Code, bodyWeight, lifter.WeightCategory);
+            row.Error = EntryText.AddParticipantError(await EntryText.ReadErrorCodeAsync(response), bodyWeight, lifter.WeightCategory);
         }
         catch (HttpRequestException)
         {
@@ -121,18 +120,6 @@
         finally
         {
             row.IsSaving = false;
-        }
-    }
-
-    private static async Task<ErrorResponse?> ReadErrorAsync(HttpResponseMessage response)
-    {
-        try
-        {
-            return await response.Content.ReadFromJsonAsync<ErrorResponse>();
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return null;
         }
     }
 
