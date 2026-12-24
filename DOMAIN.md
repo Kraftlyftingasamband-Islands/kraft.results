@@ -14,6 +14,12 @@ Domain concepts for KRAFT.Results — a powerlifting competition results managem
 
 A club has a full title and a **short name** (`TitleShort` on the entity). The short name is the display form used in dense contexts such as the results entry table.
 
+### Country clubs
+
+Some clubs are countries (for example Norway): they stand in for the club of a guest athlete who competed for a foreign country, and they stay. There is no country club for Iceland: an Icelandic lifter always has their own club. The `iceland` club the old system used for results without a known club was removed by the `MoveResultsOffIcelandClub` migration (§ Club results and seasons). There were no clubs before KRAFT joined ÍSÍ in 2009, so no history covers the international results from before then and they stay without a club.
+
+Restoring a production dump (`restore-db.sh`) brings back the old system's data, `iceland` club included, and replays every migration, which rebuilds the club histories from results, so history entries made here are lost, and removes the `iceland` club again.
+
 ### Club logo
 
 A club's logo is **optional** — `LogoImageFilename` holds a blob filename resolved against the configured `ImageBaseUrl` (rendered by the `ClubLogo` component using a pinned legacy image variant — see *Legacy image host*). Display fallback rules:
@@ -47,13 +53,13 @@ Each athlete has a **club history** (`Athlete.ClubHistory`, table `dbo.ClubHisto
 - `GET /athletes?search=&meetDate=` returns each athlete's club on `meetDate`, or the current club without it. The results-entry add bar shows it in a disabled "Félag" dropdown ("Ekkert félag" when none) at domestic meets.
 - A club that appears anywhere in a club history, past or future, cannot be deleted (409 `Teams.HasAthletes`); the foreign key to `Teams` does not cascade. Deleting an athlete deletes their history.
 
-The `AddClubHistory` migration built the histories from results: every participation with a club other than `iceland` (a placeholder for lifters with no known club), dated by the meet's start date, one club per athlete and date (the higher `ParticipationId` wins). The first result gives an entry on its meet date; each later result with another club gives an entry on its meet date, or on 1 January of its year when the previous result with a club is from an earlier year. An athlete whose stored club (not `iceland`) differed from their last entry, or who had none, got one more entry for it, marked estimated, starting on the later of the dates of `CreatedOn` and `ModifiedOn` and no earlier than the day after their last result with a club. The `iceland` club never enters a history.
+The `AddClubHistory` migration built the histories from results: every participation with a club other than `iceland` (a placeholder for lifters with no known club), dated by the meet's start date, one club per athlete and date (the higher `ParticipationId` wins). The first result gives an entry on its meet date; each later result with another club gives an entry on its meet date, or on 1 January of its year when the previous result with a club is from an earlier year. An athlete whose stored club (not `iceland`) differed from their last entry, or who had none, got one more entry for it, marked estimated, starting on the later of the dates of `CreatedOn` and `ModifiedOn` and no earlier than the day after their last result with a club. The `iceland` club never enters a history; the later `MoveResultsOffIcelandClub` migration removed it (§ Club results and seasons).
 
 ### Club results and seasons
 
 A club's **results** are the participations recorded for that club (`Participation.ClubId`, the club the athlete competed for at the time of the meet), with at least one attempt, in a meet with `PublishedResults` whose start date is not in the future (UTC date). A lifter who later changes clubs leaves those results with the old club, so a lifter in a club's season can be missing from its member list, and a member's results for another club do not count for this one.
 
-International results store the club from the history (§ Club history) and count for it. Older international participations stored without a club stay without one.
+International results store the club from the history (§ Club history) and count for it. The `MoveResultsOffIcelandClub` migration filled the club of the results stored before that: every participation of the `iceland` club, and every participation without a club at an international meet, got the club the history gives on the meet's start date, or the athlete's first club when the meet is before their first entry but in the same calendar year, and otherwise none. Before that it removed the `iceland` entries from the histories (the newer of two same-club neighbours goes, as on `DELETE`), and last it deleted the `iceland` club. Domestic participations without a club and participations of other clubs were left as they were. The same-year rule belongs to that migration only: `POST /meets/{meetId}/participants` still gives no club before the first entry.
 
 A **club season** is a calendar year in which the club has such results. `GET /teams/{slug}` lists the season years (`SeasonYears`, newest first); `GET /teams/{slug}/seasons/{year}` returns the season: the top five women and men by their best IPF GL points from classic powerlifting totals that year (no nationality filter; disqualified results and totals of 0 excluded; ties go to the lower body weight, then the earlier participation), and one row per meet with the club's lifters there. Medals count non-disqualified places 1 to 3. Place, total and points are those of `GET /meets/{slug}/participations`.
 

@@ -10,11 +10,13 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.ClubHistory;
 
-// A database migrated to the migration before AddClubHistory, seeded with raw SQL, then migrated to the latest.
+// A database migrated to the migration before AddClubHistory, seeded with raw SQL, then migrated to AddClubHistory.
+// Later migrations rewrite the history and the result clubs it seeds.
 [SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "SQL is composed from compile-time constants and a GUID-derived database name containing only hex characters")]
 internal sealed class ClubHistoryMigrationDatabase(SqlServerFixture sqlServer) : IAsyncDisposable
 {
     private const string PreviousMigration = "20261223133439_ParticipationClubNoCascadeDelete";
+    private const string AddClubHistoryMigration = "20261223153311_AddClubHistory";
 
     private readonly string _databaseName = $"kraft_test_{Guid.NewGuid():N}";
     private ResultsDbContext _dbContext = null!;
@@ -45,7 +47,7 @@ internal sealed class ClubHistoryMigrationDatabase(SqlServerFixture sqlServer) :
         await _dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedWeightCategories());
     }
 
-    internal Task MigrateToLatestAsync() => _dbContext.Database.MigrateAsync();
+    internal Task MigrateToAddClubHistoryAsync() => _dbContext.GetService<IMigrator>().MigrateAsync(AddClubHistoryMigration);
 
     internal Task InsertClubAsync(int clubId, string slug)
     {
