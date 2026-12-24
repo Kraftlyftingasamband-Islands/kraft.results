@@ -157,6 +157,24 @@
                 <fieldset class="form-panel-group">
                     <legend class="form-panel-title">Skráning</legend>
 
+                    <div class="form-field">
+                        <span class="form-label" id="age-groups-label">Mótið er fyrir</span>
+                        <div class="checkbox-row" role="group" aria-labelledby="age-groups-label">
+                            <label class="checkbox-field">
+                                <InputCheckbox id="age-group-juniors" @bind-Value="_model.ForJuniors" disabled="@_isSaving" />
+                                Unglinga
+                            </label>
+                            <label class="checkbox-field">
+                                <InputCheckbox id="age-group-open" @bind-Value="_model.ForOpen" disabled="@_isSaving" />
+                                Opinn flokk
+                            </label>
+                            <label class="checkbox-field">
+                                <InputCheckbox id="age-group-masters" @bind-Value="_model.ForMasters" disabled="@_isSaving" />
+                                Öldunga
+                            </label>
+                        </div>
+                    </div>
+
                     <div class="form-field form-field--last">
                         <label class="form-label" for="@RegistrationOpening.FieldId">Skráning opnar</label>
                         <InputDate id="@RegistrationOpening.FieldId"
@@ -356,7 +374,8 @@
         IsUpcoming: false,
         IsInternational: _model.IsInternational,
         RegistrationOpensOn: _model.RegistrationOpensOn,
-        IsChampionship: _model.IsChampionship);
+        IsChampionship: _model.IsChampionship,
+        AgeGroups: _model.AgeGroups);
 
     private static (bool Holds, string Text) Effect(bool holds, string whenHolds, string otherwise) =>
         (holds, holds ? whenHolds : otherwise);
@@ -478,6 +497,9 @@
             _model.IsInternational = InitialValues.IsInternational;
             _model.RegistrationOpensOn = InitialValues.RegistrationOpensOn;
             _model.IsChampionship = InitialValues.IsChampionship;
+            _model.ForJuniors = InitialValues.AgeGroups.HasFlag(MeetAgeGroups.Juniors);
+            _model.ForOpen = InitialValues.AgeGroups.HasFlag(MeetAgeGroups.Open);
+            _model.ForMasters = InitialValues.AgeGroups.HasFlag(MeetAgeGroups.Masters);
             _savedSnapshot = FormSnapshot.Of(_model);
             _initialized = true;
             return;
@@ -526,7 +548,8 @@
             _model.IsRaw,
             _model.IsInternational,
             _model.IsInternational ? null : _model.RegistrationOpensOn,
-            _model.IsChampionship);
+            _model.IsChampionship,
+            _model.AgeGroups);
 
         _isSaving = true;
         _saveError = null;
@@ -576,7 +599,8 @@
         bool IsRaw,
         bool IsInternational,
         DateOnly? RegistrationOpensOn,
-        bool IsChampionship)
+        bool IsChampionship,
+        MeetAgeGroups AgeGroups)
     {
         public static FormSnapshot Of(MeetFormModel model) => new(
             model.Title,
@@ -595,7 +619,8 @@
             model.IsRaw,
             model.IsInternational,
             model.RegistrationOpensOn,
-            model.IsChampionship);
+            model.IsChampionship,
+            model.AgeGroups);
     }
 
     private sealed class MeetFormModel
@@ -639,5 +664,16 @@
         public DateOnly? RegistrationOpensOn { get; set; }
 
         public bool IsChampionship { get; set; }
+
+        public bool ForJuniors { get; set; }
+
+        public bool ForOpen { get; set; }
+
+        public bool ForMasters { get; set; }
+
+        public MeetAgeGroups AgeGroups =>
+            (ForJuniors ? MeetAgeGroups.Juniors : MeetAgeGroups.None)
+            | (ForOpen ? MeetAgeGroups.Open : MeetAgeGroups.None)
+            | (ForMasters ? MeetAgeGroups.Masters : MeetAgeGroups.None);
     }
 }

@@ -58,7 +58,8 @@
                 values.IsRaw,
                 values.IsInternational,
                 values.RegistrationOpensOn,
-                values.IsChampionship);
+                values.IsChampionship,
+                values.AgeGroups);
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync("/meets", command);
 
             if (response.StatusCode == HttpStatusCode.Conflict)

@@ -547,6 +547,11 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MeetId"));
 
+                    b.Property<int>("AgeGroups")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0, "DF_Meets_AgeGroups");
+
                     b.Property<bool>("CalcPlaces")
                         .HasColumnType("bit");
 

@@ -150,7 +150,8 @@ public sealed class MeetCardTests : IDisposable
             IsInternational: false,
             IsUpcoming: false,
             IsOngoing: false,
-            ParticipantCount: 0);
+            ParticipantCount: 0,
+            AgeGroups: MeetAgeGroups.None);
 
         // Act
         IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
@@ -176,7 +177,8 @@ public sealed class MeetCardTests : IDisposable
             IsInternational: false,
             IsUpcoming: false,
             IsOngoing: false,
-            ParticipantCount: 10);
+            ParticipantCount: 10,
+            AgeGroups: MeetAgeGroups.None);
 
         // Act
         IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
@@ -382,6 +384,39 @@ public sealed class MeetCardTests : IDisposable
         cut.Find(".esc-meta").TextContent.ShouldContain(DisplayFormat.Date(meet.StartDate));
     }
 
+    [Fact]
+    public void ShowsAgeGroupPillsAfterEquipmentPill_WhenMeetIsLimited()
+    {
+        // Arrange
+        MeetSummary meet = MakePastMeet() with { AgeGroups = MeetAgeGroups.Masters | MeetAgeGroups.Juniors };
+
+        // Act
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet));
+
+        // Assert
+        IReadOnlyList<AngleSharp.Dom.IElement> pills = cut.FindAll(".esc-pill");
+        pills.Select(p => p.TextContent.Trim()).ShouldBe(["Kraftlyftingar", "Án búnaðar", "Unglingar", "Öldungar"]);
+        pills[2].ClassList.ShouldContain("esc-pill--age-group");
+        pills[3].ClassList.ShouldContain("esc-pill--age-group");
+    }
+
+    [Theory]
+    [InlineData(MeetAgeGroups.None)]
+    [InlineData(MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters)]
+    public void ShowsNoAgeGroupPill_WhenMeetIsOpenToEveryone(MeetAgeGroups ageGroups)
+    {
+        // Arrange
+        MeetSummary meet = MakePastMeet() with { AgeGroups = ageGroups };
+
+        // Act
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet));
+
+        // Assert
+        cut.FindAll(".esc-pill--age-group").Count.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -400,7 +435,8 @@ public sealed class MeetCardTests : IDisposable
             IsInternational: false,
             IsUpcoming: false,
             IsOngoing: false,
-            ParticipantCount: participantCount);
+            ParticipantCount: participantCount,
+            AgeGroups: MeetAgeGroups.None);
 
     private static MeetSummary MakeUpcomingMeet(int participantCount = 0) =>
         new(
@@ -415,5 +451,6 @@ public sealed class MeetCardTests : IDisposable
             IsInternational: false,
             IsUpcoming: true,
             IsOngoing: false,
-            ParticipantCount: participantCount);
+            ParticipantCount: participantCount,
+            AgeGroups: MeetAgeGroups.None);
 }

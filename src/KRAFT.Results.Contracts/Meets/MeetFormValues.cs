@@ -17,4 +17,5 @@ public sealed record MeetFormValues(
     bool IsRaw,
     bool IsInternational,
     DateOnly? RegistrationOpensOn,
-    bool IsChampionship);
+    bool IsChampionship,
+    MeetAgeGroups AgeGroups);

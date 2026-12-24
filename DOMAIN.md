@@ -198,6 +198,14 @@ On the create page, choosing a start date fills in the opening day one calendar 
 
 `Meet.IsChampionship` ("Meistaramót") marks a championship: lifters must have been in a club for 3 months before the meet instead of 1. It may be set on any meet, domestic or international. On the create page the switch follows the title, on when it starts with "Íslandsmeistaramót", "Bikarmeistaramót" or "Bikarmót" (ignoring case and leading spaces), until the admin changes the switch. The `AddMeetRegistrationOpensOnAndIsChampionship` migration marked the existing domestic meets whose titles start that way (ignoring case); the title is never read again, so a typo cannot change who may compete.
 
+### Meet age groups
+
+`Meet.AgeGroups` says which **age groups** a meet is for ("Mótið er fyrir" in the meet form, panel "Skráning"). There are three fixed groups, stored as one flags value (`MeetAgeGroups` in `Contracts`): **juniors** ("Unglinga" in the form), the **open class** ("Opinn flokk") and **masters** ("Öldunga"). Any combination may be saved, on domestic and international meets alike, and it is stored as checked. Existing meets have none set (the `AddMeetAgeGroups` migration).
+
+A meet with no group or all three is **open to everyone**. A meet with one or two groups is **limited**, and shows one label per group, in the order "Unglingar", "Opinn flokkur", "Öldungar": as pills on the front page cards and the meet list rows, and as tags in the meet page header (and in the form's preview, as the boxes are checked). An open meet shows no label.
+
+Each group maps to the age-category slugs (§ Age-category slug) it covers: juniors to `subjunior` and `junior`, open to `open`, masters to `masters1`–`masters4`. A meet open to everyone covers all seven. `MeetAgeGroupsExtensions` in `Contracts` is the one place that holds the labels and the mapping.
+
 ---
 
 ### Unknown body weights

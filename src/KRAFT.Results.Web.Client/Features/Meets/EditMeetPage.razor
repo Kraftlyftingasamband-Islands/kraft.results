@@ -65,7 +65,8 @@
             meet.IsClassic,
             meet.IsInternational,
             meet.RegistrationOpensOn,
-            meet.IsChampionship);
+            meet.IsChampionship,
+            meet.AgeGroups);
 
         return new EditMeetData(initialValues, meetTypes);
     }
@@ -100,7 +101,8 @@
                 values.IsRaw,
                 values.IsInternational,
                 values.RegistrationOpensOn,
-                values.IsChampionship);
+                values.IsChampionship,
+                values.AgeGroups);
             HttpResponseMessage response = await HttpClient.PutAsJsonAsync($"/meets/{Slug}", command);
 
             if (response.StatusCode == HttpStatusCode.NotFound)

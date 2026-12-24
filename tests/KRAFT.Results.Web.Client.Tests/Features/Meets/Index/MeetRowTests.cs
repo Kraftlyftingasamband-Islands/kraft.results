@@ -184,6 +184,29 @@ public sealed class MeetRowTests : IDisposable
         cut.FindAll(".meet-row-live").ShouldBeEmpty();
     }
 
+    [Fact]
+    public void ShowsAgeGroupPillsAfterKind_WhenMeetIsLimited()
+    {
+        // Act
+        IRenderedComponent<MeetRow> cut = Render(MakeMeet() with { AgeGroups = MeetAgeGroups.Open });
+
+        // Assert
+        AngleSharp.Dom.IElement pill = cut.Find(".meet-row-kind + .esc-pill--age-group");
+        pill.TextContent.ShouldBe("Opinn flokkur");
+    }
+
+    [Theory]
+    [InlineData(MeetAgeGroups.None)]
+    [InlineData(MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters)]
+    public void ShowsNoAgeGroupPill_WhenMeetIsOpenToEveryone(MeetAgeGroups ageGroups)
+    {
+        // Act
+        IRenderedComponent<MeetRow> cut = Render(MakeMeet() with { AgeGroups = ageGroups });
+
+        // Assert
+        cut.FindAll(".esc-pill--age-group").Count.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -202,7 +225,8 @@ public sealed class MeetRowTests : IDisposable
             IsInternational: false,
             IsUpcoming: false,
             IsOngoing: false,
-            ParticipantCount: 38);
+            ParticipantCount: 38,
+            AgeGroups: MeetAgeGroups.None);
 
     private IRenderedComponent<MeetRow> Render(MeetSummary meet) =>
         _context.Render<MeetRow>(p => p.Add(c => c.Meet, meet));

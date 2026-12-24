@@ -44,7 +44,8 @@ internal static class MeetQueries
                 m.Category,
                 m.IsRaw,
                 m.IsInternational,
-                m.Participations.Count))
+                m.Participations.Count,
+                m.AgeGroups))
             .ToListAsync(cancellationToken);
 
         return raw

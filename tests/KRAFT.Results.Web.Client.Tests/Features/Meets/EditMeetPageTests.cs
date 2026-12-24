@@ -369,16 +369,78 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find("#registration-opens-on").GetAttribute("aria-invalid").ShouldBe("true");
     }
 
+    [Fact]
+    public void ShowsStoredAgeGroups_WhenLoaded()
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Juniors | MeetAgeGroups.Masters);
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("#age-group-juniors").HasAttribute("checked").ShouldBeTrue();
+            cut.Find("#age-group-open").HasAttribute("checked").ShouldBeFalse();
+            cut.Find("#age-group-masters").HasAttribute("checked").ShouldBeTrue();
+            cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public void KeepsAllThreeAgeGroups_WhenSaved()
+    {
+        // Arrange
+        MeetAgeGroups everyGroup = MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters;
+        RegisterHttpClient(ageGroups: everyGroup);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.AgeGroups.ShouldBe(everyGroup);
+        });
+    }
+
+    [Fact]
+    public void SendsNoAgeGroups_WhenEveryGroupIsUnchecked()
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Open);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("#age-group-open").Change(false);
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.AgeGroups.ShouldBe(MeetAgeGroups.None);
+        });
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null)
+    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null, MeetAgeGroups ageGroups = MeetAgeGroups.None)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, registrationOpensOn, isChampionship, putErrorCode, command => _sentCommand = command);
+        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, registrationOpensOn, isChampionship, putErrorCode, ageGroups, command => _sentCommand = command);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -410,6 +472,7 @@ public sealed class EditMeetPageTests : IDisposable
         DateOnly? registrationOpensOn,
         bool isChampionship,
         string? putErrorCode,
+        MeetAgeGroups ageGroups,
         Action<UpdateMeetCommand> onPut) : HttpMessageHandler
     {
         private readonly MeetDetails _meet = new(
@@ -436,7 +499,8 @@ public sealed class EditMeetPageTests : IDisposable
             IsUpcoming: false,
             IsInternational: isInternational,
             RegistrationOpensOn: registrationOpensOn,
-            IsChampionship: isChampionship);
+            IsChampionship: isChampionship,
+            AgeGroups: ageGroups);
 
         private readonly List<MeetTypeSummary> _meetTypes =
         [

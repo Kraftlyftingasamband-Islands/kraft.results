@@ -21,6 +21,7 @@ internal sealed class UpdateMeetCommandBuilder
     private bool _isInternational;
     private DateOnly? _registrationOpensOn;
     private bool _isChampionship;
+    private MeetAgeGroups _ageGroups;
 
     public UpdateMeetCommandBuilder WithTitle(string title)
     {
@@ -124,6 +125,12 @@ internal sealed class UpdateMeetCommandBuilder
         return this;
     }
 
+    public UpdateMeetCommandBuilder WithAgeGroups(MeetAgeGroups ageGroups)
+    {
+        _ageGroups = ageGroups;
+        return this;
+    }
+
     public UpdateMeetCommand Build() =>
         new(
             _title,
@@ -142,5 +149,6 @@ internal sealed class UpdateMeetCommandBuilder
             _isRaw,
             _isInternational,
             _registrationOpensOn,
-            _isChampionship);
+            _isChampionship,
+            _ageGroups);
 }

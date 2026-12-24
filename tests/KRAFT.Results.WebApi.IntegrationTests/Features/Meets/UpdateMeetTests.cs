@@ -529,6 +529,32 @@ public sealed class UpdateMeetTests(CollectionFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task StoresAgeGroups_WhenChanged()
+    {
+        // Arrange
+        string slug = await CreateMeetAsync();
+        UpdateMeetCommand command = new UpdateMeetCommandBuilder()
+            .WithAgeGroups(MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters)
+            .Build();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{slug}", command, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{BasePath}/{slug}", CancellationToken.None);
+            details.ShouldNotBeNull();
+            details.AgeGroups.ShouldBe(MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+        }
+    }
+
     private async Task<string> CreateMeetAsync()
     {
         CreateMeetCommand createCommand = new CreateMeetCommandBuilder().Build();

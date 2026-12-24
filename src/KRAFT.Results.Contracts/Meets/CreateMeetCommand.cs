@@ -22,4 +22,5 @@ public sealed record class CreateMeetCommand(
     bool IsRaw = false,
     bool IsInternational = false,
     DateOnly? RegistrationOpensOn = null,
-    bool IsChampionship = false);
+    bool IsChampionship = false,
+    MeetAgeGroups AgeGroups = MeetAgeGroups.None);

@@ -11,7 +11,8 @@ internal sealed record MeetProjection(
     MeetCategory Category,
     bool IsRaw,
     bool IsInternational,
-    int ParticipantCount)
+    int ParticipantCount,
+    MeetAgeGroups AgeGroups)
 {
     // An unset end date is stored as 0001-01-01 or as the start date; both mean a one-day meet.
     private DateOnly LastDay => EndDate > StartDate ? EndDate : StartDate;
@@ -31,5 +32,6 @@ internal sealed record MeetProjection(
             IsInternational,
             StartDate > today,
             StartDate <= today && today <= LastDay,
-            ParticipantCount);
+            ParticipantCount,
+            AgeGroups);
 }
