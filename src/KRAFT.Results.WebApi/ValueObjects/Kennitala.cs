@@ -1,6 +1,5 @@
-using System.Globalization;
-
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Abstractions;
 
 namespace KRAFT.Results.WebApi.ValueObjects;
@@ -36,34 +35,10 @@ internal sealed class Kennitala : ValueObject<string>
             ? trimmed.Remove(6, 1)
             : trimmed;
 
-        if (digits.Length != Length || !digits.All(char.IsAsciiDigit))
+        if (KennitalaDateOfBirth.Read(digits) is not DateOnly dateOfBirth)
         {
             return Invalid;
         }
-
-        int? century = digits[9] switch
-        {
-            '8' => 1800,
-            '9' => 1900,
-            '0' => 2000,
-            _ => null,
-        };
-
-        if (century is null)
-        {
-            return Invalid;
-        }
-
-        int day = int.Parse(digits[..2], CultureInfo.InvariantCulture);
-        int month = int.Parse(digits[2..4], CultureInfo.InvariantCulture);
-        int year = century.Value + int.Parse(digits[4..6], CultureInfo.InvariantCulture);
-
-        if (month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month))
-        {
-            return Invalid;
-        }
-
-        DateOnly dateOfBirth = new(year, month, day);
 
         if (dateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow))
         {

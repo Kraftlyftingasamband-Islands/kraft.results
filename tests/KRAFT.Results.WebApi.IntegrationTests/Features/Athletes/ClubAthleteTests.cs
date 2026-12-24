@@ -3,9 +3,11 @@ using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Clubs;
+using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
@@ -239,6 +241,52 @@ public sealed class ClubAthleteTests(CollectionFixture fixture) : IAsyncDisposab
     }
 
     [Fact]
+    public async Task Create_ReturnsBadRequest_WhenJoiningDateIsMissing()
+    {
+        // Arrange
+        (_, string clubSlug, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        Contracts.Athletes.CreateClubAthleteCommand command = Command(NewKennitala(), Today.AddYears(-1)) with { ClubStartDate = null };
+
+        // Act
+        HttpResponseMessage response = await PostAsync(clubAdmin.Client, clubSlug, command);
+
+        // Assert
+        await ShouldBeErrorAsync(response, HttpStatusCode.BadRequest, ErrorCodes.ClubHistoryStartDateRequired);
+        (await CountAsync(command)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Create_SavesFutureJoiningDate_ForGlobalAdmin()
+    {
+        // Arrange
+        (_, string clubSlug, _) = await CreateClubWithAdminAsync();
+        DateOnly joined = Today.AddDays(10);
+
+        // Act
+        HttpResponseMessage response = await PostAsync(_admin, clubSlug, Command(NewKennitala(), joined));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        CreateAthleteResponse? created = await response.Content.ReadFromJsonAsync<CreateAthleteResponse>(CancellationToken.None);
+        (await GetEntriesAsync(created!.Slug)).Single().StartDate.ShouldBe(joined);
+    }
+
+    [Fact]
+    public async Task Create_DoesNotMarkTheDate_ForGlobalAdmin()
+    {
+        // Arrange
+        (_, string clubSlug, _) = await CreateClubWithAdminAsync();
+
+        // Act
+        CreateAthleteResponse created = await CreateAsync(_admin, clubSlug, Today.AddYears(-1));
+
+        // Assert
+        AthleteClubHistoryEntryDetails entry = (await GetEntriesAsync(created.Slug)).Single();
+        entry.ClubEntered.ShouldBeNull();
+        entry.CreatedBy.ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task Create_ReturnsBadRequest_WhenKennitalaIsInvalid()
     {
         // Arrange
@@ -359,6 +407,27 @@ public sealed class ClubAthleteTests(CollectionFixture fixture) : IAsyncDisposab
     }
 
     [Fact]
+    public async Task Correct_ReturnsConflictAndChangesNothing_WhenClubMovesDatePastAResult()
+    {
+        // Arrange
+        (int clubId, _, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        DateOnly recorded = Today.AddYears(-1);
+        string lifter = await NominationTestApi.CreateLifterAsync(_admin, clubId, clubStartDate: recorded);
+        int meetId = await CreatePastMeetAsync(Today.AddDays(-30));
+        await AddParticipantAsync(meetId, lifter);
+        int entryId = (await GetEntriesAsync(lifter)).Single().ClubHistoryEntryId;
+
+        // Act
+        HttpResponseMessage response = await CorrectAsync(clubAdmin.Client, lifter, entryId, clubId, Today.AddDays(-10));
+
+        // Assert
+        await ShouldBeErrorAsync(response, HttpStatusCode.Conflict, ErrorCodes.ClubHistoryResultWouldLoseClub);
+        AthleteClubHistoryEntryDetails entry = (await GetEntriesAsync(lifter)).Single();
+        entry.StartDate.ShouldBe(recorded);
+        entry.ClubEntered.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Correct_ClearsTheMark_WhenGlobalAdminCorrectsLater()
     {
         // Arrange
@@ -473,7 +542,7 @@ public sealed class ClubAthleteTests(CollectionFixture fixture) : IAsyncDisposab
 
     private static string NewKennitala() => KennitalaTestApi.KennitalaFor(KennitalaTestApi.RandomDateOfBirth());
 
-    private static Contracts.Athletes.CreateClubAthleteCommand Command(string kennitala, DateOnly clubStartDate) =>
+    private static Contracts.Athletes.CreateClubAthleteCommand Command(string kennitala, DateOnly? clubStartDate) =>
         new(kennitala, "Nanna", $"Nýliðadóttir{Guid.NewGuid():N}"[..24], "f", "ISL", clubStartDate);
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, string clubSlug, Contracts.Athletes.CreateClubAthleteCommand command) =>
@@ -498,6 +567,26 @@ public sealed class ClubAthleteTests(CollectionFixture fixture) : IAsyncDisposab
         HttpResponseMessage response = await PostAsync(client, clubSlug, Command(NewKennitala(), joined));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<CreateAthleteResponse>(CancellationToken.None))!;
+    }
+
+    private async Task<int> CreatePastMeetAsync(DateOnly startDate)
+    {
+        CreateMeetCommand command = new CreateMeetCommandBuilder().WithStartDate(startDate).Build();
+        HttpResponseMessage response = await _admin.PostAsJsonAsync("/meets", command, CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+        string slug = response.Headers.Location!.ToString().TrimStart('/');
+        MeetDetails? details = await _admin.GetFromJsonAsync<MeetDetails>($"/meets/{slug}", CancellationToken.None);
+        return details!.MeetId;
+    }
+
+    private async Task AddParticipantAsync(int meetId, string athleteSlug)
+    {
+        AddParticipantCommand command = new AddParticipantCommandBuilder()
+            .WithAthleteSlug(athleteSlug)
+            .WithBodyWeight(82.5m)
+            .Build();
+        HttpResponseMessage response = await _admin.PostAsJsonAsync($"/meets/{meetId}/participants", command, CancellationToken.None);
+        response.EnsureSuccessStatusCode();
     }
 
     private async Task<List<AthleteClubHistoryEntryDetails>> GetEntriesAsync(string slug) =>

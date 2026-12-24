@@ -1,4 +1,4 @@
-using System.Globalization;
+using KRAFT.Results.Contracts.Athletes;
 
 namespace KRAFT.Results.Web.Client.Features.Meets.Registrations;
 
@@ -20,35 +20,6 @@ internal static class ClubLifterText
     internal static string CorrectedDateNotice(DateOnly previous) =>
         $"Var {DisplayFormat.Date(previous)}. KRAFT sér að félagið breytti dagsetningunni.";
 
-    // The date of birth in a kennitala: DDMMYY and a century digit, as the API reads it.
     internal static DateOnly? DateOfBirthIn(string? kennitala)
-    {
-        string digits = (kennitala ?? string.Empty).Trim().Replace("-", string.Empty, StringComparison.Ordinal);
-
-        if (digits.Length != 10 || !digits.All(char.IsAsciiDigit))
-        {
-            return null;
-        }
-
-        int? century = digits[9] switch
-        {
-            '8' => 1800,
-            '9' => 1900,
-            '0' => 2000,
-            _ => null,
-        };
-
-        if (century is null)
-        {
-            return null;
-        }
-
-        int day = int.Parse(digits[..2], CultureInfo.InvariantCulture);
-        int month = int.Parse(digits[2..4], CultureInfo.InvariantCulture);
-        int year = century.Value + int.Parse(digits[4..6], CultureInfo.InvariantCulture);
-
-        return month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month)
-            ? new DateOnly(year, month, day)
-            : null;
-    }
+        => KennitalaDateOfBirth.Read((kennitala ?? string.Empty).Trim().Replace("-", string.Empty, StringComparison.Ordinal));
 }

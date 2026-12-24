@@ -33,6 +33,7 @@ public static class ErrorCodes
     public const string ClubHistoryResultWouldLoseClub = "ClubHistory.ResultWouldLoseClub";
     public const string ClubHistoryAthleteIsClubAdmin = "ClubHistory.AthleteIsClubAdmin";
     public const string ClubHistoryStartDateInFuture = "ClubHistory.StartDateInFuture";
+    public const string ClubHistoryStartDateRequired = "ClubHistory.StartDateRequired";
 
     public const string ClubAdminsClubNotIcelandic = "ClubAdmins.ClubNotIcelandic";
     public const string ClubAdminsLastClubAdmin = "ClubAdmins.LastClubAdmin";

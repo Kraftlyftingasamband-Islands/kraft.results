@@ -49,10 +49,10 @@ internal sealed class Athlete : AggregateRoot
     internal static Result<Athlete> Create(User creator, string firstName, string lastName, string gender, Country country, DateOnly? dateOfBirth, Club club, DateOnly clubStartDate) =>
         Create(creator, firstName, lastName, gender, country, dateOfBirth, kennitala: null, club, clubStartDate, clubEnteredStartDate: false);
 
-    // A club adds its own new lifter: the date of birth comes from the kennitala, and the joining date the club
-    // entered is marked for KRAFT (DOMAIN.md § Club history).
-    internal static Result<Athlete> CreateForClub(User creator, Kennitala kennitala, string firstName, string lastName, string gender, Country country, Club club, DateOnly clubStartDate) =>
-        Create(creator, firstName, lastName, gender, country, kennitala.DateOfBirth, kennitala, club, clubStartDate, clubEnteredStartDate: true);
+    // A lifter added to a club with a kennitala: the date of birth comes from the kennitala. A joining date a club
+    // admin entered is marked for KRAFT (DOMAIN.md § Club history).
+    internal static Result<Athlete> CreateForClub(User creator, Kennitala kennitala, string firstName, string lastName, string gender, Country country, Club club, DateOnly clubStartDate, bool enteredByClub) =>
+        Create(creator, firstName, lastName, gender, country, kennitala.DateOfBirth, kennitala, club, clubStartDate, clubEnteredStartDate: enteredByClub);
 
     internal void AddBan(Ban ban)
     {

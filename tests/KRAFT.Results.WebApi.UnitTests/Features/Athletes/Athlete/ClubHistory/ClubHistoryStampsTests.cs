@@ -168,7 +168,7 @@ public sealed class ClubHistoryStampsTests
     {
         WebApi.Features.Athletes.Athlete athlete = enteredByClub
             ? WebApi.Features.Athletes.Athlete.CreateForClub(
-                creator, Kennitala.Create("0101902009").FromResult(), "John", "Doe", "m", Country.Iceland, _club, Joined).FromResult()
+                creator, Kennitala.Create("0101902009").FromResult(), "John", "Doe", "m", Country.Iceland, _club, Joined, enteredByClub: true).FromResult()
             : WebApi.Features.Athletes.Athlete.Create(
                 creator, "John", "Doe", "m", Country.Iceland, null, _club, Joined).FromResult();
         Helpers.ParticipationTestHelper.SetProperty(athlete.ClubHistory.Single(), nameof(ClubHistoryEntry.ClubHistoryEntryId), 1);

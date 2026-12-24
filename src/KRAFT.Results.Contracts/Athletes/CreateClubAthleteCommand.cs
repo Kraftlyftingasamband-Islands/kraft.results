@@ -7,4 +7,4 @@ public sealed record class CreateClubAthleteCommand(
     string LastName,
     string Gender,
     string CountryCode,
-    DateOnly ClubStartDate);
+    DateOnly? ClubStartDate);

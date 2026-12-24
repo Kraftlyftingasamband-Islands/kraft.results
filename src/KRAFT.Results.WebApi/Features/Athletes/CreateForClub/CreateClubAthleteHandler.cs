@@ -36,7 +36,13 @@ internal sealed class CreateClubAthleteHandler(
             return accessResult.Error;
         }
 
-        User creator = accessResult.FromResult().Caller;
+        ClubAdminAccess access = accessResult.FromResult();
+
+        if (command.ClubStartDate is not DateOnly clubStartDate)
+        {
+            return ClubHistoryErrors.StartDateRequired;
+        }
+
         Result<Kennitala> kennitalaResult = Kennitala.Create(command.Kennitala ?? string.Empty);
 
         if (kennitalaResult.IsFailure)
@@ -47,7 +53,8 @@ internal sealed class CreateClubAthleteHandler(
         Kennitala kennitala = kennitalaResult.FromResult();
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
-        if (command.ClubStartDate > today)
+        // Global admins may record a future date, as on the admin endpoints (DOMAIN.md § Club history).
+        if (!access.IsGlobalAdmin && clubStartDate > today)
         {
             return ClubHistoryErrors.StartDateInFuture;
         }
@@ -60,14 +67,15 @@ internal sealed class CreateClubAthleteHandler(
         }
 
         Result<Athlete> athleteResult = Athlete.CreateForClub(
-            creator,
+            access.Caller,
             kennitala,
             command.FirstName ?? string.Empty,
             command.LastName ?? string.Empty,
             command.Gender ?? string.Empty,
             countryResult.FromResult(),
             club,
-            command.ClubStartDate);
+            clubStartDate,
+            enteredByClub: !access.IsGlobalAdmin);
 
         if (athleteResult.IsFailure)
         {
