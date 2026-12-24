@@ -155,6 +155,17 @@ app.MapGet("/athletes/visual-review-athlete/clubhistory", () => Fixture("athlete
 app.MapGet("/athletes/visual-review-athlete/clubhistory/entries", () => Fixture("athlete-club-history-entries.json"));
 app.MapGet("/teams/visual-review-club", () => Fixture("club.json"));
 app.MapGet("/meets", () => Results.Text("[]", "application/json"));
+app.MapGet("/users/1/edit", () => Fixture("user-edit.json"));
+app.MapPut("/users/{userId:int}", () => Results.Ok());
+app.MapPatch("/users/{userId:int}/role", () => Results.Ok());
+app.MapPut("/users/{userId:int}/club-admin", async (HttpRequest request) =>
+{
+    using StreamReader reader = new(request.Body);
+    string body = await reader.ReadToEndAsync();
+    return body.Contains("\"confirmed\":true", StringComparison.Ordinal)
+        ? Results.Ok()
+        : Results.Text("{\"code\":\"ClubAdmins.LastClubAdmin\",\"description\":\"The user is the club's last admin.\"}", "application/json", statusCode: StatusCodes.Status409Conflict);
+});
 app.MapFallback(() => Results.NotFound());
 
 await app.RunAsync();
