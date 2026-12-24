@@ -76,7 +76,7 @@ internal static class NominationQueries
     }
 
     // The meet's unanswered requests with the classes asked for, for the given lifters or, without them, every lifter.
-    internal static Task<List<NominationRequestRow>> GetRequestRowsAsync(
+    internal static async Task<List<NominationRequestRow>> GetRequestRowsAsync(
         this DbContext dbContext,
         int meetId,
         IReadOnlyCollection<int>? athleteIds,
@@ -89,7 +89,7 @@ internal static class NominationQueries
             requests = requests.Where(n => athleteIds.Contains(n.AthleteId));
         }
 
-        return requests
+        List<NominationRequestRow> rows = await requests
             .Join(dbContext.Set<AgeCategory>(), n => n.AgeCategoryId, c => c.AgeCategoryId, (n, c) => new { Nomination = n, AgeCategory = c })
             .Join(
                 dbContext.Set<WeightCategory>(),
@@ -102,8 +102,9 @@ internal static class NominationQueries
                     x.AgeCategory.Slug ?? string.Empty,
                     w.WeightCategoryId,
                     w.Title))
-            .OrderBy(r => r.RequestedOn)
             .ToListAsync(cancellationToken);
+
+        return [.. rows.OrderBy(r => r.RequestedOn).ThenBy(r => r.NominationId)];
     }
 
     // "Keppti ekki" shows once the meet's last day has passed and the meet has actual results (DOMAIN.md § Has actual
