@@ -10,10 +10,12 @@ using KRAFT.Results.WebApi.Features.Athletes.Delete;
 using KRAFT.Results.WebApi.Features.Athletes.Get;
 using KRAFT.Results.WebApi.Features.Athletes.GetDetails;
 using KRAFT.Results.WebApi.Features.Athletes.GetEditDetails;
+using KRAFT.Results.WebApi.Features.Athletes.GetKennitala;
 using KRAFT.Results.WebApi.Features.Athletes.GetOverview;
 using KRAFT.Results.WebApi.Features.Athletes.GetParticipations;
 using KRAFT.Results.WebApi.Features.Athletes.GetPersonalBests;
 using KRAFT.Results.WebApi.Features.Athletes.GetRecords;
+using KRAFT.Results.WebApi.Features.Athletes.SetKennitala;
 using KRAFT.Results.WebApi.Features.Athletes.Update;
 
 namespace KRAFT.Results.WebApi.Features.Athletes;
@@ -43,6 +45,8 @@ internal static class AthleteEndpoints
         group.MapUpdateAthleteEndpoint();
         group.MapGetAthleteClaimStateEndpoint();
         group.MapRequestAthleteClaimEndpoint();
+        group.MapGetAthleteKennitalaEndpoint();
+        group.MapSetAthleteKennitalaEndpoint();
 
         return group;
     }

@@ -121,6 +121,59 @@ public sealed class AthleteResultInputsChangeTests(CollectionFixture fixture) : 
         (await HoldsRecordAsync(athleteSlug, "open")).ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task MovesRecordToAgeSlotOfKennitala_WhenKennitalaFillsMissingDateOfBirth()
+    {
+        // Arrange — the date of birth is cleared without its domain event, so the junior record stays
+        CreateAthleteCommand athlete = await SeedRecordHolderAsync(JuniorDateOfBirth);
+        string athleteSlug = SlugOf(athlete);
+        await fixture.ExecuteSqlAsync($"UPDATE Athletes SET DateOfBirth = NULL WHERE Slug = {athleteSlug}");
+
+        (await HoldsRecordAsync(athleteSlug, "junior")).ShouldBeTrue();
+
+        // Act
+        await KennitalaTestApi.SaveAsync(_authorizedHttpClient, athleteSlug, KennitalaTestApi.KennitalaFor(Masters1DateOfBirth));
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        (await HoldsRecordAsync(athleteSlug, "junior")).ShouldBeFalse();
+        (await HoldsRecordAsync(athleteSlug, "masters1")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ReturnsKennitalaFromNoOtherAthleteEndpoint()
+    {
+        // Arrange
+        CreateAthleteCommand athlete = await SeedRecordHolderAsync(JuniorDateOfBirth);
+        string athleteSlug = SlugOf(athlete);
+        string kennitala = KennitalaTestApi.KennitalaFor(JuniorDateOfBirth);
+        await KennitalaTestApi.SaveAsync(_authorizedHttpClient, athleteSlug, kennitala);
+        string[] paths =
+        [
+            "/athletes",
+            $"/athletes?search={Uri.EscapeDataString(athlete.LastName)}",
+            $"/athletes/{athleteSlug}",
+            $"/athletes/{athleteSlug}/edit",
+            $"/athletes/{athleteSlug}/participations",
+            $"/athletes/{athleteSlug}/records",
+            $"/meets/{_meetSlugs[^1]}/participations",
+            $"/rankings?discipline=total&year={MeetDate.Year}&gender=m&equipmentType=classic&pageSize=500",
+        ];
+
+        foreach (string path in paths)
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.GetAsync(path, CancellationToken.None);
+            string body = await response.Content.ReadAsStringAsync(CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, path);
+            body.ShouldNotBe("[]", path);
+            body.ShouldNotContain(kennitala, customMessage: path);
+            body.ShouldNotContain(kennitala[6..], customMessage: path);
+        }
+    }
+
     private static string SlugOf(CreateAthleteCommand athlete) =>
         Slug.Create($"{athlete.FirstName} {athlete.LastName}");
 

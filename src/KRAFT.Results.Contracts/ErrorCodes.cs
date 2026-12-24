@@ -16,6 +16,12 @@ public static class ErrorCodes
     public const string AthleteClaimsUserHasClaim = "AthleteClaims.UserHasClaim";
     public const string AthleteClaimsNotOwner = "AthleteClaims.NotOwner";
 
+    public const string KennitalaInvalid = "Kennitala.Invalid";
+    public const string KennitalaDateOfBirthMismatch = "Kennitala.DateOfBirthMismatch";
+    public const string KennitalaTaken = "Kennitala.Taken";
+    public const string KennitalaForbidden = "Kennitala.Forbidden";
+    public const string KennitalaOnlyGlobalAdminChanges = "Kennitala.OnlyGlobalAdminChanges";
+
     public const string ClubHistoryOneSwitchPerYear = "ClubHistory.OneSwitchPerYear";
     public const string ClubHistoryDuplicateStartDate = "ClubHistory.DuplicateStartDate";
     public const string ClubHistorySameClubInARow = "ClubHistory.SameClubInARow";

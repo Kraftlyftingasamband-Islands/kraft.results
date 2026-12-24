@@ -17,6 +17,16 @@ internal sealed class AthleteConfiguration : IEntityTypeConfiguration<Athlete>
         builder.HasIndex(e => e.Slug, "IX_Athletes_Slug_Unique")
             .IsUnique();
 
+        builder.HasIndex(e => e.Kennitala, "IX_Athletes_Kennitala_Unique")
+            .IsUnique()
+            .HasFilter("[Kennitala] IS NOT NULL");
+
+        builder.Property(e => e.Kennitala)
+            .HasConversion(x => x!.Value, x => Kennitala.FromDatabase(x))
+            .HasMaxLength(10)
+            .IsFixedLength()
+            .IsUnicode(false);
+
         builder.Property(e => e.Country)
             .HasConversion(x => x.Value, x => Country.Parse(x))
             .HasColumnName("CountryCode")
