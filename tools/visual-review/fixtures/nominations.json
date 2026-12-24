@@ -21,7 +21,55 @@
       "birthYear": 2005,
       "ageCategorySlug": "junior",
       "ageCategory": "Unglingaflokkur",
-      "weightCategory": "63"
+      "weightCategoryId": 3,
+      "weightCategory": "63",
+      "canChange": true,
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        },
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ]
     },
     {
       "nominationId": 8,
@@ -30,7 +78,55 @@
       "birthYear": 2008,
       "ageCategorySlug": "junior",
       "ageCategory": "Unglingaflokkur",
-      "weightCategory": "76"
+      "weightCategoryId": 7,
+      "weightCategory": "76",
+      "canChange": true,
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        },
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ]
     }
   ],
   "others": [

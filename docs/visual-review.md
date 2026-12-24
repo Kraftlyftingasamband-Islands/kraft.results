@@ -39,7 +39,9 @@ Capture:
 - <http://localhost:5100/claims> — "Beiðnir" (Admin role): four waiting claims, two of them for the same athlete, and three answered ones with "Sýna fleiri"; `curl -X POST localhost:5199/visual-review/claims/empty/true` shows the empty lists
 - <http://localhost:5100/claims> also shows "Bíða svars frá KRAFT" (claims 11 and 14) and "Bíða svars frá félagi" (the two claims on Guðrún Helgadóttir)
 - <http://localhost:5100/my-club> — "Mitt félag", signed in as any user: `curl -X POST localhost:5199/visual-review/club-admin/1` makes the user an admin of Stjarnan with another admin, a waiting claim and a linked user; `/2` makes them its last admin ("Hætta sem stjórnandi" disabled); `/0` resets, and the page says it is only for club admins
-- <http://localhost:5100/meets/visual-review-meet/registrations> — "Skrá keppendur" for Stjarnan (club admin, `curl -X POST localhost:5199/visual-review/club-admin/1` first): two registered lifters with "Afturkalla", a lifter to register, two lacking a kennitala and three refused; `curl -X POST localhost:5199/visual-review/nominations/closed/true` shows it after the deadline, where the "Afturkalla" dialog says only KRAFT can register the lifter again
+- <http://localhost:5100/my-club> with `/visual-review/club-admin/1` starts with "Næstu mót": a closed meet with "Skoða skráningu" and an open one with "Skrá keppendur"; with `/2` it shows "Engin mót eru opin fyrir skráningu" and the next meet to open
+- <http://localhost:5100/meets/visual-review-upcoming> — an upcoming domestic meet open for registration; as a club admin (`/visual-review/club-admin/1`) it shows the bar "Stjarnan: 2 skráðir" with "Skrá keppendur"
+- <http://localhost:5100/meets/visual-review-meet/registrations> — "Skrá keppendur" for Stjarnan (club admin, `curl -X POST localhost:5199/visual-review/club-admin/1` first): two registered lifters with "Breyta" (opens "Breyta skráningu") and "Afturkalla", a lifter to register, two lacking a kennitala and three refused; `curl -X POST localhost:5199/visual-review/nominations/closed/true` shows it after the deadline, where the "Afturkalla" dialog says only KRAFT can register the lifter again
 - <http://localhost:5100/rankings> — rankings with 40 fictional lifters (`?discipline=squat&equipmentType=all&year=all` for the squat labels, equipped marks and all years; the strength map shows under the podium, and below rank 10 on a phone)
 
 ## Why these settings
@@ -69,6 +71,7 @@ Capture:
 | `GET`, `PUT /athletes/visual-review-athlete/kennitala` | one kennitala held in memory; `010190-…` answers 409, a date other than `150394` answers 400; `POST /visual-review/kennitala/clear` removes it |
 | `GET /teams/stjarnan/admin-panel` | `fixtures/club-admin-panel.json` or `club-admin-panel-last.json` (`ClubAdminPanel`), 403 for no club; `POST /visual-review/club-admin/{0\|1\|2}` picks one and sets `administeredClub` on `GET /users/me` |
 | `GET /meets/visual-review-meet/nominations` | `fixtures/nominations.json` or `nominations-closed.json` (`MeetNominations`); `POST /visual-review/nominations/closed/{true\|false}` picks one |
+| `GET /meets/visual-review-upcoming`, `.../participations`, `.../nominations` | `fixtures/meet-upcoming.json`, `participations-empty.json`, `nominations.json` |
 | `GET /claims/waiting`, `GET /claims/answered` | `fixtures/claims-waiting.json`, `fixtures/claims-answered.json`; `POST /visual-review/claims/empty/{true\|false}` empties both |
 | `GET /meets/{slug}/team-points` | empty standings (not called: `showTeamPoints` is false) |
 | `GET /athletes?search=` | `fixtures/athlete-search.json` (`AthleteSummary[]`, one lifter with a club, one without); `[]` without a search |

@@ -4,7 +4,18 @@
   "title": "Stjarnan",
   "waitingClaims": [],
   "admins": [
-    {"userId":1,"name":"Anna Prófdóttir","appointedOn":"2027-01-04T10:00:00Z","appointedBy":"KRAFT","isCaller":true}
+    {
+      "userId": 1,
+      "name": "Anna Prófdóttir",
+      "appointedOn": "2027-01-04T10:00:00Z",
+      "appointedBy": "KRAFT",
+      "isCaller": true
+    }
   ],
-  "linkedUsers": []
+  "linkedUsers": [],
+  "upcomingMeets": [],
+  "nextOpening": {
+    "title": "Bikarmeistaramót í klassískum kraftlyftingum",
+    "registrationOpensOn": "2027-03-10"
+  }
 }
