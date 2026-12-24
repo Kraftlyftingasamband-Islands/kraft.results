@@ -221,6 +221,16 @@ string AdministeredClub() => clubAdminState == 0 ? "null" : "{\"slug\":\"stjarna
 app.MapGet("/users/me", () => claimOffer == 2
     ? Results.Text($"{{\"athlete\":{{\"slug\":\"visual-review-athlete\",\"name\":\"Sigríður Jónsdóttir\"}},\"administeredClub\":{AdministeredClub()}}}", "application/json")
     : Results.Text($"{{\"athlete\":null,\"administeredClub\":{AdministeredClub()}}}", "application/json"));
+app.MapGet("/dashboard", () => Fixture("dashboard.json"));
+
+// The numbers in the menu and the notices on the front page: the club's while the user is a club admin, and
+// KRAFT's (read only for the Admin role) unless the claims are emptied.
+app.MapGet("/users/me/waiting-requests", () =>
+{
+    string club = clubAdminState == 0 ? "null" : "{\"count\":2,\"nextDeadline\":\"2027-01-16\"}";
+    string kraft = claimsEmpty ? "{\"count\":0,\"nextDeadline\":null}" : "{\"count\":2,\"nextDeadline\":\"2027-01-20\"}";
+    return Results.Text($"{{\"club\":{club},\"kraft\":{kraft}}}", "application/json");
+});
 app.MapPost("/visual-review/club-admin/{state:int}", (int state) =>
 {
     clubAdminState = state;
