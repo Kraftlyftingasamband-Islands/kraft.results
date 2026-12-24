@@ -1,4 +1,3 @@
-using KRAFT.Results.WebApi.Features.EraWeightCategories;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
@@ -16,12 +15,8 @@ internal sealed class WeightCategoryResolver(ResultsDbContext dbContext)
         decimal bodyWeight,
         CancellationToken cancellationToken)
     {
-        List<WeightCategory> eligibleCategories = await _dbContext.Set<EraWeightCategory>()
-            .Where(ewc => (ewc.FromDate == null || ewc.FromDate <= meetStartDate)
-                       && (ewc.ToDate == null || ewc.ToDate >= meetStartDate))
-            .Select(ewc => ewc.WeightCategory)
-            .Where(wc => wc.Gender == gender)
-            .Where(wc => !wc.JuniorsOnly || ageCategorySlug == "subjunior" || ageCategorySlug == "junior")
+        List<WeightCategory> eligibleCategories = await _dbContext.ValidOn(meetStartDate, gender)
+            .Where(WeightCategoryQueries.OpenTo(ageCategorySlug))
             .ToListAsync(cancellationToken);
 
         return WeightCategory.FindBestFit(eligibleCategories, bodyWeight);

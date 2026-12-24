@@ -14,6 +14,7 @@ internal static class MeetErrors
     internal const string SlugExistsCode = "Meets.SlugExists";
 
     internal const string MeetHasParticipationsCode = "Meets.HasParticipations";
+    internal const string MeetHasNominationsCode = ErrorCodes.MeetsHasNominations;
 
     internal const string ParticipationNotFoundCode = "Meets.ParticipationNotFound";
 
@@ -46,6 +47,10 @@ internal static class MeetErrors
     internal static readonly Error MeetHasParticipations = new(
         MeetHasParticipationsCode,
         "Cannot delete a meet that has participations.");
+
+    internal static readonly Error MeetHasNominations = new(
+        MeetHasNominationsCode,
+        "Cannot delete a meet that has active registrations.");
 
     internal static readonly Error AgeCategoryNotFound = new(
         AgeCategoryNotFoundCode,

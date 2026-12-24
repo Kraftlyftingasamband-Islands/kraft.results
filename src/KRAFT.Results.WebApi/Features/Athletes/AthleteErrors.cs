@@ -9,6 +9,7 @@ internal static class AthleteErrors
     internal const string AthleteNotFoundCode = "Athletes.NotFound";
     internal const string AthleteHasParticipationsCode = "Athletes.HasParticipations";
     internal const string AthleteHasActiveClaimCode = ErrorCodes.AthletesHasActiveClaim;
+    internal const string AthleteHasNominationsCode = ErrorCodes.AthletesHasNominations;
 
     internal static readonly Error AlreadyExists = new(
         AlreadyExistsCode,
@@ -45,4 +46,8 @@ internal static class AthleteErrors
     internal static Error AthleteHasParticipations => new(
         AthleteHasParticipationsCode,
         "Cannot delete an athlete that has participations.");
+
+    internal static Error AthleteHasNominations => new(
+        AthleteHasNominationsCode,
+        "Cannot delete an athlete that has active registrations.");
 }

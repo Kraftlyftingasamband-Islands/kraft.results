@@ -1,0 +1,20 @@
+using KRAFT.Results.WebApi.Features.Nominations.Create;
+using KRAFT.Results.WebApi.Features.Nominations.Get;
+using KRAFT.Results.WebApi.Features.Nominations.Withdraw;
+
+namespace KRAFT.Results.WebApi.Features.Nominations;
+
+internal static class NominationEndpoints
+{
+    internal static IEndpointRouteBuilder MapNominationEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        RouteGroupBuilder group = endpoints.MapGroup("/meets/{slug}/nominations")
+            .WithTags("Nominations");
+
+        group.MapGetMeetNominationsEndpoint();
+        group.MapCreateNominationEndpoint();
+        group.MapWithdrawNominationEndpoint();
+
+        return endpoints;
+    }
+}
