@@ -1,3 +1,4 @@
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.Change;
 using KRAFT.Results.WebApi.Features.Clubs.Create;
 using KRAFT.Results.WebApi.Features.Clubs.Delete;
 using KRAFT.Results.WebApi.Features.Clubs.Get;
@@ -21,6 +22,7 @@ internal static class ClubServices
         services.AddScoped<GetClubRecordsHandler>();
         services.AddScoped<UpdateClubHandler>();
         services.AddScoped<DeleteClubHandler>();
+        services.AddScoped<ChangeClubAdminHandler>();
 
         return services;
     }

@@ -55,6 +55,17 @@ Each athlete has a **club history** (`Athlete.ClubHistory`, table `dbo.ClubHisto
 
 The `AddClubHistory` migration built the histories from results: every participation with a club other than `iceland` (a placeholder for lifters with no known club), dated by the meet's start date, one club per athlete and date (the higher `ParticipationId` wins). The first result gives an entry on its meet date; each later result with another club gives an entry on its meet date, or on 1 January of its year when the previous result with a club is from an earlier year. An athlete whose stored club (not `iceland`) differed from their last entry, or who had none, got one more entry for it, marked estimated, starting on the later of the dates of `CreatedOn` and `ModifiedOn` and no earlier than the day after their last result with a club. The `iceland` club never enters a history; the later `MoveResultsOffIcelandClub` migration removed it (§ Club results and seasons).
 
+### Club admin
+
+A **club admin** ("Stjórnandi félags" on screen) is a user appointed by a global admin to act for one Icelandic club. The appointment is its own record (`ClubAdmin`, table `dbo.ClubAdmins`) linking user and club, not a role: a role has no club. Appointing gives no new access yet, and the login token carries nothing about the club.
+
+- Only a club whose country is Iceland can be chosen; any other answers 400 `ClubAdmins.ClubNotIcelandic`. Changing a club's country later leaves its admins as they are.
+- A user is admin of at most one club at a time (a unique index on `UserId` over records without `EndedOn`). Any number of users can be admins of the same club. A global admin can appoint themselves, although they still cannot change their own "Stjórnandi" switch.
+- `PUT /users/{userId}/club-admin` (Admin) with `ClubId` and `Confirmed` appoints, moves or removes (null `ClubId`). The same club as the active one changes nothing. Moving ends the old record and starts a new one in the same transaction. 404 for an unknown user or club.
+- Removing or moving a club's **last admin**, or deleting their account (`DELETE /users/{userId}`), answers 409 `ClubAdmins.LastClubAdmin` unless the request is confirmed (`Confirmed`, or `?confirmed=true` on delete). The user edit page then shows "Félagið verður án stjórnanda" and resends after "Fjarlægja samt". The check and the change run in one serializable transaction, so two simultaneous requests cannot both leave the club without an admin unconfirmed. Global admins can always act for a club without an admin.
+- A record is never deleted. Ending it keeps who appointed it and when (`AppointedBy`, `AppointedOn`) and sets who ended it and when (`EndedBy`, `EndedOn`). Usernames are stored as text; deleting an account ends its active record first, then sets `UserId` to null, and the record keeps `Username`.
+- A club with any club admin record, active or ended, cannot be deleted (409 `Teams.HasAdmins`).
+
 ### Club results and seasons
 
 A club's **results** are the participations recorded for that club (`Participation.ClubId`, the club the athlete competed for at the time of the meet), with at least one attempt, in a meet with `PublishedResults` whose start date is not in the future (UTC date). A lifter who later changes clubs leaves those results with the old club, so a lifter in a club's season can be missing from its member list, and a member's results for another club do not count for this one.

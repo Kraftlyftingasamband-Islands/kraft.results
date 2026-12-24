@@ -14,6 +14,9 @@ public static class ErrorCodes
     public const string ClubHistoryOnlyEntry = "ClubHistory.OnlyEntry";
     public const string ClubHistoryResultWouldLoseClub = "ClubHistory.ResultWouldLoseClub";
 
+    public const string ClubAdminsClubNotIcelandic = "ClubAdmins.ClubNotIcelandic";
+    public const string ClubAdminsLastClubAdmin = "ClubAdmins.LastClubAdmin";
+
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";
     public const string MeetsRegistrationOpensAfterDeadline = "Meets.RegistrationOpensAfterDeadline";

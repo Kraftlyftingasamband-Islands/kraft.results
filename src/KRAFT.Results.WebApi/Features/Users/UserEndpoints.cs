@@ -1,4 +1,5 @@
-﻿using KRAFT.Results.WebApi.Features.Users.ChangePassword;
+﻿using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.Change;
+using KRAFT.Results.WebApi.Features.Users.ChangePassword;
 using KRAFT.Results.WebApi.Features.Users.ChangeRole;
 using KRAFT.Results.WebApi.Features.Users.Create;
 using KRAFT.Results.WebApi.Features.Users.Delete;
@@ -24,6 +25,7 @@ internal static class UserEndpoints
         group.MapUpdateUserEndpoint();
         group.MapChangeUserRoleEndpoint();
         group.MapChangePasswordEndpoint();
+        group.MapChangeClubAdminEndpoint();
 
         return endpoints;
     }

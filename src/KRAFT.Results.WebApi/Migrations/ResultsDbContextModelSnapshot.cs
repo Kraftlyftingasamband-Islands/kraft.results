@@ -426,6 +426,51 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.ToTable("Teams", "dbo");
                 });
 
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.ClubAdmin", b =>
+                {
+                    b.Property<int>("ClubAdminId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ClubAdminId"));
+
+                    b.Property<string>("AppointedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("AppointedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ClubId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("EndedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("ClubAdminId");
+
+                    b.HasIndex(new[] { "ClubId" }, "IX_ClubAdmins_ClubId");
+
+                    b.HasIndex(new[] { "UserId" }, "IX_ClubAdmins_UserId_Active")
+                        .IsUnique()
+                        .HasFilter("[EndedOn] IS NULL");
+
+                    b.ToTable("ClubAdmins", "dbo");
+                });
+
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.EraWeightCategories.EraWeightCategory", b =>
                 {
                     b.Property<int>("EraWeightCategoryId")
@@ -1162,6 +1207,22 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasConstraintName("FK_Attempts_Participations");
 
                     b.Navigation("Participation");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.ClubAdmin", b =>
+                {
+                    b.HasOne("KRAFT.Results.WebApi.Features.Clubs.Club", null)
+                        .WithMany()
+                        .HasForeignKey("ClubId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ClubAdmins_Teams");
+
+                    b.HasOne("KRAFT.Results.WebApi.Features.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_ClubAdmins_Users");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.EraWeightCategories.EraWeightCategory", b =>

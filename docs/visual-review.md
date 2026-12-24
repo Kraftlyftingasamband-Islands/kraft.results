@@ -31,6 +31,7 @@ Capture:
 - <http://localhost:5100/athletes/visual-review-athlete> — athlete page with best lifts, progression, a record, four meets and a club history of three clubs (current, a single year, a range); signed in as Admin (see above) the "Félög" section shows exact dates, "Breyta" per entry and "Skrá félagaskipti"
 - <http://localhost:5100/athletes/create> and <http://localhost:5100/athletes/visual-review-athlete/edit> — the athlete form (Admin role, as above): the club and "Í félaginu frá" on create, the current club as text on edit
 - <http://localhost:5100/meets/visual-review-meet/results> and <http://localhost:5100/meets/visual-review-international/results> — results entry (Admin role, as above): type "an" in the add bar for two lifters, one with a club on the meet date and one without; "Breyta" on a row opens "Breyta keppanda" with the club as text
+- <http://localhost:5100/users/1/edit> — the user edit page (Admin role, as above): the "Stjórnandi félags" picker with the user as admin of Stjarnan; choosing "Ekkert félag" and "Vista" shows the dialog "Félagið verður án stjórnanda", and "Fjarlægja samt" saves
 - <http://localhost:5100/rankings> — rankings with 40 fictional lifters (`?discipline=squat&equipmentType=all&year=all` for the squat labels, equipped marks and all years; the strength map shows under the podium, and below rank 10 on a phone)
 
 ## Why these settings
@@ -65,6 +66,9 @@ Capture:
 | `GET /athletes/visual-review-athlete` | `fixtures/athlete.json` (`AthleteDetails`) |
 | `GET /athletes/visual-review-athlete/{personalbests,records,participations,clubhistory}` | `fixtures/athlete-personal-bests.json`, `athlete-records.json`, `athlete-participations.json`, `athlete-club-history.json` |
 | `GET /athletes/visual-review-athlete/clubhistory/entries` | `fixtures/athlete-club-history-entries.json` (`AthleteClubHistoryEntryDetails[]`, the admin view: exact dates, an estimated and an exempted entry) |
+| `GET /users/1/edit` | `fixtures/user-edit.json` (`UserEditDetails`, admin of club 4 among four Icelandic clubs) |
+| `PUT /users/{id}`, `PATCH /users/{id}/role` | 200 |
+| `PUT /users/{id}/club-admin` | 409 `ClubAdmins.LastClubAdmin` unless `confirmed` is true, then 200 |
 | `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
 | anything else | 404 |
 
