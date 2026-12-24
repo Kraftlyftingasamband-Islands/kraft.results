@@ -87,12 +87,13 @@ internal sealed class GetMeetNominationsHandler(
                 dbContext.Set<WeightCategory>(),
                 x => x.Nomination.WeightCategoryId,
                 w => w.WeightCategoryId,
-                (x, w) => new RegisteredRow(x.Nomination.NominationId, x.Nomination.AthleteId, x.AgeCategory.Slug ?? string.Empty, w.Title))
+                (x, w) => new RegisteredRow(x.Nomination.NominationId, x.Nomination.AthleteId, x.AgeCategory.Slug ?? string.Empty, w.WeightCategoryId, w.Title))
             .ToListAsync(cancellationToken);
 
         Dictionary<int, NominationCandidate> candidates = await dbContext.GetCandidatesAsync(meet.MeetId, athleteIds, cancellationToken);
         Dictionary<string, List<WeightCategory>> weightCategories = await LoadWeightCategoriesAsync(meetRow.StartDate, cancellationToken);
         Dictionary<int, LifterRow> lifterById = lifters.ToDictionary(l => l.AthleteId);
+        bool acceptsChanges = meet.AcceptsChangesOn(today);
 
         List<RegisteredLifter> registeredLifters = registered
             .Select(r => (Row: r, Lifter: lifterById[r.AthleteId]))
@@ -104,7 +105,10 @@ internal sealed class GetMeetNominationsHandler(
                 BirthYear(x.Lifter.DateOfBirth),
                 x.Row.AgeCategorySlug,
                 x.Row.AgeCategorySlug.ToAgeCategoryLabel(x.Lifter.Gender.Value),
-                x.Row.WeightCategory))
+                x.Row.WeightCategoryId,
+                x.Row.WeightCategory,
+                acceptsChanges && !candidates[x.Row.AthleteId].HasParticipation,
+                AgeCategoryOptions(NominationRules.OfferedAgeCategorySlugs(meet, x.Lifter.DateOfBirth), x.Lifter.Gender, weightCategories)))
             .ToList();
 
         HashSet<int> registeredIds = [.. registered.Select(r => r.AthleteId)];
@@ -155,10 +159,16 @@ internal sealed class GetMeetNominationsHandler(
             return [];
         }
 
-        return check.EligibleAgeCategorySlugs
+        return AgeCategoryOptions(check.EligibleAgeCategorySlugs, gender, weightCategories);
+    }
+
+    private static List<NominationAgeCategoryOption> AgeCategoryOptions(
+        IReadOnlyList<string> ageCategorySlugs,
+        Gender gender,
+        Dictionary<string, List<WeightCategory>> weightCategories) =>
+        ageCategorySlugs
             .Select(slug => new NominationAgeCategoryOption(slug, slug.ToAgeCategoryLabel(gender.Value), WeightOptions(slug, gender, weightCategories)))
             .ToList();
-    }
 
     private static List<NominationWeightCategoryOption> WeightOptions(
         string ageCategorySlug,
@@ -201,5 +211,5 @@ internal sealed class GetMeetNominationsHandler(
 
     private sealed record class LifterRow(int AthleteId, string Slug, string Name, DateOnly? DateOfBirth, Gender Gender);
 
-    private sealed record class RegisteredRow(int NominationId, int AthleteId, string AgeCategorySlug, string WeightCategory);
+    private sealed record class RegisteredRow(int NominationId, int AthleteId, string AgeCategorySlug, int WeightCategoryId, string WeightCategory);
 }

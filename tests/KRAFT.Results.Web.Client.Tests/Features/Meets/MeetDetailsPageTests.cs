@@ -9,8 +9,11 @@ using Bunit.TestDoubles;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.TeamCompetition;
+using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Meets;
+using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
@@ -50,6 +53,30 @@ public sealed class MeetDetailsPageTests : IDisposable
         });
         _meetSwitchHandler!.RequestedPaths.ShouldContain("/meets/meet-b");
         _meetSwitchHandler.RequestedPaths.ShouldContain("/meets/meet-b/participations");
+    }
+
+    [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    public void ShowsClubRegistrationBar_ToClubAdmin()
+    {
+        // Arrange
+        ClubAdminHandler handler = new(new MeetDetailsPageMockHandler(
+            [],
+            startDate: new DateOnly(2027, 2, 6),
+            isUpcoming: true,
+            registrationOpensOn: new DateOnly(2027, 1, 6)));
+        _context.Services.AddSingleton(new HttpClient(handler) { BaseAddress = new Uri("http://localhost") });
+        _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        _context.Services.AddScoped<MyAthleteState>();
+        _context.AddAuthorization().SetAuthorized("anna");
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(parameters => parameters.Add(p => p.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".club-registration-bar .claim-row-title").TextContent.ShouldBe("Stjarnan: 1 skráður"));
+        cut.Find(".club-registration-bar .claim-row-meta").TextContent.ShouldBe("Skráningu lýkur 16.01.2027");
     }
 
     [Fact]
@@ -1468,6 +1495,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        _context.Services.AddScoped<MyAthleteState>();
         BunitAuthorizationContext authorization = _context.AddAuthorization();
 
         if (isAdmin)
@@ -1508,6 +1536,45 @@ public sealed class MeetDetailsPageTests : IDisposable
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
+    // A signed-in admin of Stjarnan with one lifter registered for the meet.
+    private sealed class ClubAdminHandler(HttpMessageHandler meet) : DelegatingHandler(meet)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string path = request.RequestUri?.AbsolutePath ?? string.Empty;
+
+            if (path == "/users/me")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new CurrentUser(null, new CurrentUserClub("stjarnan", "Stjarnan"))),
+                });
+            }
+
+            if (path.EndsWith("/nominations", StringComparison.Ordinal))
+            {
+                DateOnly startDate = new(2027, 2, 6);
+                MeetNominations nominations = new(
+                    "test-meet",
+                    "Test Meet",
+                    startDate,
+                    IsChampionship: false,
+                    MeetAgeGroups.None,
+                    new DateOnly(2027, 1, 6),
+                    RegistrationDeadlines.For(startDate),
+                    NominationWindow.Open,
+                    CanWithdraw: true,
+                    "stjarnan",
+                    "Stjarnan",
+                    [new RegisteredLifter(1, "katrin", "Katrín Jónsdóttir", 2005, "open", "Opinn flokkur", 3, "63", CanChange: true, [])],
+                    []);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(nominations) });
+            }
+
+            return base.SendAsync(request, cancellationToken);
+        }
     }
 
     private sealed class NullMeetHttpMessageHandler : HttpMessageHandler

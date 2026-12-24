@@ -7,6 +7,8 @@ using Bunit.TestDoubles;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Claims;
 using KRAFT.Results.Contracts.Clubs;
+using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Clubs.MyClub;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
@@ -37,6 +39,97 @@ public sealed class MyClubPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".my-club-only").TextContent.ShouldBe("Þessi síða er aðeins fyrir stjórnendur félaga."));
         _handler!.Requested.ShouldNotContain("/teams/stjarnan/admin-panel");
+    }
+
+    [Fact]
+    public void StartsWithUpcomingMeetsAndTheClubsRegistrations()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(upcoming:
+        [
+            Upcoming("byrjendamot", "Byrjendamót og dómarapróf", new DateOnly(2027, 1, 23), NominationWindow.Closed, 3),
+            Upcoming("islandsmot-unglinga", "Íslandsmeistaramót unglinga", new DateOnly(2027, 2, 6), NominationWindow.Open, 1),
+        ]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".upcoming-meet").Count.ShouldBe(2));
+        cut.FindAll("h2")[0].TextContent.ShouldBe("Næstu mót");
+        cut.FindAll(".upcoming-meet .claim-row-title").Select(e => e.TextContent).ShouldBe(["Byrjendamót og dómarapróf", "Íslandsmeistaramót unglinga"]);
+        cut.FindAll(".upcoming-meet .claim-row-meta").Select(e => e.TextContent.Trim()).ShouldBe(
+        [
+            "Skráningu lauk 02.01.2027 · 3 skráðir · þyngdarflokkum má breyta til 09.01.2027",
+            "Skráningu lýkur 16.01.2027 · 1 skráður",
+        ]);
+        cut.FindAll(".upcoming-meet-day").Select(e => e.TextContent).ShouldBe(["23", "6"]);
+        cut.FindAll(".upcoming-meet-month").Select(e => e.TextContent).ShouldBe(["jan.", "feb."]);
+    }
+
+    [Fact]
+    public void LinksToRegistrationPage_ToRegisterWhileOpenAndToViewOnceClosed()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(upcoming:
+        [
+            Upcoming("byrjendamot", "Byrjendamót", new DateOnly(2027, 1, 23), NominationWindow.Closed, 3),
+            Upcoming("islandsmot", "Íslandsmót", new DateOnly(2027, 2, 6), NominationWindow.Open, 0),
+        ]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".upcoming-meet").Count.ShouldBe(2));
+        cut.FindAll(".upcoming-meet a.claim-btn").Select(a => (a.TextContent, a.GetAttribute("href"), a.ClassList.Contains("claim-btn--primary"))).ShouldBe(
+        [
+            ("Skoða skráningu", "/meets/byrjendamot/registrations", false),
+            ("Skrá keppendur", "/meets/islandsmot/registrations", true),
+        ]);
+    }
+
+    [Fact]
+    public void LeavesOutClassChangeDeadline_OnceItHasPassed()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(upcoming:
+            [Upcoming("byrjendamot", "Byrjendamót", new DateOnly(2027, 1, 23), NominationWindow.Closed, 11, classesChangeable: false)]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".upcoming-meet .claim-row-meta").TextContent.Trim().ShouldBe("Skráningu lauk 02.01.2027 · 11 skráðir"));
+    }
+
+    [Fact]
+    public void SaysNoMeetIsOpen_AndNamesTheNextToOpen()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(nextOpening: new NextRegistrationOpening("Bikarmeistaramót í klassískum kraftlyftingum", new DateOnly(2027, 3, 10))));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".upcoming-none .claim-row-title").TextContent.ShouldBe("Engin mót eru opin fyrir skráningu"));
+        cut.Find(".upcoming-none .claim-row-meta").TextContent.ShouldBe("Næst opnar Bikarmeistaramót í klassískum kraftlyftingum 10.03.2027");
+        cut.FindAll(".upcoming-meet").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SaysNoMeetIsOpen_WithoutMeta_WhenNoMeetHasAnOpeningDay()
+    {
+        // Arrange
+        Register(Stjarnan, Panel());
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".upcoming-none .claim-row-title").TextContent.ShouldBe("Engin mót eru opin fyrir skráningu"));
+        cut.FindAll(".upcoming-none .claim-row-meta").ShouldBeEmpty();
     }
 
     [Fact]
@@ -217,8 +310,21 @@ public sealed class MyClubPageTests : IDisposable
     private static ClubAdminPanel Panel(
         List<WaitingAthleteClaim>? waiting = null,
         List<ClubAdminMember>? admins = null,
-        List<ClubLinkedUser>? linked = null) =>
-        new(12, "stjarnan", "Stjarnan", waiting ?? [], admins ?? [Admin(1, "Anna Prófdóttir", isCaller: true)], linked ?? []);
+        List<ClubLinkedUser>? linked = null,
+        List<ClubUpcomingMeet>? upcoming = null,
+        NextRegistrationOpening? nextOpening = null) =>
+        new(
+            12,
+            "stjarnan",
+            "Stjarnan",
+            waiting ?? [],
+            admins ?? [Admin(1, "Anna Prófdóttir", isCaller: true)],
+            linked ?? [],
+            upcoming ?? [],
+            nextOpening);
+
+    private static ClubUpcomingMeet Upcoming(string slug, string title, DateOnly startDate, NominationWindow window, int registered, bool classesChangeable = true) =>
+        new(slug, title, startDate, window, RegistrationDeadlines.For(startDate), registered, classesChangeable);
 
     private static WaitingAthleteClaim Waiting(int id) =>
         new(

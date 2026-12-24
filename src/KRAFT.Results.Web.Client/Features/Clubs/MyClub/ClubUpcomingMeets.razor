@@ -1,0 +1,62 @@
+@using KRAFT.Results.Contracts.Nominations
+
+<div class="claims-heading">
+    <h2 id="naestu-mot">Næstu mót</h2>
+</div>
+
+<div class="claim-card">
+    @if (Meets.Count == 0)
+    {
+        <div class="claim-row upcoming-none">
+            <div class="claim-row-text">
+                <div class="claim-row-title">Engin mót eru opin fyrir skráningu</div>
+                @if (NextOpening is not null)
+                {
+                    <div class="claim-row-meta">Næst opnar @NextOpening.Title @DisplayFormat.Date(NextOpening.RegistrationOpensOn)</div>
+                }
+            </div>
+        </div>
+    }
+    @foreach (ClubUpcomingMeet meet in Meets)
+    {
+        (string day, string month) = DisplayFormat.DayMonth(meet.StartDate);
+        bool open = meet.Window == NominationWindow.Open;
+        <div class="claim-row upcoming-meet" @key="meet.Slug">
+            <time class="upcoming-meet-date" datetime="@DisplayFormat.IsoDate(meet.StartDate)">
+                <span class="upcoming-meet-day">@day</span>
+                <span class="upcoming-meet-month">@month</span>
+            </time>
+            <div class="claim-row-text">
+                <div class="claim-row-title">@meet.Title</div>
+                <div class="claim-row-meta">@Meta(meet)</div>
+            </div>
+            <div class="claim-actions">
+                <a class="claim-btn upcoming-meet-link @(open ? "claim-btn--primary" : null)" href="@($"/meets/{meet.Slug}/registrations")">@(open ? "Skrá keppendur" : "Skoða skráningu")</a>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ClubUpcomingMeet> Meets { get; set; } = [];
+
+    [Parameter]
+    public NextRegistrationOpening? NextOpening { get; set; }
+
+    internal static string Meta(ClubUpcomingMeet meet)
+    {
+        string count = DisplayFormat.RegistrationCount(meet.RegisteredCount);
+        string closes = DisplayFormat.Date(meet.Deadlines.RegistrationCloses);
+
+        if (meet.Window == NominationWindow.Open)
+        {
+            return $"Skráningu lýkur {closes} · {count}";
+        }
+
+        string meta = $"Skráningu lauk {closes} · {count}";
+        return meet.ClassesChangeable
+            ? $"{meta} · þyngdarflokkum má breyta til {DisplayFormat.Date(meet.Deadlines.WeightClassChangesClose)}"
+            : meta;
+    }
+}

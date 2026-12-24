@@ -44,6 +44,19 @@ internal static class NominationTestApi
         return response.Headers.Location!.ToString().TrimStart('/');
     }
 
+    // Moves an open meet to start in the given number of days, so registrations made earlier face a later deadline.
+    internal static async Task MoveMeetAsync(HttpClient adminClient, string meetSlug, int startsInDays)
+    {
+        UpdateMeetCommand command = new UpdateMeetCommandBuilder()
+            .WithTitle($"Moved {Guid.NewGuid():N}")
+            .WithStartDate(Today.AddDays(startsInDays))
+            .WithRegistrationOpensOn(Today.AddDays(startsInDays - 30))
+            .Build();
+
+        HttpResponseMessage response = await adminClient.PutAsJsonAsync($"/meets/{meetSlug}", command, CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+    }
+
     // An athlete of the club since a year ago, by default with a kennitala that matches the date of birth.
     internal static async Task<string> CreateLifterAsync(
         HttpClient adminClient,
@@ -79,6 +92,12 @@ internal static class NominationTestApi
         client.PostAsJsonAsync(
             $"/meets/{meetSlug}/nominations",
             new CreateNominationCommand(athleteSlug, ageCategorySlug, weightCategoryId),
+            CancellationToken.None);
+
+    internal static Task<HttpResponseMessage> PutAsync(HttpClient client, string meetSlug, int nominationId, string ageCategorySlug, int weightCategoryId) =>
+        client.PutAsJsonAsync(
+            $"/meets/{meetSlug}/nominations/{nominationId}",
+            new ChangeNominationCommand(ageCategorySlug, weightCategoryId),
             CancellationToken.None);
 
     internal static Task<HttpResponseMessage> DeleteAsync(HttpClient client, string meetSlug, int nominationId) =>

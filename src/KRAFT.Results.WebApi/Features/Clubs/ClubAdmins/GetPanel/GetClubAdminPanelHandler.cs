@@ -1,10 +1,12 @@
 using KRAFT.Results.Contracts.Claims;
 using KRAFT.Results.Contracts.Clubs;
+using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Athletes.Claims.GetWaiting;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 
@@ -13,7 +15,10 @@ using Microsoft.EntityFrameworkCore;
 namespace KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.GetPanel;
 
 // "Mitt félag": what waits on the club and who can act for it (DOMAIN.md § Club admin).
-internal sealed class GetClubAdminPanelHandler(ResultsDbContext dbContext, IHttpContextService httpContextService)
+internal sealed class GetClubAdminPanelHandler(
+    ResultsDbContext dbContext,
+    IHttpContextService httpContextService,
+    TimeProvider timeProvider)
 {
     public async Task<Result<ClubAdminPanel>> Handle(string slug, CancellationToken cancellationToken)
     {
@@ -96,6 +101,10 @@ internal sealed class GetClubAdminPanelHandler(ResultsDbContext dbContext, IHttp
                     a.DateOfBirth))
             .ToListAsync(cancellationToken);
 
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        IReadOnlyList<ClubUpcomingMeet> upcomingMeets = await ClubUpcomingMeets.LoadAsync(dbContext, clubId, today, cancellationToken);
+        NextRegistrationOpening? nextOpening = await ClubUpcomingMeets.NextOpeningAsync(dbContext, today, cancellationToken);
+
         return new ClubAdminPanel(
             club.ClubId,
             club.Slug,
@@ -119,7 +128,9 @@ internal sealed class GetClubAdminPanelHandler(ResultsDbContext dbContext, IHttp
                     l.AthleteName,
                     l.DateOfBirth is { Year: > 0 } date ? date.Year : null))
                 .OrderBy(l => l.Name, StringComparer.Create(new System.Globalization.CultureInfo("is-IS"), ignoreCase: true))
-                .ToList());
+                .ToList(),
+            upcomingMeets,
+            nextOpening);
     }
 
     private sealed record class LinkedRow(

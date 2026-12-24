@@ -1,11 +1,9 @@
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Abstractions;
-using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Features.Meets;
-using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.Services;
 using KRAFT.Results.WebApi.ValueObjects;
 
@@ -111,21 +109,13 @@ internal sealed class CreateNominationHandler(
             return windowError;
         }
 
-        if (!check.EligibleAgeCategorySlugs.Contains(command.AgeCategorySlug))
-        {
-            return NominationErrors.AgeCategoryNotOffered;
-        }
-
-        int ageCategoryId = await dbContext.Set<AgeCategory>()
-            .Where(c => c.Slug == command.AgeCategorySlug)
-            .Select(c => c.AgeCategoryId)
-            .FirstAsync(cancellationToken);
-
-        bool weightCategoryOffered = await dbContext.ValidOn(meet.StartDate.ToDateTime(TimeOnly.MinValue), athlete.Gender)
-            .Where(WeightCategoryQueries.OpenTo(command.AgeCategorySlug))
-            .AnyAsync(w => w.WeightCategoryId == command.WeightCategoryId, cancellationToken);
-
-        return weightCategoryOffered ? ageCategoryId : NominationErrors.WeightCategoryNotOffered;
+        return await dbContext.CheckClassChoiceAsync(
+            meet,
+            athlete.Gender,
+            check.EligibleAgeCategorySlugs,
+            command.AgeCategorySlug,
+            command.WeightCategoryId,
+            cancellationToken);
     }
 
     private sealed record class AthleteRow(int AthleteId, Gender Gender);

@@ -2,7 +2,8 @@
 
 // The first four meets serve the same participations: a domestic meet with results, an international
 // meet with results, an upcoming international meet with registered lifters and an old domestic
-// meet whose body weights are unknown. The last is a meet with open and age classes.
+// meet whose body weights are unknown. Then a meet with open and age classes, and an upcoming domestic meet
+// open for registration with no participations.
 // The gallery serves many photos for the domestic meet, three for the international meet and
 // none for the old meet; /images stands in for the external image host.
 (string Slug, string Fixture, string Participations)[] meets =
@@ -12,6 +13,7 @@
     ("visual-review-registrations", "meet-registrations.json", "participations.json"),
     ("visual-review-old-meet", "meet-old.json", "participations.json"),
     ("visual-review-open-and-age-classes", "meet-open-and-age-classes.json", "participations-open-and-age-classes.json"),
+    ("visual-review-upcoming", "meet-upcoming.json", "participations-empty.json"),
 ];
 
 (string Slug, string Photos)[] galleries =
@@ -232,6 +234,7 @@ app.MapGet("/teams/stjarnan/admin-panel", () => clubAdminState switch
 // shows it after the registration deadline.
 bool nominationsClosed = false;
 app.MapGet("/meets/visual-review-meet/nominations", () => Fixture(nominationsClosed ? "nominations-closed.json" : "nominations.json"));
+app.MapGet("/meets/visual-review-upcoming/nominations", () => Fixture("nominations.json"));
 app.MapPost("/visual-review/nominations/closed/{closed:bool}", (bool closed) =>
 {
     nominationsClosed = closed;

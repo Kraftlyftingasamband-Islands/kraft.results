@@ -58,4 +58,6 @@ public static class ErrorCodes
     public const string NominationsAgeCategoryNotOffered = "Nominations.AgeCategoryNotOffered";
     public const string NominationsWeightCategoryNotOffered = "Nominations.WeightCategoryNotOffered";
     public const string NominationsMeetStarted = "Nominations.MeetStarted";
+    public const string NominationsWeightClassChangesClosed = "Nominations.WeightClassChangesClosed";
+    public const string NominationsHasParticipation = "Nominations.HasParticipation";
 }

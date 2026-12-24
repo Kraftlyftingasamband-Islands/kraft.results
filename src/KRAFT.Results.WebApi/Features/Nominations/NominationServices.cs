@@ -1,3 +1,4 @@
+using KRAFT.Results.WebApi.Features.Nominations.Change;
 using KRAFT.Results.WebApi.Features.Nominations.Create;
 using KRAFT.Results.WebApi.Features.Nominations.Get;
 using KRAFT.Results.WebApi.Features.Nominations.Withdraw;
@@ -10,6 +11,7 @@ internal static class NominationServices
     {
         services.AddScoped<GetMeetNominationsHandler>();
         services.AddScoped<CreateNominationHandler>();
+        services.AddScoped<ChangeNominationHandler>();
         services.AddScoped<WithdrawNominationHandler>();
 
         return services;

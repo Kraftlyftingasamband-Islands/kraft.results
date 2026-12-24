@@ -1,3 +1,4 @@
+using KRAFT.Results.WebApi.Features.Nominations.Change;
 using KRAFT.Results.WebApi.Features.Nominations.Create;
 using KRAFT.Results.WebApi.Features.Nominations.Get;
 using KRAFT.Results.WebApi.Features.Nominations.Withdraw;
@@ -13,6 +14,7 @@ internal static class NominationEndpoints
 
         group.MapGetMeetNominationsEndpoint();
         group.MapCreateNominationEndpoint();
+        group.MapChangeNominationEndpoint();
         group.MapWithdrawNominationEndpoint();
 
         return endpoints;

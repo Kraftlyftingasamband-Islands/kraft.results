@@ -1,5 +1,6 @@
 namespace KRAFT.Results.Contracts.Nominations;
 
+// Options are the classes the lifter may be moved to; CanChange says whether the club may change them today.
 public sealed record class RegisteredLifter(
     int NominationId,
     string AthleteSlug,
@@ -7,4 +8,7 @@ public sealed record class RegisteredLifter(
     int? BirthYear,
     string AgeCategorySlug,
     string AgeCategory,
-    string WeightCategory);
+    int WeightCategoryId,
+    string WeightCategory,
+    bool CanChange,
+    IReadOnlyList<NominationAgeCategoryOption> Options);

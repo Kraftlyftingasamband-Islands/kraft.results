@@ -48,6 +48,8 @@ else
         <p class="claims-message" role="status">@_message</p>
     }
 
+    <ClubUpcomingMeets Meets="_panel.UpcomingMeets" NextOpening="_panel.NextOpening" />
+
     <div class="claims-heading">
         <h2 id="beidnir">Beiðnir um tengingu við keppanda</h2>
         @if (_panel.WaitingClaims.Count > 0)

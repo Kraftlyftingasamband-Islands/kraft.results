@@ -6,6 +6,7 @@
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Results
 @using KRAFT.Results.Web.Client.Features.Meets.Components.TeamStandings
+@using KRAFT.Results.Web.Client.Features.Meets.Registrations
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
@@ -40,6 +41,12 @@
                         ParticipantCount="Participations.Count"
                         Winners="_winners"
                         OnDelete="ShowDeleteDialog" />
+
+        <AuthorizeView>
+            <Authorized>
+                <ClubRegistrationBar Meet="pageData.Meet" />
+            </Authorized>
+        </AuthorizeView>
 
         @if (_navLinks.Count > 0)
         {
