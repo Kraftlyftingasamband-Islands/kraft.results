@@ -153,13 +153,17 @@ A meet's **category** (`MeetCategory` — e.g. powerlifting, bench-only) classif
 
 ### Registration vs competitor count
 
-A meet carries a single `ParticipantCount`, but its meaning follows the meet's timing: for an **upcoming** meet it counts registrations (labeled "skráðir"); for a past meet it counts competitors (labeled "keppendur"). Same field, two domain readings — the label switches on the upcoming flag.
+A meet carries a single `ParticipantCount`, but its meaning follows the meet's registration window, worked out on the server like the upcoming flag. A **registration** by a club (§ Registration) is a different record from a participation: it holds the weight class the lifter aims for and no body weight. Registrations become public when registration closes, as KRAFT does:
 
-The meet list (`/meets` and `/meets/{year}`) shows the count on each row as "n keppendur" or, for an upcoming meet, "n skráðir", with the singular "keppandi" / "skráður" when n ends in 1 but not 11 (`DisplayFormat.AthleteCount` and `DisplayFormat.RegistrationCount`). A row shows no count at zero.
+- **Registration open** (`IsRegistrationOpen` on `MeetSummary` and `MeetDetails`): a meet with an opening day, from that day through the day registration closes (§ Registration opening and championships), both included. Nothing about who is registered is public: the count is 0, `GET /meets/{slug}/registered-lifters` answers `[]`, and `GET /meets/{slug}/participations` and `/team-points` answer empty to everyone but global admins (`Meet.WithholdsResultsFrom`), because the results entry page reads the participations. The meet page tells everyone "Skráning er opin til {close day}. Listi yfir keppendur birtist þegar henni lýkur." and shows no list and no count in its header.
+- **Registrations listed** (`ShowsRegistrations`): a meet with an opening day, from the day after registration closes until the meet **has actual results** (§ Has actual results), however long after the meet that is; it is worked out on every read, so deleting every attempt brings the list back. The count is the number of lifters on the list below, labeled "skráðir", also after the meet has started.
+- Otherwise — a meet without an opening day (every international meet), before the opening day, or once there are results — the count is the meet's participations, labeled "skráðir" for an upcoming meet and "keppendur" otherwise.
 
-On the meet page, an upcoming meet with registrations lists them under **"Skráðir keppendur"** (registered athletes), grouped by gender, age category and weight class, with no attempts, totals, ranks or points.
+`GET /meets/{slug}/registered-lifters` (anonymous) is the list "Skráðir keppendur": while registrations are listed, every active registration and every participation, one row per lifter. A lifter with both is listed by the participation, whose class comes from body weight and whose club is the one results use; a registration lists its age category and weight class and the club the lifter's history gives on the meet's start date (empty when unknown). A row carries the name, slug, gender, year of birth, age category, weight class, club and country, never a kennitala, who registered or withdrew whom, or withdrawn registrations. On an upcoming meet that lists no registrations it answers the participations, withheld from visitors of an unpublished meet; on any other meet `[]`.
 
-A **registration** by a club (§ Registration) is a different record from a participation: it holds the weight class the lifter aims for and no body weight. The count above still counts participations.
+The meet list (`/meets` and `/meets/{year}`) shows the count on each row as "n keppendur" or "n skráðir" by the rule above, with the singular "keppandi" / "skráður" when n ends in 1 but not 11 (`DisplayFormat.AthleteCount` and `DisplayFormat.RegistrationCount`). A row shows no count at zero.
+
+On the meet page, a non-empty list shows under **"Skráðir keppendur"** (registered athletes), grouped by gender, age category and weight class (by its upper limit), with no attempts, totals, ranks or points, and the header counts it as "n skráðir". While registrations are listed this holds after the meet too and when its results are not published, so visitors see the list instead of "no results" while results are being typed. When registration has closed with nobody on the list, an upcoming meet shows its date and a past one falls back to the states in § PublishedResults vs. having results.
 
 ### Upcoming flag
 
@@ -175,11 +179,11 @@ A meet is **ongoing** from its start date through its last day: its end date, or
 
 The meet list (`/meets` and `/meets/{year}`) no longer uses card states: it shows calendar rows (`MeetRow`) in one panel per month, and an upcoming meet or a meet without participants is neither dimmed nor badged there. The states below apply to the dashboard's `MeetCard`.
 
-Meet cards render through the shared entity-card layout (`EntityStatCard`) like every other entity card. A meet card is in one of three states derived from `(IsUpcoming, has participants)`:
+Meet cards render through the shared entity-card layout (`EntityStatCard`) like every other entity card. A meet card is in one of three states derived from `(IsRegistrationOpen, ParticipantCount > 0)` (§ Registration vs competitor count):
 
-- **Active** (`meet-card--active`) — upcoming meet with at least one registrant; highlighted card background plus the "Skráning opin" status badge.
-- **Ghost** (`meet-card--ghost`) — meet with no participants, upcoming or past; dimmed card background. The dimming is the **sole** signal — ghost cards carry no status badge (the former "Væntanlegt" badge was deliberately removed).
-- **Plain** — past meet with participants.
+- **Active** (`meet-card--active`) — registration is open, from the opening day through the day it closes, whether or not anyone is registered; highlighted card background plus the "Skráning opin" status badge. Its count is 0, so it shows none.
+- **Ghost** (`meet-card--ghost`) — registration not open and a count of 0, upcoming or past; dimmed card background. The dimming is the **sole** signal — ghost cards carry no status badge (the former "Væntanlegt" badge was deliberately removed).
+- **Plain** — registration not open and a count above 0: a past meet with participants, or an upcoming meet listing its registrations after the deadline.
 
 Every meet card links to its meet page for all visitors, and the whole card is clickable. A card with no participants shows no participant count, for admins too.
 
@@ -290,7 +294,7 @@ In mode 2 the public meet page lists, per gender, "Opinn flokkur" first with eve
 
 `PublishedResults` is a **manually set flag** on the Meet — an editorial decision to make the meet's results page public. It defaults to `true` at meet creation and says nothing about whether result data exists. A meet can be published yet empty.
 
-For an unpublished meet, `GET /meets/{slug}/participations` and `GET /meets/{slug}/team-points` withhold the results from everyone but admins: they answer 200 with an empty list and empty standings. The meet page then tells visitors "Úrslit hafa ekki verið birt." and shows admins the results under the notice "Úrslit eru ekki birt. Aðeins stjórnendur sjá þau." For visitors an upcoming meet shows its date first, so the upcoming message wins over the unpublished one, and the unpublished one over "Engin úrslit hafa verið skráð." Everywhere else the flag applies to every role, admins included: an unpublished meet sets no records, and it is left out of an athlete's participations, personal bests and latest weight class, of rankings and of team competition. Publishing a meet rebuilds the record slots its results reach, so its records appear then; unpublishing removes them and the previous record in each slot is current again. A new public read over participations filters on `Meet.PublishedResults` the same way; reads of record rows need no filter of their own.
+For an unpublished meet, `GET /meets/{slug}/participations` and `GET /meets/{slug}/team-points` withhold the results from everyone but admins: they answer 200 with an empty list and empty standings. The meet page then tells visitors "Úrslit hafa ekki verið birt." and shows admins the results under the notice "Úrslit eru ekki birt. Aðeins stjórnendur sjá þau." For visitors an upcoming meet shows its date first, so the upcoming message wins over the unpublished one, and the unpublished one over "Engin úrslit hafa verið skráð." Open registration and the list of registered lifters (§ Registration vs competitor count) come before all three. Everywhere else the flag applies to every role, admins included: an unpublished meet sets no records, and it is left out of an athlete's participations, personal bests and latest weight class, of rankings and of team competition. Publishing a meet rebuilds the record slots its results reach, so its records appear then; unpublishing removes them and the previous record in each slot is current again. A new public read over participations filters on `Meet.PublishedResults` the same way; reads of record rows need no filter of their own.
 
 ### Has actual results
 

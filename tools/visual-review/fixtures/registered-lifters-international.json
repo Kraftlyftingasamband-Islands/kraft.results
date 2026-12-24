@@ -1,0 +1,82 @@
+[
+  {
+    "athlete": "Anna Record",
+    "athleteSlug": "anna-record",
+    "gender": "Konur",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "63 kg",
+    "weightCategoryMaxWeight": 62.5,
+    "club": "Test Club",
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    }
+  },
+  {
+    "athlete": "Birna Test",
+    "athleteSlug": "birna-test",
+    "gender": "Konur",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "63 kg",
+    "weightCategoryMaxWeight": 63,
+    "club": "Test Club",
+    "country": {
+      "code": "NOR",
+      "alpha2Code": "NO",
+      "name": "Noregur"
+    }
+  },
+  {
+    "athlete": "Jón Record",
+    "athleteSlug": "jon-record",
+    "gender": "Karlar",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "93 kg",
+    "weightCategoryMaxWeight": 92,
+    "club": "Test Club",
+    "country": {
+      "code": "SWE",
+      "alpha2Code": "SE",
+      "name": "Svíþjóð"
+    }
+  },
+  {
+    "athlete": "Páll Test",
+    "athleteSlug": "pall-test",
+    "gender": "Karlar",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "93 kg",
+    "weightCategoryMaxWeight": 91,
+    "club": "Test Club",
+    "country": {
+      "code": "DNK",
+      "alpha2Code": "DK",
+      "name": "Danmörk"
+    }
+  },
+  {
+    "athlete": "Dagur DQ",
+    "athleteSlug": "dagur-dq",
+    "gender": "Karlar",
+    "yearOfBirth": 1995,
+    "ageCategory": "Öldungaflokkur 1",
+    "ageCategorySlug": "masters1",
+    "weightCategory": "93 kg",
+    "weightCategoryMaxWeight": 92.5,
+    "club": "Test Club",
+    "country": {
+      "code": "ANT",
+      "alpha2Code": "AN",
+      "name": "Hollensku Antillur"
+    }
+  }
+]
