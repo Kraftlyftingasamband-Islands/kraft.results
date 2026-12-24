@@ -238,6 +238,11 @@ app.MapGet("/teams/stjarnan/admin-panel", () => clubAdminState switch
 bool nominationsClosed = false;
 app.MapGet("/meets/visual-review-meet/nominations", () => Fixture(nominationsClosed ? "nominations-closed.json" : "nominations.json"));
 app.MapGet("/meets/visual-review-upcoming/nominations", () => Fixture("nominations.json"));
+
+// Every club's registrations for global admins (Admin role): late entries, an exemption, a lifter without a club
+// and one who is no longer eligible; the check of any lifter needs the board's exemption.
+app.MapGet("/meets/{slug}/nominations/all", (string slug) => Fixture("nominations-all.json"));
+app.MapGet("/meets/{slug}/nominations/check", (string slug) => Fixture("nominations-check.json"));
 app.MapPost("/visual-review/nominations/closed/{closed:bool}", (bool closed) =>
 {
     nominationsClosed = closed;

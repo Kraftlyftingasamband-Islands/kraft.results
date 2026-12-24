@@ -1,0 +1,194 @@
+{
+  "meetSlug": "visual-review-meet",
+  "meetTitle": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum",
+  "startDate": "2027-02-06",
+  "isChampionship": true,
+  "ageGroups": 1,
+  "registrationOpensOn": "2027-01-06",
+  "deadlines": {
+    "registrationCloses": "2027-01-16",
+    "weightClassChangesClose": "2027-01-23"
+  },
+  "window": 3,
+  "canRegister": true,
+  "registered": [
+    {
+      "nominationId": 1,
+      "athleteSlug": "david",
+      "name": "Davíð Þórsson",
+      "clubTitle": "Ármann",
+      "ageCategorySlug": "open",
+      "ageCategory": "Opinn flokkur",
+      "weightCategoryId": 9,
+      "weightCategory": "93",
+      "kennitala": "040404-0000",
+      "canChange": true,
+      "options": [
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [
+          "Nominations.AthleteBanned"
+        ],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
+    },
+    {
+      "nominationId": 2,
+      "athleteSlug": "emma",
+      "name": "Emma Guest",
+      "clubTitle": null,
+      "ageCategorySlug": "open",
+      "ageCategory": "Opinn flokkur",
+      "weightCategoryId": 6,
+      "weightCategory": "69",
+      "kennitala": null,
+      "canChange": true,
+      "options": [
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "marks": {
+        "registeredAfterDeadline": true,
+        "hasBoardExemption": true,
+        "kennitalaMissing": true,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
+    },
+    {
+      "nominationId": 3,
+      "athleteSlug": "katrin",
+      "name": "Katrín Jónsdóttir",
+      "clubTitle": "Stjarnan",
+      "ageCategorySlug": "open",
+      "ageCategory": "Opinn flokkur",
+      "weightCategoryId": 3,
+      "weightCategory": "63",
+      "kennitala": "050505-0000",
+      "canChange": true,
+      "options": [
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
+    },
+    {
+      "nominationId": 4,
+      "athleteSlug": "oskar",
+      "name": "Óskar Ólafsson",
+      "clubTitle": "Massi",
+      "ageCategorySlug": "open",
+      "ageCategory": "Opinn flokkur",
+      "weightCategoryId": 8,
+      "weightCategory": "83",
+      "kennitala": "030304-0000",
+      "canChange": true,
+      "options": [
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "marks": {
+        "registeredAfterDeadline": true,
+        "hasBoardExemption": true,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
+    }
+  ]
+}

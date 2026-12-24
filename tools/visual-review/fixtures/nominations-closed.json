@@ -69,7 +69,15 @@
             }
           ]
         }
-      ]
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
     },
     {
       "nominationId": 8,
@@ -126,7 +134,15 @@
             }
           ]
         }
-      ]
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
     }
   ],
   "others": [
@@ -223,6 +239,15 @@
       "joinedOn": null,
       "memberRequiredFrom": "2026-11-06",
       "options": []
+    }
+  ],
+  "removed": [
+    {
+      "nominationId": 30,
+      "name": "Davíð Þórsson",
+      "ageCategory": "Opinn flokkur",
+      "weightCategory": "93",
+      "reason": "Í keppnisbanni"
     }
   ]
 }
