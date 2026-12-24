@@ -46,6 +46,10 @@
         {
             <p class="edit-dialog-error" role="alert">@_errorMessage</p>
         }
+        else if (_preview?.ChangedResultCount is int count && SelectedClubTitle is string clubTitle)
+        {
+            <p class="club-history-preview" role="status">@ClubHistoryPreview.NewClubFromDate(count, clubTitle)</p>
+        }
 
         <div class="edit-dialog-actions">
             <button type="button" class="edit-dialog-cancel" @onclick="CloseAsync" disabled="@_isSaving">Hætta við</button>
@@ -73,6 +77,8 @@
     private bool _hasBoardExemption;
     private bool _isSaving;
     private string? _errorMessage;
+    private ClubHistoryPreview? _preview;
+    private int _previewVersion;
 
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -104,10 +110,13 @@
 
     private bool ShowsExemption => _otherSwitch is not null || _apiNeedsExemption;
 
+    private string? SelectedClubTitle => Clubs.FirstOrDefault(c => c.Id == _clubId)?.Title;
+
     private bool CanSave =>
         _clubId is not null
         && _startDate is not null
         && !_isSaving
+        && _preview?.Failed != true
         && (!ShowsExemption || _hasBoardExemption);
 
     public async Task ShowAsync(DateOnly defaultStartDate)
@@ -117,6 +126,8 @@
         _apiNeedsExemption = false;
         _hasBoardExemption = false;
         _errorMessage = null;
+        _preview = null;
+        _previewVersion++;
         UpdateOtherSwitch();
 
         await InvokeAsync(StateHasChanged);
@@ -128,18 +139,57 @@
         await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", Id);
     }
 
-    private void HandleClubChange(ChangeEventArgs e)
+    private async Task HandleClubChange(ChangeEventArgs e)
     {
         _clubId = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : null;
         _errorMessage = null;
+        await RefreshPreviewAsync();
     }
 
-    private void HandleDateChange(ChangeEventArgs e)
+    private async Task HandleDateChange(ChangeEventArgs e)
     {
         _startDate = DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out DateOnly date) ? date : null;
         _apiNeedsExemption = false;
         _errorMessage = null;
         UpdateOtherSwitch();
+        await RefreshPreviewAsync();
+    }
+
+    // The count assumes the exemption whenever the dialog asks for it, so it shows before the box is ticked.
+    private async Task RefreshPreviewAsync()
+    {
+        int version = ++_previewVersion;
+        _preview = null;
+
+        if (_clubId is not int clubId || _startDate is not DateOnly startDate)
+        {
+            return;
+        }
+
+        string exemption = ShowsExemption ? "true" : "false";
+        ClubHistoryPreview preview = await ClubHistoryPreview.FetchAsync(
+            HttpClient,
+            $"/athletes/{Slug}/clubhistory/preview?clubId={clubId.ToString(CultureInfo.InvariantCulture)}&startDate={DisplayFormat.IsoDate(startDate)}&hasBoardExemption={exemption}");
+
+        // A slower answer to an earlier choice must not overwrite the answer for the current one.
+        if (version != _previewVersion)
+        {
+            return;
+        }
+
+        if (preview.Error?.Code == ErrorCodes.ClubHistoryOneSwitchPerYear)
+        {
+            _apiNeedsExemption = true;
+            await RefreshPreviewAsync();
+            return;
+        }
+
+        _preview = preview;
+
+        if (preview.Failed)
+        {
+            _errorMessage = ClubHistoryErrorMessages.For(preview.Status!.Value, preview.Error);
+        }
     }
 
     private void HandleExemptionChange(ChangeEventArgs e)

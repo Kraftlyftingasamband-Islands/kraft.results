@@ -12,6 +12,7 @@ public static class ErrorCodes
     public const string ClubHistoryDuplicateStartDate = "ClubHistory.DuplicateStartDate";
     public const string ClubHistorySameClubInARow = "ClubHistory.SameClubInARow";
     public const string ClubHistoryOnlyEntry = "ClubHistory.OnlyEntry";
+    public const string ClubHistoryResultWouldLoseClub = "ClubHistory.ResultWouldLoseClub";
 
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
 }

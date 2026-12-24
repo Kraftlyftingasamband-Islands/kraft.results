@@ -114,7 +114,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsClubFieldAndRequestsClubOptions_WhenMeetIsDomestic()
+    public void ShowsClubFieldWithoutRequestingClubOptions_WhenMeetIsDomestic()
     {
         // Arrange
         List<string> paths = RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
@@ -125,7 +125,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".add-participant-form").ShouldNotBeNull());
         cut.FindAll("#team-input").Count.ShouldBe(1);
-        paths.ShouldContain("/teams/options");
+        paths.ShouldNotContain("/teams/options");
     }
 
     [Fact]

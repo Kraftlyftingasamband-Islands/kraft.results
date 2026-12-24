@@ -36,6 +36,11 @@
     flex: 0 0 180px;
 }
 
+.club-select {
+    width: 100%;
+    background: var(--color-surface-subtle);
+}
+
 .field-submit {
     flex: 0 0 auto;
     align-self: flex-end;

@@ -52,10 +52,11 @@ public sealed class UnpublishedMeetResultsTests(CollectionFixture fixture) : IAs
 
         _athleteSlug = await CreateAthleteAsync();
 
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _adminHttpClient, _athleteSlug, clubId, meetId);
+
         AddParticipantCommand participantCommand = new AddParticipantCommandBuilder()
             .WithAthleteSlug(_athleteSlug)
             .WithBodyWeight(82.0m)
-            .WithClubId(clubId)
             .Build();
 
         HttpResponseMessage addResponse = await _adminHttpClient.PostAsJsonAsync(

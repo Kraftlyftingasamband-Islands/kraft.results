@@ -34,6 +34,10 @@
         {
             <p class="edit-dialog-error" role="alert">@_errorMessage</p>
         }
+        else if (!_confirmRemove && _preview?.ChangedResultCount is int count)
+        {
+            <p class="club-history-preview" role="status">@ClubHistoryPreview.ChangedClub(count)</p>
+        }
 
         <div class="edit-dialog-actions">
             <button type="button" class="edit-dialog-cancel" @onclick="CloseAsync" disabled="@_isSaving">Hætta við</button>
@@ -52,6 +56,10 @@
         @if (CanRemove)
         {
             <div class="edit-dialog-removal">
+                @if (_confirmRemove && string.IsNullOrEmpty(_errorMessage) && _removalPreview?.ChangedResultCount is int removalCount)
+                {
+                    <p class="club-history-preview club-history-removal-preview" role="status">@ClubHistoryPreview.ChangedClub(removalCount)</p>
+                }
                 <button type="button" class="edit-dialog-remove" @onclick="HandleRemove" disabled="@_isSaving">
                     @(_confirmRemove ? $"Fjarlægja {_entry?.Club} úr félagasögu?" : "Fjarlægja úr félagasögu")
                 </button>
@@ -67,6 +75,9 @@
     private bool _confirmRemove;
     private bool _isSaving;
     private string? _errorMessage;
+    private ClubHistoryPreview? _preview;
+    private ClubHistoryPreview? _removalPreview;
+    private int _previewVersion;
 
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -87,7 +98,7 @@
     [Parameter, EditorRequired]
     public EventCallback OnSaved { get; set; }
 
-    private bool CanSave => _entry is not null && _clubId is not null && _startDate is not null && !_isSaving;
+    private bool CanSave => _entry is not null && _clubId is not null && _startDate is not null && !_isSaving && _preview?.Failed != true;
 
     // The entry's club stays selectable even when the club list leaves it out.
     private IEnumerable<ClubOption> ClubOptions() =>
@@ -102,9 +113,11 @@
         _startDate = entry.StartDate;
         _confirmRemove = false;
         _errorMessage = null;
+        _removalPreview = null;
 
         await InvokeAsync(StateHasChanged);
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", Id);
+        await RefreshPreviewAsync();
     }
 
     private async Task CloseAsync()
@@ -112,16 +125,46 @@
         await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", Id);
     }
 
-    private void HandleClubChange(ChangeEventArgs e)
+    private async Task HandleClubChange(ChangeEventArgs e)
     {
         _clubId = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : null;
         _errorMessage = null;
+        await RefreshPreviewAsync();
     }
 
-    private void HandleDateChange(ChangeEventArgs e)
+    private async Task HandleDateChange(ChangeEventArgs e)
     {
         _startDate = DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out DateOnly date) ? date : null;
         _errorMessage = null;
+        await RefreshPreviewAsync();
+    }
+
+    private async Task RefreshPreviewAsync()
+    {
+        int version = ++_previewVersion;
+        _preview = null;
+
+        if (_entry is null || _clubId is not int clubId || _startDate is not DateOnly startDate)
+        {
+            return;
+        }
+
+        ClubHistoryPreview preview = await ClubHistoryPreview.FetchAsync(
+            HttpClient,
+            $"/athletes/{Slug}/clubhistory/{_entry.ClubHistoryEntryId}/preview?clubId={clubId.ToString(CultureInfo.InvariantCulture)}&startDate={DisplayFormat.IsoDate(startDate)}");
+
+        // A slower answer to an earlier choice must not overwrite the answer for the current one.
+        if (version != _previewVersion)
+        {
+            return;
+        }
+
+        _preview = preview;
+
+        if (preview.Failed)
+        {
+            _errorMessage = ClubHistoryErrorMessages.For(preview.Status!.Value, preview.Error);
+        }
     }
 
     private async Task HandleSave()
@@ -144,7 +187,18 @@
 
         if (!_confirmRemove)
         {
+            _errorMessage = null;
             _confirmRemove = true;
+            _removalPreview = await ClubHistoryPreview.FetchAsync(
+                HttpClient,
+                $"/athletes/{Slug}/clubhistory/{_entry.ClubHistoryEntryId}/removal-preview");
+
+            if (_removalPreview.Failed)
+            {
+                _errorMessage = ClubHistoryErrorMessages.For(_removalPreview.Status!.Value, _removalPreview.Error);
+                _confirmRemove = false;
+            }
+
             return;
         }
 

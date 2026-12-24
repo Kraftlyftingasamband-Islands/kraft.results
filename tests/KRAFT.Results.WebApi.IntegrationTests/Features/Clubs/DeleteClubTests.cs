@@ -150,6 +150,11 @@ public sealed class DeleteClubTests(CollectionFixture fixture) : IAsyncLifetime
         _clubSlugs.Add(slug);
         int participationId = await AddParticipationWithAttemptAsync(clubId);
 
+        // A result takes its club from the history, so a club with results and no members exists only for athletes
+        // registered before the history, who have no entries.
+        string athleteSlug = _athleteSlugs[^1];
+        await fixture.ExecuteSqlAsync($"DELETE FROM ClubHistory WHERE AthleteId = (SELECT AthleteId FROM Athletes WHERE Slug = {athleteSlug})");
+
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
 
@@ -246,9 +251,10 @@ public sealed class DeleteClubTests(CollectionFixture fixture) : IAsyncLifetime
         MeetDetails? meet = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"/meets/{meetSlug}", CancellationToken.None);
         int meetId = meet!.MeetId;
 
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, athleteSlug, clubId, meetId);
+
         AddParticipantCommand participantCommand = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
-            .WithClubId(clubId)
             .Build();
         HttpResponseMessage participantResponse = await _authorizedHttpClient.PostAsJsonAsync(
             $"/meets/{meetId}/participants", participantCommand, CancellationToken.None);

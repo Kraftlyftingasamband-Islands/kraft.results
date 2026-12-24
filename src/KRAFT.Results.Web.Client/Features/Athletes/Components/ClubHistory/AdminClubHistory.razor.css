@@ -142,3 +142,11 @@
     margin: 0.75rem 0 0;
     color: var(--color-danger-dark);
 }
+
+.club-history-admin ::deep .club-history-preview {
+    margin: 0.75rem 0 0;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-subtle);
+    font-size: var(--text-base);
+}

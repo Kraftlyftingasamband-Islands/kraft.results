@@ -53,22 +53,39 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
     }
 
     [Fact]
-    public async Task SavesBodyWeightClubAndAgeCategory_InOneRequest()
+    public async Task SavesBodyWeightAndAgeCategory_InOneRequest()
     {
         // Arrange
         (int meetId, string _, CreateMeetCommand _) = await CreateMeetAsync();
         int participationId = await AddParticipantAsync(meetId, SubJuniorDateOfBirth, "open", 80.5m, clubId: null);
-        int clubId = await CreateClubAsync();
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(70m, clubId, "junior"));
+        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(70m, "junior"));
 
         // Assert — the 74 kg class is juniors-only, so it shows the junior age category was saved
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetParticipation participation = await GetParticipationAsync(meetId, participationId);
         participation.BodyWeight.ShouldBe(70m);
-        participation.ClubId.ShouldBe(clubId);
         participation.WeightCategory.ShouldBe("74");
+    }
+
+    [Fact]
+    public async Task KeepsStoredClub_WhenAnOldClientSendsAnotherClub()
+    {
+        // Arrange
+        (int meetId, string _, CreateMeetCommand _) = await CreateMeetAsync();
+        int clubId = await CreateClubAsync();
+        int otherClubId = await CreateClubAsync();
+        int participationId = await AddParticipantAsync(meetId, OpenDateOfBirth, "open", 80.5m, clubId);
+
+        // Act
+        HttpResponseMessage response = await PatchRawAsync(meetId, participationId, new { BodyWeight = 81m, ClubId = otherClubId });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetParticipation participation = await GetParticipationAsync(meetId, participationId);
+        participation.BodyWeight.ShouldBe(81m);
+        participation.ClubId.ShouldBe(clubId);
     }
 
     [Fact]
@@ -79,7 +96,7 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
         int participationId = await AddParticipantAsync(meetId, SubJuniorDateOfBirth, "junior", 70m, clubId: null);
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(71m, null, null));
+        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(71m, null));
 
         // Assert — the 74 kg class is juniors-only, so the lifter is still a junior
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -87,7 +104,7 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
     }
 
     [Fact]
-    public async Task RemovesClub_WhenClubIdIsNullAtNationalMeet()
+    public async Task KeepsStoredClub_AtNationalMeet()
     {
         // Arrange
         (int meetId, string _, CreateMeetCommand _) = await CreateMeetAsync();
@@ -95,11 +112,11 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
         int participationId = await AddParticipantAsync(meetId, OpenDateOfBirth, "open", 80.5m, clubId);
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(80.5m, null, null));
+        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(82m, null));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await GetParticipationAsync(meetId, participationId)).ClubId.ShouldBeNull();
+        (await GetParticipationAsync(meetId, participationId)).ClubId.ShouldBe(clubId);
     }
 
     [Fact]
@@ -110,7 +127,7 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
         int participationId = await AddParticipantAsync(meetId, OpenDateOfBirth, "open", 80.5m, clubId: null);
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(90m, null, "junior"));
+        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(90m, "junior"));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -130,7 +147,7 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
         await MakeAthleteOpenAgeAsync(athleteSlug, athlete);
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(71m, null, "junior"));
+        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(71m, "junior"));
 
         // Assert — the 74 kg class is juniors-only, so the lifter is still a junior
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -147,7 +164,7 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
         int participationId = await AddParticipantAsync(meetId, OpenDateOfBirth, "open", 80.5m, clubId: null);
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(80.5m, null, "no-such-category"));
+        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(80.5m, "no-such-category"));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -155,50 +172,50 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
     }
 
     [Fact]
-    public async Task ReturnsBadRequestAndChangesNothing_WhenClubIsUnknown()
+    public async Task IgnoresClub_WhenAnOldClientSendsAnUnknownClub()
     {
         // Arrange
         (int meetId, string _, CreateMeetCommand _) = await CreateMeetAsync();
-        int participationId = await AddParticipantAsync(meetId, OpenDateOfBirth, "open", 80.5m, clubId: null);
+        int clubId = await CreateClubAsync();
+        int participationId = await AddParticipantAsync(meetId, OpenDateOfBirth, "open", 80.5m, clubId);
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(90m, int.MaxValue, null));
+        HttpResponseMessage response = await PatchRawAsync(meetId, participationId, new { BodyWeight = 90m, ClubId = int.MaxValue });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync(CancellationToken.None)).ShouldContain("Teams.NotFound");
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetParticipation participation = await GetParticipationAsync(meetId, participationId);
-        participation.BodyWeight.ShouldBe(80.5m);
-        participation.ClubId.ShouldBeNull();
+        participation.BodyWeight.ShouldBe(90m);
+        participation.ClubId.ShouldBe(clubId);
     }
 
     [Fact]
-    public async Task ReturnsBadRequestAndChangesNothing_WhenNewClubAtInternationalMeet()
+    public async Task KeepsStoredClub_WhenAnOldClientSendsANewClubAtInternationalMeet()
     {
         // Arrange
         (int meetId, string _, CreateMeetCommand _) = await CreateMeetAsync(international: true);
-        int participationId = await AddParticipantAsync(meetId, OpenDateOfBirth, "open", 80.5m, clubId: null);
         int clubId = await CreateClubAsync();
+        int otherClubId = await CreateClubAsync();
+        int participationId = await AddParticipantAsync(meetId, OpenDateOfBirth, "open", 80.5m, clubId);
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(90m, clubId, null));
+        HttpResponseMessage response = await PatchRawAsync(meetId, participationId, new { BodyWeight = 90m, ClubId = otherClubId });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync(CancellationToken.None)).ShouldContain("Meets.ClubOnInternationalMeet");
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetParticipation participation = await GetParticipationAsync(meetId, participationId);
-        participation.BodyWeight.ShouldBe(80.5m);
-        participation.ClubId.ShouldBeNull();
+        participation.BodyWeight.ShouldBe(90m);
+        participation.ClubId.ShouldBe(clubId);
     }
 
     [Fact]
-    public async Task KeepsStoredClub_WhenClubIdIsNullAtInternationalMeet()
+    public async Task KeepsStoredClub_AtInternationalMeet()
     {
         // Arrange
         (int meetId, int participationId, int clubId) = await AddClubLifterToMeetMadeInternationalAsync();
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(81m, null, null));
+        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(81m, null));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -208,13 +225,13 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
     }
 
     [Fact]
-    public async Task AcceptsStoredClub_AtInternationalMeet()
+    public async Task AcceptsStoredClubFromAnOldClient_AtInternationalMeet()
     {
         // Arrange
         (int meetId, int participationId, int clubId) = await AddClubLifterToMeetMadeInternationalAsync();
 
         // Act
-        HttpResponseMessage response = await PatchAsync(meetId, participationId, new UpdateParticipationCommand(81m, clubId, null));
+        HttpResponseMessage response = await PatchRawAsync(meetId, participationId, new { BodyWeight = 81m, ClubId = clubId });
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -259,6 +276,10 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
     private async Task<HttpResponseMessage> PatchAsync(int meetId, int participationId, UpdateParticipationCommand command) =>
         await _authorizedHttpClient.PatchAsJsonAsync(
             $"/meets/{meetId}/participations/{participationId}", command, CancellationToken.None);
+
+    private async Task<HttpResponseMessage> PatchRawAsync(int meetId, int participationId, object body) =>
+        await _authorizedHttpClient.PatchAsJsonAsync(
+            $"/meets/{meetId}/participations/{participationId}", body, CancellationToken.None);
 
     private async Task<MeetParticipation> GetParticipationAsync(int meetId, int participationId)
     {
@@ -333,11 +354,12 @@ public sealed class UpdateParticipationTests(CollectionFixture fixture) : IAsync
         string athleteSlug = Slug.Create($"{athleteCommand.FirstName} {athleteCommand.LastName}");
         _athleteSlugs.Add(athleteSlug);
 
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, athleteSlug, clubId, meetId);
+
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
             .WithBodyWeight(bodyWeight)
             .WithAgeCategorySlug(ageCategorySlug)
-            .WithClubId(clubId)
             .Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(

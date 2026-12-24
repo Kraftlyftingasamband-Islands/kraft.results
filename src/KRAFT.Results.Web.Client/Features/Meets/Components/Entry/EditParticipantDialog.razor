@@ -1,6 +1,5 @@
 @using System.Globalization
 @using KRAFT.Results.Contracts
-@using KRAFT.Results.Contracts.Clubs
 @using KRAFT.Results.Contracts.Meets
 
 @inject HttpClient HttpClient
@@ -25,14 +24,8 @@
         @if (!IsInternational)
         {
             <div class="edit-dialog-field">
-                <label class="form-label" for="@($"{Id}-club")">Félag</label>
-                <select id="@($"{Id}-club")" class="form-input" @onchange="HandleClubChange">
-                    <option value="" selected="@(_clubId is null)">Ekkert félag</option>
-                    @foreach (ClubOption club in ClubOptions())
-                    {
-                        <option value="@club.Id" selected="@(club.Id == _clubId)">@club.Title</option>
-                    }
-                </select>
+                <span class="form-label" id="@($"{Id}-club-label")">Félag</span>
+                <div id="@($"{Id}-club")" class="edit-dialog-club" aria-labelledby="@($"{Id}-club-label")">@(string.IsNullOrEmpty(Participation.Club) ? "Ekkert félag" : Participation.Club) · <a href="@($"/athletes/{Participation.AthleteSlug}")">Breyta á síðu keppanda</a></div>
             </div>
         }
 
@@ -89,13 +82,11 @@
     private const string NoMatchingWeightCategoryCode = "Meets.NoMatchingWeightCategory";
 
     private string _weightText = string.Empty;
-    private int? _clubId;
     private string _ageCategorySlug = string.Empty;
     private bool _confirmRemove;
     private string? _newWeightCategory;
     private bool _noMatchingWeightCategory;
     private int _lookupVersion;
-    private List<ClubOption>? _clubs;
 
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -122,12 +113,6 @@
 
     private bool CanSave => TryGetWeight(out _) && !_noMatchingWeightCategory && !IsLoading;
 
-    // The stored club stays selectable even when the club list leaves it out.
-    private IEnumerable<ClubOption> ClubOptions() =>
-        Participation.ClubId is int storedId && _clubs?.Any(c => c.Id == storedId) != true
-            ? [new ClubOption(storedId, Participation.Club), .. _clubs ?? []]
-            : _clubs ?? [];
-
     // A stored age category the lifter is no longer eligible for stays selectable, so saving it unchanged is possible.
     private IEnumerable<string> AgeCategoryOptions() =>
         Participation.EligibleAgeCategorySlugs.Contains(Participation.AgeCategorySlug)
@@ -137,7 +122,6 @@
     public async Task ShowAsync()
     {
         _weightText = DisplayFormat.BodyWeight(Participation.BodyWeight);
-        _clubId = Participation.ClubId;
         _ageCategorySlug = Participation.AgeCategorySlug;
         _confirmRemove = false;
         _newWeightCategory = null;
@@ -147,11 +131,6 @@
         await InvokeAsync(StateHasChanged);
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", Id);
         await JSRuntime.InvokeVoidAsync("Kraftresults.selectInput", $"{Id}-weight");
-
-        if (!IsInternational && _clubs is null)
-        {
-            await LoadClubsAsync();
-        }
     }
 
     public async Task CloseAsync()
@@ -171,27 +150,10 @@
         return slug.ToAgeCategoryLabel(gender);
     }
 
-    private async Task LoadClubsAsync()
-    {
-        try
-        {
-            _clubs = await HttpClient.GetFromJsonAsync<List<ClubOption>>("/teams/options") ?? [];
-        }
-        catch (HttpRequestException)
-        {
-            // Without the list only the stored club and "Ekkert félag" can be chosen.
-        }
-    }
-
     private async Task HandleWeightInput(ChangeEventArgs e)
     {
         _weightText = e.Value?.ToString() ?? string.Empty;
         await LookUpWeightCategoryAsync();
-    }
-
-    private void HandleClubChange(ChangeEventArgs e)
-    {
-        _clubId = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : null;
     }
 
     private async Task HandleAgeCategoryChange(ChangeEventArgs e)
@@ -253,9 +215,8 @@
         }
 
         string? ageCategorySlug = _ageCategorySlug == Participation.AgeCategorySlug ? null : _ageCategorySlug;
-        int? clubId = IsInternational ? null : _clubId;
 
-        await OnSave.InvokeAsync(new UpdateParticipationCommand(weight, clubId, ageCategorySlug));
+        await OnSave.InvokeAsync(new UpdateParticipationCommand(weight, ageCategorySlug));
     }
 
     private async Task HandleRemove()

@@ -536,10 +536,11 @@ public sealed class GetRankingsTests(CollectionFixture fixture) : IAsyncLifetime
 
     private async Task<int> AddParticipantAsync(int meetId, string athleteSlug, int? clubId = null)
     {
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, athleteSlug, clubId, meetId);
+
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
             .WithBodyWeight(80.5m)
-            .WithClubId(clubId)
             .Build();
 
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(

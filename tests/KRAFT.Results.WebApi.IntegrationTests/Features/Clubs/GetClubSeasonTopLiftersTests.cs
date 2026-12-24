@@ -174,9 +174,10 @@ public sealed class GetClubSeasonTopLiftersTests(CollectionFixture fixture) : IA
 
     private async Task AddFullTotalAsync(int meetId, string athleteSlug, int clubId, decimal bodyWeight, decimal liftWeight)
     {
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, athleteSlug, clubId, meetId);
+
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
-            .WithClubId(clubId)
             .WithBodyWeight(bodyWeight)
             .Build();
 

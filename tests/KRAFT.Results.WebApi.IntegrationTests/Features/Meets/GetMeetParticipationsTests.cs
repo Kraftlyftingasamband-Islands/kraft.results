@@ -337,10 +337,11 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
         await fixture.ExecuteSqlAsync(
             $"UPDATE Teams SET LogoImageFilename = {LogoFilename} WHERE TeamId = {TestSeedConstants.Club.Id}");
 
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, TestSeedConstants.Athlete.Slug, TestSeedConstants.Club.Id, _meetId);
+
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(TestSeedConstants.Athlete.Slug)
             .WithBodyWeight(80.5m)
-            .WithClubId(TestSeedConstants.Club.Id)
             .WithAgeCategorySlug("open")
             .Build();
 
@@ -429,10 +430,11 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
     {
         string athleteSlug = await CreateAthleteAsync("Kari", $"Norway{_suffix}", "NOR");
 
+        await ClubHistorySeeding.GiveClubAtMeetAsync(fixture, _authorizedHttpClient, athleteSlug, TestSeedConstants.Club.Id, _meetId);
+
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(athleteSlug)
             .WithBodyWeight(82.0m)
-            .WithClubId(TestSeedConstants.Club.Id)
             .WithAgeCategorySlug("open")
             .Build();
 

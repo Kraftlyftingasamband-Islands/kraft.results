@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 
@@ -14,7 +15,6 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Meets;
 public sealed class AddParticipantTests(CollectionFixture fixture) : IAsyncLifetime
 {
     private const int NonExistentMeetId = 99999;
-    private const int ExistingClubId = 1;
 
     private readonly HttpClient _authorizedHttpClient = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _unauthorizedHttpClient = fixture.Factory!.CreateClient();
@@ -202,13 +202,12 @@ public sealed class AddParticipantTests(CollectionFixture fixture) : IAsyncLifet
     }
 
     [Fact]
-    public async Task ReturnsCreated_WhenTeamIdProvided()
+    public async Task StoresClubFromHistory_OnMeetDate()
     {
-        // Arrange
+        // Arrange — the seeded athlete's history gives the seeded club since 2000
         AddParticipantCommand command = new AddParticipantCommandBuilder()
             .WithAthleteSlug(Constants.TestAthleteSlug)
             .WithBodyWeight(82.5m)
-            .WithClubId(ExistingClubId)
             .Build();
 
         // Act
@@ -217,36 +216,47 @@ public sealed class AddParticipantTests(CollectionFixture fixture) : IAsyncLifet
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        MeetParticipation participation = await GetSingleParticipationAsync(_meetSlug);
+        participation.ClubId.ShouldBe(TestSeedConstants.Club.Id);
     }
 
     [Fact]
-    public async Task ReturnsBadRequest_WhenClubIdProvidedOnInternationalMeet()
+    public async Task IgnoresClub_WhenAnOldClientSendsOne()
+    {
+        // Arrange
+        object command = new { AthleteSlug = Constants.TestAthleteSlug, BodyWeight = 82.5m, ClubId = int.MaxValue };
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(
+            $"/meets/{_meetId}/participants", command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        MeetParticipation participation = await GetSingleParticipationAsync(_meetSlug);
+        participation.ClubId.ShouldBe(TestSeedConstants.Club.Id);
+    }
+
+    [Fact]
+    public async Task StoresClubFromHistory_OnInternationalMeet()
     {
         // Arrange
         (int meetId, string meetSlug) = await CreateInternationalMeetAsync();
-        AddParticipantCommand command = new AddParticipantCommandBuilder()
-            .WithAthleteSlug(Constants.TestAthleteSlug)
-            .WithBodyWeight(82.5m)
-            .WithClubId(ExistingClubId)
-            .Build();
+        object command = new { AthleteSlug = Constants.TestAthleteSlug, BodyWeight = 82.5m, ClubId = int.MaxValue };
 
         // Act
         HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(
             $"/meets/{meetId}/participants", command, CancellationToken.None);
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
-        error!.Code.ShouldBe("Meets.ClubOnInternationalMeet");
-        MeetParticipation[] participations = (await _authorizedHttpClient.GetFromJsonAsync<MeetParticipation[]>(
-            $"/meets/{meetSlug}/participations", CancellationToken.None))!;
-        participations.ShouldBeEmpty();
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        MeetParticipation participation = await GetSingleParticipationAsync(meetSlug);
+        participation.ClubId.ShouldBe(TestSeedConstants.Club.Id);
 
         await _authorizedHttpClient.DeleteAsync($"/meets/{meetSlug}", CancellationToken.None);
     }
 
     [Fact]
-    public async Task ReturnsCreated_WhenNoClubIdProvidedOnInternationalMeet()
+    public async Task ReturnsCreated_OnInternationalMeet()
     {
         // Arrange
         (int meetId, string meetSlug) = await CreateInternationalMeetAsync();
@@ -261,11 +271,8 @@ public sealed class AddParticipantTests(CollectionFixture fixture) : IAsyncLifet
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        MeetParticipation[] participations = (await _authorizedHttpClient.GetFromJsonAsync<MeetParticipation[]>(
-            $"/meets/{meetSlug}/participations", CancellationToken.None))!;
-        MeetParticipation participation = participations.ShouldHaveSingleItem();
+        MeetParticipation participation = await GetSingleParticipationAsync(meetSlug);
         participation.AthleteSlug.ShouldBe(Constants.TestAthleteSlug);
-        participation.ClubSlug.ShouldBeEmpty();
 
         await _authorizedHttpClient.DeleteAsync($"/meets/{meetSlug}", CancellationToken.None);
     }
@@ -305,6 +312,13 @@ public sealed class AddParticipantTests(CollectionFixture fixture) : IAsyncLifet
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    private async Task<MeetParticipation> GetSingleParticipationAsync(string meetSlug)
+    {
+        MeetParticipation[] participations = (await _authorizedHttpClient.GetFromJsonAsync<MeetParticipation[]>(
+            $"/meets/{meetSlug}/participations", CancellationToken.None))!;
+        return participations.ShouldHaveSingleItem();
     }
 
     private async Task<(int MeetId, string Slug)> CreateInternationalMeetAsync()

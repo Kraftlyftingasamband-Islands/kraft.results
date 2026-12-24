@@ -34,6 +34,7 @@ internal static class AthleteServices
         services.AddScoped<AddClubHistoryEntryHandler>();
         services.AddScoped<CorrectClubHistoryEntryHandler>();
         services.AddScoped<RemoveClubHistoryEntryHandler>();
+        services.AddScoped<ResultClubSync>();
         services.AddScoped<UpdateAthleteHandler>();
 
         return services;

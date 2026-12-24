@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using Bunit;
 
 using KRAFT.Results.Contracts;
-using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
@@ -39,7 +38,7 @@ public sealed class EditParticipantDialogTests : IDisposable
 
         // Assert
         cut.Find("h2").TextContent.ShouldBe("Breyta keppanda");
-        cut.FindAll("label").Select(l => l.TextContent.Trim()).ShouldBe(["Líkamsþyngd (kg)", "Félag", "Aldursflokkur"]);
+        cut.FindAll(".form-label").Select(l => l.TextContent.Trim()).ShouldBe(["Líkamsþyngd (kg)", "Félag", "Aldursflokkur"]);
         cut.FindAll("button").Select(b => b.TextContent.Trim()).ShouldBe(["Hætta við", "Vista", "Fjarlægja keppanda"]);
     }
 
@@ -151,59 +150,54 @@ public sealed class EditParticipantDialogTests : IDisposable
     }
 
     [Fact]
-    public async Task PrefillsStoredClubAndSavesIt_WhenClubIsUnchanged()
+    public async Task ShowsClubAsTextWithLinkToAthletePage()
     {
-        // Arrange
-        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation() with { ClubId = 7, Club = "ÁRM" });
-
         // Act
-        await cut.Find("form").SubmitAsync();
+        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation() with { ClubId = 7, Club = "Ármann" });
 
         // Assert
-        cut.Find("#ed-club option[selected]").GetAttribute("value").ShouldBe("7");
-        _saved.ShouldNotBeNull().ClubId.ShouldBe(7);
+        cut.Find("#ed-club").TextContent.ShouldStartWith("Ármann · ");
+        AngleSharp.Dom.IElement link = cut.Find("#ed-club a");
+        link.TextContent.ShouldBe("Breyta á síðu keppanda");
+        link.GetAttribute("href").ShouldBe("/athletes/jon-jonsson");
+        cut.FindAll("select#ed-club").ShouldBeEmpty();
     }
 
     [Fact]
-    public async Task SavesChosenClub_WhenClubChanges()
+    public async Task ShowsNoClub_WhenParticipationHasNoClub()
     {
-        // Arrange
-        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation() with { ClubId = 7, Club = "ÁRM" });
-
         // Act
-        await cut.Find("#ed-club").ChangeAsync(new ChangeEventArgs { Value = "9" });
-        await cut.Find("form").SubmitAsync();
+        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation());
 
         // Assert
-        _saved.ShouldNotBeNull().ClubId.ShouldBe(9);
+        cut.Find("#ed-club").TextContent.ShouldStartWith("Ekkert félag · ");
     }
 
     [Fact]
-    public async Task SavesNoClub_WhenNoClubIsChosen()
+    public async Task AsksForNoClubList_WhenOpened()
     {
         // Arrange
-        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation() with { ClubId = 7, Club = "ÁRM" });
+        IRenderedComponent<EditParticipantDialog> cut = _context.Render<EditParticipantDialog>(p => p
+            .Add(c => c.Id, "ed")
+            .Add(c => c.Participation, MakeParticipation())
+            .Add(c => c.OnSave, EventCallback.Factory.Create<UpdateParticipationCommand>(this, command => _saved = command))
+            .Add(c => c.OnRemove, EventCallback.Factory.Create(this, () => _removeCount++)));
 
         // Act
-        await cut.Find("#ed-club").ChangeAsync(new ChangeEventArgs { Value = string.Empty });
-        await cut.Find("form").SubmitAsync();
+        await cut.InvokeAsync(() => cut.Instance.ShowAsync());
 
         // Assert
-        _saved.ShouldNotBeNull().ClubId.ShouldBeNull();
+        _httpHandler.Requests.ShouldBeEmpty();
     }
 
     [Fact]
-    public async Task HasNoClubFieldAndSavesNoClub_AtInternationalMeet()
+    public async Task HasNoClubField_AtInternationalMeet()
     {
-        // Arrange
-        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation() with { ClubId = 7 }, isInternational: true);
-
         // Act
-        await cut.Find("form").SubmitAsync();
+        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation() with { ClubId = 7, Club = "Ármann" }, isInternational: true);
 
         // Assert
         cut.FindAll("#ed-club").ShouldBeEmpty();
-        _saved.ShouldNotBeNull().ClubId.ShouldBeNull();
     }
 
     [Fact]
@@ -356,14 +350,6 @@ public sealed class EditParticipantDialogTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request.RequestUri!.PathAndQuery);
-
-            if (request.RequestUri.AbsolutePath == "/teams/options")
-            {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = JsonContent.Create(new List<ClubOption> { new(7, "Ármann"), new(9, "Massi") }),
-                });
-            }
 
             if (NoMatchingWeightCategory)
             {

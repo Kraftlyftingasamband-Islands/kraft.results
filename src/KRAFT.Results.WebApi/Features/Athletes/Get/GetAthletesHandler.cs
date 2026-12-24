@@ -33,7 +33,7 @@ internal sealed class GetAthletesHandler
             .ToHashSet();
 
         List<AthleteRow> rows = await _dbContext.Set<Athlete>()
-            .WithCurrentClub(day)
+            .WithCurrentClub(meetDate ?? day)
             .Select(x => new AthleteRow(
                 x.Athlete.AthleteId,
                 x.Athlete.Slug,

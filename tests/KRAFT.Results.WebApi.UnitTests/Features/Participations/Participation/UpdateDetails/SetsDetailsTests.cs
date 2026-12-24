@@ -15,7 +15,7 @@ public sealed class SetsDetailsTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateDetails(BodyWeight.Create(90.0m).FromResult(), 1, 2, null, "testuser");
+        participation.UpdateDetails(BodyWeight.Create(90.0m).FromResult(), 1, 2, "testuser");
 
         // Assert
         participation.Weight.Value.ShouldBe(90.0m);
@@ -29,7 +29,7 @@ public sealed class SetsDetailsTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 3, 2, null, "testuser");
+        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 3, 2, "testuser");
 
         // Assert
         participation.AgeCategoryId.ShouldBe(3);
@@ -43,23 +43,23 @@ public sealed class SetsDetailsTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 1, 2, null, "testuser");
+        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 1, 2, "testuser");
 
         // Assert
         participation.WeightCategoryId.ShouldBe(1);
     }
 
     [Fact]
-    public void SetsClub_WhenClubChanges()
+    public void KeepsClub()
     {
         // Arrange
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 1, 1, 7, "testuser");
+        participation.UpdateDetails(BodyWeight.Create(90.0m).FromResult(), 3, 2, "testuser");
 
         // Assert
-        participation.ClubId.ShouldBe(7);
+        participation.ClubId.ShouldBe(5);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class SetsDetailsTests
         WebApi.Features.Participations.Participation participation = CreateParticipation();
 
         // Act
-        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 1, 1, 5, "editor");
+        participation.UpdateDetails(BodyWeight.Create(83.5m).FromResult(), 1, 1, "editor");
 
         // Assert
         participation.ModifiedBy.ShouldBe("editor");

@@ -2,7 +2,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
-using KRAFT.Results.WebApi.Features.Clubs;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.WeightCategories;
@@ -39,6 +39,7 @@ internal sealed class AddParticipantHandler
         User creator = creatorResult.FromResult();
 
         Athlete? athlete = await _dbContext.Set<Athlete>()
+            .Include(a => a.ClubHistory)
             .FirstOrDefaultAsync(a => a.Slug == command.AthleteSlug, cancellationToken);
 
         if (athlete is null)
@@ -55,23 +56,6 @@ internal sealed class AddParticipantHandler
         {
             _logger.LogWarning("Meet with Id {MeetId} was not found", meetId);
             return new Result<int>(MeetErrors.MeetNotFound);
-        }
-
-        if (meet.IsInternational && command.ClubId is not null)
-        {
-            return new Result<int>(MeetErrors.ClubOnInternationalMeet);
-        }
-
-        if (command.ClubId is not null)
-        {
-            bool clubExists = await _dbContext.Set<Club>()
-                .AnyAsync(t => t.ClubId == command.ClubId, cancellationToken);
-
-            if (!clubExists)
-            {
-                _logger.LogWarning("Club with Id {ClubId} was not found", command.ClubId);
-                return new Result<int>(ClubErrors.ClubNotFound);
-            }
         }
 
         if (command.AgeCategorySlug is not null && command.AgeCategorySlug.Length > AgeCategory.SlugMaxLength)
@@ -129,7 +113,7 @@ internal sealed class AddParticipantHandler
             weightCategory.WeightCategoryId,
             ageCategory!.AgeCategoryId,
             command.BodyWeight,
-            command.ClubId);
+            ClubTimeline.Of(athlete.ClubHistory).ClubIdOn(meetDate));
 
         if (participationResult.IsFailure)
         {

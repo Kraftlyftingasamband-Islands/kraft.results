@@ -48,6 +48,7 @@ internal static class TestDataSeeder
     private const string OpenAgeCategorySlug = "open";
 
     private const int MaxPollAttempts = 40;
+    private static readonly DateOnly ClubJoinDate = new(2017, 1, 1);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan HttpTimeout = TimeSpan.FromSeconds(30);
 
@@ -109,8 +110,8 @@ internal static class TestDataSeeder
             cancellationToken);
         int meetId = await GetMeetIdAsync(httpClient, meetSlug, cancellationToken);
 
-        int participationId = await AddParticipantAsync(httpClient, meetId, clubId, cancellationToken);
-        await AddParticipantAsync(httpClient, meetId, clubId, SecondLifterSlug, cancellationToken);
+        int participationId = await AddParticipantAsync(httpClient, meetId, cancellationToken);
+        await AddParticipantAsync(httpClient, meetId, SecondLifterSlug, cancellationToken);
 
         await RecordAttemptAsync(
             httpClient,
@@ -139,7 +140,6 @@ internal static class TestDataSeeder
 
         await SeedAuxiliaryMeetAsync(
             httpClient,
-            clubId,
             "Historical Meet",
             new DateOnly(2017, 6, 15),
             isRaw: false,
@@ -148,7 +148,6 @@ internal static class TestDataSeeder
 
         await SeedAuxiliaryMeetAsync(
             httpClient,
-            clubId,
             "Classic Meet",
             new DateOnly(SeededMeetYear, 3, 16),
             isRaw: true,
@@ -225,7 +224,11 @@ internal static class TestDataSeeder
             CountryCode: SeededCountryCode,
             ClubId: clubId,
             DateOfBirth: TestSeedConstants.Athlete.DateOfBirth,
-            Gender: TestSeedConstants.Athlete.Gender);
+            Gender: TestSeedConstants.Athlete.Gender)
+        {
+            // Every seeded meet falls after this date, so each result gets the club from the history.
+            ClubStartDate = ClubJoinDate,
+        };
 
         HttpResponseMessage response = await httpClient.PostAsJsonAsync(
             "/athletes", command, cancellationToken);
@@ -280,21 +283,18 @@ internal static class TestDataSeeder
     private static Task<int> AddParticipantAsync(
         HttpClient httpClient,
         int meetId,
-        int clubId,
         CancellationToken cancellationToken) =>
-        AddParticipantAsync(httpClient, meetId, clubId, TestSeedConstants.Athlete.Slug, cancellationToken);
+        AddParticipantAsync(httpClient, meetId, TestSeedConstants.Athlete.Slug, cancellationToken);
 
     private static async Task<int> AddParticipantAsync(
         HttpClient httpClient,
         int meetId,
-        int clubId,
         string athleteSlug,
         CancellationToken cancellationToken)
     {
         AddParticipantCommand command = new(
             AthleteSlug: athleteSlug,
             BodyWeight: AthleteBodyWeight,
-            ClubId: clubId,
             AgeCategorySlug: OpenAgeCategorySlug);
 
         HttpResponseMessage response = await httpClient.PostAsJsonAsync(
@@ -329,7 +329,6 @@ internal static class TestDataSeeder
 
     private static async Task SeedAuxiliaryMeetAsync(
         HttpClient httpClient,
-        int clubId,
         string title,
         DateOnly startDate,
         bool isRaw,
@@ -343,7 +342,7 @@ internal static class TestDataSeeder
             isRaw,
             cancellationToken);
         int meetId = await GetMeetIdAsync(httpClient, slug, cancellationToken);
-        int participationId = await AddParticipantAsync(httpClient, meetId, clubId, cancellationToken);
+        int participationId = await AddParticipantAsync(httpClient, meetId, cancellationToken);
         await RecordAttemptAsync(
             httpClient,
             meetId,
