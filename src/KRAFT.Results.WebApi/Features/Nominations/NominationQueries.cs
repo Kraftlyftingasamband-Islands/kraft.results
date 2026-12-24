@@ -1,0 +1,85 @@
+using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+using KRAFT.Results.WebApi.Features.Meets;
+using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.ValueObjects;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace KRAFT.Results.WebApi.Features.Nominations;
+
+internal static class NominationQueries
+{
+    internal static IQueryable<Nomination> ActiveNominations(this DbContext dbContext) =>
+        dbContext.Set<Nomination>().Where(n => n.WithdrawnOn == null);
+
+    internal static Task<NominationMeetRow?> GetNominationMeetAsync(this DbContext dbContext, string slug, CancellationToken cancellationToken) =>
+        dbContext.Set<Meet>()
+            .Where(m => m.Slug == slug)
+            .Select(m => new NominationMeetRow(
+                m.MeetId,
+                m.Slug,
+                m.Title,
+                m.StartDate,
+                m.IsChampionship,
+                m.IsInternational,
+                m.AgeGroups,
+                m.RegistrationOpensOn))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    // The club the lifter's history gives on the meet's start date (DOMAIN.md § Club history).
+    internal static Task<int?> GetClubIdOnAsync(this DbContext dbContext, int athleteId, DateOnly day, CancellationToken cancellationToken) =>
+        dbContext.Set<Athlete>()
+            .Where(a => a.AthleteId == athleteId)
+            .WithCurrentClub(day)
+            .Select(a => a.Club == null ? (int?)null : a.Club.ClubId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    internal static async Task<Dictionary<int, NominationCandidate>> GetCandidatesAsync(
+        this DbContext dbContext,
+        int meetId,
+        IReadOnlyCollection<int> athleteIds,
+        CancellationToken cancellationToken)
+    {
+        List<AthleteRow> athletes = await dbContext.Set<Athlete>()
+            .Where(a => athleteIds.Contains(a.AthleteId))
+            .Select(a => new AthleteRow(a.AthleteId, a.DateOfBirth, a.Kennitala != null))
+            .ToListAsync(cancellationToken);
+
+        List<HistoryRow> history = await dbContext.Set<ClubHistoryEntry>()
+            .Where(e => athleteIds.Contains(e.AthleteId))
+            .Select(e => new HistoryRow(e.AthleteId, e.StartDate, e.Club.Country == Country.Iceland))
+            .ToListAsync(cancellationToken);
+
+        List<BanRow> bans = await dbContext.Set<Ban>()
+            .Where(b => athleteIds.Contains(b.AthleteId))
+            .Select(b => new BanRow(b.AthleteId, b.FromDate, b.ToDate))
+            .ToListAsync(cancellationToken);
+
+        HashSet<int> withParticipation = (await dbContext.Set<Participation>()
+            .Where(p => p.MeetId == meetId && athleteIds.Contains(p.AthleteId))
+            .Select(p => p.AthleteId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        HashSet<int> withNomination = (await dbContext.ActiveNominations()
+            .Where(n => n.MeetId == meetId && athleteIds.Contains(n.AthleteId))
+            .Select(n => n.AthleteId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        return athletes.ToDictionary(
+            a => a.AthleteId,
+            a => new NominationCandidate(
+                a.DateOfBirth,
+                a.HasKennitala,
+                [.. history.Where(h => h.AthleteId == a.AthleteId).Select(h => new NominationClubSpell(h.StartDate, h.IsIcelandic))],
+                [.. bans.Where(b => b.AthleteId == a.AthleteId).Select(b => new NominationBan(DateOnly.FromDateTime(b.FromDate), DateOnly.FromDateTime(b.ToDate)))],
+                withParticipation.Contains(a.AthleteId),
+                withNomination.Contains(a.AthleteId)));
+    }
+
+    private sealed record class AthleteRow(int AthleteId, DateOnly? DateOfBirth, bool HasKennitala);
+
+    private sealed record class HistoryRow(int AthleteId, DateOnly StartDate, bool IsIcelandic);
+
+    private sealed record class BanRow(int AthleteId, DateTime FromDate, DateTime ToDate);
+}

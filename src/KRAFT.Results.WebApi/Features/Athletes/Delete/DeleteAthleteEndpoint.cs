@@ -25,12 +25,13 @@ internal static class DeleteAthleteEndpoint
                     AthleteErrors.AthleteNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     AthleteErrors.AthleteHasParticipationsCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     AthleteErrors.AthleteHasActiveClaimCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+                    AthleteErrors.AthleteHasNominationsCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                 });
         })
         .WithName(Name)
         .WithSummary("Deletes an athlete.")
-        .WithDescription("Deletes an athlete if they have no participations and no waiting or approved claim. Ended claims are deleted with the athlete.")
+        .WithDescription("Deletes an athlete if they have no participations and no waiting or approved claim and no active registration. Ended claims and withdrawn registrations are deleted with the athlete.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)

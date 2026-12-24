@@ -1,0 +1,401 @@
+@page "/meets/{Slug}/registrations"
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@attribute [Authorize]
+
+@using System.Net
+@using System.Text.Json
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Contracts.Users
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Kennitala
+@using KRAFT.Results.Web.Client.Features.Clubs.MyClub
+@using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+
+@inject HttpClient HttpClient
+@inject MyAthleteState MyAthleteState
+
+<a href="/my-club" class="registrations-back">Til baka á Mitt félag</a>
+<PageHeader Title="Skrá keppendur" />
+
+@if (!_meLoaded)
+{
+    <LoadingSpinner />
+}
+else if (MyAthleteState.AdministeredClub is null)
+{
+    <p class="registrations-only" role="status">@MyClubPage.OnlyForClubAdminsMessage</p>
+}
+else if (_loadFailed)
+{
+    <ErrorMessage Message="Ekki tókst að sækja skráningar." OnRetry="LoadAsync" />
+}
+else if (_page is null)
+{
+    <LoadingSpinner />
+}
+else
+{
+    <div class="registrations-dates">
+        <span>@_page.MeetTitle, @DisplayFormat.Date(_page.StartDate)</span>
+        @if (_page.Window != NominationWindow.NotTaken)
+        {
+            <span>@(_page.Window == NominationWindow.Closed ? "Skráningu lauk" : "Skráningu lýkur") <b>@DisplayFormat.Date(_page.Deadlines.RegistrationCloses)</b></span>
+            <span>Þyngdarflokkum má breyta til <b>@DisplayFormat.Date(_page.Deadlines.WeightClassChangesClose)</b></span>
+        }
+    </div>
+
+    @if (NominationText.WindowStatus(_page) is string status)
+    {
+        <p class="registrations-window" role="status">@status</p>
+    }
+
+    <p class="registrations-note">@NominationText.AssistantsReminder@(_page.IsChampionship ? " " + NominationText.RefereesReminder : string.Empty)</p>
+
+    @if (_message is not null)
+    {
+        <p class="claims-message" role="alert">@_message</p>
+    }
+
+    <div class="claims-heading">
+        <h2 id="skradir">Skráðir</h2>
+        <span class="claim-pill">@_page.Registered.Count</span>
+    </div>
+
+    <div class="claim-card">
+        @if (_page.Registered.Count == 0)
+        {
+            <div class="claim-row">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">Enginn skráður</div>
+                </div>
+            </div>
+        }
+        @foreach (RegisteredLifter lifter in _page.Registered)
+        {
+            <div class="claim-row registered-lifter" @key="lifter.NominationId">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">@lifter.Name</div>
+                    <div class="claim-row-meta">@RegisteredMeta(lifter)</div>
+                </div>
+                @if (_page.CanWithdraw)
+                {
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn claim-btn--danger" disabled="@_isBusy" @onclick="() => ShowWithdrawDialog(lifter)">Afturkalla</button>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="claims-heading">
+        <h2 id="adrir">Aðrir í félaginu</h2>
+    </div>
+
+    <div class="claim-card">
+        @if (_page.Others.Count == 0)
+        {
+            <div class="claim-row">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">Engir aðrir keppendur í félaginu</div>
+                </div>
+            </div>
+        }
+        @foreach (ClubLifter lifter in _page.Others)
+        {
+            <div class="claim-row club-lifter @(lifter.Status == ClubLifterStatus.Refused ? "club-lifter--refused" : null)" @key="lifter.AthleteSlug">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">@lifter.Name</div>
+                    <div class="claim-row-meta">
+                        @if (lifter.BirthYear is int year)
+                        {
+                            <text>@year</text>
+                            @if (lifter.Status != ClubLifterStatus.Registrable)
+                            {
+                                <text> · </text>
+                            }
+                        }
+                        @if (lifter.Status == ClubLifterStatus.Refused)
+                        {
+                            <span class="club-lifter-why">@NominationText.Reasons(lifter, _page.AgeGroups)</span>
+                        }
+                        else if (lifter.Status == ClubLifterStatus.LacksKennitala)
+                        {
+                            @NominationText.Reasons(lifter, _page.AgeGroups)
+                        }
+                    </div>
+                </div>
+                @if (lifter.Status == ClubLifterStatus.LacksKennitala)
+                {
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => ShowKennitalaDialog(lifter)">Skrá kennitölu</button>
+                    </div>
+                }
+                else if (lifter.Status == ClubLifterStatus.Registrable && _page.Window == NominationWindow.Open)
+                {
+                    NominationAgeCategoryOption? ageCategory = ChosenAgeCategory(lifter);
+                    <select class="registrations-select" aria-label="Aldursflokkur" value="@ageCategory?.Slug" @onchange="e => ChooseAgeCategory(lifter, e.Value?.ToString())">
+                        @foreach (NominationAgeCategoryOption option in lifter.Options)
+                        {
+                            <option value="@option.Slug">@option.Title</option>
+                        }
+                    </select>
+                    <select class="registrations-select" aria-label="Þyngdarflokkur" value="@ChosenWeightValue(lifter)" @onchange="e => ChooseWeightCategory(lifter, e.Value?.ToString())">
+                        <option value="">Þyngdarflokkur</option>
+                        @foreach (NominationWeightCategoryOption option in ageCategory?.WeightCategories ?? [])
+                        {
+                            <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
+                        }
+                    </select>
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn claim-btn--primary" disabled="@(_isBusy || !_weightChoice.ContainsKey(lifter.AthleteSlug))" @onclick="() => RegisterAsync(lifter)">Skrá</button>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <ConfirmDialog @ref="_withdrawDialog"
+                   Id="withdraw-nomination-dialog"
+                   Title="Afturkalla skráningu"
+                   Message="@WithdrawMessage()"
+                   ConfirmLabel="Afturkalla"
+                   OnConfirm="WithdrawAsync"
+                   ErrorMessage="@_dialogError"
+                   IsLoading="_isBusy" />
+
+    <KennitalaDialog @ref="_kennitalaDialog" Slug="@(_kennitalaLifter?.AthleteSlug ?? string.Empty)" AthleteName="@_kennitalaLifter?.Name" OnSaved="KennitalaSavedAsync" />
+}
+
+@code {
+    private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
+
+    private readonly Dictionary<string, string> _ageChoice = [];
+    private readonly Dictionary<string, int> _weightChoice = [];
+
+    private bool _meLoaded;
+    private MeetNominations? _page;
+    private bool _loadFailed;
+    private bool _isBusy;
+    private string? _message;
+    private string? _dialogError;
+    private ConfirmDialog? _withdrawDialog;
+    private RegisteredLifter? _withdrawLifter;
+    private KennitalaDialog? _kennitalaDialog;
+    private ClubLifter? _kennitalaLifter;
+
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await MyAthleteState.EnsureLoadedAsync();
+        _meLoaded = true;
+        await LoadAsync();
+    }
+
+    internal static string RegisteredMeta(RegisteredLifter lifter)
+    {
+        List<string> parts = [];
+
+        if (lifter.BirthYear is int year)
+        {
+            parts.Add(year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        parts.Add(lifter.AgeCategory);
+        parts.Add(NominationText.WeightClass(lifter.WeightCategory));
+        return string.Join(" · ", parts);
+    }
+
+    private async Task LoadAsync()
+    {
+        if (MyAthleteState.AdministeredClub is not CurrentUserClub club)
+        {
+            return;
+        }
+
+        _loadFailed = false;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Slug}/nominations?club={club.Slug}");
+            response.EnsureSuccessStatusCode();
+            _page = await response.Content.ReadFromJsonAsync<MeetNominations>();
+        }
+        catch (HttpRequestException)
+        {
+            _loadFailed = true;
+        }
+    }
+
+    private NominationAgeCategoryOption? ChosenAgeCategory(ClubLifter lifter) =>
+        _ageChoice.TryGetValue(lifter.AthleteSlug, out string? slug)
+            ? lifter.Options.FirstOrDefault(o => o.Slug == slug)
+            : lifter.Options.FirstOrDefault();
+
+    private string ChosenWeightValue(ClubLifter lifter) =>
+        _weightChoice.TryGetValue(lifter.AthleteSlug, out int id)
+            ? id.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : string.Empty;
+
+    private void ChooseAgeCategory(ClubLifter lifter, string? slug)
+    {
+        if (slug is null)
+        {
+            return;
+        }
+
+        _ageChoice[lifter.AthleteSlug] = slug;
+        NominationAgeCategoryOption? option = ChosenAgeCategory(lifter);
+
+        // A class that the new category does not offer, such as a juniors-only one, is cleared.
+        if (_weightChoice.TryGetValue(lifter.AthleteSlug, out int id)
+            && option?.WeightCategories.Any(w => w.WeightCategoryId == id) != true)
+        {
+            _weightChoice.Remove(lifter.AthleteSlug);
+        }
+    }
+
+    private void ChooseWeightCategory(ClubLifter lifter, string? value)
+    {
+        if (int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int id))
+        {
+            _weightChoice[lifter.AthleteSlug] = id;
+        }
+        else
+        {
+            _weightChoice.Remove(lifter.AthleteSlug);
+        }
+    }
+
+    private async Task RegisterAsync(ClubLifter lifter)
+    {
+        NominationAgeCategoryOption? ageCategory = ChosenAgeCategory(lifter);
+
+        if (ageCategory is null || !_weightChoice.TryGetValue(lifter.AthleteSlug, out int weightCategoryId))
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _message = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
+                $"/meets/{Slug}/nominations",
+                new CreateNominationCommand(lifter.AthleteSlug, ageCategory.Slug, weightCategoryId));
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _message = await RefusalMessageAsync(response, lifter);
+            }
+
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _message = FailedMessage;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    // A refusal of the lifter is said with their name; a closed window shows in the reloaded page's status line.
+    private async Task<string?> RefusalMessageAsync(HttpResponseMessage response, ClubLifter lifter)
+    {
+        string? code = await ReadErrorCodeAsync(response);
+
+        return code switch
+        {
+            ErrorCodes.NominationsRegistrationNotOpen
+                or ErrorCodes.NominationsRegistrationClosed
+                or ErrorCodes.NominationsMeetTakesNoRegistrations => null,
+            ErrorCodes.NominationsMembershipTooShort
+                or ErrorCodes.NominationsAthleteBanned
+                or ErrorCodes.NominationsTooYoung
+                or ErrorCodes.NominationsDateOfBirthMissing
+                or ErrorCodes.NominationsAgeGroupNotOffered
+                or ErrorCodes.NominationsAlreadyRegistered
+                or ErrorCodes.NominationsKennitalaMissing => $"{lifter.Name}: {NominationText.Reason(code, lifter, _page!.AgeGroups)}",
+            _ => FailedMessage,
+        };
+    }
+
+    private string WithdrawMessage() =>
+        _withdrawLifter is null || _page is null
+            ? string.Empty
+            : NominationText.WithdrawMessage(_withdrawLifter, _page.Window == NominationWindow.Closed);
+
+    private async Task ShowWithdrawDialog(RegisteredLifter lifter)
+    {
+        _withdrawLifter = lifter;
+        _dialogError = null;
+        await (_withdrawDialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task WithdrawAsync()
+    {
+        if (_withdrawLifter is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _dialogError = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.DeleteAsync($"/meets/{Slug}/nominations/{_withdrawLifter.NominationId}");
+
+            if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
+            {
+                _dialogError = FailedMessage;
+                return;
+            }
+
+            await (_withdrawDialog?.CloseAsync() ?? Task.CompletedTask);
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _dialogError = FailedMessage;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ShowKennitalaDialog(ClubLifter lifter)
+    {
+        _kennitalaLifter = lifter;
+        await (_kennitalaDialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task KennitalaSavedAsync(string? kennitala) => await LoadAsync();
+
+    // 409 and 400 answers carry an ErrorResponse and 403 answers a problem whose title is the code.
+    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+            if (body.RootElement.TryGetProperty("code", out JsonElement code))
+            {
+                return code.GetString();
+            }
+
+            return body.RootElement.TryGetProperty("title", out JsonElement title) ? title.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}

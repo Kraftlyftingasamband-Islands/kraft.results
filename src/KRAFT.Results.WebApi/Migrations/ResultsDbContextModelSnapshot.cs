@@ -757,6 +757,56 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.ToTable("Meets", "dbo");
                 });
 
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Nominations.Nomination", b =>
+                {
+                    b.Property<int>("NominationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("NominationId"));
+
+                    b.Property<int>("AgeCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AthleteId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MeetId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RegisteredBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("RegisteredOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("WeightCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("WithdrawnBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("WithdrawnOn")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("NominationId");
+
+                    b.HasIndex("AgeCategoryId");
+
+                    b.HasIndex("WeightCategoryId");
+
+                    b.HasIndex(new[] { "AthleteId" }, "IX_Nominations_AthleteId");
+
+                    b.HasIndex(new[] { "MeetId", "AthleteId" }, "IX_Nominations_MeetId_AthleteId_Active")
+                        .IsUnique()
+                        .HasFilter("[WithdrawnOn] IS NULL");
+
+                    b.ToTable("Nominations", "dbo");
+                });
+
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.PageGroups.PageGroup", b =>
                 {
                     b.Property<int>("PageGroupId")
@@ -1344,6 +1394,37 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Navigation("Era");
 
                     b.Navigation("WeightCategory");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Nominations.Nomination", b =>
+                {
+                    b.HasOne("KRAFT.Results.WebApi.Features.AgeCategories.AgeCategory", null)
+                        .WithMany()
+                        .HasForeignKey("AgeCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_Nominations_AgeCategories");
+
+                    b.HasOne("KRAFT.Results.WebApi.Features.Athletes.Athlete", null)
+                        .WithMany()
+                        .HasForeignKey("AthleteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_Nominations_Athletes");
+
+                    b.HasOne("KRAFT.Results.WebApi.Features.Meets.Meet", null)
+                        .WithMany()
+                        .HasForeignKey("MeetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_Nominations_Meets");
+
+                    b.HasOne("KRAFT.Results.WebApi.Features.WeightCategories.WeightCategory", null)
+                        .WithMany()
+                        .HasForeignKey("WeightCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_Nominations_WeightCategories");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Pages.Page", b =>

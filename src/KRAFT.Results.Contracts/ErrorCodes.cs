@@ -39,4 +39,23 @@ public static class ErrorCodes
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";
     public const string MeetsRegistrationOpensAfterDeadline = "Meets.RegistrationOpensAfterDeadline";
+
+    public const string MeetsHasNominations = "Meets.HasNominations";
+    public const string AthletesHasNominations = "Athletes.HasNominations";
+
+    public const string NominationsNotFound = "Nominations.NotFound";
+    public const string NominationsAthleteNotInClub = "Nominations.AthleteNotInClub";
+    public const string NominationsMembershipTooShort = "Nominations.MembershipTooShort";
+    public const string NominationsAthleteBanned = "Nominations.AthleteBanned";
+    public const string NominationsTooYoung = "Nominations.TooYoung";
+    public const string NominationsDateOfBirthMissing = "Nominations.DateOfBirthMissing";
+    public const string NominationsAgeGroupNotOffered = "Nominations.AgeGroupNotOffered";
+    public const string NominationsAlreadyRegistered = "Nominations.AlreadyRegistered";
+    public const string NominationsKennitalaMissing = "Nominations.KennitalaMissing";
+    public const string NominationsRegistrationNotOpen = "Nominations.RegistrationNotOpen";
+    public const string NominationsRegistrationClosed = "Nominations.RegistrationClosed";
+    public const string NominationsMeetTakesNoRegistrations = "Nominations.MeetTakesNoRegistrations";
+    public const string NominationsAgeCategoryNotOffered = "Nominations.AgeCategoryNotOffered";
+    public const string NominationsWeightCategoryNotOffered = "Nominations.WeightCategoryNotOffered";
+    public const string NominationsMeetStarted = "Nominations.MeetStarted";
 }

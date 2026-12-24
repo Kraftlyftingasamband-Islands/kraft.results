@@ -1,9 +1,6 @@
-@using System.Net
-@using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Athletes
 
 @inject HttpClient HttpClient
-@inject IJSRuntime JSRuntime
 
 @if (_loaded)
 {
@@ -35,54 +32,20 @@
         </div>
     </div>
 
-    <dialog id="@DialogId" class="kennitala-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseDialog">
-        <form class="kennitala-dialog-content" @onsubmit="Save">
-            <h2 id="@($"{DialogId}-title")" class="kennitala-dialog-title">@(_kennitala is null ? "Skrá kennitölu" : "Breyta kennitölu")</h2>
-
-            <label class="form-label" for="@($"{DialogId}-input")">Kennitala</label>
-            <input id="@($"{DialogId}-input")"
-                   class="form-input kennitala-input"
-                   type="text"
-                   inputmode="numeric"
-                   autocomplete="off"
-                   maxlength="11"
-                   placeholder="DDMMÁÁ-NNNN"
-                   aria-invalid="@(_errorMessage is null ? "false" : "true")"
-                   @bind="_input"
-                   @bind:event="oninput" />
-
-            @if (_errorMessage is not null)
-            {
-                <p class="kennitala-dialog-error" role="alert">@_errorMessage</p>
-            }
-
-            <div class="kennitala-dialog-actions">
-                @if (_kennitala is not null && IsGlobalAdmin)
-                {
-                    <button type="button" class="kennitala-dialog-remove" disabled="@_isSaving" @onclick="Remove">Fjarlægja</button>
-                }
-                <button type="button" class="kennitala-dialog-cancel" disabled="@_isSaving" @onclick="CloseDialog">Hætta við</button>
-                <button type="submit" class="btn-action" disabled="@(_isSaving || string.IsNullOrWhiteSpace(_input))" aria-busy="@_isSaving">Vista</button>
-            </div>
-        </form>
-    </dialog>
+    <KennitalaDialog @ref="_dialog" Slug="@Slug" Current="@_kennitala" IsGlobalAdmin="IsGlobalAdmin" OnSaved="Saved" />
 }
 
 @code {
-    internal const string TakenMessage = "Þessi kennitala er þegar skráð. Hafðu samband við KRAFT.";
-    internal const string MismatchMessage = "Kennitalan passar ekki við fæðingardaginn. Hafðu samband við KRAFT.";
-    internal const string InvalidMessage = "Þetta er ekki gild kennitala. Hún er tíu tölustafir og byrjar á fæðingardeginum.";
-    internal const string OnlyKraftChangesMessage = "Aðeins KRAFT getur breytt skráðri kennitölu.";
-    internal const string ErrorMessage = "Villa kom upp. Reyndu aftur síðar.";
-
-    private const string DialogId = "kennitala-dialog";
+    internal const string TakenMessage = KennitalaDialog.TakenMessage;
+    internal const string MismatchMessage = KennitalaDialog.MismatchMessage;
+    internal const string InvalidMessage = KennitalaDialog.InvalidMessage;
+    internal const string OnlyKraftChangesMessage = KennitalaDialog.OnlyKraftChangesMessage;
+    internal const string ErrorMessage = KennitalaDialog.ErrorMessage;
 
     private bool _loaded;
     private string? _kennitala;
-    private string? _input;
-    private string? _errorMessage;
-    private bool _isSaving;
     private string? _loadedSlug;
+    private KennitalaDialog? _dialog;
 
     [Parameter, EditorRequired]
     public string Slug { get; set; } = string.Empty;
@@ -122,78 +85,11 @@
         }
     }
 
-    private async Task ShowDialog()
+    private Task ShowDialog() => _dialog?.ShowAsync() ?? Task.CompletedTask;
+
+    private async Task Saved(string? kennitala)
     {
-        _input = _kennitala;
-        _errorMessage = null;
-        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
-    }
-
-    private async Task CloseDialog()
-    {
-        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
-    }
-
-    private Task Save() => SendAsync(_input);
-
-    private Task Remove() => SendAsync(null);
-
-    private async Task SendAsync(string? kennitala)
-    {
-        _isSaving = true;
-        _errorMessage = null;
-
-        try
-        {
-            HttpResponseMessage response = await HttpClient.PutAsJsonAsync(
-                $"/athletes/{Slug}/kennitala",
-                new SetAthleteKennitalaCommand(kennitala));
-
-            if (response.IsSuccessStatusCode)
-            {
-                AthleteKennitala? body = await response.Content.ReadFromJsonAsync<AthleteKennitala>();
-                _kennitala = body?.Kennitala;
-                await CloseDialog();
-                await OnSaved.InvokeAsync();
-                return;
-            }
-
-            _errorMessage = await ErrorMessageForAsync(response);
-        }
-        catch (HttpRequestException)
-        {
-            _errorMessage = ErrorMessage;
-        }
-        finally
-        {
-            _isSaving = false;
-        }
-    }
-
-    private static async Task<string> ErrorMessageForAsync(HttpResponseMessage response)
-    {
-        if (response.StatusCode == HttpStatusCode.Conflict)
-        {
-            return TakenMessage;
-        }
-
-        if (response.StatusCode == HttpStatusCode.Forbidden)
-        {
-            return OnlyKraftChangesMessage;
-        }
-
-        if (response.StatusCode != HttpStatusCode.BadRequest)
-        {
-            return ErrorMessage;
-        }
-
-        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-
-        return error?.Code switch
-        {
-            ErrorCodes.KennitalaDateOfBirthMismatch => MismatchMessage,
-            ErrorCodes.KennitalaInvalid => InvalidMessage,
-            _ => ErrorMessage,
-        };
+        _kennitala = kennitala;
+        await OnSaved.InvokeAsync();
     }
 }

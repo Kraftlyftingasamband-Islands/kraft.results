@@ -1,0 +1,114 @@
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+
+using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
+using KRAFT.Results.WebApi.Features.Nominations;
+using KRAFT.Results.WebApi.IntegrationTests.Builders;
+using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
+
+internal static class NominationTestApi
+{
+    internal static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    // An adult who is in the open class on any meet date in the next years and not a master.
+    internal static DateOnly AdultDateOfBirth() =>
+        new DateOnly(Today.Year - 30, 1, 1).AddDays(RandomNumberGenerator.GetInt32(0, 5 * 365));
+
+    internal static async Task<string> CreateMeetAsync(
+        HttpClient adminClient,
+        int startsInDays = 30,
+        int? opensInDays = -1,
+        bool isChampionship = false,
+        bool isInternational = false,
+        MeetAgeGroups ageGroups = MeetAgeGroups.None)
+    {
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithStartDate(Today.AddDays(startsInDays))
+            .WithRegistrationOpensOn(opensInDays is int days ? Today.AddDays(days) : null)
+            .WithIsChampionship(isChampionship)
+            .WithIsInternational(isInternational)
+            .WithShowTeamPoints(!isInternational)
+            .WithAgeGroups(ageGroups)
+            .Build();
+
+        HttpResponseMessage response = await adminClient.PostAsJsonAsync("/meets", command, CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+        return response.Headers.Location!.ToString().TrimStart('/');
+    }
+
+    // An athlete of the club since a year ago, by default with a kennitala that matches the date of birth.
+    internal static async Task<string> CreateLifterAsync(
+        HttpClient adminClient,
+        int clubId,
+        DateOnly? dateOfBirth = null,
+        DateOnly? clubStartDate = null,
+        bool withKennitala = true)
+    {
+        DateOnly born = dateOfBirth ?? AdultDateOfBirth();
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(adminClient, born, clubId, clubStartDate ?? Today.AddYears(-1));
+
+        if (withKennitala)
+        {
+            await KennitalaTestApi.SaveAsync(adminClient, slug, KennitalaTestApi.KennitalaFor(born));
+        }
+
+        return slug;
+    }
+
+    internal static Task<HttpResponseMessage> GetAsync(HttpClient client, string meetSlug, string? clubSlug = null) =>
+        client.GetAsync(
+            clubSlug is null ? $"/meets/{meetSlug}/nominations" : $"/meets/{meetSlug}/nominations?club={clubSlug}",
+            CancellationToken.None);
+
+    internal static async Task<MeetNominations> ReadAsync(HttpClient client, string meetSlug, string? clubSlug = null)
+    {
+        HttpResponseMessage response = await GetAsync(client, meetSlug, clubSlug);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<MeetNominations>(CancellationToken.None))!;
+    }
+
+    internal static Task<HttpResponseMessage> PostAsync(HttpClient client, string meetSlug, string athleteSlug, string ageCategorySlug, int weightCategoryId) =>
+        client.PostAsJsonAsync(
+            $"/meets/{meetSlug}/nominations",
+            new CreateNominationCommand(athleteSlug, ageCategorySlug, weightCategoryId),
+            CancellationToken.None);
+
+    internal static Task<HttpResponseMessage> DeleteAsync(HttpClient client, string meetSlug, int nominationId) =>
+        client.DeleteAsync($"/meets/{meetSlug}/nominations/{nominationId}", CancellationToken.None);
+
+    // The first weight class the page offers the lifter in the open class.
+    internal static async Task<int> OfferedWeightCategoryIdAsync(HttpClient client, string meetSlug, string athleteSlug)
+    {
+        MeetNominations page = await ReadAsync(client, meetSlug);
+        return page.Others
+            .Single(l => l.AthleteSlug == athleteSlug)
+            .Options.Single(o => o.Slug == "open")
+            .WeightCategories[0].WeightCategoryId;
+    }
+
+    internal static async Task<int> RegisterAsync(HttpClient client, string meetSlug, string athleteSlug)
+    {
+        int weightCategoryId = await OfferedWeightCategoryIdAsync(client, meetSlug, athleteSlug);
+        HttpResponseMessage response = await PostAsync(client, meetSlug, athleteSlug, "open", weightCategoryId);
+        response.EnsureSuccessStatusCode();
+        CreatedNomination? created = await response.Content.ReadFromJsonAsync<CreatedNomination>(CancellationToken.None);
+        return created!.NominationId;
+    }
+
+    internal static async Task<Nomination> GetNominationAsync(CollectionFixture fixture, int nominationId)
+    {
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+        return await dbContext.Set<Nomination>()
+            .AsNoTracking()
+            .SingleAsync(n => n.NominationId == nominationId, CancellationToken.None);
+    }
+}

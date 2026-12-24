@@ -1,0 +1,64 @@
+using KRAFT.Results.WebApi.Features.AgeCategories;
+using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Meets;
+using KRAFT.Results.WebApi.Features.WeightCategories;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace KRAFT.Results.WebApi.Features.Nominations;
+
+internal sealed class NominationConfiguration : IEntityTypeConfiguration<Nomination>
+{
+    public void Configure(EntityTypeBuilder<Nomination> builder)
+    {
+        builder.ToTable("Nominations", "dbo");
+
+        builder.HasKey(e => e.NominationId);
+
+        // One active registration per athlete and meet; withdrawn ones stay as history.
+        builder.HasIndex(e => new { e.MeetId, e.AthleteId }, "IX_Nominations_MeetId_AthleteId_Active")
+            .IsUnique()
+            .HasFilter("[WithdrawnOn] IS NULL");
+
+        builder.HasIndex(e => e.AthleteId, "IX_Nominations_AthleteId");
+
+        builder.Property(e => e.RegisteredOn)
+            .HasColumnType("datetime2");
+
+        builder.Property(e => e.RegisteredBy)
+            .HasMaxLength(Nomination.UsernameMaxLength)
+            .IsRequired();
+
+        builder.Property(e => e.WithdrawnOn)
+            .HasColumnType("datetime2");
+
+        builder.Property(e => e.WithdrawnBy)
+            .HasMaxLength(Nomination.UsernameMaxLength);
+
+        // Deleting a meet or an athlete is refused while a registration is active and removes withdrawn ones explicitly.
+        builder.HasOne<Meet>()
+            .WithMany()
+            .HasForeignKey(e => e.MeetId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_Nominations_Meets");
+
+        builder.HasOne<Athlete>()
+            .WithMany()
+            .HasForeignKey(e => e.AthleteId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_Nominations_Athletes");
+
+        builder.HasOne<AgeCategory>()
+            .WithMany()
+            .HasForeignKey(e => e.AgeCategoryId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_Nominations_AgeCategories");
+
+        builder.HasOne<WeightCategory>()
+            .WithMany()
+            .HasForeignKey(e => e.WeightCategoryId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_Nominations_WeightCategories");
+    }
+}

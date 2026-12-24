@@ -159,7 +159,7 @@ The meet list (`/meets` and `/meets/{year}`) shows the count on each row as "n k
 
 On the meet page, an upcoming meet with registrations lists them under **"Skráðir keppendur"** (registered athletes), grouped by gender, age category and weight class, with no attempts, totals, ranks or points.
 
-"Nomination" is a current synonym for registration: a participation on an upcoming meet. A separate club-admin nomination stage may come later (#257).
+A **registration** by a club (§ Registration) is a different record from a participation: it holds the weight class the lifter aims for and no body weight. The count above still counts participations.
 
 ### Upcoming flag
 
@@ -209,6 +209,30 @@ Two deadlines follow from the meet's start date (KRAFT's competition regulation 
 On the create page, choosing a start date fills in the opening day one calendar month before it, for a domestic meet whose field the admin has not touched. Editing a meet never fills it in. Existing meets have no opening day.
 
 `Meet.IsChampionship` ("Meistaramót") marks a championship: lifters must have been in a club for 3 months before the meet instead of 1. It may be set on any meet, domestic or international. On the create page the switch follows the title, on when it starts with "Íslandsmeistaramót", "Bikarmeistaramót" or "Bikarmót" (ignoring case and leading spaces), until the admin changes the switch. The `AddMeetRegistrationOpensOnAndIsChampionship` migration marked the existing domestic meets whose titles start that way (ignoring case); the title is never read again, so a typo cannot change who may compete.
+
+### Registration
+
+A club admin registers the club's lifters for a meet on "Skrá keppendur" (`/meets/{slug}/registrations`). On screen the word is **skráning**; in code it is `Nomination` (the word in `docs/ipf-technical-rules-2026.md` § 5), because `Participation` is taken. A registration links a meet and an athlete with an age category and a weight class (table `dbo.Nominations`). It counts at once; KRAFT approves nothing. It stores **no club**: the page finds a club's registrations from the club history on the meet's start date, so a lifter who switches club before the meet moves to the new club's list, which then manages the registration.
+
+- `GET /meets/{slug}/nominations?club={clubSlug}` (the caller's club when omitted) answers the meet, both deadlines (§ Registration opening and championships), the window (`NotTaken`, `NotOpenYet`, `Open`, `Closed`), the club's registered lifters, and its other lifters with status, refusal codes and, for those who can be registered, the age categories and weight classes offered. The lifters are those whose club on the meet's start date is the club. Others are listed registrable first, then those lacking only a kennitala and/or a date of birth, then the refused; within each, active athletes (§ Active athlete) first, then by name in Icelandic order.
+- `POST /meets/{slug}/nominations` (`AthleteSlug`, `AgeCategorySlug`, `WeightCategoryId`) answers 201. `DELETE /meets/{slug}/nominations/{id}` withdraws ("Afturkalla", after confirming) and answers 204; it is refused with 409 `Nominations.MeetStarted` from the meet's start date. After a withdrawal before the deadline the lifter can be registered again; after it the dialog says "Skráningu er lokið, svo aðeins KRAFT getur skráð keppandann aftur."
+- Access goes through `ClubAdminAccess` (§ Club admin): a club admin acts only for their club, and a lifter whose club on the meet date is another answers 403 `Nominations.AthleteNotInClub`; a global admin passes; anyone else gets 403 `ClubAdmins.Forbidden`.
+- Registering is open from `RegistrationOpensOn` through the day registration closes (21 days before the start, included). A meet with no opening day, or an international meet, takes none: 409 `Nominations.MeetTakesNoRegistrations` ("Mótið tekur ekki við skráningum"); before opening 409 `Nominations.RegistrationNotOpen` ("Skráning opnar {d}"), after closing 409 `Nominations.RegistrationClosed` ("Skráningu lauk {d}"). Dates are the server's UTC date.
+- Who may compete (KRAFT's competition regulation of 11 June 2026, articles 3, 6, 8, 18 and 19) is one rule set, `NominationRules`, used by the page and the API. The API checks in this order and answers the first failure; the page shows every failure, joined by " · ":
+  1. Club on the meet date is not the caller's (403, never listed).
+  2. 409 `Nominations.MembershipTooShort`: the **joining date** is the start of the latest unbroken run of Icelandic club-history entries on or before the meet date (a switch between Icelandic clubs keeps the run; a country club entry breaks it). It must be no later than the start date minus 1 calendar month, or 3 for a championship (`IsChampionship`). "Byrjaði í félagi {d}. Þarf að hafa verið í félagi frá {d}."
+  3. 409 `Nominations.AthleteBanned`: an active ban on the meet's start date. "Í keppnisbanni á mótsdegi."
+  4. 409 `Nominations.TooYoung`: meet year minus birth year is 13 or less. "Verður 13 ára eða yngri á mótsárinu."
+  5. 409 `Nominations.DateOfBirthMissing`. "Fæðingardag vantar"
+  6. 409 `Nominations.AgeGroupNotOffered`: none of `AgeCategory.ResolveEligibleSlugs` is in the meet's age groups (§ Meet age groups). "Mótið er aðeins fyrir {unglinga / opinn flokk / öldunga, joined by "og"}."
+  7. 409 `Nominations.AlreadyRegistered`: an active registration or a participation in the meet, also when the unique index refuses a simultaneous request. "Er þegar skráður á mótið."
+  8. 409 `Nominations.KennitalaMissing` (§ Kennitala). "Kennitala þarf að vera skráð"
+  9. The window, as above.
+  10. 400 `Nominations.AgeCategoryNotOffered`: the category is not among the eligible slugs limited to the meet's age groups.
+  11. 400 `Nominations.WeightCategoryNotOffered`: the class is not an era class valid on the meet date for the lifter's gender, with juniors-only classes only for `subjunior` and `junior` (the filter `WeightCategoryResolver` uses, `WeightCategoryQueries`).
+- A lifter who lacks only a kennitala and/or a date of birth gets "Skrá kennitölu", a dialog with one field that saves through `PUT /athletes/{slug}/kennitala`; saving it fills a missing date of birth, and the checks run again. The page shows no kennitala.
+- The page reminds: "Sendu nöfn aðstoðarmanna í tölvupósti til mótshaldara, með afriti á kraft@kraft.is." and, for a championship only, "Félög með 5 keppendur eða fleiri þurfa líka að útvega dómara."
+- Withdrawn registrations are kept with who registered and withdrew them and when (`RegisteredBy`, `RegisteredOn`, `WithdrawnBy`, `WithdrawnOn`, usernames as text). A filtered unique index allows one active registration per athlete and meet. A meet or an athlete with an active registration cannot be deleted (409 `Meets.HasNominations`, `Athletes.HasNominations`); withdrawn ones are deleted with them.
 
 ### Meet age groups
 
@@ -409,7 +433,7 @@ A logged-in user claims that an athlete is them with "Þetta er ég" on the athl
 
 ### Kennitala
 
-An athlete's **kennitala** is the Icelandic national id. It is optional, stored on the athlete (`Athletes.Kennitala`, `char(10)`) and seen by very few. KRAFT requires one when a club registers a lifter for a meet, so meet registration will refuse a lifter without one (#257). The value object is `Kennitala` (`ValueObjects/Kennitala.cs`).
+An athlete's **kennitala** is the Icelandic national id. It is optional, stored on the athlete (`Athletes.Kennitala`, `char(10)`) and seen by very few. KRAFT requires one when a club registers a lifter for a meet, so registration refuses a lifter without one (§ Registration). The value object is `Kennitala` (`ValueObjects/Kennitala.cs`).
 
 - It is ten digits, typed with or without a hyphen after the sixth and stored without it; it is shown as `DDMMYY-NNNN`. Digits 1–6 are the day, month and year of birth, and the tenth gives the century: 8 → 1800s, 9 → 1900s, 0 → 2000s. Ten digits that form no real date of birth (a company's day + 40, another last digit, a date in the future) are refused with `Kennitala.Invalid`.
 - The check digit (the ninth) is not validated: Þjóðskrá issues kennitölur without a valid check digit (<https://www.skra.is/folk/eg-i-thjodskra/um-kennitolur/kennitolur-an-vartolu/>).
