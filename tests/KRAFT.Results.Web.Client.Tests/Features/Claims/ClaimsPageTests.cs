@@ -119,6 +119,27 @@ public sealed class ClaimsPageTests : IDisposable
     }
 
     [Fact]
+    public void KeepsClaimWaitingAndSaysWhy_WhenUserIsAdminOfAnotherClub()
+    {
+        // Arrange
+        Register(
+            waiting: [Waiting(7, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1)],
+            answerStatus: HttpStatusCode.Conflict,
+            answerErrorCode: ErrorCodes.AthleteClaimsClubAdminOfOtherClub);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".waiting-claim .claim-btn--primary").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".claims-message").TextContent
+            .ShouldBe("Notandinn er stjórnandi annars félags en keppandinn er í. Taka þarf það hlutverk af áður en beiðnin er samþykkt."));
+        cut.FindAll(".waiting-claim").Count.ShouldBe(1);
+        _handler!.Posted.ShouldBe(["/claims/7/approve"]);
+    }
+
+    [Fact]
     public void ListsAnsweredClaimsWithTheirOutcome()
     {
         // Arrange
@@ -200,16 +221,22 @@ public sealed class ClaimsPageTests : IDisposable
     private void Register(
         List<WaitingAthleteClaim>? waiting = null,
         List<AnsweredAthleteClaim>? answered = null,
-        HttpStatusCode answerStatus = HttpStatusCode.NoContent)
+        HttpStatusCode answerStatus = HttpStatusCode.NoContent,
+        string? answerErrorCode = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        _handler = new ClaimsHandler(waiting ?? [], answered ?? [], answerStatus);
+        _handler = new ClaimsHandler(waiting ?? [], answered ?? [], answerStatus, answerErrorCode);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
     }
 
-    // Answering a claim, successfully or not, takes it off the waiting list, as the API does.
-    private sealed class ClaimsHandler(List<WaitingAthleteClaim> waiting, List<AnsweredAthleteClaim> answered, HttpStatusCode answerStatus)
+    // Answering a claim takes it off the waiting list, as the API does, unless the API refuses it with an
+    // error code that leaves the claim waiting.
+    private sealed class ClaimsHandler(
+        List<WaitingAthleteClaim> waiting,
+        List<AnsweredAthleteClaim> answered,
+        HttpStatusCode answerStatus,
+        string? answerErrorCode)
         : HttpMessageHandler
     {
         private const int PageSize = 20;
@@ -235,6 +262,14 @@ public sealed class ClaimsPageTests : IDisposable
                 lock (_posted)
                 {
                     _posted.Add(path);
+                }
+
+                if (answerErrorCode is not null)
+                {
+                    return Task.FromResult(new HttpResponseMessage(answerStatus)
+                    {
+                        Content = JsonContent.Create(new ErrorResponse(answerErrorCode, "error")),
+                    });
                 }
 
                 waiting.Clear();

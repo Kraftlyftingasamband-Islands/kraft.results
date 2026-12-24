@@ -1,4 +1,6 @@
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 
@@ -39,6 +41,13 @@ internal sealed class ApproveAthleteClaimHandler(ResultsDbContext dbContext, IHt
                     return approved;
                 }
 
+                Result stays = await CheckClubAdminStaysAsync(claim, cancellationToken);
+
+                if (stays.IsFailure)
+                {
+                    return stays;
+                }
+
                 // An athlete is one person, so approving one claim answers every other claim on it.
                 List<AthleteClaim> rivals = await dbContext.Set<AthleteClaim>()
                     .Where(c => c.AthleteId == claim.AthleteId
@@ -56,5 +65,29 @@ internal sealed class ApproveAthleteClaimHandler(ResultsDbContext dbContext, IHt
                 return Result.Success();
             },
             cancellationToken);
+    }
+
+    // A club admin's athlete stays in the club they administer (DOMAIN.md § Club admin).
+    private async Task<Result> CheckClubAdminStaysAsync(AthleteClaim claim, CancellationToken cancellationToken)
+    {
+        if (claim.UserId is not int userId)
+        {
+            return Result.Success();
+        }
+
+        ClubAdmin? appointment = await dbContext.GetActiveClubAdminAsync(userId, cancellationToken);
+
+        if (appointment is null)
+        {
+            return Result.Success();
+        }
+
+        List<ClubHistoryEntry> history = await dbContext.Set<ClubHistoryEntry>()
+            .Where(e => e.AthleteId == claim.AthleteId)
+            .ToListAsync(cancellationToken);
+
+        return ClubTimeline.Of(history).StaysIn(appointment.ClubId, CurrentClub.Today())
+            ? Result.Success()
+            : Result.Failure(AthleteClaimErrors.ClubAdminOfOtherClub);
     }
 }

@@ -124,6 +124,7 @@ else
     private const string Reject = "reject";
     private const string AlreadyAnsweredMessage = "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður.";
     private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
+    private const string ClubAdminOfOtherClubMessage = "Notandinn er stjórnandi annars félags en keppandinn er í. Taka þarf það hlutverk af áður en beiðnin er samþykkt.";
 
     private List<WaitingAthleteClaim>? _waiting;
     private List<AnsweredAthleteClaim>? _answered;
@@ -239,6 +240,13 @@ else
         {
             HttpResponseMessage response = await HttpClient.PostAsync($"/claims/{claimId}/{action}", null);
 
+            if (response.StatusCode == System.Net.HttpStatusCode.Conflict
+                && await ReadErrorCodeAsync(response) == ErrorCodes.AthleteClaimsClubAdminOfOtherClub)
+            {
+                _message = ClubAdminOfOtherClubMessage;
+                return;
+            }
+
             if (response.StatusCode is System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.NotFound)
             {
                 _message = AlreadyAnsweredMessage;
@@ -258,6 +266,19 @@ else
         finally
         {
             _isBusy = false;
+        }
+    }
+
+    private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            return error?.Code;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
         }
     }
 

@@ -68,7 +68,16 @@ internal sealed class AddClubHistoryEntryHandler(ILogger<AddClubHistoryEntryHand
             return result.Error;
         }
 
-        Result<int> synced = await resultClubSync.SyncAthleteAsync(athlete.AthleteId, before, ClubTimeline.Of(athlete.ClubHistory), cancellationToken);
+        ClubTimeline after = ClubTimeline.Of(athlete.ClubHistory);
+        Result stays = await dbContext.CheckClubAdminStaysAsync(athlete, after, cancellationToken);
+
+        if (stays.IsFailure)
+        {
+            logger.LogWarning("Failed to add a club history entry for athlete {Slug}: {Code}", slug, stays.Error.Code);
+            return stays.Error;
+        }
+
+        Result<int> synced = await resultClubSync.SyncAthleteAsync(athlete.AthleteId, before, after, cancellationToken);
 
         if (synced.IsFailure)
         {

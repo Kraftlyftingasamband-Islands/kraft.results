@@ -24,10 +24,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
-        await _fixture.LoginAsync(page);
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
-        ILocator field = page.GetByLabel($"{AthleteName}, Réttstöðulyfta, 2. tilraun");
-        await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        ILocator field = await OpenFieldAsync(page, AthleteName, "Réttstöðulyfta", 2);
 
         try
         {
@@ -40,8 +37,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             // Assert
             await Expect(field).ToHaveValueAsync("272,5", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
             await Expect(field).ToHaveClassAsync(new Regex("is-failed"));
-            await page.ReloadAsync();
-            await Expect(field).ToHaveValueAsync("272,5", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
+            await ReloadUntilSavedAsync(page, field, "272,5");
             await Expect(field).ToHaveAttributeAsync("data-good", "false");
         }
         finally
@@ -187,8 +183,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
 
             // The plate warning is rendered only for a saved weight, so it shows once the save is done.
             await Expect(field).ToHaveAttributeAsync("data-warning", "Ekki margfeldi af 2,5 kg", new LocatorAssertionsToHaveAttributeOptions { Timeout = PageConstants.DefaultTimeoutMs });
-            await page.ReloadAsync();
-            await Expect(field).ToHaveValueAsync("102,25", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
+            await ReloadUntilSavedAsync(page, field, "102,25");
         }
         finally
         {
@@ -253,18 +248,41 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         await Expect(field).ToHaveValueAsync("130,0");
     }
 
+    // The keyboard handling is set up once the table has rendered and the circuit is live.
+    private static Task<IJSHandle> WaitForKeyboardHandlingAsync(IPage page) =>
+        page.WaitForFunctionAsync(
+            "() => document.querySelector('.entry-results')?._attemptEntry === true",
+            null,
+            new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+    // The field turns failed in the browser before the circuit has saved it, and the page shows no sign
+    // of one save finishing, so the page is reloaded until the server answers the saved value.
+    private static async Task ReloadUntilSavedAsync(IPage page, ILocator field, string expected)
+    {
+        DateTime deadline = DateTime.UtcNow.AddMilliseconds(PageConstants.DefaultTimeoutMs);
+        while (true)
+        {
+            await page.ReloadAsync();
+            await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+            await WaitForKeyboardHandlingAsync(page);
+            if (await field.InputValueAsync() == expected || DateTime.UtcNow >= deadline)
+            {
+                break;
+            }
+
+            await Task.Delay(250);
+        }
+
+        await Expect(field).ToHaveValueAsync(expected);
+    }
+
     private async Task<ILocator> OpenFieldAsync(IPage page, string athlete, string discipline, int round)
     {
         await _fixture.LoginAsync(page);
         await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
         ILocator field = page.GetByLabel($"{athlete}, {discipline}, {round}. tilraun");
         await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
-
-        // The keyboard handling is set up once the table has rendered and the circuit is live.
-        await page.WaitForFunctionAsync(
-            "() => document.querySelector('.entry-results')?._attemptEntry === true",
-            null,
-            new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await WaitForKeyboardHandlingAsync(page);
 
         return field;
     }

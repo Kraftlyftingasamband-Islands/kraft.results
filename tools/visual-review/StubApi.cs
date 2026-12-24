@@ -141,9 +141,22 @@ app.MapGet("/rankings/map", (string? equipmentType, string? gender, string? year
 app.MapGet("/athletes", (string? search) => string.IsNullOrEmpty(search)
     ? Results.Text("[]", "application/json")
     : Fixture("athlete-search.json"));
-app.MapGet("/athletes/visual-review-athlete/clubhistory/preview", () => Results.Text("{\"changedResultCount\":1}", "application/json"));
-app.MapGet("/athletes/visual-review-athlete/clubhistory/{id:int}/preview", (int id) => Results.Text("{\"changedResultCount\":0}", "application/json"));
-app.MapGet("/athletes/visual-review-athlete/clubhistory/{id:int}/removal-preview", (int id) => Results.Text("{\"changedResultCount\":2}", "application/json"));
+
+// POST /visual-review/club-admin-athlete/{bool} makes the lifter a club admin: the history previews answer
+// 409 ClubHistory.AthleteIsClubAdmin and approving a claim answers 409 AthleteClaims.ClubAdminOfOtherClub.
+bool clubAdminAthlete = false;
+const string AthleteIsClubAdmin = "{\"code\":\"ClubHistory.AthleteIsClubAdmin\",\"description\":\"Sigríður Jónsdóttir er stjórnandi félagsins Stjarnan. Taka þarf það hlutverk af áður en skipt er um félag.\"}";
+IResult Preview(int changed) => clubAdminAthlete
+    ? Results.Text(AthleteIsClubAdmin, "application/json", statusCode: StatusCodes.Status409Conflict)
+    : Results.Text($"{{\"changedResultCount\":{changed}}}", "application/json");
+app.MapPost("/visual-review/club-admin-athlete/{on:bool}", (bool on) =>
+{
+    clubAdminAthlete = on;
+    return Results.NoContent();
+});
+app.MapGet("/athletes/visual-review-athlete/clubhistory/preview", () => Preview(1));
+app.MapGet("/athletes/visual-review-athlete/clubhistory/{id:int}/preview", (int id) => Preview(0));
+app.MapGet("/athletes/visual-review-athlete/clubhistory/{id:int}/removal-preview", (int id) => Preview(2));
 app.MapGet("/countries", () => Fixture("countries.json"));
 app.MapGet("/teams/options", () => Fixture("club-options.json"));
 app.MapGet("/athletes/visual-review-athlete/edit", () => Fixture("athlete-edit.json"));
@@ -156,6 +169,9 @@ app.MapGet("/athletes/visual-review-athlete/clubhistory/entries", () => Fixture(
 app.MapGet("/teams/visual-review-club", () => Fixture("club.json"));
 app.MapGet("/meets", () => Results.Text("[]", "application/json"));
 app.MapGet("/users/1/edit", () => Fixture("user-edit.json"));
+app.MapGet("/users/2/edit", () => Fixture("user-edit-linked.json"));
+app.MapGet("/users/3/edit", () => Fixture("user-edit-future-switch.json"));
+app.MapGet("/users/4/edit", () => Fixture("user-edit-no-club.json"));
 app.MapPut("/users/{userId:int}", () => Results.Ok());
 app.MapPatch("/users/{userId:int}/role", () => Results.Ok());
 app.MapPut("/users/{userId:int}/club-admin", async (HttpRequest request) =>
@@ -209,7 +225,9 @@ app.MapGet("/claims/waiting", () => claimsEmpty ? Results.Text("[]", "applicatio
 app.MapGet("/claims/answered", () => claimsEmpty
     ? Results.Text("{\"items\":[],\"page\":1,\"pageSize\":20,\"totalCount\":0}", "application/json")
     : Fixture("claims-answered.json"));
-app.MapPost("/claims/{claimId:int}/{action}", (int claimId, string action) => Results.NoContent());
+app.MapPost("/claims/{claimId:int}/{action}", (int claimId, string action) => clubAdminAthlete && action == "approve"
+    ? Results.Text("{\"code\":\"AthleteClaims.ClubAdminOfOtherClub\",\"description\":\"error\"}", "application/json", statusCode: StatusCodes.Status409Conflict)
+    : Results.NoContent());
 
 // The kennitala card on visual-review-athlete (born 15.03.1994). PUT answers 409 for 010190-…, 400
 // Kennitala.DateOfBirthMismatch for any other date than 150394, and saves the rest; null removes it.

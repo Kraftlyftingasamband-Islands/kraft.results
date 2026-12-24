@@ -1,0 +1,28 @@
+{
+  "firstName": "Anna",
+  "lastName": "Prófdóttir",
+  "email": "anna@example.com",
+  "roles": [],
+  "clubAdminClubId": null,
+  "icelandicClubs": [
+    {
+      "id": 1,
+      "title": "Ármann"
+    },
+    {
+      "id": 2,
+      "title": "Breiðablik"
+    },
+    {
+      "id": 3,
+      "title": "Kraftlyftingafélag Garðabæjar og nágrennis"
+    },
+    {
+      "id": 4,
+      "title": "Stjarnan"
+    }
+  ],
+  "linkedAthleteName": "Anna Prófdóttir",
+  "linkedAthleteClubId": null,
+  "linkedAthleteNextSwitch": "2027-03-01"
+}

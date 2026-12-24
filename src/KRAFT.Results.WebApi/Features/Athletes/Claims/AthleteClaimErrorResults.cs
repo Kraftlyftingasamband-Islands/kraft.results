@@ -19,7 +19,8 @@ internal static class AthleteClaimErrorResults
             AthleteClaimErrors.NotWaitingCode
                 or AthleteClaimErrors.NotApprovedCode
                 or AthleteClaimErrors.AthleteLinkedCode
-                or AthleteClaimErrors.UserHasClaimCode =>
+                or AthleteClaimErrors.UserHasClaimCode
+                or AthleteClaimErrors.ClubAdminOfOtherClubCode =>
                 TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
             _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
         };

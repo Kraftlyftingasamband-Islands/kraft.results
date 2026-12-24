@@ -29,6 +29,7 @@
                 _model = data.Model;
                 _isSelfEdit = data.IsSelfEdit;
                 _icelandicClubs = data.IcelandicClubs;
+                _linkedAthlete = data.LinkedAthlete;
                 _savedClubAdminClubId = data.Model.ClubAdminClubId;
                 _savedSnapshot = FormSnapshot.Of(_model);
             }
@@ -103,14 +104,14 @@
                                          class="form-input form-select"
                                          aria-describedby="club-admin-hint"
                                          @bind-Value="_model.ClubAdminClubId"
-                                         disabled="@_isLoading">
+                                         disabled="@(_isLoading || !ClubAdminClubOptions.Any())">
                                 <option value="">Ekkert félag</option>
-                                @foreach (ClubOption club in _icelandicClubs)
+                                @foreach (ClubOption club in ClubAdminClubOptions)
                                 {
                                     <option value="@club.Id">@club.Title</option>
                                 }
                             </InputSelect>
-                            <span class="form-hint" id="club-admin-hint">Ekki tengdur keppanda. Má velja hvaða íslenska félag sem er.</span>
+                            <span class="form-hint" id="club-admin-hint">@ClubAdminHint</span>
                         </div>
                     </fieldset>
                 </div>
@@ -156,7 +157,9 @@
 </DataLoader>
 
 @code {
-    private sealed record EditUserData(EditUserModel Model, bool IsSelfEdit, IReadOnlyList<ClubOption> IcelandicClubs);
+    private sealed record EditUserData(EditUserModel Model, bool IsSelfEdit, IReadOnlyList<ClubOption> IcelandicClubs, LinkedAthlete? LinkedAthlete);
+
+    private sealed record LinkedAthlete(string Name, int? ClubId, DateOnly? NextSwitch);
 
     private enum LastClubAdminAction
     {
@@ -180,6 +183,7 @@
     private bool _isConfirmingLastClubAdmin;
     private IReadOnlyList<ClubOption> _icelandicClubs = [];
     private int? _savedClubAdminClubId;
+    private LinkedAthlete? _linkedAthlete;
     private FormSnapshot _savedSnapshot = new(string.Empty, string.Empty, string.Empty, string.Empty, null);
     private bool _isSelfEdit;
     private sealed record RoleOption(string Role, string Label, string Hint);
@@ -209,6 +213,21 @@
             return $"{role} Enginn getur þá skráð keppendur félagsins nema KRAFT.";
         }
     }
+
+    // A linked user can only administer their athlete's club; the active appointment stays offered so the
+    // user can always step down (DOMAIN.md § Club admin).
+    private IEnumerable<ClubOption> ClubAdminClubOptions =>
+        _linkedAthlete is null
+            ? _icelandicClubs
+            : _icelandicClubs.Where(c => c.Id == _linkedAthlete.ClubId || c.Id == _savedClubAdminClubId);
+
+    private string ClubAdminHint => _linkedAthlete switch
+    {
+        null => "Ekki tengdur keppanda. Má velja hvaða íslenska félag sem er.",
+        { ClubId: not null } => $"Tengdur keppandanum {_linkedAthlete.Name}. Getur aðeins verið stjórnandi í félagi keppandans.",
+        { NextSwitch: DateOnly next } => $"Keppandinn skiptir um félag {DisplayFormat.Date(next)}. Getur orðið stjórnandi eftir það.",
+        _ => $"Keppandinn {_linkedAthlete.Name} er ekki í félagi. Getur ekki verið stjórnandi félags.",
+    };
 
     private bool HasUnsavedChanges() => FormSnapshot.Of(_model) != _savedSnapshot;
 
@@ -257,7 +276,11 @@
             ClubAdminClubId = user.ClubAdminClubId,
         };
 
-        return new EditUserData(model, isSelfEdit, user.IcelandicClubs);
+        LinkedAthlete? linkedAthlete = user.LinkedAthleteName is null
+            ? null
+            : new LinkedAthlete(user.LinkedAthleteName, user.LinkedAthleteClubId, user.LinkedAthleteNextSwitch);
+
+        return new EditUserData(model, isSelfEdit, user.IcelandicClubs, linkedAthlete);
     }
 
     private async Task HandleSubmit()
@@ -320,11 +343,18 @@
             if (_model.ClubAdminClubId != _savedClubAdminClubId)
             {
                 HttpResponseMessage clubAdminResponse = await SendClubAdminChangeAsync(confirmed: false);
+                string? conflict = await ReadConflictCodeAsync(clubAdminResponse);
 
-                if (await IsLastClubAdminConflictAsync(clubAdminResponse))
+                if (conflict == ErrorCodes.ClubAdminsLastClubAdmin)
                 {
                     _savedSnapshot = FormSnapshot.Of(_model) with { ClubAdminClubId = _savedClubAdminClubId };
                     await ShowLastClubAdminDialog(LastClubAdminAction.Save);
+                    return;
+                }
+
+                if (conflict == ErrorCodes.ClubAdminsAthleteNotInClub)
+                {
+                    _errorMessage = "Keppandinn er ekki lengur í þessu félagi. Getur aðeins verið stjórnandi í félagi keppandans.";
                     return;
                 }
 
@@ -350,21 +380,24 @@
     private Task<HttpResponseMessage> SendClubAdminChangeAsync(bool confirmed) =>
         HttpClient.PutAsJsonAsync($"/users/{UserId}/club-admin", new ChangeClubAdminCommand(_model.ClubAdminClubId, confirmed));
 
-    private static async Task<bool> IsLastClubAdminConflictAsync(HttpResponseMessage response)
+    private static async Task<bool> IsLastClubAdminConflictAsync(HttpResponseMessage response) =>
+        await ReadConflictCodeAsync(response) == ErrorCodes.ClubAdminsLastClubAdmin;
+
+    private static async Task<string?> ReadConflictCodeAsync(HttpResponseMessage response)
     {
         if (response.StatusCode != HttpStatusCode.Conflict)
         {
-            return false;
+            return null;
         }
 
         try
         {
             ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-            return error?.Code == ErrorCodes.ClubAdminsLastClubAdmin;
+            return error?.Code;
         }
         catch (JsonException)
         {
-            return false;
+            return null;
         }
     }
 

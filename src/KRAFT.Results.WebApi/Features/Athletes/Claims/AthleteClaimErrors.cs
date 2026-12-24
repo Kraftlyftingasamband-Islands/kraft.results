@@ -11,6 +11,7 @@ internal static class AthleteClaimErrors
     internal const string AthleteLinkedCode = ErrorCodes.AthleteClaimsAthleteLinked;
     internal const string UserHasClaimCode = ErrorCodes.AthleteClaimsUserHasClaim;
     internal const string NotOwnerCode = ErrorCodes.AthleteClaimsNotOwner;
+    internal const string ClubAdminOfOtherClubCode = ErrorCodes.AthleteClaimsClubAdminOfOtherClub;
 
     internal static readonly Error NotFound = new(NotFoundCode, "Claim not found.");
 
@@ -21,6 +22,10 @@ internal static class AthleteClaimErrors
     internal static readonly Error AthleteLinked = new(AthleteLinkedCode, "The athlete already belongs to a user.");
 
     internal static readonly Error UserHasClaim = new(UserHasClaimCode, "The user already has an athlete or a waiting claim.");
+
+    internal static readonly Error ClubAdminOfOtherClub = new(
+        ClubAdminOfOtherClubCode,
+        "The user is admin of a club the athlete is not in today or at a later recorded date.");
 
     internal static readonly Error NotOwner = new(NotOwnerCode, "Only the user who made the claim can withdraw it.");
 }

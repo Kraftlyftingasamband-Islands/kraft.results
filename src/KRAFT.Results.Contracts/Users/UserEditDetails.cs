@@ -8,4 +8,7 @@ public sealed record class UserEditDetails(
     string? Email,
     IReadOnlyList<string> Roles,
     int? ClubAdminClubId,
-    IReadOnlyList<ClubOption> IcelandicClubs);
+    IReadOnlyList<ClubOption> IcelandicClubs,
+    string? LinkedAthleteName,
+    int? LinkedAthleteClubId,
+    DateOnly? LinkedAthleteNextSwitch);
