@@ -1,4 +1,5 @@
 using KRAFT.Results.Contracts.Claims;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -6,9 +7,17 @@ namespace KRAFT.Results.WebApi.Features.Athletes.Claims.GetWaiting;
 
 internal sealed class GetWaitingAthleteClaimsHandler(ResultsDbContext dbContext)
 {
-    public async Task<IReadOnlyList<WaitingAthleteClaim>> Handle(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<WaitingAthleteClaim>> Handle(CancellationToken cancellationToken) =>
+        LoadAsync(dbContext, dbContext.Set<AthleteClaim>(), cancellationToken);
+
+    // Oldest first. A claim waits on its club when the athlete's current club has an active admin,
+    // and on KRAFT otherwise (DOMAIN.md § Club admin).
+    internal static async Task<IReadOnlyList<WaitingAthleteClaim>> LoadAsync(
+        ResultsDbContext dbContext,
+        IQueryable<AthleteClaim> claimsInScope,
+        CancellationToken cancellationToken)
     {
-        List<AthleteClaim> claims = await dbContext.Set<AthleteClaim>()
+        List<AthleteClaim> claims = await claimsInScope
             .AsNoTracking()
             .Where(c => c.Status == AthleteClaimStatus.Waiting)
             .OrderBy(c => c.RequestedOn)
@@ -19,6 +28,19 @@ internal sealed class GetWaitingAthleteClaimsHandler(ResultsDbContext dbContext)
         Dictionary<int, int> claimantsPerAthlete = claims
             .GroupBy(c => c.AthleteId)
             .ToDictionary(g => g.Key, g => g.Count());
+
+        List<int> clubIds = claims
+            .Select(c => rows.AthleteOf(c).ClubId)
+            .OfType<int>()
+            .Distinct()
+            .ToList();
+
+        List<int> clubsWithAdminList = await dbContext.Set<ClubAdmin>()
+            .Where(a => a.EndedOn == null && clubIds.Contains(a.ClubId))
+            .Select(a => a.ClubId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        HashSet<int> clubsWithAdmin = [.. clubsWithAdminList];
 
         return claims
             .Select(c =>
@@ -34,7 +56,8 @@ internal sealed class GetWaitingAthleteClaimsHandler(ResultsDbContext dbContext)
                     athlete.BirthYear,
                     athlete.Club,
                     c.RequestedOn,
-                    claimantsPerAthlete[c.AthleteId]);
+                    claimantsPerAthlete[c.AthleteId],
+                    athlete.ClubId is int clubId && clubsWithAdmin.Contains(clubId));
             })
             .ToList();
     }

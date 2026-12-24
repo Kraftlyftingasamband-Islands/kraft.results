@@ -1,5 +1,5 @@
 using KRAFT.Results.WebApi.Abstractions;
-using KRAFT.Results.WebApi.Features.Users;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Services;
 
 using Microsoft.EntityFrameworkCore;
@@ -10,14 +10,14 @@ internal sealed class RejectAthleteClaimHandler(ResultsDbContext dbContext, IHtt
 {
     public async Task<Result> Handle(int claimId, CancellationToken cancellationToken)
     {
-        Result<User> callerResult = await dbContext.GetUserAsync(httpContextService, cancellationToken);
+        Result<ClubAdminAccess> accessResult = await ClubAdminAccess.ForCallerAsync(dbContext, httpContextService, cancellationToken);
 
-        if (callerResult.IsFailure)
+        if (accessResult.IsFailure)
         {
-            return callerResult.Error;
+            return accessResult.Error;
         }
 
-        User caller = callerResult.FromResult();
+        ClubAdminAccess access = accessResult.FromResult();
 
         return await SerializableTransaction.RunAsync(
             dbContext,
@@ -32,7 +32,14 @@ internal sealed class RejectAthleteClaimHandler(ResultsDbContext dbContext, IHtt
                     return AthleteClaimErrors.NotFound;
                 }
 
-                Result rejected = claim.Reject(caller);
+                Result allowed = await access.CheckAthleteAsync(dbContext, claim.AthleteId, cancellationToken);
+
+                if (allowed.IsFailure)
+                {
+                    return allowed;
+                }
+
+                Result rejected = claim.Reject(access.Caller);
 
                 if (rejected.IsFailure)
                 {

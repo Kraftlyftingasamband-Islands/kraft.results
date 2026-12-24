@@ -24,12 +24,13 @@ internal static class UndoAthleteClaimEndpoints
         })
         .WithName(UndoName)
         .WithSummary("Undoes an approved link between a user and an athlete.")
+        .WithDescription("Open to global admins and to admins of the athlete's current club.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)
-        .RequireAuthorization(policy => policy.RequireRole("Admin"));
+        .RequireAuthorization();
 
         return endpoints;
     }

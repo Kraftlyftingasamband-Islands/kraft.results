@@ -2,6 +2,8 @@ using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Athletes.Claims;
+using KRAFT.Results.WebApi.Features.Clubs;
+using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Services;
 
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +32,15 @@ internal sealed class GetMeHandler(ResultsDbContext dbContext, IHttpContextServi
                 (c, a) => new CurrentUserAthlete(a.Slug, a.Firstname + " " + a.Lastname))
             .FirstOrDefaultAsync(cancellationToken);
 
-        return new CurrentUser(athlete);
+        CurrentUserClub? administeredClub = await dbContext.Set<ClubAdmin>()
+            .Where(a => a.UserId == userId && a.EndedOn == null)
+            .Join(
+                dbContext.Set<Club>(),
+                a => a.ClubId,
+                c => c.ClubId,
+                (a, c) => new CurrentUserClub(c.Slug, c.Title))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return new CurrentUser(athlete, administeredClub);
     }
 }

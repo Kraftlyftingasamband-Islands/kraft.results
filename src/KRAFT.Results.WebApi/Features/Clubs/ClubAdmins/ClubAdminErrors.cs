@@ -8,6 +8,7 @@ internal static class ClubAdminErrors
     internal const string ClubNotIcelandicCode = ErrorCodes.ClubAdminsClubNotIcelandic;
     internal const string LastClubAdminCode = ErrorCodes.ClubAdminsLastClubAdmin;
     internal const string AthleteNotInClubCode = ErrorCodes.ClubAdminsAthleteNotInClub;
+    internal const string ForbiddenCode = ErrorCodes.ClubAdminsForbidden;
 
     internal static readonly Error ClubNotIcelandic = new(
         ClubNotIcelandicCode,
@@ -20,4 +21,8 @@ internal static class ClubAdminErrors
     internal static readonly Error AthleteNotInClub = new(
         AthleteNotInClubCode,
         "The user's athlete is not in the club today or at a later recorded date.");
+
+    internal static readonly Error Forbidden = new(
+        ForbiddenCode,
+        "Only a global admin or an admin of the club can do this.");
 }

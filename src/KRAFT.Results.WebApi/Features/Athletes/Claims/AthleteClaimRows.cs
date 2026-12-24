@@ -35,6 +35,7 @@ internal sealed class AthleteClaimRows
                 x.Athlete.Slug,
                 x.Athlete.Firstname + " " + x.Athlete.Lastname,
                 x.Athlete.DateOfBirth,
+                x.Club != null ? x.Club.ClubId : null,
                 x.Club != null ? x.Club.TitleFull : null))
             .ToDictionaryAsync(a => a.AthleteId, cancellationToken);
 
@@ -57,7 +58,7 @@ internal sealed class AthleteClaimRows
         internal string FullName => $"{Firstname} {Lastname}".Trim();
     }
 
-    internal sealed record class ClaimAthlete(int AthleteId, string Slug, string Name, DateOnly? DateOfBirth, string? Club)
+    internal sealed record class ClaimAthlete(int AthleteId, string Slug, string Name, DateOnly? DateOfBirth, int? ClubId, string? Club)
     {
         internal int? BirthYear => DateOfBirth is { Year: > 0 } date ? date.Year : null;
     }

@@ -1,0 +1,15 @@
+{
+  "clubId": 4,
+  "slug": "stjarnan",
+  "title": "Stjarnan",
+  "waitingClaims": [
+    {"claimId":12,"userName":"Guðrún Helgadóttir","userEmail":"gudrun@example.com","athleteSlug":"gudrun-helgadottir","athleteName":"Guðrún Helgadóttir","athleteBirthYear":2006,"athleteClub":"Stjarnan","requestedOn":"2027-01-07T10:00:00Z","claimantCount":1,"waitsOnClub":true}
+  ],
+  "admins": [
+    {"userId":1,"name":"Anna Prófdóttir","appointedOn":"2027-01-04T10:00:00Z","appointedBy":"KRAFT","isCaller":true},
+    {"userId":5,"name":"Jón Prófsson","appointedOn":"2027-01-06T10:00:00Z","appointedBy":"Anna Prófdóttir","isCaller":false}
+  ],
+  "linkedUsers": [
+    {"userId":6,"claimId":21,"name":"Katrín Jónsdóttir","email":"katrin@example.com","athleteSlug":"katrin-jonsdottir","athleteName":"Katrín Jónsdóttir","athleteBirthYear":2005}
+  ]
+}

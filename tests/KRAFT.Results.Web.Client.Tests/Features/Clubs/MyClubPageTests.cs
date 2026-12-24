@@ -1,0 +1,328 @@
+using System.Net;
+using System.Net.Http.Json;
+
+using Bunit;
+using Bunit.TestDoubles;
+
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Claims;
+using KRAFT.Results.Contracts.Clubs;
+using KRAFT.Results.Contracts.Users;
+using KRAFT.Results.Web.Client.Features.Clubs.MyClub;
+using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+
+using Microsoft.Extensions.DependencyInjection;
+
+using Shouldly;
+
+namespace KRAFT.Results.Web.Client.Tests.Features.Clubs;
+
+public sealed class MyClubPageTests : IDisposable
+{
+    private static readonly CurrentUserClub Stjarnan = new("stjarnan", "Stjarnan");
+    private static readonly DateTime AppointedOn = new(2027, 1, 4, 12, 0, 0, DateTimeKind.Utc);
+
+    private readonly BunitContext _context = new();
+    private MyClubHandler? _handler;
+
+    [Fact]
+    public void SaysPageIsOnlyForClubAdmins_WhenUserAdministersNoClub()
+    {
+        // Arrange
+        Register(administeredClub: null, Panel());
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-club-only").TextContent.ShouldBe("Þessi síða er aðeins fyrir stjórnendur félaga."));
+        _handler!.Requested.ShouldNotContain("/teams/stjarnan/admin-panel");
+    }
+
+    [Fact]
+    public void ListsWaitingClaimsWithTheirDetailsAndAnswers()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(5)]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").Count.ShouldBe(1));
+        cut.Find(".my-club-claim .claim-row-title").TextContent.ShouldBe("Guðrún Helgadóttir");
+        cut.Find(".my-club-claim .claim-row-meta").TextContent.Trim()
+            .ShouldBe("Notandi: Guðrún Helgadóttir, gudrun@example.com · Keppandi: f. 2006, Stjarnan · Send 07.01.2027");
+        cut.FindAll(".my-club-claim button").Select(b => b.TextContent).ShouldBe(["Samþykkja", "Hafna"]);
+        cut.Find(".claims-heading .claim-pill--count").TextContent.ShouldBe("1");
+    }
+
+    [Fact]
+    public void ApprovesClaimAndReloads()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(5)]));
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".my-club-claim .claim-btn--primary").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").ShouldBeEmpty());
+        _handler!.Sent.ShouldBe(["POST /claims/5/approve"]);
+    }
+
+    [Fact]
+    public void SaysWhy_WhenClubAdminApprovesOwnClaim()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(5)]), approveRefusal: ErrorCodes.AthleteClaimsOwnClaim);
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".my-club-claim .claim-btn--primary").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".claims-message").TextContent
+            .ShouldBe("Þú getur ekki samþykkt eigin beiðni. Annar stjórnandi félagsins eða KRAFT þarf að gera það."));
+        cut.FindAll(".my-club-claim").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ListsAdminsWithDateAndAppointer_AndOffersRemovingOthersAndSteppingDown()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(admins: [Admin(1, "Anna Prófdóttir", isCaller: true), Admin(2, "Jón Prófsson", isCaller: false)]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-admin").Count.ShouldBe(2));
+        IReadOnlyList<AngleSharp.Dom.IElement> rows = cut.FindAll(".my-club-admin");
+        rows[0].QuerySelector(".claim-row-title")!.TextContent.ShouldBe("Anna Prófdóttir (þú)");
+        rows[0].QuerySelector(".claim-row-meta")!.TextContent.ShouldBe("Frá 04.01.2027, skráð af KRAFT Admin");
+        rows[0].QuerySelector("button")!.TextContent.ShouldBe("Hætta sem stjórnandi");
+        rows[1].QuerySelector(".claim-row-title")!.TextContent.ShouldBe("Jón Prófsson");
+        rows[1].QuerySelector("button")!.TextContent.ShouldBe("Taka af");
+        cut.FindAll(".my-club-admin button").ShouldAllBe(b => !b.HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void DisablesSteppingDownAndSaysWhy_WhenCallerIsLastAdmin()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(admins: [Admin(1, "Anna Prófdóttir", isCaller: true)]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-admin").Count.ShouldBe(1));
+        cut.Find(".my-club-admin button").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find(".my-club-admin .claim-row-meta").TextContent
+            .ShouldBe("Frá 04.01.2027, skráð af KRAFT Admin · Félagið verður að hafa stjórnanda. Gerðu annan að stjórnanda fyrst.");
+    }
+
+    [Fact]
+    public void RemovesAnotherAdminOnlyAfterConfirming()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(admins: [Admin(1, "Anna Prófdóttir", isCaller: true), Admin(2, "Jón Prófsson", isCaller: false)]));
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-admin").Count.ShouldBe(2));
+        cut.FindAll(".my-club-admin button")[1].Click();
+        _handler!.Sent.ShouldBeEmpty();
+
+        // Act
+        cut.Find("#remove-club-admin-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.Sent.ShouldBe(["PUT /users/2/club-admin {\"clubId\":null,\"confirmed\":false}"]));
+    }
+
+    [Fact]
+    public void ClosesPage_AfterSteppingDown()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(admins: [Admin(1, "Anna Prófdóttir", isCaller: true), Admin(2, "Jón Prófsson", isCaller: false)]));
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-admin").Count.ShouldBe(2));
+        cut.FindAll(".my-club-admin button")[0].Click();
+
+        // Act
+        cut.Find("#remove-club-admin-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-club-only").TextContent.ShouldBe("Þessi síða er aðeins fyrir stjórnendur félaga."));
+        _handler!.Sent.ShouldBe(["PUT /users/1/club-admin {\"clubId\":null,\"confirmed\":false}"]);
+    }
+
+    [Fact]
+    public void ListsOtherLinkedUsersWithEmailAndBirthYear()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(linked: [Linked(9, 40)]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-user").Count.ShouldBe(1));
+        cut.Find(".my-club-user .claim-row-title").TextContent.ShouldBe("Katrín Jónsdóttir");
+        cut.Find(".my-club-user .claim-row-meta").TextContent.ShouldBe("katrin@example.com · f. 2005");
+        cut.FindAll(".my-club-user button").Select(b => b.TextContent).ShouldBe(["Gera að stjórnanda", "Rjúfa tengingu"]);
+    }
+
+    [Fact]
+    public void AppointsLinkedUserToTheClub()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(linked: [Linked(9, 40)]));
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-user").Count.ShouldBe(1));
+
+        // Act
+        cut.FindAll(".my-club-user button")[0].Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(["PUT /users/9/club-admin {\"clubId\":12,\"confirmed\":false}"]));
+    }
+
+    [Fact]
+    public void UndoesLinkOnlyAfterConfirming()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(linked: [Linked(9, 40)]));
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-user").Count.ShouldBe(1));
+        cut.FindAll(".my-club-user button")[1].Click();
+        _handler!.Sent.ShouldBeEmpty();
+
+        // Act
+        cut.Find("#undo-link-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.Sent.ShouldBe(["POST /claims/40/undo"]));
+    }
+
+    public void Dispose()
+    {
+        _context.Dispose();
+        _handler?.Dispose();
+    }
+
+    private static ClubAdminPanel Panel(
+        List<WaitingAthleteClaim>? waiting = null,
+        List<ClubAdminMember>? admins = null,
+        List<ClubLinkedUser>? linked = null) =>
+        new(12, "stjarnan", "Stjarnan", waiting ?? [], admins ?? [Admin(1, "Anna Prófdóttir", isCaller: true)], linked ?? []);
+
+    private static WaitingAthleteClaim Waiting(int id) =>
+        new(
+            id,
+            "Guðrún Helgadóttir",
+            "gudrun@example.com",
+            "gudrun-helgadottir",
+            "Guðrún Helgadóttir",
+            2006,
+            "Stjarnan",
+            new DateTime(2027, 1, 7, 12, 0, 0, DateTimeKind.Utc),
+            1,
+            WaitsOnClub: true);
+
+    private static ClubAdminMember Admin(int userId, string name, bool isCaller) =>
+        new(userId, name, AppointedOn, "KRAFT Admin", isCaller);
+
+    private static ClubLinkedUser Linked(int userId, int claimId) =>
+        new(userId, claimId, "Katrín Jónsdóttir", "katrin@example.com", "katrin-jonsdottir", "Katrín Jónsdóttir", 2005);
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void Register(CurrentUserClub? administeredClub, ClubAdminPanel panel, string? approveRefusal = null)
+    {
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        _handler = new MyClubHandler(administeredClub, panel, approveRefusal);
+        _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
+        _context.Services.AddScoped<MyAthleteState>();
+        _context.AddAuthorization().SetAuthorized("anna");
+    }
+
+    // Answering a claim, stepping down and the rest change what the next GET answers, as the API does.
+    private sealed class MyClubHandler(CurrentUserClub? administeredClub, ClubAdminPanel panel, string? approveRefusal) : HttpMessageHandler
+    {
+        private readonly List<string> _sent = [];
+        private readonly List<string> _requested = [];
+        private CurrentUserClub? _club = administeredClub;
+        private ClubAdminPanel _panel = panel;
+
+        internal IReadOnlyList<string> Sent
+        {
+            get
+            {
+                lock (_sent)
+                {
+                    return [.. _sent];
+                }
+            }
+        }
+
+        internal IReadOnlyList<string> Requested
+        {
+            get
+            {
+                lock (_sent)
+                {
+                    return [.. _requested];
+                }
+            }
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string path = request.RequestUri!.AbsolutePath;
+
+            if (request.Method == HttpMethod.Get)
+            {
+                lock (_sent)
+                {
+                    _requested.Add(path);
+                }
+
+                return path == "/users/me"
+                    ? Ok(new CurrentUser(null, _club))
+                    : Ok(_panel);
+            }
+
+            string body = request.Content is null ? string.Empty : " " + await request.Content.ReadAsStringAsync(cancellationToken);
+
+            lock (_sent)
+            {
+                _sent.Add($"{request.Method} {path}{body}");
+            }
+
+            if (approveRefusal is not null && path.EndsWith("/approve", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Forbidden)
+                {
+                    Content = JsonContent.Create(new { title = approveRefusal, status = 403 }),
+                };
+            }
+
+            if (path.StartsWith("/claims/", StringComparison.Ordinal))
+            {
+                _panel = _panel with { WaitingClaims = [], LinkedUsers = [] };
+            }
+            else if (path == "/users/1/club-admin")
+            {
+                _club = null;
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
+
+        private static HttpResponseMessage Ok<T>(T value) =>
+            new(HttpStatusCode.OK) { Content = JsonContent.Create(value) };
+    }
+}

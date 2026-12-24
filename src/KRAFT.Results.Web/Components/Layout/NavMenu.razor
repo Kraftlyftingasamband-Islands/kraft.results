@@ -1,4 +1,5 @@
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Clubs.MyClub
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
@@ -131,6 +132,18 @@
                 <span class="bi bi-people-nav-menu" aria-hidden="true"></span> Félög
             </NavLink>
         </div>
+
+        <AuthorizeView>
+            <Authorized>
+                <MyClubLink Context="club">
+                    <div class="nav-item">
+                        <NavLink class="nav-link" href="my-club" @onclick="CloseNav">
+                            <span class="bi bi-people-nav-menu" aria-hidden="true"></span> Mitt félag
+                        </NavLink>
+                    </div>
+                </MyClubLink>
+            </Authorized>
+        </AuthorizeView>
 
         <AuthorizeView Roles="Admin">
             <Authorized>

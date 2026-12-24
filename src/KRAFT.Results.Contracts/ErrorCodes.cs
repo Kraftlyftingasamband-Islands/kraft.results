@@ -16,6 +16,7 @@ public static class ErrorCodes
     public const string AthleteClaimsUserHasClaim = "AthleteClaims.UserHasClaim";
     public const string AthleteClaimsNotOwner = "AthleteClaims.NotOwner";
     public const string AthleteClaimsClubAdminOfOtherClub = "AthleteClaims.ClubAdminOfOtherClub";
+    public const string AthleteClaimsOwnClaim = "AthleteClaims.OwnClaim";
 
     public const string KennitalaInvalid = "Kennitala.Invalid";
     public const string KennitalaDateOfBirthMismatch = "Kennitala.DateOfBirthMismatch";
@@ -33,6 +34,7 @@ public static class ErrorCodes
     public const string ClubAdminsClubNotIcelandic = "ClubAdmins.ClubNotIcelandic";
     public const string ClubAdminsLastClubAdmin = "ClubAdmins.LastClubAdmin";
     public const string ClubAdminsAthleteNotInClub = "ClubAdmins.AthleteNotInClub";
+    public const string ClubAdminsForbidden = "ClubAdmins.Forbidden";
 
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";

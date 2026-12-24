@@ -28,89 +28,153 @@ internal sealed class ChangeClubAdminHandler
 
     public async Task<Result> Handle(int userId, int? clubId, bool confirmed, CancellationToken cancellationToken)
     {
-        Result<User> callerResult = await _dbContext.GetUserAsync(_httpContextService, cancellationToken);
-
-        if (callerResult.IsFailure)
-        {
-            return Result.Failure(callerResult.Error);
-        }
-
-        User caller = callerResult.FromResult();
-
+        bool removing = false;
         IExecutionStrategy strategy = _dbContext.Database.CreateExecutionStrategy();
 
-        return await strategy.ExecuteAsync(async () =>
+        try
         {
-            // Serializable so two concurrent removals cannot both see another admin left.
-            await using IDbContextTransaction transaction =
-                await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-
-            User? user = await _dbContext.Set<User>()
-                .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
-
-            if (user is null)
+            return await strategy.ExecuteAsync(async () =>
             {
-                _logger.LogWarning("User with id '{UserId}' was not found", userId);
-                return Result.Failure(UserErrors.UserNotFound);
-            }
+                removing = false;
 
-            ClubAdmin? active = await _dbContext.GetActiveClubAdminAsync(userId, cancellationToken);
+                // Serializable so two concurrent removals cannot both see another admin left.
+                await using IDbContextTransaction transaction =
+                    await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
-            if (active?.ClubId == clubId)
-            {
+                // Read inside the transaction so a removal of the caller that commits first ends their rights here too.
+                Result<ClubAdminAccess> accessResult = await ClubAdminAccess.ForCallerAsync(_dbContext, _httpContextService, cancellationToken);
+
+                if (accessResult.IsFailure)
+                {
+                    return Result.Failure(accessResult.Error);
+                }
+
+                ClubAdminAccess access = accessResult.FromResult();
+                User caller = access.Caller;
+
+                // Only a global admin may knowingly leave a club without an admin (DOMAIN.md § Club admin).
+                bool mayLeaveClubWithoutAdmin = access.IsGlobalAdmin && confirmed;
+
+                User? user = await _dbContext.Set<User>()
+                    .FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+
+                if (user is null)
+                {
+                    _logger.LogWarning("User with id '{UserId}' was not found", userId);
+                    return Result.Failure(UserErrors.UserNotFound);
+                }
+
+                ClubAdmin? active = await _dbContext.GetActiveClubAdminAsync(userId, cancellationToken);
+
+                Result allowed = await AuthorizeAsync(access, userId, active, clubId, cancellationToken);
+
+                if (allowed.IsFailure)
+                {
+                    return allowed;
+                }
+
+                if (active?.ClubId == clubId)
+                {
+                    return Result.Success();
+                }
+
+                Club? club = null;
+
+                if (clubId is not null)
+                {
+                    club = await _dbContext.Set<Club>()
+                        .FirstOrDefaultAsync(c => c.ClubId == clubId, cancellationToken);
+
+                    if (club is null)
+                    {
+                        _logger.LogWarning("Club with id '{ClubId}' was not found", clubId);
+                        return Result.Failure(ClubErrors.ClubNotFound);
+                    }
+
+                    if (club.Country != Country.Iceland)
+                    {
+                        _logger.LogWarning("Club with id '{ClubId}' is not Icelandic", clubId);
+                        return Result.Failure(ClubAdminErrors.ClubNotIcelandic);
+                    }
+
+                    Athlete? athlete = await _dbContext.GetLinkedAthleteWithClubHistoryAsync(userId, cancellationToken);
+
+                    if (athlete is not null && !ClubTimeline.Of(athlete.ClubHistory).StaysIn(club.ClubId, CurrentClub.Today()))
+                    {
+                        _logger.LogWarning("User '{UserId}' cannot be admin of club '{ClubId}': their athlete is not in it from today on", userId, clubId);
+                        return Result.Failure(ClubAdminErrors.AthleteNotInClub);
+                    }
+                }
+
+                if (active is not null)
+                {
+                    removing = true;
+
+                    if (!mayLeaveClubWithoutAdmin && await _dbContext.IsLastActiveAdminAsync(active, cancellationToken))
+                    {
+                        return Result.Failure(ClubAdminErrors.LastClubAdmin);
+                    }
+
+                    active.End(caller);
+
+                    // Saved before the new record so the filtered unique index sees the old one ended.
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                }
+
+                if (club is not null)
+                {
+                    _dbContext.Set<ClubAdmin>().Add(ClubAdmin.Appoint(user, club, caller));
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+
                 return Result.Success();
-            }
+            });
+        }
+        catch (Exception ex) when (removing && SerializableTransaction.IsDeadlock(ex))
+        {
+            // Two admins removing each other at once: the loser is the deadlock victim, and by the time it
+            // could retry the other has left only one admin.
+            return Result.Failure(ClubAdminErrors.LastClubAdmin);
+        }
+    }
 
-            Club? club = null;
-
-            if (clubId is not null)
-            {
-                club = await _dbContext.Set<Club>()
-                    .FirstOrDefaultAsync(c => c.ClubId == clubId, cancellationToken);
-
-                if (club is null)
-                {
-                    _logger.LogWarning("Club with id '{ClubId}' was not found", clubId);
-                    return Result.Failure(ClubErrors.ClubNotFound);
-                }
-
-                if (club.Country != Country.Iceland)
-                {
-                    _logger.LogWarning("Club with id '{ClubId}' is not Icelandic", clubId);
-                    return Result.Failure(ClubAdminErrors.ClubNotIcelandic);
-                }
-
-                Athlete? athlete = await _dbContext.GetLinkedAthleteWithClubHistoryAsync(userId, cancellationToken);
-
-                if (athlete is not null && !ClubTimeline.Of(athlete.ClubHistory).StaysIn(club.ClubId, CurrentClub.Today()))
-                {
-                    _logger.LogWarning("User '{UserId}' cannot be admin of club '{ClubId}': their athlete is not in it from today on", userId, clubId);
-                    return Result.Failure(ClubAdminErrors.AthleteNotInClub);
-                }
-            }
-
-            if (active is not null)
-            {
-                if (!confirmed && await _dbContext.IsLastActiveAdminAsync(active, cancellationToken))
-                {
-                    return Result.Failure(ClubAdminErrors.LastClubAdmin);
-                }
-
-                active.End(caller);
-
-                // Saved before the new record so the filtered unique index sees the old one ended.
-                await _dbContext.SaveChangesAsync(cancellationToken);
-            }
-
-            if (club is not null)
-            {
-                _dbContext.Set<ClubAdmin>().Add(ClubAdmin.Appoint(user, club, caller));
-                await _dbContext.SaveChangesAsync(cancellationToken);
-            }
-
-            await transaction.CommitAsync(cancellationToken);
-
+    // A club admin may appoint a user linked to an athlete of their club who administers no club, and
+    // remove any admin of their club, themselves included.
+    private async Task<Result> AuthorizeAsync(ClubAdminAccess access, int userId, ClubAdmin? active, int? clubId, CancellationToken cancellationToken)
+    {
+        if (access.IsGlobalAdmin)
+        {
             return Result.Success();
-        });
+        }
+
+        if (clubId is null)
+        {
+            return access.Covers(active?.ClubId) ? Result.Success() : Result.Failure(ClubAdminErrors.Forbidden);
+        }
+
+        if (!access.Covers(clubId))
+        {
+            return Result.Failure(ClubAdminErrors.Forbidden);
+        }
+
+        if (active?.ClubId == clubId)
+        {
+            return Result.Success();
+        }
+
+        if (active is not null)
+        {
+            return Result.Failure(ClubAdminErrors.Forbidden);
+        }
+
+        bool linkedToAthleteInClub = await _dbContext.Set<Athlete>()
+            .Where(a => _dbContext.Set<AthleteClaim>()
+                .Any(c => c.AthleteId == a.AthleteId && c.UserId == userId && c.Status == AthleteClaimStatus.Approved))
+            .WithCurrentClub(CurrentClub.Today())
+            .AnyAsync(a => a.Club != null && a.Club.ClubId == clubId, cancellationToken);
+
+        return linkedToAthleteInClub ? Result.Success() : Result.Failure(ClubAdminErrors.Forbidden);
     }
 }

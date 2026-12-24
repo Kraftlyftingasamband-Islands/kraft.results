@@ -12,14 +12,15 @@ internal sealed class ApproveAthleteClaimHandler(ResultsDbContext dbContext, IHt
 {
     public async Task<Result> Handle(int claimId, CancellationToken cancellationToken)
     {
-        Result<User> callerResult = await dbContext.GetUserAsync(httpContextService, cancellationToken);
+        Result<ClubAdminAccess> accessResult = await ClubAdminAccess.ForCallerAsync(dbContext, httpContextService, cancellationToken);
 
-        if (callerResult.IsFailure)
+        if (accessResult.IsFailure)
         {
-            return callerResult.Error;
+            return accessResult.Error;
         }
 
-        User caller = callerResult.FromResult();
+        ClubAdminAccess access = accessResult.FromResult();
+        User caller = access.Caller;
 
         return await SerializableTransaction.RunAsync(
             dbContext,
@@ -32,6 +33,19 @@ internal sealed class ApproveAthleteClaimHandler(ResultsDbContext dbContext, IHt
                 if (claim is null)
                 {
                     return AthleteClaimErrors.NotFound;
+                }
+
+                Result allowed = await access.CheckAthleteAsync(dbContext, claim.AthleteId, cancellationToken);
+
+                if (allowed.IsFailure)
+                {
+                    return allowed;
+                }
+
+                // The claim keeps who approved it; a club admin vouching for themselves is no check at all.
+                if (!access.IsGlobalAdmin && claim.UserId == caller.UserId)
+                {
+                    return AthleteClaimErrors.OwnClaim;
                 }
 
                 Result approved = claim.Approve(caller);
