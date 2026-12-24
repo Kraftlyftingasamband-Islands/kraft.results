@@ -292,25 +292,29 @@
                 return;
             }
 
-            ChangeUserRoleCommand roleCommand = new(_model.Roles);
-            HttpResponseMessage roleResponse = await HttpClient.PatchAsJsonAsync($"/users/{UserId}/role", roleCommand);
-
-            if (roleResponse.StatusCode == HttpStatusCode.Conflict)
+            // The API refuses any change to the caller's own role, and the switch is locked for them.
+            if (!_isSelfEdit)
             {
-                _errorMessage = "Þú getur ekki breytt hlutverki þíns eigin aðgangs.";
-                return;
-            }
+                ChangeUserRoleCommand roleCommand = new(_model.Roles);
+                HttpResponseMessage roleResponse = await HttpClient.PatchAsJsonAsync($"/users/{UserId}/role", roleCommand);
 
-            if (roleResponse.StatusCode == HttpStatusCode.NotFound)
-            {
-                _errorMessage = "Notandi fannst ekki.";
-                return;
-            }
+                if (roleResponse.StatusCode == HttpStatusCode.Conflict)
+                {
+                    _errorMessage = "Þú getur ekki breytt hlutverki þíns eigin aðgangs.";
+                    return;
+                }
 
-            if (!roleResponse.IsSuccessStatusCode)
-            {
-                _errorMessage = "Villa kom upp við að breyta hlutverki.";
-                return;
+                if (roleResponse.StatusCode == HttpStatusCode.NotFound)
+                {
+                    _errorMessage = "Notandi fannst ekki.";
+                    return;
+                }
+
+                if (!roleResponse.IsSuccessStatusCode)
+                {
+                    _errorMessage = "Villa kom upp við að breyta hlutverki.";
+                    return;
+                }
             }
 
             if (_model.ClubAdminClubId != _savedClubAdminClubId)
@@ -319,6 +323,7 @@
 
                 if (await IsLastClubAdminConflictAsync(clubAdminResponse))
                 {
+                    _savedSnapshot = FormSnapshot.Of(_model) with { ClubAdminClubId = _savedClubAdminClubId };
                     await ShowLastClubAdminDialog(LastClubAdminAction.Save);
                     return;
                 }

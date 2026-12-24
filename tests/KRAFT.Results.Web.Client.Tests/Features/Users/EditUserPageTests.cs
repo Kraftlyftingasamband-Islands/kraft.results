@@ -438,6 +438,41 @@ public sealed class EditUserPageTests : IDisposable
     }
 
     [Fact]
+    public void SendsNoRoleChange_WhenAdminEditsSelf()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 1);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#firstname").Change("Nyr");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        _roleChanges.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepsSavedFieldsSaved_WhenLastClubAdminWarningCancelled()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 2, clubAdminClubId: StjarnanId, onClubAdmin: LastAdminUnlessConfirmed);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        cut.Find("#firstname").Change("Nyr");
+        cut.Find("#club-admin").Change(string.Empty);
+        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
+
+        // Act
+        cut.Find("#club-admin").Change(StjarnanId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.ShouldNotContain("Óvistaðar breytingar");
+    }
+
+    [Fact]
     public void WarnsClubWillHaveNoAdmin_WhenRemovingLastClubAdmin()
     {
         // Arrange
@@ -566,7 +601,7 @@ public sealed class EditUserPageTests : IDisposable
         Func<ChangeClubAdminCommand, HttpResponseMessage>? onClubAdmin = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        EditUserPageMockHandler handler = new(_roleChanges, _clubAdminChanges, _deleteUris, clubAdminClubId, delay, onDelete, onClubAdmin);
+        EditUserPageMockHandler handler = new(_roleChanges, _clubAdminChanges, _deleteUris, currentUserId, clubAdminClubId, delay, onDelete, onClubAdmin);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         BunitAuthorizationContext authContext = _context.AddAuthorization();
@@ -596,6 +631,7 @@ public sealed class EditUserPageTests : IDisposable
         List<ChangeUserRoleCommand> roleChanges,
         List<ChangeClubAdminCommand> clubAdminChanges,
         List<string> deleteUris,
+        int currentUserId,
         int? clubAdminClubId,
         bool delay,
         Func<HttpRequestMessage, HttpResponseMessage>? onDelete,
@@ -619,7 +655,11 @@ public sealed class EditUserPageTests : IDisposable
             if (request.Method == HttpMethod.Patch)
             {
                 roleChanges.Add((await request.Content!.ReadFromJsonAsync<ChangeUserRoleCommand>(cancellationToken))!);
-                return new HttpResponseMessage(HttpStatusCode.OK);
+
+                // The API refuses any change to the caller's own role.
+                return request.RequestUri!.AbsolutePath == $"/users/{currentUserId}/role"
+                    ? new HttpResponseMessage(HttpStatusCode.Conflict)
+                    : new HttpResponseMessage(HttpStatusCode.OK);
             }
 
             if (request.Method == HttpMethod.Put && request.RequestUri!.AbsolutePath.EndsWith("/club-admin", StringComparison.Ordinal))
