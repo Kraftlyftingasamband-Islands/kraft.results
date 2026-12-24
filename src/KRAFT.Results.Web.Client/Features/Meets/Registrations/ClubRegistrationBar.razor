@@ -8,7 +8,21 @@
 @inject HttpClient HttpClient
 @inject MyAthleteState MyAthleteState
 
-@if (_nominations is not null)
+@if (_all is not null)
+{
+    <div class="claim-card club-registration-bar">
+        <div class="claim-row">
+            <div class="claim-row-text">
+                <div class="claim-row-title">Öll félög: @DisplayFormat.RegistrationCount(_all.Registered.Count)</div>
+                <div class="claim-row-meta">@(_all.Window == NominationWindow.Closed ? "Skráningu lauk" : "Skráningu lýkur") @DisplayFormat.Date(_all.Deadlines.RegistrationCloses)</div>
+            </div>
+            <div class="claim-actions">
+                <a class="claim-btn claim-btn--primary club-registration-link" href="@($"/meets/{Meet.Slug}/registrations")">Skrá keppendur</a>
+            </div>
+        </div>
+    </div>
+}
+else if (_nominations is not null)
 {
     <div class="claim-card club-registration-bar">
         <div class="claim-row">
@@ -26,10 +40,15 @@
 @code {
     private string? _loadedFor;
     private MeetNominations? _nominations;
+    private AllMeetNominations? _all;
 
     // A club admin's own club on a meet that takes registrations, from the opening day until the meet starts.
+    // A global admin sees every club's count at any date, since classes are corrected after the meet.
     [Parameter, EditorRequired]
     public MeetDetails Meet { get; set; } = default!;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     protected override void OnInitialized() => MyAthleteState.Changed += OnChanged;
 
@@ -51,8 +70,9 @@
 
     private async Task LoadAsync()
     {
+        bool isGlobalAdmin = AuthenticationState is not null && (await AuthenticationState).User.IsInRole("Admin");
         CurrentUserClub? club = MyAthleteState.AdministeredClub;
-        string key = $"{Meet.Slug}|{club?.Slug}";
+        string key = $"{Meet.Slug}|{club?.Slug}|{isGlobalAdmin}";
 
         if (key == _loadedFor)
         {
@@ -61,8 +81,20 @@
 
         _loadedFor = key;
         _nominations = null;
+        _all = null;
 
-        if (club is null || Meet.IsInternational || Meet.RegistrationOpensOn is null)
+        if (Meet.IsInternational || Meet.RegistrationOpensOn is null)
+        {
+            return;
+        }
+
+        if (isGlobalAdmin)
+        {
+            await LoadAllAsync();
+            return;
+        }
+
+        if (club is null)
         {
             return;
         }
@@ -83,6 +115,23 @@
                 && nominations.CanWithdraw
                 && nominations.Window is NominationWindow.Open or NominationWindow.Closed;
             _nominations = shown ? nominations : null;
+        }
+        catch (HttpRequestException)
+        {
+            // Without the answer the page simply shows no bar.
+        }
+    }
+
+    private async Task LoadAllAsync()
+    {
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Meet.Slug}/nominations/all");
+
+            if (response.IsSuccessStatusCode)
+            {
+                _all = await response.Content.ReadFromJsonAsync<AllMeetNominations>();
+            }
         }
         catch (HttpRequestException)
         {

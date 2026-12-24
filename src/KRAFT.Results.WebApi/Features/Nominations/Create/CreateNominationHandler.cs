@@ -28,6 +28,11 @@ internal sealed class CreateNominationHandler(
 
         ClubAdminAccess access = accessResult.FromResult();
 
+        if (command.HasBoardExemption && !access.IsGlobalAdmin)
+        {
+            return ClubAdminErrors.Forbidden;
+        }
+
         NominationMeetRow? meetRow = await dbContext.GetNominationMeetAsync(meetSlug, cancellationToken);
 
         if (meetRow is null)
@@ -54,20 +59,24 @@ internal sealed class CreateNominationHandler(
             NominationErrors.AlreadyRegistered,
             async () =>
             {
-                Result<int> ageCategoryResult = await CheckAsync(access, meet, athlete, command, DateOnly.FromDateTime(now), cancellationToken);
+                DateOnly today = DateOnly.FromDateTime(now);
+                Result<Registration> checkResult = await CheckAsync(access, meet, athlete, command, today, cancellationToken);
 
-                if (ageCategoryResult.IsFailure)
+                if (checkResult.IsFailure)
                 {
-                    return ageCategoryResult.Error;
+                    return checkResult.Error;
                 }
 
+                Registration registration = checkResult.FromResult();
                 Nomination nomination = Nomination.Register(
                     access.Caller,
                     meet.MeetId,
                     athlete.AthleteId,
-                    ageCategoryResult.FromResult(),
+                    registration.AgeCategoryId,
                     command.WeightCategoryId,
-                    now);
+                    now,
+                    registeredAfterDeadline: meet.IsAfterDeadlineOn(today),
+                    hasBoardExemption: registration.HasBoardExemption);
 
                 dbContext.Set<Nomination>().Add(nomination);
                 await dbContext.SaveChangesAsync(cancellationToken);
@@ -80,8 +89,9 @@ internal sealed class CreateNominationHandler(
         return result.IsFailure ? result.Error : new CreatedNomination(nominationId);
     }
 
-    // The checks in the order DOMAIN.md § Registration gives; the first failure is the answer.
-    private async Task<Result<int>> CheckAsync(
+    // The checks in the order DOMAIN.md § Registration gives; the first failure is the answer. A global admin
+    // registers until the meet starts, without a kennitala, and past the rules the board's exemption covers.
+    private async Task<Result<Registration>> CheckAsync(
         ClubAdminAccess access,
         NominationMeet meet,
         AthleteRow athlete,
@@ -99,24 +109,39 @@ internal sealed class CreateNominationHandler(
         Dictionary<int, NominationCandidate> candidates = await dbContext.GetCandidatesAsync(meet.MeetId, [athlete.AthleteId], cancellationToken);
         NominationCheck check = NominationRules.Check(meet, candidates[athlete.AthleteId]);
 
-        if (check.Refusals.Count > 0)
+        IReadOnlyList<Error> refusals = access.IsGlobalAdmin
+            ? check.RefusalsForGlobalAdmin(command.HasBoardExemption)
+            : check.Refusals;
+
+        if (refusals.Count > 0)
         {
-            return check.Refusals[0];
+            return refusals[0];
         }
 
-        if (meet.WindowErrorOn(today) is Error windowError)
+        Error? windowError = access.IsGlobalAdmin ? meet.GlobalAdminWindowErrorOn(today) : meet.WindowErrorOn(today);
+
+        if (windowError is not null)
         {
             return windowError;
         }
 
-        return await dbContext.CheckClassChoiceAsync(
+        Result<int> ageCategoryResult = await dbContext.CheckClassChoiceAsync(
             meet,
             athlete.Gender,
             check.EligibleAgeCategorySlugs,
             command.AgeCategorySlug,
             command.WeightCategoryId,
             cancellationToken);
+
+        if (ageCategoryResult.IsFailure)
+        {
+            return ageCategoryResult.Error;
+        }
+
+        return new Registration(ageCategoryResult.FromResult(), command.HasBoardExemption && check.NeedsBoardExemption);
     }
 
     private sealed record class AthleteRow(int AthleteId, Gender Gender);
+
+    private sealed record class Registration(int AgeCategoryId, bool HasBoardExemption);
 }

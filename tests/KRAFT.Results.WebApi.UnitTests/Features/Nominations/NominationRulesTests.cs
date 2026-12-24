@@ -141,6 +141,105 @@ public sealed class NominationRulesTests
         window.ShouldBe(NominationWindow.NotTaken);
     }
 
+    [Fact]
+    public void TooYoungLifter_IsStillOfferedAgeCategories_ForBoardExemption()
+    {
+        // Act
+        NominationCheck check = NominationRules.Check(Meet(), Candidate(dateOfBirth: new DateOnly(2015, 3, 1)));
+
+        // Assert
+        check.EligibleAgeCategorySlugs.ShouldBe(["subjunior", "junior", "open"]);
+    }
+
+    [Fact]
+    public void BoardExemption_IsNeeded_WhenMembershipIsTooShort()
+    {
+        // Act
+        NominationCheck check = NominationRules.Check(Meet(), Candidate(joinedOn: new DateOnly(2027, 1, 20)));
+
+        // Assert
+        check.NeedsBoardExemption.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void BoardExemption_IsNotNeeded_WhenOnlyBanRefuses()
+    {
+        // Act
+        NominationCheck check = NominationRules.Check(Meet(), Candidate(banned: true));
+
+        // Assert
+        check.NeedsBoardExemption.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void GlobalAdminRefusals_IgnoreMissingKennitala()
+    {
+        // Act
+        NominationCheck check = NominationRules.Check(Meet(), Candidate(hasKennitala: false));
+
+        // Assert
+        check.RefusalsForGlobalAdmin(hasBoardExemption: false).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void GlobalAdminRefusals_WithBoardExemption_DropMembershipAndAgeButKeepBan()
+    {
+        // Act
+        NominationCheck check = NominationRules.Check(
+            Meet(),
+            Candidate(joinedOn: new DateOnly(2027, 1, 20), dateOfBirth: new DateOnly(2015, 3, 1), banned: true));
+
+        // Assert
+        check.RefusalsForGlobalAdmin(hasBoardExemption: true).Select(r => r.Code).ShouldBe([ErrorCodes.NominationsAthleteBanned]);
+    }
+
+    [Fact]
+    public void Ineligibility_IgnoresTheRegistrationItselfAndMissingKennitala()
+    {
+        // Act
+        NominationCheck check = NominationRules.Check(Meet(), Candidate(hasKennitala: false, hasActiveNomination: true));
+
+        // Assert
+        check.Ineligibility(hasBoardExemption: false).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Ineligibility_ListsNewBan()
+    {
+        // Act
+        NominationCheck check = NominationRules.Check(Meet(), Candidate(banned: true, hasActiveNomination: true));
+
+        // Assert
+        check.Ineligibility(hasBoardExemption: true).Select(r => r.Code).ShouldBe([ErrorCodes.NominationsAthleteBanned]);
+    }
+
+    [Theory]
+    [InlineData("2027-01-05", ErrorCodes.NominationsRegistrationNotOpen)]
+    [InlineData("2027-01-06", null)]
+    [InlineData("2027-02-05", null)]
+    [InlineData("2027-02-06", ErrorCodes.NominationsRegistrationClosed)]
+    public void GlobalAdminWindow_RunsFromOpeningDayUntilMeetStarts(string today, string? expectedCode)
+    {
+        // Act
+        WebApi.Abstractions.Error? error = Meet().GlobalAdminWindowErrorOn(DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture));
+
+        // Assert
+        error?.Code.ShouldBe(expectedCode);
+        (error is null).ShouldBe(expectedCode is null);
+    }
+
+    [Theory]
+    [InlineData("2027-01-16", false)]
+    [InlineData("2027-01-17", true)]
+    public void IsAfterDeadline_FromTheDayAfterRegistrationCloses(string today, bool expected)
+    {
+        // Act
+        bool afterDeadline = Meet().IsAfterDeadlineOn(DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture));
+
+        // Assert
+        afterDeadline.ShouldBe(expected);
+    }
+
     private static NominationMeet Meet(bool isChampionship = false, MeetAgeGroups ageGroups = MeetAgeGroups.None) =>
         new(1, MeetDate, isChampionship, IsInternational: false, ageGroups, RegistrationOpensOn: new DateOnly(2027, 1, 6));
 
@@ -149,12 +248,13 @@ public sealed class NominationRulesTests
         DateOnly? dateOfBirth = null,
         bool withoutDateOfBirth = false,
         bool hasKennitala = true,
-        bool banned = false) =>
+        bool banned = false,
+        bool hasActiveNomination = false) =>
         new(
             withoutDateOfBirth ? null : dateOfBirth ?? new DateOnly(1995, 5, 1),
             hasKennitala,
             [new NominationClubSpell(joinedOn ?? new DateOnly(2020, 1, 1), IsIcelandic: true)],
             banned ? [new NominationBan(MeetDate, MeetDate)] : [],
             HasParticipation: false,
-            HasActiveNomination: false);
+            hasActiveNomination);
 }

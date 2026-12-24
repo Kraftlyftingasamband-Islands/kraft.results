@@ -1,7 +1,10 @@
 using KRAFT.Results.WebApi.Features.Nominations.Change;
+using KRAFT.Results.WebApi.Features.Nominations.CheckCandidate;
 using KRAFT.Results.WebApi.Features.Nominations.Create;
 using KRAFT.Results.WebApi.Features.Nominations.Get;
+using KRAFT.Results.WebApi.Features.Nominations.GetAll;
 using KRAFT.Results.WebApi.Features.Nominations.GetRegistered;
+using KRAFT.Results.WebApi.Features.Nominations.Remove;
 using KRAFT.Results.WebApi.Features.Nominations.Withdraw;
 
 namespace KRAFT.Results.WebApi.Features.Nominations;
@@ -17,6 +20,9 @@ internal static class NominationEndpoints
         group.MapCreateNominationEndpoint();
         group.MapChangeNominationEndpoint();
         group.MapWithdrawNominationEndpoint();
+        group.MapRemoveNominationEndpoint();
+        group.MapGetAllMeetNominationsEndpoint();
+        group.MapCheckNominationCandidateEndpoint();
 
         endpoints.MapGetMeetRegisteredLiftersEndpoint();
 

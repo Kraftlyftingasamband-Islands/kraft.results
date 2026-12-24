@@ -1,3 +1,4 @@
+using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Users;
 
 namespace KRAFT.Results.WebApi.Features.Nominations;
@@ -7,6 +8,8 @@ namespace KRAFT.Results.WebApi.Features.Nominations;
 internal sealed class Nomination
 {
     internal const int UsernameMaxLength = 50;
+
+    internal const int RemovalReasonMaxLength = 200;
 
     // For EF Core
     private Nomination()
@@ -35,9 +38,27 @@ internal sealed class Nomination
 
     public string? ChangedBy { get; private set; }
 
+    // Set when a global admin registered the lifter after registration closed, so the double fee applies.
+    // Fixed when saved: moving the meet later does not change it.
+    public bool RegisteredAfterDeadline { get; private set; }
+
+    // Set only when the board's exemption let the lifter past the time-in-club or age rule.
+    public bool HasBoardExemption { get; private set; }
+
+    // Set when KRAFT removed the registration ("Fjarlægja"); the club's admins see it.
+    public string? RemovalReason { get; private set; }
+
     internal bool IsActive => WithdrawnOn is null;
 
-    internal static Nomination Register(User registrar, int meetId, int athleteId, int ageCategoryId, int weightCategoryId, DateTime now) =>
+    internal static Nomination Register(
+        User registrar,
+        int meetId,
+        int athleteId,
+        int ageCategoryId,
+        int weightCategoryId,
+        DateTime now,
+        bool registeredAfterDeadline = false,
+        bool hasBoardExemption = false) =>
         new()
         {
             MeetId = meetId,
@@ -46,6 +67,8 @@ internal sealed class Nomination
             WeightCategoryId = weightCategoryId,
             RegisteredOn = now,
             RegisteredBy = registrar.Username,
+            RegisteredAfterDeadline = registeredAfterDeadline,
+            HasBoardExemption = hasBoardExemption,
         };
 
     internal void Change(User changer, int ageCategoryId, int weightCategoryId, DateTime now)
@@ -60,5 +83,19 @@ internal sealed class Nomination
     {
         WithdrawnOn = now;
         WithdrawnBy = withdrawer.Username;
+    }
+
+    internal Result Remove(User remover, string? reason, DateTime now)
+    {
+        string trimmed = reason?.Trim() ?? string.Empty;
+
+        if (trimmed.Length is 0 or > RemovalReasonMaxLength)
+        {
+            return NominationErrors.RemovalReasonRequired;
+        }
+
+        Withdraw(remover, now);
+        RemovalReason = trimmed;
+        return Result.Success();
     }
 }

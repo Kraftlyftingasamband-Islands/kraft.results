@@ -16,6 +16,37 @@ internal static class NominationQueries
     internal static IQueryable<Nomination> ActiveNominations(this DbContext dbContext) =>
         dbContext.Set<Nomination>().Where(n => n.WithdrawnOn == null);
 
+    // The meet's active registrations with their classes, for the given lifters or, without them, every lifter.
+    internal static Task<List<NominationRegistrationRow>> GetRegistrationRowsAsync(
+        this DbContext dbContext,
+        int meetId,
+        IReadOnlyCollection<int>? athleteIds,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<Nomination> nominations = dbContext.ActiveNominations().Where(n => n.MeetId == meetId);
+
+        if (athleteIds is not null)
+        {
+            nominations = nominations.Where(n => athleteIds.Contains(n.AthleteId));
+        }
+
+        return nominations
+            .Join(dbContext.Set<AgeCategory>(), n => n.AgeCategoryId, c => c.AgeCategoryId, (n, c) => new { Nomination = n, AgeCategory = c })
+            .Join(
+                dbContext.Set<WeightCategory>(),
+                x => x.Nomination.WeightCategoryId,
+                w => w.WeightCategoryId,
+                (x, w) => new NominationRegistrationRow(
+                    x.Nomination.NominationId,
+                    x.Nomination.AthleteId,
+                    x.AgeCategory.Slug ?? string.Empty,
+                    w.WeightCategoryId,
+                    w.Title,
+                    x.Nomination.RegisteredAfterDeadline,
+                    x.Nomination.HasBoardExemption))
+            .ToListAsync(cancellationToken);
+    }
+
     internal static Task<NominationMeetRow?> GetNominationMeetAsync(this DbContext dbContext, string slug, CancellationToken cancellationToken) =>
         dbContext.Set<Meet>()
             .Where(m => m.Slug == slug)

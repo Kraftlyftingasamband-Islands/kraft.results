@@ -94,6 +94,39 @@ internal static class NominationTestApi
             new CreateNominationCommand(athleteSlug, ageCategorySlug, weightCategoryId),
             CancellationToken.None);
 
+    internal static Task<HttpResponseMessage> PostWithExemptionAsync(HttpClient client, string meetSlug, string athleteSlug, string ageCategorySlug, int weightCategoryId) =>
+        client.PostAsJsonAsync(
+            $"/meets/{meetSlug}/nominations",
+            new CreateNominationCommand(athleteSlug, ageCategorySlug, weightCategoryId, HasBoardExemption: true),
+            CancellationToken.None);
+
+    internal static Task<HttpResponseMessage> RemoveAsync(HttpClient client, string meetSlug, int nominationId, string reason) =>
+        client.PostAsJsonAsync(
+            $"/meets/{meetSlug}/nominations/{nominationId}/removal",
+            new RemoveNominationCommand(reason),
+            CancellationToken.None);
+
+    internal static async Task<AllMeetNominations> ReadAllAsync(HttpClient adminClient, string meetSlug)
+    {
+        HttpResponseMessage response = await adminClient.GetAsync($"/meets/{meetSlug}/nominations/all", CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<AllMeetNominations>(CancellationToken.None))!;
+    }
+
+    internal static async Task<NominationCandidateCheck> CheckAsync(HttpClient adminClient, string meetSlug, string athleteSlug)
+    {
+        HttpResponseMessage response = await adminClient.GetAsync($"/meets/{meetSlug}/nominations/check?athlete={athleteSlug}", CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<NominationCandidateCheck>(CancellationToken.None))!;
+    }
+
+    // The first weight class the global admin's check offers the lifter in the given age category.
+    internal static async Task<int> AdminOfferedWeightCategoryIdAsync(HttpClient adminClient, string meetSlug, string athleteSlug, string ageCategorySlug = "open")
+    {
+        NominationCandidateCheck check = await CheckAsync(adminClient, meetSlug, athleteSlug);
+        return check.Options.Single(o => o.Slug == ageCategorySlug).WeightCategories[0].WeightCategoryId;
+    }
+
     internal static Task<HttpResponseMessage> PutAsync(HttpClient client, string meetSlug, int nominationId, string ageCategorySlug, int weightCategoryId) =>
         client.PutAsJsonAsync(
             $"/meets/{meetSlug}/nominations/{nominationId}",

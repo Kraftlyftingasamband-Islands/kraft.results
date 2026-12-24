@@ -16,6 +16,14 @@ internal static class NominationText
     internal const string AssistantsReminder = "Sendu nöfn aðstoðarmanna í tölvupósti til mótshaldara, með afriti á kraft@kraft.is.";
     internal const string RefereesReminder = "Félög með 5 keppendur eða fleiri þurfa líka að útvega dómara.";
     internal const string OnlyKraftRegistersAgain = "Skráningu er lokið, svo aðeins KRAFT getur skráð keppandann aftur.";
+    internal const string RegisteredAfterDeadline = "Skráð eftir frest";
+    internal const string BoardExemption = "Undanþága stjórnar";
+    internal const string KennitalaMissingMark = "Kennitölu vantar";
+    internal const string NoLongerEligible = "Ekki lengur hlutgengur";
+    internal const string NoClub = "Ekkert félag";
+    internal const string RemovedByKraft = "Fjarlægð af KRAFT";
+    internal const string RegisterLifter = "Skrá keppanda";
+    internal const string RegisterLifterLate = "Skrá keppanda eftir frest";
 
     internal static string? WindowStatus(MeetNominations page) =>
         page.Window switch
@@ -27,9 +35,12 @@ internal static class NominationText
         };
 
     internal static string Reason(string code, ClubLifter lifter, MeetAgeGroups ageGroups) =>
+        Reason(code, lifter.JoinedOn, lifter.MemberRequiredFrom!.Value, ageGroups);
+
+    internal static string Reason(string code, DateOnly? joinedOn, DateOnly memberRequiredFrom, MeetAgeGroups ageGroups) =>
         code switch
         {
-            ErrorCodes.NominationsMembershipTooShort => Membership(lifter),
+            ErrorCodes.NominationsMembershipTooShort => Membership(joinedOn, memberRequiredFrom),
             ErrorCodes.NominationsAthleteBanned => Banned,
             ErrorCodes.NominationsTooYoung => TooYoung,
             ErrorCodes.NominationsDateOfBirthMissing => DateOfBirthMissing,
@@ -42,6 +53,15 @@ internal static class NominationText
     internal static string Reasons(ClubLifter lifter, MeetAgeGroups ageGroups) =>
         string.Join(" · ", lifter.Refusals.Select(code => Reason(code, lifter, ageGroups)));
 
+    internal static string Reasons(NominationCandidateCheck check, MeetAgeGroups ageGroups) =>
+        string.Join(" · ", check.Refusals.Select(code => Reason(code, check.JoinedOn, check.MemberRequiredFrom, ageGroups)));
+
+    internal static string Ineligibility(NominationMarks marks, MeetAgeGroups ageGroups) =>
+        string.Join(" · ", marks.Ineligibility.Select(code => Reason(code, marks.JoinedOn, marks.MemberRequiredFrom, ageGroups)));
+
+    internal static string RegisterLabel(NominationWindow window) =>
+        window == NominationWindow.Closed ? RegisterLifterLate : RegisterLifter;
+
     internal static string WeightClassChangesClosed(DateOnly lastDay) => $"Þyngdarflokkum mátti breyta til {DisplayFormat.Date(lastDay)}";
 
     internal static string WeightClass(string title) => $"{title} kg";
@@ -52,11 +72,11 @@ internal static class NominationText
         return registrationClosed ? $"{who} {OnlyKraftRegistersAgain}" : who;
     }
 
-    private static string Membership(ClubLifter lifter)
+    private static string Membership(DateOnly? joinedOn, DateOnly memberRequiredFrom)
     {
-        string required = $"Þarf að hafa verið í félagi frá {DisplayFormat.Date(lifter.MemberRequiredFrom!.Value)}.";
-        return lifter.JoinedOn is DateOnly joinedOn
-            ? $"Byrjaði í félagi {DisplayFormat.Date(joinedOn)}. {required}"
+        string required = $"Þarf að hafa verið í félagi frá {DisplayFormat.Date(memberRequiredFrom)}.";
+        return joinedOn is DateOnly joined
+            ? $"Byrjaði í félagi {DisplayFormat.Date(joined)}. {required}"
             : required;
     }
 }

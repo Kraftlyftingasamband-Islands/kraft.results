@@ -98,6 +98,39 @@ public sealed class ClubRegistrationBarTests : IDisposable
         _handler!.Requested.ShouldNotContain(r => r.Contains("/nominations", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(NominationWindow.Open, "Skráningu lýkur 16.01.2027")]
+    [InlineData(NominationWindow.Closed, "Skráningu lauk 16.01.2027")]
+    public void GlobalAdmin_SeesEveryClubsCount_AtAnyDate(NominationWindow window, string meta)
+    {
+        // Arrange
+        Register(Stjarnan, Nominations(NominationWindow.Open, 2, canWithdraw: true), All(window, registered: 31));
+
+        // Act
+        IRenderedComponent<ClubRegistrationBar> cut = Render(Meet());
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".club-registration-bar .claim-row-title").TextContent.ShouldBe("Öll félög: 31 skráður"));
+        cut.Find(".club-registration-bar .claim-row-meta").TextContent.ShouldBe(meta);
+        cut.Find(".club-registration-bar a").GetAttribute("href").ShouldBe($"/meets/{MeetSlug}/registrations");
+        _handler!.Requested.ShouldNotContain(r => r.Contains("?club=", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void GlobalAdmin_SeesNothing_OnMeetThatTakesNoRegistrations()
+    {
+        // Arrange
+        Register(null, Nominations(NominationWindow.Open, 2, canWithdraw: true), All(NominationWindow.NotTaken, registered: 0));
+
+        // Act
+        IRenderedComponent<ClubRegistrationBar> cut = Render(Meet() with { RegistrationOpensOn = null });
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain("/users/me"));
+        cut.FindAll(".club-registration-bar").ShouldBeEmpty();
+        _handler!.Requested.ShouldNotContain(r => r.Contains("/nominations", StringComparison.Ordinal));
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -147,22 +180,44 @@ public sealed class ClubRegistrationBarTests : IDisposable
             canWithdraw,
             "stjarnan",
             "Stjarnan",
-            [.. Enumerable.Range(1, registered).Select(i => new RegisteredLifter(i, $"l{i}", $"Lifter {i}", 2005, "open", "Opinn flokkur", 3, "63", CanChange: true, []))],
+            [.. Enumerable.Range(1, registered).Select(i => new RegisteredLifter(i, $"l{i}", $"Lifter {i}", 2005, "open", "Opinn flokkur", 3, "63", CanChange: true, [], new NominationMarks(false, false, false, [], null, StartDate)))],
+            [],
             []);
+
+    private static AllMeetNominations All(NominationWindow window, int registered) =>
+        new(
+            MeetSlug,
+            "Íslandsmeistaramót unglinga",
+            StartDate,
+            IsChampionship: true,
+            MeetAgeGroups.None,
+            new DateOnly(2027, 1, 6),
+            RegistrationDeadlines.For(StartDate),
+            window,
+            CanRegister: false,
+            [.. Enumerable.Range(1, registered).Select(Lifter)]);
+
+    private static AdminRegisteredLifter Lifter(int i) =>
+        new(i, $"l{i}", $"Lifter {i}", "Stjarnan", "open", "Opinn flokkur", 3, "63", null, CanChange: true, [], new NominationMarks(false, false, false, [], null, StartDate));
 
     private IRenderedComponent<ClubRegistrationBar> Render(MeetDetails meet) =>
         _context.Render<ClubRegistrationBar>(parameters => parameters.Add(p => p.Meet, meet));
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void Register(CurrentUserClub? administeredClub, MeetNominations nominations)
+    private void Register(CurrentUserClub? administeredClub, MeetNominations nominations, AllMeetNominations? all = null)
     {
-        _handler = new BarHandler(administeredClub, nominations);
+        _handler = new BarHandler(administeredClub, nominations, all);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
-        _context.AddAuthorization().SetAuthorized("anna");
+        BunitAuthorizationContext authorization = _context.AddAuthorization().SetAuthorized("anna");
+
+        if (all is not null)
+        {
+            authorization.SetRoles("Admin");
+        }
     }
 
-    private sealed class BarHandler(CurrentUserClub? administeredClub, MeetNominations nominations) : HttpMessageHandler
+    private sealed class BarHandler(CurrentUserClub? administeredClub, MeetNominations nominations, AllMeetNominations? all) : HttpMessageHandler
     {
         private readonly List<string> _requested = [];
 
@@ -186,7 +241,12 @@ public sealed class ClubRegistrationBarTests : IDisposable
                 _requested.Add(path);
             }
 
-            object body = path == "/users/me" ? new CurrentUser(null, administeredClub) : nominations;
+            object body = path switch
+            {
+                "/users/me" => new CurrentUser(null, administeredClub),
+                _ when path.EndsWith("/nominations/all", StringComparison.Ordinal) => all!,
+                _ => nominations,
+            };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body) });
         }
     }

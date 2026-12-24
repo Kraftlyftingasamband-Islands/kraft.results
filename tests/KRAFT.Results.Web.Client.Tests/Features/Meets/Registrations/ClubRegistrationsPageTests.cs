@@ -22,6 +22,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     private const string MeetSlug = "islandsmot-2027";
     private static readonly CurrentUserClub Stjarnan = new("stjarnan", "Stjarnan");
 
+    private static readonly NominationMarks NoMarks = new(false, false, false, [], null, new DateOnly(2027, 1, 6));
+
     private readonly BunitContext _context = new();
     private RegistrationsHandler? _handler;
 
@@ -85,6 +87,73 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
         cut.Find(".registered-lifter .claim-row-meta").TextContent.ShouldBe("2005 · Unglingaflokkur · 63 kg");
         cut.FindAll(".registered-lifter button").Select(b => b.TextContent).ShouldBe(["Breyta", "Afturkalla"]);
+    }
+
+    [Fact]
+    public void ShowsMarksOnOwnLifters()
+    {
+        // Arrange
+        NominationMarks marks = new(
+            RegisteredAfterDeadline: true,
+            HasBoardExemption: true,
+            KennitalaMissing: true,
+            [ErrorCodes.NominationsAthleteBanned],
+            null,
+            new DateOnly(2027, 1, 6));
+        Register(Stjarnan, Page(registered: [Katrin() with { Marks = marks }]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.FindAll(".registered-lifter .nomination-mark").Select(m => m.TextContent).ShouldBe(
+            ["Skráð eftir frest", "Kennitölu vantar", "Undanþága stjórnar", "Ekki lengur hlutgengur"]);
+        cut.Find(".registered-lifter .nomination-ineligibility").TextContent.Trim().ShouldBe("Í keppnisbanni á mótsdegi.");
+    }
+
+    [Fact]
+    public void ShowsNoMarks_OnOrdinaryRegistration()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.FindAll(".registered-lifter .nomination-mark").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ListsRegistrationsKraftRemoved_WithReasonAndNoActions()
+    {
+        // Arrange
+        Register(Stjarnan, Page(removed: [new RemovedLifter(8, "Davíð Þórsson", "Opinn flokkur", "93", "Í keppnisbanni")]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".removed-lifter").Count.ShouldBe(1));
+        cut.Find(".removed-lifter .claim-pill").TextContent.ShouldBe("Fjarlægð af KRAFT");
+        cut.Find(".removed-lifter .removed-lifter-reason").TextContent.Trim().ShouldBe("Í keppnisbanni");
+        cut.FindAll(".removed-lifter button").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void LeavesOutRemovedSection_WhenNothingWasRemoved()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.FindAll("#fjarlaegdir").ShouldBeEmpty();
     }
 
     [Fact]
@@ -193,7 +262,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
-            [$"POST /meets/{MeetSlug}/nominations {{\"athleteSlug\":\"eva\",\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3}}"]));
+            [$"POST /meets/{MeetSlug}/nominations {{\"athleteSlug\":\"eva\",\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3,\"hasBoardExemption\":false}}"]));
     }
 
     [Fact]
@@ -344,7 +413,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         [
             new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69"), new(5, "47")]),
             new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")]),
-        ]);
+        ],
+        NoMarks);
 
     private static ClubLifter Eva() => Lifter("eva", "Eva Ármannsdóttir", 2007, ClubLifterStatus.Registrable, []) with
     {
@@ -354,7 +424,10 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     private static ClubLifter Lifter(string slug, string name, int? birthYear, ClubLifterStatus status, IReadOnlyList<string> refusals) =>
         new(slug, name, birthYear, status, refusals, null, new DateOnly(2027, 1, 6), []);
 
-    private static MeetNominations Page(IReadOnlyList<RegisteredLifter>? registered = null, IReadOnlyList<ClubLifter>? others = null) =>
+    private static MeetNominations Page(
+        IReadOnlyList<RegisteredLifter>? registered = null,
+        IReadOnlyList<ClubLifter>? others = null,
+        IReadOnlyList<RemovedLifter>? removed = null) =>
         new(
             MeetSlug,
             "Íslandsmeistaramót unglinga",
@@ -368,7 +441,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
             "stjarnan",
             "Stjarnan",
             registered ?? [],
-            others ?? []);
+            others ?? [],
+            removed ?? []);
 
     private IRenderedComponent<ClubRegistrationsPage> Render() =>
         _context.Render<ClubRegistrationsPage>(parameters => parameters.Add(p => p.Slug, MeetSlug));

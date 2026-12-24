@@ -30,7 +30,7 @@ internal sealed record class NominationMeet(
             return NominationWindow.NotOpenYet;
         }
 
-        return today > Deadlines.RegistrationCloses ? NominationWindow.Closed : NominationWindow.Open;
+        return IsAfterDeadlineOn(today) ? NominationWindow.Closed : NominationWindow.Open;
     }
 
     internal Error? WindowErrorOn(DateOnly today) =>
@@ -41,6 +41,18 @@ internal sealed record class NominationMeet(
             NominationWindow.Closed => NominationErrors.RegistrationClosed,
             _ => null,
         };
+
+    // A global admin registers from the opening day until the meet starts (DOMAIN.md § Registration).
+    internal Error? GlobalAdminWindowErrorOn(DateOnly today) =>
+        WindowOn(today) switch
+        {
+            NominationWindow.NotTaken => NominationErrors.MeetTakesNoRegistrations,
+            NominationWindow.NotOpenYet => NominationErrors.RegistrationNotOpen,
+            _ when HasStartedOn(today) => NominationErrors.RegistrationClosed,
+            _ => null,
+        };
+
+    internal bool IsAfterDeadlineOn(DateOnly today) => today > Deadlines.RegistrationCloses;
 
     // Weight classes and age categories may change through the 14th day before the meet, that day included.
     internal bool AcceptsChangesOn(DateOnly today) => today <= Deadlines.WeightClassChangesClose;

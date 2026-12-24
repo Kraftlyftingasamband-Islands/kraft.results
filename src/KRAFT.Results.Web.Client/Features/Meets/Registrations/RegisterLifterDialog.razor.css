@@ -1,0 +1,182 @@
+.nomination-dialog-dialog {
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+    width: min(26rem, calc(100vw - 2rem));
+    max-width: none;
+}
+
+.nomination-dialog-dialog::backdrop {
+    background: var(--color-overlay);
+}
+
+.nomination-dialog-content {
+    padding: 1.25rem;
+}
+
+.nomination-dialog-title {
+    margin: 0 0 0.25rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.nomination-dialog-lifter {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-secondary);
+}
+
+.nomination-dialog-content .form-label {
+    margin-top: 0.875rem;
+}
+
+.nomination-dialog-select {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 2rem 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-white);
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+}
+
+.nomination-dialog-error {
+    margin: 0.75rem 0 0;
+    padding: 0.625rem 0.75rem;
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-danger-dark);
+    font-size: var(--text-base);
+}
+
+.nomination-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-block-start: 1rem;
+}
+
+.nomination-dialog-cancel {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.nomination-dialog-cancel:hover {
+    background: var(--color-bg);
+}
+
+.nomination-dialog-cancel:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.nomination-dialog-cancel:disabled,
+.nomination-dialog-actions .btn-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.nomination-dialog-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+}
+
+.nomination-dialog-danger {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    background: var(--color-white);
+    color: var(--color-danger-dark);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    font: 600 var(--text-base) var(--font-body);
+    cursor: pointer;
+}
+
+.nomination-dialog-danger:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.nomination-dialog-results {
+    list-style: none;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    max-height: 14rem;
+    overflow-y: auto;
+}
+
+.nomination-dialog-result {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-white);
+    text-align: left;
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.nomination-dialog-results li:first-child .nomination-dialog-result {
+    border-top: 0;
+}
+
+.nomination-dialog-result:hover {
+    background: var(--color-bg);
+}
+
+.nomination-dialog-result small {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+.nomination-dialog-why {
+    margin: 0.75rem 0 0;
+    color: var(--color-danger-dark);
+    font-weight: 600;
+    font-size: var(--text-sm);
+}
+
+.nomination-dialog-exemption {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 0.875rem;
+    font: 600 var(--text-sm) var(--font-body);
+    min-height: 2.75rem;
+}
+
+.nomination-dialog-exemption input {
+    width: 1.25rem;
+    height: 1.25rem;
+}

@@ -16,4 +16,5 @@ public sealed record class MeetNominations(
     string ClubSlug,
     string ClubTitle,
     IReadOnlyList<RegisteredLifter> Registered,
-    IReadOnlyList<ClubLifter> Others);
+    IReadOnlyList<ClubLifter> Others,
+    IReadOnlyList<RemovedLifter> Removed);

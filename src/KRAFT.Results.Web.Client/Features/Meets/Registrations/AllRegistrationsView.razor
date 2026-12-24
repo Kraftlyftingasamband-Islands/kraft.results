@@ -1,0 +1,121 @@
+@using KRAFT.Results.Contracts.Nominations
+
+@inject HttpClient HttpClient
+
+@if (_loadFailed)
+{
+    <ErrorMessage Message="Ekki tókst að sækja skráningar." OnRetry="LoadAsync" />
+}
+else if (_page is null)
+{
+    <LoadingSpinner />
+}
+else
+{
+    <div class="registrations-dates">
+        <span>@_page.MeetTitle, @DisplayFormat.Date(_page.StartDate)</span>
+        @if (_page.Window != NominationWindow.NotTaken)
+        {
+            <span>@(_page.Window == NominationWindow.Closed ? "Skráningu lauk" : "Skráningu lýkur") <b>@DisplayFormat.Date(_page.Deadlines.RegistrationCloses)</b></span>
+            <span>Þyngdarflokkum má breyta til <b>@DisplayFormat.Date(_page.Deadlines.WeightClassChangesClose)</b></span>
+        }
+    </div>
+
+    <div class="claims-heading">
+        <h2 id="skradir" class="all-registrations-heading">Skráðir</h2>
+        <span class="claim-pill">@_page.Registered.Count</span>
+    </div>
+
+    <div class="claim-card">
+        @if (_page.Registered.Count == 0)
+        {
+            <div class="claim-row">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">Enginn skráður</div>
+                </div>
+            </div>
+        }
+        @foreach (AdminRegisteredLifter lifter in _page.Registered)
+        {
+            <div class="claim-row all-registered-lifter" @key="lifter.NominationId">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">@lifter.Name</div>
+                    <div class="claim-row-meta">@Meta(lifter)<NominationMarksView Marks="lifter.Marks" AgeGroups="_page.AgeGroups" /></div>
+                </div>
+                @if (lifter.CanChange)
+                {
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn all-registered-change" @onclick="() => ShowChangeDialog(lifter)">Breyta</button>
+                        <button type="button" class="claim-btn claim-btn--danger all-registered-remove" @onclick="() => ShowRemoveDialog(lifter)">Fjarlægja</button>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (_page.CanRegister)
+    {
+        <div class="claim-actions all-registrations-register">
+            <button type="button" class="claim-btn claim-btn--primary" @onclick="ShowRegisterDialog">@NominationText.RegisterLabel(_page.Window)</button>
+        </div>
+    }
+
+    <ChangeNominationDialog @ref="_changeDialog" MeetSlug="@Slug" WeightClassChangesClose="_page.Deadlines.WeightClassChangesClose" OnSaved="LoadAsync" />
+    <RemoveNominationDialog @ref="_removeDialog" MeetSlug="@Slug" OnRemoved="LoadAsync" />
+    <RegisterLifterDialog @ref="_registerDialog" MeetSlug="@Slug" StartDate="_page.StartDate" Window="_page.Window" AgeGroups="_page.AgeGroups" OnRegistered="LoadAsync" />
+}
+
+@code {
+    private AllMeetNominations? _page;
+    private bool _loadFailed;
+    private ChangeNominationDialog? _changeDialog;
+    private RemoveNominationDialog? _removeDialog;
+    private RegisterLifterDialog? _registerDialog;
+
+    [Parameter, EditorRequired]
+    public string Slug { get; set; } = string.Empty;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    internal static string Meta(AdminRegisteredLifter lifter)
+    {
+        List<string> parts =
+        [
+            lifter.ClubTitle ?? NominationText.NoClub,
+            lifter.AgeCategory,
+            NominationText.WeightClass(lifter.WeightCategory),
+        ];
+
+        if (lifter.Kennitala is string kennitala)
+        {
+            parts.Add(kennitala);
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private async Task LoadAsync()
+    {
+        _loadFailed = false;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Slug}/nominations/all");
+            response.EnsureSuccessStatusCode();
+            _page = await response.Content.ReadFromJsonAsync<AllMeetNominations>();
+        }
+        catch (HttpRequestException)
+        {
+            _loadFailed = true;
+        }
+    }
+
+    private Task ShowChangeDialog(AdminRegisteredLifter lifter) =>
+        _changeDialog?.ShowAsync(lifter) ?? Task.CompletedTask;
+
+    private Task ShowRemoveDialog(AdminRegisteredLifter lifter) =>
+        _removeDialog?.ShowAsync(lifter) ?? Task.CompletedTask;
+
+    private Task ShowRegisterDialog() =>
+        _registerDialog?.ShowAsync() ?? Task.CompletedTask;
+}

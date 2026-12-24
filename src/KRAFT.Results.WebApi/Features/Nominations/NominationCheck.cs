@@ -9,6 +9,10 @@ internal sealed record class NominationCheck(
     DateOnly MemberRequiredFrom,
     IReadOnlyList<string> EligibleAgeCategorySlugs)
 {
+    // KRAFT's competition regulation, article 1, leaves exceptions to the board; it may waive time in a club
+    // (which also covers a lifter with no club) and the minimum age, never a ban or the meet's age groups.
+    private static readonly Error[] BoardExemptible = [NominationErrors.MembershipTooShort, NominationErrors.TooYoung];
+
     internal ClubLifterStatus Status
     {
         get
@@ -22,4 +26,14 @@ internal sealed record class NominationCheck(
             return lacksOnlyKennitala ? ClubLifterStatus.LacksKennitala : ClubLifterStatus.Refused;
         }
     }
+
+    internal bool NeedsBoardExemption => Refusals.Any(BoardExemptible.Contains);
+
+    // A global admin registers a lifter without a kennitala; the registration shows it is missing.
+    internal IReadOnlyList<Error> RefusalsForGlobalAdmin(bool hasBoardExemption) =>
+        [.. Refusals.Where(r => r != NominationErrors.KennitalaMissing && !(hasBoardExemption && BoardExemptible.Contains(r)))];
+
+    // Why a registered lifter no longer passes the rules; the registration itself is not a reason.
+    internal IReadOnlyList<Error> Ineligibility(bool hasBoardExemption) =>
+        [.. RefusalsForGlobalAdmin(hasBoardExemption).Where(r => r != NominationErrors.AlreadyRegistered)];
 }
