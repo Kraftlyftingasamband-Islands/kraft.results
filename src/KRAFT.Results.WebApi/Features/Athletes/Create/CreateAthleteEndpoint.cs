@@ -18,10 +18,10 @@ internal static class CreateAthleteEndpoint
             [FromServices] CreateAthleteHandler handler,
             CancellationToken cancellationToken) =>
         {
-            Result<int> result = await handler.Handle(command, cancellationToken);
+            Result<CreateAthleteResponse> result = await handler.Handle(command, cancellationToken);
 
             return result.Match<IResult>(
-                success: athleteId => TypedResults.Created($"/{athleteId}", new { AthleteId = athleteId }),
+                success: created => TypedResults.Created($"/{created.AthleteId}", created),
                 failure: error => error.Code switch
                 {
                     AthleteErrors.AlreadyExistsCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
@@ -31,8 +31,8 @@ internal static class CreateAthleteEndpoint
         })
         .WithName(Name)
         .WithSummary("Creates a new athlete.")
-        .WithDescription("Adds a new athlete to the database and returns its Id.")
-        .Produces<int>(StatusCodes.Status201Created)
+        .WithDescription("Adds a new athlete to the database and returns its Id and slug.")
+        .Produces<CreateAthleteResponse>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status500InternalServerError)
         .RequireAuthorization(policy => policy.RequireRole("Admin"));
