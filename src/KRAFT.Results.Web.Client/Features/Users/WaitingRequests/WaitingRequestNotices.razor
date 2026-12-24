@@ -1,0 +1,35 @@
+@using KRAFT.Results.Contracts.Users
+@implements IDisposable
+@inject WaitingRequestsState WaitingRequestsState
+
+@Notice(WaitingRequestKind.Club, WaitingRequestsState.Counts?.Club, "/my-club", "Mitt félag")
+@Notice(WaitingRequestKind.Kraft, WaitingRequestsState.Counts?.Kraft, "/claims", "Beiðnir")
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        WaitingRequestsState.Changed += OnChanged;
+        await WaitingRequestsState.EnsureLoadedAsync();
+    }
+
+    public void Dispose() => WaitingRequestsState.Changed -= OnChanged;
+
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+
+    private static RenderFragment Notice(WaitingRequestKind kind, WaitingRequestCount? waiting, string href, string linkText) => __builder =>
+    {
+        if (waiting is { Count: > 0 })
+        {
+            <div class="waiting-notice">
+                <p class="waiting-notice-text">
+                    <span class="waiting-notice-title">@WaitingRequestsText.Notice(kind, waiting.Count)</span>
+                    @if (waiting.NextDeadline is DateOnly deadline)
+                    {
+                        <span class="waiting-notice-deadline">@WaitingRequestsText.NextDeadline(deadline)</span>
+                    }
+                </p>
+                <a class="waiting-notice-link" href="@href">@linkText</a>
+            </div>
+        }
+    };
+}

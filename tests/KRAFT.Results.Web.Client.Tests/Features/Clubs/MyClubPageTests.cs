@@ -12,6 +12,7 @@ using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Clubs.MyClub;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -204,6 +205,22 @@ public sealed class MyClubPageTests : IDisposable
     }
 
     [Fact]
+    public void RefreshesTheMenuCount_AfterAnsweringAClaim()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(5)]));
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").Count.ShouldBe(1));
+        _handler!.Requested.ShouldNotContain("/users/me/waiting-requests");
+
+        // Act
+        cut.Find(".my-club-claim .claim-btn--primary").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.Requested.ShouldContain("/users/me/waiting-requests"));
+    }
+
+    [Fact]
     public void SaysWhy_WhenClubAdminApprovesOwnClaim()
     {
         // Arrange
@@ -389,6 +406,7 @@ public sealed class MyClubPageTests : IDisposable
         _handler = new MyClubHandler(administeredClub, panel, approveRefusal);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddScoped<WaitingRequestsState>();
         _context.AddAuthorization().SetAuthorized("anna");
     }
 

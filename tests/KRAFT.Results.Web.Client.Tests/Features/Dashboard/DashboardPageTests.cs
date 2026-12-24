@@ -7,6 +7,8 @@ using KRAFT.Results.Contracts.Dashboard;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.TeamCompetition;
 using KRAFT.Results.Web.Client.Features.Dashboard;
+using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -250,6 +252,8 @@ public sealed class DashboardPageTests : IDisposable
         DashboardPageMockHandler handler = new(summary);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
+        _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddScoped<WaitingRequestsState>();
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         _context.AddAuthorization();
     }

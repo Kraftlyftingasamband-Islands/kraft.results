@@ -10,10 +10,13 @@
 @using KRAFT.Results.Web.Client.Features.Meets.Components
 @using KRAFT.Results.Web.Client.Features.Rankings
 @using KRAFT.Results.Web.Client.Features.TeamCompetition
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
 @inject HttpClient HttpClient
 
 <PageTitle>Forsíða — KRAFT Results</PageTitle>
+
+<WaitingRequestNotices />
 
 <DataLoader T="DashboardSummary" Loader="LoadAsync" Noun="forsíðu">
     <ChildContent Context="context">

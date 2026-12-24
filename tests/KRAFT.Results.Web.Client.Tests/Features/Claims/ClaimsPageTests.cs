@@ -7,7 +7,10 @@ using Bunit.TestDoubles;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Claims;
 using KRAFT.Results.Contracts.Nominations;
+using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Claims;
+using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -159,6 +162,24 @@ public sealed class ClaimsPageTests : IDisposable
     }
 
     [Fact]
+    public void RefreshesTheMenuCount_AfterAnAnswer()
+    {
+        // Arrange
+        Register(waiting: [Waiting(7, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1)]);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").Count.ShouldBe(1));
+        WaitingRequestsState state = _context.Services.GetRequiredService<WaitingRequestsState>();
+        _ = state.EnsureLoadedAsync();
+        cut.WaitForAssertion(() => state.Count(WaitingRequestKind.Kraft).ShouldBe(1));
+
+        // Act
+        cut.Find(".waiting-claim .claim-btn--primary").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => state.Count(WaitingRequestKind.Kraft).ShouldBe(0));
+    }
+
+    [Fact]
     public void ReloadsAndSaysSo_WhenClaimWasAlreadyAnswered()
     {
         // Arrange
@@ -285,6 +306,8 @@ public sealed class ClaimsPageTests : IDisposable
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _handler = new ClaimsHandler(waiting ?? [], answered ?? [], answerStatus, answerErrorCode, meetRequests ?? []);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
+        _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddScoped<WaitingRequestsState>();
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
     }
 
@@ -333,6 +356,17 @@ public sealed class ClaimsPageTests : IDisposable
 
                 waiting.Clear();
                 return Task.FromResult(new HttpResponseMessage(answerStatus));
+            }
+
+            if (path == "/users/me")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new CurrentUser(null, null)) });
+            }
+
+            if (path == "/users/me/waiting-requests")
+            {
+                WaitingRequestCount kraft = new(waiting.Count + meetRequests.Count, null);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new WaitingRequestCounts(null, kraft)) });
             }
 
             if (path == "/nomination-requests/waiting-on-kraft")

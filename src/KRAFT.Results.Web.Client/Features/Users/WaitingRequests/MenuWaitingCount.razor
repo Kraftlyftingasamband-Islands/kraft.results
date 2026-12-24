@@ -1,0 +1,19 @@
+@implements IDisposable
+@inject WaitingRequestsState WaitingRequestsState
+
+<WaitingCountBadge Count="WaitingRequestsState.Count(Kind)" />
+
+@code {
+    [Parameter, EditorRequired]
+    public WaitingRequestKind Kind { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        WaitingRequestsState.Changed += OnChanged;
+        await WaitingRequestsState.EnsureLoadedAsync();
+    }
+
+    public void Dispose() => WaitingRequestsState.Changed -= OnChanged;
+
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+}

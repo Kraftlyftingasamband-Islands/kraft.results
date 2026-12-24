@@ -1,7 +1,9 @@
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Clubs.MyClub
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 @inject IJSRuntime JS
+@inject WaitingRequestsState WaitingRequestsState
 @inject NavigationManager NavigationManager
 @implements IAsyncDisposable
 
@@ -10,6 +12,14 @@
     private IJSObjectReference? _module;
     private IJSObjectReference? _handler;
     private DotNetObjectReference<NavMenu>? _dotNetRef;
+
+    protected override async Task OnInitializedAsync()
+    {
+        WaitingRequestsState.Changed += OnWaitingRequestsChanged;
+        await WaitingRequestsState.EnsureLoadedAsync();
+    }
+
+    private void OnWaitingRequestsChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
 
     private void ToggleNav() => _isOpen = !_isOpen;
     private void CloseNav() => _isOpen = false;
@@ -52,6 +62,8 @@
 
     public async ValueTask DisposeAsync()
     {
+        WaitingRequestsState.Changed -= OnWaitingRequestsChanged;
+
         if (_handler is not null)
         {
             await _handler.InvokeVoidAsync("dispose");
@@ -77,10 +89,14 @@
             @onclick="ToggleNav"
             aria-expanded="@_isOpen.ToString().ToLower()"
             aria-controls="main-nav"
-            aria-label="@(_isOpen ? "Loka valmynd" : "Opna valmynd")">
+            aria-label="@WaitingRequestsText.TogglerLabel(_isOpen, WaitingRequestsState.Total)">
         <span class="bar"></span>
         <span class="bar"></span>
         <span class="bar"></span>
+        @if (!_isOpen)
+        {
+            <WaitingCountBadge Count="WaitingRequestsState.Total" />
+        }
     </button>
 </div>
 
@@ -139,6 +155,7 @@
                     <div class="nav-item">
                         <NavLink class="nav-link" href="my-club" @onclick="CloseNav">
                             <span class="bi bi-people-nav-menu" aria-hidden="true"></span> Mitt félag
+                            <MenuWaitingCount Kind="WaitingRequestKind.Club" />
                         </NavLink>
                     </div>
                 </MyClubLink>
@@ -156,6 +173,7 @@
                 <div class="nav-item">
                     <NavLink class="nav-link" href="claims" @onclick="CloseNav">
                         <span class="bi bi-inbox-nav-menu" aria-hidden="true"></span> Beiðnir
+                        <MenuWaitingCount Kind="WaitingRequestKind.Kraft" />
                     </NavLink>
                 </div>
             </Authorized>

@@ -1,4 +1,5 @@
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ public static class AuthServices
         services.AddScoped<AuthenticationStateProvider>(provider =>
             provider.GetRequiredService<JwtAuthenticationStateProvider>());
         services.AddScoped<MyAthleteState>();
+        services.AddScoped<WaitingRequestsState>();
 
         return services;
     }

@@ -1,0 +1,9 @@
+@if (Count > 0)
+{
+    <span class="waiting-count" role="img" aria-label="@WaitingRequestsText.Waiting(Count)">@Count</span>
+}
+
+@code {
+    [Parameter]
+    public int Count { get; set; }
+}

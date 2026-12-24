@@ -14,9 +14,11 @@
 @using KRAFT.Results.Contracts.Users
 @using KRAFT.Results.Web.Client.Features.Claims
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
 @inject HttpClient HttpClient
 @inject MyAthleteState MyAthleteState
+@inject WaitingRequestsState WaitingRequestsState
 
 <PageHeader Title="Mitt félag" />
 
@@ -305,7 +307,7 @@ else
                 return;
             }
 
-            await ReloadPanelAsync(_panel!.Slug);
+            await Task.WhenAll(ReloadPanelAsync(_panel!.Slug), WaitingRequestsState.RefreshAsync());
         }
         catch (HttpRequestException)
         {

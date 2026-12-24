@@ -10,6 +10,7 @@ using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Meets.Registrations;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,6 +20,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets.Registrations;
 
 public sealed class ClubRegistrationsPageTests : IDisposable
 {
+    private const string WaitingRequestsPath = "/users/me/waiting-requests";
+
     private const string MeetSlug = "islandsmot-2027";
     private static readonly CurrentUserClub Stjarnan = new("stjarnan", "Stjarnan");
 
@@ -106,6 +109,40 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
             [$"POST /meets/{MeetSlug}/nominations/12/approval {{\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3}}"]));
+    }
+
+    [Fact]
+    public void RefreshesTheMenuCount_AfterApproving()
+    {
+        // Arrange
+        Register(Stjarnan, Page(requests: [Request()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+        cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").Change("3");
+        _handler!.Requested.ShouldNotContain(WaitingRequestsPath);
+
+        // Act
+        cut.Find(".nomination-request-approve").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
+    }
+
+    [Fact]
+    public void RefreshesTheMenuCount_AfterDeclining()
+    {
+        // Arrange
+        Register(Stjarnan, Page(requests: [Request()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+        cut.Find(".nomination-request-decline").Click();
+        _handler!.Requested.ShouldNotContain(WaitingRequestsPath);
+
+        // Act
+        cut.Find("#decline-nomination-request-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
     }
 
     [Fact]
@@ -698,6 +735,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         _handler = new RegistrationsHandler(administeredClub, page);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddScoped<WaitingRequestsState>();
         _context.AddAuthorization().SetAuthorized("anna");
     }
 
