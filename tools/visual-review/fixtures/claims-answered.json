@@ -1,0 +1,5 @@
+{"items":[
+  {"claimId":9,"userName":"Katrín Jónsdóttir","userEmail":"katrin@example.com","athleteSlug":"katrin-jonsdottir","athleteName":"Katrín Jónsdóttir","outcome":0,"answeredOn":"2027-01-02T12:00:00Z","answeredBy":"anna"},
+  {"claimId":8,"userName":"Jón Ó.","userEmail":"jon@example.com","athleteSlug":"jon-olafsson","athleteName":"Jón Ólafsson","outcome":1,"answeredOn":"2027-01-02T11:00:00Z","answeredBy":"anna"},
+  {"claimId":7,"userName":"Helga Sigurðardóttir","userEmail":"helga@example.com","athleteSlug":"helga-sigurdardottir","athleteName":"Helga Sigurðardóttir","outcome":2,"answeredOn":"2026-12-20T11:00:00Z","answeredBy":"anna"}
+],"page":1,"pageSize":20,"totalCount":23}

@@ -166,6 +166,50 @@ app.MapPut("/users/{userId:int}/club-admin", async (HttpRequest request) =>
         ? Results.Ok()
         : Results.Text("{\"code\":\"ClubAdmins.LastClubAdmin\",\"description\":\"The user is the club's last admin.\"}", "application/json", statusCode: StatusCodes.Status409Conflict);
 });
+
+// The athlete page's claim card follows one claim on visual-review-athlete; POST /visual-review/claim/{offer}
+// sets it directly (0 CanClaim, 1 Waiting, 2 Mine, 3 NotOffered) and POST /visual-review/claims/empty/{bool}
+// empties "Beiðnir".
+int claimOffer = 0;
+bool claimsEmpty = false;
+const string WaitingClaim = "{\"offer\":1,\"claimId\":11,\"requestedOn\":\"2027-01-04T12:00:00Z\"}";
+IResult ClaimState() => claimOffer == 1
+    ? Results.Text(WaitingClaim, "application/json")
+    : Results.Text($"{{\"offer\":{claimOffer},\"claimId\":null,\"requestedOn\":null}}", "application/json");
+app.MapGet("/athletes/visual-review-athlete/claim", ClaimState);
+app.MapPost("/athletes/visual-review-athlete/claims", () =>
+{
+    claimOffer = 1;
+    return ClaimState();
+});
+app.MapPost("/claims/{claimId:int}/withdraw", (int claimId) =>
+{
+    claimOffer = 0;
+    return Results.NoContent();
+});
+app.MapPost("/users/me/athlete/undo", () =>
+{
+    claimOffer = 0;
+    return Results.NoContent();
+});
+app.MapGet("/users/me", () => claimOffer == 2
+    ? Results.Text("{\"athlete\":{\"slug\":\"visual-review-athlete\",\"name\":\"Sigríður Jónsdóttir\"}}", "application/json")
+    : Results.Text("{\"athlete\":null}", "application/json"));
+app.MapPost("/visual-review/claim/{offer:int}", (int offer) =>
+{
+    claimOffer = offer;
+    return Results.NoContent();
+});
+app.MapPost("/visual-review/claims/empty/{empty:bool}", (bool empty) =>
+{
+    claimsEmpty = empty;
+    return Results.NoContent();
+});
+app.MapGet("/claims/waiting", () => claimsEmpty ? Results.Text("[]", "application/json") : Fixture("claims-waiting.json"));
+app.MapGet("/claims/answered", () => claimsEmpty
+    ? Results.Text("{\"items\":[],\"page\":1,\"pageSize\":20,\"totalCount\":0}", "application/json")
+    : Fixture("claims-answered.json"));
+app.MapPost("/claims/{claimId:int}/{action}", (int claimId, string action) => Results.NoContent());
 app.MapFallback(() => Results.NotFound());
 
 await app.RunAsync();

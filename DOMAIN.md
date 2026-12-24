@@ -383,6 +383,18 @@ An athlete's **initial letter** is the first character of their name with whites
 
 ---
 
+### Athlete claims
+
+A logged-in user claims that an athlete is them with "Þetta er ég" on the athlete's page; on screen the claim is a **beiðni**. A global admin approves or rejects it on "Beiðnir" (`/claims`, Admin). An approved claim is the **link** between the account and the athlete, shown to the user as "Mín síða" in the menu and the top bar. Club admins do not answer claims yet. The record is `AthleteClaim` (table `dbo.AthleteClaims`), with status `Waiting`, `Approved`, `Rejected`, `Withdrawn` or `Undone`.
+
+- A user has at most one waiting or approved claim (a unique index on `UserId` over those statuses), and an athlete at most one approved claim (a unique index on `AthleteId` over `Approved`). Any number of users can wait for the same athlete; "Beiðnir" says how many ("2 vilja þennan keppanda").
+- The page offers "Ert þetta þú?" only to a logged-in user without an athlete or a waiting claim, on an athlete without a user. `GET /athletes/{slug}/claim` (authenticated) answers `CanClaim`, `Waiting` (the caller's own claim), `Mine` or `NotOffered`; visitors never call it, so no public answer says whether an athlete has a user.
+- Approving a claim rejects every other waiting claim on the same athlete in the same serializable transaction. Answering a claim that is no longer waiting answers 409 `AthleteClaims.NotWaiting`, so the second of two admins answering at once is refused and the list reloads.
+- The user withdraws a waiting claim ("Draga til baka") and ends a link ("Þetta er ekki ég", after confirming); a global admin ends one with "Rjúfa tengingu" under "Afgreiddar". A rejected, withdrawn or undone claim does not stop the user from claiming again, and an undone athlete can be claimed again.
+- "Afgreiddar" lists approved, rejected and undone claims, newest answer first, 20 at a time. Withdrawn claims were never answered and are not listed.
+- A claim is never deleted when it ends. It keeps who asked, answered, withdrew or undid it and when, with usernames stored as text. Deleting a user withdraws their waiting claim and undoes their approved one, then sets `UserId` to null.
+- An athlete with a waiting or approved claim cannot be deleted (409 `Athletes.HasActiveClaim`); ended claims are deleted with the athlete.
+
 ## Records
 
 ### Record slot
