@@ -27,7 +27,7 @@ public sealed class AddClubHistoryWithoutIcelandClubMigrationTests(SqlServerFixt
 
         await _database.InsertAthleteAsync(StoredClubAthlete, ClubB, new DateTime(2018, 2, 2, 9, 0, 0, DateTimeKind.Unspecified), LongAgo);
 
-        await _database.MigrateToLatestAsync();
+        await _database.MigrateToAddClubHistoryAsync();
     }
 
     public async ValueTask DisposeAsync() => await _database.DisposeAsync();

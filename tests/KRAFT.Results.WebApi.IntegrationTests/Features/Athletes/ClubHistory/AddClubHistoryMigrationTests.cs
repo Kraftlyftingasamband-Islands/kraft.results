@@ -83,7 +83,7 @@ public sealed class AddClubHistoryMigrationTests(SqlServerFixture sqlServer) : I
 
         _participationClubsBefore = await _database.GetParticipationClubsAsync();
 
-        await _database.MigrateToLatestAsync();
+        await _database.MigrateToAddClubHistoryAsync();
     }
 
     public async ValueTask DisposeAsync() => await _database.DisposeAsync();
