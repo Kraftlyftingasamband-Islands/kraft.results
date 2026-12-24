@@ -37,6 +37,8 @@ Capture:
 - <http://localhost:5100/athletes/visual-review-athlete> signed in as a user without the Admin role (an unsigned JWT with only `name` and `exp`) — the claim card "Ert þetta þú?"; "Þetta er ég" opens the dialog and "Senda beiðni" shows the waiting claim. `curl -X POST localhost:5199/visual-review/claim/2` makes the athlete the user's own ("Þetta er ekki ég" at the bottom, "Mín síða" in the menu and top bar); `/visual-review/claim/0` resets
 - <http://localhost:5100/athletes/visual-review-athlete> as the user's own athlete (`/visual-review/claim/2`, above) or signed in as Admin — the card "Kennitala" under the hero, "Ekki skráð" with "Skrá kennitölu". In the dialog, `150394-2389` saves (Admins then see "Breyta" and "Fjarlægja"), `010190-…` shows the "already registered" message and any other date the date-of-birth message; `curl -X POST localhost:5199/visual-review/kennitala/clear` removes it
 - <http://localhost:5100/claims> — "Beiðnir" (Admin role): four waiting claims, two of them for the same athlete, and three answered ones with "Sýna fleiri"; `curl -X POST localhost:5199/visual-review/claims/empty/true` shows the empty lists
+- <http://localhost:5100/claims> also shows "Bíða svars frá KRAFT" (claims 11 and 14) and "Bíða svars frá félagi" (the two claims on Guðrún Helgadóttir)
+- <http://localhost:5100/my-club> — "Mitt félag", signed in as any user: `curl -X POST localhost:5199/visual-review/club-admin/1` makes the user an admin of Stjarnan with another admin, a waiting claim and a linked user; `/2` makes them its last admin ("Hætta sem stjórnandi" disabled); `/0` resets, and the page says it is only for club admins
 - <http://localhost:5100/rankings> — rankings with 40 fictional lifters (`?discipline=squat&equipmentType=all&year=all` for the squat labels, equipped marks and all years; the strength map shows under the podium, and below rank 10 on a phone)
 
 ## Why these settings
@@ -64,6 +66,7 @@ Capture:
 | `GET /images/{file}` | an SVG placeholder of the requested size; `broken-` files return 404 and the large variant of `slow-` files waits 30 seconds |
 | `GET /athletes/visual-review-athlete/claim`, `POST .../claims`, `POST /claims/{id}/withdraw`, `POST /users/me/athlete/undo`, `GET /users/me` | one claim held in memory; `POST /visual-review/claim/{offer}` sets it (0 CanClaim, 1 Waiting, 2 Mine, 3 NotOffered) |
 | `GET`, `PUT /athletes/visual-review-athlete/kennitala` | one kennitala held in memory; `010190-…` answers 409, a date other than `150394` answers 400; `POST /visual-review/kennitala/clear` removes it |
+| `GET /teams/stjarnan/admin-panel` | `fixtures/club-admin-panel.json` or `club-admin-panel-last.json` (`ClubAdminPanel`), 403 for no club; `POST /visual-review/club-admin/{0\|1\|2}` picks one and sets `administeredClub` on `GET /users/me` |
 | `GET /claims/waiting`, `GET /claims/answered` | `fixtures/claims-waiting.json`, `fixtures/claims-answered.json`; `POST /visual-review/claims/empty/{true\|false}` empties both |
 | `GET /meets/{slug}/team-points` | empty standings (not called: `showTeamPoints` is false) |
 | `GET /athletes?search=` | `fixtures/athlete-search.json` (`AthleteSummary[]`, one lifter with a club, one without); `[]` without a search |

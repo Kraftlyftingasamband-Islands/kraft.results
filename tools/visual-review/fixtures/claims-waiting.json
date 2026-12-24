@@ -1,6 +1,6 @@
 [
-  {"claimId":11,"userName":"Páll Þórsson","userEmail":"pall@example.com","athleteSlug":"pall-thorsson","athleteName":"Páll Þórsson","athleteBirthYear":1988,"athleteClub":"Ármann","requestedOn":"2027-01-05T10:00:00Z","claimantCount":1},
-  {"claimId":12,"userName":"Guðrún Helgadóttir","userEmail":"gudrun@example.com","athleteSlug":"gudrun-helgadottir","athleteName":"Guðrún Helgadóttir","athleteBirthYear":2006,"athleteClub":"Stjarnan","requestedOn":"2027-01-07T10:00:00Z","claimantCount":2},
-  {"claimId":13,"userName":"Gunna","userEmail":"gunna@example.com","athleteSlug":"gudrun-helgadottir","athleteName":"Guðrún Helgadóttir","athleteBirthYear":2006,"athleteClub":"Stjarnan","requestedOn":"2027-01-08T10:00:00Z","claimantCount":2},
-  {"claimId":14,"userName":"Bjarni Kristinsson","userEmail":"bjarni.kristinsson.med.mjog.langt.netfang@example.com","athleteSlug":"bjarni-kristinsson","athleteName":"Bjarni Kristinsson","athleteBirthYear":null,"athleteClub":null,"requestedOn":"2027-01-09T10:00:00Z","claimantCount":1}
+  {"claimId":11,"userName":"Páll Þórsson","userEmail":"pall@example.com","athleteSlug":"pall-thorsson","athleteName":"Páll Þórsson","athleteBirthYear":1988,"athleteClub":"Ármann","requestedOn":"2027-01-05T10:00:00Z","claimantCount":1,"waitsOnClub":false},
+  {"claimId":12,"userName":"Guðrún Helgadóttir","userEmail":"gudrun@example.com","athleteSlug":"gudrun-helgadottir","athleteName":"Guðrún Helgadóttir","athleteBirthYear":2006,"athleteClub":"Stjarnan","requestedOn":"2027-01-07T10:00:00Z","claimantCount":2,"waitsOnClub":true},
+  {"claimId":13,"userName":"Gunna","userEmail":"gunna@example.com","athleteSlug":"gudrun-helgadottir","athleteName":"Guðrún Helgadóttir","athleteBirthYear":2006,"athleteClub":"Stjarnan","requestedOn":"2027-01-08T10:00:00Z","claimantCount":2,"waitsOnClub":true},
+  {"claimId":14,"userName":"Bjarni Kristinsson","userEmail":"bjarni.kristinsson.med.mjog.langt.netfang@example.com","athleteSlug":"bjarni-kristinsson","athleteName":"Bjarni Kristinsson","athleteBirthYear":null,"athleteClub":null,"requestedOn":"2027-01-09T10:00:00Z","claimantCount":1,"waitsOnClub":false}
 ]

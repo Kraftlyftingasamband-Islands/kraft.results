@@ -208,9 +208,25 @@ app.MapPost("/users/me/athlete/undo", () =>
     claimOffer = 0;
     return Results.NoContent();
 });
+
+// "Mitt félag": POST /visual-review/club-admin/{state} makes the signed-in user admin of Stjarnan with
+// another admin (1), as its last admin (2), or of no club (0).
+int clubAdminState = 0;
+string AdministeredClub() => clubAdminState == 0 ? "null" : "{\"slug\":\"stjarnan\",\"title\":\"Stjarnan\"}";
 app.MapGet("/users/me", () => claimOffer == 2
-    ? Results.Text("{\"athlete\":{\"slug\":\"visual-review-athlete\",\"name\":\"Sigríður Jónsdóttir\"}}", "application/json")
-    : Results.Text("{\"athlete\":null}", "application/json"));
+    ? Results.Text($"{{\"athlete\":{{\"slug\":\"visual-review-athlete\",\"name\":\"Sigríður Jónsdóttir\"}},\"administeredClub\":{AdministeredClub()}}}", "application/json")
+    : Results.Text($"{{\"athlete\":null,\"administeredClub\":{AdministeredClub()}}}", "application/json"));
+app.MapPost("/visual-review/club-admin/{state:int}", (int state) =>
+{
+    clubAdminState = state;
+    return Results.NoContent();
+});
+app.MapGet("/teams/stjarnan/admin-panel", () => clubAdminState switch
+{
+    0 => Results.StatusCode(StatusCodes.Status403Forbidden),
+    1 => Fixture("club-admin-panel.json"),
+    _ => Fixture("club-admin-panel-last.json"),
+});
 app.MapPost("/visual-review/claim/{offer:int}", (int offer) =>
 {
     claimOffer = offer;
