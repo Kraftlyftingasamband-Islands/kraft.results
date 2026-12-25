@@ -47,12 +47,9 @@ HashSet<int> answeredRequests = [];
 
 string WithoutAnswered(System.Text.Json.Nodes.JsonArray requests)
 {
-    foreach (System.Text.Json.Nodes.JsonNode? request in requests.ToList())
+    foreach (System.Text.Json.Nodes.JsonNode? request in requests.Where(r => answeredRequests.Contains((int)r!["nominationId"]!)).ToList())
     {
-        if (answeredRequests.Contains((int)request!["nominationId"]!))
-        {
-            requests.Remove(request);
-        }
+        requests.Remove(request);
     }
 
     return requests.ToJsonString();
