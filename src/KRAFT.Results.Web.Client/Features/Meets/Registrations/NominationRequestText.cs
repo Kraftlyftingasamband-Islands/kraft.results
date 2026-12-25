@@ -32,6 +32,18 @@ internal static class NominationRequestText
     internal const string KennitalaMismatch = "Kennitalan passar ekki við fæðingardaginn þinn.";
     internal const string KennitalaTaken = "Kennitalan er skráð á annan keppanda. Hafðu samband við KRAFT.";
     internal const string RegistrationClosed = "Skráningu er lokið.";
+    internal const string SignInToAsk = "Skráðu þig inn til að óska eftir skráningu.";
+    internal const string SignIn = "Skrá inn";
+    internal const string FindYourself = "Finndu þig á listanum til að byrja.";
+    internal const string SearchLabel = "Leita að nafni";
+    internal const string NotFoundHint = "Finnurðu þig ekki? Biddu félagið þitt að bæta þér við.";
+    internal const string ThisIsMe = "Þetta er ég";
+    internal const string SendClaim = "Senda beiðni";
+    internal const string CannotClaim = "Ekki er hægt að tengjast þessum keppanda. Hafðu samband við KRAFT.";
+    internal const string ClaimConflict = "Ekki er hægt að senda beiðnina. Keppandinn er þegar tengdur notanda eða þú átt aðra beiðni.";
+
+    // Who answers the caller's waiting claim before the lifter can ask to compete (DOMAIN.md § Athlete claims).
+    internal static string ClaimApprover(bool waitsOnClub) => waitsOnClub ? "Félagið þitt" : "KRAFT";
 
     internal static string ClubAnswers(RequestableMeet meet) =>
         meet.ClubTitle is null

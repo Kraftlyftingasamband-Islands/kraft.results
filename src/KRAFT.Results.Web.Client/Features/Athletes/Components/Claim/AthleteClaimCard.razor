@@ -63,18 +63,21 @@ else if (State is { Offer: AthleteClaimOffer.Waiting, ClaimId: int claimId })
     public EventCallback OnChanged { get; set; }
 
     // "{name}, f. {year}, {club}. KRAFT samþykkir beiðnina." without the parts the athlete lacks.
-    internal static string ClaimMessage(AthleteDetails athlete)
-    {
-        List<string> parts = [athlete.Name];
+    internal static string ClaimMessage(AthleteDetails athlete) =>
+        ClaimMessage(athlete.Name, athlete.YearOfBirth, athlete.Club);
 
-        if (athlete.YearOfBirth is int year)
+    internal static string ClaimMessage(string name, int? yearOfBirth, string? club)
+    {
+        List<string> parts = [name];
+
+        if (yearOfBirth is int year)
         {
             parts.Add($"f. {year}");
         }
 
-        if (!string.IsNullOrEmpty(athlete.Club))
+        if (!string.IsNullOrEmpty(club))
         {
-            parts.Add(athlete.Club);
+            parts.Add(club);
         }
 
         return $"{string.Join(", ", parts)}. KRAFT samþykkir beiðnina.";

@@ -1,0 +1,80 @@
+.meet-claim-body {
+    padding: 0 1.25rem 0.875rem;
+}
+
+.meet-claim-search-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-white);
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+}
+
+.meet-claim-results {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+
+.meet-claim-results li + li .meet-claim-result {
+    border-top: 1px solid var(--color-border);
+}
+
+.meet-claim-result {
+    width: 100%;
+    border: 0;
+    background: var(--color-white);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.meet-claim-result:hover {
+    background: var(--color-surface-subtle);
+}
+
+.meet-claim-result:focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: -2px;
+}
+
+.meet-claim-result .claim-row-text {
+    display: block;
+}
+
+.meet-claim-result .claim-row-title,
+.meet-claim-result .claim-row-meta {
+    display: block;
+}
+
+.meet-claim-picked {
+    margin-top: 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.meet-claim-message {
+    margin: 0.5rem 0 0;
+    color: var(--color-danger-dark);
+    font-size: var(--text-sm);
+}
+
+.meet-claim-hint {
+    margin: 0.5rem 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+@container (max-width: 640px) {
+    .meet-claim-body {
+        padding: 0 1rem 0.875rem;
+    }
+}

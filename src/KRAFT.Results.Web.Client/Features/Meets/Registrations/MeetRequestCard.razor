@@ -7,59 +7,94 @@
 @inject HttpClient HttpClient
 @inject MyAthleteState MyAthleteState
 
-@if (_registration is { Status: MyRegistrationStatus.Waiting } waiting)
-{
-    <div class="claim-card meet-request-card">
-        <div class="claim-row">
-            <div class="claim-row-text">
-                <div class="claim-row-title">
-                    @NominationRequestText.Waiting
+<AuthorizeView>
+    <Authorized>
+        @if (_registration is { Status: MyRegistrationStatus.Waiting } waiting)
+        {
+            <div class="claim-card meet-request-card">
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">
+                            @NominationRequestText.Waiting
+                        </div>
+                        <div class="claim-row-meta">@waiting.AgeCategory · @NominationText.WeightClass(waiting.WeightCategory) · @NominationRequestText.AnswerBy(waiting.AnswerBy)</div>
+                    </div>
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn meet-request-change" disabled="@_isBusy" @onclick="() => _dialog!.ShowEditAsync(waiting)">@NominationRequestText.Change</button>
+                        <button type="button" class="claim-btn meet-request-withdraw" disabled="@_isBusy" @onclick="() => WithdrawAsync(waiting)">@NominationRequestText.Withdraw</button>
+                    </div>
                 </div>
-                <div class="claim-row-meta">@waiting.AgeCategory · @NominationText.WeightClass(waiting.WeightCategory) · @NominationRequestText.AnswerBy(waiting.AnswerBy)</div>
             </div>
-            <div class="claim-actions">
-                <button type="button" class="claim-btn meet-request-change" disabled="@_isBusy" @onclick="() => _dialog!.ShowEditAsync(waiting)">@NominationRequestText.Change</button>
-                <button type="button" class="claim-btn meet-request-withdraw" disabled="@_isBusy" @onclick="() => WithdrawAsync(waiting)">@NominationRequestText.Withdraw</button>
+        }
+        else if (_registration is { Status: MyRegistrationStatus.Registered } registered)
+        {
+            <div class="claim-card meet-request-card">
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">Skráð</div>
+                        <div class="claim-row-meta">@registered.AgeCategory · @NominationText.WeightClass(registered.WeightCategory) · hafðu samband við félagið til að breyta</div>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
-}
-else if (_registration is { Status: MyRegistrationStatus.Registered } registered)
-{
-    <div class="claim-card meet-request-card">
-        <div class="claim-row">
-            <div class="claim-row-text">
-                <div class="claim-row-title">Skráð</div>
-                <div class="claim-row-meta">@registered.AgeCategory · @NominationText.WeightClass(registered.WeightCategory) · hafðu samband við félagið til að breyta</div>
+        }
+        else if (_requestable is { Refusals.Count: > 0 } refused)
+        {
+            <div class="claim-card meet-request-card meet-request-card--refused">
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">@NominationRequestText.CannotCompete</div>
+                        <div class="claim-row-meta meet-request-why">@NominationRequestText.Refusals(refused)</div>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
-}
-else if (_requestable is { Refusals.Count: > 0 } refused)
-{
-    <div class="claim-card meet-request-card meet-request-card--refused">
-        <div class="claim-row">
-            <div class="claim-row-text">
-                <div class="claim-row-title">@NominationRequestText.CannotCompete</div>
-                <div class="claim-row-meta meet-request-why">@NominationRequestText.Refusals(refused)</div>
+        }
+        else if (_requestable is not null)
+        {
+            <div class="claim-card meet-request-card">
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">@NominationRequestText.WantToCompete</div>
+                        <div class="claim-row-meta">@NominationRequestText.ClubAnswers(_requestable)</div>
+                    </div>
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn claim-btn--primary meet-request-ask" @onclick="() => _dialog!.ShowAsync(_requestable)">@NominationRequestText.Ask</button>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
-}
-else if (_requestable is not null)
-{
-    <div class="claim-card meet-request-card">
-        <div class="claim-row">
-            <div class="claim-row-text">
-                <div class="claim-row-title">@NominationRequestText.WantToCompete</div>
-                <div class="claim-row-meta">@NominationRequestText.ClubAnswers(_requestable)</div>
+        }
+        else if (_isUnlinked && OffersClaimSteps && MyAthleteState.WaitingClaim is { } claim)
+        {
+            <div class="claim-card meet-request-card">
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">@NominationRequestText.WantToCompete</div>
+                        <div class="claim-row-meta">@NominationRequestText.ClaimApprover(claim.WaitsOnClub) þarf fyrst að samþykkja að þú sért <a href="/athletes/@claim.AthleteSlug">@claim.AthleteName</a>.</div>
+                    </div>
+                </div>
             </div>
-            <div class="claim-actions">
-                <button type="button" class="claim-btn claim-btn--primary meet-request-ask" @onclick="() => _dialog!.ShowAsync(_requestable)">@NominationRequestText.Ask</button>
+        }
+        else if (_isUnlinked && OffersClaimSteps)
+        {
+            <MeetClaimSearch />
+        }
+    </Authorized>
+    <NotAuthorized>
+        @if (OffersClaimSteps)
+        {
+            <div class="claim-card meet-request-card">
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">@NominationRequestText.WantToCompete</div>
+                        <div class="claim-row-meta">@NominationRequestText.SignInToAsk</div>
+                    </div>
+                    <div class="claim-actions">
+                        <a class="claim-btn claim-btn--primary meet-request-login" href="@LoginHref">@NominationRequestText.SignIn</a>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
-}
+        }
+    </NotAuthorized>
+</AuthorizeView>
 
 @if (_errorMessage is not null)
 {
@@ -78,10 +113,17 @@ else if (_requestable is not null)
     private RequestNominationDialog? _dialog;
     private string? _errorMessage;
     private bool _isBusy;
+    private bool _isUnlinked;
 
-    // The linked lifter's own state on a meet that takes registrations: ask, why not, waiting or registered.
+    // The next step to compete: a visitor signs in, a user without an athlete finds and claims one, a user with a
+    // waiting claim waits for it, and the linked lifter asks, sees why not, waits or is registered.
     [Parameter, EditorRequired]
     public MeetDetails Meet { get; set; } = default!;
+
+    // Visitors and users without an athlete see a step only where a linked lifter could ask today.
+    private bool OffersClaimSteps => !Meet.IsInternational && Meet.IsRegistrationOpen;
+
+    private string LoginHref => $"/login?returnUrl={Uri.EscapeDataString($"/meets/{Meet.Slug}")}";
 
     protected override void OnInitialized() => MyAthleteState.Changed += OnChanged;
 
@@ -117,6 +159,7 @@ else if (_requestable is not null)
         }
 
         _loadedFor = key;
+        _isUnlinked = MyAthleteState.Athlete is null;
 
         if (MyAthleteState.Athlete is null || Meet.IsInternational || Meet.RegistrationOpensOn is null)
         {

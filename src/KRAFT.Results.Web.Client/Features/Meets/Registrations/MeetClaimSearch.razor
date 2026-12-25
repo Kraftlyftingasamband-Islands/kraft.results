@@ -1,0 +1,206 @@
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Contracts.Claims
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Claim
+@using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+
+@inject HttpClient HttpClient
+@inject MyAthleteState MyAthleteState
+
+<div class="claim-card meet-request-card meet-claim-card">
+    <div class="claim-row">
+        <div class="claim-row-text">
+            <div class="claim-row-title">@NominationRequestText.WantToCompete</div>
+            <div class="claim-row-meta">@NominationRequestText.FindYourself</div>
+        </div>
+    </div>
+    <div class="meet-claim-body">
+        <input class="meet-claim-search-input" type="search" autocomplete="off" aria-label="@NominationRequestText.SearchLabel" placeholder="@NominationRequestText.SearchLabel" value="@_query" @oninput="SearchAsync" />
+
+        @if (_picked is not null)
+        {
+            <div class="claim-row meet-claim-picked">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">@_picked.Name</div>
+                    <div class="claim-row-meta">@Meta(_picked)</div>
+                </div>
+                @if (_canClaim)
+                {
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn claim-btn--primary meet-claim-claim" @onclick="ShowClaimDialogAsync">@NominationRequestText.ThisIsMe</button>
+                    </div>
+                }
+            </div>
+        }
+        else if (_results.Count > 0)
+        {
+            <ul class="meet-claim-results">
+                @foreach (AthleteSummary athlete in _results)
+                {
+                    <li @key="athlete.Slug">
+                        <button type="button" class="claim-row meet-claim-result" @onclick="() => PickAsync(athlete)">
+                            <span class="claim-row-text">
+                                <span class="claim-row-title">@athlete.Name</span>
+                                <span class="claim-row-meta">@Meta(athlete)</span>
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (_message is not null)
+        {
+            <p class="meet-claim-message" role="alert">@_message</p>
+        }
+
+        <p class="meet-claim-hint">@NominationRequestText.NotFoundHint</p>
+    </div>
+</div>
+
+@if (_picked is not null && _canClaim)
+{
+    <ConfirmDialog @ref="_claimDialog"
+                   Id="meet-claim-dialog"
+                   Title="@NominationRequestText.ThisIsMe"
+                   Message="@AthleteClaimCard.ClaimMessage(_picked.Name, _picked.YearOfBirth, _picked.Club)"
+                   ConfirmLabel="@NominationRequestText.SendClaim"
+                   OnConfirm="SendClaimAsync"
+                   ErrorMessage="@_claimError"
+                   IsLoading="_isSending" />
+}
+
+@code {
+    private const int MinimumQueryLength = 2;
+
+    private string _query = string.Empty;
+    private IReadOnlyList<AthleteSummary> _results = [];
+    private AthleteSummary? _picked;
+    private bool _canClaim;
+    private string? _message;
+    private ConfirmDialog? _claimDialog;
+    private string? _claimError;
+    private bool _isSending;
+
+    // "{birth year} · {club}" without the parts the athlete lacks.
+    private static string Meta(AthleteSummary athlete)
+    {
+        List<string> parts = [];
+
+        if (athlete.YearOfBirth is int year)
+        {
+            parts.Add(year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (!string.IsNullOrEmpty(athlete.Club))
+        {
+            parts.Add(athlete.Club);
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private async Task SearchAsync(ChangeEventArgs e)
+    {
+        string query = e.Value?.ToString() ?? string.Empty;
+        _query = query;
+        _picked = null;
+        _canClaim = false;
+        _message = null;
+
+        string trimmed = query.Trim();
+
+        if (trimmed.Length < MinimumQueryLength)
+        {
+            _results = [];
+            return;
+        }
+
+        try
+        {
+            List<AthleteSummary> results = await HttpClient.GetFromJsonAsync<List<AthleteSummary>>(
+                $"/athletes?search={Uri.EscapeDataString(trimmed)}") ?? [];
+
+            // An answer to an older query is dropped.
+            if (query == _query)
+            {
+                _results = results.Where(a => a.Slug is not null).ToList();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            if (query == _query)
+            {
+                _results = [];
+                _message = NominationRequestText.Failed;
+            }
+        }
+    }
+
+    private async Task PickAsync(AthleteSummary athlete)
+    {
+        _picked = athlete;
+        _canClaim = false;
+        _message = null;
+
+        try
+        {
+            AthleteClaimState? state = await HttpClient.GetFromJsonAsync<AthleteClaimState>($"/athletes/{athlete.Slug}/claim");
+
+            if (!ReferenceEquals(_picked, athlete))
+            {
+                return;
+            }
+
+            _canClaim = state?.Offer == AthleteClaimOffer.CanClaim;
+            _message = _canClaim ? null : NominationRequestText.CannotClaim;
+        }
+        catch (HttpRequestException)
+        {
+            if (ReferenceEquals(_picked, athlete))
+            {
+                _message = NominationRequestText.Failed;
+            }
+        }
+    }
+
+    private async Task ShowClaimDialogAsync()
+    {
+        _claimError = null;
+        await (_claimDialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task SendClaimAsync()
+    {
+        if (_picked is null)
+        {
+            return;
+        }
+
+        _isSending = true;
+        _claimError = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsync($"/athletes/{_picked.Slug}/claims", null);
+
+            if (response.IsSuccessStatusCode)
+            {
+                await (_claimDialog?.CloseAsync() ?? Task.CompletedTask);
+                await MyAthleteState.RefreshAsync();
+                return;
+            }
+
+            _claimError = response.StatusCode == System.Net.HttpStatusCode.Conflict
+                ? NominationRequestText.ClaimConflict
+                : NominationRequestText.Failed;
+        }
+        catch (HttpRequestException)
+        {
+            _claimError = NominationRequestText.Failed;
+        }
+        finally
+        {
+            _isSending = false;
+        }
+    }
+}

@@ -15,7 +15,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Users.WaitingRequests;
 
 public sealed class WaitingRequestNoticesTests : IDisposable
 {
-    private static readonly CurrentUser ClubAdmin = new(null, new CurrentUserClub("stjarnan", "Stjarnan"));
+    private static readonly CurrentUser ClubAdmin = new(null, new CurrentUserClub("stjarnan", "Stjarnan"), null);
 
     private readonly BunitContext _context = new();
     private WaitingRequestsHandler? _handler;
