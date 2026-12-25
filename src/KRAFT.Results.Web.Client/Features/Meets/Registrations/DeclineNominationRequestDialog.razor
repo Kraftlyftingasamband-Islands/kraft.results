@@ -32,18 +32,15 @@
     private const string DialogId = "decline-nomination-request-dialog";
     private const int ReasonMaxLength = 200;
 
-    private NominationRequest? _request;
+    private NominationRequestItem? _request;
     private string _reason = string.Empty;
     private string? _errorMessage;
     private bool _isSaving;
 
-    [Parameter, EditorRequired]
-    public string MeetSlug { get; set; } = string.Empty;
-
     [Parameter]
     public EventCallback OnDeclined { get; set; }
 
-    public async Task ShowAsync(NominationRequest request)
+    public async Task ShowAsync(NominationRequestItem request)
     {
         _request = request;
         _reason = string.Empty;
@@ -68,7 +65,7 @@
         {
             string? reason = string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim();
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
-                $"/meets/{MeetSlug}/nominations/{_request.NominationId}/decline",
+                $"/meets/{_request.MeetSlug}/nominations/{_request.NominationId}/decline",
                 new DeclineNominationRequestCommand(reason));
 
             // A request already answered elsewhere leaves the list too.

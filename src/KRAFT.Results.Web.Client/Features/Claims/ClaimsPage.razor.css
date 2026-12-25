@@ -5,3 +5,9 @@
 .claims-hint {
     margin: 0 0 0.625rem;
 }
+
+.waiting-kind {
+    margin: 0.75rem 0 0.5rem;
+    font-size: var(--text-md);
+    font-weight: 600;
+}

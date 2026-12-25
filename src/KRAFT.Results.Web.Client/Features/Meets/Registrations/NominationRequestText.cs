@@ -44,6 +44,8 @@ internal static class NominationRequestText
 
     internal static string NotAnsweredBy(DateOnly lastDay) => $"félagið svaraði ekki í síðasta lagi {DisplayFormat.Date(lastDay)}";
 
+    internal static string AnswerByLastDay(DateOnly lastDay) => $"Svara í síðasta lagi {DisplayFormat.Date(lastDay)}";
+
     internal static string RequestedOn(DateOnly day) => $"Óskaði {DisplayFormat.Date(day)}";
 
     internal static string Count(int count) => count % 10 == 1 && count % 100 != 11 ? $"{count} beiðni" : $"{count} beiðnir";

@@ -44,35 +44,116 @@ public sealed class ClaimsPageTests : IDisposable
     }
 
     [Fact]
-    public void ListsMeetRequestsWaitingOnKraft_WithALinkToTheRegistrationPage()
+    public void ListsMeetRequestsWaitingOnKraft_AboveTheClaims_EachUnderItsOwnSubheading()
     {
         // Arrange
-        Register(meetRequests:
-        [
-            new WaitingNominationRequest(
-                5,
-                "islandsmot-bekkpressa",
-                "Íslandsmeistaramót í bekkpressu",
-                new DateOnly(2027, 2, 27),
-                "tinna",
-                "Tinna Þórsdóttir",
-                "Opinn flokkur",
-                "63",
-                "Ármann",
-                new DateOnly(2027, 2, 6)),
-        ]);
+        Register(
+            waiting: [Waiting(1, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1)],
+            meetRequests: [MeetRequest(5, "Ármann")]);
 
         // Act
         IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
 
         // Assert
-        cut.WaitForAssertion(() => cut.Find("#bida-kraft-list .waiting-meet-request"));
-        cut.Find("#bida-kraft-list .waiting-meet-request .claim-row-meta").TextContent
-            .ShouldBe("Skráning á mót · Íslandsmeistaramót í bekkpressu, 27.02.2027 · Opinn flokkur · 63 kg · Ármann · Rennur út 06.02.2027");
-        AngleSharp.Dom.IElement link = cut.Find(".waiting-meet-request-view");
-        link.TextContent.ShouldBe("Skoða");
-        link.GetAttribute("href").ShouldBe("/meets/islandsmot-bekkpressa/registrations");
-        cut.Find(".claims-heading .claim-pill").TextContent.ShouldBe("1");
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+        cut.FindAll("h3").Select(h => h.TextContent).ShouldBe(["Skráning á mót", "Tenging við keppanda"]);
+        cut.Find(".nomination-request .claim-row-title").TextContent.ShouldBe("Tinna Þórsdóttir");
+        cut.Find(".nomination-request .claim-row-meta").TextContent
+            .ShouldBe("1996 · Ármann · Íslandsmeistaramót í bekkpressu, 27.02.2027 · Svara í síðasta lagi 06.02.2027");
+        cut.Find(".nomination-request-age").TextContent.ShouldBe("Opinn flokkur");
+        cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("3");
+        cut.FindAll(".nomination-request button").Select(b => b.TextContent).ShouldBe(["Samþykkja", "Hafna"]);
+        cut.FindAll("a.claim-btn").ShouldBeEmpty();
+        cut.Find(".claims-heading .claim-pill").TextContent.ShouldBe("2");
+    }
+
+    [Fact]
+    public void LeavesOutTheClub_WhenTheLifterHasNone()
+    {
+        // Arrange
+        Register(meetRequests: [MeetRequest(5, club: null)]);
+
+        // Act
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".nomination-request .claim-row-meta").TextContent
+            .ShouldBe("1996 · Íslandsmeistaramót í bekkpressu, 27.02.2027 · Svara í síðasta lagi 06.02.2027"));
+    }
+
+    [Fact]
+    public void ApprovesMeetRequest_AtItsMeet_AndTheRowLeaves()
+    {
+        // Arrange
+        Register(meetRequests: [MeetRequest(5, "Ármann")]);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+
+        // Act
+        cut.Find(".nomination-request-approve").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".nomination-request").ShouldBeEmpty());
+        _handler!.Posted.ShouldBe(["/meets/islandsmot-bekkpressa/nominations/5/approval"]);
+        cut.FindAll("h3").ShouldBeEmpty();
+        cut.Find("#bida-kraft-list .claim-row-title").TextContent.ShouldBe("Engar beiðnir bíða");
+    }
+
+    [Fact]
+    public void DeclinesMeetRequest_AtItsMeet_AndRefreshesTheMenuCount()
+    {
+        // Arrange
+        Register(meetRequests: [MeetRequest(5, "Ármann")]);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+        cut.Find(".nomination-request-decline").Click();
+        int countReads = _handler!.Requested.Count(r => r == "/users/me/waiting-requests");
+
+        // Act
+        cut.Find("#decline-nomination-request-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".nomination-request").ShouldBeEmpty());
+        _handler.Posted.ShouldBe(["/meets/islandsmot-bekkpressa/nominations/5/decline"]);
+        cut.WaitForAssertion(() => _handler.Requested.Count(r => r == "/users/me/waiting-requests").ShouldBeGreaterThan(countReads));
+    }
+
+    [Fact]
+    public void SaysWhy_WhenMeetRequestApprovalIsRefused()
+    {
+        // Arrange
+        Register(meetRequests: [MeetRequest(5, "Ármann")], answerStatus: HttpStatusCode.Conflict, answerErrorCode: ErrorCodes.NominationsRegistrationClosed);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+
+        // Act
+        cut.Find(".nomination-request-approve").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".claims-message[role=alert]").TextContent.ShouldBe(
+            "Skráningu er lokið, svo aðeins KRAFT getur skráð keppandann aftur."));
+    }
+
+    [Fact]
+    public void KeepsRefusalMessage_WhenRefusedMeetRequestLeavesTheList()
+    {
+        // Arrange
+        Register(
+            meetRequests: [MeetRequest(5, "Ármann")],
+            answerStatus: HttpStatusCode.Conflict,
+            answerErrorCode: ErrorCodes.NominationsRequestNotWaiting,
+            refusalAnswersMeetRequest: true);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+
+        // Act
+        cut.Find(".nomination-request-approve").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".nomination-request").ShouldBeEmpty());
+        cut.Find(".claims-message[role=alert]").TextContent.ShouldBe(
+            "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður.");
+        cut.Find("#bida-kraft-list").TextContent.ShouldContain("Engar beiðnir bíða");
     }
 
     [Fact]
@@ -284,6 +365,23 @@ public sealed class ClaimsPageTests : IDisposable
     private static WaitingAthleteClaim Waiting(int id, string user, string email, int? year, string? club, int claimants, bool waitsOnClub = false) =>
         new(id, user, email, "sigridur-jonsdottir", "Sigríður Jónsdóttir", year, club, RequestedOn, claimants, waitsOnClub);
 
+    private static WaitingNominationRequest MeetRequest(int id, string? club) =>
+        new(
+            id,
+            "islandsmot-bekkpressa",
+            "Íslandsmeistaramót í bekkpressu",
+            new DateOnly(2027, 2, 27),
+            "tinna",
+            "Tinna Þórsdóttir",
+            "Opinn flokkur",
+            "63",
+            club,
+            new DateOnly(2027, 2, 6),
+            1996,
+            "open",
+            3,
+            [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")])]);
+
     private static AnsweredAthleteClaim Answered(int id, AnsweredAthleteClaimOutcome outcome) =>
         new(
             id,
@@ -301,10 +399,11 @@ public sealed class ClaimsPageTests : IDisposable
         List<AnsweredAthleteClaim>? answered = null,
         HttpStatusCode answerStatus = HttpStatusCode.NoContent,
         string? answerErrorCode = null,
-        List<WaitingNominationRequest>? meetRequests = null)
+        List<WaitingNominationRequest>? meetRequests = null,
+        bool refusalAnswersMeetRequest = false)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        _handler = new ClaimsHandler(waiting ?? [], answered ?? [], answerStatus, answerErrorCode, meetRequests ?? []);
+        _handler = new ClaimsHandler(waiting ?? [], answered ?? [], answerStatus, answerErrorCode, meetRequests ?? [], refusalAnswersMeetRequest);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
         _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
@@ -313,17 +412,31 @@ public sealed class ClaimsPageTests : IDisposable
     }
 
     // Answering a claim takes it off the waiting list, as the API does, unless the API refuses it with an
-    // error code that leaves the claim waiting.
+    // error code that leaves the claim waiting. A request refused because it was answered or lapsed elsewhere
+    // leaves the waiting list as well.
     private sealed class ClaimsHandler(
         List<WaitingAthleteClaim> waiting,
         List<AnsweredAthleteClaim> answered,
         HttpStatusCode answerStatus,
         string? answerErrorCode,
-        List<WaitingNominationRequest> meetRequests)
+        List<WaitingNominationRequest> meetRequests,
+        bool refusalAnswersMeetRequest)
         : HttpMessageHandler
     {
         private const int PageSize = 20;
         private readonly List<string> _posted = [];
+        private readonly List<string> _requested = [];
+
+        internal IReadOnlyList<string> Requested
+        {
+            get
+            {
+                lock (_posted)
+                {
+                    return [.. _requested];
+                }
+            }
+        }
 
         internal IReadOnlyList<string> Posted
         {
@@ -349,14 +462,30 @@ public sealed class ClaimsPageTests : IDisposable
 
                 if (answerErrorCode is not null)
                 {
+                    if (refusalAnswersMeetRequest)
+                    {
+                        meetRequests.Clear();
+                    }
+
                     return Task.FromResult(new HttpResponseMessage(answerStatus)
                     {
                         Content = JsonContent.Create(new ErrorResponse(answerErrorCode, "error")),
                     });
                 }
 
+                if (path.StartsWith("/meets/", StringComparison.Ordinal))
+                {
+                    meetRequests.Clear();
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+                }
+
                 waiting.Clear();
                 return Task.FromResult(new HttpResponseMessage(answerStatus));
+            }
+
+            lock (_posted)
+            {
+                _requested.Add(path);
             }
 
             if (path == "/users/me")

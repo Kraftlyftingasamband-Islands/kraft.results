@@ -1,0 +1,94 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
+
+@inject HttpClient HttpClient
+@inject WaitingRequestsState WaitingRequestsState
+
+@if (_message is not null)
+{
+    <p class="claims-message" role="alert">@_message</p>
+}
+
+@if (Requests.Count > 0)
+{
+    <div class="claim-card nomination-requests">
+        @foreach (NominationRequestItem request in Requests)
+        {
+            <NominationRequestRow @key="request.NominationId" Request="request" IsBusy="_isBusy" OnApprove="ApproveAsync" OnDecline="ShowDeclineAsync" />
+        }
+    </div>
+
+    <DeclineNominationRequestDialog @ref="_declineDialog" OnDeclined="AnsweredAsync" />
+}
+
+@code {
+    private DeclineNominationRequestDialog? _declineDialog;
+    private bool _isBusy;
+    private string? _message;
+
+    // Waiting requests, answered here with the same endpoints wherever the list is shown.
+    [Parameter, EditorRequired]
+    public IReadOnlyList<NominationRequestItem> Requests { get; set; } = [];
+
+    // Reloads the page's requests; an answered request leaves the list then.
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private Task ShowDeclineAsync(NominationRequestItem request) => _declineDialog!.ShowAsync(request);
+
+    // The page's list and the numbers in the menu both lose the answered request.
+    private Task AnsweredAsync() => Task.WhenAll(OnChanged.InvokeAsync(), WaitingRequestsState.RefreshAsync());
+
+    private async Task ApproveAsync(NominationRequestApproval approval)
+    {
+        _isBusy = true;
+        _message = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
+                $"/meets/{approval.Request.MeetSlug}/nominations/{approval.Request.NominationId}/approval",
+                new ApproveNominationRequestCommand(approval.AgeCategorySlug, approval.WeightCategoryId));
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _message = await ErrorMessageForAsync(response);
+            }
+
+            // A request answered or lapsed elsewhere leaves the list too.
+            await AnsweredAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _message = NominationRequestText.Failed;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private static async Task<string> ErrorMessageForAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            return error?.Code switch
+            {
+                ErrorCodes.NominationsRequestNotWaiting => RequestNotWaitingMessage,
+                ErrorCodes.NominationsRegistrationClosed => NominationText.OnlyKraftRegistersAgain,
+                ErrorCodes.NominationsAgeCategoryNotOffered or ErrorCodes.NominationsWeightCategoryNotOffered => NominationRequestText.Failed,
+                null => NominationRequestText.Failed,
+                _ => NotEligibleMessage,
+            };
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return NominationRequestText.Failed;
+        }
+    }
+
+    internal const string NotEligibleMessage = "Keppandinn uppfyllir ekki skilyrði til að keppa á mótinu.";
+    internal const string RequestNotWaitingMessage = "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður.";
+}

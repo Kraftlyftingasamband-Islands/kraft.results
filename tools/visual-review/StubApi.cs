@@ -41,6 +41,33 @@ WebApplication app = builder.Build();
 IResult Fixture(string name) =>
     Results.Text(File.ReadAllText(Path.Combine(fixtures, name)), "application/json");
 
+// Answered requests leave "Mitt félag" and "Beiðnir" until /visual-review/club-admin/{state} or
+// /visual-review/claims/empty/{empty} resets them.
+HashSet<int> answeredRequests = [];
+
+string WithoutAnswered(System.Text.Json.Nodes.JsonArray requests)
+{
+    foreach (System.Text.Json.Nodes.JsonNode? request in requests.Where(r => answeredRequests.Contains((int)r!["nominationId"]!)).ToList())
+    {
+        requests.Remove(request);
+    }
+
+    return requests.ToJsonString();
+}
+
+IResult RequestFixture(string name)
+{
+    System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, name)))!;
+
+    if (root is System.Text.Json.Nodes.JsonArray list)
+    {
+        return Results.Text(WithoutAnswered(list), "application/json");
+    }
+
+    root["waitingRequests"] = System.Text.Json.Nodes.JsonNode.Parse(WithoutAnswered(root["waitingRequests"]!.AsArray()));
+    return Results.Text(root.ToJsonString(), "application/json");
+}
+
 foreach ((string slug, string fixture, string participations, string registeredLifters) in meets)
 {
     app.MapGet($"/meets/{slug}", () => Fixture(fixture));
@@ -235,13 +262,14 @@ app.MapGet("/users/me/waiting-requests", () =>
 app.MapPost("/visual-review/club-admin/{state:int}", (int state) =>
 {
     clubAdminState = state;
+    answeredRequests.Clear();
     return Results.NoContent();
 });
 app.MapGet("/teams/stjarnan/admin-panel", () => clubAdminState switch
 {
     0 => Results.StatusCode(StatusCodes.Status403Forbidden),
-    1 => Fixture("club-admin-panel.json"),
-    _ => Fixture("club-admin-panel-last.json"),
+    1 => RequestFixture("club-admin-panel.json"),
+    _ => RequestFixture("club-admin-panel-last.json"),
 });
 
 // The registration page of Stjarnan for visual-review-meet; POST /visual-review/nominations/closed/{true|false}
@@ -307,9 +335,17 @@ app.MapPost("/visual-review/requestable/refused/{refused:bool}", (bool refused) 
 });
 app.MapPost("/meets/{slug}/nominations/requests", (string slug) => Results.Text("{\"nominationId\":91}", "application/json", statusCode: StatusCodes.Status201Created));
 app.MapDelete("/meets/{slug}/nominations/requests/{id:int}", (string slug, int id) => Results.NoContent());
-app.MapPost("/meets/{slug}/nominations/{id:int}/approval", (string slug, int id) => Results.NoContent());
-app.MapPost("/meets/{slug}/nominations/{id:int}/decline", (string slug, int id) => Results.NoContent());
-app.MapGet("/nomination-requests/waiting-on-kraft", () => claimsEmpty ? Results.Text("[]", "application/json") : Fixture("nomination-requests-waiting.json"));
+app.MapPost("/meets/{slug}/nominations/{id:int}/approval", (string slug, int id) =>
+{
+    answeredRequests.Add(id);
+    return Results.NoContent();
+});
+app.MapPost("/meets/{slug}/nominations/{id:int}/decline", (string slug, int id) =>
+{
+    answeredRequests.Add(id);
+    return Results.NoContent();
+});
+app.MapGet("/nomination-requests/waiting-on-kraft", () => claimsEmpty ? Results.Text("[]", "application/json") : RequestFixture("nomination-requests-waiting.json"));
 app.MapPost("/visual-review/my-registrations/empty/{empty:bool}", (bool empty) =>
 {
     myRegistrationsEmpty = empty;
@@ -353,6 +389,7 @@ app.MapPost("/visual-review/claim/{offer:int}", (int offer) =>
 app.MapPost("/visual-review/claims/empty/{empty:bool}", (bool empty) =>
 {
     claimsEmpty = empty;
+    answeredRequests.Clear();
     return Results.NoContent();
 });
 app.MapGet("/claims/waiting", () => claimsEmpty ? Results.Text("[]", "application/json") : Fixture("claims-waiting.json"));

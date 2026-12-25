@@ -13,6 +13,7 @@
 @using KRAFT.Results.Contracts.Clubs
 @using KRAFT.Results.Contracts.Users
 @using KRAFT.Results.Web.Client.Features.Claims
+@using KRAFT.Results.Web.Client.Features.Meets.Registrations
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
 @using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
@@ -49,6 +50,16 @@ else
     {
         <p class="claims-message" role="status">@_message</p>
     }
+
+    @if (_panel.WaitingRequests.Count > 0)
+    {
+        <div class="claims-heading">
+            <h2 id="beidnir-keppendur">@NominationRequestText.RequestsHeading</h2>
+            <span class="claim-pill claim-pill--count">@_panel.WaitingRequests.Count</span>
+        </div>
+    }
+
+    <NominationRequestList Requests="@([.. _panel.WaitingRequests.Select(NominationRequestItem.OnMyClub)])" OnChanged="() => ReloadPanelAsync(_panel.Slug)" />
 
     <ClubUpcomingMeets Meets="_panel.UpcomingMeets" NextOpening="_panel.NextOpening" />
 

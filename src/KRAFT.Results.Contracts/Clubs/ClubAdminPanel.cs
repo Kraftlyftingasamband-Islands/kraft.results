@@ -11,4 +11,5 @@ public sealed record class ClubAdminPanel(
     IReadOnlyList<ClubAdminMember> Admins,
     IReadOnlyList<ClubLinkedUser> LinkedUsers,
     IReadOnlyList<ClubUpcomingMeet> UpcomingMeets,
-    NextRegistrationOpening? NextOpening);
+    NextRegistrationOpening? NextOpening,
+    IReadOnlyList<WaitingNominationRequest> WaitingRequests);

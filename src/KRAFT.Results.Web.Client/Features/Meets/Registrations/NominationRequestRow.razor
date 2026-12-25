@@ -1,0 +1,95 @@
+@using KRAFT.Results.Contracts.Nominations
+
+@{
+    NominationAgeCategoryOption? ageCategory = ChosenAgeCategory;
+}
+<div class="claim-row nomination-request">
+    <div class="claim-row-text">
+        <div class="claim-row-title">@Request.Name</div>
+        <div class="claim-row-meta">@Request.Meta</div>
+    </div>
+    <div class="nomination-request-classes">
+        @if (Request.Options.Count == 1)
+        {
+            <span class="nomination-request-age">@Request.Options[0].Title</span>
+        }
+        else
+        {
+            <select class="nomination-request-select" aria-label="Aldursflokkur" value="@ageCategory?.Slug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+                @foreach (NominationAgeCategoryOption option in Request.Options)
+                {
+                    <option value="@option.Slug">@option.Title</option>
+                }
+            </select>
+        }
+        <select class="nomination-request-select" aria-label="Þyngdarflokkur" value="@ChosenWeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
+            <option value="">Þyngdarflokkur</option>
+            @foreach (NominationWeightCategoryOption option in ageCategory?.WeightCategories ?? [])
+            {
+                <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
+            }
+        </select>
+    </div>
+    <div class="claim-actions">
+        <button type="button" class="claim-btn claim-btn--primary nomination-request-approve" disabled="@(IsBusy || ageCategory is null || ChosenWeight is null)" @onclick="ApproveAsync">@NominationRequestText.Approve</button>
+        <button type="button" class="claim-btn nomination-request-decline" disabled="@IsBusy" @onclick="() => OnDecline.InvokeAsync(Request)">@NominationRequestText.Decline</button>
+    </div>
+</div>
+
+@code {
+    private string? _ageChoice;
+    private bool _weightChosen;
+    private int? _weightChoice;
+
+    [Parameter, EditorRequired]
+    public NominationRequestItem Request { get; set; } = default!;
+
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    [Parameter]
+    public EventCallback<NominationRequestApproval> OnApprove { get; set; }
+
+    [Parameter]
+    public EventCallback<NominationRequestItem> OnDecline { get; set; }
+
+    private NominationAgeCategoryOption? ChosenAgeCategory
+    {
+        get
+        {
+            string slug = _ageChoice ?? Request.AgeCategorySlug;
+            return Request.Options.FirstOrDefault(o => o.Slug == slug) ?? Request.Options.FirstOrDefault();
+        }
+    }
+
+    private int? ChosenWeight => _weightChosen ? _weightChoice : LiftersWeight;
+
+    // The lifter's own choice, while the age category offers it.
+    private int? LiftersWeight =>
+        ChosenAgeCategory?.WeightCategories.Any(w => w.WeightCategoryId == Request.WeightCategoryId) == true ? Request.WeightCategoryId : null;
+
+    private string ChosenWeightValue => ChosenWeight?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private void ChooseAgeCategory(string? slug)
+    {
+        if (slug is null)
+        {
+            return;
+        }
+
+        _ageChoice = slug;
+        _weightChosen = true;
+        _weightChoice = null;
+    }
+
+    private void ChooseWeightCategory(string? value)
+    {
+        _weightChosen = true;
+        _weightChoice = int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int id) ? id : null;
+    }
+
+    private Task ApproveAsync() =>
+        ChosenAgeCategory is NominationAgeCategoryOption ageCategory && ChosenWeight is int weightCategoryId
+            ? OnApprove.InvokeAsync(new NominationRequestApproval(Request, ageCategory.Slug, weightCategoryId))
+            : Task.CompletedTask;
+}

@@ -17,7 +17,7 @@ internal static class GetWaitingNominationRequestsEndpoint
         .WithName(Name)
         .WithTags("Nominations")
         .WithSummary("Gets the requests to be registered that wait on KRAFT.")
-        .WithDescription("A request waits on KRAFT when the lifter's club on the meet date has no active admin. Oldest first; lapsed requests are left out.")
+        .WithDescription("A request waits on KRAFT when the lifter's club on the meet date has no active admin. Earliest answer deadline first, then oldest first; lapsed requests are left out.")
         .Produces<IReadOnlyList<WaitingNominationRequest>>()
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status403Forbidden)

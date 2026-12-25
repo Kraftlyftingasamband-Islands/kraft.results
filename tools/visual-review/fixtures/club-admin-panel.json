@@ -71,5 +71,107 @@
       "waitingRequestCount": 0
     }
   ],
-  "nextOpening": null
+  "nextOpening": null,
+  "waitingRequests": [
+    {
+      "nominationId": 81,
+      "meetSlug": "visual-review-upcoming",
+      "meetTitle": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum",
+      "meetStartDate": "2027-02-06",
+      "athleteSlug": "gudrun-helgadottir",
+      "athleteName": "Guðrún Helgadóttir",
+      "ageCategory": "Unglingaflokkur",
+      "weightCategory": "69",
+      "clubTitle": "Stjarnan",
+      "answerBy": "2027-01-16",
+      "birthYear": 2006,
+      "ageCategorySlug": "junior",
+      "weightCategoryId": 4,
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 4,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 5,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "84"
+            }
+          ]
+        },
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 4,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 5,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "84"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nominationId": 82,
+      "meetSlug": "visual-review-bikarmot",
+      "meetTitle": "Bikarmeistaramót í kraftlyftingum",
+      "meetStartDate": "2027-03-20",
+      "athleteSlug": "arna-kristjansdottir",
+      "athleteName": "Arna Kristjánsdóttir",
+      "ageCategory": "Opinn flokkur",
+      "weightCategory": "76",
+      "clubTitle": "Stjarnan",
+      "answerBy": "2027-02-27",
+      "birthYear": 1998,
+      "ageCategorySlug": "open",
+      "weightCategoryId": 5,
+      "options": [
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 4,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 5,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "84"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

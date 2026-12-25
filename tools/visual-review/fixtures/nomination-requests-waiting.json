@@ -9,6 +9,33 @@
     "ageCategory": "Opinn flokkur",
     "weightCategory": "63",
     "clubTitle": "Ármann",
-    "answerBy": "2027-02-06"
+    "answerBy": "2027-02-06",
+    "birthYear": 1996,
+    "ageCategorySlug": "open",
+    "weightCategoryId": 3,
+    "options": [
+      {
+        "slug": "open",
+        "title": "Opinn flokkur",
+        "weightCategories": [
+          {
+            "weightCategoryId": 3,
+            "title": "63"
+          },
+          {
+            "weightCategoryId": 4,
+            "title": "69"
+          },
+          {
+            "weightCategoryId": 5,
+            "title": "76"
+          },
+          {
+            "weightCategoryId": 6,
+            "title": "84"
+          }
+        ]
+      }
+    ]
   }
 ]

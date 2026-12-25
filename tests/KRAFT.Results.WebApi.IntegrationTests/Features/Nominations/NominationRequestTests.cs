@@ -467,6 +467,127 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
     }
 
     [Fact]
+    public async Task AdminPanel_ListsTheClubsWaitingRequests_EarliestAnswerDeadlineFirst()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        DateOnly born = NominationTestApi.AdultDateOfBirth();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(club.ClubId, dateOfBirth: born);
+        string later = await NominationTestApi.CreateMeetAsync(_admin, startsInDays: 50);
+        string earlier = await NominationTestApi.CreateMeetAsync(_admin, startsInDays: 25);
+        int laterRequest = await RequestAsync(lifter.Client, later, athlete);
+        int earlierRequest = await RequestAsync(lifter.Client, earlier, athlete);
+
+        // Act
+        ClubAdminPanel panel = await ReadPanelAsync(club.Admin.Client, club.Slug);
+
+        // Assert
+        panel.WaitingRequests.Select(r => r.NominationId).ShouldBe([earlierRequest, laterRequest]);
+        WaitingNominationRequest first = panel.WaitingRequests[0];
+        first.MeetSlug.ShouldBe(earlier);
+        first.AthleteSlug.ShouldBe(athlete);
+        first.BirthYear.ShouldBe(born.Year);
+        first.AgeCategorySlug.ShouldBe("open");
+        first.WeightCategoryId.ShouldBe((await NominationTestApi.GetNominationAsync(fixture, earlierRequest)).WeightCategoryId);
+        first.Options.ShouldContain(o => o.Slug == "open" && o.WeightCategories.Any(w => w.WeightCategoryId == first.WeightCategoryId));
+        first.AnswerBy.ShouldBe(Today.AddDays(25 - RegistrationDeadlines.RegistrationClosesDaysBefore));
+    }
+
+    [Fact]
+    public async Task AdminPanel_LeavesOutRequestsOfAnotherClubsLifters()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        Club otherClub = await CreateClubWithAdminAsync();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(otherClub.ClubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        await RequestAsync(lifter.Client, meet, athlete);
+
+        // Act
+        ClubAdminPanel panel = await ReadPanelAsync(club.Admin.Client, club.Slug);
+
+        // Assert
+        panel.WaitingRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AdminPanel_LeavesOutLapsedRequests()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(club.ClubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        await RequestAsync(lifter.Client, meet, athlete);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: RegistrationDeadlines.RegistrationClosesDaysBefore - 1);
+
+        // Act
+        ClubAdminPanel panel = await ReadPanelAsync(club.Admin.Client, club.Slug);
+
+        // Assert
+        panel.WaitingRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AdminPanel_AnsweredRequest_LeavesTheList()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(club.ClubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+        (await DeclineAsync(club.Admin.Client, meet, nominationId, reason: null)).EnsureSuccessStatusCode();
+
+        // Act
+        ClubAdminPanel panel = await ReadPanelAsync(club.Admin.Client, club.Slug);
+
+        // Assert
+        panel.WaitingRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task WaitingOnKraft_ListsEarliestAnswerDeadlineFirst()
+    {
+        // Arrange
+        int clubWithoutAdmin = await ClubAdminTestApi.CreateClubAsync(_admin);
+        (ClaimTestUser first, string firstAthlete) = await CreateLinkedLifterAsync(clubWithoutAdmin);
+        (ClaimTestUser second, string secondAthlete) = await CreateLinkedLifterAsync(clubWithoutAdmin);
+        string later = await NominationTestApi.CreateMeetAsync(_admin, startsInDays: 50);
+        string earlier = await NominationTestApi.CreateMeetAsync(_admin, startsInDays: 25);
+        int laterRequest = await RequestAsync(first.Client, later, firstAthlete);
+        int earlierRequest = await RequestAsync(second.Client, earlier, secondAthlete);
+
+        // Act
+        List<WaitingNominationRequest> waiting = await ReadWaitingOnKraftAsync();
+
+        // Assert
+        waiting
+            .Where(w => w.NominationId == laterRequest || w.NominationId == earlierRequest)
+            .Select(w => w.NominationId)
+            .ShouldBe([earlierRequest, laterRequest]);
+    }
+
+    [Fact]
+    public async Task WaitingOnKraft_GivesBirthYearAndClassOptions()
+    {
+        // Arrange
+        int clubWithoutAdmin = await ClubAdminTestApi.CreateClubAsync(_admin);
+        DateOnly born = NominationTestApi.AdultDateOfBirth();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(clubWithoutAdmin, dateOfBirth: born);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+
+        // Act
+        List<WaitingNominationRequest> waiting = await ReadWaitingOnKraftAsync();
+
+        // Assert
+        WaitingNominationRequest row = waiting.Single(w => w.NominationId == nominationId);
+        row.BirthYear.ShouldBe(born.Year);
+        row.AgeCategorySlug.ShouldBe("open");
+        row.WeightCategoryId.ShouldBe((await NominationTestApi.GetNominationAsync(fixture, nominationId)).WeightCategoryId);
+        row.Options.ShouldContain(o => o.Slug == "open" && o.WeightCategories.Any(w => w.WeightCategoryId == row.WeightCategoryId));
+    }
+
+    [Fact]
     public async Task Requestable_ListsOpenMeetWithClasses()
     {
         // Arrange
@@ -548,6 +669,9 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
 
     private static async Task<ClubAdminPanel> ReadPanelAsync(HttpClient client, string clubSlug) =>
         (await client.GetFromJsonAsync<ClubAdminPanel>($"/teams/{clubSlug}/admin-panel", CancellationToken.None))!;
+
+    private async Task<List<WaitingNominationRequest>> ReadWaitingOnKraftAsync() =>
+        (await _admin.GetFromJsonAsync<List<WaitingNominationRequest>>("/nomination-requests/waiting-on-kraft", CancellationToken.None))!;
 
     private async Task<int> RequestAsync(HttpClient client, string meet, string athlete)
     {
