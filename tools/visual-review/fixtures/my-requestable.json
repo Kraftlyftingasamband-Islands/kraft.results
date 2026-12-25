@@ -38,7 +38,9 @@
           }
         ]
       }
-    ]
+    ],
+    "suggestedWeightCategoryId": 5,
+    "suggestedFromMeetOn": "2026-03-14"
   },
   {
     "meetSlug": "visual-review-open",
