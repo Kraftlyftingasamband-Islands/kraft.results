@@ -7,6 +7,7 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Claims
 @using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Meets.Registrations
 @using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
 @inject HttpClient HttpClient
@@ -29,8 +30,8 @@ else
         <p class="claims-message" role="status">@_message</p>
     }
 
-    @WaitingSection("bida-kraft", "Bíða svars frá KRAFT", WaitsOnKraftHint, [.. _waiting.Where(c => !c.WaitsOnClub)], primary: true, _meetRequests ?? [])
-    @WaitingSection("bida-felag", "Bíða svars frá félagi", null, [.. _waiting.Where(c => c.WaitsOnClub)], primary: false, [])
+    @WaitingSection("bida-kraft", "Bíða svars frá KRAFT", WaitsOnKraftHint, [.. _waiting.Where(c => !c.WaitsOnClub)], primary: true, withKinds: true, _meetRequests ?? [])
+    @WaitingSection("bida-felag", "Bíða svars frá félagi", null, [.. _waiting.Where(c => c.WaitsOnClub)], primary: false, withKinds: false, [])
 
     <div class="claims-heading">
         <h2 id="afgreiddar">Afgreiddar</h2>
@@ -110,7 +111,8 @@ else
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    private RenderFragment WaitingSection(string id, string title, string? hint, List<WaitingAthleteClaim> claims, bool primary, IReadOnlyList<WaitingNominationRequest> meetRequests) => __builder =>
+    // KRAFT's section holds two kinds of request, each under its own subheading.
+    private RenderFragment WaitingSection(string id, string title, string? hint, List<WaitingAthleteClaim> claims, bool primary, bool withKinds, IReadOnlyList<WaitingNominationRequest> meetRequests) => __builder =>
     {
         int count = claims.Count + meetRequests.Count;
         <div class="claims-heading">
@@ -126,47 +128,53 @@ else
             <p class="claim-row-meta claims-hint">@hint</p>
         }
 
-        <div class="claim-card waiting-section" id="@($"{id}-list")">
-            @if (count == 0)
-            {
+        @if (count == 0)
+        {
+            <div class="claim-card waiting-section" id="@($"{id}-list")">
                 <div class="claim-row">
                     <div class="claim-row-text">
                         <div class="claim-row-title">Engar beiðnir bíða</div>
                     </div>
                 </div>
-            }
-            @foreach (WaitingAthleteClaim claim in claims)
+            </div>
+            return;
+        }
+
+        @if (meetRequests.Count > 0)
+        {
+            <h3 class="waiting-kind">Skráning á mót</h3>
+            <NominationRequestList Requests="@([.. meetRequests.Select(NominationRequestItem.OnClaims)])" OnChanged="LoadAsync" />
+        }
+
+        @if (claims.Count > 0)
+        {
+            @if (withKinds)
             {
-                <div class="claim-row waiting-claim" @key="claim.ClaimId">
-                    <div class="claim-row-text">
-                        <div class="claim-row-title"><a href="@($"/athletes/{claim.AthleteSlug}")">@claim.AthleteName</a></div>
-                        <div class="claim-row-meta">
-                            @WaitingMeta(claim)
-                            @if (claim.ClaimantCount > 1)
-                            {
-                                <span class="claim-pill claim-pill--waiting">@claim.ClaimantCount vilja þennan keppanda</span>
-                            }
+                <h3 class="waiting-kind">Tenging við keppanda</h3>
+            }
+
+            <div class="claim-card waiting-section" id="@($"{id}-list")">
+                @foreach (WaitingAthleteClaim claim in claims)
+                {
+                    <div class="claim-row waiting-claim" @key="claim.ClaimId">
+                        <div class="claim-row-text">
+                            <div class="claim-row-title"><a href="@($"/athletes/{claim.AthleteSlug}")">@claim.AthleteName</a></div>
+                            <div class="claim-row-meta">
+                                @WaitingMeta(claim)
+                                @if (claim.ClaimantCount > 1)
+                                {
+                                    <span class="claim-pill claim-pill--waiting">@claim.ClaimantCount vilja þennan keppanda</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="claim-actions">
+                            <button type="button" class="claim-btn @(primary ? "claim-btn--primary" : null)" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
+                            <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
                         </div>
                     </div>
-                    <div class="claim-actions">
-                        <button type="button" class="claim-btn @(primary ? "claim-btn--primary" : null)" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
-                        <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
-                    </div>
-                </div>
-            }
-            @foreach (WaitingNominationRequest request in meetRequests)
-            {
-                <div class="claim-row waiting-meet-request" @key="request">
-                    <div class="claim-row-text">
-                        <div class="claim-row-title"><a href="@($"/athletes/{request.AthleteSlug}")">@request.AthleteName</a></div>
-                        <div class="claim-row-meta">@MeetRequestMeta(request)</div>
-                    </div>
-                    <div class="claim-actions">
-                        <a class="claim-btn claim-btn--primary waiting-meet-request-view" href="@($"/meets/{request.MeetSlug}/registrations")">Skoða</a>
-                    </div>
-                </div>
-            }
-        </div>
+                }
+            </div>
+        }
     };
 
     // "Tenging við keppanda · Notandi: {name}, {email} · Keppandi: f. {year}, {club} · Send {date}"; "Mitt félag"
@@ -195,26 +203,6 @@ else
 
         parts.Add($"Send {DisplayFormat.Date(claim.RequestedOn.ToLocalTime())}");
 
-        return string.Join(" · ", parts);
-    }
-
-    // "Skráning á mót · {meet}, {date} · {age category} · {class} kg · {club} · Rennur út {last day}"
-    internal static string MeetRequestMeta(WaitingNominationRequest request)
-    {
-        List<string> parts =
-        [
-            "Skráning á mót",
-            $"{request.MeetTitle}, {DisplayFormat.Date(request.MeetStartDate)}",
-            request.AgeCategory,
-            $"{request.WeightCategory} kg",
-        ];
-
-        if (!string.IsNullOrEmpty(request.ClubTitle))
-        {
-            parts.Add(request.ClubTitle);
-        }
-
-        parts.Add($"Rennur út {DisplayFormat.Date(request.AnswerBy)}");
         return string.Join(" · ", parts);
     }
 

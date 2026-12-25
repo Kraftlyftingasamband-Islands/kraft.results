@@ -1,0 +1,30 @@
+.nomination-request-classes {
+    display: grid;
+    grid-template-columns: 10.5rem 9.5rem;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.nomination-request-age {
+    padding-left: 0.75rem;
+    font-size: var(--text-base);
+    color: var(--color-text);
+}
+
+.nomination-request-select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 2rem 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-white);
+    font: var(--text-base) var(--font-body);
+    color: var(--color-text);
+}
+
+@media (max-width: 640px) {
+    .nomination-request-classes {
+        width: 100%;
+        grid-template-columns: 1fr 1fr;
+    }
+}

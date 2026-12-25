@@ -7,6 +7,7 @@ using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Athletes.Claims.GetWaiting;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Nominations;
+using KRAFT.Results.WebApi.Features.Nominations.GetWaitingRequests;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 
@@ -14,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Clubs.ClubAdmins.GetPanel;
 
-// "Mitt félag": what waits on the club and who can act for it (DOMAIN.md § Club admin).
+// "Mitt félag": what waits on the club and who can act for it (DOMAIN.md § Club admin, § Registration).
 internal sealed class GetClubAdminPanelHandler(
     ResultsDbContext dbContext,
     IHttpContextService httpContextService,
@@ -105,6 +106,13 @@ internal sealed class GetClubAdminPanelHandler(
         IReadOnlyList<ClubUpcomingMeet> upcomingMeets = await ClubUpcomingMeets.LoadAsync(dbContext, clubId, today, cancellationToken);
         NextRegistrationOpening? nextOpening = await ClubUpcomingMeets.NextOpeningAsync(dbContext, today, cancellationToken);
 
+        // The requests "Næstu mót" counts: the lifter is in the club on the meet date and the meet is open today.
+        IReadOnlyList<WaitingNominationRequestRow> requestRows = await WaitingNominationRequests.LoadAsync(dbContext, today, cancellationToken);
+        List<WaitingNominationRequest> waitingRequests = requestRows
+            .Where(r => r.ClubId == clubId && r.IsOpen)
+            .Select(r => r.Request)
+            .ToList();
+
         return new ClubAdminPanel(
             club.ClubId,
             club.Slug,
@@ -130,7 +138,8 @@ internal sealed class GetClubAdminPanelHandler(
                 .OrderBy(l => l.Name, StringComparer.Create(new System.Globalization.CultureInfo("is-IS"), ignoreCase: true))
                 .ToList(),
             upcomingMeets,
-            nextOpening);
+            nextOpening,
+            waitingRequests);
     }
 
     private sealed record class LinkedRow(
