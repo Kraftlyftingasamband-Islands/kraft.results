@@ -196,9 +196,15 @@ app.MapGet("/rankings/map", (string? equipmentType, string? gender, string? year
 // A search for a meet date (the results-entry add bar) answers two lifters: one with a club on the meet date, one
 // without. A search without one (the meet page's "Viltu keppa?") answers visual-review-athlete and a lifter who
 // cannot be claimed.
-app.MapGet("/athletes", (string? search, string? meetDate) => string.IsNullOrEmpty(search)
-    ? Results.Text("[]", "application/json")
-    : Fixture(meetDate is null ? "athlete-search-claim.json" : "athlete-search.json"));
+app.MapGet("/athletes", (string? search, string? meetDate) =>
+{
+    if (string.IsNullOrEmpty(search))
+    {
+        return Results.Text("[]", "application/json");
+    }
+
+    return Fixture(meetDate is null ? "athlete-search-claim.json" : "athlete-search.json");
+});
 
 // POST /visual-review/club-admin-athlete/{bool} makes the lifter a club admin: the history previews answer
 // 409 ClubHistory.AthleteIsClubAdmin and approving a claim answers 409 AthleteClaims.ClubAdminOfOtherClub.
@@ -272,11 +278,20 @@ app.MapPost("/users/me/athlete/undo", () =>
 // another admin (1), as its last admin (2), or of no club (0).
 int clubAdminState = 0;
 string AdministeredClub() => clubAdminState == 0 ? "null" : "{\"slug\":\"stjarnan\",\"title\":\"Stjarnan\"}";
+
 // The waiting claim (/visual-review/claim/1) waits on the club unless POST /visual-review/claim-waits-on-club/false.
 bool claimWaitsOnClub = true;
-string WaitingClaimOfUser() => claimOffer == 1
-    ? $"{{\"athleteSlug\":\"visual-review-athlete\",\"athleteName\":\"Sigríður Jónsdóttir\",\"waitsOnClub\":{(claimWaitsOnClub ? "true" : "false")}}}"
-    : "null";
+string WaitingClaimOfUser()
+{
+    if (claimOffer != 1)
+    {
+        return "null";
+    }
+
+    string waitsOnClub = claimWaitsOnClub ? "true" : "false";
+    return $"{{\"athleteSlug\":\"visual-review-athlete\",\"athleteName\":\"Sigríður Jónsdóttir\",\"waitsOnClub\":{waitsOnClub}}}";
+}
+
 app.MapPost("/visual-review/claim-waits-on-club/{on:bool}", (bool on) =>
 {
     claimWaitsOnClub = on;
