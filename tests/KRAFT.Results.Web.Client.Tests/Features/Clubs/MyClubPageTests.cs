@@ -406,6 +406,7 @@ public sealed class MyClubPageTests : IDisposable
         _handler = new MyClubHandler(administeredClub, panel, approveRefusal);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
         _context.Services.AddScoped<WaitingRequestsState>();
         _context.AddAuthorization().SetAuthorized("anna");
     }

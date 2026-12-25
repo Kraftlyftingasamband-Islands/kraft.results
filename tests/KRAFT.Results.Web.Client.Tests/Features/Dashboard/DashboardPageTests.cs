@@ -253,6 +253,7 @@ public sealed class DashboardPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
         _context.Services.AddScoped<WaitingRequestsState>();
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         _context.AddAuthorization();

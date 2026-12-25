@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 
 using Bunit;
 using Bunit.TestDoubles;
@@ -175,6 +175,47 @@ public sealed class AuthorizationMessageHandlerTests : IDisposable
     {
         _handler.Dispose();
         _context.Dispose();
+    }
+
+    [Fact]
+    public async Task Unauthorized_OnRequestThatKeepsTheSession_NeitherSignsOutNorNavigates()
+    {
+        // Arrange
+        await SignInAsync();
+        using HttpClient client = CreateClient(HttpStatusCode.Unauthorized);
+        using HttpRequestMessage request = KeepingTheSession("/users/me/waiting-requests/stream");
+
+        // Act
+        using HttpResponseMessage response = await client.SendAsync(request, Xunit.TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        _navigationManager.Uri.ShouldBe(_navigationManager.BaseUri + "meets/haustmot-2026/results");
+        (await _tokenStorage.GetTokenAsync()).ShouldNotBeNull();
+        (await _authStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated.ShouldBe(true);
+    }
+
+    [Fact]
+    public async Task RequestThatKeepsTheSession_StillCarriesTheToken()
+    {
+        // Arrange
+        await SignInAsync();
+        using HttpClient client = CreateClient(HttpStatusCode.OK);
+        using HttpRequestMessage request = KeepingTheSession("/users/me/waiting-requests/stream");
+
+        // Act
+        using HttpResponseMessage response = await client.SendAsync(request, Xunit.TestContext.Current.CancellationToken);
+
+        // Assert
+        request.Headers.Authorization?.Scheme.ShouldBe("Bearer");
+        request.Headers.Authorization?.Parameter.ShouldBe(await _tokenStorage.GetTokenAsync());
+    }
+
+    private static HttpRequestMessage KeepingTheSession(string path)
+    {
+        HttpRequestMessage request = new(HttpMethod.Get, new Uri(path, UriKind.Relative));
+        request.Options.Set(AuthorizationMessageHandler.KeepSessionOnUnauthorized, true);
+        return request;
     }
 
     private async Task SignInAsync()

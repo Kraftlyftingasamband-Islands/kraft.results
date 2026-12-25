@@ -1,7 +1,10 @@
+﻿using System.Net;
 using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
 using System.Text.Json;
 
 using KRAFT.Results.Contracts.Users;
+using KRAFT.Results.Web.Client.Features.Auth;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
 
 using Microsoft.AspNetCore.Components;
@@ -12,14 +15,24 @@ namespace KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 /// <summary>
 /// The numbers of requests waiting on the signed-in admin, shared by the menu and the front page. Only a club admin
-/// or a global admin asks for them; they are read again on every page opened and after every answer.
+/// or a global admin asks for them; they are read again on every page opened and after every answer, and kept live
+/// in between over the waiting-requests stream (docs/adr/0008-live-updates-over-server-sent-events.md).
 /// </summary>
 public sealed class WaitingRequestsState : IDisposable
 {
+    private const string StreamPath = "/users/me/waiting-requests/stream";
+    private const double ReconnectJitter = 0.2;
+
+    private static readonly TimeSpan FirstReconnectDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan LongestReconnectDelay = TimeSpan.FromSeconds(60);
+
     private readonly HttpClient _httpClient;
     private readonly AuthenticationStateProvider _authStateProvider;
     private readonly MyAthleteState _myAthleteState;
     private readonly NavigationManager _navigationManager;
+    private readonly TimeProvider _timeProvider;
+    private readonly Lock _streamLock = new();
+    private CancellationTokenSource? _stream;
     private Task? _loading;
     private int _version;
 
@@ -27,12 +40,14 @@ public sealed class WaitingRequestsState : IDisposable
         HttpClient httpClient,
         AuthenticationStateProvider authStateProvider,
         MyAthleteState myAthleteState,
-        NavigationManager navigationManager)
+        NavigationManager navigationManager,
+        TimeProvider timeProvider)
     {
         _httpClient = httpClient;
         _authStateProvider = authStateProvider;
         _myAthleteState = myAthleteState;
         _navigationManager = navigationManager;
+        _timeProvider = timeProvider;
         _authStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
         _navigationManager.LocationChanged += OnLocationChanged;
     }
@@ -54,7 +69,13 @@ public sealed class WaitingRequestsState : IDisposable
     {
         _authStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
         _navigationManager.LocationChanged -= OnLocationChanged;
+        StopStream();
     }
+
+    // Spreads reconnects after a deploy so the circuits do not all reconnect at once.
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5394:Do not use insecure randomness", Justification = "Jitter for a reconnect delay, not a secret.")]
+    private static TimeSpan WithJitter(TimeSpan delay) =>
+        delay * (1 + (((Random.Shared.NextDouble() * 2) - 1) * ReconnectJitter));
 
     private async Task LoadAsync()
     {
@@ -71,11 +92,12 @@ public sealed class WaitingRequestsState : IDisposable
 
                 if (_myAthleteState.AdministeredClub is not null || state.User.IsInRole("Admin"))
                 {
-                    HttpResponseMessage response = await _httpClient.GetAsync(new Uri("/users/me/waiting-requests", UriKind.Relative));
+                    EnsureStreaming();
+                    HttpResponseMessage response = await _httpClient.GetAsync(new Uri("/users/me/waiting-requests", UriKind.Relative), CancellationToken.None);
 
                     if (response.IsSuccessStatusCode)
                     {
-                        counts = await response.Content.ReadFromJsonAsync<WaitingRequestCounts>();
+                        counts = await response.Content.ReadFromJsonAsync<WaitingRequestCounts>(CancellationToken.None);
                     }
                 }
             }
@@ -86,7 +108,17 @@ public sealed class WaitingRequestsState : IDisposable
         }
 
         // An older answer arriving after a newer one must not overwrite it.
-        if (version != Volatile.Read(ref _version) || counts == Counts)
+        if (version != Volatile.Read(ref _version))
+        {
+            return;
+        }
+
+        Apply(counts);
+    }
+
+    private void Apply(WaitingRequestCounts? counts)
+    {
+        if (counts == Counts)
         {
             return;
         }
@@ -95,7 +127,136 @@ public sealed class WaitingRequestsState : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnAuthenticationStateChanged(Task<AuthenticationState> task) => _ = RefreshAsync();
+    private void EnsureStreaming()
+    {
+        CancellationTokenSource stream;
+
+        lock (_streamLock)
+        {
+            if (_stream is not null)
+            {
+                return;
+            }
+
+            stream = _stream = new CancellationTokenSource();
+        }
+
+        _ = StreamAsync(stream);
+    }
+
+    private void StopStream()
+    {
+        CancellationTokenSource? stream;
+
+        lock (_streamLock)
+        {
+            stream = _stream;
+            _stream = null;
+        }
+
+        stream?.Cancel();
+        stream?.Dispose();
+    }
+
+    // Reconnects after a drop with a doubling delay; stops for good when the stream is refused, until the next
+    // refresh opens it again.
+    private async Task StreamAsync(CancellationTokenSource stream)
+    {
+        CancellationToken cancellationToken = stream.Token;
+        TimeSpan delay = FirstReconnectDelay;
+
+        try
+        {
+            while (true)
+            {
+                StreamEnd end = await ReadStreamAsync(() => delay = FirstReconnectDelay, cancellationToken);
+
+                if (end == StreamEnd.Refused)
+                {
+                    break;
+                }
+
+                await Task.Delay(WithJitter(delay), _timeProvider, cancellationToken);
+                delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, LongestReconnectDelay.Ticks));
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        lock (_streamLock)
+        {
+            if (_stream == stream)
+            {
+                _stream = null;
+            }
+        }
+
+        stream.Dispose();
+    }
+
+    private async Task<StreamEnd> ReadStreamAsync(Action onEvent, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpRequestMessage request = new(HttpMethod.Get, new Uri(StreamPath, UriKind.Relative));
+            request.Options.Set(AuthorizationMessageHandler.KeepSessionOnUnauthorized, true);
+
+            // Read as it arrives: HttpClient.Timeout then covers only the wait for the headers.
+            using HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                return StreamEnd.Refused;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return StreamEnd.Dropped;
+            }
+
+            await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
+
+            await foreach (SseItem<string> item in SseParser.Create(body).EnumerateAsync(cancellationToken))
+            {
+                ApplyEvent(item.Data);
+                onEvent();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException
+            || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // A deploy, a network drop or a timeout while waiting for the headers: try again.
+        }
+
+        return StreamEnd.Dropped;
+    }
+
+    private void ApplyEvent(string data)
+    {
+        WaitingRequestCounts? counts;
+
+        try
+        {
+            counts = JsonSerializer.Deserialize<WaitingRequestCounts>(data, JsonSerializerOptions.Web);
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+
+        // Newer than any answer still on its way.
+        Interlocked.Increment(ref _version);
+        Apply(counts);
+    }
+
+    private void OnAuthenticationStateChanged(Task<AuthenticationState> task)
+    {
+        // The open stream carries the token of whoever was signed in before.
+        StopStream();
+        _ = RefreshAsync();
+    }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = RefreshAsync();
 }
