@@ -35,7 +35,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         Register(ClubAdmin);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
         cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("2"), Patience);
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
+        WaitUntil(() => _handler!.Streams.Count == 1);
 
         // Act
         _handler!.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(3, null), null));
@@ -51,10 +51,10 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         Register(PlainUser, admin: true);
 
         // Act
-        IRenderedComponent<MenuWaitingCount> cut = RenderCount();
+        RenderCount();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
+        WaitUntil(() => _handler!.Streams.Count == 1);
     }
 
     [Fact]
@@ -90,15 +90,15 @@ public sealed class WaitingRequestsStreamTests : IDisposable
     {
         // Arrange
         Register(ClubAdmin);
-        IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
+        RenderCount();
+        WaitUntil(() => _handler!.Streams.Count == 1);
 
         // Act
         _handler!.Latest.Body.Drop();
         AdvanceOnceWaiting(TimeSpan.FromSeconds(0.7));
         int beforeFirstDelay = _handler.StreamsAsked;
         _clock.Advance(TimeSpan.FromSeconds(0.6));
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(2), Patience);
+        WaitUntil(() => _handler.Streams.Count == 2);
         _handler.Latest.Body.End();
         AdvanceOnceWaiting(TimeSpan.FromSeconds(1.5));
         int beforeSecondDelay = _handler.StreamsAsked;
@@ -107,7 +107,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Assert
         beforeFirstDelay.ShouldBe(1);
         beforeSecondDelay.ShouldBe(2);
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(3), Patience);
+        WaitUntil(() => _handler.Streams.Count == 3);
     }
 
     [Fact]
@@ -116,10 +116,10 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
+        WaitUntil(() => _handler!.Streams.Count == 1);
         _handler!.Latest.Body.Drop();
         AdvanceOnceWaiting(TimeSpan.FromSeconds(1.3));
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(2), Patience);
+        WaitUntil(() => _handler.Streams.Count == 2);
         _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(4, null), null));
         cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("4"), Patience);
 
@@ -128,7 +128,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         AdvanceOnceWaiting(TimeSpan.FromSeconds(1.3));
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(3), Patience);
+        WaitUntil(() => _handler.Streams.Count == 3);
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin, streamStatus: HttpStatusCode.Unauthorized);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.StreamsAsked.ShouldBe(1), Patience);
+        WaitUntil(() => _handler!.StreamsAsked == 1);
 
         // Act
         _clock.Advance(TimeSpan.FromMinutes(5));
@@ -153,15 +153,15 @@ public sealed class WaitingRequestsStreamTests : IDisposable
     {
         // Arrange
         Register(ClubAdmin, streamStatus: HttpStatusCode.Forbidden);
-        IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.StreamsAsked.ShouldBe(1), Patience);
+        RenderCount();
+        WaitUntil(() => _handler!.StreamsAsked == 1);
         _handler!.StreamStatus = HttpStatusCode.OK;
 
         // Act
         _context.Services.GetRequiredService<NavigationManager>().NavigateTo("/my-club");
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(1), Patience);
+        WaitUntil(() => _handler.Streams.Count == 1);
     }
 
     [Fact]
@@ -169,14 +169,14 @@ public sealed class WaitingRequestsStreamTests : IDisposable
     {
         // Arrange
         Register(ClubAdmin);
-        IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
+        RenderCount();
+        WaitUntil(() => _handler!.Streams.Count == 1);
 
         // Act
         _context.Services.GetRequiredService<WaitingRequestsState>().Dispose();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Latest.Body.IsClosed.ShouldBeTrue(), Patience);
+        WaitUntil(() => _handler!.Latest.Body.IsClosed);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        await cut.WaitForAssertionAsync(() => _handler!.Streams.Count.ShouldBe(1), Patience);
+        WaitUntil(() => _handler!.Streams.Count == 1);
         TaskCompletionSource hold = new();
         _handler!.HoldCounts = hold.Task;
         _handler.Counts = new WaitingRequestCounts(new WaitingRequestCount(1, null), null);
@@ -207,6 +207,10 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         _context.Dispose();
         _handler?.Dispose();
     }
+
+    // The stream runs in the background and changes nothing on screen, so bUnit's render-driven waits would not check again.
+    private static void WaitUntil(Func<bool> condition) =>
+        SpinWait.SpinUntil(condition, Patience).ShouldBeTrue();
 
     private Task LoadedAsync() =>
         _context.Services.GetRequiredService<WaitingRequestsState>().EnsureLoadedAsync()
