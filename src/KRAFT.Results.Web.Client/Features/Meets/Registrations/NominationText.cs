@@ -27,6 +27,11 @@ internal static class NominationText
     internal const string RemovedByKraft = "Fjarlægð af KRAFT";
     internal const string RegisterLifter = "Skrá keppanda";
     internal const string RegisterLifterLate = "Skrá keppanda eftir frest";
+    internal const string Registered = "Skráð";
+    internal const string HasRequested = "Hefur óskað eftir skráningu";
+    internal const string MembersHeading = "Keppendur í félaginu";
+    internal const string NobodyToRegister = "Engir keppendur til að skrá";
+    internal const string SearchByName = "Leita að nafni";
 
     internal static string? WindowStatus(MeetNominations page) =>
         page.Window switch
@@ -69,6 +74,8 @@ internal static class NominationText
         window == NominationWindow.Closed ? RegisterLifterLate : RegisterLifter;
 
     internal static string WeightClassChangesClosed(DateOnly lastDay) => $"Þyngdarflokkum mátti breyta til {DisplayFormat.Date(lastDay)}";
+
+    internal static string NotRecent(int count) => $"Hafa ekki keppt nýlega ({count})";
 
     internal static string WeightClass(string title) => $"{title} kg";
 

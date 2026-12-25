@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 
+using AngleSharp.Dom;
+
 using Bunit;
 using Bunit.TestDoubles;
 
@@ -88,7 +90,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("h2#beidnir").TextContent.ShouldBe("Beiðnir frá keppendum"));
-        cut.FindAll(".claims-heading h2").Select(h => h.TextContent).Take(2).ShouldBe(["Beiðnir frá keppendum", "Skráðir"]);
+        cut.FindAll(".claims-heading h2").Select(h => h.TextContent).Take(2).ShouldBe(["Beiðnir frá keppendum", "Keppendur í félaginu"]);
         cut.Find(".nomination-request .claim-row-meta").TextContent.ShouldBe("2006 · Óskaði 08.01.2027");
         cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("4");
         cut.FindAll(".nomination-request button").Select(b => b.TextContent).ShouldBe(["Samþykkja", "Hafna"]);
@@ -486,7 +488,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsRefusalsInWordsWithoutAWayToChoose()
+    public void ShowsRefusalsInWordsWithoutAWayToChoose_WhenSearched()
     {
         // Arrange
         ClubLifter hildur = Lifter("hildur", "Hildur Björnsdóttir", 2004, ClubLifterStatus.Refused, [ErrorCodes.NominationsMembershipTooShort]) with
@@ -497,9 +499,11 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         ClubLifter lilja = Lifter("lilja", "Lilja Karlsdóttir", 2005, ClubLifterStatus.Refused, [ErrorCodes.NominationsAthleteBanned]);
         ClubLifter anna = Lifter("anna", "Anna Prófdóttir", 1990, ClubLifterStatus.Refused, [ErrorCodes.NominationsAgeGroupNotOffered]);
         Register(Stjarnan, Page(others: [hildur, lilja, anna]) with { AgeGroups = MeetAgeGroups.Juniors });
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".registrations-search"));
 
         // Act
-        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.Find(".registrations-search").Input("dóttir");
 
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".club-lifter--refused").Count.ShouldBe(3));
@@ -511,6 +515,232 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         ]);
         cut.FindAll(".club-lifter--refused button").ShouldBeEmpty();
         cut.FindAll(".club-lifter--refused select").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void HidesRefusedLiftersWhoCannotBeFixed_UntilSearched()
+    {
+        // Arrange
+        ClubLifter lilja = Lifter("lilja", "Lilja Karlsdóttir", 2005, ClubLifterStatus.Refused, [ErrorCodes.NominationsAthleteBanned]);
+        ClubLifter hildur = Lifter("hildur", "Hildur Björnsdóttir", 2004, ClubLifterStatus.Refused, [ErrorCodes.NominationsMembershipTooShort]);
+        ClubLifter bannedNewcomer = Lifter("sif", "Sif Jónsdóttir", 2004, ClubLifterStatus.Refused, [ErrorCodes.NominationsMembershipTooShort, ErrorCodes.NominationsAthleteBanned]) with
+        {
+            CorrectableEntry = new CorrectableClubHistoryEntry(42, 5, new DateOnly(2026, 12, 1)),
+        };
+        ClubLifter oldMasters = Lifter("anna", "Anna Prófdóttir", 1960, ClubLifterStatus.Refused, [ErrorCodes.NominationsAgeGroupNotOffered]);
+        Register(Stjarnan, Page(others: [Eva(), lilja, hildur, bannedNewcomer, oldMasters]) with { AgeGroups = MeetAgeGroups.Juniors });
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter .claim-row-title").Select(e => e.TextContent).ShouldBe(["Eva Ármannsdóttir"]));
+    }
+
+    [Fact]
+    public void ListsFixableLiftersOpen_WhetherRecentOrNot()
+    {
+        // Arrange
+        ClubLifter freyja = Lifter("freyja", "Freyja Einarsdóttir", 2006, ClubLifterStatus.LacksKennitala, [ErrorCodes.NominationsKennitalaMissing]) with { IsRecent = false };
+        ClubLifter hildur = Lifter("hildur", "Hildur Björnsdóttir", 2004, ClubLifterStatus.Refused, [ErrorCodes.NominationsMembershipTooShort, ErrorCodes.NominationsKennitalaMissing]) with
+        {
+            CorrectableEntry = new CorrectableClubHistoryEntry(41, 5, new DateOnly(2026, 12, 1)),
+            IsRecent = false,
+        };
+        Register(Stjarnan, Page(others: [Eva(), freyja, hildur]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter .claim-row-title").Select(e => e.TextContent).ShouldBe(
+            ["Eva Ármannsdóttir", "Freyja Einarsdóttir", "Hildur Björnsdóttir"]));
+        cut.FindAll(".registrations-fold").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void FoldsRegistrableLiftersWhoAreNotRecent()
+    {
+        // Arrange
+        ClubLifter nanna = Lifter("nanna", "Nanna Ólafsdóttir", 1999, ClubLifterStatus.Registrable, []) with
+        {
+            Options = [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63")])],
+            IsRecent = false,
+        };
+        Register(Stjarnan, Page(others: [Eva(), nanna]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".registrations-fold").TextContent.ShouldContain("Hafa ekki keppt nýlega (1)"));
+        cut.FindAll(".club-lifter .claim-row-title").Select(e => e.TextContent).ShouldBe(["Eva Ármannsdóttir"]);
+
+        // Act
+        cut.Find(".registrations-fold").Click();
+
+        // Assert
+        cut.FindAll(".club-lifter .claim-row-title").Select(e => e.TextContent).ShouldBe(["Eva Ármannsdóttir", "Nanna Ólafsdóttir"]);
+        cut.Find(".registrations-fold").GetAttribute("aria-expanded").ShouldBe("true");
+    }
+
+    [Fact]
+    public void SaysNobodyToRegister_WhenTheOpenListIsEmpty()
+    {
+        // Arrange
+        ClubLifter lilja = Lifter("lilja", "Lilja Karlsdóttir", 2005, ClubLifterStatus.Refused, [ErrorCodes.NominationsAthleteBanned]);
+        Register(Stjarnan, Page(others: [lilja]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".registrations-empty").TextContent.ShouldBe("Engir keppendur til að skrá"));
+    }
+
+    [Fact]
+    public void SearchShowsMatchesOfEveryKind_IgnoringCase()
+    {
+        // Arrange
+        ClubLifter nanna = Lifter("nanna", "Nanna Ólafsdóttir", 1999, ClubLifterStatus.Registrable, []) with
+        {
+            Options = [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63")])],
+            IsRecent = false,
+        };
+        ClubLifter lilja = Lifter("lilja", "Lilja Karlsdóttir", 2005, ClubLifterStatus.Refused, [ErrorCodes.NominationsAthleteBanned]);
+        Register(Stjarnan, Page(registered: [Katrin()], others: [Eva(), nanna, lilja], requests: [Request()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".registrations-search"));
+
+        // Act
+        cut.Find(".registrations-search").Input("DÓTTIR");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter .claim-row-title").Select(e => e.TextContent).ShouldBe(
+            ["Eva Ármannsdóttir", "Nanna Ólafsdóttir", "Lilja Karlsdóttir", "Katrín Jónsdóttir", "Guðrún Helgadóttir"]));
+        cut.FindAll(".registrations-fold").ShouldBeEmpty();
+        cut.Find(".club-lifter--registered .claim-row-meta").TextContent.ShouldContain("Skráð");
+        cut.Find(".club-lifter--waiting .claim-row-meta").TextContent.ShouldContain("Hefur óskað eftir skráningu");
+        cut.FindAll(".club-lifter--waiting button").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SearchMatchesAccentsExactly()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [Eva()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".registrations-search"));
+
+        // Act
+        cut.Find(".registrations-search").Input("armann");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").ShouldBeEmpty());
+    }
+
+    [Fact]
+    public void ClearingTheSearch_RestoresTheLists()
+    {
+        // Arrange
+        ClubLifter lilja = Lifter("lilja", "Lilja Karlsdóttir", 2005, ClubLifterStatus.Refused, [ErrorCodes.NominationsAthleteBanned]);
+        Register(Stjarnan, Page(others: [Eva(), lilja]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".registrations-search"));
+        cut.Find(".registrations-search").Input("lilja");
+
+        // Act
+        cut.Find(".registrations-search").Input("  ");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter .claim-row-title").Select(e => e.TextContent).ShouldBe(["Eva Ármannsdóttir"]));
+    }
+
+    [Fact]
+    public void ListsMembersAboveRegistered_WithACountLinkingToThem_WhileOpen()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()], others: [Eva()]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".claims-heading h2").Select(h => h.TextContent).ShouldBe(["Keppendur í félaginu", "Skráðir"]));
+        cut.Find(".registrations-count").TextContent.ShouldBe("1 skráður");
+        cut.Find(".registrations-count").GetAttribute("href").ShouldBe("#skradir");
+    }
+
+    [Fact]
+    public void ListsRegisteredAboveMembers_WithoutCountLink_WhenNotOpen()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()], others: [Eva()]) with { Window = NominationWindow.Closed });
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".claims-heading h2").Select(h => h.TextContent).ShouldBe(["Skráðir", "Keppendur í félaginu"]));
+        cut.FindAll(".registrations-count").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Registering_BusiesOnlyThatRow()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [PrefilledEva(), Embla()]));
+        _handler!.PostGate = new TaskCompletionSource();
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".club-lifter .claim-btn--primary")[0].Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter .claim-btn--primary")[0].HasAttribute("disabled").ShouldBeTrue());
+        cut.FindAll(".club-lifter .claim-btn--primary")[1].HasAttribute("disabled").ShouldBeFalse();
+        cut.Find(".add-club-lifter").HasAttribute("disabled").ShouldBeFalse();
+        _handler.PostGate.SetResult();
+    }
+
+    [Fact]
+    public void Registering_KeepsTheRowInPlace_WithItsClassesAndActions()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [PrefilledEva(), Embla()]));
+        _handler!.PageAfterPost = Page(registered: [RegisteredEva()], others: [Embla()]);
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".club-lifter .claim-btn--primary")[0].Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.FindAll(".club-lifter .claim-row-title").Select(e => e.TextContent).ShouldBe(["Eva Ármannsdóttir", "Embla Sigurðardóttir"]);
+        IElement eva = cut.Find(".club-lifter--registered");
+        eva.QuerySelector(".claim-row-meta")!.TextContent.Trim().ShouldBe("Unglingaflokkur · 69 kg Skráð");
+        eva.QuerySelectorAll("button").Select(b => b.TextContent).ShouldBe(["Breyta", "Afturkalla"]);
+        cut.Find("#skradir + .claim-pill").TextContent.ShouldBe("1");
+    }
+
+    [Fact]
+    public void WithdrawingAJustRegisteredLifter_PutsTheRowBackInItsList()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [PrefilledEva(), Embla()]));
+        _handler!.PageAfterPost = Page(registered: [RegisteredEva()], others: [Embla()]);
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(2));
+        cut.FindAll(".club-lifter .claim-btn--primary")[0].Click();
+        cut.WaitForAssertion(() => cut.Find(".club-lifter--registered"));
+        _handler.PageAfterPost = null;
+        _handler.PageAfterDelete = Page(others: [PrefilledEva(), Embla()]);
+
+        // Act
+        cut.Find(".club-lifter--registered .claim-btn--danger").Click();
+        cut.Find("#withdraw-nomination-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter--registered").ShouldBeEmpty());
+        cut.FindAll(".club-lifter .claim-btn--primary").Count.ShouldBe(2);
     }
 
     [Fact]
@@ -785,8 +1015,31 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         SuggestedFromMeetOn = new DateOnly(2026, 3, 14),
     };
 
+    // A lifter who competed or joined this year or last, unless the test says otherwise.
     private static ClubLifter Lifter(string slug, string name, int? birthYear, ClubLifterStatus status, IReadOnlyList<string> refusals) =>
-        new(slug, name, birthYear, status, refusals, null, new DateOnly(2027, 1, 6), []);
+        new(slug, name, birthYear, status, refusals, null, new DateOnly(2027, 1, 6), [], IsRecent: true);
+
+    private static ClubLifter Embla() => Lifter("embla", "Embla Sigurðardóttir", 2005, ClubLifterStatus.Registrable, []) with
+    {
+        Options = [new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69")])],
+        SuggestedWeightCategoryId = 3,
+        SuggestedFromMeetOn = new DateOnly(2026, 3, 14),
+    };
+
+    private static ClubLifter PrefilledEva() => Eva() with { SuggestedWeightCategoryId = 4, SuggestedFromMeetOn = new DateOnly(2026, 3, 14) };
+
+    private static RegisteredLifter RegisteredEva() => new(
+        9,
+        "eva",
+        "Eva Ármannsdóttir",
+        2007,
+        "junior",
+        "Unglingaflokkur",
+        4,
+        "69",
+        CanChange: true,
+        [new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69")])],
+        NoMarks);
 
     private static NominationRequest Request() =>
         new(
@@ -856,6 +1109,16 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     {
         private readonly List<string> _sent = [];
         private readonly List<string> _requested = [];
+        private MeetNominations _page = page;
+
+        // The page the server answers once a registration is sent.
+        internal MeetNominations? PageAfterPost { get; set; }
+
+        // The page the server answers once a registration is withdrawn.
+        internal MeetNominations? PageAfterDelete { get; set; }
+
+        // Holds every registration until released, so a test sees the page while one is sent.
+        internal TaskCompletionSource? PostGate { get; set; }
 
         internal HttpResponseMessage? ChangeAnswer { get; set; }
 
@@ -894,9 +1157,12 @@ public sealed class ClubRegistrationsPageTests : IDisposable
                     _requested.Add(path);
                 }
 
-                return path == "/users/me"
-                    ? Ok(new CurrentUser(null, administeredClub))
-                    : Ok(page);
+                lock (_sent)
+                {
+                    return path == "/users/me"
+                        ? Ok(new CurrentUser(null, administeredClub))
+                        : Ok(_page);
+                }
             }
 
             string body = request.Content is null ? string.Empty : " " + await request.Content.ReadAsStringAsync(cancellationToken);
@@ -919,6 +1185,27 @@ public sealed class ClubRegistrationsPageTests : IDisposable
             if (request.Method == HttpMethod.Post && PostAnswer is not null)
             {
                 return PostAnswer;
+            }
+
+            if (request.Method == HttpMethod.Post && PostGate is not null)
+            {
+                await PostGate.Task;
+            }
+
+            if (request.Method == HttpMethod.Post && PageAfterPost is not null)
+            {
+                lock (_sent)
+                {
+                    _page = PageAfterPost;
+                }
+            }
+
+            if (request.Method == HttpMethod.Delete && PageAfterDelete is not null)
+            {
+                lock (_sent)
+                {
+                    _page = PageAfterDelete;
+                }
             }
 
             return request.Method == HttpMethod.Post
