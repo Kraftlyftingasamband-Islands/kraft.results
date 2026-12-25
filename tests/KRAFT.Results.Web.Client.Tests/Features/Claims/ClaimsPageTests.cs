@@ -135,6 +135,28 @@ public sealed class ClaimsPageTests : IDisposable
     }
 
     [Fact]
+    public void KeepsRefusalMessage_WhenRefusedMeetRequestLeavesTheList()
+    {
+        // Arrange
+        Register(
+            meetRequests: [MeetRequest(5, "Ármann")],
+            answerStatus: HttpStatusCode.Conflict,
+            answerErrorCode: ErrorCodes.NominationsRequestNotWaiting,
+            refusalAnswersMeetRequest: true);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+
+        // Act
+        cut.Find(".nomination-request-approve").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".nomination-request").ShouldBeEmpty());
+        cut.Find(".claims-message[role=alert]").TextContent.ShouldBe(
+            "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður.");
+        cut.Find("#bida-kraft-list").TextContent.ShouldContain("Engar beiðnir bíða");
+    }
+
+    [Fact]
     public void SplitsWaitingClaimsIntoThoseWaitingOnKraftAndThoseWaitingOnClub()
     {
         // Arrange
@@ -377,10 +399,11 @@ public sealed class ClaimsPageTests : IDisposable
         List<AnsweredAthleteClaim>? answered = null,
         HttpStatusCode answerStatus = HttpStatusCode.NoContent,
         string? answerErrorCode = null,
-        List<WaitingNominationRequest>? meetRequests = null)
+        List<WaitingNominationRequest>? meetRequests = null,
+        bool refusalAnswersMeetRequest = false)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        _handler = new ClaimsHandler(waiting ?? [], answered ?? [], answerStatus, answerErrorCode, meetRequests ?? []);
+        _handler = new ClaimsHandler(waiting ?? [], answered ?? [], answerStatus, answerErrorCode, meetRequests ?? [], refusalAnswersMeetRequest);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
         _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
@@ -389,13 +412,15 @@ public sealed class ClaimsPageTests : IDisposable
     }
 
     // Answering a claim takes it off the waiting list, as the API does, unless the API refuses it with an
-    // error code that leaves the claim waiting.
+    // error code that leaves the claim waiting. A request refused because it was answered or lapsed elsewhere
+    // leaves the waiting list as well.
     private sealed class ClaimsHandler(
         List<WaitingAthleteClaim> waiting,
         List<AnsweredAthleteClaim> answered,
         HttpStatusCode answerStatus,
         string? answerErrorCode,
-        List<WaitingNominationRequest> meetRequests)
+        List<WaitingNominationRequest> meetRequests,
+        bool refusalAnswersMeetRequest)
         : HttpMessageHandler
     {
         private const int PageSize = 20;
@@ -437,6 +462,11 @@ public sealed class ClaimsPageTests : IDisposable
 
                 if (answerErrorCode is not null)
                 {
+                    if (refusalAnswersMeetRequest)
+                    {
+                        meetRequests.Clear();
+                    }
+
                     return Task.FromResult(new HttpResponseMessage(answerStatus)
                     {
                         Content = JsonContent.Create(new ErrorResponse(answerErrorCode, "error")),

@@ -128,6 +128,17 @@ else
             <p class="claim-row-meta claims-hint">@hint</p>
         }
 
+        @if (meetRequests.Count > 0)
+        {
+            <h3 class="waiting-kind">Skráning á mót</h3>
+        }
+
+        @* Stays mounted while empty, so a refusal message outlives the reload that drops the refused request. *@
+        @if (withKinds)
+        {
+            <NominationRequestList Requests="@([.. meetRequests.Select(NominationRequestItem.OnClaims)])" OnChanged="LoadAsync" />
+        }
+
         @if (count == 0)
         {
             <div class="claim-card waiting-section" id="@($"{id}-list")">
@@ -138,12 +149,6 @@ else
                 </div>
             </div>
             return;
-        }
-
-        @if (meetRequests.Count > 0)
-        {
-            <h3 class="waiting-kind">Skráning á mót</h3>
-            <NominationRequestList Requests="@([.. meetRequests.Select(NominationRequestItem.OnClaims)])" OnChanged="LoadAsync" />
         }
 
         @if (claims.Count > 0)
