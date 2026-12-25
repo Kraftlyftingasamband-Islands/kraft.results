@@ -24,7 +24,10 @@ else
 {
     <a href="/my-club" class="registrations-back">Til baka á Mitt félag</a>
 }
-<PageHeader Title="Skrá keppendur" />
+@if (!_isGlobalAdmin)
+{
+    <PageHeader Title="Skrá keppendur" />
+}
 
 @if (!_meLoaded)
 {

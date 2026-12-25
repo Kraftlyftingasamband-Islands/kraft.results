@@ -4,6 +4,14 @@
 
 @inject HttpClient HttpClient
 
+<div class="page-header">
+    <h1>Skráningar</h1>
+    @if (_page is { CanRegister: true })
+    {
+        <button type="button" class="claim-btn claim-btn--primary all-registrations-register" @onclick="ShowRegisterDialog">@NominationText.RegisterLabel(_page.Window)</button>
+    }
+</div>
+
 @if (_loadFailed)
 {
     <ErrorMessage Message="Ekki tókst að sækja skráningar." OnRetry="LoadAsync" />
@@ -23,11 +31,24 @@ else
         }
     </div>
 
+    <div class="all-registrations-tools">
+        <button type="button" class="claim-btn all-registrations-attention" aria-pressed="@(AttentionOn ? "true" : "false")" disabled="@(AttentionCount == 0)" @onclick="ToggleAttention">@(AttentionOn ? "✓ " : "")@NominationText.NeedsAttention (@AttentionCount)</button>
+        <input type="search" class="all-registrations-search" aria-label="@NominationText.SearchByName" placeholder="@NominationText.SearchByName" @bind="_search" @bind:event="oninput" />
+        <select class="all-registrations-club" aria-label="Félag" @bind="_club">
+            <option value="">Öll félög (@_page.Registered.Count)</option>
+            @foreach ((string Key, string Label, int Count) club in Clubs())
+            {
+                <option value="@club.Key">@club.Label (@club.Count)</option>
+            }
+        </select>
+    </div>
+
     <NominationRequestsSection Requests="_page.Requests" MeetSlug="@Slug" ShowClub="true" OnChanged="LoadAsync" />
 
+    IReadOnlyList<AdminRegisteredLifter> shown = ShownLifters();
     <div class="claims-heading">
         <h2 id="skradir" class="all-registrations-heading">Skráðir</h2>
-        <span class="claim-pill">@_page.Registered.Count</span>
+        <span class="claim-pill all-registrations-count">@(IsFiltered ? $"{shown.Count} af {_page.Registered.Count}" : _page.Registered.Count.ToString())</span>
     </div>
 
     <div class="claim-card">
@@ -39,7 +60,15 @@ else
                 </div>
             </div>
         }
-        @foreach (AdminRegisteredLifter lifter in _page.Registered)
+        else if (shown.Count == 0)
+        {
+            <div class="claim-row all-registrations-none">
+                <div class="claim-row-text">
+                    <div class="claim-row-title">Enginn skráður fannst</div>
+                </div>
+            </div>
+        }
+        @foreach (AdminRegisteredLifter lifter in shown)
         {
             <div class="claim-row all-registered-lifter" @key="lifter.NominationId">
                 <div class="claim-row-text">
@@ -60,13 +89,6 @@ else
         }
     </div>
 
-    @if (_page.CanRegister)
-    {
-        <div class="claim-actions all-registrations-register">
-            <button type="button" class="claim-btn claim-btn--primary" @onclick="ShowRegisterDialog">@NominationText.RegisterLabel(_page.Window)</button>
-        </div>
-    }
-
     <ChangeNominationDialog @ref="_changeDialog" MeetSlug="@Slug" WeightClassChangesClose="_page.Deadlines.WeightClassChangesClose" OnSaved="LoadAsync" />
     <RemoveNominationDialog @ref="_removeDialog" MeetSlug="@Slug" OnRemoved="LoadAsync" />
     <RegisterLifterDialog @ref="_registerDialog" MeetSlug="@Slug" StartDate="_page.StartDate" Window="_page.Window" AgeGroups="_page.AgeGroups" OnRegistered="LoadAsync" />
@@ -79,8 +101,60 @@ else
     private RemoveNominationDialog? _removeDialog;
     private RegisterLifterDialog? _registerDialog;
 
+    private string _search = string.Empty;
+    private string _club = string.Empty;
+    private bool _attention;
+
+    private static readonly System.Globalization.CompareInfo IcelandicCompare = new System.Globalization.CultureInfo("is-IS").CompareInfo;
+    private const string NoClubKey = "\0";
+
     [Parameter, EditorRequired]
     public string Slug { get; set; } = string.Empty;
+
+    private static bool NeedsAttention(AdminRegisteredLifter lifter) =>
+        lifter.Marks.Ineligibility.Count > 0 || lifter.Marks.KennitalaMissing;
+
+    private int AttentionCount => _page?.Registered.Count(NeedsAttention) ?? 0;
+
+    private bool AttentionOn => _attention && AttentionCount > 0;
+
+    private string SearchText => _search.Trim();
+
+    private string ActiveClub => Clubs().Any(c => c.Key == _club) ? _club : string.Empty;
+
+    private bool IsFiltered => AttentionOn || SearchText.Length > 0 || ActiveClub.Length > 0;
+
+    private IReadOnlyList<AdminRegisteredLifter> ShownLifters()
+    {
+        string club = ActiveClub;
+        return _page!.Registered
+            .Where(l => !AttentionOn || NeedsAttention(l))
+            .Where(l => club.Length == 0 || ClubKey(l) == club)
+            .Where(l => SearchText.Length == 0 || IcelandicCompare.IndexOf(l.Name, SearchText, System.Globalization.CompareOptions.IgnoreCase) >= 0)
+            .ToList();
+    }
+
+    private static string ClubKey(AdminRegisteredLifter lifter) => lifter.ClubTitle ?? NoClubKey;
+
+    private List<(string Key, string Label, int Count)> Clubs()
+    {
+        IEnumerable<AdminRegisteredLifter> registered = _page?.Registered ?? [];
+        List<(string, string, int)> clubs = registered
+            .Where(l => l.ClubTitle is not null)
+            .GroupBy(l => l.ClubTitle!)
+            .OrderBy(g => g.Key, StringComparer.Create(new System.Globalization.CultureInfo("is-IS"), ignoreCase: false))
+            .Select(g => (g.Key, g.Key, g.Count()))
+            .ToList();
+        int none = registered.Count(l => l.ClubTitle is null);
+        if (none > 0)
+        {
+            clubs.Add((NoClubKey, NominationText.NoClub, none));
+        }
+
+        return clubs;
+    }
+
+    private void ToggleAttention() => _attention = !_attention;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
