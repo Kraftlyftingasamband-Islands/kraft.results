@@ -1,0 +1,4 @@
+[
+  {"slug":"visual-review-athlete","name":"Sigríður Jónsdóttir","yearOfBirth":1994,"gender":"f","eligibleAgeCategorySlugs":["open"],"participationCount":4,"club":"Stjarnan","isActive":true},
+  {"slug":"sigridur-palsdottir","name":"Sigríður Pálsdóttir","yearOfBirth":null,"gender":"f","eligibleAgeCategorySlugs":["open"],"participationCount":1,"club":"Ármann","isActive":false}
+]
