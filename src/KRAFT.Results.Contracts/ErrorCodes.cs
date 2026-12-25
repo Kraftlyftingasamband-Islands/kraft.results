@@ -70,4 +70,5 @@ public static class ErrorCodes
     public const string NominationsNoClub = "Nominations.NoClub";
     public const string NominationsRequestNotWaiting = "Nominations.RequestNotWaiting";
     public const string NominationsDeclineReasonTooLong = "Nominations.DeclineReasonTooLong";
+    public const string NominationsRequestChanged = "Nominations.RequestChanged";
 }

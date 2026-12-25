@@ -47,5 +47,7 @@ internal static class NominationErrors
 
     internal static readonly Error DeclineReasonTooLong = new(ErrorCodes.NominationsDeclineReasonTooLong, $"A decline reason is at most {Nomination.DeclineReasonMaxLength} characters.");
 
+    internal static readonly Error RequestChanged = new(ErrorCodes.NominationsRequestChanged, "The lifter has changed the request since it was loaded.");
+
     internal static readonly Error NoLinkedAthlete = new(ErrorCodes.NominationsNoLinkedAthlete, "The caller has no athlete linked to their user.");
 }

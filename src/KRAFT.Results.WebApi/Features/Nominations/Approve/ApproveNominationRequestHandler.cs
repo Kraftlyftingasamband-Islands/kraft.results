@@ -1,6 +1,8 @@
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Services;
@@ -26,6 +28,22 @@ internal sealed class ApproveNominationRequestHandler(
         }
 
         ClubAdminAccess access = accessResult.FromResult();
+
+        // A change by the lifter at the same moment either is seen here or makes this approval lose, never both.
+        return await SerializableTransaction.RunAsync(
+            dbContext,
+            NominationErrors.RequestChanged,
+            () => ApproveAsync(access, meetSlug, nominationId, command, cancellationToken),
+            cancellationToken);
+    }
+
+    private async Task<Result> ApproveAsync(
+        ClubAdminAccess access,
+        string meetSlug,
+        int nominationId,
+        ApproveNominationRequestCommand command,
+        CancellationToken cancellationToken)
+    {
         Result<AnsweredRequest> requestResult = await NominationRequestAnswer.FindAsync(dbContext, access, meetSlug, nominationId, timeProvider, cancellationToken);
 
         if (requestResult.IsFailure)
@@ -34,6 +52,17 @@ internal sealed class ApproveNominationRequestHandler(
         }
 
         (NominationMeet meet, Nomination nomination, DateTime now) = requestResult.FromResult();
+
+        // The club answers the classes it saw; a change back to them counts as no change.
+        string? requestedAgeCategorySlug = await dbContext.Set<AgeCategory>()
+            .Where(c => c.AgeCategoryId == nomination.AgeCategoryId)
+            .Select(c => c.Slug)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (requestedAgeCategorySlug != command.RequestedAgeCategorySlug || nomination.WeightCategoryId != command.RequestedWeightCategoryId)
+        {
+            return NominationErrors.RequestChanged;
+        }
 
         Gender gender = await dbContext.Set<Athlete>()
             .Where(a => a.AthleteId == nomination.AthleteId)
