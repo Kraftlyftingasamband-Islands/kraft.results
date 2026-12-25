@@ -179,7 +179,8 @@
         }
       ],
       "suggestedWeightCategoryId": 6,
-      "suggestedFromMeetOn": "2026-03-14"
+      "suggestedFromMeetOn": "2026-03-14",
+      "isRecent": true
     },
     {
       "athleteSlug": "embla",
@@ -214,7 +215,8 @@
         }
       ],
       "suggestedWeightCategoryId": 7,
-      "suggestedFromMeetOn": "2026-10-03"
+      "suggestedFromMeetOn": "2026-10-03",
+      "isRecent": true
     },
     {
       "athleteSlug": "lilja-ros",
@@ -249,7 +251,8 @@
         }
       ],
       "suggestedWeightCategoryId": 99,
-      "suggestedFromMeetOn": "2025-05-17"
+      "suggestedFromMeetOn": "2025-05-17",
+      "isRecent": true
     },
     {
       "athleteSlug": "nanna",
@@ -282,7 +285,116 @@
             }
           ]
         }
-      ]
+      ],
+      "isRecent": true
+    },
+    {
+      "athleteSlug": "ragnheidur",
+      "name": "Ragnheiður Gísladóttir",
+      "birthYear": 2004,
+      "status": 0,
+      "refusals": [],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "suggestedWeightCategoryId": null,
+      "suggestedFromMeetOn": null,
+      "isRecent": false
+    },
+    {
+      "athleteSlug": "solveig",
+      "name": "Sólveig Kristjánsdóttir",
+      "birthYear": 2003,
+      "status": 0,
+      "refusals": [],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "suggestedWeightCategoryId": null,
+      "suggestedFromMeetOn": null,
+      "isRecent": false
+    },
+    {
+      "athleteSlug": "thora",
+      "name": "Þóra Magnúsdóttir",
+      "birthYear": 2006,
+      "status": 0,
+      "refusals": [],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "suggestedWeightCategoryId": null,
+      "suggestedFromMeetOn": null,
+      "isRecent": false
     },
     {
       "athleteSlug": "freyja",
@@ -294,7 +406,8 @@
       ],
       "joinedOn": null,
       "memberRequiredFrom": "2026-11-06",
-      "options": []
+      "options": [],
+      "isRecent": false
     },
     {
       "athleteSlug": "sara",
@@ -307,7 +420,8 @@
       ],
       "joinedOn": null,
       "memberRequiredFrom": "2026-11-06",
-      "options": []
+      "options": [],
+      "isRecent": true
     },
     {
       "athleteSlug": "hildur",
@@ -324,7 +438,8 @@
         "clubHistoryEntryId": 41,
         "clubId": 4,
         "startDate": "2026-12-01"
-      }
+      },
+      "isRecent": false
     },
     {
       "athleteSlug": "lilja",
@@ -336,7 +451,8 @@
       ],
       "joinedOn": null,
       "memberRequiredFrom": "2026-11-06",
-      "options": []
+      "options": [],
+      "isRecent": true
     },
     {
       "athleteSlug": "anna",
@@ -348,7 +464,8 @@
       ],
       "joinedOn": null,
       "memberRequiredFrom": "2026-11-06",
-      "options": []
+      "options": [],
+      "isRecent": false
     }
   ],
   "removed": [],

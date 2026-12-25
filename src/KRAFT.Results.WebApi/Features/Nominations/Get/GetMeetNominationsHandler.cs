@@ -73,13 +73,6 @@ internal sealed class GetMeetNominationsHandler(
 
         List<int> athleteIds = [.. lifters.Select(l => l.AthleteId)];
 
-        HashSet<int> active = (await dbContext.Set<Athlete>()
-            .Where(a => athleteIds.Contains(a.AthleteId))
-            .WithCurrentClub(today)
-            .Where(ActiveAthleteRule.On(now))
-            .Select(x => x.Athlete.AthleteId)
-            .ToListAsync(cancellationToken)).ToHashSet();
-
         List<NominationRegistrationRow> registered = await dbContext.GetRegistrationRowsAsync(meet.MeetId, athleteIds, cancellationToken);
 
         Dictionary<int, NominationCandidate> candidates = await dbContext.GetCandidatesAsync(meet.MeetId, athleteIds, cancellationToken);
@@ -89,6 +82,7 @@ internal sealed class GetMeetNominationsHandler(
         bool marksAbsentees = await dbContext.MarksAbsenteesAsync(meetRow, today, cancellationToken);
         Dictionary<int, CorrectableClubHistoryEntry> correctable = await dbContext.GetCorrectableEntriesAsync(clubId, athleteIds, cancellationToken);
         Dictionary<int, NominationQueries.SuggestedWeightCategory> suggestions = await dbContext.GetSuggestedWeightCategoriesAsync(athleteIds, today, cancellationToken);
+        HashSet<int> recent = await dbContext.GetRecentAthleteIdsAsync(athleteIds, meet.StartDate, today, cancellationToken);
 
         List<RegisteredLifter> registeredLifters = registered
             .Select(r => (Row: r, Lifter: lifterById[r.AthleteId]))
@@ -135,14 +129,15 @@ internal sealed class GetMeetNominationsHandler(
             .Where(l => !registeredIds.Contains(l.AthleteId) && !requestingIds.Contains(l.AthleteId))
             .Select(l => (Lifter: l, Check: NominationRules.Check(meet, candidates[l.AthleteId])))
             .OrderBy(x => x.Check.Status)
-            .ThenBy(x => active.Contains(x.Lifter.AthleteId) ? 0 : 1)
+            .ThenBy(x => recent.Contains(x.Lifter.AthleteId) ? 0 : 1)
             .ThenBy(x => x.Lifter.Name, IcelandicOrder)
             .Select(x => ToClubLifter(
                 x.Lifter,
                 x.Check,
                 classOptions,
                 x.Check.Refusals.Contains(NominationErrors.MembershipTooShort) ? correctable.GetValueOrDefault(x.Lifter.AthleteId) : null,
-                suggestions.GetValueOrDefault(x.Lifter.AthleteId)))
+                suggestions.GetValueOrDefault(x.Lifter.AthleteId),
+                recent.Contains(x.Lifter.AthleteId)))
             .ToList();
 
         List<RemovedLifter> removed = await RemovedAsync(meet.MeetId, athleteIds, registeredIds, lifterById, cancellationToken);
@@ -172,7 +167,8 @@ internal sealed class GetMeetNominationsHandler(
         NominationCheck check,
         NominationClassOptions classOptions,
         CorrectableClubHistoryEntry? correctableEntry,
-        NominationQueries.SuggestedWeightCategory? suggestion)
+        NominationQueries.SuggestedWeightCategory? suggestion,
+        bool isRecent)
     {
         bool registrable = check.Status == ClubLifterStatus.Registrable;
 
@@ -187,7 +183,8 @@ internal sealed class GetMeetNominationsHandler(
             registrable ? classOptions.For(check.EligibleAgeCategorySlugs, lifter.Gender) : [],
             correctableEntry,
             registrable ? suggestion?.WeightCategoryId : null,
-            registrable ? suggestion?.MeetOn : null);
+            registrable ? suggestion?.MeetOn : null,
+            isRecent);
     }
 
     // The club's registrations KRAFT removed, the latest per lifter, unless the lifter is registered again.

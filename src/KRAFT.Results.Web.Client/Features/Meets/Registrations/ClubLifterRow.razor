@@ -1,0 +1,157 @@
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.Nominations
+
+@if (Request is not null)
+{
+    <div class="claim-row club-lifter club-lifter--waiting">
+        <div class="claim-row-text">
+            <div class="claim-row-title">@Request.Name</div>
+            <div class="claim-row-meta">@WithBirthYear(Request.BirthYear, NominationText.HasRequested)</div>
+        </div>
+    </div>
+}
+else if (Registered is not null)
+{
+    <div class="claim-row club-lifter club-lifter--registered">
+        <div class="claim-row-text">
+            <div class="claim-row-title">@Registered.Name</div>
+            <div class="claim-row-meta">@Registered.AgeCategory · @NominationText.WeightClass(Registered.WeightCategory) <span class="claim-pill club-lifter-registered-pill">@NominationText.Registered</span><NominationMarksView Marks="Registered.Marks" AgeGroups="AgeGroups" /></div>
+        </div>
+        @if (Registered.CanChange || CanWithdraw)
+        {
+            <div class="claim-actions">
+                @if (Registered.CanChange)
+                {
+                    <button type="button" class="claim-btn" disabled="@IsBusy" @onclick="OnChange">Breyta</button>
+                }
+                @if (CanWithdraw)
+                {
+                    <button type="button" class="claim-btn claim-btn--danger" disabled="@IsBusy" @onclick="OnWithdraw">Afturkalla</button>
+                }
+            </div>
+        }
+    </div>
+}
+else if (Lifter is not null)
+{
+    <div class="claim-row club-lifter @(Lifter.Status == ClubLifterStatus.Refused ? "club-lifter--refused" : null)">
+        <div class="claim-row-text">
+            <div class="claim-row-title">@Lifter.Name</div>
+            <div class="claim-row-meta">
+                @if (Lifter.BirthYear is int year)
+                {
+                    <text>@year</text>
+                    @if (Lifter.Status != ClubLifterStatus.Registrable || ClassHint is not null)
+                    {
+                        <text> · </text>
+                    }
+                }
+                @if (ClassHint is not null)
+                {
+                    @ClassHint
+                }
+                @if (Lifter.Status == ClubLifterStatus.Refused)
+                {
+                    <span class="club-lifter-why">@NominationText.Reasons(Lifter, AgeGroups)</span>
+                }
+                else if (Lifter.Status == ClubLifterStatus.LacksKennitala)
+                {
+                    @NominationText.Reasons(Lifter, AgeGroups)
+                }
+            </div>
+        </div>
+        @if (Lifter.CorrectableEntry is not null)
+        {
+            <div class="claim-actions">
+                <button type="button" class="claim-btn correct-joining-date" disabled="@IsBusy" @onclick="OnCorrectDate">Leiðrétta dagsetningu</button>
+            </div>
+        }
+        else if (Lifter.Status == ClubLifterStatus.LacksKennitala)
+        {
+            <div class="claim-actions">
+                <button type="button" class="claim-btn" disabled="@IsBusy" @onclick="OnAddKennitala">Skrá kennitölu</button>
+            </div>
+        }
+        else if (Lifter.Status == ClubLifterStatus.Registrable && CanRegister)
+        {
+            <div class="club-lifter-classes">
+                <select class="club-lifter-select" aria-label="Aldursflokkur" value="@AgeCategory?.Slug" disabled="@IsBusy" @onchange="e => OnAgeCategoryChosen.InvokeAsync(e.Value?.ToString())">
+                    @foreach (NominationAgeCategoryOption option in Lifter.Options)
+                    {
+                        <option value="@option.Slug">@option.Title</option>
+                    }
+                </select>
+                <select class="club-lifter-select" aria-label="Þyngdarflokkur" value="@WeightValue" disabled="@IsBusy" @onchange="e => OnWeightCategoryChosen.InvokeAsync(e.Value?.ToString())">
+                    <option value="">Þyngdarflokkur</option>
+                    @foreach (NominationWeightCategoryOption option in AgeCategory?.WeightCategories ?? [])
+                    {
+                        <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
+                    }
+                </select>
+            </div>
+            <div class="claim-actions">
+                <button type="button" class="claim-btn claim-btn--primary" disabled="@(IsBusy || WeightCategoryId is null)" @onclick="OnRegister">Skrá</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    // Exactly one of Lifter, Registered and Request is set: a lifter to register, one registered or one who asked.
+    [Parameter]
+    public ClubLifter? Lifter { get; set; }
+
+    [Parameter]
+    public RegisteredLifter? Registered { get; set; }
+
+    [Parameter]
+    public NominationRequest? Request { get; set; }
+
+    [Parameter]
+    public MeetAgeGroups AgeGroups { get; set; }
+
+    [Parameter]
+    public bool CanRegister { get; set; }
+
+    [Parameter]
+    public bool CanWithdraw { get; set; }
+
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    [Parameter]
+    public NominationAgeCategoryOption? AgeCategory { get; set; }
+
+    [Parameter]
+    public int? WeightCategoryId { get; set; }
+
+    [Parameter]
+    public string? ClassHint { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> OnAgeCategoryChosen { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> OnWeightCategoryChosen { get; set; }
+
+    [Parameter]
+    public EventCallback OnRegister { get; set; }
+
+    [Parameter]
+    public EventCallback OnAddKennitala { get; set; }
+
+    [Parameter]
+    public EventCallback OnCorrectDate { get; set; }
+
+    [Parameter]
+    public EventCallback OnChange { get; set; }
+
+    [Parameter]
+    public EventCallback OnWithdraw { get; set; }
+
+    private string WeightValue =>
+        WeightCategoryId is int id ? id.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+
+    private static string WithBirthYear(int? birthYear, string text) =>
+        birthYear is int year ? $"{year.ToString(System.Globalization.CultureInfo.InvariantCulture)} · {text}" : text;
+}

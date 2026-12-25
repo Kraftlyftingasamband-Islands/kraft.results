@@ -177,7 +177,8 @@
             }
           ]
         }
-      ]
+      ],
+      "isRecent": true
     },
     {
       "athleteSlug": "freyja",
@@ -189,7 +190,8 @@
       ],
       "joinedOn": null,
       "memberRequiredFrom": "2026-11-06",
-      "options": []
+      "options": [],
+      "isRecent": false
     },
     {
       "athleteSlug": "sara",
@@ -202,7 +204,8 @@
       ],
       "joinedOn": null,
       "memberRequiredFrom": "2026-11-06",
-      "options": []
+      "options": [],
+      "isRecent": true
     },
     {
       "athleteSlug": "hildur",
@@ -219,7 +222,8 @@
         "clubHistoryEntryId": 41,
         "clubId": 4,
         "startDate": "2026-12-01"
-      }
+      },
+      "isRecent": false
     },
     {
       "athleteSlug": "lilja",
@@ -231,7 +235,8 @@
       ],
       "joinedOn": null,
       "memberRequiredFrom": "2026-11-06",
-      "options": []
+      "options": [],
+      "isRecent": true
     },
     {
       "athleteSlug": "anna",
@@ -243,7 +248,8 @@
       ],
       "joinedOn": null,
       "memberRequiredFrom": "2026-11-06",
-      "options": []
+      "options": [],
+      "isRecent": false
     }
   ],
   "removed": [

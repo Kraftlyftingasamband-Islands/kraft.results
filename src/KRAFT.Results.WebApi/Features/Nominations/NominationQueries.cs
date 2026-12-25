@@ -216,7 +216,7 @@ internal static class NominationQueries
         CancellationToken cancellationToken)
     {
         DateTime todayStart = today.ToDateTime(TimeOnly.MinValue);
-        DateTime recentFrom = new DateOnly(today.Year - 1, 1, 1).ToDateTime(TimeOnly.MinValue);
+        DateTime recentFrom = RecentFrom(today).ToDateTime(TimeOnly.MinValue);
 
         List<SuggestionRow> rows = await dbContext.Set<Participation>()
             .Where(p => athleteIds.Contains(p.AthleteId))
@@ -229,6 +229,41 @@ internal static class NominationQueries
             .GroupBy(r => r.AthleteId)
             .Select(g => g.OrderByDescending(r => r.MeetStartDate).ThenByDescending(r => r.ParticipationId).First())
             .ToDictionary(r => r.AthleteId, r => new SuggestedWeightCategory(r.WeightCategoryId, DateOnly.FromDateTime(r.MeetStartDate)));
+    }
+
+    // The lifters who are recent: they competed, for any club and disqualified or not, in a meet that started on or after
+    // 1 January of the previous year, or the club-history entry that gives their club on the meet's start date started
+    // then and is not estimated (DOMAIN.md § Registration).
+    internal static async Task<HashSet<int>> GetRecentAthleteIdsAsync(
+        this DbContext dbContext,
+        IReadOnlyCollection<int> athleteIds,
+        DateOnly meetStartDate,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        DateOnly recentFrom = RecentFrom(today);
+        DateTime recentFromStart = recentFrom.ToDateTime(TimeOnly.MinValue);
+
+        List<int> competed = await dbContext.Set<Participation>()
+            .Where(p => athleteIds.Contains(p.AthleteId))
+            .Where(Competed.On(today.ToDateTime(TimeOnly.MinValue)))
+            .Where(p => p.Meet.StartDate >= recentFromStart)
+            .Select(p => p.AthleteId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        List<EntryStartRow> entries = await dbContext.Set<ClubHistoryEntry>()
+            .Where(e => athleteIds.Contains(e.AthleteId) && e.StartDate <= meetStartDate)
+            .Select(e => new EntryStartRow(e.AthleteId, e.StartDate, e.IsEstimated))
+            .ToListAsync(cancellationToken);
+
+        IEnumerable<int> joined = entries
+            .GroupBy(e => e.AthleteId)
+            .Select(g => g.MaxBy(e => e.StartDate)!)
+            .Where(e => e.StartDate >= recentFrom && !e.IsEstimated)
+            .Select(e => e.AthleteId);
+
+        return [.. competed, .. joined];
     }
 
     // The entries a club entered the start date of, per lifter (DOMAIN.md § Club history).
@@ -263,6 +298,9 @@ internal static class NominationQueries
             .ToDictionary(g => g.Key, g => new CorrectableClubHistoryEntry(g.Single().ClubHistoryEntryId, clubId, g.Single().StartDate));
     }
 
+    // Results and club entries from 1 January of the previous year on count as recent.
+    private static DateOnly RecentFrom(DateOnly today) => new(today.Year - 1, 1, 1);
+
     internal sealed record class NominationRequestRow(
         int NominationId,
         int AthleteId,
@@ -274,6 +312,8 @@ internal static class NominationQueries
     internal sealed record class SuggestedWeightCategory(int WeightCategoryId, DateOnly MeetOn);
 
     internal sealed record class LinkedAthlete(int AthleteId, string Slug, Gender Gender, bool HasKennitala);
+
+    private sealed record class EntryStartRow(int AthleteId, DateOnly StartDate, bool IsEstimated);
 
     private sealed record class SuggestionRow(int AthleteId, int ParticipationId, int WeightCategoryId, DateTime MeetStartDate);
 

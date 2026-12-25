@@ -55,6 +55,10 @@ else
             <span>@(_page.Window == NominationWindow.Closed ? "Skráningu lauk" : "Skráningu lýkur") <b>@DisplayFormat.Date(_page.Deadlines.RegistrationCloses)</b></span>
             <span>Þyngdarflokkum má breyta til <b>@DisplayFormat.Date(_page.Deadlines.WeightClassChangesClose)</b></span>
         }
+        @if (IsOpen)
+        {
+            <a href="#skradir" class="registrations-count">@DisplayFormat.RegistrationCount(_page.Registered.Count)</a>
+        }
     </div>
 
     @if (NominationText.WindowStatus(_page) is string status)
@@ -71,145 +75,19 @@ else
 
     <NominationRequestsSection Requests="_page.Requests" MeetSlug="@Slug" OnChanged="LoadAsync" />
 
-    <div class="claims-heading">
-        <h2 id="skradir">Skráðir</h2>
-        <span class="claim-pill">@_page.Registered.Count</span>
-    </div>
-
-    <div class="claim-card">
-        @if (_page.Registered.Count == 0)
-        {
-            <div class="claim-row">
-                <div class="claim-row-text">
-                    <div class="claim-row-title">Enginn skráður</div>
-                </div>
-            </div>
-        }
-        @foreach (RegisteredLifter lifter in _page.Registered)
-        {
-            <div class="claim-row registered-lifter" @key="lifter.NominationId">
-                <div class="claim-row-text">
-                    <div class="claim-row-title">@lifter.Name</div>
-                    <div class="claim-row-meta">@RegisteredMeta(lifter)<NominationMarksView Marks="lifter.Marks" AgeGroups="_page.AgeGroups" /></div>
-                </div>
-                @if (lifter.CanChange || _page.CanWithdraw)
-                {
-                    <div class="claim-actions">
-                        @if (lifter.CanChange)
-                        {
-                            <button type="button" class="claim-btn registered-change" disabled="@_isBusy" @onclick="() => ShowChangeDialog(lifter)">Breyta</button>
-                        }
-                        @if (_page.CanWithdraw)
-                        {
-                            <button type="button" class="claim-btn claim-btn--danger" disabled="@_isBusy" @onclick="() => ShowWithdrawDialog(lifter)">Afturkalla</button>
-                        }
-                    </div>
-                }
-            </div>
-        }
-    </div>
-
-    @if (_page.Removed.Count > 0)
+    @* While registration is open the members come first, so the admin registers without scrolling past the registered. *@
+    @if (IsOpen)
     {
-        <div class="claims-heading">
-            <h2 id="fjarlaegdir">Fjarlægðar skráningar</h2>
-        </div>
-
-        <div class="claim-card">
-            @foreach (RemovedLifter lifter in _page.Removed)
-            {
-                <div class="claim-row removed-lifter" @key="lifter.NominationId">
-                    <div class="claim-row-text">
-                        <div class="claim-row-title">@lifter.Name</div>
-                        <div class="claim-row-meta">
-                            @lifter.AgeCategory · @NominationText.WeightClass(lifter.WeightCategory)
-                            <span class="claim-pill claim-pill--rejected">@NominationText.RemovedByKraft</span>
-                            <span class="removed-lifter-reason"> @lifter.Reason</span>
-                        </div>
-                    </div>
-                </div>
-            }
-        </div>
+        @MembersSection(_page)
+        @RegisteredSection(_page)
+        @RemovedSection(_page)
     }
-
-    <div class="claims-heading registrations-others-head">
-        <h2 id="adrir" class="registrations-others-heading">Aðrir í félaginu</h2>
-        <button type="button" class="claim-btn add-club-lifter" disabled="@_isBusy" @onclick="ShowNewLifterDialog">Bæta við nýjum keppanda</button>
-    </div>
-
-    <div class="claim-card">
-        @if (_page.Others.Count == 0)
-        {
-            <div class="claim-row">
-                <div class="claim-row-text">
-                    <div class="claim-row-title">Engir aðrir keppendur í félaginu</div>
-                </div>
-            </div>
-        }
-        @foreach (ClubLifter lifter in _page.Others)
-        {
-            <div class="claim-row club-lifter @(lifter.Status == ClubLifterStatus.Refused ? "club-lifter--refused" : null)" @key="lifter.AthleteSlug">
-                <div class="claim-row-text">
-                    <div class="claim-row-title">@lifter.Name</div>
-                    <div class="claim-row-meta">
-                        @{ string? classHint = ClassHint(lifter); }
-                        @if (lifter.BirthYear is int year)
-                        {
-                            <text>@year</text>
-                            @if (lifter.Status != ClubLifterStatus.Registrable || classHint is not null)
-                            {
-                                <text> · </text>
-                            }
-                        }
-                        @if (classHint is not null)
-                        {
-                            @classHint
-                        }
-                        @if (lifter.Status == ClubLifterStatus.Refused)
-                        {
-                            <span class="club-lifter-why">@NominationText.Reasons(lifter, _page.AgeGroups)</span>
-                        }
-                        else if (lifter.Status == ClubLifterStatus.LacksKennitala)
-                        {
-                            @NominationText.Reasons(lifter, _page.AgeGroups)
-                        }
-                    </div>
-                </div>
-                @if (lifter.CorrectableEntry is not null)
-                {
-                    <div class="claim-actions">
-                        <button type="button" class="claim-btn correct-joining-date" disabled="@_isBusy" @onclick="() => ShowCorrectDialog(lifter)">Leiðrétta dagsetningu</button>
-                    </div>
-                }
-                else if (lifter.Status == ClubLifterStatus.LacksKennitala)
-                {
-                    <div class="claim-actions">
-                        <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => ShowKennitalaDialog(lifter)">Skrá kennitölu</button>
-                    </div>
-                }
-                else if (lifter.Status == ClubLifterStatus.Registrable && _page.Window == NominationWindow.Open)
-                {
-                    NominationAgeCategoryOption? ageCategory = ChosenAgeCategory(lifter);
-                    <select class="registrations-select" aria-label="Aldursflokkur" value="@ageCategory?.Slug" @onchange="e => ChooseAgeCategory(lifter, e.Value?.ToString())">
-                        @foreach (NominationAgeCategoryOption option in lifter.Options)
-                        {
-                            <option value="@option.Slug">@option.Title</option>
-                        }
-                    </select>
-                    <select class="registrations-select" aria-label="Þyngdarflokkur" value="@ChosenWeightValue(lifter)" @onchange="e => ChooseWeightCategory(lifter, e.Value?.ToString())">
-                        <option value="">Þyngdarflokkur</option>
-                        @foreach (NominationWeightCategoryOption option in ageCategory?.WeightCategories ?? [])
-                        {
-                            <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
-                        }
-                    </select>
-                    <div class="claim-actions">
-                        <button type="button" class="claim-btn claim-btn--primary" disabled="@(_isBusy || !_weightChoice.ContainsKey(lifter.AthleteSlug))" @onclick="() => RegisterAsync(lifter)">Skrá</button>
-                    </div>
-                }
-            </div>
-        }
-    </div>
+    else
+    {
+        @RegisteredSection(_page)
+        @RemovedSection(_page)
+        @MembersSection(_page)
+    }
 
     <ConfirmDialog @ref="_withdrawDialog"
                    Id="withdraw-nomination-dialog"
@@ -218,7 +96,7 @@ else
                    ConfirmLabel="Afturkalla"
                    OnConfirm="WithdrawAsync"
                    ErrorMessage="@_dialogError"
-                   IsLoading="_isBusy" />
+                   IsLoading="_isWithdrawing" />
 
     <ChangeNominationDialog @ref="_changeDialog" MeetSlug="@Slug" WeightClassChangesClose="_page.Deadlines.WeightClassChangesClose" OnSaved="LoadAsync" />
 
@@ -232,15 +110,27 @@ else
 @code {
     private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
 
+    private static readonly System.Globalization.CompareInfo IcelandicCompare = new System.Globalization.CultureInfo("is-IS").CompareInfo;
+
     private readonly Dictionary<string, string> _ageChoice = [];
     private readonly Dictionary<string, int> _weightChoice = [];
     private readonly HashSet<string> _prefilled = [];
 
+    // The rows whose request is being sent; only they are busy.
+    private readonly HashSet<string> _busy = [];
+
+    // Lifters registered from the member list on this visit, with the list they were in; their rows stay in place.
+    private readonly Dictionary<string, ClubLifterList> _registeredHere = [];
+
+    private List<string> _memberOrder = [];
+    private int _loads;
     private bool _meLoaded;
     private bool _isGlobalAdmin;
     private MeetNominations? _page;
     private bool _loadFailed;
-    private bool _isBusy;
+    private bool _isWithdrawing;
+    private bool _showNotRecent;
+    private string _search = string.Empty;
     private string? _message;
     private string? _dialogError;
     private ConfirmDialog? _withdrawDialog;
@@ -256,6 +146,10 @@ else
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private bool IsOpen => _page?.Window == NominationWindow.Open;
+
+    private string SearchText => _search.Trim();
 
     // A global admin sees every club's registrations, also one who administers a club.
     protected override async Task OnInitializedAsync()
@@ -285,6 +179,189 @@ else
         return string.Join(" · ", parts);
     }
 
+    private RenderFragment MembersSection(MeetNominations meet) => __builder =>
+    {
+        List<MemberRow> rows = SearchText.Length > 0 ? SearchRows(meet) : MemberRows(meet, ClubLifterList.Open);
+        List<MemberRow> notRecent = SearchText.Length > 0 ? [] : MemberRows(meet, ClubLifterList.NotRecent);
+
+        <div class="claims-heading registrations-others-head">
+            <h2 id="adrir" class="registrations-others-heading">@NominationText.MembersHeading</h2>
+            <button type="button" class="claim-btn add-club-lifter" @onclick="ShowNewLifterDialog">Bæta við nýjum keppanda</button>
+        </div>
+
+        <input type="search" class="registrations-search" aria-label="@NominationText.SearchByName" placeholder="@NominationText.SearchByName" @bind="_search" @bind:event="oninput" />
+
+        <div class="claim-card">
+            @if (rows.Count == 0)
+            {
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title registrations-empty">@(SearchText.Length > 0 ? "Enginn fannst" : NominationText.NobodyToRegister)</div>
+                    </div>
+                </div>
+            }
+            @foreach (MemberRow row in rows)
+            {
+                @Row(row)
+            }
+        </div>
+
+        @if (notRecent.Count > 0)
+        {
+            <button type="button" class="registrations-fold" aria-expanded="@(_showNotRecent ? "true" : "false")" @onclick="() => _showNotRecent = !_showNotRecent">
+                <span>@NominationText.NotRecent(notRecent.Count)</span>
+                <span aria-hidden="true">@(_showNotRecent ? "▴" : "▾")</span>
+            </button>
+
+            @if (_showNotRecent)
+            {
+                <div class="claim-card">
+                    @foreach (MemberRow row in notRecent)
+                    {
+                        @Row(row)
+                    }
+                </div>
+            }
+        }
+    };
+
+    private RenderFragment Row(MemberRow row) => __builder =>
+    {
+        <ClubLifterRow @key="row.Slug"
+                       Lifter="row.Lifter"
+                       Registered="row.Registered"
+                       Request="row.Request"
+                       AgeGroups="_page!.AgeGroups"
+                       CanRegister="IsOpen"
+                       CanWithdraw="_page.CanWithdraw"
+                       IsBusy="_busy.Contains(row.Slug)"
+                       AgeCategory="row.Lifter is null ? null : ChosenAgeCategory(row.Lifter)"
+                       WeightCategoryId="ChosenWeight(row.Slug)"
+                       ClassHint="@(row.Lifter is null ? null : ClassHint(row.Lifter))"
+                       OnAgeCategoryChosen="slug => ChooseAgeCategory(row.Lifter!, slug)"
+                       OnWeightCategoryChosen="value => ChooseWeightCategory(row.Lifter!, value)"
+                       OnRegister="() => RegisterAsync(row.Lifter!, row.List)"
+                       OnAddKennitala="() => ShowKennitalaDialog(row.Lifter!)"
+                       OnCorrectDate="() => ShowCorrectDialog(row.Lifter!)"
+                       OnChange="() => ShowChangeDialog(row.Registered!)"
+                       OnWithdraw="() => ShowWithdrawDialog(row.Registered!)" />
+    };
+
+    private RenderFragment RegisteredSection(MeetNominations meet) => __builder =>
+    {
+        <div class="claims-heading">
+            <h2 id="skradir">Skráðir</h2>
+            <span class="claim-pill">@meet.Registered.Count</span>
+        </div>
+
+        <div class="claim-card">
+            @if (meet.Registered.Count == 0)
+            {
+                <div class="claim-row">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">Enginn skráður</div>
+                    </div>
+                </div>
+            }
+            @foreach (RegisteredLifter lifter in meet.Registered)
+            {
+                bool busy = _busy.Contains(lifter.AthleteSlug);
+                <div class="claim-row registered-lifter" @key="lifter.NominationId">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title">@lifter.Name</div>
+                        <div class="claim-row-meta">@RegisteredMeta(lifter)<NominationMarksView Marks="lifter.Marks" AgeGroups="meet.AgeGroups" /></div>
+                    </div>
+                    @if (lifter.CanChange || meet.CanWithdraw)
+                    {
+                        <div class="claim-actions">
+                            @if (lifter.CanChange)
+                            {
+                                <button type="button" class="claim-btn registered-change" disabled="@busy" @onclick="() => ShowChangeDialog(lifter)">Breyta</button>
+                            }
+                            @if (meet.CanWithdraw)
+                            {
+                                <button type="button" class="claim-btn claim-btn--danger" disabled="@busy" @onclick="() => ShowWithdrawDialog(lifter)">Afturkalla</button>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    };
+
+    private static RenderFragment RemovedSection(MeetNominations meet) => __builder =>
+    {
+        @if (meet.Removed.Count > 0)
+        {
+            <div class="claims-heading">
+                <h2 id="fjarlaegdir">Fjarlægðar skráningar</h2>
+            </div>
+
+            <div class="claim-card">
+                @foreach (RemovedLifter lifter in meet.Removed)
+                {
+                    <div class="claim-row removed-lifter" @key="lifter.NominationId">
+                        <div class="claim-row-text">
+                            <div class="claim-row-title">@lifter.Name</div>
+                            <div class="claim-row-meta">
+                                @lifter.AgeCategory · @NominationText.WeightClass(lifter.WeightCategory)
+                                <span class="claim-pill claim-pill--rejected">@NominationText.RemovedByKraft</span>
+                                <span class="removed-lifter-reason"> @lifter.Reason</span>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    };
+
+    // The club's other lifters in one list, in the order last shown, with lifters registered here in their old place.
+    private List<MemberRow> MemberRows(MeetNominations meet, ClubLifterList list)
+    {
+        Dictionary<string, ClubLifter> others = meet.Others.ToDictionary(l => l.AthleteSlug);
+        Dictionary<string, RegisteredLifter> registered = meet.Registered.ToDictionary(l => l.AthleteSlug);
+        List<MemberRow> rows = [];
+
+        foreach (string slug in _memberOrder)
+        {
+            if (others.TryGetValue(slug, out ClubLifter? lifter))
+            {
+                ClubLifterList lifterList = ClubLifterLists.Of(lifter);
+
+                if (lifterList == list)
+                {
+                    rows.Add(new MemberRow(slug, lifterList, Lifter: lifter));
+                }
+            }
+            else if (_registeredHere.TryGetValue(slug, out ClubLifterList registeredFrom)
+                && registeredFrom == list
+                && registered.TryGetValue(slug, out RegisteredLifter? registeredLifter))
+            {
+                rows.Add(new MemberRow(slug, registeredFrom, Registered: registeredLifter));
+            }
+        }
+
+        return rows;
+    }
+
+    // Every match, wherever it belongs: the open list, the fold, the hidden refused, the registered and those who asked.
+    private List<MemberRow> SearchRows(MeetNominations meet)
+    {
+        List<MemberRow> members = [.. MemberRows(meet, ClubLifterList.Open), .. MemberRows(meet, ClubLifterList.NotRecent), .. MemberRows(meet, ClubLifterList.Hidden)];
+        HashSet<string> shown = [.. members.Select(r => r.Slug)];
+
+        IEnumerable<MemberRow> registered = meet.Registered
+            .Where(l => !shown.Contains(l.AthleteSlug))
+            .Select(l => new MemberRow(l.AthleteSlug, ClubLifterList.Hidden, Registered: l));
+        IEnumerable<MemberRow> requesting = meet.Requests
+            .Select(r => new MemberRow(r.AthleteSlug, ClubLifterList.Hidden, Request: r));
+
+        return [.. members.Concat(registered).Concat(requesting).Where(r => Matches(r.Name))];
+    }
+
+    private bool Matches(string name) =>
+        IcelandicCompare.IndexOf(name, SearchText, System.Globalization.CompareOptions.IgnoreCase) >= 0;
+
     private async Task LoadAsync()
     {
         if (MyAthleteState.AdministeredClub is not CurrentUserClub club)
@@ -292,19 +369,65 @@ else
             return;
         }
 
-        _loadFailed = false;
+        // Several rows may each reload after their request; only the latest reload is shown.
+        int load = ++_loads;
 
         try
         {
             HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Slug}/nominations?club={club.Slug}");
             response.EnsureSuccessStatusCode();
-            _page = await response.Content.ReadFromJsonAsync<MeetNominations>();
+            MeetNominations? page = await response.Content.ReadFromJsonAsync<MeetNominations>();
+
+            if (load != _loads)
+            {
+                return;
+            }
+
+            _loadFailed = false;
+            _page = page;
+            OrderMembers();
             PrefillSuggestedClasses();
         }
         catch (HttpRequestException)
         {
-            _loadFailed = true;
+            if (load == _loads)
+            {
+                _loadFailed = true;
+            }
         }
+    }
+
+    // The server's order, with each lifter registered here put back after the lifter shown before them.
+    private void OrderMembers()
+    {
+        List<string> next = [.. (_page?.Others ?? []).Select(l => l.AthleteSlug)];
+
+        for (int i = 0; i < _memberOrder.Count; i++)
+        {
+            string slug = _memberOrder[i];
+
+            if (!_registeredHere.ContainsKey(slug) || next.Contains(slug))
+            {
+                continue;
+            }
+
+            int position = 0;
+
+            for (int j = i - 1; j >= 0; j--)
+            {
+                int before = next.IndexOf(_memberOrder[j]);
+
+                if (before >= 0)
+                {
+                    position = before + 1;
+                    break;
+                }
+            }
+
+            next.Insert(position, slug);
+        }
+
+        _memberOrder = next;
     }
 
     // The suggestion only sets a lifter's first class, so a reload does not undo what the admin chose.
@@ -341,10 +464,8 @@ else
             ? lifter.Options.FirstOrDefault(o => o.Slug == slug)
             : lifter.Options.FirstOrDefault();
 
-    private string ChosenWeightValue(ClubLifter lifter) =>
-        _weightChoice.TryGetValue(lifter.AthleteSlug, out int id)
-            ? id.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : string.Empty;
+    private int? ChosenWeight(string slug) =>
+        _weightChoice.TryGetValue(slug, out int id) ? id : null;
 
     private void ChooseAgeCategory(ClubLifter lifter, string? slug)
     {
@@ -376,16 +497,17 @@ else
         }
     }
 
-    private async Task RegisterAsync(ClubLifter lifter)
+    private async Task RegisterAsync(ClubLifter lifter, ClubLifterList list)
     {
         NominationAgeCategoryOption? ageCategory = ChosenAgeCategory(lifter);
 
-        if (ageCategory is null || !_weightChoice.TryGetValue(lifter.AthleteSlug, out int weightCategoryId))
+        if (ageCategory is null
+            || !_weightChoice.TryGetValue(lifter.AthleteSlug, out int weightCategoryId)
+            || !_busy.Add(lifter.AthleteSlug))
         {
             return;
         }
 
-        _isBusy = true;
         _message = null;
 
         try
@@ -394,7 +516,11 @@ else
                 $"/meets/{Slug}/nominations",
                 new CreateNominationCommand(lifter.AthleteSlug, ageCategory.Slug, weightCategoryId));
 
-            if (!response.IsSuccessStatusCode)
+            if (response.IsSuccessStatusCode)
+            {
+                _registeredHere[lifter.AthleteSlug] = list;
+            }
+            else
             {
                 _message = await RefusalMessageAsync(response, lifter);
             }
@@ -407,7 +533,7 @@ else
         }
         finally
         {
-            _isBusy = false;
+            _busy.Remove(lifter.AthleteSlug);
         }
     }
 
@@ -451,7 +577,7 @@ else
             return;
         }
 
-        _isBusy = true;
+        _isWithdrawing = true;
         _dialogError = null;
 
         try
@@ -464,6 +590,7 @@ else
                 return;
             }
 
+            _registeredHere.Remove(_withdrawLifter.AthleteSlug);
             await (_withdrawDialog?.CloseAsync() ?? Task.CompletedTask);
             await LoadAsync();
         }
@@ -473,7 +600,7 @@ else
         }
         finally
         {
-            _isBusy = false;
+            _isWithdrawing = false;
         }
     }
 
@@ -512,5 +639,15 @@ else
         {
             return null;
         }
+    }
+
+    private sealed record class MemberRow(
+        string Slug,
+        ClubLifterList List,
+        ClubLifter? Lifter = null,
+        RegisteredLifter? Registered = null,
+        NominationRequest? Request = null)
+    {
+        internal string Name => Lifter?.Name ?? Registered?.Name ?? Request?.Name ?? string.Empty;
     }
 }

@@ -1,0 +1,539 @@
+{
+  "meetSlug": "visual-review-meet",
+  "meetTitle": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum",
+  "startDate": "2027-02-06",
+  "isChampionship": true,
+  "ageGroups": 1,
+  "registrationOpensOn": "2027-01-06",
+  "deadlines": {
+    "registrationCloses": "2027-01-16",
+    "weightClassChangesClose": "2027-01-23"
+  },
+  "window": 2,
+  "canWithdraw": true,
+  "clubSlug": "stjarnan",
+  "clubTitle": "Stjarnan",
+  "registered": [
+    {
+      "nominationId": 8,
+      "athleteSlug": "birta",
+      "name": "Birta Sveinsdóttir",
+      "birthYear": 2008,
+      "ageCategorySlug": "junior",
+      "ageCategory": "Unglingaflokkur",
+      "weightCategoryId": 7,
+      "weightCategory": "76",
+      "canChange": true,
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        },
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
+    },
+    {
+      "nominationId": 9,
+      "athleteSlug": "eva",
+      "name": "Eva Ármannsdóttir",
+      "birthYear": 2007,
+      "ageCategorySlug": "junior",
+      "ageCategory": "Unglingaflokkur",
+      "weightCategoryId": 6,
+      "weightCategory": "69",
+      "canChange": true,
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        },
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
+    },
+    {
+      "nominationId": 7,
+      "athleteSlug": "katrin",
+      "name": "Katrín Jónsdóttir",
+      "birthYear": 2005,
+      "ageCategorySlug": "junior",
+      "ageCategory": "Unglingaflokkur",
+      "weightCategoryId": 3,
+      "weightCategory": "63",
+      "canChange": true,
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        },
+        {
+          "slug": "open",
+          "title": "Opinn flokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "marks": {
+        "registeredAfterDeadline": false,
+        "hasBoardExemption": false,
+        "kennitalaMissing": false,
+        "ineligibility": [],
+        "joinedOn": null,
+        "memberRequiredFrom": "2027-01-06"
+      }
+    }
+  ],
+  "others": [
+    {
+      "athleteSlug": "embla",
+      "name": "Embla Sigurðardóttir",
+      "birthYear": 2005,
+      "status": 0,
+      "refusals": [],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "suggestedWeightCategoryId": 7,
+      "suggestedFromMeetOn": "2026-10-03",
+      "isRecent": true
+    },
+    {
+      "athleteSlug": "lilja-ros",
+      "name": "Lilja Rós Arnardóttir",
+      "birthYear": 2006,
+      "status": 0,
+      "refusals": [],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "suggestedWeightCategoryId": 99,
+      "suggestedFromMeetOn": "2025-05-17",
+      "isRecent": true
+    },
+    {
+      "athleteSlug": "nanna",
+      "name": "Nanna Ólafsdóttir",
+      "birthYear": 2009,
+      "status": 0,
+      "refusals": [],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "isRecent": true
+    },
+    {
+      "athleteSlug": "ragnheidur",
+      "name": "Ragnheiður Gísladóttir",
+      "birthYear": 2004,
+      "status": 0,
+      "refusals": [],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "suggestedWeightCategoryId": null,
+      "suggestedFromMeetOn": null,
+      "isRecent": false
+    },
+    {
+      "athleteSlug": "solveig",
+      "name": "Sólveig Kristjánsdóttir",
+      "birthYear": 2003,
+      "status": 0,
+      "refusals": [],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "suggestedWeightCategoryId": null,
+      "suggestedFromMeetOn": null,
+      "isRecent": false
+    },
+    {
+      "athleteSlug": "thora",
+      "name": "Þóra Magnúsdóttir",
+      "birthYear": 2006,
+      "status": 0,
+      "refusals": [],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 3,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 8,
+              "title": "84"
+            }
+          ]
+        }
+      ],
+      "suggestedWeightCategoryId": null,
+      "suggestedFromMeetOn": null,
+      "isRecent": false
+    },
+    {
+      "athleteSlug": "freyja",
+      "name": "Freyja Einarsdóttir",
+      "birthYear": 2006,
+      "status": 1,
+      "refusals": [
+        "Nominations.KennitalaMissing"
+      ],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [],
+      "isRecent": false
+    },
+    {
+      "athleteSlug": "sara",
+      "name": "Sara Pálsdóttir",
+      "birthYear": null,
+      "status": 1,
+      "refusals": [
+        "Nominations.DateOfBirthMissing",
+        "Nominations.KennitalaMissing"
+      ],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [],
+      "isRecent": true
+    },
+    {
+      "athleteSlug": "hildur",
+      "name": "Hildur Björnsdóttir",
+      "birthYear": 2004,
+      "status": 2,
+      "refusals": [
+        "Nominations.MembershipTooShort"
+      ],
+      "joinedOn": "2026-12-01",
+      "memberRequiredFrom": "2026-11-06",
+      "options": [],
+      "correctableEntry": {
+        "clubHistoryEntryId": 41,
+        "clubId": 4,
+        "startDate": "2026-12-01"
+      },
+      "isRecent": false
+    },
+    {
+      "athleteSlug": "lilja",
+      "name": "Lilja Karlsdóttir",
+      "birthYear": 2005,
+      "status": 2,
+      "refusals": [
+        "Nominations.AthleteBanned"
+      ],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [],
+      "isRecent": true
+    },
+    {
+      "athleteSlug": "anna",
+      "name": "Anna Prófdóttir",
+      "birthYear": 1990,
+      "status": 2,
+      "refusals": [
+        "Nominations.AgeGroupNotOffered"
+      ],
+      "joinedOn": null,
+      "memberRequiredFrom": "2026-11-06",
+      "options": [],
+      "isRecent": false
+    }
+  ],
+  "removed": [],
+  "requests": [
+    {
+      "nominationId": 61,
+      "athleteSlug": "gudrun-helgadottir",
+      "name": "Guðrún Helgadóttir",
+      "birthYear": 2006,
+      "clubTitle": "Stjarnan",
+      "requestedOn": "2027-01-08",
+      "ageCategorySlug": "junior",
+      "ageCategory": "Unglingaflokkur",
+      "weightCategoryId": 5,
+      "weightCategory": "69",
+      "options": [
+        {
+          "slug": "junior",
+          "title": "Unglingaflokkur",
+          "weightCategories": [
+            {
+              "weightCategoryId": 4,
+              "title": "63"
+            },
+            {
+              "weightCategoryId": 5,
+              "title": "69"
+            },
+            {
+              "weightCategoryId": 6,
+              "title": "76"
+            },
+            {
+              "weightCategoryId": 7,
+              "title": "84"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

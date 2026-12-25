@@ -17,9 +17,14 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
 
 internal static class AthleteClaimTestApi
 {
-    internal static async Task<string> CreateAthleteAsync(HttpClient adminClient, DateOnly? dateOfBirth = null, int? clubId = null, DateOnly? clubStartDate = null)
+    internal static async Task<string> CreateAthleteAsync(HttpClient adminClient, DateOnly? dateOfBirth = null, int? clubId = null, DateOnly? clubStartDate = null, string? firstName = null)
     {
         CreateAthleteCommandBuilder builder = new();
+
+        if (firstName is not null)
+        {
+            builder.WithFirstName(firstName);
+        }
 
         if (clubId is not null)
         {
