@@ -17,6 +17,8 @@ internal static class NominationText
     internal const string RefereesReminder = "Félög með 5 keppendur eða fleiri þurfa líka að útvega dómara.";
     internal const string OnlyKraftRegistersAgain = "Skráningu er lokið, svo aðeins KRAFT getur skráð keppandann aftur.";
     internal const string RegisteredAfterDeadline = "Skráð eftir frest";
+    internal const string NoRecentResult = "Engin nýleg úrslit, veldu þyngdarflokk";
+    internal const string ChooseWeightClass = "Veldu þyngdarflokk";
     internal const string BoardExemption = "Undanþága stjórnar";
     internal const string KennitalaMissingMark = "Kennitölu vantar";
     internal const string NoLongerEligible = "Ekki lengur hlutgengur";

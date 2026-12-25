@@ -152,13 +152,18 @@ else
                 <div class="claim-row-text">
                     <div class="claim-row-title">@lifter.Name</div>
                     <div class="claim-row-meta">
+                        @{ string? classHint = ClassHint(lifter); }
                         @if (lifter.BirthYear is int year)
                         {
                             <text>@year</text>
-                            @if (lifter.Status != ClubLifterStatus.Registrable)
+                            @if (lifter.Status != ClubLifterStatus.Registrable || classHint is not null)
                             {
                                 <text> · </text>
                             }
+                        }
+                        @if (classHint is not null)
+                        {
+                            @classHint
                         }
                         @if (lifter.Status == ClubLifterStatus.Refused)
                         {
@@ -229,6 +234,7 @@ else
 
     private readonly Dictionary<string, string> _ageChoice = [];
     private readonly Dictionary<string, int> _weightChoice = [];
+    private readonly HashSet<string> _prefilled = [];
 
     private bool _meLoaded;
     private bool _isGlobalAdmin;
@@ -293,11 +299,41 @@ else
             HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Slug}/nominations?club={club.Slug}");
             response.EnsureSuccessStatusCode();
             _page = await response.Content.ReadFromJsonAsync<MeetNominations>();
+            PrefillSuggestedClasses();
         }
         catch (HttpRequestException)
         {
             _loadFailed = true;
         }
+    }
+
+    // The suggestion only sets a lifter's first class, so a reload does not undo what the admin chose.
+    private void PrefillSuggestedClasses()
+    {
+        foreach (ClubLifter lifter in _page?.Others ?? [])
+        {
+            if (!_prefilled.Add(lifter.AthleteSlug) || lifter.SuggestedWeightCategoryId is not int id)
+            {
+                continue;
+            }
+
+            if (ChosenAgeCategory(lifter)?.WeightCategories.Any(w => w.WeightCategoryId == id) == true)
+            {
+                _weightChoice[lifter.AthleteSlug] = id;
+            }
+        }
+    }
+
+    private string? ClassHint(ClubLifter lifter)
+    {
+        if (lifter.Status != ClubLifterStatus.Registrable
+            || _page?.Window != NominationWindow.Open
+            || _weightChoice.ContainsKey(lifter.AthleteSlug))
+        {
+            return null;
+        }
+
+        return lifter.SuggestedWeightCategoryId is null ? NominationText.NoRecentResult : NominationText.ChooseWeightClass;
     }
 
     private NominationAgeCategoryOption? ChosenAgeCategory(ClubLifter lifter) =>

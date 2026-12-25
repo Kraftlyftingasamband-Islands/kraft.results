@@ -88,6 +88,7 @@ internal sealed class GetMeetNominationsHandler(
         bool acceptsChanges = meet.AcceptsChangesOn(today);
         bool marksAbsentees = await dbContext.MarksAbsenteesAsync(meetRow, today, cancellationToken);
         Dictionary<int, CorrectableClubHistoryEntry> correctable = await dbContext.GetCorrectableEntriesAsync(clubId, athleteIds, cancellationToken);
+        Dictionary<int, NominationQueries.SuggestedWeightCategory> suggestions = await dbContext.GetSuggestedWeightCategoriesAsync(athleteIds, today, cancellationToken);
 
         List<RegisteredLifter> registeredLifters = registered
             .Select(r => (Row: r, Lifter: lifterById[r.AthleteId]))
@@ -136,16 +137,12 @@ internal sealed class GetMeetNominationsHandler(
             .OrderBy(x => x.Check.Status)
             .ThenBy(x => active.Contains(x.Lifter.AthleteId) ? 0 : 1)
             .ThenBy(x => x.Lifter.Name, IcelandicOrder)
-            .Select(x => new ClubLifter(
-                x.Lifter.Slug,
-                x.Lifter.Name,
-                BirthYear(x.Lifter.DateOfBirth),
-                x.Check.Status,
-                [.. x.Check.Refusals.Select(r => r.Code)],
-                x.Check.JoinedOn,
-                x.Check.MemberRequiredFrom,
-                x.Check.Status == ClubLifterStatus.Registrable ? classOptions.For(x.Check.EligibleAgeCategorySlugs, x.Lifter.Gender) : [],
-                x.Check.Refusals.Contains(NominationErrors.MembershipTooShort) ? correctable.GetValueOrDefault(x.Lifter.AthleteId) : null))
+            .Select(x => ToClubLifter(
+                x.Lifter,
+                x.Check,
+                classOptions,
+                x.Check.Refusals.Contains(NominationErrors.MembershipTooShort) ? correctable.GetValueOrDefault(x.Lifter.AthleteId) : null,
+                suggestions.GetValueOrDefault(x.Lifter.AthleteId)))
             .ToList();
 
         List<RemovedLifter> removed = await RemovedAsync(meet.MeetId, athleteIds, registeredIds, lifterById, cancellationToken);
@@ -169,6 +166,29 @@ internal sealed class GetMeetNominationsHandler(
     }
 
     private static int? BirthYear(DateOnly? dateOfBirth) => dateOfBirth?.Year;
+
+    private static ClubLifter ToClubLifter(
+        LifterRow lifter,
+        NominationCheck check,
+        NominationClassOptions classOptions,
+        CorrectableClubHistoryEntry? correctableEntry,
+        NominationQueries.SuggestedWeightCategory? suggestion)
+    {
+        bool registrable = check.Status == ClubLifterStatus.Registrable;
+
+        return new ClubLifter(
+            lifter.Slug,
+            lifter.Name,
+            BirthYear(lifter.DateOfBirth),
+            check.Status,
+            [.. check.Refusals.Select(r => r.Code)],
+            check.JoinedOn,
+            check.MemberRequiredFrom,
+            registrable ? classOptions.For(check.EligibleAgeCategorySlugs, lifter.Gender) : [],
+            correctableEntry,
+            registrable ? suggestion?.WeightCategoryId : null,
+            registrable ? suggestion?.MeetOn : null);
+    }
 
     // The club's registrations KRAFT removed, the latest per lifter, unless the lifter is registered again.
     private async Task<List<RemovedLifter>> RemovedAsync(

@@ -206,6 +206,31 @@ internal static class NominationQueries
                 withNomination.Contains(a.AthleteId)));
     }
 
+    // The class of each lifter's latest recent result: one that counts as competing, not disqualified, in a meet that
+    // started on or after 1 January of the previous year. Ties on the start date go to the latest result entered
+    // (DOMAIN.md § Registration).
+    internal static async Task<Dictionary<int, SuggestedWeightCategory>> GetSuggestedWeightCategoriesAsync(
+        this DbContext dbContext,
+        IReadOnlyCollection<int> athleteIds,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        DateTime todayStart = today.ToDateTime(TimeOnly.MinValue);
+        DateTime recentFrom = new DateOnly(today.Year - 1, 1, 1).ToDateTime(TimeOnly.MinValue);
+
+        List<SuggestionRow> rows = await dbContext.Set<Participation>()
+            .Where(p => athleteIds.Contains(p.AthleteId))
+            .Where(Competed.On(todayStart))
+            .Where(p => !p.Disqualified && p.Meet.StartDate >= recentFrom)
+            .Select(p => new SuggestionRow(p.AthleteId, p.ParticipationId, p.WeightCategoryId, p.Meet.StartDate))
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(r => r.AthleteId)
+            .Select(g => g.OrderByDescending(r => r.MeetStartDate).ThenByDescending(r => r.ParticipationId).First())
+            .ToDictionary(r => r.AthleteId, r => new SuggestedWeightCategory(r.WeightCategoryId, DateOnly.FromDateTime(r.MeetStartDate)));
+    }
+
     // The entries a club entered the start date of, per lifter (DOMAIN.md § Club history).
     internal static async Task<ILookup<int, ClubEnteredStartDate>> GetClubEnteredStartDatesAsync(
         this DbContext dbContext,
@@ -246,7 +271,11 @@ internal static class NominationQueries
         int WeightCategoryId,
         string WeightCategory);
 
+    internal sealed record class SuggestedWeightCategory(int WeightCategoryId, DateOnly MeetOn);
+
     internal sealed record class LinkedAthlete(int AthleteId, string Slug, Gender Gender, bool HasKennitala);
+
+    private sealed record class SuggestionRow(int AthleteId, int ParticipationId, int WeightCategoryId, DateTime MeetStartDate);
 
     private sealed record class ClubEnteredRow(int AthleteId, string EnteredBy, DateTime EnteredOn, DateOnly StartDate, DateOnly? PreviousStartDate);
 

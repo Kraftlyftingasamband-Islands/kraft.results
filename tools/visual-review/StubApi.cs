@@ -245,7 +245,8 @@ app.MapGet("/teams/stjarnan/admin-panel", () => clubAdminState switch
 });
 
 // The registration page of Stjarnan for visual-review-meet; POST /visual-review/nominations/closed/{true|false}
-// shows it after the registration deadline.
+// shows it after the registration deadline. Eva and Embla have a suggested class the meet offers, Lilja Rós one it
+// does not, and Nanna no recent result.
 bool nominationsClosed = false;
 app.MapGet("/meets/visual-review-meet/nominations", () => Fixture(nominationsClosed ? "nominations-closed.json" : "nominations.json"));
 app.MapGet("/meets/visual-review-upcoming/nominations", () => Fixture("nominations.json"));
@@ -268,8 +269,8 @@ app.MapGet("/users/me/nominations", () =>
     return myRegistrationsEmpty ? Results.Text("[]", "application/json") : Fixture("my-registrations.json");
 });
 
-// The open meets the lifter may ask to be registered for (/visual-review/claim/2): the upcoming meet and one more,
-// without a kennitala; POST /visual-review/requestable/refused/{true|false} shows both refused for time in a club.
+// The open meets the lifter may ask to be registered for (/visual-review/claim/2): the upcoming meet, with the
+// class of the lifter's latest recent result suggested, and one more without a suggestion, both without a kennitala; POST /visual-review/requestable/refused/{true|false} shows both refused for time in a club.
 bool requestableRefused = false;
 app.MapGet("/users/me/nominations/requestable", () =>
 {

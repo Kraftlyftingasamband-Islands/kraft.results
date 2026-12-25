@@ -36,6 +36,8 @@ internal static class NominationRequestText
             ? $"Félagið þitt samþykkir og skráir þig í síðasta lagi {DisplayFormat.Date(meet.AnswerBy)}."
             : $"Félagið þitt, {meet.ClubTitle}, samþykkir og skráir þig í síðasta lagi {DisplayFormat.Date(meet.AnswerBy)}.";
 
+    internal static string FromLatestMeet(DateOnly meetOn) => $"Úr síðasta mótinu þínu, {DisplayFormat.Date(meetOn)}.";
+
     internal static string OpenUntil(RequestableMeet meet) => $"Skráning er opin til {DisplayFormat.Date(meet.AnswerBy)}";
 
     internal static string AnswerBy(DateOnly lastDay) => $"félagið þarf að svara í síðasta lagi {DisplayFormat.Date(lastDay)}";
