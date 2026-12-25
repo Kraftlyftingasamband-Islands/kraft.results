@@ -6,6 +6,7 @@ using KRAFT.Results.WebApi.Features.Users.Get;
 using KRAFT.Results.WebApi.Features.Users.GetEditDetails;
 using KRAFT.Results.WebApi.Features.Users.GetMe;
 using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequests;
+using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequestsStream;
 using KRAFT.Results.WebApi.Features.Users.Infrastructure;
 using KRAFT.Results.WebApi.Features.Users.Login;
 using KRAFT.Results.WebApi.Features.Users.Update;
@@ -27,6 +28,9 @@ internal static class UserServices
         services.AddScoped<ChangePasswordHandler>();
         services.AddScoped<GetMeHandler>();
         services.AddScoped<GetMyWaitingRequestsHandler>();
+        services.AddSingleton<WaitingRequestsSignal>();
+        services.AddScoped<GetMyWaitingRequestsStreamHandler>();
+        services.AddScoped<WaitingRequestsChangeInterceptor>();
 
         services.AddOptions<JwtOptions>()
             .Configure<IConfiguration>((options, configuration)

@@ -8,6 +8,7 @@ using KRAFT.Results.WebApi.Features.Users.Get;
 using KRAFT.Results.WebApi.Features.Users.GetEditDetails;
 using KRAFT.Results.WebApi.Features.Users.GetMe;
 using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequests;
+using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequestsStream;
 using KRAFT.Results.WebApi.Features.Users.Login;
 using KRAFT.Results.WebApi.Features.Users.Update;
 
@@ -31,6 +32,7 @@ internal static class UserEndpoints
         group.MapChangeClubAdminEndpoint();
         group.MapGetMeEndpoint();
         group.MapGetMyWaitingRequestsEndpoint();
+        group.MapGetMyWaitingRequestsStreamEndpoint();
         group.MapUndoMyAthleteEndpoint();
 
         return endpoints;
