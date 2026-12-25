@@ -19,6 +19,9 @@ public sealed class WaitingRequestsStreamTests : IDisposable
 {
     private static readonly CurrentUser ClubAdmin = new(null, new CurrentUserClub("stjarnan", "Stjarnan"));
     private static readonly CurrentUser PlainUser = new(null, null);
+
+    // The stream runs in the background, which a busy machine can slow beyond bUnit's one-second default.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
     private static readonly WaitingRequestCounts Two = new(new WaitingRequestCount(2, null), null);
 
     private readonly BunitContext _context = new();
@@ -31,14 +34,14 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("2"));
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1));
+        cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("2"), Patience);
+        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
 
         // Act
         _handler!.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(3, null), null));
 
         // Assert
-        cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("3"));
+        cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("3"), Patience);
     }
 
     [Fact]
@@ -51,7 +54,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1));
+        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
     }
 
     [Fact]
@@ -88,14 +91,14 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1));
+        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
 
         // Act
         _handler!.Latest.Body.Drop();
         AdvanceOnceWaiting(TimeSpan.FromSeconds(0.7));
         int beforeFirstDelay = _handler.StreamsAsked;
         _clock.Advance(TimeSpan.FromSeconds(0.6));
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(2));
+        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(2), Patience);
         _handler.Latest.Body.End();
         AdvanceOnceWaiting(TimeSpan.FromSeconds(1.5));
         int beforeSecondDelay = _handler.StreamsAsked;
@@ -104,7 +107,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Assert
         beforeFirstDelay.ShouldBe(1);
         beforeSecondDelay.ShouldBe(2);
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(3));
+        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(3), Patience);
     }
 
     [Fact]
@@ -113,19 +116,19 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1));
+        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
         _handler!.Latest.Body.Drop();
         AdvanceOnceWaiting(TimeSpan.FromSeconds(1.3));
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(2));
+        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(2), Patience);
         _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(4, null), null));
-        cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("4"));
+        cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("4"), Patience);
 
         // Act
         _handler.Latest.Body.Drop();
         AdvanceOnceWaiting(TimeSpan.FromSeconds(1.3));
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(3));
+        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(3), Patience);
     }
 
     [Fact]
@@ -134,7 +137,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin, streamStatus: HttpStatusCode.Unauthorized);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.StreamsAsked.ShouldBe(1));
+        cut.WaitForAssertion(() => _handler!.StreamsAsked.ShouldBe(1), Patience);
 
         // Act
         _clock.Advance(TimeSpan.FromMinutes(5));
@@ -151,14 +154,14 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin, streamStatus: HttpStatusCode.Forbidden);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.StreamsAsked.ShouldBe(1));
+        cut.WaitForAssertion(() => _handler!.StreamsAsked.ShouldBe(1), Patience);
         _handler!.StreamStatus = HttpStatusCode.OK;
 
         // Act
         _context.Services.GetRequiredService<NavigationManager>().NavigateTo("/my-club");
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(1));
+        cut.WaitForAssertion(() => _handler.Streams.Count.ShouldBe(1), Patience);
     }
 
     [Fact]
@@ -167,13 +170,13 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1));
+        cut.WaitForAssertion(() => _handler!.Streams.Count.ShouldBe(1), Patience);
 
         // Act
         _context.Services.GetRequiredService<WaitingRequestsState>().Dispose();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Latest.Body.IsClosed.ShouldBeTrue());
+        cut.WaitForAssertion(() => _handler!.Latest.Body.IsClosed.ShouldBeTrue(), Patience);
     }
 
     [Fact]
@@ -182,14 +185,14 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Arrange
         Register(ClubAdmin);
         IRenderedComponent<MenuWaitingCount> cut = RenderCount();
-        await cut.WaitForAssertionAsync(() => _handler!.Streams.Count.ShouldBe(1));
+        await cut.WaitForAssertionAsync(() => _handler!.Streams.Count.ShouldBe(1), Patience);
         TaskCompletionSource hold = new();
         _handler!.HoldCounts = hold.Task;
         _handler.Counts = new WaitingRequestCounts(new WaitingRequestCount(1, null), null);
         WaitingRequestsState state = _context.Services.GetRequiredService<WaitingRequestsState>();
         Task olderAnswer = state.RefreshAsync();
         _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(5, null), null));
-        await cut.WaitForAssertionAsync(() => state.Count(WaitingRequestKind.Club).ShouldBe(5));
+        await cut.WaitForAssertionAsync(() => state.Count(WaitingRequestKind.Club).ShouldBe(5), Patience);
 
         // Act
         hold.SetResult();

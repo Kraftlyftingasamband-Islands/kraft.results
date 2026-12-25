@@ -185,12 +185,15 @@ public sealed class WaitingRequestsState : IDisposable
             return;
         }
 
+        // Whoever takes the source out of _stream disposes it; StopStream may have taken it already.
         lock (_streamLock)
         {
-            if (_stream == stream)
+            if (_stream != stream)
             {
-                _stream = null;
+                return;
             }
+
+            _stream = null;
         }
 
         stream.Dispose();
