@@ -39,11 +39,17 @@ internal sealed class GetMeetRegisteredLiftersHandler(
         bool hasResults = await dbContext.Set<Participation>()
             .AnyAsync(p => p.MeetId == meetId && p.Attempts.Count > 0, cancellationToken);
 
+        // Registrations become public when registration closes; until then only global admins (KRAFT) see them.
+        if (meet.RegistrationWindow.IsOpenOn(today))
+        {
+            return httpContextService.IsInRole("Admin")
+                ? await RegistrationsAndParticipationsAsync(meet, cancellationToken)
+                : [];
+        }
+
         if (meet.RegistrationWindow.ShowsRegistrationsOn(today, hasResults))
         {
-            List<LifterRow> participations = await ParticipationRowsAsync(meetId, cancellationToken);
-            List<LifterRow> registrations = await RegistrationRowsAsync(meetId, DateOnly.FromDateTime(meet.StartDate), cancellationToken);
-            return ToLifters([.. participations, .. registrations]);
+            return await RegistrationsAndParticipationsAsync(meet, cancellationToken);
         }
 
         // Before registration opens, and on a meet that takes no registrations, an upcoming meet lists its
@@ -73,6 +79,13 @@ internal sealed class GetMeetRegisteredLiftersHandler(
                 r.Country.ToParticipationCountry()))
             .OrderBy(l => l.Athlete, StringComparer.Ordinal)
             .ToList();
+
+    private async Task<List<MeetRegisteredLifter>> RegistrationsAndParticipationsAsync(Meet meet, CancellationToken cancellationToken)
+    {
+        List<LifterRow> participations = await ParticipationRowsAsync(meet.MeetId, cancellationToken);
+        List<LifterRow> registrations = await RegistrationRowsAsync(meet.MeetId, DateOnly.FromDateTime(meet.StartDate), cancellationToken);
+        return ToLifters([.. participations, .. registrations]);
+    }
 
     // A lifter with a participation is listed by it: its class comes from body weight and its club is the one results use.
     private Task<List<LifterRow>> ParticipationRowsAsync(int meetId, CancellationToken cancellationToken) =>

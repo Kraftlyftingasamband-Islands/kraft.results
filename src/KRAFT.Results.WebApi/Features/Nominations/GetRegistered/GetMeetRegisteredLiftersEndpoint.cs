@@ -20,7 +20,7 @@ internal static class GetMeetRegisteredLiftersEndpoint
         .WithTags("Nominations")
         .WithName(Name)
         .WithSummary("Gets the public list of a meet's registered lifters.")
-        .WithDescription("Empty while registration is open. After it closes, the registrations and participations, one row per lifter, until the meet has results.")
+        .WithDescription("While registration is open, empty to everyone but global admins, who get the registrations and participations, one row per lifter. After it closes, the registrations and participations, one row per lifter, until the meet has results.")
         .Produces<IReadOnlyList<MeetRegisteredLifter>>()
         .ProducesProblem(StatusCodes.Status404NotFound);
 

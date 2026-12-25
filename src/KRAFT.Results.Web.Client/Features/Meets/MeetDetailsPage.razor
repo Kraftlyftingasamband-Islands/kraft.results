@@ -39,7 +39,7 @@
 
         <MeetHeaderCard Meet="pageData.Meet"
                         ParticipantCount="HeaderCount(pageData)"
-                        CountsRegistrations="_state == MeetPageState.Registrations"
+                        CountsRegistrations="ListsRegisteredLifters(_state)"
                         Winners="_winners"
                         OnDelete="ShowDeleteDialog" />
 
@@ -67,6 +67,18 @@
                 break;
             case MeetPageState.Upcoming:
                 <div class="meet-message">Mótið fer fram @(Meet is not null ? DisplayFormat.Date(Meet.StartDate) : string.Empty).</div>
+                break;
+            case MeetPageState.RegistrationOpenForAdmin:
+                <RegistrationOpenNotice RegistrationCloses="RegistrationDeadlines.For(pageData.Meet.StartDate).RegistrationCloses" />
+                @if (pageData.RegisteredLifters.Count > 0)
+                {
+                    <h2 id="skradir">Skráðir keppendur</h2>
+                    <MeetRegistrations Lifters="pageData.RegisteredLifters" IsInternational="pageData.Meet.IsInternational" />
+                }
+                else
+                {
+                    <div class="meet-message">Enginn skráður enn.</div>
+                }
                 break;
             case MeetPageState.Registrations:
                 <h2 id="skradir">Skráðir keppendur</h2>
@@ -165,6 +177,9 @@
     {
         Results,
         RegistrationOpen,
+
+        // Only global admins (KRAFT) see who is registered while registration is open.
+        RegistrationOpenForAdmin,
         Upcoming,
         Registrations,
         Unpublished,
@@ -233,6 +248,16 @@
         bool isAdmin = await IsAdminAsync();
         bool showUnpublishedNotice = isAdmin && !meet.PublishedResults;
 
+        if (meet.IsRegistrationOpen && isAdmin)
+        {
+            IReadOnlyList<MeetRegisteredLifter> registered = await ReadRegisteredLiftersAsync(slug);
+
+            // A meet open for registration has no results yet, so the unpublished notice would add nothing.
+            return registered.Count > 0
+                ? RegistrationsPage(meet, MeetPageState.RegistrationOpenForAdmin, registered, showUnpublishedNotice: false)
+                : MessagePage(meet, MeetPageState.RegistrationOpenForAdmin, showUnpublishedNotice: false);
+        }
+
         if (meet.IsRegistrationOpen)
         {
             return MessagePage(meet, MeetPageState.RegistrationOpen, showUnpublishedNotice);
@@ -240,16 +265,11 @@
 
         if (meet.ShowsRegistrations || meet.IsUpcoming)
         {
-            IReadOnlyList<MeetRegisteredLifter> lifters =
-                await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetRegisteredLifter>>($"/meets/{slug}/registered-lifters") ?? [];
+            IReadOnlyList<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(slug);
 
             if (lifters.Count > 0)
             {
-                return MessagePage(meet, MeetPageState.Registrations, showUnpublishedNotice) with
-                {
-                    RegisteredLifters = lifters,
-                    NavLinks = [new SectionNav.SectionNavLink("Skráðir keppendur", "#skradir")],
-                };
+                return RegistrationsPage(meet, MeetPageState.Registrations, lifters, showUnpublishedNotice);
             }
 
             if (meet.IsUpcoming)
@@ -353,9 +373,26 @@
             state,
             showUnpublishedNotice);
 
+    private static MeetPageData RegistrationsPage(
+        MeetDetails meet,
+        MeetPageState state,
+        IReadOnlyList<MeetRegisteredLifter> lifters,
+        bool showUnpublishedNotice) =>
+        MessagePage(meet, state, showUnpublishedNotice) with
+        {
+            RegisteredLifters = lifters,
+            NavLinks = [new SectionNav.SectionNavLink("Skráðir keppendur", "#skradir")],
+        };
+
+    private async Task<IReadOnlyList<MeetRegisteredLifter>> ReadRegisteredLiftersAsync(string slug) =>
+        await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetRegisteredLifter>>($"/meets/{slug}/registered-lifters") ?? [];
+
+    private static bool ListsRegisteredLifters(MeetPageState state) =>
+        state is MeetPageState.Registrations or MeetPageState.RegistrationOpenForAdmin;
+
     // A message page holds no participations, so it shows no count.
     private static int HeaderCount(MeetPageData pageData) =>
-        pageData.State == MeetPageState.Registrations ? pageData.RegisteredLifters.Count : pageData.Participations.Count;
+        ListsRegisteredLifters(pageData.State) ? pageData.RegisteredLifters.Count : pageData.Participations.Count;
 
     private static string RegistrationOpenMessage(MeetDetails meet) =>
         $"Skráning er opin til {DisplayFormat.Date(RegistrationDeadlines.For(meet.StartDate).RegistrationCloses)}. Listi yfir keppendur birtist þegar henni lýkur.";
