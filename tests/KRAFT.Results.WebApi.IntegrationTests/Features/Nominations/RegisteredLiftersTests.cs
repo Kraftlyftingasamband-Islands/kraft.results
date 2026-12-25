@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
@@ -90,6 +91,98 @@ public sealed class RegisteredLiftersTests(CollectionFixture fixture) : IAsyncDi
 
         // Assert
         participations.ShouldNotBeNull().ShouldHaveSingleItem().AthleteSlug.ShouldBe(weighedIn);
+    }
+
+    [Fact]
+    public async Task GlobalAdminReadsRegistrationsAndParticipationsOnce_WhileRegistrationIsOpen()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string registeredOnly = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        string registeredAndWeighedIn = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        string weighedInOnly = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, registeredOnly);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, registeredAndWeighedIn);
+        await AddParticipantAsync(meet, registeredAndWeighedIn);
+        await AddParticipantAsync(meet, weighedInOnly);
+
+        // Act
+        List<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(_admin, meet);
+
+        // Assert
+        lifters.Select(l => l.AthleteSlug).Order().ShouldBe(new[] { registeredOnly, registeredAndWeighedIn, weighedInOnly }.Order());
+        MeetDetails details = (await _admin.GetFromJsonAsync<MeetDetails>($"/meets/{meet}", CancellationToken.None))!;
+        details.IsRegistrationOpen.ShouldBeTrue();
+        details.ShowsRegistrations.ShouldBeFalse();
+        List<MeetSummary>? meets = await _admin.GetFromJsonAsync<List<MeetSummary>>($"/meets?year={details.StartDate.Year}", CancellationToken.None);
+        MeetSummary summary = meets!.Single(m => m.Slug == meet);
+        summary.IsRegistrationOpen.ShouldBeTrue();
+        summary.ShowsRegistrations.ShouldBeFalse();
+        summary.ParticipantCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task AnswersEmptyToVisitorAndClubAdmin_WhileRegistrationIsOpen()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string registered = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        string weighedIn = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, registered);
+        await AddParticipantAsync(meet, weighedIn);
+
+        // Act
+        List<MeetRegisteredLifter> visitorLifters = await ReadRegisteredLiftersAsync(_visitor, meet);
+        List<MeetRegisteredLifter> clubAdminLifters = await ReadRegisteredLiftersAsync(clubAdmin.Client, meet);
+
+        // Assert
+        visitorLifters.ShouldBeEmpty();
+        clubAdminLifters.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task GlobalAdminListLeavesOutWaitingAndDeclinedRequests_WhileRegistrationIsOpen()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string registered = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, registered);
+        string waiting = await RequestRegistrationAsync(clubId, meet);
+        string declined = await RequestRegistrationAsync(clubId, meet);
+        int declinedId = (await NominationTestApi.ReadAsync(clubAdmin.Client, meet)).Requests.Single(r => r.AthleteSlug == declined).NominationId;
+        (await clubAdmin.Client.PostAsJsonAsync(
+            $"/meets/{meet}/nominations/{declinedId}/decline",
+            new DeclineNominationRequestCommand(null),
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        List<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(_admin, meet);
+
+        // Assert
+        lifters.ShouldHaveSingleItem().AthleteSlug.ShouldBe(registered);
+        lifters.ShouldNotContain(l => l.AthleteSlug == waiting);
+    }
+
+    [Fact]
+    public async Task GlobalAdminListLeavesOutWithdrawnRegistration_WhileRegistrationIsOpen()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string kept = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        string withdrawn = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, kept);
+        int withdrawnId = await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, withdrawn);
+        (await NominationTestApi.DeleteAsync(clubAdmin.Client, meet, withdrawnId)).EnsureSuccessStatusCode();
+
+        // Act
+        List<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(_admin, meet);
+
+        // Assert
+        lifters.ShouldHaveSingleItem().AthleteSlug.ShouldBe(kept);
     }
 
     [Fact]
@@ -291,6 +384,22 @@ public sealed class RegisteredLiftersTests(CollectionFixture fixture) : IAsyncDi
     {
         AthleteDetails? details = await _admin.GetFromJsonAsync<AthleteDetails>($"/athletes/{athleteSlug}", CancellationToken.None);
         return details!.ClubShortTitle;
+    }
+
+    // A lifter of the club, signed in and linked to their athlete, asks the club to register them.
+    private async Task<string> RequestRegistrationAsync(int clubId, string meet)
+    {
+        string athlete = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        ClaimTestUser lifter = await AthleteClaimTestApi.CreateSignedInUserAsync(fixture, _admin);
+        _users.Add(lifter);
+        await AthleteClaimTestApi.LinkAsync(_admin, lifter, athlete);
+        int weightCategoryId = await NominationTestApi.AdminOfferedWeightCategoryIdAsync(_admin, meet, athlete);
+        HttpResponseMessage response = await lifter.Client.PostAsJsonAsync(
+            $"/meets/{meet}/nominations/requests",
+            new RequestNominationCommand("open", weightCategoryId),
+            CancellationToken.None);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        return athlete;
     }
 
     private async Task<(int ClubId, ClaimTestUser ClubAdmin)> CreateClubWithAdminAsync()

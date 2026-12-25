@@ -1092,6 +1092,81 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsOpenRegistrationMessageWithoutNamesOrCount_ToSignedInUserWhoIsNotGlobalAdmin()
+    {
+        // Arrange
+        RegisterHttpClient(
+            startDate: new DateOnly(2027, 2, 6),
+            isUpcoming: true,
+            publishedResults: false,
+            isRegistrationOpen: true,
+            registeredLifters: [MakeRegisteredLifter("Anna Jónsdóttir")],
+            isSignedIn: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-message").TextContent.Trim()
+            .ShouldBe("Skráning er opin til 16.01.2027. Listi yfir keppendur birtist þegar henni lýkur."));
+        cut.FindAll("h2#skradir").Count.ShouldBe(0);
+        cut.FindAll(".registration-name").Count.ShouldBe(0);
+        cut.FindAll(".registration-open-notice").Count.ShouldBe(0);
+        cut.FindAll(".meet-header-tags .meet-tag").ShouldNotContain(t => t.TextContent.Contains("skráð", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ShowsRegisteredLiftersWithKraftOnlyNotice_ToGlobalAdminWhileRegistrationIsOpen()
+    {
+        // Arrange
+        RegisterHttpClient(
+            startDate: new DateOnly(2027, 2, 6),
+            isUpcoming: true,
+            publishedResults: false,
+            isRegistrationOpen: true,
+            registeredLifters: [MakeRegisteredLifter("Anna Jónsdóttir"), MakeRegisteredLifter("Jón Jónsson")],
+            isAdmin: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#skradir").TextContent.ShouldBe("Skráðir keppendur"));
+        cut.Find(".registration-open-notice").TextContent.Trim()
+            .ShouldBe("Skráning er opin til 16.01.2027. Aðeins KRAFT sér listann þar til henni lýkur.");
+        cut.FindAll(".registration-name").Select(n => n.TextContent).ShouldBe(["Anna Jónsdóttir", "Jón Jónsson"]);
+        cut.FindAll(".meet-header-tags .meet-tag").ShouldContain(t => t.TextContent == "2 skráðir");
+        cut.FindAll(".section-nav-link").ShouldHaveSingleItem().GetAttribute("href").ShouldBe("/meets/test-meet#skradir");
+        cut.FindAll(".unpublished-notice").Count.ShouldBe(0);
+        cut.FindAll(".meet-message").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsKraftOnlyNoticeAndNobodyRegisteredMessage_ToGlobalAdminWhileRegistrationIsOpenWithNobodyRegistered()
+    {
+        // Arrange
+        RegisterHttpClient(
+            startDate: new DateOnly(2027, 2, 6),
+            isUpcoming: true,
+            publishedResults: false,
+            isRegistrationOpen: true,
+            registeredLifters: [],
+            isAdmin: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-message").TextContent.Trim().ShouldBe("Enginn skráður enn."));
+        cut.Find(".registration-open-notice").TextContent.Trim()
+            .ShouldBe("Skráning er opin til 16.01.2027. Aðeins KRAFT sér listann þar til henni lýkur.");
+        cut.FindAll("h2#skradir").Count.ShouldBe(0);
+        cut.FindAll(".section-nav").Count.ShouldBe(0);
+        cut.FindAll(".unpublished-notice").Count.ShouldBe(0);
+        cut.FindAll(".meet-header-tags .meet-tag").ShouldNotContain(t => t.TextContent.Contains("skráð", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ListsRegisteredLiftersWithRegistrationCount_AfterMeetWithoutResults()
     {
         // Arrange
@@ -1576,7 +1651,8 @@ public sealed class MeetDetailsPageTests : IDisposable
         MeetAgeGroups ageGroups = MeetAgeGroups.None,
         bool isRegistrationOpen = false,
         bool showsRegistrations = false,
-        List<MeetRegisteredLifter>? registeredLifters = null)
+        List<MeetRegisteredLifter>? registeredLifters = null,
+        bool isSignedIn = false)
     {
         MeetDetailsPageMockHandler handler = new(
             participations ?? [],
@@ -1606,6 +1682,10 @@ public sealed class MeetDetailsPageTests : IDisposable
         if (isAdmin)
         {
             authorization.SetAuthorized("admin").SetRoles("Admin");
+        }
+        else if (isSignedIn)
+        {
+            authorization.SetAuthorized("anna");
         }
 
         _context.JSInterop.Mode = JSRuntimeMode.Loose;

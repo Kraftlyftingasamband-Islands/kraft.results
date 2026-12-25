@@ -1,0 +1,6 @@
+<p class="registration-open-notice" role="note">Skráning er opin til @DisplayFormat.Date(RegistrationCloses). Aðeins KRAFT sér listann þar til henni lýkur.</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public DateOnly RegistrationCloses { get; set; }
+}

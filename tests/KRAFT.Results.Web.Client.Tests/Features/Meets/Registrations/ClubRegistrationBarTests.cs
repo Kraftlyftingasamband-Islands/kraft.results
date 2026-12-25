@@ -112,7 +112,9 @@ public sealed class ClubRegistrationBarTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".club-registration-bar .claim-row-title").TextContent.ShouldBe("Öll félög: 31 skráður"));
         cut.Find(".club-registration-bar .claim-row-meta").TextContent.ShouldBe(meta);
-        cut.Find(".club-registration-bar a").GetAttribute("href").ShouldBe($"/meets/{MeetSlug}/registrations");
+        AngleSharp.Dom.IElement link = cut.Find(".club-registration-bar a");
+        link.TextContent.ShouldBe("Sýsla með skráningar");
+        link.GetAttribute("href").ShouldBe($"/meets/{MeetSlug}/registrations");
         _handler!.Requested.ShouldNotContain(r => r.Contains("?club=", StringComparison.Ordinal));
     }
 

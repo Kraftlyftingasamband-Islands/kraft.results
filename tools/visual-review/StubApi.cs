@@ -3,7 +3,8 @@
 // The first four meets serve the same participations: a domestic meet with results, an international
 // meet with results, an upcoming international meet with registered lifters and an old domestic
 // meet whose body weights are unknown. Then a meet with open and age classes, an upcoming domestic meet
-// open for registration, which shows visitors no lifters, and a domestic meet whose registration has closed,
+// open for registration, which shows visitors no lifters and global admins its registered lifters (the stub checks
+// no roles; the page asks only for the Admin role), and a domestic meet whose registration has closed,
 // which lists its registered lifters.
 // The gallery serves many photos for the domestic meet, three for the international meet and
 // none for the old meet; /images stands in for the external image host.
@@ -14,7 +15,7 @@
     ("visual-review-registrations", "meet-registrations.json", "participations.json", "registered-lifters-international.json"),
     ("visual-review-old-meet", "meet-old.json", "participations.json", "participations-empty.json"),
     ("visual-review-open-and-age-classes", "meet-open-and-age-classes.json", "participations-open-and-age-classes.json", "participations-empty.json"),
-    ("visual-review-upcoming", "meet-upcoming.json", "participations-empty.json", "participations-empty.json"),
+    ("visual-review-upcoming", "meet-upcoming.json", "participations-empty.json", "registered-lifters.json"),
     ("visual-review-registered", "meet-registered.json", "participations-empty.json", "registered-lifters.json"),
 ];
 
