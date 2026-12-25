@@ -167,6 +167,25 @@ public sealed class RegisteredLiftersTests(CollectionFixture fixture) : IAsyncDi
     }
 
     [Fact]
+    public async Task GlobalAdminListLeavesOutWithdrawnRegistration_WhileRegistrationIsOpen()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string kept = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        string withdrawn = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, kept);
+        int withdrawnId = await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, withdrawn);
+        (await NominationTestApi.DeleteAsync(clubAdmin.Client, meet, withdrawnId)).EnsureSuccessStatusCode();
+
+        // Act
+        List<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(_admin, meet);
+
+        // Assert
+        lifters.ShouldHaveSingleItem().AthleteSlug.ShouldBe(kept);
+    }
+
+    [Fact]
     public async Task ListsRegistrationWithClassAndClubOnMeetDate_DayAfterRegistrationCloses()
     {
         // Arrange
