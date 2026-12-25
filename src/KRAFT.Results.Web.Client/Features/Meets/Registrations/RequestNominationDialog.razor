@@ -6,15 +6,15 @@
 
 <dialog id="@DialogId" class="nomination-dialog-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
     <form class="nomination-dialog-content" @onsubmit="SendAsync">
-        <h2 id="@($"{DialogId}-title")" class="nomination-dialog-title">@NominationRequestText.Ask</h2>
+        <h2 id="@($"{DialogId}-title")" class="nomination-dialog-title">@(_request is null ? NominationRequestText.Ask : NominationRequestText.ChangeTitle)</h2>
 
-        @if (_meet is not null)
+        @if (_meetTitle is not null)
         {
-            <p class="nomination-dialog-lifter request-nomination-meet">@_meet.MeetTitle, @DisplayFormat.Date(_meet.StartDate)</p>
+            <p class="nomination-dialog-lifter request-nomination-meet">@_meetTitle, @DisplayFormat.Date(_startDate)</p>
 
             <label class="form-label" for="@($"{DialogId}-age")">Aldursflokkur</label>
             <select id="@($"{DialogId}-age")" class="nomination-dialog-select" aria-label="Aldursflokkur" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
-                @foreach (NominationAgeCategoryOption option in _meet.Options)
+                @foreach (NominationAgeCategoryOption option in _options)
                 {
                     <option value="@option.Slug">@option.Title</option>
                 }
@@ -29,12 +29,12 @@
                 }
             </select>
 
-            @if (_prefilledWeightCategoryId is not null && _prefilledWeightCategoryId == _weightCategoryId && _meet.SuggestedFromMeetOn is DateOnly meetOn)
+            @if (_prefilledWeightCategoryId is not null && _prefilledWeightCategoryId == _weightCategoryId && _meet?.SuggestedFromMeetOn is DateOnly meetOn)
             {
                 <p class="nomination-dialog-hint request-nomination-suggested">@NominationRequestText.FromLatestMeet(meetOn)</p>
             }
 
-            @if (!_meet.HasKennitala)
+            @if (NeedsKennitala)
             {
                 <label class="form-label" for="@($"{DialogId}-kennitala")">Kennitala</label>
                 <input id="@($"{DialogId}-kennitala")" class="nomination-dialog-input request-nomination-kennitala" placeholder="000000-0000" inputmode="numeric" autocomplete="off" value="@_kennitala" @oninput="e => _kennitala = e.Value?.ToString() ?? string.Empty" />
@@ -57,7 +57,12 @@
 @code {
     private const string DialogId = "request-nomination-dialog";
 
+    // Asking names the meet; changing names the waiting request instead.
     private RequestableMeet? _meet;
+    private MyRegistration? _request;
+    private string? _meetTitle;
+    private DateOnly _startDate;
+    private IReadOnlyList<NominationAgeCategoryOption> _options = [];
     private string? _ageCategorySlug;
     private int? _weightCategoryId;
     private int? _prefilledWeightCategoryId;
@@ -68,18 +73,44 @@
     [Parameter]
     public EventCallback OnSent { get; set; }
 
-    private NominationAgeCategoryOption? ChosenAgeCategory => _meet?.Options.FirstOrDefault(o => o.Slug == _ageCategorySlug);
+    private NominationAgeCategoryOption? ChosenAgeCategory => _options.FirstOrDefault(o => o.Slug == _ageCategorySlug);
 
     private string WeightValue => _weightCategoryId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
-    private bool CanSend => _weightCategoryId is not null && (_meet?.HasKennitala == true || !string.IsNullOrWhiteSpace(_kennitala));
+    // The kennitala is asked for only with the first request; a waiting request already passed that step.
+    private bool NeedsKennitala => _meet is { HasKennitala: false };
+
+    private bool CanSend => _weightCategoryId is not null && (!NeedsKennitala || !string.IsNullOrWhiteSpace(_kennitala));
 
     public async Task ShowAsync(RequestableMeet meet)
     {
         _meet = meet;
+        _request = null;
+        _meetTitle = meet.MeetTitle;
+        _startDate = meet.StartDate;
+        _options = meet.Options;
         _ageCategorySlug = meet.Options.FirstOrDefault()?.Slug;
         _prefilledWeightCategoryId = Offers(ChosenAgeCategory, meet.SuggestedWeightCategoryId) ? meet.SuggestedWeightCategoryId : null;
         _weightCategoryId = _prefilledWeightCategoryId;
+        await OpenAsync();
+    }
+
+    // Opens on the classes the lifter asked for, so sending unchanged keeps them.
+    public async Task ShowEditAsync(MyRegistration request)
+    {
+        _meet = null;
+        _request = request;
+        _meetTitle = request.MeetTitle;
+        _startDate = request.StartDate;
+        _options = request.Options;
+        _ageCategorySlug = request.Options.Any(o => o.Slug == request.AgeCategorySlug) ? request.AgeCategorySlug : request.Options.FirstOrDefault()?.Slug;
+        _prefilledWeightCategoryId = null;
+        _weightCategoryId = Offers(ChosenAgeCategory, request.WeightCategoryId) ? request.WeightCategoryId : null;
+        await OpenAsync();
+    }
+
+    private async Task OpenAsync()
+    {
         _kennitala = string.Empty;
         _errorMessage = null;
         StateHasChanged();
@@ -107,6 +138,12 @@
 
     private async Task SendAsync()
     {
+        if (_request is not null)
+        {
+            await SendChangeAsync(_request);
+            return;
+        }
+
         if (_meet is null || _ageCategorySlug is null || _weightCategoryId is not int weightCategoryId || !CanSend)
         {
             return;
@@ -130,6 +167,43 @@
             }
 
             _errorMessage = await NominationRequestText.ErrorMessageForAsync(response, _meet);
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = NominationRequestText.Failed;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task SendChangeAsync(MyRegistration request)
+    {
+        if (_ageCategorySlug is null || _weightCategoryId is not int weightCategoryId)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PutAsJsonAsync(
+                $"/meets/{request.MeetSlug}/nominations/requests/{request.NominationId}",
+                new ChangeNominationRequestCommand(_ageCategorySlug, weightCategoryId));
+
+            if (response.IsSuccessStatusCode)
+            {
+                await CloseAsync();
+                await OnSent.InvokeAsync();
+                return;
+            }
+
+            // Answered or lapsed in the meantime: the host shows the request as it now stands.
+            _errorMessage = NominationRequestText.Failed;
+            await OnSent.InvokeAsync();
         }
         catch (HttpRequestException)
         {

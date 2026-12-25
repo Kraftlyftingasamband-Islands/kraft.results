@@ -13,7 +13,10 @@
     "memberRequiredFrom": "2027-01-13",
     "nominationId": 90,
     "answerBy": "2027-01-23",
-    "declineReason": null
+    "declineReason": null,
+    "ageCategorySlug": "open",
+    "weightCategoryId": 5,
+    "options": []
   },
   {
     "meetSlug": "visual-review-waiting",
@@ -29,7 +32,37 @@
     "memberRequiredFrom": "2027-01-27",
     "nominationId": 91,
     "answerBy": "2027-02-06",
-    "declineReason": null
+    "declineReason": null,
+    "ageCategorySlug": "open",
+    "weightCategoryId": 5,
+    "options": [
+      {
+        "slug": "open",
+        "title": "Opinn flokkur",
+        "weightCategories": [
+          {
+            "weightCategoryId": 3,
+            "title": "57"
+          },
+          {
+            "weightCategoryId": 4,
+            "title": "63"
+          },
+          {
+            "weightCategoryId": 5,
+            "title": "69"
+          },
+          {
+            "weightCategoryId": 6,
+            "title": "76"
+          },
+          {
+            "weightCategoryId": 7,
+            "title": "84"
+          }
+        ]
+      }
+    ]
   },
   {
     "meetSlug": "visual-review-upcoming",
@@ -45,7 +78,10 @@
     "memberRequiredFrom": "2027-01-27",
     "nominationId": 100,
     "answerBy": "2027-01-27",
-    "declineReason": null
+    "declineReason": null,
+    "ageCategorySlug": "open",
+    "weightCategoryId": 5,
+    "options": []
   },
   {
     "meetSlug": "visual-review-meet",
@@ -61,7 +97,10 @@
     "memberRequiredFrom": "2027-02-20",
     "nominationId": 101,
     "answerBy": "2027-02-20",
-    "declineReason": null
+    "declineReason": null,
+    "ageCategorySlug": "open",
+    "weightCategoryId": 5,
+    "options": []
   },
   {
     "meetSlug": "visual-review-registered",
@@ -79,7 +118,10 @@
     "memberRequiredFrom": "2027-03-10",
     "nominationId": 102,
     "answerBy": "2027-03-10",
-    "declineReason": null
+    "declineReason": null,
+    "ageCategorySlug": "open",
+    "weightCategoryId": 5,
+    "options": []
   },
   {
     "meetSlug": "visual-review-old-meet",
@@ -95,6 +137,9 @@
     "memberRequiredFrom": "2027-04-08",
     "nominationId": 103,
     "answerBy": "2027-04-08",
-    "declineReason": null
+    "declineReason": null,
+    "ageCategorySlug": "open",
+    "weightCategoryId": 6,
+    "options": []
   }
 ]

@@ -1,5 +1,6 @@
 using KRAFT.Results.WebApi.Features.Nominations.Approve;
 using KRAFT.Results.WebApi.Features.Nominations.Change;
+using KRAFT.Results.WebApi.Features.Nominations.ChangeRequest;
 using KRAFT.Results.WebApi.Features.Nominations.CheckCandidate;
 using KRAFT.Results.WebApi.Features.Nominations.Create;
 using KRAFT.Results.WebApi.Features.Nominations.Decline;
@@ -33,6 +34,7 @@ internal static class NominationEndpoints
         group.MapCheckNominationCandidateEndpoint();
         group.MapGetAwaitingWeighInEndpoint();
         group.MapRequestNominationEndpoint();
+        group.MapChangeNominationRequestEndpoint();
         group.MapWithdrawNominationRequestEndpoint();
         group.MapApproveNominationRequestEndpoint();
         group.MapDeclineNominationRequestEndpoint();

@@ -177,6 +177,18 @@ internal sealed class Nomination
         return Result.Success();
     }
 
+    // The lifter changes the classes of their own waiting request; who asked and when stay as they were.
+    internal Result ChangeRequest(User requester, int ageCategoryId, int weightCategoryId, DateTime now)
+    {
+        if (!IsUnansweredRequest)
+        {
+            return NominationErrors.RequestNotWaiting;
+        }
+
+        Change(requester, ageCategoryId, weightCategoryId, now);
+        return Result.Success();
+    }
+
     // IPF technical rules § 5 items 4 and 6: a lifter weighs in only in the nominated weight class.
     internal bool Admits(WeightCategory weightCategory) => weightCategory.WeightCategoryId == WeightCategoryId;
 

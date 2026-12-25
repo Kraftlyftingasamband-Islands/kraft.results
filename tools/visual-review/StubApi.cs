@@ -305,7 +305,10 @@ app.MapGet("/meets/{slug}/nominations/check", (string slug) => Fixture("nominati
 
 // "Mínar skráningar" on the user's own athlete (/visual-review/claim/2): removed by KRAFT, registered, no longer
 // eligible and withdrawn by the club; POST /visual-review/my-registrations/empty/{true|false} shows none.
+// POST /visual-review/my-registrations/upcoming-waiting/{true|false} turns the row of visual-review-upcoming into a
+// waiting request, so its meet page card shows "Breyta" and "Draga til baka".
 bool myRegistrationsEmpty = false;
+bool upcomingWaiting = false;
 app.MapGet("/users/me/nominations", () =>
 {
     if (claimOffer != 2)
@@ -313,7 +316,31 @@ app.MapGet("/users/me/nominations", () =>
         return Results.Text("{\"title\":\"Nominations.NoLinkedAthlete\"}", "application/problem+json", statusCode: StatusCodes.Status403Forbidden);
     }
 
-    return myRegistrationsEmpty ? Results.Text("[]", "application/json") : Fixture("my-registrations.json");
+    if (myRegistrationsEmpty)
+    {
+        return Results.Text("[]", "application/json");
+    }
+
+    if (!upcomingWaiting)
+    {
+        return Fixture("my-registrations.json");
+    }
+
+    System.Text.Json.Nodes.JsonArray rows = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "my-registrations.json")))!.AsArray();
+    System.Text.Json.Nodes.JsonNode waiting = rows.First(r => (int)r!["status"]! == 3)!;
+    System.Text.Json.Nodes.JsonNode upcoming = rows.First(r => (string)r!["meetSlug"]! == "visual-review-upcoming")!;
+    upcoming["meetTitle"] = "Íslandsmeistaramót unglinga í klassískum kraftlyftingum";
+    upcoming["startDate"] = "2027-02-06";
+    upcoming["status"] = 3;
+    upcoming["removalReason"] = null;
+    upcoming["answerBy"] = "2027-01-16";
+    upcoming["options"] = waiting["options"]!.DeepClone();
+    return Results.Text(rows.ToJsonString(), "application/json");
+});
+app.MapPost("/visual-review/my-registrations/upcoming-waiting/{waiting:bool}", (bool waiting) =>
+{
+    upcomingWaiting = waiting;
+    return Results.NoContent();
 });
 
 // The open meets the lifter may ask to be registered for (/visual-review/claim/2): the upcoming meet, with the
@@ -334,6 +361,7 @@ app.MapPost("/visual-review/requestable/refused/{refused:bool}", (bool refused) 
     return Results.NoContent();
 });
 app.MapPost("/meets/{slug}/nominations/requests", (string slug) => Results.Text("{\"nominationId\":91}", "application/json", statusCode: StatusCodes.Status201Created));
+app.MapPut("/meets/{slug}/nominations/requests/{id:int}", (string slug, int id) => Results.NoContent());
 app.MapDelete("/meets/{slug}/nominations/requests/{id:int}", (string slug, int id) => Results.NoContent());
 app.MapPost("/meets/{slug}/nominations/{id:int}/approval", (string slug, int id) =>
 {

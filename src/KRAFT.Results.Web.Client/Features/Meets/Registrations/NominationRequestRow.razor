@@ -40,6 +40,7 @@
     private string? _ageChoice;
     private bool _weightChosen;
     private int? _weightChoice;
+    private (string AgeCategorySlug, int WeightCategoryId)? _shownRequest;
 
     [Parameter, EditorRequired]
     public NominationRequestItem Request { get; set; } = default!;
@@ -52,6 +53,21 @@
 
     [Parameter]
     public EventCallback<NominationRequestItem> OnDecline { get; set; }
+
+    // When the lifter changed the request, the row starts again from the new classes instead of the club's unsent choice.
+    protected override void OnParametersSet()
+    {
+        (string, int) requested = (Request.AgeCategorySlug, Request.WeightCategoryId);
+
+        if (_shownRequest is not null && _shownRequest != requested)
+        {
+            _ageChoice = null;
+            _weightChosen = false;
+            _weightChoice = null;
+        }
+
+        _shownRequest = requested;
+    }
 
     private NominationAgeCategoryOption? ChosenAgeCategory
     {

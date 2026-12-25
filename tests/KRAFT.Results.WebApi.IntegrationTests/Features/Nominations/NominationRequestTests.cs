@@ -195,7 +195,7 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
         int otherClass = request.Options.Single(o => o.Slug == "open").WeightCategories[1].WeightCategoryId;
 
         // Act
-        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, otherClass);
+        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, otherClass, request.WeightCategoryId);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -222,7 +222,7 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
         NominationRequest request = (await NominationTestApi.ReadAllAsync(_admin, meet)).Requests.Single(r => r.NominationId == nominationId);
 
         // Act
-        HttpResponseMessage response = await ApproveAsync(_admin, meet, nominationId, request.WeightCategoryId);
+        HttpResponseMessage response = await ApproveAsync(_admin, meet, nominationId, request.WeightCategoryId, request.WeightCategoryId);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -240,7 +240,7 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
         int nominationId = await RequestAsync(lifter.Client, meet, athlete);
 
         // Act
-        HttpResponseMessage response = await ApproveAsync(other.Admin.Client, meet, nominationId, 1);
+        HttpResponseMessage response = await ApproveAsync(other.Admin.Client, meet, nominationId, 1, 1);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -257,7 +257,7 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
         (await DeclineAsync(club.Admin.Client, meet, nominationId, null)).EnsureSuccessStatusCode();
 
         // Act
-        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, 1);
+        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, 1, 1);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -276,7 +276,7 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
         await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: RegistrationDeadlines.RegistrationClosesDaysBefore);
 
         // Act
-        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, weightCategoryId);
+        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, weightCategoryId, weightCategoryId);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -294,7 +294,7 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
         await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: RegistrationDeadlines.RegistrationClosesDaysBefore - 1);
 
         // Act
-        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, weightCategoryId);
+        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, weightCategoryId, weightCategoryId);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -377,6 +377,205 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Lifter_ChangesWaitingRequest_ItKeepsWaitingWithTheNewClass()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(club.ClubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+        int otherClass = await OtherOpenWeightCategoryIdAsync(meet, athlete);
+
+        // Act
+        HttpResponseMessage response = await ChangeRequestAsync(lifter.Client, meet, nominationId, "open", otherClass);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        Nomination stored = await NominationTestApi.GetNominationAsync(fixture, nominationId);
+        stored.IsUnansweredRequest.ShouldBeTrue();
+        stored.WeightCategoryId.ShouldBe(otherClass);
+        stored.ChangedBy.ShouldBe(lifter.Command.UserName);
+        stored.RequestedOn.ShouldNotBeNull();
+        (await NominationTestApi.ReadAsync(club.Admin.Client, meet)).Requests.ShouldHaveSingleItem().WeightCategoryId.ShouldBe(otherClass);
+    }
+
+    [Fact]
+    public async Task Mine_GivesAWaitingRequestItsClassesAndTheClassesToChangeTo()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(clubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+
+        // Act
+        MyRegistration mine = (await ReadMineAsync(lifter.Client)).Single(r => r.MeetSlug == meet);
+
+        // Assert
+        mine.AgeCategorySlug.ShouldBe("open");
+        mine.WeightCategoryId.ShouldBe((await NominationTestApi.GetNominationAsync(fixture, nominationId)).WeightCategoryId);
+        mine.Options.ShouldContain(o => o.Slug == "open" && o.WeightCategories.Any(w => w.WeightCategoryId == mine.WeightCategoryId));
+    }
+
+    [Fact]
+    public async Task Mine_GivesARegistrationNoClassesToChangeTo()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(club.ClubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+        int weightCategoryId = (await NominationTestApi.GetNominationAsync(fixture, nominationId)).WeightCategoryId;
+        (await ApproveAsync(club.Admin.Client, meet, nominationId, weightCategoryId, weightCategoryId)).EnsureSuccessStatusCode();
+
+        // Act
+        MyRegistration mine = (await ReadMineAsync(lifter.Client)).Single(r => r.MeetSlug == meet);
+
+        // Assert
+        mine.Status.ShouldBe(MyRegistrationStatus.Registered);
+        mine.WeightCategoryId.ShouldBe(weightCategoryId);
+        mine.Options.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AnotherUser_CannotChangeTheRequest()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(clubId);
+        ClaimTestUser other = await CreateUserAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+        int otherClass = await OtherOpenWeightCategoryIdAsync(meet, athlete);
+
+        // Act
+        HttpResponseMessage response = await ChangeRequestAsync(other.Client, meet, nominationId, "open", otherClass);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.NominationsNotFound);
+    }
+
+    [Fact]
+    public async Task ChangeRequest_AnsweredRequest_IsRequestNotWaiting()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(club.ClubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+        int weightCategoryId = (await NominationTestApi.GetNominationAsync(fixture, nominationId)).WeightCategoryId;
+        int otherClass = await OtherOpenWeightCategoryIdAsync(meet, athlete);
+        (await ApproveAsync(club.Admin.Client, meet, nominationId, weightCategoryId, weightCategoryId)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await ChangeRequestAsync(lifter.Client, meet, nominationId, "open", otherClass);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.NominationsRequestNotWaiting);
+        (await NominationTestApi.GetNominationAsync(fixture, nominationId)).WeightCategoryId.ShouldBe(weightCategoryId);
+    }
+
+    [Fact]
+    public async Task ChangeRequest_TheDayAfterTheDeadline_IsRegistrationClosed()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(clubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+        int otherClass = await OtherOpenWeightCategoryIdAsync(meet, athlete);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: RegistrationDeadlines.RegistrationClosesDaysBefore - 1);
+
+        // Act
+        HttpResponseMessage response = await ChangeRequestAsync(lifter.Client, meet, nominationId, "open", otherClass);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.NominationsRegistrationClosed);
+    }
+
+    [Fact]
+    public async Task ChangeRequest_ToAnAgeCategoryNotOffered_IsBadRequest()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(clubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+        int weightCategoryId = (await NominationTestApi.GetNominationAsync(fixture, nominationId)).WeightCategoryId;
+
+        // Act
+        HttpResponseMessage response = await ChangeRequestAsync(lifter.Client, meet, nominationId, "masters1", weightCategoryId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.NominationsAgeCategoryNotOffered);
+    }
+
+    [Fact]
+    public async Task ChangeRequest_ToAWeightClassNotOffered_IsBadRequest()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(clubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+
+        // Act
+        HttpResponseMessage response = await ChangeRequestAsync(lifter.Client, meet, nominationId, "open", int.MaxValue);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.NominationsWeightCategoryNotOffered);
+    }
+
+    [Fact]
+    public async Task Approve_AfterTheLifterChangedTheRequest_IsRequestChanged_AndItKeepsWaiting()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(club.ClubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+        NominationRequest seen = (await NominationTestApi.ReadAsync(club.Admin.Client, meet)).Requests.Single();
+        int otherClass = await OtherOpenWeightCategoryIdAsync(meet, athlete);
+        (await ChangeRequestAsync(lifter.Client, meet, nominationId, "open", otherClass)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, seen.WeightCategoryId, seen.WeightCategoryId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.NominationsRequestChanged);
+        Nomination stored = await NominationTestApi.GetNominationAsync(fixture, nominationId);
+        stored.IsUnansweredRequest.ShouldBeTrue();
+        stored.WeightCategoryId.ShouldBe(otherClass);
+    }
+
+    [Fact]
+    public async Task Approve_AfterTheLifterChangedBackToTheClassesSeen_Succeeds()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        (ClaimTestUser lifter, string athlete) = await CreateLinkedLifterAsync(club.ClubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        int nominationId = await RequestAsync(lifter.Client, meet, athlete);
+        NominationRequest seen = (await NominationTestApi.ReadAsync(club.Admin.Client, meet)).Requests.Single();
+        int otherClass = await OtherOpenWeightCategoryIdAsync(meet, athlete);
+        (await ChangeRequestAsync(lifter.Client, meet, nominationId, "open", otherClass)).EnsureSuccessStatusCode();
+        (await ChangeRequestAsync(lifter.Client, meet, nominationId, "open", seen.WeightCategoryId)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await ApproveAsync(club.Admin.Client, meet, nominationId, otherClass, seen.WeightCategoryId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await NominationTestApi.GetNominationAsync(fixture, nominationId)).WeightCategoryId.ShouldBe(otherClass);
     }
 
     [Fact]
@@ -649,10 +848,17 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
             new RequestNominationCommand(ageCategorySlug, weightCategoryId),
             CancellationToken.None);
 
-    private static Task<HttpResponseMessage> ApproveAsync(HttpClient client, string meet, int nominationId, int weightCategoryId) =>
+    // The requested class is the lifter's choice as the approving admin saw it.
+    private static Task<HttpResponseMessage> ApproveAsync(HttpClient client, string meet, int nominationId, int weightCategoryId, int requestedWeightCategoryId) =>
         client.PostAsJsonAsync(
             $"/meets/{meet}/nominations/{nominationId}/approval",
-            new ApproveNominationRequestCommand("open", weightCategoryId),
+            new ApproveNominationRequestCommand("open", weightCategoryId, "open", requestedWeightCategoryId),
+            CancellationToken.None);
+
+    private static Task<HttpResponseMessage> ChangeRequestAsync(HttpClient client, string meet, int nominationId, string ageCategorySlug, int weightCategoryId) =>
+        client.PutAsJsonAsync(
+            $"/meets/{meet}/nominations/requests/{nominationId}",
+            new ChangeNominationRequestCommand(ageCategorySlug, weightCategoryId),
             CancellationToken.None);
 
     private static Task<HttpResponseMessage> DeclineAsync(HttpClient client, string meet, int nominationId, string? reason) =>
@@ -672,6 +878,10 @@ public sealed class NominationRequestTests(CollectionFixture fixture) : IAsyncDi
 
     private async Task<List<WaitingNominationRequest>> ReadWaitingOnKraftAsync() =>
         (await _admin.GetFromJsonAsync<List<WaitingNominationRequest>>("/nomination-requests/waiting-on-kraft", CancellationToken.None))!;
+
+    // An offered class of the open age category other than the one RequestAsync asks for.
+    private async Task<int> OtherOpenWeightCategoryIdAsync(string meet, string athlete) =>
+        (await NominationTestApi.CheckAsync(_admin, meet, athlete)).Options.Single(o => o.Slug == "open").WeightCategories[1].WeightCategoryId;
 
     private async Task<int> RequestAsync(HttpClient client, string meet, string athlete)
     {

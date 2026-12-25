@@ -16,6 +16,8 @@ internal static class NominationRequestText
     internal const string Lapsed = "Rann út";
     internal const string Declined = "Hafnað";
     internal const string Withdraw = "Draga til baka";
+    internal const string Change = "Breyta";
+    internal const string ChangeTitle = "Breyta beiðni";
     internal const string KennitalaHint = "Aðeins beðið um hana í fyrsta sinn. KRAFT og stjórnendur félagsins sjá hana.";
     internal const string Failed = "Villa kom upp. Reyndu aftur síðar.";
     internal const string RequestsHeading = "Beiðnir frá keppendum";

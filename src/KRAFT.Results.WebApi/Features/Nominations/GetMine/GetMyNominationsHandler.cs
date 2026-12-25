@@ -108,7 +108,20 @@ internal sealed class GetMyNominationsHandler(
         foreach (RegistrationRow row in shown)
         {
             Dictionary<int, NominationCandidate> candidates = await dbContext.GetCandidatesAsync(row.Meet.MeetId, athleteIds, cancellationToken);
-            registrations.Add(ToRegistration(row, candidates[athleteId], athlete.Gender, DateOnly.FromDateTime(today)));
+            MyRegistration registration = ToRegistration(row, candidates[athleteId], athlete.Gender, DateOnly.FromDateTime(today));
+
+            // The classes a waiting request may be changed to are those the lifter may ask for.
+            if (registration.Status == MyRegistrationStatus.Waiting)
+            {
+                NominationMeet meet = row.Meet.ToRules();
+                NominationClassOptions classOptions = await NominationClassOptions.LoadAsync(dbContext, meet.StartDate, cancellationToken);
+                registration = registration with
+                {
+                    Options = classOptions.For(NominationRules.Check(meet, candidates[athleteId]).EligibleAgeCategorySlugs, athlete.Gender),
+                };
+            }
+
+            registrations.Add(registration);
         }
 
         return registrations;
@@ -143,7 +156,10 @@ internal sealed class GetMyNominationsHandler(
             marks.MemberRequiredFrom,
             row.Registration.NominationId,
             meet.Deadlines.RegistrationCloses,
-            row.DeclineReason);
+            row.DeclineReason,
+            row.Registration.AgeCategorySlug,
+            row.Registration.WeightCategoryId,
+            []);
     }
 
     // IsRequest holds for a request not approved.

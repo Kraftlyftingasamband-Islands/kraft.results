@@ -1,5 +1,6 @@
 using KRAFT.Results.WebApi.Features.Nominations.Approve;
 using KRAFT.Results.WebApi.Features.Nominations.Change;
+using KRAFT.Results.WebApi.Features.Nominations.ChangeRequest;
 using KRAFT.Results.WebApi.Features.Nominations.CheckCandidate;
 using KRAFT.Results.WebApi.Features.Nominations.Create;
 using KRAFT.Results.WebApi.Features.Nominations.Decline;
@@ -32,6 +33,7 @@ internal static class NominationServices
         services.AddScoped<GetMyNominationsHandler>();
         services.AddScoped<GetAwaitingWeighInHandler>();
         services.AddScoped<RequestNominationHandler>();
+        services.AddScoped<ChangeNominationRequestHandler>();
         services.AddScoped<WithdrawNominationRequestHandler>();
         services.AddScoped<ApproveNominationRequestHandler>();
         services.AddScoped<DeclineNominationRequestHandler>();
