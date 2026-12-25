@@ -68,7 +68,79 @@ public sealed class MeetRequestCardTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".meet-request-card .claim-row-title").TextContent.Trim().ShouldBe("Bíður samþykkis félags"));
         cut.Find(".meet-request-card .claim-row-meta").TextContent.ShouldBe("Opinn flokkur · 69 kg · félagið þarf að svara í síðasta lagi 16.01.2027");
-        cut.Find(".meet-request-withdraw").TextContent.ShouldBe("Draga til baka");
+        cut.FindAll(".meet-request-card .claim-actions button").Select(b => b.TextContent).ShouldBe(["Breyta", "Draga til baka"]);
+    }
+
+    [Fact]
+    public void OffersNoChange_OnARegistration()
+    {
+        // Arrange
+        Register(linked: true, [Mine(MyRegistrationStatus.Registered)], []);
+
+        // Act
+        IRenderedComponent<MeetRequestCard> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-request-card .claim-row-title").TextContent.ShouldBe("Skráð"));
+        cut.FindAll(".meet-request-change").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Change_OpensTheDialogWithTheRequestedClasses_WithoutKennitala()
+    {
+        // Arrange
+        Register(linked: true, [Mine(MyRegistrationStatus.Waiting)], []);
+        IRenderedComponent<MeetRequestCard> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".meet-request-change"));
+
+        // Act
+        cut.Find(".meet-request-change").Click();
+
+        // Assert
+        cut.Find("#request-nomination-dialog-title").TextContent.ShouldBe("Breyta beiðni");
+        cut.Find("#request-nomination-dialog-age").GetAttribute("value").ShouldBe("open");
+        cut.Find("#request-nomination-dialog-weight").GetAttribute("value").ShouldBe("4");
+        cut.FindAll("#request-nomination-dialog-kennitala").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Change_SendsTheNewClassesForTheRequest_AndReloads()
+    {
+        // Arrange
+        Register(linked: true, [Mine(MyRegistrationStatus.Waiting)], []);
+        IRenderedComponent<MeetRequestCard> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".meet-request-change"));
+        cut.Find(".meet-request-change").Click();
+        int loads = _handler!.Requested.Count(p => p == "/users/me/nominations");
+
+        // Act
+        cut.Find("#request-nomination-dialog-weight").Change("3");
+        cut.Find("#request-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.Changed.ShouldHaveSingleItem().ShouldBe(($"/meets/{MeetSlug}/nominations/requests/7", new ChangeNominationRequestCommand("open", 3))));
+        cut.WaitForAssertion(() => _handler.Requested.Count(p => p == "/users/me/nominations").ShouldBe(loads + 1));
+    }
+
+    [Theory]
+    [InlineData(ErrorCodes.NominationsRequestNotWaiting)]
+    [InlineData(ErrorCodes.NominationsRegistrationClosed)]
+    public void Change_Refused_SaysItFailed_AndReloads(string code)
+    {
+        // Arrange
+        Register(linked: true, [Mine(MyRegistrationStatus.Waiting)], []);
+        _handler!.ChangeAnswer = new HttpResponseMessage(HttpStatusCode.Conflict) { Content = JsonContent.Create(new ErrorResponse(code, "x")) };
+        IRenderedComponent<MeetRequestCard> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".meet-request-change"));
+        cut.Find(".meet-request-change").Click();
+        int loads = _handler.Requested.Count(p => p == "/users/me/nominations");
+
+        // Act
+        cut.Find("#request-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#request-nomination-dialog .nomination-dialog-error").TextContent.ShouldBe("Villa kom upp. Reyndu aftur síðar."));
+        cut.WaitForAssertion(() => _handler.Requested.Count(p => p == "/users/me/nominations").ShouldBe(loads + 1));
     }
 
     [Fact]
@@ -237,7 +309,10 @@ public sealed class MeetRequestCardTests : IDisposable
             new DateOnly(2026, 11, 6),
             7,
             AnswerBy,
-            null);
+            null,
+            "open",
+            4,
+            status == MyRegistrationStatus.Waiting ? [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")])] : []);
 
     private IRenderedComponent<MeetRequestCard> Render() =>
         _context.Render<MeetRequestCard>(parameters => parameters.Add(p => p.Meet, ClubRegistrationBarTests.Meet()));
@@ -257,6 +332,20 @@ public sealed class MeetRequestCardTests : IDisposable
         private readonly List<string> _requested = [];
         private readonly List<string> _deleted = [];
         private readonly List<RequestNominationCommand> _sent = [];
+        private readonly List<(string Path, ChangeNominationRequestCommand Command)> _changed = [];
+
+        internal HttpResponseMessage? ChangeAnswer { get; set; }
+
+        internal IReadOnlyList<(string Path, ChangeNominationRequestCommand Command)> Changed
+        {
+            get
+            {
+                lock (_changed)
+                {
+                    return [.. _changed];
+                }
+            }
+        }
 
         internal IReadOnlyList<string> Requested
         {
@@ -303,6 +392,18 @@ public sealed class MeetRequestCardTests : IDisposable
                 }
 
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                ChangeNominationRequestCommand? change = await request.Content!.ReadFromJsonAsync<ChangeNominationRequestCommand>(cancellationToken);
+
+                lock (_changed)
+                {
+                    _changed.Add((path, change!));
+                }
+
+                return ChangeAnswer ?? new HttpResponseMessage(HttpStatusCode.NoContent);
             }
 
             if (request.Method == HttpMethod.Post)

@@ -110,7 +110,35 @@ public sealed class ClubRegistrationsPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
-            [$"POST /meets/{MeetSlug}/nominations/12/approval {{\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3}}"]));
+            [$"POST /meets/{MeetSlug}/nominations/12/approval {{\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3,\"requestedAgeCategorySlug\":\"junior\",\"requestedWeightCategoryId\":4}}"]));
+    }
+
+    [Fact]
+    public void ApprovalRefused_BecauseTheLifterChangedTheRequest_SaysSo_AndPreselectsTheNewClass()
+    {
+        // Arrange
+        NominationRequest changed = Request() with
+        {
+            WeightCategoryId = 5,
+            WeightCategory = "76",
+            Options = [new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69"), new(5, "76")])],
+        };
+        Register(Stjarnan, Page(requests: [Request()]));
+        _handler!.PostAnswer = new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = JsonContent.Create(new ErrorResponse(ErrorCodes.NominationsRequestChanged, "x")),
+        };
+        _handler.PageAfterPost = Page(requests: [changed]);
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".nomination-request"));
+        cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").Change("3");
+
+        // Act
+        cut.Find(".nomination-request-approve").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".claims-message").TextContent.ShouldBe("Keppandinn breytti beiðninni. Skoðaðu hana aftur."));
+        cut.WaitForAssertion(() => cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("5"));
     }
 
     [Fact]
@@ -1182,11 +1210,6 @@ public sealed class ClubRegistrationsPageTests : IDisposable
                 return Ok(new Contracts.Athletes.AthleteKennitala("060606-2390"));
             }
 
-            if (request.Method == HttpMethod.Post && PostAnswer is not null)
-            {
-                return PostAnswer;
-            }
-
             if (request.Method == HttpMethod.Post && PostGate is not null)
             {
                 await PostGate.Task;
@@ -1198,6 +1221,11 @@ public sealed class ClubRegistrationsPageTests : IDisposable
                 {
                     _page = PageAfterPost;
                 }
+            }
+
+            if (request.Method == HttpMethod.Post && PostAnswer is not null)
+            {
+                return PostAnswer;
             }
 
             if (request.Method == HttpMethod.Delete && PageAfterDelete is not null)

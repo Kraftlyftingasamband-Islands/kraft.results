@@ -86,6 +86,7 @@
                     @if (registration is { Status: MyRegistrationStatus.Waiting })
                     {
                         <div class="claim-actions">
+                            <button type="button" class="claim-btn my-registration-change" disabled="@_isBusy" @onclick="() => _dialog!.ShowEditAsync(registration)">@NominationRequestText.Change</button>
                             <button type="button" class="claim-btn my-registration-withdraw" disabled="@_isBusy" @onclick="() => WithdrawAsync(registration)">@NominationRequestText.Withdraw</button>
                         </div>
                     }

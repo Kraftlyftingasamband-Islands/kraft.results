@@ -111,7 +111,7 @@ public sealed class MyClubPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".nomination-request").ShouldBeEmpty());
-        _handler!.Sent.ShouldBe(["POST /meets/islandsmot-unglinga/nominations/5/approval {\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3}"]);
+        _handler!.Sent.ShouldBe(["POST /meets/islandsmot-unglinga/nominations/5/approval {\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3,\"requestedAgeCategorySlug\":\"junior\",\"requestedWeightCategoryId\":4}"]);
         cut.WaitForAssertion(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
     }
 

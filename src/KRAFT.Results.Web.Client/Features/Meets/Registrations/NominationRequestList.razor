@@ -49,7 +49,11 @@
         {
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
                 $"/meets/{approval.Request.MeetSlug}/nominations/{approval.Request.NominationId}/approval",
-                new ApproveNominationRequestCommand(approval.AgeCategorySlug, approval.WeightCategoryId));
+                new ApproveNominationRequestCommand(
+                    approval.AgeCategorySlug,
+                    approval.WeightCategoryId,
+                    approval.Request.AgeCategorySlug,
+                    approval.Request.WeightCategoryId));
 
             if (!response.IsSuccessStatusCode)
             {
@@ -77,6 +81,7 @@
             return error?.Code switch
             {
                 ErrorCodes.NominationsRequestNotWaiting => RequestNotWaitingMessage,
+                ErrorCodes.NominationsRequestChanged => RequestChangedMessage,
                 ErrorCodes.NominationsRegistrationClosed => NominationText.OnlyKraftRegistersAgain,
                 ErrorCodes.NominationsAgeCategoryNotOffered or ErrorCodes.NominationsWeightCategoryNotOffered => NominationRequestText.Failed,
                 null => NominationRequestText.Failed,
@@ -91,4 +96,5 @@
 
     internal const string NotEligibleMessage = "Keppandinn uppfyllir ekki skilyrði til að keppa á mótinu.";
     internal const string RequestNotWaitingMessage = "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður.";
+    internal const string RequestChangedMessage = "Keppandinn breytti beiðninni. Skoðaðu hana aftur.";
 }

@@ -143,7 +143,40 @@ public sealed class MyRegistrationsTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".my-registration-status").TextContent.ShouldBe("Bíður samþykkis félags"));
         cut.Find(".my-registration-note").TextContent.Trim().ShouldBe("félagið þarf að svara í síðasta lagi 27.02.2027");
-        cut.Find(".my-registration-withdraw").TextContent.ShouldBe("Draga til baka");
+        cut.FindAll(".my-registration .claim-actions button").Select(b => b.TextContent).ShouldBe(["Breyta", "Draga til baka"]);
+    }
+
+    [Fact]
+    public void OffersNoChange_OnARegistration()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration()]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".my-registration-status").TextContent.ShouldBe("Skráð"));
+        cut.FindAll(".my-registration-change").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Change_OpensTheDialogWithTheRequestedClasses_AndSendsTheChange()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [WaitingRegistration()]);
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".my-registration-change"));
+        cut.Find(".my-registration-change").Click();
+        cut.Find("#request-nomination-dialog-title").TextContent.ShouldBe("Breyta beiðni");
+        cut.Find("#request-nomination-dialog-weight").GetAttribute("value").ShouldBe("4");
+
+        // Act
+        cut.Find("#request-nomination-dialog-weight").Change("3");
+        cut.Find("#request-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Changes.ShouldBe(["/meets/bikarmeistaramot/nominations/requests/1 {\"ageCategorySlug\":\"open\",\"weightCategoryId\":3}"]));
     }
 
     [Fact]
@@ -355,7 +388,16 @@ public sealed class MyRegistrationsTests : IDisposable
         MemberRequiredFrom: new DateOnly(2027, 2, 20),
         NominationId: 1,
         AnswerBy: new DateOnly(2027, 2, 27),
-        DeclineReason: null);
+        DeclineReason: null,
+        AgeCategorySlug: "open",
+        WeightCategoryId: 4,
+        Options: []);
+
+    private static MyRegistration WaitingRegistration() => Registration() with
+    {
+        Status = MyRegistrationStatus.Waiting,
+        Options = [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")])],
+    };
 
     private static RequestableMeet Requestable(string slug, IReadOnlyList<string> refusals) => new(
         MeetSlug: slug,
@@ -397,6 +439,7 @@ public sealed class MyRegistrationsTests : IDisposable
     private sealed class RegistrationsFlowHandler(AthleteClaimState state, IReadOnlyList<MyRegistration> registrations, IReadOnlyList<RequestableMeet> requestable) : HttpMessageHandler
     {
         private readonly List<string> _requestedPaths = [];
+        private readonly List<string> _changes = [];
         private AthleteClaimState _state = state;
 
         internal IReadOnlyList<string> RequestedPaths
@@ -410,13 +453,36 @@ public sealed class MyRegistrationsTests : IDisposable
             }
         }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        internal IReadOnlyList<string> Changes
+        {
+            get
+            {
+                lock (_changes)
+                {
+                    return [.. _changes];
+                }
+            }
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri?.AbsolutePath ?? string.Empty;
 
             lock (_requestedPaths)
             {
                 _requestedPaths.Add(path);
+            }
+
+            if (request.Method == HttpMethod.Put && path.StartsWith("/meets/", StringComparison.Ordinal))
+            {
+                string body = await request.Content!.ReadAsStringAsync(cancellationToken);
+
+                lock (_changes)
+                {
+                    _changes.Add($"{path} {body}");
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
             }
 
             HttpResponseMessage response = (request.Method.Method, path) switch
@@ -436,7 +502,7 @@ public sealed class MyRegistrationsTests : IDisposable
                 _ => Ok(Athlete),
             };
 
-            return Task.FromResult(response);
+            return response;
         }
 
         private static HttpResponseMessage Ok<T>(T body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
