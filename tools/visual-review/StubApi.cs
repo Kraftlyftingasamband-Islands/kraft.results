@@ -330,20 +330,39 @@ app.MapPost("/users/me/answers-seen", () =>
 });
 
 // The numbers in the menu and the notices on the front page: the club's while the user is a club admin,
-// KRAFT's (read only for the Admin role) unless the claims are emptied, and the athlete's unseen answers.
-string WaitingRequests()
+// KRAFT's for the Admin role unless the claims are emptied, and the athlete's unseen answers. The stub verifies no
+// token; it only looks for the Admin role in the caller's unsigned JWT.
+static bool IsAdmin(HttpRequest request)
+{
+    string[] parts = request.Headers.Authorization.ToString().Replace("Bearer ", string.Empty, StringComparison.Ordinal).Split('.');
+    if (parts.Length < 2)
+    {
+        return false;
+    }
+
+    string payload = parts[1].Replace('-', '+').Replace('_', '/');
+    payload = payload.PadRight(payload.Length + ((4 - (payload.Length % 4)) % 4), '=');
+    return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload)).Contains("\"Admin\"", StringComparison.Ordinal);
+}
+
+string WaitingRequests(bool isAdmin)
 {
     string club = clubAdminState == 0 ? "null" : "{\"count\":2,\"nextDeadline\":\"2027-01-16\"}";
     string kraft = claimsEmpty ? "{\"count\":0,\"nextDeadline\":null}" : "{\"count\":2,\"nextDeadline\":\"2027-01-20\"}";
+    if (!isAdmin)
+    {
+        kraft = "null";
+    }
+
     return $"{{\"club\":{club},\"kraft\":{kraft},\"revision\":\"{LiveRevision()}\",\"answers\":{Answers()}}}";
 }
 
-app.MapGet("/users/me/waiting-requests", () => Results.Text(WaitingRequests(), "application/json"));
+app.MapGet("/users/me/waiting-requests", (HttpRequest request) => Results.Text(WaitingRequests(IsAdmin(request)), "application/json"));
 
 // The live numbers: one event at once, then one each time /visual-review/live/{state} changes the revision.
-async IAsyncEnumerable<string> WaitingRequestEvents([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+async IAsyncEnumerable<string> WaitingRequestEvents(bool isAdmin, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
 {
-    string sent = WaitingRequests();
+    string sent = WaitingRequests(isAdmin);
     yield return sent;
 
     while (!cancellationToken.IsCancellationRequested)
@@ -357,7 +376,7 @@ async IAsyncEnumerable<string> WaitingRequestEvents([System.Runtime.CompilerServ
             yield break;
         }
 
-        string next = WaitingRequests();
+        string next = WaitingRequests(isAdmin);
         if (next != sent)
         {
             sent = next;
@@ -366,7 +385,7 @@ async IAsyncEnumerable<string> WaitingRequestEvents([System.Runtime.CompilerServ
     }
 }
 
-app.MapGet("/users/me/waiting-requests/stream", (CancellationToken cancellationToken) => TypedResults.ServerSentEvents(WaitingRequestEvents(cancellationToken)));
+app.MapGet("/users/me/waiting-requests/stream", (HttpRequest request, CancellationToken cancellationToken) => TypedResults.ServerSentEvents(WaitingRequestEvents(IsAdmin(request), cancellationToken)));
 app.MapPost("/visual-review/live/{state}", (string state) =>
 {
     liveAdded = state == "added";
