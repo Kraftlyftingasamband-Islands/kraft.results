@@ -197,6 +197,22 @@ public sealed class MyRegistrationsTests : IDisposable
     }
 
     [Fact]
+    public void AskDialog_PrefillsTheClassOfTheLatestRecentResult()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [], [Requestable("vormot", []) with { SuggestedWeightCategoryId = 3, SuggestedFromMeetOn = new DateOnly(2026, 3, 14) }]);
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".my-registration-ask"));
+
+        // Act
+        cut.Find(".my-registration-ask").Click();
+
+        // Assert
+        cut.Find("#request-nomination-dialog-weight").GetAttribute("value").ShouldBe("3");
+        cut.Find(".request-nomination-suggested").TextContent.ShouldBe("Úr síðasta mótinu þínu, 14.03.2026.");
+    }
+
+    [Fact]
     public void ListsOpenMeet_WithTheReason_WhenTheLifterCannotCompete()
     {
         // Arrange

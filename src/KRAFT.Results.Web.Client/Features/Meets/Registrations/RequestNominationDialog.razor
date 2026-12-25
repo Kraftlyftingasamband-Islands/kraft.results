@@ -29,6 +29,11 @@
                 }
             </select>
 
+            @if (_prefilledWeightCategoryId is not null && _prefilledWeightCategoryId == _weightCategoryId && _meet.SuggestedFromMeetOn is DateOnly meetOn)
+            {
+                <p class="nomination-dialog-hint request-nomination-suggested">@NominationRequestText.FromLatestMeet(meetOn)</p>
+            }
+
             @if (!_meet.HasKennitala)
             {
                 <label class="form-label" for="@($"{DialogId}-kennitala")">Kennitala</label>
@@ -55,6 +60,7 @@
     private RequestableMeet? _meet;
     private string? _ageCategorySlug;
     private int? _weightCategoryId;
+    private int? _prefilledWeightCategoryId;
     private string _kennitala = string.Empty;
     private string? _errorMessage;
     private bool _isSaving;
@@ -72,18 +78,27 @@
     {
         _meet = meet;
         _ageCategorySlug = meet.Options.FirstOrDefault()?.Slug;
-        _weightCategoryId = null;
+        _prefilledWeightCategoryId = Offers(ChosenAgeCategory, meet.SuggestedWeightCategoryId) ? meet.SuggestedWeightCategoryId : null;
+        _weightCategoryId = _prefilledWeightCategoryId;
         _kennitala = string.Empty;
         _errorMessage = null;
         StateHasChanged();
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
     }
 
+    // A class that the new category does not offer, such as a juniors-only one, is cleared.
     private void ChooseAgeCategory(string? slug)
     {
         _ageCategorySlug = slug;
-        _weightCategoryId = null;
+
+        if (!Offers(ChosenAgeCategory, _weightCategoryId))
+        {
+            _weightCategoryId = null;
+        }
     }
+
+    private static bool Offers(NominationAgeCategoryOption? ageCategory, int? weightCategoryId) =>
+        weightCategoryId is int id && ageCategory?.WeightCategories.Any(w => w.WeightCategoryId == id) == true;
 
     private void ChooseWeightCategory(string? value) =>
         _weightCategoryId = int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int id) ? id : null;

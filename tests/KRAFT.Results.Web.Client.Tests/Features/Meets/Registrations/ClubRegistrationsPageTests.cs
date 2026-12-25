@@ -370,6 +370,107 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     }
 
     [Fact]
+    public void PrefillsTheClassOfTheLatestRecentResult_SoOneTapRegisters()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [Eva() with { SuggestedWeightCategoryId = 4, SuggestedFromMeetOn = new DateOnly(2026, 3, 14) }]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(1));
+        cut.Find(".club-lifter select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("4");
+        cut.Find(".club-lifter .claim-row-meta").TextContent.Trim().ShouldBe("2007");
+
+        // Act
+        cut.Find(".club-lifter .claim-btn--primary").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+            [$"POST /meets/{MeetSlug}/nominations {{\"athleteSlug\":\"eva\",\"ageCategorySlug\":\"junior\",\"weightCategoryId\":4,\"hasBoardExemption\":false}}"]));
+    }
+
+    [Fact]
+    public void LeavesTheClassEmpty_AndSaysThereIsNoRecentResult_WithoutASuggestion()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [Eva()]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(1));
+        cut.Find(".club-lifter select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe(string.Empty);
+        cut.Find(".club-lifter .claim-btn--primary").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find(".club-lifter .claim-row-meta").TextContent.Trim().ShouldBe("2007 · Engin nýleg úrslit, veldu þyngdarflokk");
+    }
+
+    [Fact]
+    public void LeavesTheClassEmpty_AndAsksForOne_WhenTheMeetDoesNotOfferTheSuggestedClass()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [Eva() with { SuggestedWeightCategoryId = 9, SuggestedFromMeetOn = new DateOnly(2026, 3, 14) }]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(1));
+        cut.Find(".club-lifter select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe(string.Empty);
+        cut.Find(".club-lifter .claim-btn--primary").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find(".club-lifter .claim-row-meta").TextContent.Trim().ShouldBe("2007 · Veldu þyngdarflokk");
+    }
+
+    [Fact]
+    public void RegistersTheChosenClasses_WhenTheSuggestionIsChanged()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [TwoCategoryLifter(suggested: 4)]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".club-lifter select[aria-label=Aldursflokkur]").Change("open");
+        cut.Find(".club-lifter select[aria-label=Þyngdarflokkur]").Change("3");
+        cut.Find(".club-lifter .claim-btn--primary").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+            [$"POST /meets/{MeetSlug}/nominations {{\"athleteSlug\":\"eva\",\"ageCategorySlug\":\"open\",\"weightCategoryId\":3,\"hasBoardExemption\":false}}"]));
+    }
+
+    [Fact]
+    public void KeepsTheSuggestedClass_WhenTheNewAgeCategoryOffersIt()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [TwoCategoryLifter(suggested: 4)]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".club-lifter select[aria-label=Aldursflokkur]").Change("open");
+
+        // Assert
+        cut.Find(".club-lifter select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("4");
+        cut.Find(".club-lifter .claim-btn--primary").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ClearsTheSuggestedClass_WhenTheNewAgeCategoryDoesNotOfferIt()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [TwoCategoryLifter(suggested: 5)]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".club-lifter select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("5"));
+
+        // Act
+        cut.Find(".club-lifter select[aria-label=Aldursflokkur]").Change("open");
+
+        // Assert
+        cut.Find(".club-lifter select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe(string.Empty);
+        cut.Find(".club-lifter .claim-btn--primary").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find(".club-lifter .claim-row-meta").TextContent.Trim().ShouldBe("2007 · Veldu þyngdarflokk");
+    }
+
+    [Fact]
     public void OffersOnlyAgeCategoriesAndClassesTheServerGives()
     {
         // Arrange
@@ -671,6 +772,17 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     private static ClubLifter Eva() => Lifter("eva", "Eva Ármannsdóttir", 2007, ClubLifterStatus.Registrable, []) with
     {
         Options = [new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69")])],
+    };
+
+    private static ClubLifter TwoCategoryLifter(int suggested) => Lifter("eva", "Eva Ármannsdóttir", 2007, ClubLifterStatus.Registrable, []) with
+    {
+        Options =
+        [
+            new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69"), new(5, "47")]),
+            new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")]),
+        ],
+        SuggestedWeightCategoryId = suggested,
+        SuggestedFromMeetOn = new DateOnly(2026, 3, 14),
     };
 
     private static ClubLifter Lifter(string slug, string name, int? birthYear, ClubLifterStatus status, IReadOnlyList<string> refusals) =>

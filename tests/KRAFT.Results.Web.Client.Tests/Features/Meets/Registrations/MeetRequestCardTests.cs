@@ -119,6 +119,77 @@ public sealed class MeetRequestCardTests : IDisposable
         cut.WaitForAssertion(() => _handler!.Sent.ShouldHaveSingleItem().ShouldBe(new RequestNominationCommand("open", 4, "010190-2939")));
     }
 
+    [Fact]
+    public void Dialog_PrefillsTheClassOfTheLatestRecentResult_WithTheMeetDate()
+    {
+        // Arrange
+        Register(linked: true, [], [Requestable([]) with { SuggestedWeightCategoryId = 4, SuggestedFromMeetOn = new DateOnly(2026, 3, 14) }]);
+        IRenderedComponent<MeetRequestCard> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".meet-request-ask"));
+
+        // Act
+        cut.Find(".meet-request-ask").Click();
+
+        // Assert
+        cut.Find("#request-nomination-dialog-weight").GetAttribute("value").ShouldBe("4");
+        cut.Find(".request-nomination-suggested").TextContent.ShouldBe("Úr síðasta mótinu þínu, 14.03.2026.");
+        cut.Find("#request-nomination-dialog button[type=submit]").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Dialog_SendsAnotherChosenClass_AndDropsTheSuggestionLine()
+    {
+        // Arrange
+        Register(linked: true, [], [Requestable([]) with { SuggestedWeightCategoryId = 4, SuggestedFromMeetOn = new DateOnly(2026, 3, 14) }]);
+        IRenderedComponent<MeetRequestCard> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".meet-request-ask"));
+        cut.Find(".meet-request-ask").Click();
+
+        // Act
+        cut.Find("#request-nomination-dialog-weight").Change("3");
+        cut.Find("#request-nomination-dialog form").Submit();
+
+        // Assert
+        cut.FindAll(".request-nomination-suggested").ShouldBeEmpty();
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldHaveSingleItem().ShouldBe(new RequestNominationCommand("open", 3, null)));
+    }
+
+    [Fact]
+    public void Dialog_LeavesTheClassEmpty_WhenTheMeetDoesNotOfferTheSuggestedClass()
+    {
+        // Arrange
+        Register(linked: true, [], [Requestable([]) with { SuggestedWeightCategoryId = 9, SuggestedFromMeetOn = new DateOnly(2026, 3, 14) }]);
+        IRenderedComponent<MeetRequestCard> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".meet-request-ask"));
+
+        // Act
+        cut.Find(".meet-request-ask").Click();
+
+        // Assert
+        cut.Find("#request-nomination-dialog-weight").GetAttribute("value").ShouldBe(string.Empty);
+        cut.FindAll(".request-nomination-suggested").ShouldBeEmpty();
+        cut.Find("#request-nomination-dialog button[type=submit]").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(4, "4")]
+    [InlineData(5, "")]
+    public void Dialog_KeepsTheClass_OnlyWhenTheNewAgeCategoryOffersIt(int suggested, string expected)
+    {
+        // Arrange
+        Register(linked: true, [], [TwoCategoryRequestable(suggested)]);
+        IRenderedComponent<MeetRequestCard> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".meet-request-ask"));
+        cut.Find(".meet-request-ask").Click();
+        cut.Find("#request-nomination-dialog-weight").GetAttribute("value").ShouldBe(suggested.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        // Act
+        cut.Find("#request-nomination-dialog-age").Change("open");
+
+        // Assert
+        cut.Find("#request-nomination-dialog-weight").GetAttribute("value").ShouldBe(expected);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -139,6 +210,17 @@ public sealed class MeetRequestCardTests : IDisposable
             new DateOnly(2026, 12, 1),
             new DateOnly(2026, 11, 6),
             refusals.Count == 0 ? [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")])] : []);
+
+    private static RequestableMeet TwoCategoryRequestable(int suggested) => Requestable([]) with
+    {
+        Options =
+        [
+            new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69"), new(5, "47")]),
+            new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")]),
+        ],
+        SuggestedWeightCategoryId = suggested,
+        SuggestedFromMeetOn = new DateOnly(2026, 3, 14),
+    };
 
     private static MyRegistration Mine(MyRegistrationStatus status) =>
         new(
