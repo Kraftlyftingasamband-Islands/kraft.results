@@ -136,6 +136,7 @@ public sealed class MenuWaitingCountTests : IDisposable
         _handler = new WaitingRequestsHandler(me) { Counts = counts, Fails = fails };
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
         _context.Services.AddScoped<WaitingRequestsState>();
         BunitAuthorizationContext authorization = _context.AddAuthorization();
 

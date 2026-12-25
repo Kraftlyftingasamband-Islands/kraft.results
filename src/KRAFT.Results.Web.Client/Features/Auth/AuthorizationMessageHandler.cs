@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 
 using Microsoft.AspNetCore.Components;
@@ -8,6 +8,10 @@ namespace KRAFT.Results.Web.Client.Features.Auth;
 
 public sealed class AuthorizationMessageHandler : DelegatingHandler
 {
+    // Set on a background request, such as the waiting-requests stream, whose 401 must not sign the user out or
+    // leave the page they are working on.
+    public static readonly HttpRequestOptionsKey<bool> KeepSessionOnUnauthorized = new(nameof(KeepSessionOnUnauthorized));
+
     private readonly TokenStorageService _tokenStorage;
     private readonly JwtAuthenticationStateProvider _authStateProvider;
     private readonly NavigationManager _navigationManager;
@@ -50,7 +54,10 @@ public sealed class AuthorizationMessageHandler : DelegatingHandler
 
         HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
 
-        if (targetsApi && response.StatusCode == HttpStatusCode.Unauthorized && !IsLoginRequest(request.RequestUri!))
+        if (targetsApi
+            && response.StatusCode == HttpStatusCode.Unauthorized
+            && !IsLoginRequest(request.RequestUri!)
+            && !KeepsSession(request))
         {
             await HandleSessionExpiredAsync();
         }
@@ -67,6 +74,9 @@ public sealed class AuthorizationMessageHandler : DelegatingHandler
 
         base.Dispose(disposing);
     }
+
+    private static bool KeepsSession(HttpRequestMessage request) =>
+        request.Options.TryGetValue(KeepSessionOnUnauthorized, out bool keep) && keep;
 
     // A 401 from the login endpoint means wrong credentials, not an expired session.
     private bool IsLoginRequest(Uri requestUri) =>

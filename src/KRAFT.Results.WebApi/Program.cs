@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -8,6 +8,7 @@ using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.Users;
+using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequestsStream;
 using KRAFT.Results.WebApi.Features.Users.Infrastructure;
 using KRAFT.Results.WebApi.Middleware;
 using KRAFT.Results.WebApi.Services;
@@ -56,7 +57,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<ResultsDbContext>((IServiceProvider serviceProvider, DbContextOptionsBuilder options) =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("kraft-db"));
-    options.AddInterceptors(serviceProvider.GetRequiredService<DomainEventInterceptor>());
+    options.AddInterceptors(
+        serviceProvider.GetRequiredService<DomainEventInterceptor>(),
+        serviceProvider.GetRequiredService<WaitingRequestsChangeInterceptor>());
 });
 
 builder.Services.AddProblemDetails(options =>

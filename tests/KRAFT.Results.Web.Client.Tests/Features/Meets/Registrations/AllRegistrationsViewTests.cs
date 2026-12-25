@@ -351,6 +351,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         _handler = new AdminHandler(page, administeredClub);
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
         _context.Services.AddScoped<WaitingRequestsState>();
         _context.AddAuthorization().SetAuthorized("kraft").SetRoles("Admin");
     }
