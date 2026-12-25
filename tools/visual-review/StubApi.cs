@@ -252,8 +252,15 @@ app.MapGet("/teams/stjarnan/admin-panel", () => clubAdminState switch
 // POST /visual-review/nominations/closed/{true|false} resets it.
 bool nominationsClosed = false;
 bool evaRegistered = false;
-app.MapGet("/meets/visual-review-meet/nominations", () => Fixture(
-    nominationsClosed ? "nominations-closed.json" : evaRegistered ? "nominations-registered.json" : "nominations.json"));
+app.MapGet("/meets/visual-review-meet/nominations", () =>
+{
+    if (nominationsClosed)
+    {
+        return Fixture("nominations-closed.json");
+    }
+
+    return Fixture(evaRegistered ? "nominations-registered.json" : "nominations.json");
+});
 app.MapPost("/meets/visual-review-meet/nominations", async () =>
 {
     // Long enough to see that only the row being registered is busy.
