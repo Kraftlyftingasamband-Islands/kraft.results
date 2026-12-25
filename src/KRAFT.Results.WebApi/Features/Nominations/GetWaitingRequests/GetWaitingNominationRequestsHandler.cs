@@ -13,7 +13,11 @@ internal sealed class GetWaitingNominationRequestsHandler(ResultsDbContext dbCon
     {
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         IReadOnlyList<WaitingNominationRequestRow> requests = await WaitingNominationRequests.LoadAsync(dbContext, today, cancellationToken);
+        return await WaitingOnKraftAsync(requests, cancellationToken);
+    }
 
+    internal async Task<IReadOnlyList<WaitingNominationRequest>> WaitingOnKraftAsync(IReadOnlyList<WaitingNominationRequestRow> requests, CancellationToken cancellationToken)
+    {
         List<int> clubIds = [.. requests.Where(r => r.ClubId is not null).Select(r => r.ClubId!.Value).Distinct()];
         List<int> clubsWithAdmin = await dbContext.Set<ClubAdmin>()
             .Where(a => a.EndedOn == null && clubIds.Contains(a.ClubId))

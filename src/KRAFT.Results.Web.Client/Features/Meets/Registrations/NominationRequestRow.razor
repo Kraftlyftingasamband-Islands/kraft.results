@@ -1,39 +1,46 @@
 @using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
 @{
     NominationAgeCategoryOption? ageCategory = ChosenAgeCategory;
 }
-<div class="claim-row nomination-request">
+<div class="claim-row nomination-request @LiveRows.CssClass(State)">
     <div class="claim-row-text">
         <div class="claim-row-title">@Request.Name</div>
-        <div class="claim-row-meta">@Request.Meta</div>
+        <div class="claim-row-meta">@Request.Meta@if (State == LiveRowState.Answered)
+            {
+                <text> </text><span class="claim-pill">@LiveRows.AnsweredLabel</span>
+            }</div>
     </div>
-    <div class="nomination-request-classes">
-        @if (Request.Options.Count == 1)
-        {
-            <span class="nomination-request-age">@Request.Options[0].Title</span>
-        }
-        else
-        {
-            <select class="nomination-request-select" aria-label="Aldursflokkur" value="@ageCategory?.Slug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
-                @foreach (NominationAgeCategoryOption option in Request.Options)
+    @if (State != LiveRowState.Answered)
+    {
+        <div class="nomination-request-classes">
+            @if (Request.Options.Count == 1)
+            {
+                <span class="nomination-request-age">@Request.Options[0].Title</span>
+            }
+            else
+            {
+                <select class="nomination-request-select" aria-label="Aldursflokkur" value="@ageCategory?.Slug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+                    @foreach (NominationAgeCategoryOption option in Request.Options)
+                    {
+                        <option value="@option.Slug">@option.Title</option>
+                    }
+                </select>
+            }
+            <select class="nomination-request-select" aria-label="Þyngdarflokkur" value="@ChosenWeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
+                <option value="">Þyngdarflokkur</option>
+                @foreach (NominationWeightCategoryOption option in ageCategory?.WeightCategories ?? [])
                 {
-                    <option value="@option.Slug">@option.Title</option>
+                    <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
                 }
             </select>
-        }
-        <select class="nomination-request-select" aria-label="Þyngdarflokkur" value="@ChosenWeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
-            <option value="">Þyngdarflokkur</option>
-            @foreach (NominationWeightCategoryOption option in ageCategory?.WeightCategories ?? [])
-            {
-                <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
-            }
-        </select>
-    </div>
-    <div class="claim-actions">
-        <button type="button" class="claim-btn claim-btn--primary nomination-request-approve" disabled="@(IsBusy || ageCategory is null || ChosenWeight is null)" @onclick="ApproveAsync">@NominationRequestText.Approve</button>
-        <button type="button" class="claim-btn nomination-request-decline" disabled="@IsBusy" @onclick="() => OnDecline.InvokeAsync(Request)">@NominationRequestText.Decline</button>
-    </div>
+        </div>
+        <div class="claim-actions">
+            <button type="button" class="claim-btn claim-btn--primary nomination-request-approve" disabled="@(IsBusy || ageCategory is null || ChosenWeight is null)" @onclick="ApproveAsync">@NominationRequestText.Approve</button>
+            <button type="button" class="claim-btn nomination-request-decline" disabled="@IsBusy" @onclick="() => OnDecline.InvokeAsync(Request)">@NominationRequestText.Decline</button>
+        </div>
+    }
 </div>
 
 @code {
@@ -47,6 +54,9 @@
 
     [Parameter]
     public bool IsBusy { get; set; }
+
+    [Parameter]
+    public LiveRowState State { get; set; }
 
     [Parameter]
     public EventCallback<NominationRequestApproval> OnApprove { get; set; }

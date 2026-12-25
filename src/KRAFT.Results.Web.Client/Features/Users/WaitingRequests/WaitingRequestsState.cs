@@ -54,6 +54,11 @@ public sealed class WaitingRequestsState : IDisposable
 
     public event EventHandler? Changed;
 
+    // What waits on the admin changed since it was last read: a number, or only the set of requests and claims the
+    // admin can answer (its revision), such as one arriving as another is answered. Open lists fetch again on it; the
+    // first reading, with nothing read before, is not a change.
+    public event EventHandler? WaitingSetChanged;
+
     public WaitingRequestCounts? Counts { get; private set; }
 
     public int Total => Count(WaitingRequestKind.Club) + Count(WaitingRequestKind.Kraft);
@@ -123,8 +128,14 @@ public sealed class WaitingRequestsState : IDisposable
             return;
         }
 
+        WaitingRequestCounts? previous = Counts;
         Counts = counts;
         Changed?.Invoke(this, EventArgs.Empty);
+
+        if (previous is not null && counts is not null)
+        {
+            WaitingSetChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void EnsureStreaming()

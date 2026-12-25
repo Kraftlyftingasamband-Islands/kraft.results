@@ -24,7 +24,7 @@ public sealed class WaitingRequestNoticesTests : IDisposable
     public void ClubNotice_GivesCountNextDeadlineAndLinkToMittFelag()
     {
         // Arrange
-        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, new DateOnly(2027, 1, 16)), null));
+        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, new DateOnly(2027, 1, 16)), null, string.Empty));
 
         // Act
         IRenderedComponent<WaitingRequestNotices> cut = _context.Render<WaitingRequestNotices>();
@@ -44,7 +44,7 @@ public sealed class WaitingRequestNoticesTests : IDisposable
     public void ClubNotice_InTheSingular_WithoutDeadline_WhenOnlyClaimsWait()
     {
         // Arrange
-        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(1, null), null));
+        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(1, null), null, string.Empty));
 
         // Act
         IRenderedComponent<WaitingRequestNotices> cut = _context.Render<WaitingRequestNotices>();
@@ -59,7 +59,7 @@ public sealed class WaitingRequestNoticesTests : IDisposable
     public void KraftNotice_GivesCountNextDeadlineAndLinkToBeidnir()
     {
         // Arrange
-        Register(new CurrentUser(null, null), new WaitingRequestCounts(null, new WaitingRequestCount(3, new DateOnly(2027, 2, 1))), admin: true);
+        Register(new CurrentUser(null, null), new WaitingRequestCounts(null, new WaitingRequestCount(3, new DateOnly(2027, 2, 1)), string.Empty), admin: true);
 
         // Act
         IRenderedComponent<WaitingRequestNotices> cut = _context.Render<WaitingRequestNotices>();
@@ -76,7 +76,7 @@ public sealed class WaitingRequestNoticesTests : IDisposable
     public void ShowsBothNotices_ForGlobalAdminWhoAdministersClub()
     {
         // Arrange
-        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), new WaitingRequestCount(1, null)), admin: true);
+        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), new WaitingRequestCount(1, null), string.Empty), admin: true);
 
         // Act
         IRenderedComponent<WaitingRequestNotices> cut = _context.Render<WaitingRequestNotices>();
@@ -93,7 +93,7 @@ public sealed class WaitingRequestNoticesTests : IDisposable
     public void ShowsNoNotice_WhenNothingWaits()
     {
         // Arrange
-        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(0, null), new WaitingRequestCount(0, null)), admin: true);
+        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(0, null), new WaitingRequestCount(0, null), string.Empty), admin: true);
 
         // Act
         IRenderedComponent<WaitingRequestNotices> cut = _context.Render<WaitingRequestNotices>();

@@ -23,7 +23,7 @@ internal static class GetMyWaitingRequestsEndpoint
         })
         .WithName(Name)
         .WithSummary("Counts the claims and registration requests that wait on the caller's club and on KRAFT.")
-        .WithDescription("Club is null unless the caller administers a club; Kraft is null unless the caller is a global admin. Lapsed requests are not counted.")
+        .WithDescription("Club is null unless the caller administers a club; Kraft is null unless the caller is a global admin. Lapsed requests are not counted. Revision changes whenever the set of claims and requests the caller can answer changes.")
         .Produces<WaitingRequestCounts>()
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .RequireAuthorization();

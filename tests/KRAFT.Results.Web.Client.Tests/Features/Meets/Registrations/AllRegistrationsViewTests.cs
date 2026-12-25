@@ -46,6 +46,29 @@ public sealed class AllRegistrationsViewTests : IDisposable
     }
 
     [Fact]
+    public async Task MergesRequestsChangedElsewhere_WithoutMovingRows_AndLeavesTheRegisteredListAsShown()
+    {
+        // Arrange
+        Register(Page(registered: [Katrin()], requests: [LiftersRequest(5, "Guðrún Helgadóttir"), LiftersRequest(6, "Sunna Pálsdóttir")]));
+        await _context.Services.GetRequiredService<WaitingRequestsState>().RefreshAsync();
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".nomination-request").Count.ShouldBe(2));
+
+        // Act
+        _handler!.Answer = Page(registered: [Katrin(), Emma()], requests: [LiftersRequest(7, "Arna Kristjánsdóttir"), LiftersRequest(6, "Sunna Pálsdóttir")]);
+        await _context.Services.GetRequiredService<WaitingRequestsState>().RefreshAsync();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".nomination-request").Count.ShouldBe(3));
+        IReadOnlyList<IElement> rows = cut.FindAll(".nomination-request");
+        rows.Select(r => r.QuerySelector(".claim-row-title")!.TextContent).ShouldBe(["Guðrún Helgadóttir", "Sunna Pálsdóttir", "Arna Kristjánsdóttir"]);
+        rows.Select(r => LiveClass(r)).ShouldBe(["claim-row--answered", null, "claim-row--new"]);
+        rows[0].QuerySelector(".claim-row-meta .claim-pill")!.TextContent.ShouldBe("Þegar svarað");
+        cut.Find("h2#beidnir + .claim-pill--count").TextContent.ShouldBe("2");
+        cut.FindAll(".all-registered-lifter").Count.ShouldBe(1);
+    }
+
+    [Fact]
     public void ListsClubAgeCategoryWeightClassAndKennitala()
     {
         // Arrange
@@ -421,6 +444,22 @@ public sealed class AllRegistrationsViewTests : IDisposable
         new DateOnly(2027, 1, 6),
         [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")])]);
 
+    private static string? LiveClass(IElement row) =>
+        row.ClassList.FirstOrDefault(c => c is "claim-row--answered" or "claim-row--new");
+
+    private static NominationRequest LiftersRequest(int id, string name) => new(
+        id,
+        $"lifter-{id}",
+        name,
+        2006,
+        "Stjarnan",
+        new DateOnly(2027, 1, 2),
+        "open",
+        "Opinn flokkur",
+        4,
+        "69",
+        [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")])]);
+
     private static AllMeetNominations Page(IReadOnlyList<AdminRegisteredLifter>? registered = null, IReadOnlyList<NominationRequest>? requests = null) =>
         new(
             MeetSlug,
@@ -456,6 +495,9 @@ public sealed class AllRegistrationsViewTests : IDisposable
         private readonly List<string> _requested = [];
 
         internal NominationCandidateCheck? CheckAnswer { get; set; }
+
+        // What the API answers next; a change made elsewhere shows in the waiting-requests revision too.
+        internal AllMeetNominations Answer { get; set; } = page;
 
         internal IReadOnlyList<string> Sent
         {
@@ -495,12 +537,18 @@ public sealed class AllRegistrationsViewTests : IDisposable
                     return Ok(new CurrentUser(null, administeredClub));
                 }
 
+                if (path == "/users/me/waiting-requests")
+                {
+                    string revision = string.Join(',', Answer.Requests.Select(r => r.NominationId));
+                    return Ok(new WaitingRequestCounts(null, new WaitingRequestCount(0, null), revision));
+                }
+
                 if (path.StartsWith("/athletes?", StringComparison.Ordinal))
                 {
                     return Ok(new List<AthleteSummary> { new("rakel", "Rakel Óladóttir", 2000, "f", ["open"], 3, "Massi", true) });
                 }
 
-                return path.Contains("/nominations/check", StringComparison.Ordinal) ? Ok(CheckAnswer) : Ok(page);
+                return path.Contains("/nominations/check", StringComparison.Ordinal) ? Ok(CheckAnswer) : Ok(Answer);
             }
 
             string body = request.Content is null ? string.Empty : " " + await request.Content.ReadAsStringAsync(cancellationToken);

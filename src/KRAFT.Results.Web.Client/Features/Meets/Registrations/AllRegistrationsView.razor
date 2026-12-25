@@ -2,7 +2,12 @@
 @using KRAFT.Results.Contracts.Nominations
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.ClubHistory
 
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
+
+@implements IDisposable
+
 @inject HttpClient HttpClient
+@inject WaitingRequestsState WaitingRequestsState
 
 <div class="page-header">
     <h1>Skráningar</h1>
@@ -43,7 +48,7 @@ else
         </select>
     </div>
 
-    <NominationRequestsSection Requests="_page.Requests" MeetSlug="@Slug" ShowClub="true" OnChanged="LoadAsync" />
+    <NominationRequestsSection Requests="_requests!" MeetSlug="@Slug" ShowClub="true" OnChanged="LoadAsync" />
 
     IReadOnlyList<AdminRegisteredLifter> shown = ShownLifters();
     <div class="claims-heading">
@@ -96,6 +101,8 @@ else
 
 @code {
     private AllMeetNominations? _page;
+    private LiveList<NominationRequest>? _requests;
+    private int _fetches;
     private bool _loadFailed;
     private ChangeNominationDialog? _changeDialog;
     private RemoveNominationDialog? _removeDialog;
@@ -156,7 +163,45 @@ else
 
     private void ToggleAttention() => _attention = !_attention;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        WaitingRequestsState.WaitingSetChanged += OnWaitingChanged;
+        return LoadAsync();
+    }
+
+    public void Dispose() => WaitingRequestsState.WaitingSetChanged -= OnWaitingChanged;
+
+    // What waits changed elsewhere: the requests take it in without moving a row; the registered list stays as shown.
+    private void OnWaitingChanged(object? sender, EventArgs e) => _ = InvokeAsync(async () =>
+    {
+        await MergeRequestsAsync();
+        StateHasChanged();
+    });
+
+    private async Task MergeRequestsAsync()
+    {
+        if (_requests is null)
+        {
+            return;
+        }
+
+        int fetch = ++_fetches;
+
+        try
+        {
+            AllMeetNominations? fresh = await HttpClient.GetFromJsonAsync<AllMeetNominations>($"/meets/{Slug}/nominations/all");
+
+            // A reload or a later merge started meanwhile and has the newer list.
+            if (fresh is not null && fetch == _fetches)
+            {
+                _requests = _requests.Merge(fresh.Requests);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            // The list stays as shown; the next change or visit brings it up to date.
+        }
+    }
 
     internal static string Meta(AdminRegisteredLifter lifter)
     {
@@ -178,12 +223,18 @@ else
     private async Task LoadAsync()
     {
         _loadFailed = false;
+        ++_fetches;
 
         try
         {
             HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Slug}/nominations/all");
             response.EnsureSuccessStatusCode();
             _page = await response.Content.ReadFromJsonAsync<AllMeetNominations>();
+
+            if (_page is not null)
+            {
+                _requests = _requests is null ? LiveRows.Load(_page.Requests, r => r.NominationId) : _requests.Reload(_page.Requests);
+            }
         }
         catch (HttpRequestException)
         {

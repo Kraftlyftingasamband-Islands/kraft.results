@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 
+using AngleSharp.Dom;
+
 using Bunit;
 using Bunit.TestDoubles;
 
@@ -178,6 +180,57 @@ public sealed class ClaimsPageTests : IDisposable
         cut.FindAll("#bida-kraft-list .waiting-claim .claim-row-meta").Single().TextContent.ShouldContain("Páll Þórsson");
         cut.FindAll("#bida-felag-list .waiting-claim").Count.ShouldBe(2);
         cut.FindAll("#bida-felag-list .waiting-claim button").Select(b => b.TextContent).Distinct().ShouldBe(["Samþykkja", "Hafna"]);
+    }
+
+    [Fact]
+    public async Task GreysAClaimThatMovesToTheClubs_AndAddsItThere()
+    {
+        // Arrange
+        List<WaitingAthleteClaim> waiting =
+        [
+            Waiting(1, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1),
+            Waiting(2, "Guðrún Helgadóttir", "gudrun@example.com", 2006, "Stjarnan", claimants: 1, waitsOnClub: true),
+        ];
+        Register(waiting: waiting);
+        IRenderedComponent<ClaimsPage> cut = await RenderLiveAsync();
+
+        // Act
+        waiting[0] = waiting[0] with { WaitsOnClub = true };
+        await _context.Services.GetRequiredService<WaitingRequestsState>().RefreshAsync();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll("#bida-felag-list .waiting-claim").Count.ShouldBe(2));
+        IElement moved = cut.Find("#bida-kraft-list .waiting-claim");
+        moved.ClassList.ShouldContain("claim-row--answered");
+        moved.QuerySelector(".claim-row-meta .claim-pill")!.TextContent.ShouldBe("Þegar svarað");
+        moved.QuerySelectorAll("button").ShouldBeEmpty();
+        IReadOnlyList<IElement> club = cut.FindAll("#bida-felag-list .waiting-claim");
+        club[0].ClassList.ShouldNotContain("claim-row--new");
+        club[1].ClassList.ShouldContain("claim-row--new");
+        club[1].QuerySelector(".claim-row-meta")!.TextContent.ShouldContain("Páll Þórsson");
+        cut.FindAll(".claims-heading .claim-pill").Select(p => p.TextContent).ShouldBe(["2"]);
+    }
+
+    [Fact]
+    public async Task AddsAMeetRequestArrivingElsewhere_AndGreysOneAnsweredElsewhere()
+    {
+        // Arrange
+        List<WaitingNominationRequest> meetRequests = [MeetRequest(10, "Ármann")];
+        Register(meetRequests: meetRequests);
+        IRenderedComponent<ClaimsPage> cut = await RenderLiveAsync();
+
+        // Act
+        meetRequests[0] = MeetRequest(11, "Ármann") with { AthleteName = "Arna Kristjánsdóttir" };
+        await _context.Services.GetRequiredService<WaitingRequestsState>().RefreshAsync();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".nomination-request").Count.ShouldBe(2));
+        IReadOnlyList<IElement> rows = cut.FindAll(".nomination-request");
+        rows[0].ClassList.ShouldContain("claim-row--answered");
+        rows[0].QuerySelectorAll("select, button").ShouldBeEmpty();
+        rows[1].ClassList.ShouldContain("claim-row--new");
+        rows[1].QuerySelector(".claim-row-title")!.TextContent.ShouldBe("Arna Kristjánsdóttir");
+        cut.Find("#bida-kraft + .claim-pill").TextContent.ShouldBe("1");
     }
 
     [Fact]
@@ -393,6 +446,15 @@ public sealed class ClaimsPageTests : IDisposable
             new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc),
             "anna");
 
+    // The page as opened, after the menu has read what waits once.
+    private async Task<IRenderedComponent<ClaimsPage>> RenderLiveAsync()
+    {
+        await _context.Services.GetRequiredService<WaitingRequestsState>().RefreshAsync();
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        await cut.WaitForAssertionAsync(() => cut.Find("#afgreiddar"));
+        return cut;
+    }
+
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void Register(
         List<WaitingAthleteClaim>? waiting = null,
@@ -495,8 +557,8 @@ public sealed class ClaimsPageTests : IDisposable
 
             if (path == "/users/me/waiting-requests")
             {
-                WaitingRequestCount kraft = new(waiting.Count + meetRequests.Count, null);
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new WaitingRequestCounts(null, kraft)) });
+                WaitingRequestCount kraft = new(waiting.Count(c => !c.WaitsOnClub) + meetRequests.Count, null);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new WaitingRequestCounts(null, kraft, Revision())) });
             }
 
             if (path == "/nomination-requests/waiting-on-kraft")
@@ -515,5 +577,9 @@ public sealed class ClaimsPageTests : IDisposable
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body) });
         }
+
+        // Changes with the set of waiting items, as the API's revision does.
+        private string Revision() =>
+            string.Join(',', waiting.Select(c => $"claim:{c.ClaimId}").Concat(meetRequests.Select(r => $"request:{r.NominationId}")));
     }
 }

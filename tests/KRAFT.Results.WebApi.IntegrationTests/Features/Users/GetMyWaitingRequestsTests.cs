@@ -182,6 +182,87 @@ public sealed class GetMyWaitingRequestsTests(CollectionFixture fixture) : IAsyn
         }
     }
 
+    [Fact]
+    public async Task ClubAdmin_RevisionChanges_WhenOneClaimArrivesAndAnotherIsAnswered()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        int answered = await RequestClaimAsync(club.ClubId);
+        WaitingRequestCounts before = await ReadAsync(club.Admin.Client);
+        await RequestClaimAsync(club.ClubId);
+        await AthleteClaimTestApi.ApproveAsync(_admin, answered);
+
+        // Act
+        WaitingRequestCounts after = await ReadAsync(club.Admin.Client);
+
+        // Assert
+        after.Club.ShouldBe(before.Club);
+        after.Revision.ShouldNotBe(before.Revision);
+    }
+
+    [Fact]
+    public async Task ClubAdmin_RevisionStaysTheSame_WhileNothingWaitingChanges()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        await RequestClaimAsync(club.ClubId);
+        WaitingRequestCounts before = await ReadAsync(club.Admin.Client);
+
+        // Act
+        WaitingRequestCounts after = await ReadAsync(club.Admin.Client);
+
+        // Assert
+        after.Revision.ShouldBe(before.Revision);
+    }
+
+    [Fact]
+    public async Task ClubAdmin_RevisionChanges_WhenARegistrationRequestArrives()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        WaitingRequestCounts before = await ReadAsync(club.Admin.Client);
+
+        // Act
+        await RequestAsync(club.ClubId, meet);
+
+        // Assert
+        (await ReadAsync(club.Admin.Client)).Revision.ShouldNotBe(before.Revision);
+    }
+
+    [Fact]
+    public async Task GlobalAdmin_RevisionChanges_WhenARequestArrivesThatWaitsOnAClub()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        WaitingRequestCounts before = await ReadAsync(_admin);
+
+        // Act
+        await RequestAsync(club.ClubId, meet);
+
+        // Assert
+        WaitingRequestCounts after = await ReadAsync(_admin);
+        after.Kraft!.Count.ShouldBe(before.Kraft!.Count);
+        after.Revision.ShouldNotBe(before.Revision);
+    }
+
+    [Fact]
+    public async Task GlobalAdmin_RevisionChanges_WhenAClaimArrivesThatWaitsOnAClub()
+    {
+        // Arrange
+        Club club = await CreateClubWithAdminAsync();
+        WaitingRequestCounts before = await ReadAsync(_admin);
+
+        // Act
+        await RequestClaimAsync(club.ClubId);
+
+        // Assert
+        WaitingRequestCounts after = await ReadAsync(_admin);
+        after.Kraft!.Count.ShouldBe(before.Kraft!.Count);
+        after.Revision.ShouldNotBe(before.Revision);
+    }
+
     private static async Task<WaitingRequestCounts> ReadAsync(HttpClient client)
     {
         HttpResponseMessage response = await client.GetAsync(Path, CancellationToken.None);
@@ -205,11 +286,11 @@ public sealed class GetMyWaitingRequestsTests(CollectionFixture fixture) : IAsyn
     }
 
     // A user asks to be linked to an athlete of the club.
-    private async Task RequestClaimAsync(int clubId)
+    private async Task<int> RequestClaimAsync(int clubId)
     {
         string athlete = await AthleteClaimTestApi.CreateAthleteAsync(_admin, new DateOnly(2000, 1, 1), clubId);
         ClaimTestUser claimant = await CreateUserAsync();
-        await AthleteClaimTestApi.RequestClaimAsync(claimant.Client, athlete);
+        return await AthleteClaimTestApi.RequestClaimAsync(claimant.Client, athlete);
     }
 
     private async Task<ClaimTestUser> CreateUserAsync()

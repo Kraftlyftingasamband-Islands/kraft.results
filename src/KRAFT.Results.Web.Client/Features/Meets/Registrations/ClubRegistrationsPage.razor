@@ -12,9 +12,13 @@
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Kennitala
 @using KRAFT.Results.Web.Client.Features.Clubs.MyClub
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
+
+@implements IDisposable
 
 @inject HttpClient HttpClient
 @inject MyAthleteState MyAthleteState
+@inject WaitingRequestsState WaitingRequestsState
 
 @if (_isGlobalAdmin)
 {
@@ -76,7 +80,7 @@ else
         <p class="claims-message" role="alert">@_message</p>
     }
 
-    <NominationRequestsSection Requests="_page.Requests" MeetSlug="@Slug" OnChanged="LoadAsync" />
+    <NominationRequestsSection Requests="_requests!" MeetSlug="@Slug" OnChanged="LoadAsync" />
 
     @* While registration is open the members come first, so the admin registers without scrolling past the registered. *@
     @if (IsOpen)
@@ -130,6 +134,8 @@ else
     private bool _meLoaded;
     private bool _isGlobalAdmin;
     private MeetNominations? _page;
+    private LiveList<NominationRequest>? _requests;
+    private int _requestFetches;
     private bool _loadFailed;
     private bool _isWithdrawing;
     private bool _showNotRecent;
@@ -161,6 +167,7 @@ else
 
         if (!_isGlobalAdmin)
         {
+            WaitingRequestsState.WaitingSetChanged += OnWaitingChanged;
             await MyAthleteState.EnsureLoadedAsync();
             await LoadAsync();
         }
@@ -365,6 +372,40 @@ else
     private bool Matches(string name) =>
         IcelandicCompare.IndexOf(name, SearchText, System.Globalization.CompareOptions.IgnoreCase) >= 0;
 
+    public void Dispose() => WaitingRequestsState.WaitingSetChanged -= OnWaitingChanged;
+
+    // What waits changed elsewhere: the requests take it in without moving a row; the registered list stays as shown.
+    private void OnWaitingChanged(object? sender, EventArgs e) => _ = InvokeAsync(async () =>
+    {
+        await MergeRequestsAsync();
+        StateHasChanged();
+    });
+
+    private async Task MergeRequestsAsync()
+    {
+        if (_requests is null || MyAthleteState.AdministeredClub is not CurrentUserClub club)
+        {
+            return;
+        }
+
+        int fetch = ++_requestFetches;
+
+        try
+        {
+            MeetNominations? fresh = await HttpClient.GetFromJsonAsync<MeetNominations>($"/meets/{Slug}/nominations?club={club.Slug}");
+
+            // A reload or a later merge started meanwhile and has the newer list.
+            if (fresh is not null && fetch == _requestFetches)
+            {
+                _requests = _requests.Merge(fresh.Requests);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or NotSupportedException)
+        {
+            // The list stays as shown; the next change or visit brings it up to date.
+        }
+    }
+
     private async Task LoadAsync()
     {
         if (MyAthleteState.AdministeredClub is not CurrentUserClub club)
@@ -374,6 +415,7 @@ else
 
         // Several rows may each reload after their request; only the latest reload is shown.
         int load = ++_loads;
+        ++_requestFetches;
 
         try
         {
@@ -388,6 +430,11 @@ else
 
             _loadFailed = false;
             _page = page;
+
+            if (page is not null)
+            {
+                _requests = _requests is null ? LiveRows.Load(page.Requests, r => r.NominationId) : _requests.Reload(page.Requests);
+            }
             OrderMembers();
             PrefillSuggestedClasses();
         }

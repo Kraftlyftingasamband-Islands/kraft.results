@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 
+using AngleSharp.Dom;
+
 using Bunit;
 using Bunit.TestDoubles;
 
@@ -14,6 +16,8 @@ using KRAFT.Results.Web.Client.Features.Clubs.MyClub;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
 using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -149,6 +153,99 @@ public sealed class MyClubPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".claims-message[role=alert]").TextContent.ShouldBe(
             "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður."));
         _handler!.Requested.Count(r => r == "/teams/stjarnan/admin-panel").ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task AddsARequestArrivingElsewhere_AtTheBottom_KeepingTheRowsShownAndTheAdminsChoice()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(requests: [Named(5, "Guðrún Helgadóttir")]));
+        IRenderedComponent<MyClubPage> cut = await RenderLiveAsync();
+        await cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").ChangeAsync(new ChangeEventArgs { Value = "3" });
+
+        // Act
+        await ArriveElsewhereAsync(p => p with { WaitingRequests = [Named(7, "Arna Kristjánsdóttir"), .. p.WaitingRequests] });
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".nomination-request .claim-row-title").Select(t => t.TextContent).ShouldBe(["Guðrún Helgadóttir", "Arna Kristjánsdóttir"]));
+        cut.FindAll(".nomination-request")[1].ClassList.ShouldContain("claim-row--new");
+        cut.FindAll(".nomination-request")[0].ClassList.ShouldNotContain("claim-row--new");
+        cut.FindAll(".nomination-request select[aria-label=Þyngdarflokkur]")[0].GetAttribute("value").ShouldBe("3");
+        cut.Find("h2#beidnir-keppendur + .claim-pill--count").TextContent.ShouldBe("2");
+    }
+
+    [Fact]
+    public async Task GreysARequestAnsweredElsewhere_InPlace_WithoutControls()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(requests: [Named(5, "Guðrún Helgadóttir"), Named(6, "Sunna Pálsdóttir"), Named(7, "Arna Kristjánsdóttir")]));
+        IRenderedComponent<MyClubPage> cut = await RenderLiveAsync();
+
+        // Act
+        await ArriveElsewhereAsync(p => p with { WaitingRequests = [.. p.WaitingRequests.Where(r => r.NominationId != 6)] });
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".nomination-request")[1].ClassList.ShouldContain("claim-row--answered"));
+        IElement answered = cut.FindAll(".nomination-request")[1];
+        answered.QuerySelector(".claim-row-title")!.TextContent.ShouldBe("Sunna Pálsdóttir");
+        answered.QuerySelector(".claim-row-meta .claim-pill")!.TextContent.ShouldBe("Þegar svarað");
+        answered.QuerySelectorAll("select, button").ShouldBeEmpty();
+        cut.FindAll(".nomination-request .claim-row-title").Select(t => t.TextContent).ShouldBe(["Guðrún Helgadóttir", "Sunna Pálsdóttir", "Arna Kristjánsdóttir"]);
+        cut.Find("h2#beidnir-keppendur + .claim-pill--count").TextContent.ShouldBe("2");
+    }
+
+    [Fact]
+    public async Task KeepsTheRequestSection_WhileItHoldsOnlyAnsweredRows()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(requests: [Named(5, "Guðrún Helgadóttir")]));
+        IRenderedComponent<MyClubPage> cut = await RenderLiveAsync();
+
+        // Act
+        await ArriveElsewhereAsync(p => p with { WaitingRequests = [] });
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.Find(".nomination-request").ClassList.ShouldContain("claim-row--answered"));
+        cut.FindAll("h2#beidnir-keppendur").Count.ShouldBe(1);
+        cut.FindAll("h2#beidnir-keppendur + .claim-pill--count").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RemovesTheRowTheAdminAnswers_AndKeepsRowsAnsweredElsewhere()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(requests: [Named(5, "Guðrún Helgadóttir"), Named(6, "Sunna Pálsdóttir")]));
+        IRenderedComponent<MyClubPage> cut = await RenderLiveAsync();
+        await ArriveElsewhereAsync(p => p with { WaitingRequests = [.. p.WaitingRequests.Where(r => r.NominationId != 6)] });
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".claim-row--answered").Count.ShouldBe(1));
+
+        // Act
+        await cut.Find(".nomination-request-approve").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".nomination-request .claim-row-title").Select(t => t.TextContent).ShouldBe(["Sunna Pálsdóttir"]));
+        cut.Find(".nomination-request").ClassList.ShouldContain("claim-row--answered");
+    }
+
+    [Fact]
+    public async Task GreysAClaimAnsweredElsewhere_AndAddsANewOneAtTheBottom()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(41)]));
+        IRenderedComponent<MyClubPage> cut = await RenderLiveAsync();
+
+        // Act
+        await ArriveElsewhereAsync(p => p with { WaitingClaims = [Waiting(42) with { AthleteName = "Arna Kristjánsdóttir" }] });
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".my-club-claim").Count.ShouldBe(2));
+        IReadOnlyList<IElement> rows = cut.FindAll(".my-club-claim");
+        rows[0].ClassList.ShouldContain("claim-row--answered");
+        rows[0].QuerySelector(".claim-row-meta .claim-pill")!.TextContent.ShouldBe("Þegar svarað");
+        rows[0].QuerySelectorAll("button").ShouldBeEmpty();
+        rows[1].ClassList.ShouldContain("claim-row--new");
+        rows[1].QuerySelector(".claim-row-title")!.TextContent.ShouldBe("Arna Kristjánsdóttir");
+        cut.Find("h2#beidnir + .claim-pill--count").TextContent.ShouldBe("1");
     }
 
     [Fact]
@@ -488,6 +585,9 @@ public sealed class MyClubPageTests : IDisposable
             nextOpening,
             requests ?? []);
 
+    private static WaitingNominationRequest Named(int id, string athleteName) =>
+        Request(id, twoAgeCategories: true) with { AthleteName = athleteName };
+
     private static WaitingNominationRequest Request(int id, bool twoAgeCategories)
     {
         NominationAgeCategoryOption junior = new("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69")]);
@@ -532,6 +632,22 @@ public sealed class MyClubPageTests : IDisposable
     private static ClubLinkedUser Linked(int userId, int claimId) =>
         new(userId, claimId, "Katrín Jónsdóttir", "katrin@example.com", "katrin-jonsdottir", "Katrín Jónsdóttir", 2005);
 
+    // The page as opened, after the menu has read what waits on the club once.
+    private async Task<IRenderedComponent<MyClubPage>> RenderLiveAsync()
+    {
+        await _context.Services.GetRequiredService<WaitingRequestsState>().RefreshAsync();
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        await cut.WaitForAssertionAsync(() => cut.Find(".my-club-subtitle"));
+        return cut;
+    }
+
+    // Someone else changes what waits on the club; the menu's next reading tells the page.
+    private async Task ArriveElsewhereAsync(Func<ClubAdminPanel, ClubAdminPanel> change)
+    {
+        _handler!.ChangeElsewhere(change);
+        await _context.Services.GetRequiredService<WaitingRequestsState>().RefreshAsync();
+    }
+
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void Register(CurrentUserClub? administeredClub, ClubAdminPanel panel, string? approveRefusal = null, string? requestAnswerError = null)
     {
@@ -552,6 +668,7 @@ public sealed class MyClubPageTests : IDisposable
         private readonly List<string> _requested = [];
         private CurrentUserClub? _club = administeredClub;
         private ClubAdminPanel _panel = panel;
+        private int _revision = 1;
 
         internal IReadOnlyList<string> Sent
         {
@@ -575,6 +692,12 @@ public sealed class MyClubPageTests : IDisposable
             }
         }
 
+        internal void ChangeElsewhere(Func<ClubAdminPanel, ClubAdminPanel> change)
+        {
+            _panel = change(_panel);
+            _revision++;
+        }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
@@ -589,7 +712,7 @@ public sealed class MyClubPageTests : IDisposable
                 return path switch
                 {
                     "/users/me" => Ok(new CurrentUser(null, _club)),
-                    WaitingRequestsPath => Ok(new WaitingRequestCounts(null, null)),
+                    WaitingRequestsPath => Ok(new WaitingRequestCounts(null, null, $"r{_revision}")),
                     _ => Ok(_panel),
                 };
             }

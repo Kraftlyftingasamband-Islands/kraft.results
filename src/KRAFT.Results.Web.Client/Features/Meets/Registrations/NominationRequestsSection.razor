@@ -1,10 +1,14 @@
 @using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
-@if (Requests.Count > 0)
+@if (Requests.Rows.Count > 0)
 {
     <div class="claims-heading">
         <h2 id="beidnir">@NominationRequestText.RequestsHeading</h2>
-        <span class="claim-pill claim-pill--count">@Requests.Count</span>
+        @if (Requests.WaitingCount > 0)
+        {
+            <span class="claim-pill claim-pill--count">@Requests.WaitingCount</span>
+        }
     </div>
 }
 
@@ -13,7 +17,7 @@
 @code {
     // The waiting requests from lifters on the registration page; the club answers each before the deadline.
     [Parameter, EditorRequired]
-    public IReadOnlyList<NominationRequest> Requests { get; set; } = [];
+    public LiveList<NominationRequest> Requests { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public string MeetSlug { get; set; } = string.Empty;
@@ -25,6 +29,6 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    private List<NominationRequestItem> Items() =>
-        [.. Requests.Select(r => NominationRequestItem.OnRegistrationPage(r, MeetSlug, ShowClub))];
+    private List<LiveRow<NominationRequestItem>> Items() =>
+        [.. Requests.Rows.Select(r => r.Map(request => NominationRequestItem.OnRegistrationPage(request, MeetSlug, ShowClub)))];
 }
