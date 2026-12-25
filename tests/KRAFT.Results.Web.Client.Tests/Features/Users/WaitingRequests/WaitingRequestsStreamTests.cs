@@ -38,7 +38,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         WaitUntil(() => _handler!.Streams.Count == 1);
 
         // Act
-        _handler!.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(3, null), null, string.Empty));
+        _handler!.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(3, null), null, string.Empty, []));
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("3"), Patience);
@@ -140,7 +140,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         _handler!.Latest.Body.Drop();
         AdvanceOnceWaiting(TimeSpan.FromSeconds(1.3));
         WaitUntil(() => _handler.Streams.Count == 2);
-        _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(4, null), null, string.Empty));
+        _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(4, null), null, string.Empty, []));
         cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("4"), Patience);
 
         // Act
@@ -208,10 +208,10 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         WaitUntil(() => _handler!.Streams.Count == 1);
         TaskCompletionSource hold = new();
         _handler!.HoldCounts = hold.Task;
-        _handler.Counts = new WaitingRequestCounts(new WaitingRequestCount(1, null), null, string.Empty);
+        _handler.Counts = new WaitingRequestCounts(new WaitingRequestCount(1, null), null, string.Empty, []);
         WaitingRequestsState state = _context.Services.GetRequiredService<WaitingRequestsState>();
         Task olderAnswer = state.RefreshAsync();
-        _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(5, null), null, string.Empty));
+        _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(5, null), null, string.Empty, []));
         await cut.WaitForAssertionAsync(() => state.Count(WaitingRequestKind.Club).ShouldBe(5), Patience);
 
         // Act

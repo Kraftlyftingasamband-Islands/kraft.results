@@ -540,7 +540,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
                 if (path == "/users/me/waiting-requests")
                 {
                     string revision = string.Join(',', Answer.Requests.Select(r => r.NominationId));
-                    return Ok(new WaitingRequestCounts(null, new WaitingRequestCount(0, null), revision));
+                    return Ok(new WaitingRequestCounts(null, new WaitingRequestCount(0, null), revision, []));
                 }
 
                 if (path.StartsWith("/athletes?", StringComparison.Ordinal))

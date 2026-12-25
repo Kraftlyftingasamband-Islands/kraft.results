@@ -11,6 +11,11 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.HasIndex(e => e.UserId, "IX_Users_UsernameUnique").IsUnique();
 
+        // Existing users get the time the column was added, so answers from before then raise no notice.
+        builder.Property(e => e.AnswersSeenOn)
+            .HasColumnType("datetime2")
+            .HasDefaultValueSql("(sysutcdatetime())", "DF_Users_AnswersSeenOn");
+
         builder.Property(e => e.CreatedBy)
             .HasMaxLength(50)
             .HasDefaultValue("klaus", "DF_Users_CreatedBy");

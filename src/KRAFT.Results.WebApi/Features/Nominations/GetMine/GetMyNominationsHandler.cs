@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
@@ -50,9 +50,7 @@ internal sealed class GetMyNominationsHandler(
         // (DOMAIN.md § Ongoing meet).
         List<RegistrationRow> rows = await dbContext.Set<Nomination>()
             .Where(n => n.AthleteId == athleteId)
-
-            // A request the lifter withdrew shows as if never made.
-            .Where(n => !(n.RequestedOn != null && n.ApprovedOn == null && n.DeclinedOn == null && n.WithdrawnOn != null))
+            .Where(MyRegistrationRules.IsShown)
             .Join(
                 dbContext.Set<Meet>().Where(m => m.StartDate >= today || m.EndDate >= today),
                 n => n.MeetId,
@@ -90,8 +88,6 @@ internal sealed class GetMyNominationsHandler(
                     x.Nomination.DeclineReason))
             .ToListAsync(cancellationToken);
 
-        // One row per meet: the registration, otherwise the unanswered request, otherwise the latest declined request,
-        // otherwise the latest withdrawn registration.
         List<RegistrationRow> shown = rows
             .GroupBy(r => r.Meet.MeetId)
             .Select(g => g
@@ -133,14 +129,7 @@ internal sealed class GetMyNominationsHandler(
 
         // Only meets that have not ended are listed, so "Keppti ekki" never applies here.
         NominationMarks marks = row.Registration.Marks(meet, candidate, marksAbsentees: false);
-        MyRegistrationStatus status = row switch
-        {
-            { IsRequest: true, WithdrawnOn: null } => meet.IsAfterDeadlineOn(today) ? MyRegistrationStatus.Lapsed : MyRegistrationStatus.Waiting,
-            { WithdrawnOn: null } => MyRegistrationStatus.Registered,
-            { IsDeclined: true } => MyRegistrationStatus.Declined,
-            { RemovalReason: not null } => MyRegistrationStatus.RemovedByKraft,
-            _ => MyRegistrationStatus.WithdrawnByClub,
-        };
+        MyRegistrationStatus status = MyRegistrationRules.Status(row.WithdrawnOn, row.IsRequest, row.IsDeclined, row.RemovalReason, meet, today);
 
         return new MyRegistration(
             row.Meet.Slug,
@@ -172,12 +161,6 @@ internal sealed class GetMyNominationsHandler(
         bool IsDeclined,
         string? DeclineReason)
     {
-        internal int Priority => this switch
-        {
-            { WithdrawnOn: null, IsRequest: false } => 0,
-            { WithdrawnOn: null } => 1,
-            { IsDeclined: true } => 2,
-            _ => 3,
-        };
+        internal int Priority => MyRegistrationRules.Priority(WithdrawnOn, IsRequest, IsDeclined);
     }
 }

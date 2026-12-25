@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
@@ -150,6 +150,46 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
         next.ShouldNotBeNull();
         next.ShouldHaveNumbers(new WaitingRequestCount(1, null), null);
         next.Revision.ShouldNotBe(first.Revision);
+    }
+
+    [Fact]
+    public async Task SendsTheAnswer_WhenTheClubRegistersTheLifter()
+    {
+        // Arrange
+        ClubTestAdmin club = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string athlete = await NominationTestApi.CreateLifterAsync(_admin, club.ClubId);
+        ClaimTestUser lifter = await CreateUserAsync();
+        await AthleteClaimTestApi.LinkAsync(_admin, lifter, athlete);
+        (await lifter.Client.PostAsync("/users/me/answers-seen", null, CancellationToken.None)).EnsureSuccessStatusCode();
+        EventStream stream = await OpenAsync(lifter.Client);
+        (await stream.NextAsync())!.Answers.ShouldBeEmpty();
+
+        // Act
+        await NominationTestApi.RegisterAsync(club.Admin.Client, meet, athlete);
+
+        // Assert
+        (await stream.NextAsync())!.Answers.ShouldHaveSingleItem().Kind.ShouldBe(UnseenAnswerKind.Registered);
+    }
+
+    [Fact]
+    public async Task ClearsTheAnswers_WhenMarkedSeenOnAnotherDevice()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string athlete = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        ClaimTestUser lifter = await CreateUserAsync();
+        await AthleteClaimTestApi.LinkAsync(_admin, lifter, athlete);
+        EventStream stream = await OpenAsync(lifter.Client);
+        (await stream.NextAsync())!.Answers.ShouldHaveSingleItem();
+        using HttpClient otherDevice = fixture.Factory!.CreateClient();
+        otherDevice.DefaultRequestHeaders.Authorization = lifter.Client.DefaultRequestHeaders.Authorization;
+
+        // Act
+        (await otherDevice.PostAsync("/users/me/answers-seen", null, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Assert
+        (await stream.NextAsync())!.Answers.ShouldBeEmpty();
     }
 
     [Fact]
