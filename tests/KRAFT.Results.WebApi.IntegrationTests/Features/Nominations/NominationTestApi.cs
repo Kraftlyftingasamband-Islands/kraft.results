@@ -1,9 +1,11 @@
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Features.Nominations;
+using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes;
@@ -63,10 +65,11 @@ internal static class NominationTestApi
         int clubId,
         DateOnly? dateOfBirth = null,
         DateOnly? clubStartDate = null,
-        bool withKennitala = true)
+        bool withKennitala = true,
+        string? firstName = null)
     {
         DateOnly born = dateOfBirth ?? AdultDateOfBirth();
-        string slug = await AthleteClaimTestApi.CreateAthleteAsync(adminClient, born, clubId, clubStartDate ?? Today.AddYears(-1));
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(adminClient, born, clubId, clubStartDate ?? Today.AddYears(-1), firstName);
 
         if (withKennitala)
         {
@@ -200,5 +203,52 @@ internal static class NominationTestApi
         HttpResponseMessage response = await adminClient.GetAsync($"/meets/{meetSlug}/nominations/awaiting-weigh-in", CancellationToken.None);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<List<AwaitingWeighInLifter>>(CancellationToken.None))!;
+    }
+
+    // Records a result in a new meet on the given day, by default with a good lift in every discipline.
+    internal static async Task<int> CompeteAsync(
+        HttpClient adminClient,
+        RecordComputationChannel channel,
+        string athleteSlug,
+        DateOnly meetOn,
+        decimal bodyWeight,
+        string? ageCategorySlug = null,
+        bool disqualified = false,
+        bool withAttempts = true,
+        bool publishedResults = true)
+    {
+        CreateMeetCommand meetCommand = new CreateMeetCommandBuilder()
+            .WithStartDate(meetOn)
+            .WithPublishedResults(publishedResults)
+            .Build();
+        HttpResponseMessage meetResponse = await adminClient.PostAsJsonAsync("/meets", meetCommand, CancellationToken.None);
+        meetResponse.EnsureSuccessStatusCode();
+        int meetId = await MeetIdAsync(adminClient, meetResponse.Headers.Location!.ToString().TrimStart('/'));
+
+        HttpResponseMessage participantResponse = await adminClient.PostAsJsonAsync(
+            $"/meets/{meetId}/participants",
+            new AddParticipantCommand(athleteSlug, bodyWeight, ageCategorySlug),
+            CancellationToken.None);
+        participantResponse.EnsureSuccessStatusCode();
+        int participationId = (await participantResponse.Content.ReadFromJsonAsync<AddParticipantResponse>(CancellationToken.None))!.ParticipationId;
+
+        if (withAttempts)
+        {
+            Discipline[] disciplines = disqualified ? [Discipline.Squat] : [Discipline.Squat, Discipline.Bench, Discipline.Deadlift];
+
+            foreach (Discipline discipline in disciplines)
+            {
+                RecordAttemptCommand command = new RecordAttemptCommandBuilder().WithWeight(100.0m).WithGood(true).Build();
+                HttpResponseMessage response = await adminClient.PutAsJsonAsync(
+                    $"/meets/{meetId}/participants/{participationId}/attempts/{(int)discipline}/1",
+                    command,
+                    CancellationToken.None);
+                response.EnsureSuccessStatusCode();
+            }
+
+            await channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+        }
+
+        return participationId;
     }
 }
