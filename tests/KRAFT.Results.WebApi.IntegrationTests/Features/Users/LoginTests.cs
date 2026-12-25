@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.ValueObjects;
 
 using Shouldly;
 
@@ -27,6 +28,36 @@ public sealed class LoginTests(CollectionFixture fixture)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ReturnsOkAndHashesStoredPassword_WhenPlainTextPasswordWasStoredAfterApiStarted()
+    {
+        // Arrange
+        string username = $"plain{Guid.NewGuid():N}"[..20];
+        const string password = "plain-text-password";
+        await fixture.ExecuteSqlAsync($"INSERT INTO dbo.Users (Username, Password, Email) VALUES ({username}, {password}, {username + "@email.com"})");
+        LoginCommand body = new LoginCommandBuilder()
+            .WithUsername(username)
+            .WithPassword(password)
+            .Build();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _unauthorizedHttpClient.PostAsJsonAsync(Path, body, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            List<string> stored = await fixture.SqlQueryAsync<string>($"SELECT Password AS Value FROM dbo.Users WHERE Username = {username}");
+            Password storedPassword = Password.Parse(stored.ShouldHaveSingleItem());
+            storedPassword.IsHashed.ShouldBeTrue();
+            storedPassword.Verify(password).ShouldBeTrue();
+        }
+        finally
+        {
+            await fixture.ExecuteSqlAsync($"DELETE FROM dbo.Users WHERE Username = {username}");
+        }
     }
 
     [Fact]
