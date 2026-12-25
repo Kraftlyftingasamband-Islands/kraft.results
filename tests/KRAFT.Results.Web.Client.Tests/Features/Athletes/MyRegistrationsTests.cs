@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 
 using AngleSharp.Dom;
@@ -14,6 +14,7 @@ using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Athletes;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,6 +69,65 @@ public sealed class MyRegistrationsTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".my-registrations"));
         cut.Find(".my-registrations").PreviousElementSibling!.ClassList.ShouldContain("hero");
+    }
+
+    [Fact]
+    public void MarksAnswersSeen_OnceTheSectionHasLoaded()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration()]);
+        _handler!.Answers = [Answer(UnseenAnswerKind.Registered)];
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.AnswersSeenPosted.ShouldBe(1));
+    }
+
+    [Fact]
+    public void MarksNothingSeen_WhenNoAnswerWaits()
+    {
+        // Arrange
+        Register(AthleteClaimState.Mine, isAdmin: false, [Registration()]);
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.RequestedPaths.ShouldContain("/users/me/waiting-requests"));
+        cut.WaitForAssertion(() => cut.Find(".my-registrations"));
+        _handler!.AnswersSeenPosted.ShouldBe(0);
+    }
+
+    [Fact]
+    public void MarksARejectedClaimSeen_WhenTheClaimedAthletesPageOpens()
+    {
+        // Arrange
+        Register(AthleteClaimState.CanClaim, isAdmin: false, []);
+        _handler!.Answers = [Answer(UnseenAnswerKind.ClaimRejected)];
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.AnswersSeenPosted.ShouldBe(1));
+    }
+
+    [Fact]
+    public void LeavesARejectedClaimUnseen_OnAnotherAthletesPage()
+    {
+        // Arrange
+        Register(AthleteClaimState.CanClaim, isAdmin: false, []);
+        _handler!.Answers = [Answer(UnseenAnswerKind.ClaimRejected) with { AthleteSlug = "someone-else" }];
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.RequestedPaths.ShouldContain("/users/me/waiting-requests"));
+        cut.WaitForAssertion(() => cut.Find(".hero"));
+        _handler.AnswersSeenPosted.ShouldBe(0);
     }
 
     [Fact]
@@ -413,6 +473,9 @@ public sealed class MyRegistrationsTests : IDisposable
         MemberRequiredFrom: new DateOnly(2027, 3, 10),
         Options: refusals.Count == 0 ? [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63")])] : []);
 
+    private static UnseenAnswer Answer(UnseenAnswerKind kind) =>
+        new(kind, "bikar-2027", "Bikarmeistaramót", new DateOnly(2027, 3, 20), "Opinn flokkur", "69", null, null, Slug, "Sigríður Jónsdóttir");
+
     private IRenderedComponent<AthleteDetailsPage> Render() =>
         _context.Render<AthleteDetailsPage>(parameters => parameters.Add(p => p.Slug, Slug));
 
@@ -427,6 +490,7 @@ public sealed class MyRegistrationsTests : IDisposable
             .Build());
         _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
         _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddScoped<WaitingRequestsState>();
         BunitAuthorizationContext authorization = _context.AddAuthorization();
         authorization.SetAuthorized("sigga");
 
@@ -441,6 +505,11 @@ public sealed class MyRegistrationsTests : IDisposable
         private readonly List<string> _requestedPaths = [];
         private readonly List<string> _changes = [];
         private AthleteClaimState _state = state;
+        private int _answersSeenPosted;
+
+        internal IReadOnlyList<UnseenAnswer> Answers { get; set; } = [];
+
+        internal int AnswersSeenPosted => Volatile.Read(ref _answersSeenPosted);
 
         internal IReadOnlyList<string> RequestedPaths
         {
@@ -488,6 +557,8 @@ public sealed class MyRegistrationsTests : IDisposable
             HttpResponseMessage response = (request.Method.Method, path) switch
             {
                 ("POST", "/users/me/athlete/undo") => Undo(),
+                ("POST", "/users/me/answers-seen") => AnswersSeen(),
+                ("GET", "/users/me/waiting-requests") => Ok(new WaitingRequestCounts(null, null, string.Empty, Answers)),
                 ("GET", MyRegistrationsPath) => Ok(registrations),
                 ("GET", RequestablePath) => Ok(requestable),
                 ("GET", "/users/me") => Ok(new CurrentUser(null, null, null)),
@@ -506,6 +577,13 @@ public sealed class MyRegistrationsTests : IDisposable
         }
 
         private static HttpResponseMessage Ok<T>(T body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
+
+        private HttpResponseMessage AnswersSeen()
+        {
+            Interlocked.Increment(ref _answersSeenPosted);
+            Answers = [];
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
 
         private HttpResponseMessage Undo()
         {

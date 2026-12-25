@@ -1,4 +1,4 @@
-.top-bar {
+﻿.top-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -89,6 +89,10 @@
     color: var(--color-text);
     text-decoration: none;
     transition: background-color var(--transition-fast) ease;
+}
+
+.dropdown-item ::deep .waiting-count {
+    margin-inline-start: auto;
 }
 
 .dropdown-item:hover {

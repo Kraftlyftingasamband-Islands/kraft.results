@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -7,7 +7,7 @@ using KRAFT.Results.Contracts.Users;
 
 namespace KRAFT.Results.Web.Client.Tests.Features.Users.WaitingRequests;
 
-// Answers "/users/me" and "/users/me/waiting-requests", and opens an event stream the test pushes numbers into
+// Answers "/users/me", "/users/me/waiting-requests" and "/users/me/answers-seen", and opens an event stream the test pushes numbers into
 // for each request to "/users/me/waiting-requests/stream".
 internal sealed class StreamingWaitingRequestsHandler(CurrentUser me) : HttpMessageHandler
 {
@@ -24,6 +24,10 @@ internal sealed class StreamingWaitingRequestsHandler(CurrentUser me) : HttpMess
 
     internal int StreamsAsked { get; private set; }
 
+    internal int MeAsked { get; private set; }
+
+    internal int AnswersSeenPosted { get; private set; }
+
     internal IReadOnlyList<OpenStream> Streams => [.. _streams];
 
     internal OpenStream Latest => Streams[^1];
@@ -34,6 +38,7 @@ internal sealed class StreamingWaitingRequestsHandler(CurrentUser me) : HttpMess
 
         if (path == "/users/me")
         {
+            MeAsked++;
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(me) };
         }
 
@@ -47,6 +52,12 @@ internal sealed class StreamingWaitingRequestsHandler(CurrentUser me) : HttpMess
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(counts) };
+        }
+
+        if (path == "/users/me/answers-seen" && request.Method == HttpMethod.Post)
+        {
+            AnswersSeenPosted++;
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
 
         if (path == StreamPath)

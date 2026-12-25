@@ -14,13 +14,15 @@ using Microsoft.AspNetCore.Components.Routing;
 namespace KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 /// <summary>
-/// The numbers of requests waiting on the signed-in admin, shared by the menu and the front page. Only a club admin
-/// or a global admin asks for them; they are read again on every page opened and after every answer, and kept live
-/// in between over the waiting-requests stream (docs/adr/0008-live-updates-over-server-sent-events.md).
+/// The numbers of requests waiting on the signed-in admin, and the signed-in athlete's unseen answers, shared by the
+/// menu and the front page. Every signed-in user asks for them; they are read again on every page opened and after
+/// every answer, and kept live in between over the waiting-requests stream for whoever can get an answer or give one
+/// (docs/adr/0008-live-updates-over-server-sent-events.md).
 /// </summary>
 public sealed class WaitingRequestsState : IDisposable
 {
     private const string StreamPath = "/users/me/waiting-requests/stream";
+    private const string AnswersSeenPath = "/users/me/answers-seen";
     private const double ReconnectJitter = 0.2;
 
     private static readonly TimeSpan FirstReconnectDelay = TimeSpan.FromSeconds(1);
@@ -61,14 +63,46 @@ public sealed class WaitingRequestsState : IDisposable
 
     public WaitingRequestCounts? Counts { get; private set; }
 
-    public int Total => Count(WaitingRequestKind.Club) + Count(WaitingRequestKind.Kraft);
+    public IReadOnlyList<UnseenAnswer> Answers => Counts?.Answers ?? [];
 
-    public int Count(WaitingRequestKind kind) =>
-        (kind == WaitingRequestKind.Club ? Counts?.Club : Counts?.Kraft)?.Count ?? 0;
+    public int Total => Count(WaitingRequestKind.Club) + Count(WaitingRequestKind.Kraft) + Count(WaitingRequestKind.Answers);
+
+    public int Count(WaitingRequestKind kind) => kind switch
+    {
+        WaitingRequestKind.Club => Counts?.Club?.Count ?? 0,
+        WaitingRequestKind.Kraft => Counts?.Kraft?.Count ?? 0,
+        _ => Answers.Count,
+    };
 
     public Task EnsureLoadedAsync() => _loading ??= LoadAsync();
 
     public Task RefreshAsync() => _loading = LoadAsync();
+
+    // The athlete has looked at their answers; the stream clears them on the user's other devices too.
+    public async Task MarkAnswersSeenAsync()
+    {
+        try
+        {
+            using HttpResponseMessage response = await _httpClient.PostAsync(new Uri(AnswersSeenPath, UriKind.Relative), null, CancellationToken.None);
+        }
+        catch (HttpRequestException)
+        {
+            // The answers stay until the next time the athlete looks.
+        }
+
+        await RefreshAsync();
+    }
+
+    // Opening the athlete page a claim answer is about counts as seeing it.
+    public async Task MarkClaimAnswerSeenAsync(string athleteSlug)
+    {
+        await EnsureLoadedAsync();
+
+        if (Answers.Any(a => a.Kind is UnseenAnswerKind.ClaimApproved or UnseenAnswerKind.ClaimRejected && a.AthleteSlug == athleteSlug))
+        {
+            await MarkAnswersSeenAsync();
+        }
+    }
 
     public void Dispose()
     {
@@ -81,6 +115,11 @@ public sealed class WaitingRequestsState : IDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5394:Do not use insecure randomness", Justification = "Jitter for a reconnect delay, not a secret.")]
     private static TimeSpan WithJitter(TimeSpan delay) =>
         delay * (1 + (((Random.Shared.NextDouble() * 2) - 1) * ReconnectJitter));
+
+    private static bool HasNewApprovedClaim(WaitingRequestCounts? previous, WaitingRequestCounts? counts) =>
+        previous is not null
+        && counts is not null
+        && counts.Answers.Any(a => a.Kind == UnseenAnswerKind.ClaimApproved && !previous.Answers.Contains(a));
 
     private async Task LoadAsync()
     {
@@ -95,15 +134,25 @@ public sealed class WaitingRequestsState : IDisposable
             {
                 await _myAthleteState.EnsureLoadedAsync();
 
-                if (_myAthleteState.AdministeredClub is not null || state.User.IsInRole("Admin"))
+                if (_myAthleteState.AdministeredClub is not null
+                    || state.User.IsInRole("Admin")
+                    || _myAthleteState.Athlete is not null
+                    || _myAthleteState.WaitingClaim is not null)
                 {
                     EnsureStreaming();
-                    HttpResponseMessage response = await _httpClient.GetAsync(new Uri("/users/me/waiting-requests", UriKind.Relative), CancellationToken.None);
+                }
 
-                    if (response.IsSuccessStatusCode)
-                    {
-                        counts = await response.Content.ReadFromJsonAsync<WaitingRequestCounts>(CancellationToken.None);
-                    }
+                HttpResponseMessage response = await _httpClient.GetAsync(new Uri("/users/me/waiting-requests", UriKind.Relative), CancellationToken.None);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    counts = await response.Content.ReadFromJsonAsync<WaitingRequestCounts>(CancellationToken.None);
+                }
+
+                // A user whose claim was rejected has neither an athlete nor a waiting claim, but still has an answer.
+                if (counts is { Answers.Count: > 0 })
+                {
+                    EnsureStreaming();
                 }
             }
         }
@@ -131,6 +180,12 @@ public sealed class WaitingRequestsState : IDisposable
         WaitingRequestCounts? previous = Counts;
         Counts = counts;
         Changed?.Invoke(this, EventArgs.Empty);
+
+        // An approved claim gives the user an athlete, and with it "Mín síða".
+        if (HasNewApprovedClaim(previous, counts))
+        {
+            _ = _myAthleteState.RefreshAsync();
+        }
 
         if (previous is not null && counts is not null)
         {

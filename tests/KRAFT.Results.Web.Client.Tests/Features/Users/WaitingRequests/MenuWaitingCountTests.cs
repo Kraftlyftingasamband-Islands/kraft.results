@@ -1,4 +1,4 @@
-using Bunit;
+﻿using Bunit;
 using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts.Users;
@@ -77,18 +77,32 @@ public sealed class MenuWaitingCountTests : IDisposable
     }
 
     [Fact]
-    public void NeverAsks_ForUserWhoIsNoKindOfAdmin()
+    public void ShowsNoClubCount_ForUserWhoIsNoKindOfAdmin()
     {
         // Arrange
-        Register(PlainUser, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty, []));
+        Register(PlainUser, new WaitingRequestCounts(null, null, string.Empty, []));
 
         // Act
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Paths.ShouldContain("/users/me"));
-        _handler!.WaitingRequestsAsked.ShouldBe(0);
+        cut.WaitForAssertion(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsAnswerCount_WithItsMeaningForScreenReaders()
+    {
+        // Arrange
+        UnseenAnswer answer = new(UnseenAnswerKind.ClaimRejected, null, null, null, null, null, null, null, "jon-jonsson", "Jón Jónsson");
+        Register(PlainUser, new WaitingRequestCounts(null, null, string.Empty, [answer, answer with { AthleteSlug = "anna" }]));
+
+        // Act
+        IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Answers);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("2"));
+        cut.Find(".waiting-count").GetAttribute("aria-label").ShouldBe("2 ný svör");
     }
 
     [Fact]

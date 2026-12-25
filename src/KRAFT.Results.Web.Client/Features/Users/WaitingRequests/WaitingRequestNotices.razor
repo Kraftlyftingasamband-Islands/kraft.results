@@ -1,9 +1,23 @@
-@using KRAFT.Results.Contracts.Users
+﻿@using KRAFT.Results.Contracts.Users
 @implements IDisposable
 @inject WaitingRequestsState WaitingRequestsState
 
 @Notice(WaitingRequestKind.Club, WaitingRequestsState.Counts?.Club, "/my-club", "Mitt félag")
 @Notice(WaitingRequestKind.Kraft, WaitingRequestsState.Counts?.Kraft, "/claims", "Beiðnir")
+@foreach (UnseenAnswer answer in WaitingRequestsState.Answers)
+{
+    string? detail = WaitingRequestsText.AnswerDetail(answer);
+    <div class="waiting-notice">
+        <p class="waiting-notice-text">
+            <span class="waiting-notice-title">@WaitingRequestsText.AnswerTitle(answer)</span>
+            @if (detail is not null)
+            {
+                <span class="waiting-notice-deadline">@detail</span>
+            }
+        </p>
+        <a class="waiting-notice-link" href="@WaitingRequestsText.AnswerHref(answer)">@WaitingRequestsText.AnswerLinkText(answer)</a>
+    </div>
+}
 
 @code {
     protected override async Task OnInitializedAsync()

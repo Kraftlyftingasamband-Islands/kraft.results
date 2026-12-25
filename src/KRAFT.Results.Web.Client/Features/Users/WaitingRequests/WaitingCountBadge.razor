@@ -1,9 +1,17 @@
 @if (Count > 0)
 {
-    <span class="waiting-count" role="img" aria-label="@WaitingRequestsText.Waiting(Count)">@Count</span>
+    <span class="waiting-count @(OnLight ? "waiting-count--on-light" : null)" role="img" aria-label="@(Label ?? WaitingRequestsText.Waiting(Count))">@Count</span>
 }
 
 @code {
     [Parameter]
     public int Count { get; set; }
+
+    // What the number means for screen readers; waiting requests unless given.
+    [Parameter]
+    public string? Label { get; set; }
+
+    // On a white surface, such as the top bar, rather than the primary colour of the menu.
+    [Parameter]
+    public bool OnLight { get; set; }
 }

@@ -1,4 +1,4 @@
-@using KRAFT.Results.Web.Client.Components
+﻿@using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Clubs.MyClub
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
 @using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
@@ -89,7 +89,7 @@
             @onclick="ToggleNav"
             aria-expanded="@_isOpen.ToString().ToLower()"
             aria-controls="main-nav"
-            aria-label="@WaitingRequestsText.TogglerLabel(_isOpen, WaitingRequestsState.Total)">
+            aria-label="@WaitingRequestsText.TogglerLabel(_isOpen, WaitingRequestsState.Count(WaitingRequestKind.Club) + WaitingRequestsState.Count(WaitingRequestKind.Kraft), WaitingRequestsState.Count(WaitingRequestKind.Answers))">
         <span class="bar"></span>
         <span class="bar"></span>
         <span class="bar"></span>
@@ -193,6 +193,7 @@
                     <div class="nav-item mobile-only">
                         <NavLink class="nav-link" href="@($"athletes/{athlete.Slug}")" @onclick="CloseNav">
                             <span class="bi bi-person-nav-menu" aria-hidden="true"></span> Mín síða
+                            <MenuWaitingCount Kind="WaitingRequestKind.Answers" />
                         </NavLink>
                     </div>
                 </MyAthleteLink>

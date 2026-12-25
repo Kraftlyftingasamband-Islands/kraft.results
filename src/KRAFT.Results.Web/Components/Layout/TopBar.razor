@@ -1,5 +1,6 @@
-@using KRAFT.Results.Web.Client.Components
+﻿@using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 @inject IJSRuntime JS
 @inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager NavigationManager
@@ -95,6 +96,7 @@
                         aria-controls="user-dropdown">
                     <span class="bi bi-person-icon" aria-hidden="true"></span>
                     <span class="user-name">@(context.User.FindFirst("name")?.Value ?? context.User.Identity?.Name ?? "Notandi")</span>
+                    <MenuWaitingCount Kind="WaitingRequestKind.Answers" OnLight="true" />
                     <span class="bi bi-chevron-icon @(_isOpen ? "is-open" : "")" aria-hidden="true"></span>
                 </button>
 
@@ -104,6 +106,7 @@
                         <MyAthleteLink Context="athlete">
                             <a class="dropdown-item" href="@($"athletes/{athlete.Slug}")">
                                 <span class="bi bi-dropdown-person" aria-hidden="true"></span> Mín síða
+                                <MenuWaitingCount Kind="WaitingRequestKind.Answers" OnLight="true" />
                             </a>
                         </MyAthleteLink>
                         <a class="dropdown-item" href="change-password">

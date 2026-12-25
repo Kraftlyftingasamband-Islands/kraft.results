@@ -1,7 +1,9 @@
-@using KRAFT.Results.Contracts.Nominations
+﻿@using KRAFT.Results.Contracts.Nominations
 @using KRAFT.Results.Web.Client.Features.Meets.Registrations
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
 @inject HttpClient HttpClient
+@inject WaitingRequestsState WaitingRequestsState
 
 @if (_rows is not null)
 {
@@ -120,7 +122,21 @@
     private string? _errorMessage;
     private bool _isBusy;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+
+        // The athlete has now seen every answer "Mínar skráningar" shows.
+        if (_rows is not null)
+        {
+            await WaitingRequestsState.EnsureLoadedAsync();
+
+            if (WaitingRequestsState.Answers.Count > 0)
+            {
+                await WaitingRequestsState.MarkAnswersSeenAsync();
+            }
+        }
+    }
 
     // One row per meet: the lifter's registration or request, and the open meets they may ask for, by date.
     private async Task LoadAsync()
