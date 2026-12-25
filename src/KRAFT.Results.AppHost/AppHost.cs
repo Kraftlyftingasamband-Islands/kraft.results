@@ -1,5 +1,7 @@
 using System.Net.Sockets;
 
+using Aspire.Hosting.Dotnet;
+
 using Microsoft.Extensions.Configuration;
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
@@ -32,7 +34,8 @@ IResourceBuilder<SqlServerDatabaseResource> db = sql.AddDatabase("kraft-db");
 
 string? rateLimitPermit = builder.Configuration.GetValue<string>("RateLimiting:Auth:PermitLimit");
 
-IResourceBuilder<ProjectResource> api = builder.AddProject<Projects.KRAFT_Results_WebApi>("api")
+IResourceBuilder<DotnetProjectResource> api = builder
+    .AddDotnetProject("api", "../KRAFT.Results.WebApi/KRAFT.Results.WebApi.csproj")
     .WithReference(db)
     .WaitFor(db);
 
@@ -47,7 +50,8 @@ if (backfillEnabled is not null)
     api = api.WithEnvironment("BackfillJob__Enabled", backfillEnabled);
 }
 
-builder.AddProject<Projects.KRAFT_Results_Web>("web")
+builder
+    .AddDotnetProject("web", "../KRAFT.Results.Web/KRAFT.Results.Web.csproj")
     .WithReference(api)
     .WaitFor(api)
     .WithExternalHttpEndpoints()
