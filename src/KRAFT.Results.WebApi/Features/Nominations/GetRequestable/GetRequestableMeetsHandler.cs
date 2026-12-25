@@ -58,6 +58,7 @@ internal sealed class GetRequestableMeetsHandler(
                 m.RegistrationOpensOn))
             .ToListAsync(cancellationToken);
 
+        Dictionary<int, NominationQueries.SuggestedWeightCategory> suggestions = await dbContext.GetSuggestedWeightCategoriesAsync([athleteId], today, cancellationToken);
         List<RequestableMeet> requestable = [];
 
         foreach (NominationMeetRow row in meets.OrderBy(m => m.StartDate).ThenBy(m => m.Title, IcelandicOrder))
@@ -69,7 +70,7 @@ internal sealed class GetRequestableMeetsHandler(
                 continue;
             }
 
-            requestable.Add(await ToRequestableAsync(row, meet, athlete, cancellationToken));
+            requestable.Add(await ToRequestableAsync(row, meet, athlete, suggestions, cancellationToken));
         }
 
         return requestable;
@@ -79,6 +80,7 @@ internal sealed class GetRequestableMeetsHandler(
         NominationMeetRow row,
         NominationMeet meet,
         NominationQueries.LinkedAthlete athlete,
+        Dictionary<int, NominationQueries.SuggestedWeightCategory> suggestions,
         CancellationToken cancellationToken)
     {
         string? clubTitle = await dbContext.Set<Athlete>()
@@ -99,11 +101,13 @@ internal sealed class GetRequestableMeetsHandler(
         }
 
         IReadOnlyList<NominationAgeCategoryOption> options = [];
+        NominationQueries.SuggestedWeightCategory? suggestion = null;
 
         if (refusals.Count == 0)
         {
             NominationClassOptions classOptions = await NominationClassOptions.LoadAsync(dbContext, meet.StartDate, cancellationToken);
             options = classOptions.For(check.EligibleAgeCategorySlugs, athlete.Gender);
+            suggestion = suggestions.GetValueOrDefault(athlete.AthleteId);
         }
 
         return new RequestableMeet(
@@ -118,6 +122,8 @@ internal sealed class GetRequestableMeetsHandler(
             refusals,
             check.JoinedOn,
             check.MemberRequiredFrom,
-            options);
+            options,
+            suggestion?.WeightCategoryId,
+            suggestion?.MeetOn);
     }
 }
