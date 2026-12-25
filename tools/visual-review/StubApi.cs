@@ -1,4 +1,4 @@
-#:sdk Microsoft.NET.Sdk.Web
+﻿#:sdk Microsoft.NET.Sdk.Web
 
 // The first four meets serve the same participations: a domestic meet with results, an international
 // meet with results, an upcoming international meet with registered lifters and an old domestic
@@ -302,13 +302,40 @@ app.MapGet("/users/me", () => claimOffer == 2
     : Results.Text($"{{\"athlete\":null,\"administeredClub\":{AdministeredClub()},\"waitingClaim\":{WaitingClaimOfUser()}}}", "application/json"));
 app.MapGet("/dashboard", () => Fixture("dashboard.json"));
 
-// The numbers in the menu and the notices on the front page: the club's while the user is a club admin, and
-// KRAFT's (read only for the Admin role) unless the claims are emptied.
+// "Svör til keppanda": POST /visual-review/answers/{state} gives the user unseen answers: "two" (registered and
+// declined, as on the mock), "all" (every kind: the five registration answers and both claim answers) or "none".
+// POST /users/me/answers-seen clears them, as opening "Mínar skráningar" does.
+string answersState = "none";
+string Answers()
+{
+    System.Text.Json.Nodes.JsonArray all = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "answers.json")))!.AsArray();
+    int take = answersState switch
+    {
+        "two" => 2,
+        "all" => all.Count,
+        _ => 0,
+    };
+    return new System.Text.Json.Nodes.JsonArray([.. all.Take(take).Select(a => a!.DeepClone())]).ToJsonString();
+}
+
+app.MapPost("/visual-review/answers/{state}", (string state) =>
+{
+    answersState = state;
+    return Results.NoContent();
+});
+app.MapPost("/users/me/answers-seen", () =>
+{
+    answersState = "none";
+    return Results.NoContent();
+});
+
+// The numbers in the menu and the notices on the front page: the club's while the user is a club admin,
+// KRAFT's (read only for the Admin role) unless the claims are emptied, and the athlete's unseen answers.
 string WaitingRequests()
 {
     string club = clubAdminState == 0 ? "null" : "{\"count\":2,\"nextDeadline\":\"2027-01-16\"}";
     string kraft = claimsEmpty ? "{\"count\":0,\"nextDeadline\":null}" : "{\"count\":2,\"nextDeadline\":\"2027-01-20\"}";
-    return $"{{\"club\":{club},\"kraft\":{kraft},\"revision\":\"{LiveRevision()}\"}}";
+    return $"{{\"club\":{club},\"kraft\":{kraft},\"revision\":\"{LiveRevision()}\",\"answers\":{Answers()}}}";
 }
 
 app.MapGet("/users/me/waiting-requests", () => Results.Text(WaitingRequests(), "application/json"));
