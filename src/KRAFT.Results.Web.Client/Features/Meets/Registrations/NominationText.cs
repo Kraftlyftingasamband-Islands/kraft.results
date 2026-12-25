@@ -31,6 +31,7 @@ internal static class NominationText
     internal const string HasRequested = "Hefur óskað eftir skráningu";
     internal const string MembersHeading = "Keppendur í félaginu";
     internal const string NobodyToRegister = "Engir keppendur til að skrá";
+    internal const string NeedsAttention = "Þarf að skoða";
     internal const string SearchByName = "Leita að nafni";
 
     internal static string? WindowStatus(MeetNominations page) =>

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 
+using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 
@@ -148,6 +149,99 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.FindAll(".all-registered-lifter button").ShouldBeEmpty();
     }
 
+    [Fact]
+    public void ShowsTitleSkraningar_ForGlobalAdmin()
+    {
+        Register(Page());
+
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        cut.WaitForAssertion(() => cut.Find(".page-header h1").TextContent.ShouldBe("Skráningar"));
+        cut.FindAll("h1").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void NeedsAttentionToggle_ShowsOnlyThoseNeedingIt_AndExposesPressedState()
+    {
+        Register(Page(registered: [Katrin(), Emma()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(2));
+        IElement toggle = cut.Find(".all-registrations-attention");
+        toggle.TextContent.ShouldBe("Þarf að skoða (1)");
+        toggle.GetAttribute("aria-pressed").ShouldBe("false");
+
+        toggle.Click();
+
+        cut.Find(".all-registrations-attention").GetAttribute("aria-pressed").ShouldBe("true");
+        cut.FindAll(".all-registered-lifter .claim-row-title").Select(t => t.TextContent).ShouldBe(["Emma Guest"]);
+        cut.Find(".all-registrations-count").TextContent.ShouldBe("1 af 2");
+    }
+
+    [Fact]
+    public void NeedsAttentionToggle_IsDisabled_WhenNobodyNeedsIt()
+    {
+        Register(Page(registered: [Katrin()]));
+
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        cut.WaitForAssertion(() => cut.Find(".all-registrations-attention").TextContent.ShouldBe("Þarf að skoða (0)"));
+        cut.Find(".all-registrations-attention").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Search_MatchesNameIgnoringCase()
+    {
+        Register(Page(registered: [Katrin(), Emma()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(2));
+
+        cut.Find(".all-registrations-search").Input(" EMMA ");
+
+        cut.FindAll(".all-registered-lifter .claim-row-title").Select(t => t.TextContent).ShouldBe(["Emma Guest"]);
+        cut.Find(".all-registrations-count").TextContent.ShouldBe("1 af 2");
+    }
+
+    [Fact]
+    public void ClubPicker_ListsClubsWithCounts_AndFilters()
+    {
+        Register(Page(registered: [Katrin(), Emma()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(2));
+
+        cut.Find(".all-registrations-club").QuerySelectorAll("option").Select(o => o.TextContent)
+            .ShouldBe(["Öll félög (2)", "Stjarnan (1)", "Ekkert félag (1)"]);
+        cut.Find(".all-registrations-club").Change("Stjarnan");
+
+        cut.FindAll(".all-registered-lifter .claim-row-title").Select(t => t.TextContent).ShouldBe(["Katrín Jónsdóttir"]);
+    }
+
+    [Fact]
+    public void Filters_Combine_AndEmptyResultSaysSo()
+    {
+        Register(Page(registered: [Katrin(), Emma()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(2));
+
+        cut.Find(".all-registrations-club").Change("Stjarnan");
+        cut.Find(".all-registrations-attention").Click();
+
+        cut.FindAll(".all-registered-lifter").ShouldBeEmpty();
+        cut.Find(".all-registrations-none").TextContent.Trim().ShouldBe("Enginn skráður fannst");
+        cut.Find(".all-registrations-count").TextContent.ShouldBe("0 af 2");
+    }
+
+    [Fact]
+    public void RegisteredAfterDeadline_IsNeutralPill()
+    {
+        Register(Page(registered: [Emma()]));
+
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+        IElement mark = cut.FindAll(".nomination-mark").Single(m => m.TextContent == "Skráð eftir frest");
+        mark.ClassList.ShouldNotContain("claim-pill--waiting");
+    }
+
     [Theory]
     [InlineData(NominationWindow.Open, "Skrá keppanda")]
     [InlineData(NominationWindow.Closed, "Skrá keppanda eftir frest")]
@@ -160,7 +254,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         IRenderedComponent<ClubRegistrationsPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.Find(".all-registrations-register button").TextContent.ShouldBe(expected));
+        cut.WaitForAssertion(() => cut.Find(".all-registrations-register").TextContent.ShouldBe(expected));
     }
 
     [Fact]
@@ -219,8 +313,8 @@ public sealed class AllRegistrationsViewTests : IDisposable
         Register(Page() with { Window = NominationWindow.Closed });
         _handler!.CheckAnswer = Check(refusals: [ErrorCodes.NominationsMembershipTooShort], needsBoardExemption: true);
         IRenderedComponent<ClubRegistrationsPage> cut = Render();
-        cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register button").Count.ShouldBe(1));
-        cut.Find(".all-registrations-register button").Click();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register").Count.ShouldBe(1));
+        cut.Find(".all-registrations-register").Click();
 
         // Act
         cut.Find("#register-lifter-dialog input[type=search]").Input("Rak");
@@ -247,8 +341,8 @@ public sealed class AllRegistrationsViewTests : IDisposable
         Register(Page());
         _handler!.CheckAnswer = Check(refusals: [], needsBoardExemption: false);
         IRenderedComponent<ClubRegistrationsPage> cut = Render();
-        cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register button").Count.ShouldBe(1));
-        cut.Find(".all-registrations-register button").Click();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register").Count.ShouldBe(1));
+        cut.Find(".all-registrations-register").Click();
         cut.Find("#register-lifter-dialog input[type=search]").Input("Rak");
         cut.WaitForAssertion(() => cut.FindAll("#register-lifter-dialog .nomination-dialog-result").Count.ShouldBe(1));
 
@@ -269,8 +363,8 @@ public sealed class AllRegistrationsViewTests : IDisposable
         Register(Page());
         _handler!.CheckAnswer = Check(refusals: [ErrorCodes.NominationsAthleteBanned], needsBoardExemption: false) with { Options = [] };
         IRenderedComponent<ClubRegistrationsPage> cut = Render();
-        cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register button").Count.ShouldBe(1));
-        cut.Find(".all-registrations-register button").Click();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register").Count.ShouldBe(1));
+        cut.Find(".all-registrations-register").Click();
         cut.Find("#register-lifter-dialog input[type=search]").Input("Rak");
         cut.WaitForAssertion(() => cut.FindAll("#register-lifter-dialog .nomination-dialog-result").Count.ShouldBe(1));
 
