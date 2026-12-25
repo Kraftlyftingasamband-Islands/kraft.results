@@ -10,6 +10,8 @@
 @using KRAFT.Results.Web.Client.Features.Meets.Registrations
 @using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 
+@implements IDisposable
+
 @inject HttpClient HttpClient
 @inject WaitingRequestsState WaitingRequestsState
 
@@ -19,7 +21,7 @@
 {
     <ErrorMessage Message="Ekki tókst að sækja beiðnir." OnRetry="LoadAsync" />
 }
-else if (_waiting is null || _answered is null)
+else if (_kraftClaims is null || _clubClaims is null || _meetRequests is null || _answered is null)
 {
     <LoadingSpinner />
 }
@@ -30,8 +32,8 @@ else
         <p class="claims-message" role="status">@_message</p>
     }
 
-    @WaitingSection("bida-kraft", "Bíða svars frá KRAFT", WaitsOnKraftHint, [.. _waiting.Where(c => !c.WaitsOnClub)], primary: true, withKinds: true, _meetRequests ?? [])
-    @WaitingSection("bida-felag", "Bíða svars frá félagi", null, [.. _waiting.Where(c => c.WaitsOnClub)], primary: false, withKinds: false, [])
+    @WaitingSection("bida-kraft", "Bíða svars frá KRAFT", WaitsOnKraftHint, _kraftClaims, primary: true, withKinds: true, _meetRequests)
+    @WaitingSection("bida-felag", "Bíða svars frá félagi", null, _clubClaims, primary: false, withKinds: false, null)
 
     <div class="claims-heading">
         <h2 id="afgreiddar">Afgreiddar</h2>
@@ -97,8 +99,10 @@ else
 
     internal const string WaitsOnKraftHint = "Félagið hefur engan stjórnanda, eða keppandinn er ekki í félagi.";
 
-    private List<WaitingAthleteClaim>? _waiting;
-    private List<WaitingNominationRequest>? _meetRequests;
+    private LiveList<WaitingAthleteClaim>? _kraftClaims;
+    private LiveList<WaitingAthleteClaim>? _clubClaims;
+    private LiveList<WaitingNominationRequest>? _meetRequests;
+    private int _fetches;
     private List<AnsweredAthleteClaim>? _answered;
     private int _answeredTotal;
     private int _answeredPage;
@@ -109,12 +113,21 @@ else
     private AnsweredAthleteClaim? _undoClaim;
     private string? _undoError;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
-
-    // KRAFT's section holds two kinds of request, each under its own subheading.
-    private RenderFragment WaitingSection(string id, string title, string? hint, List<WaitingAthleteClaim> claims, bool primary, bool withKinds, IReadOnlyList<WaitingNominationRequest> meetRequests) => __builder =>
+    protected override Task OnInitializedAsync()
     {
-        int count = claims.Count + meetRequests.Count;
+        WaitingRequestsState.WaitingSetChanged += OnWaitingChanged;
+        return LoadAsync();
+    }
+
+    public void Dispose() => WaitingRequestsState.WaitingSetChanged -= OnWaitingChanged;
+
+    // KRAFT's section holds two kinds of request, each under its own subheading. Its counts leave out rows answered
+    // elsewhere since the page was opened, as the menu does.
+    private RenderFragment WaitingSection(string id, string title, string? hint, LiveList<WaitingAthleteClaim> claimList, bool primary, bool withKinds, LiveList<WaitingNominationRequest>? meetRequestList) => __builder =>
+    {
+        IReadOnlyList<LiveRow<WaitingAthleteClaim>> claims = claimList.Rows;
+        IReadOnlyList<LiveRow<WaitingNominationRequest>> meetRequests = meetRequestList?.Rows ?? [];
+        int count = claimList.WaitingCount + (meetRequestList?.WaitingCount ?? 0);
         <div class="claims-heading">
             <h2 id="@id">@title</h2>
             @if (count > 0)
@@ -136,10 +149,10 @@ else
         @* Stays mounted while empty, so a refusal message outlives the reload that drops the refused request. *@
         @if (withKinds)
         {
-            <NominationRequestList Requests="@([.. meetRequests.Select(NominationRequestItem.OnClaims)])" OnChanged="LoadAsync" />
+            <NominationRequestList Requests="@([.. meetRequests.Select(r => r.Map(NominationRequestItem.OnClaims))])" OnChanged="LoadAsync" />
         }
 
-        @if (count == 0)
+        @if (claims.Count + meetRequests.Count == 0)
         {
             <div class="claim-card waiting-section" id="@($"{id}-list")">
                 <div class="claim-row">
@@ -159,23 +172,31 @@ else
             }
 
             <div class="claim-card waiting-section" id="@($"{id}-list")">
-                @foreach (WaitingAthleteClaim claim in claims)
+                @foreach (LiveRow<WaitingAthleteClaim> row in claims)
                 {
-                    <div class="claim-row waiting-claim" @key="claim.ClaimId">
+                    WaitingAthleteClaim claim = row.Item;
+                    <div class="claim-row waiting-claim @LiveRows.CssClass(row.State)" @key="claim.ClaimId">
                         <div class="claim-row-text">
                             <div class="claim-row-title"><a href="@($"/athletes/{claim.AthleteSlug}")">@claim.AthleteName</a></div>
                             <div class="claim-row-meta">
                                 @WaitingMeta(claim)
-                                @if (claim.ClaimantCount > 1)
+                                @if (row.IsAnswered)
+                                {
+                                    <span class="claim-pill">@LiveRows.AnsweredLabel</span>
+                                }
+                                else if (claim.ClaimantCount > 1)
                                 {
                                     <span class="claim-pill claim-pill--waiting">@claim.ClaimantCount vilja þennan keppanda</span>
                                 }
                             </div>
                         </div>
-                        <div class="claim-actions">
-                            <button type="button" class="claim-btn @(primary ? "claim-btn--primary" : null)" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
-                            <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
-                        </div>
+                        @if (!row.IsAnswered)
+                        {
+                            <div class="claim-actions">
+                                <button type="button" class="claim-btn @(primary ? "claim-btn--primary" : null)" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
+                                <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
+                            </div>
+                        }
                     </div>
                 }
             </div>
@@ -225,9 +246,51 @@ else
             ? string.Empty
             : $"{_undoClaim.UserName} verður ekki lengur tengdur keppandanum {_undoClaim.AthleteName}.";
 
+    // What waits changed elsewhere: the waiting lists take it in without moving a row; "Afgreiddar" stays as shown.
+    // A claim that moves between sections is greyed in the one and added to the other.
+    private void OnWaitingChanged(object? sender, EventArgs e) => _ = InvokeAsync(async () =>
+    {
+        await MergeWaitingAsync();
+        StateHasChanged();
+    });
+
+    private async Task MergeWaitingAsync()
+    {
+        if (_kraftClaims is null || _clubClaims is null || _meetRequests is null)
+        {
+            return;
+        }
+
+        int fetch = ++_fetches;
+
+        try
+        {
+            Task<List<WaitingAthleteClaim>?> claimsTask = HttpClient.GetFromJsonAsync<List<WaitingAthleteClaim>>("/claims/waiting");
+            Task<List<WaitingNominationRequest>?> requestsTask = HttpClient.GetFromJsonAsync<List<WaitingNominationRequest>>("/nomination-requests/waiting-on-kraft");
+            await Task.WhenAll(claimsTask, requestsTask);
+            List<WaitingAthleteClaim> claims = await claimsTask ?? [];
+            List<WaitingNominationRequest> requests = await requestsTask ?? [];
+
+            // A reload or a later merge started meanwhile and has the newer lists.
+            if (fetch != _fetches)
+            {
+                return;
+            }
+
+            _kraftClaims = _kraftClaims.Merge(claims.Where(c => !c.WaitsOnClub));
+            _clubClaims = _clubClaims.Merge(claims.Where(c => c.WaitsOnClub));
+            _meetRequests = _meetRequests.Merge(requests);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            // The lists stay as shown; the next change or visit brings them up to date.
+        }
+    }
+
     private async Task LoadAsync()
     {
         _loadFailed = false;
+        ++_fetches;
 
         try
         {
@@ -238,7 +301,9 @@ else
             await Task.WhenAll(waitingTask, answeredTask);
 
             PagedResponse<AnsweredAthleteClaim>? answered = await answeredTask;
-            _waiting = await waitingTask ?? [];
+            List<WaitingAthleteClaim> waiting = await waitingTask ?? [];
+            _kraftClaims = Refreshed(_kraftClaims, waiting.Where(c => !c.WaitsOnClub), c => c.ClaimId);
+            _clubClaims = Refreshed(_clubClaims, waiting.Where(c => c.WaitsOnClub), c => c.ClaimId);
             _answered = [.. answered?.Items ?? []];
             _answeredTotal = answered?.TotalCount ?? 0;
             _answeredPage = 1;
@@ -255,13 +320,18 @@ else
     {
         try
         {
-            _meetRequests = await HttpClient.GetFromJsonAsync<List<WaitingNominationRequest>>("/nomination-requests/waiting-on-kraft") ?? [];
+            List<WaitingNominationRequest> requests = await HttpClient.GetFromJsonAsync<List<WaitingNominationRequest>>("/nomination-requests/waiting-on-kraft") ?? [];
+            _meetRequests = Refreshed(_meetRequests, requests, r => r.NominationId);
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
         {
-            _meetRequests = [];
+            _meetRequests ??= LiveRows.Load<WaitingNominationRequest>([], r => r.NominationId);
         }
     }
+
+    // The first load shows the server's order; a reload after the admin's own answer drops what the admin answered.
+    private static LiveList<T> Refreshed<T>(LiveList<T>? shown, IEnumerable<T> fresh, Func<T, int> id) =>
+        shown is null ? LiveRows.Load(fresh, id) : shown.Reload(fresh);
 
     private async Task LoadMoreAnsweredAsync()
     {

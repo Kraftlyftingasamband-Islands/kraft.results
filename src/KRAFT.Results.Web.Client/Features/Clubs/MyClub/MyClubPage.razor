@@ -11,6 +11,7 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Claims
 @using KRAFT.Results.Contracts.Clubs
+@using KRAFT.Results.Contracts.Nominations
 @using KRAFT.Results.Contracts.Users
 @using KRAFT.Results.Web.Client.Features.Claims
 @using KRAFT.Results.Web.Client.Features.Meets.Registrations
@@ -51,28 +52,31 @@ else
         <p class="claims-message" role="status">@_message</p>
     }
 
-    @if (_panel.WaitingRequests.Count > 0)
+    @if (_requests!.Rows.Count > 0)
     {
         <div class="claims-heading">
             <h2 id="beidnir-keppendur">@NominationRequestText.RequestsHeading</h2>
-            <span class="claim-pill claim-pill--count">@_panel.WaitingRequests.Count</span>
+            @if (_requests.WaitingCount > 0)
+            {
+                <span class="claim-pill claim-pill--count">@_requests.WaitingCount</span>
+            }
         </div>
     }
 
-    <NominationRequestList Requests="@([.. _panel.WaitingRequests.Select(NominationRequestItem.OnMyClub)])" OnChanged="() => ReloadPanelAsync(_panel.Slug)" />
+    <NominationRequestList Requests="@([.. _requests.Rows.Select(r => r.Map(NominationRequestItem.OnMyClub))])" OnChanged="() => ReloadPanelAsync(_panel.Slug)" />
 
     <ClubUpcomingMeets Meets="_panel.UpcomingMeets" NextOpening="_panel.NextOpening" />
 
     <div class="claims-heading">
         <h2 id="beidnir">Beiðnir um tengingu við keppanda</h2>
-        @if (_panel.WaitingClaims.Count > 0)
+        @if (_claims!.WaitingCount > 0)
         {
-            <span class="claim-pill claim-pill--count">@_panel.WaitingClaims.Count</span>
+            <span class="claim-pill claim-pill--count">@_claims.WaitingCount</span>
         }
     </div>
 
     <div class="claim-card">
-        @if (_panel.WaitingClaims.Count == 0)
+        @if (_claims.Rows.Count == 0)
         {
             <div class="claim-row">
                 <div class="claim-row-text">
@@ -80,23 +84,31 @@ else
                 </div>
             </div>
         }
-        @foreach (WaitingAthleteClaim claim in _panel.WaitingClaims)
+        @foreach (LiveRow<WaitingAthleteClaim> row in _claims.Rows)
         {
-            <div class="claim-row my-club-claim" @key="claim.ClaimId">
+            WaitingAthleteClaim claim = row.Item;
+            <div class="claim-row my-club-claim @LiveRows.CssClass(row.State)" @key="claim.ClaimId">
                 <div class="claim-row-text">
                     <div class="claim-row-title"><a href="@($"/athletes/{claim.AthleteSlug}")">@claim.AthleteName</a></div>
                     <div class="claim-row-meta">
                         @ClaimsPage.WaitingMeta(claim, withKind: false)
-                        @if (claim.ClaimantCount > 1)
+                        @if (row.IsAnswered)
+                        {
+                            <span class="claim-pill">@LiveRows.AnsweredLabel</span>
+                        }
+                        else if (claim.ClaimantCount > 1)
                         {
                             <span class="claim-pill claim-pill--waiting">@claim.ClaimantCount vilja þennan keppanda</span>
                         }
                     </div>
                 </div>
-                <div class="claim-actions">
-                    <button type="button" class="claim-btn claim-btn--primary" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
-                    <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
-                </div>
+                @if (!row.IsAnswered)
+                {
+                    <div class="claim-actions">
+                        <button type="button" class="claim-btn claim-btn--primary" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
+                        <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
+                    </div>
+                }
             </div>
         }
     </div>
@@ -190,6 +202,9 @@ else
     private bool _meLoaded;
     private string? _loadedSlug;
     private ClubAdminPanel? _panel;
+    private LiveList<WaitingNominationRequest>? _requests;
+    private LiveList<WaitingAthleteClaim>? _claims;
+    private int _fetches;
     private bool _loadFailed;
     private bool _isBusy;
     private string? _message;
@@ -204,12 +219,17 @@ else
     protected override async Task OnInitializedAsync()
     {
         MyAthleteState.Changed += OnMeChanged;
+        WaitingRequestsState.WaitingSetChanged += OnWaitingChanged;
         await MyAthleteState.EnsureLoadedAsync();
         _meLoaded = true;
         await LoadPanelAsync();
     }
 
-    public void Dispose() => MyAthleteState.Changed -= OnMeChanged;
+    public void Dispose()
+    {
+        MyAthleteState.Changed -= OnMeChanged;
+        WaitingRequestsState.WaitingSetChanged -= OnWaitingChanged;
+    }
 
     internal static string AdminName(ClubAdminMember admin) => admin.IsCaller ? $"{admin.Name} (þú)" : admin.Name;
 
@@ -241,6 +261,48 @@ else
         await LoadPanelAsync();
         StateHasChanged();
     });
+
+    // What waits on the club changed elsewhere: the lists take it in without moving a row; the rest stays as shown.
+    private void OnWaitingChanged(object? sender, EventArgs e) => _ = InvokeAsync(async () =>
+    {
+        await MergeWaitingAsync();
+        StateHasChanged();
+    });
+
+    private async Task MergeWaitingAsync()
+    {
+        if (_panel is null || _loadedSlug is not string slug || _requests is null || _claims is null)
+        {
+            return;
+        }
+
+        int fetch = ++_fetches;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync($"/teams/{slug}/admin-panel");
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return;
+            }
+
+            ClubAdminPanel? fresh = await response.Content.ReadFromJsonAsync<ClubAdminPanel>();
+
+            // A reload or a later merge started meanwhile and has the newer lists.
+            if (fresh is null || fetch != _fetches || slug != _loadedSlug)
+            {
+                return;
+            }
+
+            _requests = _requests.Merge(fresh.WaitingRequests);
+            _claims = _claims.Merge(fresh.WaitingClaims);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or NotSupportedException)
+        {
+            // The lists stay as shown; the next change or visit brings them up to date.
+        }
+    }
 
     private async Task LoadPanelAsync()
     {
@@ -277,8 +339,17 @@ else
             }
 
             response.EnsureSuccessStatusCode();
-            _panel = await response.Content.ReadFromJsonAsync<ClubAdminPanel>();
+            ClubAdminPanel? panel = await response.Content.ReadFromJsonAsync<ClubAdminPanel>();
+            ++_fetches;
+            bool sameClub = _loadedSlug == slug && _requests is not null && _claims is not null;
+            _panel = panel;
             _loadedSlug = slug;
+
+            if (panel is not null)
+            {
+                _requests = sameClub ? _requests!.Reload(panel.WaitingRequests) : LiveRows.Load(panel.WaitingRequests, r => r.NominationId);
+                _claims = sameClub ? _claims!.Reload(panel.WaitingClaims) : LiveRows.Load(panel.WaitingClaims, c => c.ClaimId);
+            }
         }
         catch (HttpRequestException)
         {

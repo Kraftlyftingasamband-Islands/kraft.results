@@ -55,16 +55,39 @@ string WithoutAnswered(System.Text.Json.Nodes.JsonArray requests)
     return requests.ToJsonString();
 }
 
+// "Live lists": POST /visual-review/live/added stands for someone else answering the last request of each list and
+// another lifter asking, so an open "Mitt félag" or "Beiðnir" shows a grey answered row and an outlined new one
+// once the waiting-requests stream sends the new revision; /visual-review/live/none resets.
+bool liveAdded = false;
+string LiveRevision() => liveAdded ? "visual-review-added" : "visual-review";
+
+System.Text.Json.Nodes.JsonArray WithLiveChange(System.Text.Json.Nodes.JsonArray requests)
+{
+    if (!liveAdded || requests.Count == 0)
+    {
+        return requests;
+    }
+
+    System.Text.Json.Nodes.JsonNode arrived = requests[^1]!.DeepClone();
+    arrived["nominationId"] = (int)arrived["nominationId"]! + 100;
+    arrived["athleteSlug"] = "sunna-palsdottir";
+    arrived["athleteName"] = "Sunna Pálsdóttir";
+    arrived["birthYear"] = 2007;
+    requests.RemoveAt(requests.Count - 1);
+    requests.Add(arrived);
+    return requests;
+}
+
 IResult RequestFixture(string name)
 {
     System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, name)))!;
 
     if (root is System.Text.Json.Nodes.JsonArray list)
     {
-        return Results.Text(WithoutAnswered(list), "application/json");
+        return Results.Text(WithoutAnswered(WithLiveChange(list)), "application/json");
     }
 
-    root["waitingRequests"] = System.Text.Json.Nodes.JsonNode.Parse(WithoutAnswered(root["waitingRequests"]!.AsArray()));
+    root["waitingRequests"] = System.Text.Json.Nodes.JsonNode.Parse(WithoutAnswered(WithLiveChange(root["waitingRequests"]!.AsArray())));
     return Results.Text(root.ToJsonString(), "application/json");
 }
 
@@ -253,11 +276,46 @@ app.MapGet("/dashboard", () => Fixture("dashboard.json"));
 
 // The numbers in the menu and the notices on the front page: the club's while the user is a club admin, and
 // KRAFT's (read only for the Admin role) unless the claims are emptied.
-app.MapGet("/users/me/waiting-requests", () =>
+string WaitingRequests()
 {
     string club = clubAdminState == 0 ? "null" : "{\"count\":2,\"nextDeadline\":\"2027-01-16\"}";
     string kraft = claimsEmpty ? "{\"count\":0,\"nextDeadline\":null}" : "{\"count\":2,\"nextDeadline\":\"2027-01-20\"}";
-    return Results.Text($"{{\"club\":{club},\"kraft\":{kraft}}}", "application/json");
+    return $"{{\"club\":{club},\"kraft\":{kraft},\"revision\":\"{LiveRevision()}\"}}";
+}
+
+app.MapGet("/users/me/waiting-requests", () => Results.Text(WaitingRequests(), "application/json"));
+
+// The live numbers: one event at once, then one each time /visual-review/live/{state} changes the revision.
+async IAsyncEnumerable<string> WaitingRequestEvents([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+{
+    string sent = WaitingRequests();
+    yield return sent;
+
+    while (!cancellationToken.IsCancellationRequested)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            yield break;
+        }
+
+        string next = WaitingRequests();
+        if (next != sent)
+        {
+            sent = next;
+            yield return next;
+        }
+    }
+}
+
+app.MapGet("/users/me/waiting-requests/stream", (CancellationToken cancellationToken) => TypedResults.ServerSentEvents(WaitingRequestEvents(cancellationToken)));
+app.MapPost("/visual-review/live/{state}", (string state) =>
+{
+    liveAdded = state == "added";
+    return Results.NoContent();
 });
 app.MapPost("/visual-review/club-admin/{state:int}", (int state) =>
 {

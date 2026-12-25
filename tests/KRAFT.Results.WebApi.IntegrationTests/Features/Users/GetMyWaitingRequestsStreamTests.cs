@@ -74,7 +74,7 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
 
         // Assert
         stream.ContentType.ShouldBe("text/event-stream");
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(new WaitingRequestCount(1, null), null));
+        (await stream.NextAsync()).ShouldHaveNumbers(new WaitingRequestCount(1, null), null);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
         EventStream stream = await OpenAsync(user.Client);
 
         // Assert
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(null, null));
+        (await stream.NextAsync()).ShouldHaveNumbers(null, null);
     }
 
     [Fact]
@@ -96,13 +96,13 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
         // Arrange
         ClubTestAdmin club = await CreateClubWithAdminAsync();
         EventStream stream = await OpenAsync(club.Admin.Client);
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(new WaitingRequestCount(0, null), null));
+        (await stream.NextAsync()).ShouldHaveNumbers(new WaitingRequestCount(0, null), null);
 
         // Act
         await RequestClaimAsync(club.ClubId);
 
         // Assert
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(new WaitingRequestCount(1, null), null));
+        (await stream.NextAsync()).ShouldHaveNumbers(new WaitingRequestCount(1, null), null);
     }
 
     [Fact]
@@ -113,15 +113,43 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
         string meet = await NominationTestApi.CreateMeetAsync(_admin, startsInDays: 30);
         RequestReady request = await PrepareRequestAsync(club.ClubId, meet);
         EventStream stream = await OpenAsync(club.Admin.Client);
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(new WaitingRequestCount(0, null), null));
+        (await stream.NextAsync()).ShouldHaveNumbers(new WaitingRequestCount(0, null), null);
 
         // Act
         await request.SendAsync();
 
         // Assert
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(
+        (await stream.NextAsync()).ShouldHaveNumbers(
             new WaitingRequestCount(1, NominationTestApi.Today.AddDays(30 - RegistrationDeadlines.RegistrationClosesDaysBefore)),
-            null));
+            null);
+    }
+
+    [Fact]
+    public async Task SendsAnEvent_WhenWhatWaitsChangesButTheNumberDoesNot()
+    {
+        // Arrange
+        ClubTestAdmin club = await CreateClubWithAdminAsync();
+        int answered = await RequestClaimAsync(club.ClubId);
+        EventStream stream = await OpenAsync(club.Admin.Client);
+        WaitingRequestCounts first = (await stream.NextAsync())!;
+        first.ShouldHaveNumbers(new WaitingRequestCount(1, null), null);
+
+        // Act
+        await RequestClaimAsync(club.ClubId);
+        await AthleteClaimTestApi.ApproveAsync(_admin, answered);
+
+        // Assert
+        WaitingRequestCounts? next = await stream.NextAsync();
+
+        // The two saves may be counted apart, the first one then showing two waiting.
+        while (next?.Club?.Count == 2)
+        {
+            next = await stream.NextAsync();
+        }
+
+        next.ShouldNotBeNull();
+        next.ShouldHaveNumbers(new WaitingRequestCount(1, null), null);
+        next.Revision.ShouldNotBe(first.Revision);
     }
 
     [Fact]
@@ -131,7 +159,7 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
         ClubTestAdmin club = await CreateClubWithAdminAsync();
         ManualTimeProvider clock = new();
         EventStream stream = await OpenAsync(CreateClientWithClock(clock, club.Admin.Client));
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(new WaitingRequestCount(0, null), null));
+        (await stream.NextAsync()).ShouldHaveNumbers(new WaitingRequestCount(0, null), null);
         await RequestClaimAsync(club.ClubId);
         await WaitForRecountTimerAsync(clock, timers: 2);
 
@@ -139,7 +167,7 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
         clock.Advance(GetMyWaitingRequestsStreamHandler.RecountInterval);
 
         // Assert
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(new WaitingRequestCount(1, null), null));
+        (await stream.NextAsync()).ShouldHaveNumbers(new WaitingRequestCount(1, null), null);
     }
 
     [Fact]
@@ -149,7 +177,7 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
         ClubTestAdmin club = await CreateClubWithAdminAsync();
         ManualTimeProvider clock = new();
         EventStream stream = await OpenAsync(CreateClientWithClock(clock, club.Admin.Client));
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(new WaitingRequestCount(0, null), null));
+        (await stream.NextAsync()).ShouldHaveNumbers(new WaitingRequestCount(0, null), null);
         (await ClubAdminTestApi.ChangeAsync(_admin, club.Admin.UserId, null, confirmed: true)).EnsureSuccessStatusCode();
         await WaitForRecountTimerAsync(clock, timers: 2);
 
@@ -157,7 +185,7 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
         clock.Advance(GetMyWaitingRequestsStreamHandler.RecountInterval);
 
         // Assert
-        (await stream.NextAsync()).ShouldBe(new WaitingRequestCounts(null, null));
+        (await stream.NextAsync()).ShouldHaveNumbers(null, null);
     }
 
     [Fact]
@@ -236,11 +264,11 @@ public sealed class GetMyWaitingRequestsStreamTests(CollectionFixture fixture) :
     }
 
     // A user asks to be linked to an athlete of the club, through the same host as the club admin's stream.
-    private async Task RequestClaimAsync(int clubId)
+    private async Task<int> RequestClaimAsync(int clubId)
     {
         string athlete = await AthleteClaimTestApi.CreateAthleteAsync(_admin, new DateOnly(2000, 1, 1), clubId);
         ClaimTestUser claimant = await CreateUserAsync();
-        await AthleteClaimTestApi.RequestClaimAsync(claimant.Client, athlete);
+        return await AthleteClaimTestApi.RequestClaimAsync(claimant.Client, athlete);
     }
 
     private async Task<ClaimTestUser> CreateUserAsync()

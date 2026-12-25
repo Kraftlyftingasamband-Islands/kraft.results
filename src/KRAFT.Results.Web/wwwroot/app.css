@@ -1473,6 +1473,27 @@ h1:focus {
     color: var(--color-white);
 }
 
+/* A row answered elsewhere while the page was open keeps its place, greyed and without controls. */
+.claim-row--answered {
+    background: var(--color-surface-subtle);
+}
+
+.claim-row--answered .claim-row-title,
+.claim-row--answered .claim-row-title a {
+    color: var(--color-text-muted);
+}
+
+/* The neutral pill shares the row's grey, so it takes the card's white to stay visible. */
+.claim-row--answered .claim-pill {
+    background: var(--color-white);
+}
+
+/* A row that arrived while the page was open, until the page is opened again. */
+.claim-row--new {
+    outline: 2px solid var(--color-notice-border);
+    outline-offset: -2px;
+}
+
 @media (max-width: 640px) {
     .claim-row {
         padding: 0.875rem 1rem;

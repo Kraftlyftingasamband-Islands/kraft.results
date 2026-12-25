@@ -13,9 +13,9 @@
 @if (Requests.Count > 0)
 {
     <div class="claim-card nomination-requests">
-        @foreach (NominationRequestItem request in Requests)
+        @foreach (LiveRow<NominationRequestItem> row in Requests)
         {
-            <NominationRequestRow @key="request.NominationId" Request="request" IsBusy="_isBusy" OnApprove="ApproveAsync" OnDecline="ShowDeclineAsync" />
+            <NominationRequestRow @key="row.Item.NominationId" Request="row.Item" State="row.State" IsBusy="_isBusy" OnApprove="ApproveAsync" OnDecline="ShowDeclineAsync" />
         }
     </div>
 
@@ -27,9 +27,10 @@
     private bool _isBusy;
     private string? _message;
 
-    // Waiting requests, answered here with the same endpoints wherever the list is shown.
+    // Waiting requests, answered here with the same endpoints wherever the list is shown, beside rows answered elsewhere
+    // since the page was opened.
     [Parameter, EditorRequired]
-    public IReadOnlyList<NominationRequestItem> Requests { get; set; } = [];
+    public IReadOnlyList<LiveRow<NominationRequestItem>> Requests { get; set; } = [];
 
     // Reloads the page's requests; an answered request leaves the list then.
     [Parameter]
