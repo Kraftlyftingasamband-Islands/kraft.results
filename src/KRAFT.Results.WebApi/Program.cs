@@ -7,6 +7,7 @@ using KRAFT.Results.WebApi;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features;
 using KRAFT.Results.WebApi.Features.Records;
+using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.Users.Infrastructure;
 using KRAFT.Results.WebApi.Middleware;
 using KRAFT.Results.WebApi.Services;
@@ -109,6 +110,10 @@ using (IServiceScope scope = app.Services.CreateScope())
     await dbContext.Database.MigrateAsync();
     await dbContext.Database.ExecuteSqlRawAsync(
         "IF COL_LENGTH('dbo.Users', 'Password') IS NOT NULL AND COL_LENGTH('dbo.Users', 'Password') < 512 ALTER TABLE dbo.Users ALTER COLUMN Password nvarchar(256) NOT NULL");
+    await PlainTextPasswordHasher.HashRemainingAsync(
+        dbContext,
+        scope.ServiceProvider.GetRequiredService<ILogger<PlainTextPasswordHasher>>(),
+        CancellationToken.None);
 }
 
 if (app.Environment.IsDevelopment())
