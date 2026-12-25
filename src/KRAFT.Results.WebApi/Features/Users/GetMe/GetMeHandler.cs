@@ -1,7 +1,9 @@
+using KRAFT.Results.Contracts.Claims;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Athletes.Claims;
+using KRAFT.Results.WebApi.Features.Athletes.Claims.GetWaiting;
 using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Services;
@@ -41,6 +43,15 @@ internal sealed class GetMeHandler(ResultsDbContext dbContext, IHttpContextServi
                 (a, c) => new CurrentUserClub(c.Slug, c.Title))
             .FirstOrDefaultAsync(cancellationToken);
 
-        return new CurrentUser(athlete, administeredClub);
+        // A user has at most one waiting claim; answered, withdrawn and undone claims give none.
+        IReadOnlyList<WaitingAthleteClaim> waiting = await GetWaitingAthleteClaimsHandler.LoadAsync(
+            dbContext,
+            dbContext.Set<AthleteClaim>().Where(c => c.UserId == userId),
+            cancellationToken);
+        CurrentUserClaim? waitingClaim = waiting
+            .Select(c => new CurrentUserClaim(c.AthleteSlug, c.AthleteName, c.WaitsOnClub))
+            .FirstOrDefault();
+
+        return new CurrentUser(athlete, administeredClub, waitingClaim);
     }
 }

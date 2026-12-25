@@ -425,7 +425,7 @@ public sealed class MeetRequestCardTests : IDisposable
 
             object body = path switch
             {
-                "/users/me" => new CurrentUser(linked ? new CurrentUserAthlete("sigga", "Sigríður Jónsdóttir") : null, null),
+                "/users/me" => new CurrentUser(linked ? new CurrentUserAthlete("sigga", "Sigríður Jónsdóttir") : null, null, null),
                 "/users/me/nominations" => mine,
                 "/users/me/nominations/requestable" => requestable,
                 _ => throw new InvalidOperationException(path),

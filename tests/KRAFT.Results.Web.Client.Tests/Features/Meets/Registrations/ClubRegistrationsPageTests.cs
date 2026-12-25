@@ -1188,7 +1188,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
                 lock (_sent)
                 {
                     return path == "/users/me"
-                        ? Ok(new CurrentUser(null, administeredClub))
+                        ? Ok(new CurrentUser(null, administeredClub, null))
                         : Ok(_page);
                 }
             }

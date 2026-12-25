@@ -59,7 +59,7 @@ public sealed class WaitingRequestNoticesTests : IDisposable
     public void KraftNotice_GivesCountNextDeadlineAndLinkToBeidnir()
     {
         // Arrange
-        Register(new CurrentUser(null, null), new WaitingRequestCounts(null, new WaitingRequestCount(3, new DateOnly(2027, 2, 1)), string.Empty), admin: true);
+        Register(new CurrentUser(null, null, null), new WaitingRequestCounts(null, new WaitingRequestCount(3, new DateOnly(2027, 2, 1)), string.Empty), admin: true);
 
         // Act
         IRenderedComponent<WaitingRequestNotices> cut = _context.Render<WaitingRequestNotices>();

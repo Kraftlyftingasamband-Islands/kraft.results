@@ -23,7 +23,7 @@ public sealed class MyAthleteLinkTests : IDisposable
     public void RendersLinkToUsersAthlete_WhenUserHasOne()
     {
         // Arrange
-        Register(new CurrentUser(new CurrentUserAthlete("sigridur-jonsdottir", "Sigríður Jónsdóttir"), null), signedIn: true);
+        Register(new CurrentUser(new CurrentUserAthlete("sigridur-jonsdottir", "Sigríður Jónsdóttir"), null, null), signedIn: true);
 
         // Act
         IRenderedComponent<MyAthleteLink> cut = RenderLink();
@@ -37,7 +37,7 @@ public sealed class MyAthleteLinkTests : IDisposable
     public void RendersNothing_WhenUserHasNoAthlete()
     {
         // Arrange
-        Register(new CurrentUser(null, null), signedIn: true);
+        Register(new CurrentUser(null, null, null), signedIn: true);
 
         // Act
         IRenderedComponent<MyAthleteLink> cut = RenderLink();
@@ -51,7 +51,7 @@ public sealed class MyAthleteLinkTests : IDisposable
     public void NeverAsks_WhenVisitor()
     {
         // Arrange
-        Register(new CurrentUser(new CurrentUserAthlete("sigridur-jonsdottir", "Sigríður Jónsdóttir"), null), signedIn: false);
+        Register(new CurrentUser(new CurrentUserAthlete("sigridur-jonsdottir", "Sigríður Jónsdóttir"), null, null), signedIn: false);
 
         // Act
         IRenderedComponent<MyAthleteLink> cut = RenderLink();

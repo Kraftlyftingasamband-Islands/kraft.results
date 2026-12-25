@@ -552,7 +552,7 @@ public sealed class ClaimsPageTests : IDisposable
 
             if (path == "/users/me")
             {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new CurrentUser(null, null)) });
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new CurrentUser(null, null, null)) });
             }
 
             if (path == "/users/me/waiting-requests")

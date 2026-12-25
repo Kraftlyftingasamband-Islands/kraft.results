@@ -24,7 +24,7 @@ public sealed class MyClubLinkTests : IDisposable
     public void RendersLink_WhenUserAdministersClub()
     {
         // Arrange
-        Register(new CurrentUser(null, new CurrentUserClub("stjarnan", "Stjarnan")));
+        Register(new CurrentUser(null, new CurrentUserClub("stjarnan", "Stjarnan"), null));
 
         // Act
         IRenderedComponent<MyClubLink> cut = RenderLink();
@@ -38,7 +38,7 @@ public sealed class MyClubLinkTests : IDisposable
     public void RendersNothing_WhenUserAdministersNoClub()
     {
         // Arrange
-        Register(new CurrentUser(new CurrentUserAthlete("sigridur-jonsdottir", "Sigríður Jónsdóttir"), null));
+        Register(new CurrentUser(new CurrentUserAthlete("sigridur-jonsdottir", "Sigríður Jónsdóttir"), null, null));
 
         // Act
         IRenderedComponent<MyClubLink> cut = RenderLink();

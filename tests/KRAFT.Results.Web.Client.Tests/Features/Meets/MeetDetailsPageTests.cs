@@ -1734,7 +1734,7 @@ public sealed class MeetDetailsPageTests : IDisposable
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = JsonContent.Create(new CurrentUser(null, new CurrentUserClub("stjarnan", "Stjarnan"))),
+                    Content = JsonContent.Create(new CurrentUser(null, new CurrentUserClub("stjarnan", "Stjarnan"), null)),
                 });
             }
 
