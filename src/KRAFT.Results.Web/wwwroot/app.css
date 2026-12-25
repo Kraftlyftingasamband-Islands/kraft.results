@@ -1483,6 +1483,11 @@ h1:focus {
     color: var(--color-text-muted);
 }
 
+/* The neutral pill shares the row's grey, so it takes the card's white to stay visible. */
+.claim-row--answered .claim-pill {
+    background: var(--color-white);
+}
+
 /* A row that arrived while the page was open, until the page is opened again. */
 .claim-row--new {
     outline: 2px solid var(--color-notice-border);
