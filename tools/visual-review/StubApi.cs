@@ -246,9 +246,21 @@ app.MapGet("/teams/stjarnan/admin-panel", () => clubAdminState switch
 
 // The registration page of Stjarnan for visual-review-meet; POST /visual-review/nominations/closed/{true|false}
 // shows it after the registration deadline. Eva and Embla have a suggested class the meet offers, Lilja Rós one it
-// does not, and Nanna no recent result.
+// does not, and Nanna no recent result. Ragnheiður, Sólveig and Þóra have not competed recently, so they are folded;
+// Freyja and Hildur are not recent either but can be fixed, so they stay open; Lilja and Anna show only when searched.
+// Registering anyone answers 201 and the page then has Eva registered (nominations-registered.json), until
+// POST /visual-review/nominations/closed/{true|false} resets it.
 bool nominationsClosed = false;
-app.MapGet("/meets/visual-review-meet/nominations", () => Fixture(nominationsClosed ? "nominations-closed.json" : "nominations.json"));
+bool evaRegistered = false;
+app.MapGet("/meets/visual-review-meet/nominations", () => Fixture(
+    nominationsClosed ? "nominations-closed.json" : evaRegistered ? "nominations-registered.json" : "nominations.json"));
+app.MapPost("/meets/visual-review-meet/nominations", async () =>
+{
+    // Long enough to see that only the row being registered is busy.
+    await Task.Delay(1500);
+    evaRegistered = true;
+    return Results.Text("{\"nominationId\":9}", "application/json", statusCode: StatusCodes.Status201Created);
+});
 app.MapGet("/meets/visual-review-upcoming/nominations", () => Fixture("nominations.json"));
 
 // Every club's registrations for global admins (Admin role): late entries, an exemption, a lifter without a club
@@ -323,6 +335,7 @@ app.MapPut("/athletes/hildur/clubhistory/41", () => Results.Ok());
 app.MapPost("/visual-review/nominations/closed/{closed:bool}", (bool closed) =>
 {
     nominationsClosed = closed;
+    evaRegistered = false;
     return Results.NoContent();
 });
 app.MapPost("/visual-review/claim/{offer:int}", (int offer) =>
