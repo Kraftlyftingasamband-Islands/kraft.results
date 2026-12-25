@@ -46,9 +46,10 @@
         <AuthorizeView>
             <Authorized>
                 <ClubRegistrationBar Meet="pageData.Meet" />
-                <MeetRequestCard Meet="pageData.Meet" />
             </Authorized>
         </AuthorizeView>
+
+        <MeetRequestCard Meet="pageData.Meet" />
 
         @if (_navLinks.Count > 0)
         {

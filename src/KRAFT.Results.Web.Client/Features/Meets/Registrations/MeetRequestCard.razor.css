@@ -11,3 +11,7 @@
     margin: 0.5rem 0 0;
     color: var(--color-danger-dark);
 }
+
+.meet-request-login {
+    text-decoration: none;
+}

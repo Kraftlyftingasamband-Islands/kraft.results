@@ -247,7 +247,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
 
             object body = path switch
             {
-                "/users/me" => new CurrentUser(null, administeredClub),
+                "/users/me" => new CurrentUser(null, administeredClub, null),
                 _ when path.EndsWith("/nominations/all", StringComparison.Ordinal) => all!,
                 _ => nominations,
             };

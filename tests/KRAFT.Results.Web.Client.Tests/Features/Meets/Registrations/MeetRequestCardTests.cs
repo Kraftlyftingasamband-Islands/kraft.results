@@ -5,6 +5,8 @@ using Bunit;
 using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Claims;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.Users;
@@ -159,7 +161,7 @@ public sealed class MeetRequestCardTests : IDisposable
     }
 
     [Fact]
-    public void ShowsNothingAndAsksNothing_WithoutALinkedAthlete()
+    public void ShowsNothingAndAsksNothing_WithoutALinkedAthlete_WhenRegistrationIsClosed()
     {
         // Arrange
         Register(linked: false, [], [Requestable([])]);
@@ -262,6 +264,236 @@ public sealed class MeetRequestCardTests : IDisposable
         cut.Find("#request-nomination-dialog-weight").GetAttribute("value").ShouldBe(expected);
     }
 
+    [Fact]
+    public void Visitor_IsAskedToSignIn_AndReturnedToTheMeet()
+    {
+        // Arrange
+        Register(linked: false, [], [], signedIn: false);
+
+        // Act
+        IRenderedComponent<MeetRequestCard> cut = Render(OpenMeet());
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-request-card .claim-row-title").TextContent.ShouldBe("Viltu keppa?"));
+        cut.Find(".meet-request-card .claim-row-meta").TextContent.ShouldBe("Skráðu þig inn til að óska eftir skráningu.");
+        AngleSharp.Dom.IElement login = cut.Find(".meet-request-login");
+        login.TextContent.ShouldBe("Skrá inn");
+        login.GetAttribute("href").ShouldBe($"/login?returnUrl=%2Fmeets%2F{MeetSlug}");
+        _handler!.Requested.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void Visitor_SeesNoCard_WhenRegistrationIsClosedOrTheMeetIsInternational(bool isRegistrationOpen, bool isInternational)
+    {
+        // Arrange
+        Register(linked: false, [], [], signedIn: false);
+
+        // Act
+        IRenderedComponent<MeetRequestCard> cut = Render(ClubRegistrationBarTests.Meet() with { IsRegistrationOpen = isRegistrationOpen, IsInternational = isInternational });
+
+        // Assert
+        cut.FindAll(".meet-request-card").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Unlinked_SeesTheSearch_AndAsksForNoRegistrations()
+    {
+        // Arrange
+        Register(linked: false, [], [Requestable([])]);
+
+        // Act
+        IRenderedComponent<MeetRequestCard> cut = Render(OpenMeet());
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-claim-search-input").GetAttribute("aria-label").ShouldBe("Leita að nafni"));
+        cut.Find(".meet-request-card .claim-row-title").TextContent.ShouldBe("Viltu keppa?");
+        cut.Find(".meet-request-card .claim-row-meta").TextContent.ShouldBe("Finndu þig á listanum til að byrja.");
+        cut.Find(".meet-claim-hint").TextContent.ShouldBe("Finnurðu þig ekki? Biddu félagið þitt að bæta þér við.");
+        _handler!.Requested.ShouldNotContain("/users/me/nominations");
+    }
+
+    [Fact]
+    public void Unlinked_SeesNoCard_OnAnInternationalMeet()
+    {
+        // Arrange
+        Register(linked: false, [], []);
+
+        // Act
+        IRenderedComponent<MeetRequestCard> cut = Render(OpenMeet() with { IsInternational = true });
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain("/users/me"));
+        cut.FindAll(".meet-request-card").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Search_ListsNamedAthletesWithBirthYearAndClub()
+    {
+        // Arrange
+        Register(linked: false, [], []);
+        IRenderedComponent<MeetRequestCard> cut = Render(OpenMeet());
+        cut.WaitForAssertion(() => cut.Find(".meet-claim-search-input"));
+
+        // Act
+        cut.Find(".meet-claim-search-input").Input(" si ");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".meet-claim-result").Count.ShouldBe(2));
+        _handler!.Requested.ShouldContain("/athletes?search=si");
+        cut.FindAll(".meet-claim-result .claim-row-title").Select(t => t.TextContent).ShouldBe(["Sigríður Jónsdóttir", "Sigurður Pálsson"]);
+        cut.FindAll(".meet-claim-result .claim-row-meta").Select(t => t.TextContent).ShouldBe(["1994 · Stjarnan", "Ármann"]);
+    }
+
+    [Fact]
+    public void Search_SendsNothing_BelowTwoCharacters()
+    {
+        // Arrange
+        Register(linked: false, [], []);
+        IRenderedComponent<MeetRequestCard> cut = Render(OpenMeet());
+        cut.WaitForAssertion(() => cut.Find(".meet-claim-search-input"));
+
+        // Act
+        cut.Find(".meet-claim-search-input").Input(" s ");
+
+        // Assert
+        cut.FindAll(".meet-claim-result").ShouldBeEmpty();
+        _handler!.Requested.ShouldNotContain(p => p.StartsWith("/athletes", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Search_SaysItFailed_WhenTheSearchFails()
+    {
+        // Arrange
+        Register(linked: false, [], []);
+        _handler!.SearchFails = true;
+        IRenderedComponent<MeetRequestCard> cut = Render(OpenMeet());
+        cut.WaitForAssertion(() => cut.Find(".meet-claim-search-input"));
+
+        // Act
+        cut.Find(".meet-claim-search-input").Input("si");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-claim-message").TextContent.ShouldBe("Villa kom upp. Reyndu aftur síðar."));
+    }
+
+    [Fact]
+    public void Picking_AClaimableAthlete_OffersThisIsMe()
+    {
+        // Arrange
+        Register(linked: false, [], []);
+        IRenderedComponent<MeetRequestCard> cut = SearchFor("si");
+
+        // Act
+        cut.FindAll(".meet-claim-result")[0].Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-claim-claim").TextContent.ShouldBe("Þetta er ég"));
+        _handler!.Requested.ShouldContain("/athletes/sigridur-jonsdottir/claim");
+        cut.Find(".meet-claim-picked .claim-row-title").TextContent.ShouldBe("Sigríður Jónsdóttir");
+        cut.FindAll(".meet-claim-result").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(AthleteClaimOffer.NotOffered)]
+    [InlineData(AthleteClaimOffer.Waiting)]
+    public void Picking_AnAthleteThatCannotBeClaimed_SaysToContactKraft(AthleteClaimOffer offer)
+    {
+        // Arrange
+        Register(linked: false, [], []);
+        _handler!.ClaimOffer = offer;
+        IRenderedComponent<MeetRequestCard> cut = SearchFor("si");
+
+        // Act
+        cut.FindAll(".meet-claim-result")[0].Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-claim-message").TextContent.ShouldBe("Ekki er hægt að tengjast þessum keppanda. Hafðu samband við KRAFT."));
+        cut.FindAll(".meet-claim-claim").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ThisIsMe_AsksToConfirmWithTheAthletesDetails()
+    {
+        // Arrange
+        Register(linked: false, [], []);
+        IRenderedComponent<MeetRequestCard> cut = PickClaimable();
+
+        // Act
+        cut.Find(".meet-claim-claim").Click();
+
+        // Assert
+        cut.Find("#meet-claim-dialog-title").TextContent.ShouldBe("Þetta er ég");
+        cut.Find("#meet-claim-dialog-message").TextContent.ShouldBe("Sigríður Jónsdóttir, f. 1994, Stjarnan. KRAFT samþykkir beiðnina.");
+    }
+
+    [Fact]
+    public void ThisIsMe_SendsTheClaim_AndShowsTheWaitingClaim()
+    {
+        // Arrange
+        Register(linked: false, [], []);
+        IRenderedComponent<MeetRequestCard> cut = PickClaimable();
+        cut.Find(".meet-claim-claim").Click();
+
+        // Act
+        cut.Find("#meet-claim-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Claimed.ShouldBe(["/athletes/sigridur-jonsdottir/claims"]));
+        cut.WaitForAssertion(() => cut.Find(".meet-request-card .claim-row-meta").TextContent.ShouldBe("Félagið þitt þarf fyrst að samþykkja að þú sért Sigríður Jónsdóttir."));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict, "Ekki er hægt að senda beiðnina. Keppandinn er þegar tengdur notanda eða þú átt aðra beiðni.")]
+    [InlineData(HttpStatusCode.InternalServerError, "Villa kom upp. Reyndu aftur síðar.")]
+    public void ThisIsMe_Refused_SaysWhy(HttpStatusCode status, string message)
+    {
+        // Arrange
+        Register(linked: false, [], []);
+        _handler!.ClaimAnswer = status;
+        IRenderedComponent<MeetRequestCard> cut = PickClaimable();
+        cut.Find(".meet-claim-claim").Click();
+
+        // Act
+        cut.Find("#meet-claim-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#meet-claim-dialog .confirm-dialog-error").TextContent.ShouldBe(message));
+    }
+
+    [Theory]
+    [InlineData(true, "Félagið þitt þarf fyrst að samþykkja að þú sért Sigríður Jónsdóttir.")]
+    [InlineData(false, "KRAFT þarf fyrst að samþykkja að þú sért Sigríður Jónsdóttir.")]
+    public void WaitingClaim_SaysWhoMustApprove_WithALinkToTheAthlete(bool waitsOnClub, string text)
+    {
+        // Arrange
+        Register(linked: false, [], [], waitingClaim: new CurrentUserClaim("sigridur-jonsdottir", "Sigríður Jónsdóttir", waitsOnClub));
+
+        // Act
+        IRenderedComponent<MeetRequestCard> cut = Render(OpenMeet());
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-request-card .claim-row-meta").TextContent.ShouldBe(text));
+        cut.Find(".meet-request-card .claim-row-title").TextContent.ShouldBe("Viltu keppa?");
+        cut.Find(".meet-request-card .claim-row-meta a").GetAttribute("href").ShouldBe("/athletes/sigridur-jonsdottir");
+        cut.FindAll(".meet-claim-search-input").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void WaitingClaim_ShowsNoCard_WhenRegistrationIsClosed()
+    {
+        // Arrange
+        Register(linked: false, [], [], waitingClaim: new CurrentUserClaim("sigridur-jonsdottir", "Sigríður Jónsdóttir", true));
+
+        // Act
+        IRenderedComponent<MeetRequestCard> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain("/users/me"));
+        cut.FindAll(".meet-request-card").ShouldBeEmpty();
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -314,25 +546,77 @@ public sealed class MeetRequestCardTests : IDisposable
             4,
             status == MyRegistrationStatus.Waiting ? [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")])] : []);
 
-    private IRenderedComponent<MeetRequestCard> Render() =>
-        _context.Render<MeetRequestCard>(parameters => parameters.Add(p => p.Meet, ClubRegistrationBarTests.Meet()));
+    private static MeetDetails OpenMeet() => ClubRegistrationBarTests.Meet() with { IsRegistrationOpen = true };
+
+    private IRenderedComponent<MeetRequestCard> Render(MeetDetails? meet = null) =>
+        _context.Render<MeetRequestCard>(parameters => parameters.Add(p => p.Meet, meet ?? ClubRegistrationBarTests.Meet()));
+
+    private IRenderedComponent<MeetRequestCard> SearchFor(string query)
+    {
+        IRenderedComponent<MeetRequestCard> cut = Render(OpenMeet());
+        cut.WaitForAssertion(() => cut.Find(".meet-claim-search-input"));
+        cut.Find(".meet-claim-search-input").Input(query);
+        cut.WaitForAssertion(() => cut.FindAll(".meet-claim-result").ShouldNotBeEmpty());
+        return cut;
+    }
+
+    private IRenderedComponent<MeetRequestCard> PickClaimable()
+    {
+        IRenderedComponent<MeetRequestCard> cut = SearchFor("si");
+        cut.FindAll(".meet-claim-result")[0].Click();
+        cut.WaitForAssertion(() => cut.Find(".meet-claim-claim"));
+        return cut;
+    }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void Register(bool linked, IReadOnlyList<MyRegistration> mine, IReadOnlyList<RequestableMeet> requestable)
+    private void Register(bool linked, IReadOnlyList<MyRegistration> mine, IReadOnlyList<RequestableMeet> requestable, bool signedIn = true, CurrentUserClaim? waitingClaim = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        _handler = new RequestHandler(linked, mine, requestable);
+        _handler = new RequestHandler(linked, mine, requestable) { WaitingClaim = waitingClaim };
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddScoped<MyAthleteState>();
-        _context.AddAuthorization().SetAuthorized("sigga");
+        BunitAuthorizationContext authorization = _context.AddAuthorization();
+
+        if (signedIn)
+        {
+            authorization.SetAuthorized("sigga");
+        }
     }
 
     private sealed class RequestHandler(bool linked, IReadOnlyList<MyRegistration> mine, IReadOnlyList<RequestableMeet> requestable) : HttpMessageHandler
     {
+        private static readonly List<AthleteSummary> Found =
+        [
+            new("sigridur-jonsdottir", "Sigríður Jónsdóttir", 1994, "f", [], 3, "Stjarnan", true),
+            new(null, "Sigrún án slóðar", 1990, "f", [], 0, "Stjarnan", false),
+            new("sigurdur-palsson", "Sigurður Pálsson", null, "m", [], 1, "Ármann", true),
+        ];
+
         private readonly List<string> _requested = [];
+        private readonly List<string> _claimed = [];
+
         private readonly List<string> _deleted = [];
         private readonly List<RequestNominationCommand> _sent = [];
         private readonly List<(string Path, ChangeNominationRequestCommand Command)> _changed = [];
+
+        internal CurrentUserClaim? WaitingClaim { get; set; }
+
+        internal bool SearchFails { get; set; }
+
+        internal AthleteClaimOffer ClaimOffer { get; set; } = AthleteClaimOffer.CanClaim;
+
+        internal HttpStatusCode ClaimAnswer { get; set; } = HttpStatusCode.OK;
+
+        internal IReadOnlyList<string> Claimed
+        {
+            get
+            {
+                lock (_claimed)
+                {
+                    return [.. _claimed];
+                }
+            }
+        }
 
         internal HttpResponseMessage? ChangeAnswer { get; set; }
 
@@ -406,6 +690,22 @@ public sealed class MeetRequestCardTests : IDisposable
                 return ChangeAnswer ?? new HttpResponseMessage(HttpStatusCode.NoContent);
             }
 
+            if (request.Method == HttpMethod.Post && path.StartsWith("/athletes/", StringComparison.Ordinal))
+            {
+                lock (_claimed)
+                {
+                    _claimed.Add(path);
+                }
+
+                if (ClaimAnswer == HttpStatusCode.OK)
+                {
+                    WaitingClaim = new CurrentUserClaim("sigridur-jonsdottir", "Sigríður Jónsdóttir", WaitsOnClub: true);
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new AthleteClaimState(AthleteClaimOffer.Waiting, 5, new DateTime(2026, 12, 25, 12, 0, 0, DateTimeKind.Utc))) };
+                }
+
+                return new HttpResponseMessage(ClaimAnswer);
+            }
+
             if (request.Method == HttpMethod.Post)
             {
                 RequestNominationCommand? command = await request.Content!.ReadFromJsonAsync<RequestNominationCommand>(cancellationToken);
@@ -423,9 +723,16 @@ public sealed class MeetRequestCardTests : IDisposable
                 _requested.Add(path);
             }
 
+            if (SearchFails && path.StartsWith("/athletes?", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            }
+
             object body = path switch
             {
-                "/users/me" => new CurrentUser(linked ? new CurrentUserAthlete("sigga", "Sigríður Jónsdóttir") : null, null),
+                "/users/me" => new CurrentUser(linked ? new CurrentUserAthlete("sigga", "Sigríður Jónsdóttir") : null, null, WaitingClaim),
+                _ when path.StartsWith("/athletes?search=", StringComparison.Ordinal) => Found,
+                _ when path.EndsWith("/claim", StringComparison.Ordinal) => new AthleteClaimState(ClaimOffer, null, null),
                 "/users/me/nominations" => mine,
                 "/users/me/nominations/requestable" => requestable,
                 _ => throw new InvalidOperationException(path),

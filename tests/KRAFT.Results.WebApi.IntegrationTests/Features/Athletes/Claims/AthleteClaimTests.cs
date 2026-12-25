@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Claims;
@@ -485,6 +487,94 @@ public sealed class AthleteClaimTests(CollectionFixture fixture) : IAsyncDisposa
     }
 
     [Fact]
+    public async Task MeAnswersWaitingClaimOnKraft_WhileClaimIsWaitingAndClubHasNoAdmin()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin, clubId: clubId, clubStartDate: new DateOnly(2020, 1, 1));
+        string name = await AthleteClaimTestApi.GetAthleteNameAsync(_admin, slug);
+        ClaimTestUser user = await CreateUserAsync();
+        await AthleteClaimTestApi.RequestClaimAsync(user.Client, slug);
+
+        // Act
+        CurrentUser? me = await user.Client.GetFromJsonAsync<CurrentUser>("/users/me", CancellationToken.None);
+
+        // Assert
+        me!.WaitingClaim.ShouldBe(new CurrentUserClaim(slug, name, WaitsOnClub: false));
+    }
+
+    [Fact]
+    public async Task MeAnswersWaitingClaimOnClub_WhenAthletesClubHasAnAdmin()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        (int clubAdminId, _) = await ClubAdminTestApi.CreateUserAsync(_admin);
+        await ClubAdminTestApi.AppointAsync(_admin, clubAdminId, clubId);
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin, clubId: clubId, clubStartDate: new DateOnly(2020, 1, 1));
+        ClaimTestUser user = await CreateUserAsync();
+        await AthleteClaimTestApi.RequestClaimAsync(user.Client, slug);
+
+        // Act
+        CurrentUser? me = await user.Client.GetFromJsonAsync<CurrentUser>("/users/me", CancellationToken.None);
+
+        // Assert
+        me!.WaitingClaim.ShouldNotBeNull();
+        me.WaitingClaim.WaitsOnClub.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task MeAnswersNoWaitingClaim_AfterRejection()
+    {
+        // Arrange
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin);
+        ClaimTestUser user = await CreateUserAsync();
+        int claimId = await AthleteClaimTestApi.RequestClaimAsync(user.Client, slug);
+        (await AthleteClaimTestApi.PostAsync(_admin, $"/claims/{claimId}/reject")).EnsureSuccessStatusCode();
+
+        // Act
+        CurrentUser? me = await user.Client.GetFromJsonAsync<CurrentUser>("/users/me", CancellationToken.None);
+
+        // Assert
+        me!.WaitingClaim.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task MeAnswersNoWaitingClaim_WhenLinked()
+    {
+        // Arrange
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin);
+        ClaimTestUser user = await CreateUserAsync();
+        await AthleteClaimTestApi.LinkAsync(_admin, user, slug);
+
+        // Act
+        CurrentUser? me = await user.Client.GetFromJsonAsync<CurrentUser>("/users/me", CancellationToken.None);
+
+        // Assert
+        me!.WaitingClaim.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SearchAnswersAlike_ForLinkedAndUnlinkedAthlete()
+    {
+        // Arrange
+        string lastName = Guid.NewGuid().ToString("N")[..20];
+        DateOnly dateOfBirth = new(1994, 5, 1);
+        string linked = await AthleteClaimTestApi.CreateAthleteAsync(_admin, dateOfBirth, lastName: lastName);
+        string unlinked = await AthleteClaimTestApi.CreateAthleteAsync(_admin, dateOfBirth, lastName: lastName);
+        ClaimTestUser user = await CreateUserAsync();
+        await AthleteClaimTestApi.LinkAsync(_admin, user, linked);
+
+        // Act
+        JsonElement[]? found = await _anonymous.GetFromJsonAsync<JsonElement[]>($"/athletes?search={lastName}", CancellationToken.None);
+
+        // Assert
+        found!.Length.ShouldBe(2);
+        found.Select(a => a.GetProperty("slug").GetString()).ShouldBe([linked, unlinked], ignoreOrder: true);
+        string[] withoutIdentity = found.Select(WithoutNameAndSlug).ToArray();
+        withoutIdentity[0].ShouldBe(withoutIdentity[1]);
+    }
+
+    [Fact]
     public async Task MeReturnsUnauthorized_ForVisitor()
     {
         // Act
@@ -628,6 +718,14 @@ public sealed class AthleteClaimTests(CollectionFixture fixture) : IAsyncDisposa
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await AthleteClaimTestApi.ReadErrorCodeAsync(response)).ShouldBe(ErrorCodes.AthleteClaimsClubAdminOfOtherClub);
+    }
+
+    private static string WithoutNameAndSlug(JsonElement athlete)
+    {
+        JsonObject copy = JsonNode.Parse(athlete.GetRawText())!.AsObject();
+        copy.Remove("name");
+        copy.Remove("slug");
+        return copy.ToJsonString();
     }
 
     private async Task<ClaimTestUser> CreateUserAsync()

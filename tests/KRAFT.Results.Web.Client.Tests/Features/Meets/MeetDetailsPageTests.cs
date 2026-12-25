@@ -1092,6 +1092,24 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsVisitorTheSignInStep_WhileRegistrationIsOpen()
+    {
+        // Arrange
+        RegisterHttpClient(
+            startDate: new DateOnly(2027, 2, 6),
+            isUpcoming: true,
+            publishedResults: false,
+            isRegistrationOpen: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-request-login").TextContent.ShouldBe("Skrá inn"));
+        cut.Find(".meet-request-card .claim-row-meta").TextContent.ShouldBe("Skráðu þig inn til að óska eftir skráningu.");
+    }
+
+    [Fact]
     public void ShowsOpenRegistrationMessageWithoutNamesOrCount_ToSignedInUserWhoIsNotGlobalAdmin()
     {
         // Arrange
@@ -1699,6 +1717,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        _context.Services.AddScoped<MyAthleteState>();
         _context.AddAuthorization();
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -1709,6 +1728,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         NullMeetHttpMessageHandler handler = new();
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
+        _context.Services.AddScoped<MyAthleteState>();
         _context.AddAuthorization();
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -1719,6 +1739,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         FailingMeetHttpMessageHandler handler = new();
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
+        _context.Services.AddScoped<MyAthleteState>();
         _context.AddAuthorization();
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -1734,7 +1755,7 @@ public sealed class MeetDetailsPageTests : IDisposable
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = JsonContent.Create(new CurrentUser(null, new CurrentUserClub("stjarnan", "Stjarnan"))),
+                    Content = JsonContent.Create(new CurrentUser(null, new CurrentUserClub("stjarnan", "Stjarnan"), null)),
                 });
             }
 

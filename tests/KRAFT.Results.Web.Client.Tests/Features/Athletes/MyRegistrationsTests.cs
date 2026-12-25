@@ -490,7 +490,7 @@ public sealed class MyRegistrationsTests : IDisposable
                 ("POST", "/users/me/athlete/undo") => Undo(),
                 ("GET", MyRegistrationsPath) => Ok(registrations),
                 ("GET", RequestablePath) => Ok(requestable),
-                ("GET", "/users/me") => Ok(new CurrentUser(null, null)),
+                ("GET", "/users/me") => Ok(new CurrentUser(null, null, null)),
                 (_, _) when path.EndsWith("/kennitala", StringComparison.Ordinal) => Ok(new AthleteKennitala(null)),
                 (_, _) when path.EndsWith("/claim", StringComparison.Ordinal) => Ok(_state),
                 (_, _) when path.EndsWith("/records", StringComparison.Ordinal)

@@ -14,8 +14,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Users.WaitingRequests;
 
 public sealed class MenuWaitingCountTests : IDisposable
 {
-    private static readonly CurrentUser ClubAdmin = new(null, new CurrentUserClub("stjarnan", "Stjarnan"));
-    private static readonly CurrentUser PlainUser = new(null, null);
+    private static readonly CurrentUser ClubAdmin = new(null, new CurrentUserClub("stjarnan", "Stjarnan"), null);
+    private static readonly CurrentUser PlainUser = new(null, null, null);
 
     private readonly BunitContext _context = new();
     private WaitingRequestsHandler? _handler;

@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 namespace KRAFT.Results.Web.Client.Features.Users.MyAthlete;
 
 /// <summary>
-/// The signed-in user's own athlete and the club they administer, shared by the menu, the top bar,
+/// The signed-in user's own athlete, their waiting claim and the club they administer, shared by the menu, the top bar,
 /// the athlete page and "Mitt félag" so that a change on one updates the others.
 /// </summary>
 public sealed class MyAthleteState : IDisposable
@@ -29,6 +29,8 @@ public sealed class MyAthleteState : IDisposable
 
     public CurrentUserClub? AdministeredClub { get; private set; }
 
+    public CurrentUserClaim? WaitingClaim { get; private set; }
+
     public Task EnsureLoadedAsync() => _loading ??= LoadAsync();
 
     public Task RefreshAsync() => _loading = LoadAsync();
@@ -39,6 +41,7 @@ public sealed class MyAthleteState : IDisposable
     {
         CurrentUserAthlete? athlete = null;
         CurrentUserClub? administeredClub = null;
+        CurrentUserClaim? waitingClaim = null;
 
         try
         {
@@ -53,6 +56,7 @@ public sealed class MyAthleteState : IDisposable
                     CurrentUser? me = await response.Content.ReadFromJsonAsync<CurrentUser>();
                     athlete = me?.Athlete;
                     administeredClub = me?.AdministeredClub;
+                    waitingClaim = me?.WaitingClaim;
                 }
             }
         }
@@ -61,10 +65,11 @@ public sealed class MyAthleteState : IDisposable
             // Without the answer the menu simply has no "Mín síða" or "Mitt félag" link.
         }
 
-        if (athlete != Athlete || administeredClub != AdministeredClub)
+        if (athlete != Athlete || administeredClub != AdministeredClub || waitingClaim != WaitingClaim)
         {
             Athlete = athlete;
             AdministeredClub = administeredClub;
+            WaitingClaim = waitingClaim;
             Changed?.Invoke(this, EventArgs.Empty);
         }
     }

@@ -17,9 +17,14 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
 
 internal static class AthleteClaimTestApi
 {
-    internal static async Task<string> CreateAthleteAsync(HttpClient adminClient, DateOnly? dateOfBirth = null, int? clubId = null, DateOnly? clubStartDate = null, string? firstName = null)
+    internal static async Task<string> CreateAthleteAsync(HttpClient adminClient, DateOnly? dateOfBirth = null, int? clubId = null, DateOnly? clubStartDate = null, string? firstName = null, string? lastName = null)
     {
         CreateAthleteCommandBuilder builder = new();
+
+        if (lastName is not null)
+        {
+            builder.WithLastName(lastName);
+        }
 
         if (firstName is not null)
         {
@@ -42,6 +47,12 @@ internal static class AthleteClaimTestApi
 
         List<AthleteSummary>? athletes = await adminClient.GetFromJsonAsync<List<AthleteSummary>>("/athletes", CancellationToken.None);
         return athletes!.First(a => a.Name == $"{command.FirstName} {command.LastName}").Slug!;
+    }
+
+    internal static async Task<string> GetAthleteNameAsync(HttpClient client, string slug)
+    {
+        AthleteDetails? athlete = await client.GetFromJsonAsync<AthleteDetails>($"/athletes/{slug}", CancellationToken.None);
+        return athlete!.Name;
     }
 
     // Signs in through the real login endpoint, so the caller is the created user and not a global admin.

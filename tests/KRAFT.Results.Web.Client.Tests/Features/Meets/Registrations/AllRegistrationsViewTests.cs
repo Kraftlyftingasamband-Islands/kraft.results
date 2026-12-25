@@ -534,7 +534,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
 
                 if (path == "/users/me")
                 {
-                    return Ok(new CurrentUser(null, administeredClub));
+                    return Ok(new CurrentUser(null, administeredClub, null));
                 }
 
                 if (path == "/users/me/waiting-requests")

@@ -17,8 +17,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Users.WaitingRequests;
 // The numbers kept live over the waiting-requests stream.
 public sealed class WaitingRequestsStreamTests : IDisposable
 {
-    private static readonly CurrentUser ClubAdmin = new(null, new CurrentUserClub("stjarnan", "Stjarnan"));
-    private static readonly CurrentUser PlainUser = new(null, null);
+    private static readonly CurrentUser ClubAdmin = new(null, new CurrentUserClub("stjarnan", "Stjarnan"), null);
+    private static readonly CurrentUser PlainUser = new(null, null, null);
 
     // The stream runs in the background, which a busy machine can slow beyond bUnit's one-second default.
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);

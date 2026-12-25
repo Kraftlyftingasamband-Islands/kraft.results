@@ -193,10 +193,18 @@ app.MapGet("/rankings/map", (string? equipmentType, string? gender, string? year
     return Results.Text(response.ToJsonString(), "application/json");
 });
 
-// A search (the results-entry add bar) answers two lifters: one with a club on the meet date, one without.
-app.MapGet("/athletes", (string? search) => string.IsNullOrEmpty(search)
-    ? Results.Text("[]", "application/json")
-    : Fixture("athlete-search.json"));
+// A search for a meet date (the results-entry add bar) answers two lifters: one with a club on the meet date, one
+// without. A search without one (the meet page's "Viltu keppa?") answers visual-review-athlete and a lifter who
+// cannot be claimed.
+app.MapGet("/athletes", (string? search, string? meetDate) =>
+{
+    if (string.IsNullOrEmpty(search))
+    {
+        return Results.Text("[]", "application/json");
+    }
+
+    return Fixture(meetDate is null ? "athlete-search-claim.json" : "athlete-search.json");
+});
 
 // POST /visual-review/club-admin-athlete/{bool} makes the lifter a club admin: the history previews answer
 // 409 ClubHistory.AthleteIsClubAdmin and approving a claim answers 409 AthleteClaims.ClubAdminOfOtherClub.
@@ -249,6 +257,7 @@ IResult ClaimState() => claimOffer == 1
     ? Results.Text(WaitingClaim, "application/json")
     : Results.Text($"{{\"offer\":{claimOffer},\"claimId\":null,\"requestedOn\":null}}", "application/json");
 app.MapGet("/athletes/visual-review-athlete/claim", ClaimState);
+app.MapGet("/athletes/{slug}/claim", (string slug) => Results.Text("{\"offer\":3,\"claimId\":null,\"requestedOn\":null}", "application/json"));
 app.MapPost("/athletes/visual-review-athlete/claims", () =>
 {
     claimOffer = 1;
@@ -269,9 +278,28 @@ app.MapPost("/users/me/athlete/undo", () =>
 // another admin (1), as its last admin (2), or of no club (0).
 int clubAdminState = 0;
 string AdministeredClub() => clubAdminState == 0 ? "null" : "{\"slug\":\"stjarnan\",\"title\":\"Stjarnan\"}";
+
+// The waiting claim (/visual-review/claim/1) waits on the club unless POST /visual-review/claim-waits-on-club/false.
+bool claimWaitsOnClub = true;
+string WaitingClaimOfUser()
+{
+    if (claimOffer != 1)
+    {
+        return "null";
+    }
+
+    string waitsOnClub = claimWaitsOnClub ? "true" : "false";
+    return $"{{\"athleteSlug\":\"visual-review-athlete\",\"athleteName\":\"Sigríður Jónsdóttir\",\"waitsOnClub\":{waitsOnClub}}}";
+}
+
+app.MapPost("/visual-review/claim-waits-on-club/{on:bool}", (bool on) =>
+{
+    claimWaitsOnClub = on;
+    return Results.NoContent();
+});
 app.MapGet("/users/me", () => claimOffer == 2
-    ? Results.Text($"{{\"athlete\":{{\"slug\":\"visual-review-athlete\",\"name\":\"Sigríður Jónsdóttir\"}},\"administeredClub\":{AdministeredClub()}}}", "application/json")
-    : Results.Text($"{{\"athlete\":null,\"administeredClub\":{AdministeredClub()}}}", "application/json"));
+    ? Results.Text($"{{\"athlete\":{{\"slug\":\"visual-review-athlete\",\"name\":\"Sigríður Jónsdóttir\"}},\"administeredClub\":{AdministeredClub()},\"waitingClaim\":null}}", "application/json")
+    : Results.Text($"{{\"athlete\":null,\"administeredClub\":{AdministeredClub()},\"waitingClaim\":{WaitingClaimOfUser()}}}", "application/json"));
 app.MapGet("/dashboard", () => Fixture("dashboard.json"));
 
 // The numbers in the menu and the notices on the front page: the club's while the user is a club admin, and

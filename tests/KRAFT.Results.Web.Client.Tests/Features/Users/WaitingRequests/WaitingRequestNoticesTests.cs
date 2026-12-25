@@ -15,7 +15,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Users.WaitingRequests;
 
 public sealed class WaitingRequestNoticesTests : IDisposable
 {
-    private static readonly CurrentUser ClubAdmin = new(null, new CurrentUserClub("stjarnan", "Stjarnan"));
+    private static readonly CurrentUser ClubAdmin = new(null, new CurrentUserClub("stjarnan", "Stjarnan"), null);
 
     private readonly BunitContext _context = new();
     private WaitingRequestsHandler? _handler;
@@ -59,7 +59,7 @@ public sealed class WaitingRequestNoticesTests : IDisposable
     public void KraftNotice_GivesCountNextDeadlineAndLinkToBeidnir()
     {
         // Arrange
-        Register(new CurrentUser(null, null), new WaitingRequestCounts(null, new WaitingRequestCount(3, new DateOnly(2027, 2, 1)), string.Empty), admin: true);
+        Register(new CurrentUser(null, null, null), new WaitingRequestCounts(null, new WaitingRequestCount(3, new DateOnly(2027, 2, 1)), string.Empty), admin: true);
 
         // Act
         IRenderedComponent<WaitingRequestNotices> cut = _context.Render<WaitingRequestNotices>();
