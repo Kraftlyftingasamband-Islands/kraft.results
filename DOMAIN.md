@@ -593,6 +593,15 @@ An account is identified by its **username** (`Users.Username`) or its **email**
 - A new username cannot contain `@` (400 `Users.UserNameContainsAt`). Older usernames with `@` keep working, because the username is matched first.
 - A new user's email cannot equal an existing username, ignoring letter case (409 `Users.EmailExists`). Changing an existing user's email checks only that no other account has that email.
 
+### Login attempt limits
+
+Every `POST /users/login` request counts as an attempt, whether it succeeds or not. Both limits use a fixed one-minute window and answer 429 when reached; the login page then shows "Of margar tilraunir. Reyndu aftur eftir eina mínútu."
+
+- **Per account and address:** 5 attempts a minute for one account from one visitor address (`RateLimiting:Auth:PermitLimit`). The account is the submitted identifier, trimmed and ignoring letter case. Another account from the same address, or the same account from another address, is not affected, so a stranger cannot lock someone out.
+- **Per address:** 30 attempts a minute from one visitor address across all accounts (`RateLimiting:AuthAddress:PermitLimit`), so people sharing one address, such as a venue's Wi-Fi, do not block each other at 5.
+- Changing a password keeps its own limit of 5 a minute per logged-in user.
+- The **visitor address** is the API's connection address after forwarded headers. The web host sends the visitor's address in `X-Forwarded-For` on every API call; it captures the address from the visitor's first HTTP request and carries it into the interactive circuit. Without the header (a local run, tests) the connection address counts.
+
 ## WADA / IPF Reference
 
 KRAFT (Icelandic Powerlifting Federation) follows IPF rules, which implement the WADA Code. Anti-doping oversight for Icelandic athletes is handled by **Lyfjaeftirlit Islands** (Icelandic Anti-Doping Authority). KRAFT does not maintain independent ban rules.

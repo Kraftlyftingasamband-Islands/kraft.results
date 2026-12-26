@@ -5,6 +5,7 @@ using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -71,6 +72,21 @@ public sealed class CollectionFixture : IAsyncLifetime
                     .AddScheme<AuthenticationSchemeOptions, TestNonAdminAuthHandler>(
                     TestNonAdminAuthHandler.SchemeName, options => { });
             });
+        });
+
+        _childFactories.Add(childFactory);
+        return childFactory.CreateClient();
+    }
+
+    public HttpClient CreateClientWithProductionLoginLimits()
+    {
+        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("RateLimiting:Auth:PermitLimit", "5");
+            builder.UseSetting("RateLimiting:AuthAddress:PermitLimit", "30");
+
+            // docker-compose.yml sets ASPNETCORE_FORWARDEDHEADERS_ENABLED on the API container.
+            builder.UseSetting("FORWARDEDHEADERS_ENABLED", "true");
         });
 
         _childFactories.Add(childFactory);

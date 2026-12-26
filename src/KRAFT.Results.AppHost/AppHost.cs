@@ -33,6 +33,7 @@ IResourceBuilder<SqlServerServerResource> sql = builder
 IResourceBuilder<SqlServerDatabaseResource> db = sql.AddDatabase("kraft-db");
 
 string? rateLimitPermit = builder.Configuration.GetValue<string>("RateLimiting:Auth:PermitLimit");
+string? addressRateLimitPermit = builder.Configuration.GetValue<string>("RateLimiting:AuthAddress:PermitLimit");
 
 IResourceBuilder<DotnetProjectResource> api = builder
     .AddDotnetProject("api", "../KRAFT.Results.WebApi/KRAFT.Results.WebApi.csproj")
@@ -42,6 +43,11 @@ IResourceBuilder<DotnetProjectResource> api = builder
 if (rateLimitPermit is not null)
 {
     api = api.WithEnvironment("RateLimiting__Auth__PermitLimit", rateLimitPermit);
+}
+
+if (addressRateLimitPermit is not null)
+{
+    api = api.WithEnvironment("RateLimiting__AuthAddress__PermitLimit", addressRateLimitPermit);
 }
 
 string? backfillEnabled = builder.Configuration.GetValue<string>("BackfillJob:Enabled");

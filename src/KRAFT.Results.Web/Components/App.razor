@@ -1,4 +1,7 @@
 ﻿@using Microsoft.AspNetCore.Components.Web
+@using KRAFT.Results.Web.Client.Features.Auth
+
+@inject VisitorAddress VisitorAddress
 
 <!DOCTYPE html>
 <html lang="is">
@@ -31,6 +34,11 @@
 @code {
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        VisitorAddress.Value = HttpContext.Connection.RemoteIpAddress?.ToString();
+    }
 
     private IComponentRenderMode? PageRenderMode =>
         HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;

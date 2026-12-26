@@ -125,6 +125,12 @@
                 return;
             }
 
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                _errorMessage = "Of margar tilraunir. Reyndu aftur eftir eina m\u00edn\u00fatu.";
+                return;
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 _errorMessage = "Villa kom upp. Reyndu aftur s\u00ed\u00f0ar.";

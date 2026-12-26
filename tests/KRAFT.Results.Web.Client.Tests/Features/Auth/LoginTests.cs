@@ -170,6 +170,23 @@ public sealed class LoginTests : IDisposable
         NavigationManager.Uri.ShouldBe(NavigationManager.BaseUri + "login");
     }
 
+    [Fact]
+    public async Task TooManyAttempts_ShowsTryAgainInAMinute()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.TooManyRequests));
+        NavigationManager.NavigateTo("/login");
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+        await cut.Find("#username").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "admin" });
+        await cut.Find("#password").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "wrong" });
+
+        // Act
+        await cut.Find("form").SubmitAsync();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.Find("#login-error").TextContent.ShouldContain("Of margar tilraunir. Reyndu aftur eftir eina mínútu."));
+    }
+
     public void Dispose()
     {
         _context.Dispose();

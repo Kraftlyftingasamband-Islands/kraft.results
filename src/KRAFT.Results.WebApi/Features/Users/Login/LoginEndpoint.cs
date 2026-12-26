@@ -34,7 +34,9 @@ internal static class LoginEndpoint
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status500InternalServerError)
-        .RequireRateLimiting("auth");
+        .ProducesProblem(StatusCodes.Status429TooManyRequests)
+        .RequireRateLimiting("login-address")
+        .AddEndpointFilter<LoginAttemptLimitFilter>();
 
         return endpoints;
     }
