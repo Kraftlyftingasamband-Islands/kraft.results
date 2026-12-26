@@ -19,22 +19,24 @@ permissions:
   contents: read
 
 jobs:
-  build:
-
+  unit-client-e2e:
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-    - name: Detect UI changes
+    - name: Detect UI and API changes
       if: github.event_name == 'pull_request'
       uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d  # v4.0.3
-      id: ui-changes
+      id: changes
       with:
         filters: |
           ui:
             - 'src/KRAFT.Results.Web/**'
             - 'src/KRAFT.Results.Web.Client/**'
             - 'tests/KRAFT.Results.Web.E2ETests/**'
+          api:
+            - 'src/KRAFT.Results.WebApi/**'
+            - 'src/KRAFT.Results.Contracts/**'
     - name: Setup .NET
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
       with:
@@ -44,24 +46,87 @@ jobs:
     - name: Build
       run: dotnet build --no-restore
     - name: Cache Playwright browsers
-      if: github.event_name != 'pull_request' || steps.ui-changes.outputs.ui == 'true'
+      if: github.event_name != 'pull_request' || steps.changes.outputs.ui == 'true' || steps.changes.outputs.api == 'true'
       id: playwright-cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ hashFiles('Directory.Packages.props') }}
     - name: Install Playwright browsers
-      if: github.event_name != 'pull_request' || steps.ui-changes.outputs.ui == 'true'
+      if: github.event_name != 'pull_request' || steps.changes.outputs.ui == 'true' || steps.changes.outputs.api == 'true'
       run: pwsh tests/KRAFT.Results.Web.E2ETests/bin/Debug/net10.0/playwright.ps1 install --with-deps
     - name: Test
       run: |
         # Explicit project list — update when adding a test project under tests/.
         # MTP requires explicit paths; the old solution-wide filter auto-discovered them.
+        # Integration tests run in the integration job.
         failed=0
         dotnet test tests/KRAFT.Results.WebApi.UnitTests/KRAFT.Results.WebApi.UnitTests.csproj --no-build --verbosity normal || failed=1
-        dotnet test tests/KRAFT.Results.WebApi.IntegrationTests/KRAFT.Results.WebApi.IntegrationTests.csproj --no-build --verbosity normal || failed=1
         dotnet test tests/KRAFT.Results.Web.Client.Tests/KRAFT.Results.Web.Client.Tests.csproj --no-build --verbosity normal || failed=1
         exit $failed
     - name: E2E Test
-      if: github.event_name != 'pull_request' || steps.ui-changes.outputs.ui == 'true'
+      if: github.event_name != 'pull_request' || steps.changes.outputs.ui == 'true' || steps.changes.outputs.api == 'true'
       run: dotnet test tests/KRAFT.Results.Web.E2ETests/KRAFT.Results.Web.E2ETests.csproj --no-build --verbosity normal
+
+  integration:
+    name: integration (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The last shard must exclude exactly the union of the classes the other shards include,
+        # so a new test class lands in a shard without editing this file.
+        include:
+        - shard: meets
+          filter: >-
+            --filter-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Meets.*'
+        - shard: athletes-nominations
+          filter: >-
+            --filter-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.*'
+            --filter-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Nominations.*'
+        - shard: clubs-users
+          filter: >-
+            --filter-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.*'
+            --filter-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Users.*'
+        - shard: rest
+          filter: >-
+            --filter-not-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Meets.*'
+            --filter-not-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.*'
+            --filter-not-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Nominations.*'
+            --filter-not-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.*'
+            --filter-not-class 'KRAFT.Results.WebApi.IntegrationTests.Features.Users.*'
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+    - name: Setup .NET
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
+      with:
+        dotnet-version: 10.0.x
+    - name: Restore dependencies
+      run: dotnet restore tests/KRAFT.Results.WebApi.IntegrationTests/KRAFT.Results.WebApi.IntegrationTests.csproj
+    - name: Build
+      run: dotnet build tests/KRAFT.Results.WebApi.IntegrationTests/KRAFT.Results.WebApi.IntegrationTests.csproj --no-restore
+    - name: Integration Test
+      run: dotnet test tests/KRAFT.Results.WebApi.IntegrationTests/KRAFT.Results.WebApi.IntegrationTests.csproj --no-build --verbosity normal -- ${{ matrix.filter }} --report-xunit-trx --results-directory "$RUNNER_TEMP/trx"
+    - name: List failed integration tests
+      # The test log holds every SQL command, so a failed test's name is otherwise hard to find.
+      if: failure()
+      run: |
+        failed=$(grep -ho '<UnitTestResult [^>]*outcome="Failed"[^>]*>' "$RUNNER_TEMP"/trx/*.trx \
+          | sed -E 's/.*testName="([^"]*)".*/- \1/' || true)
+        {
+          echo "### Failed integration tests (${{ matrix.shard }})"
+          echo "${failed:-No TRX report lists a failed test.}"
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: [unit-client-e2e, integration]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+    - name: Require every job to succeed
+      env:
+        NEEDS: ${{ toJSON(needs) }}
+      run: |
+        echo "$NEEDS"
+        echo "$NEEDS" | jq -e 'all(.[]; .result == "success")'
