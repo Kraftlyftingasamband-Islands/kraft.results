@@ -155,6 +155,30 @@ public sealed class RenewTokenTests(CollectionFixture fixture) : IAsyncDisposabl
     }
 
     [Fact]
+    public async Task ReturnsUnauthorized_WhenThePasswordWasResetSinceLogin()
+    {
+        // Arrange
+        ClaimTestUser user = await CreateSignedInUserAsync();
+        ManualTimeProvider clock = new();
+        clock.Advance(TimeSpan.FromSeconds(2));
+        HttpClient later = CreateClientWithClock(clock, user.Client);
+        HttpResponseMessage created = await _admin.PostAsync($"/users/{user.UserId}/password-reset-link", null, CancellationToken.None);
+        created.EnsureSuccessStatusCode();
+        string token = (await created.Content.ReadFromJsonAsync<CreatedPasswordResetLink>(CancellationToken.None))!.Token;
+        const string newPassword = "AnotherSecurePassword123";
+        (await later.PostAsJsonAsync(
+            "/users/password-reset",
+            new ResetPasswordCommand(token, newPassword, newPassword),
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await later.PostAsync(Path, null, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task ReturnsNewToken_WhenLoggedInAgainAfterThePasswordChanged()
     {
         // Arrange

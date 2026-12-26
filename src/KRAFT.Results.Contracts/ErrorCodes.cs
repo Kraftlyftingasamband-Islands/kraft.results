@@ -71,4 +71,7 @@ public static class ErrorCodes
     public const string NominationsRequestNotWaiting = "Nominations.RequestNotWaiting";
     public const string NominationsDeclineReasonTooLong = "Nominations.DeclineReasonTooLong";
     public const string NominationsRequestChanged = "Nominations.RequestChanged";
+
+    // One code for an unknown, replaced, used or expired link, so the answer tells nothing about which.
+    public const string UsersPasswordResetLinkDead = "Users.PasswordResetLinkDead";
 }
