@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 
 namespace KRAFT.Results.WebApi.IntegrationTests.Collections;
@@ -87,6 +88,32 @@ public sealed class CollectionFixture : IAsyncLifetime
 
             // docker-compose.yml sets ASPNETCORE_FORWARDEDHEADERS_ENABLED on the API container.
             builder.UseSetting("FORWARDEDHEADERS_ENABLED", "true");
+        });
+
+        _childFactories.Add(childFactory);
+        return childFactory.CreateClient();
+    }
+
+    public HttpClient CreateClientWithUnreachableDatabase()
+    {
+        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                // Startup migrations need the real database, so only the health check gets the unreachable one.
+                services.Configure<HealthCheckServiceOptions>(options =>
+                {
+                    HealthCheckRegistration databaseCheck = options.Registrations.Single(
+                        r => r.Name == nameof(ResultsDbContext));
+                    options.Registrations.Remove(databaseCheck);
+                    options.Registrations.Add(new HealthCheckRegistration(
+                        databaseCheck.Name,
+                        serviceProvider => databaseCheck.Factory(new UnreachableDatabaseServiceProvider(serviceProvider)),
+                        databaseCheck.FailureStatus,
+                        databaseCheck.Tags,
+                        databaseCheck.Timeout));
+                });
+            });
         });
 
         _childFactories.Add(childFactory);
@@ -197,5 +224,24 @@ public sealed class CollectionFixture : IAsyncLifetime
         await dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedEraWeightCategories());
         await dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedMeet());
         await dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedBaseParticipations());
+    }
+
+    private sealed class UnreachableDatabaseServiceProvider(IServiceProvider inner) : IServiceProvider
+    {
+        private const string UnreachableConnectionString = "Server=127.0.0.1,1;Connect Timeout=1;TrustServerCertificate=True";
+
+        public object? GetService(Type serviceType)
+        {
+            if (serviceType != typeof(ResultsDbContext))
+            {
+                return inner.GetService(serviceType);
+            }
+
+            DbContextOptions<ResultsDbContext> options = new DbContextOptionsBuilder<ResultsDbContext>()
+                .UseSqlServer(UnreachableConnectionString)
+                .Options;
+
+            return new ResultsDbContext(options);
+        }
     }
 }

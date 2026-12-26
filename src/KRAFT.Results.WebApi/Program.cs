@@ -78,7 +78,8 @@ builder.Services.AddProblemDetails(options =>
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ResultsDbContext>();
 
 int authRateLimitPermitLimit = builder.Configuration.GetValue("RateLimiting:Auth:PermitLimit", 5);
 TimeSpan authRateLimitWindow = builder.Configuration.GetValue("RateLimiting:Auth:WindowMinutes", 1) * TimeSpan.FromMinutes(1);

@@ -23,4 +23,18 @@ public sealed class HealthCheckTests(CollectionFixture fixture)
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task HealthCheckReturnsServiceUnavailable_WhenDatabaseIsUnreachable()
+    {
+        // Arrange
+        HttpClient httpClient = fixture.CreateClientWithUnreachableDatabase();
+        using HttpRequestMessage request = new(HttpMethod.Get, "/healthz");
+
+        // Act
+        HttpResponseMessage response = await httpClient.SendAsync(request, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+    }
 }
