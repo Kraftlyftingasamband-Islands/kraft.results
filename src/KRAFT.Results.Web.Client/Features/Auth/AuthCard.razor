@@ -1,0 +1,26 @@
+<div class="login-wrapper">
+    <div class="login-card">
+        <div class="login-panel">
+            <img class="login-logo" src="images/kraft-logo.png" alt="Kraftlyftingasamband Íslands" width="120" height="120" />
+            <span class="login-brand">Úrslit</span>
+            <RefereeLights Left="@Light" Centre="@Light" Right="@Light" Size="RefereeLightsSize.Small" />
+        </div>
+
+        <div class="login-form">
+            <h1 class="login-title">@Title</h1>
+
+            @ChildContent
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public RefereeLight Light { get; set; } = RefereeLight.Off;
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

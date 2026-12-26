@@ -1271,6 +1271,11 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<bool>("IsSelfRegistered")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false, "DF_Users_IsSelfRegistered");
+
                     b.Property<string>("Lastname")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");

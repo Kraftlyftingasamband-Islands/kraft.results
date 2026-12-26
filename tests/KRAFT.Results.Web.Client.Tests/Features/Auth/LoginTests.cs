@@ -187,6 +187,36 @@ public sealed class LoginTests : IDisposable
         await cut.WaitForAssertionAsync(() => cut.Find("#login-error").TextContent.ShouldContain("Of margar tilraunir. Reyndu aftur eftir eina mínútu."));
     }
 
+    [Fact]
+    public void LinksToRegistrationWithReturnUrl()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login?returnUrl=%2Fathletes%2Fjon%3Ftab%3D1");
+
+        // Act
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+
+        // Assert
+        AngleSharp.Dom.IElement line = cut.Find(".login-links p");
+        line.TextContent.ShouldBe("Ertu ekki með aðgang? Stofna aðgang");
+        line.QuerySelector("a")!.GetAttribute("href").ShouldBe("/register?returnUrl=%2Fathletes%2Fjon%3Ftab%3D1");
+    }
+
+    [Fact]
+    public void LinksToRegistrationWithoutQuery_WhenNoReturnUrl()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login");
+
+        // Act
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+
+        // Assert
+        cut.Find(".login-links a").GetAttribute("href").ShouldBe("/register");
+    }
+
     public void Dispose()
     {
         _context.Dispose();

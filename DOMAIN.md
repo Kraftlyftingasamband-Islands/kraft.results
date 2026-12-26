@@ -602,6 +602,15 @@ Every `POST /users/login` request counts as an attempt, whether it succeeds or n
 - Changing a password keeps its own limit of 5 a minute per logged-in user.
 - The **visitor address** is the API's connection address after forwarded headers. The web host sends the visitor's address in `X-Forwarded-For` on every API call; it captures the address from the visitor's first HTTP request and carries it into the interactive circuit. Without the header (a local run, tests) the connection address counts.
 
+### Self-registered accounts
+
+Anyone can create an account on `/register` (`POST /users/register`, no login needed); until then only an admin could (`POST /users`). The email is not verified.
+
+- The form takes first name, last name, username, email and password, all required. The username follows § Account identification (no `@`, unique), the email must be unique and must not equal an existing username, and the password needs at least 8 characters. A taken username or email answers 409 `Users.UserNameExists` or `Users.EmailExists`, and the form says which one.
+- A self-registered account has no role, is its own creator (`CreatedBy` is its own username) and is marked **self-registered** (`Users.IsSelfRegistered`). The mark cannot change later. Accounts an admin creates, and every account from before registration opened, are not self-registered. Nobody has checked who a self-registered account belongs to, so a stranger can register under another person's name or email.
+- On success the API returns a token and the page signs the user in and sends them to `returnUrl` when it is a local path (starts with `/`, not `//`), otherwise to `/`. A signed-in user opening `/register` is sent there at once. The login page links to it ("Ertu ekki með aðgang? Stofna aðgang") and it links back ("Ertu með aðgang? Skrá inn"), both passing `returnUrl` on.
+- **Limit:** 20 registrations an hour from one visitor address (`RateLimiting:Register:PermitLimit`, `RateLimiting:Register:WindowMinutes`), counted whether they succeed or not; the 21st answers 429 and the page shows "Of margar tilraunir. Reyndu aftur eftir eina klukkustund."
+
 ## WADA / IPF Reference
 
 KRAFT (Icelandic Powerlifting Federation) follows IPF rules, which implement the WADA Code. Anti-doping oversight for Icelandic athletes is handled by **Lyfjaeftirlit Islands** (Icelandic Anti-Doping Authority). KRAFT does not maintain independent ban rules.

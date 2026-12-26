@@ -84,6 +84,8 @@ builder.Services.AddHealthChecks()
 int authRateLimitPermitLimit = builder.Configuration.GetValue("RateLimiting:Auth:PermitLimit", 5);
 TimeSpan authRateLimitWindow = builder.Configuration.GetValue("RateLimiting:Auth:WindowMinutes", 1) * TimeSpan.FromMinutes(1);
 int authAddressRateLimitPermitLimit = builder.Configuration.GetValue("RateLimiting:AuthAddress:PermitLimit", 30);
+int registerRateLimitPermitLimit = builder.Configuration.GetValue("RateLimiting:Register:PermitLimit", 20);
+TimeSpan registerRateLimitWindow = builder.Configuration.GetValue("RateLimiting:Register:WindowMinutes", 60) * TimeSpan.FromMinutes(1);
 
 builder.Services.AddSingleton(_ => new LoginAttemptLimiter(authRateLimitPermitLimit, authRateLimitWindow));
 
@@ -109,6 +111,14 @@ builder.Services.AddRateLimiter(options =>
             {
                 PermitLimit = authAddressRateLimitPermitLimit,
                 Window = authRateLimitWindow,
+            }));
+    options.AddPolicy("register", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = registerRateLimitPermitLimit,
+                Window = registerRateLimitWindow,
             }));
 });
 

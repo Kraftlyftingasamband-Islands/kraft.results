@@ -91,7 +91,7 @@
     margin: 0;
 }
 
-.success-message {
+.login-form ::deep .success-message {
     margin: 0 0 0.875rem;
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--color-border);
@@ -99,4 +99,17 @@
     background: var(--color-surface-subtle);
     color: var(--color-text-secondary);
     font-size: var(--text-base);
+}
+
+.login-form ::deep .login-links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+    font-size: var(--text-base);
+    color: var(--color-text-secondary);
+}
+
+.login-form ::deep .login-links p {
+    margin: 0;
 }
