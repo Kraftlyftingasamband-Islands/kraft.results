@@ -150,6 +150,18 @@ Rules that follow:
 - **Pin variants as constants** (the `MeetPhotoSizes` pattern), copied verbatim from the table above — never computed from width/height numbers.
 - The bare, query-less URL is unusable — it 302-redirects to a malformed storage URL.
 
+The athlete photo and club logo variants, and the filename check that decides whether a file can be requested at all, live in `LegacyImage`; `AthletePhoto`, `ClubLogo` and the link previews all use it.
+
+### Link previews
+
+The meet, athlete and club pages put a `description` meta tag and Open Graph tags (`og:title`, `og:description`, `og:type` = `website`, `og:url`, `og:image`) in the first HTML response, for shared links and search results. Every value is one the page shows a signed-out visitor:
+
+- **Meet** — the title, and the header's line of dates and place (for example `15.03.2025, Reykjavík`); the image is the site logo. A meet with unpublished results gets no tags.
+- **Athlete** — the name, and "Keppandi í kraftlyftingum, {club}." (without the club when it is unknown); the image is the large athlete photo, otherwise the site logo.
+- **Club** — the full title as both title and description; the image is the large club logo, otherwise the site logo.
+
+`og:url` is the page address without a query string (a club season page keeps its year). A page that is not found or fails to load gets no tags.
+
 ---
 
 ## Meet
