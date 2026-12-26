@@ -61,6 +61,55 @@ public sealed class DataLoaderTests : IDisposable
     }
 
     [Fact]
+    public async Task ShowsTheNewDataWithoutTheSpinner_WhenReloadedSilently()
+    {
+        // Arrange
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => Task.FromResult<string?>("first"));
+        await cut.WaitForAssertionAsync(() => cut.Find(".result").TextContent.ShouldBe("first"));
+        TaskCompletionSource<string?> reload = new();
+        Task reloading = cut.InvokeAsync(() => cut.Instance.ReloadSilentlyAsync(() => reload.Task));
+
+        // Act
+        cut.FindAll("[role='status']").ShouldBeEmpty();
+        cut.Find(".result").TextContent.ShouldBe("first");
+        reload.SetResult("second");
+        await reloading;
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.Find(".result").TextContent.ShouldBe("second"));
+    }
+
+    [Fact]
+    public async Task KeepsTheShownData_WhenASilentReloadFails()
+    {
+        // Arrange
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => Task.FromResult<string?>("first"));
+        await cut.WaitForAssertionAsync(() => cut.Find(".result").TextContent.ShouldBe("first"));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.ReloadSilentlyAsync(() => throw new HttpRequestException("Server error")));
+
+        // Assert
+        cut.Find(".result").TextContent.ShouldBe("first");
+        cut.FindAll("[role='alert']").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task KeepsTheShownData_WhenASilentReloadFindsNothing()
+    {
+        // Arrange
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => Task.FromResult<string?>("first"));
+        await cut.WaitForAssertionAsync(() => cut.Find(".result").TextContent.ShouldBe("first"));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.ReloadSilentlyAsync(() => Task.FromResult<string?>(null)));
+
+        // Assert
+        cut.Find(".result").TextContent.ShouldBe("first");
+        cut.FindAll("[role='alert']").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void ShowsNotFoundMessage_WhenLoaderReturnsNull()
     {
         // Arrange
