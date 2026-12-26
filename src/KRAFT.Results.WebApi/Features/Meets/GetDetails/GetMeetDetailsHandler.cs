@@ -51,6 +51,7 @@ internal sealed class GetMeetDetailsHandler(ResultsDbContext dbContext)
         DateOnly startDate = DateOnly.FromDateTime(raw.StartDate);
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow.Date);
         MeetRegistrationWindow registrationWindow = new(startDate, raw.RegistrationOpensOn);
+        MeetDays days = new(startDate, DateOnly.FromDateTime(raw.EndDate));
 
         return new MeetDetails(
             raw.MeetId,
@@ -73,12 +74,13 @@ internal sealed class GetMeetDetailsHandler(ResultsDbContext dbContext)
             raw.ShowTeamPoints,
             raw.Category.GetDisciplines(),
             raw.PhotoCount,
-            startDate > today,
+            days.IsUpcomingOn(today),
             raw.IsInternational,
             raw.RegistrationOpensOn,
             raw.IsChampionship,
             raw.AgeGroups,
             registrationWindow.IsOpenOn(today),
-            registrationWindow.ShowsRegistrationsOn(today, raw.HasResults));
+            registrationWindow.ShowsRegistrationsOn(today, raw.HasResults),
+            days.IsOngoingOn(today));
     }
 }

@@ -83,6 +83,32 @@ else if (_state == State.Loaded && _data is not null)
         return authenticationState.User.Identity?.IsAuthenticated == true;
     }
 
+    // Replaces the shown data without the spinner, as a live update does. Data that fails to load, or is not found,
+    // leaves the shown data in place.
+    public async Task ReloadSilentlyAsync(Func<Task<T?>>? loader = null)
+    {
+        T? data;
+
+        try
+        {
+            data = await (loader ?? Loader)();
+        }
+        catch (Exception)
+        {
+            return;
+        }
+
+        if (data is null)
+        {
+            return;
+        }
+
+        _data = data;
+        _state = State.Loaded;
+        StateHasChanged();
+        await OnLoaded.InvokeAsync(_data);
+    }
+
     private async Task RetryAsync()
     {
         _state = State.Loading;

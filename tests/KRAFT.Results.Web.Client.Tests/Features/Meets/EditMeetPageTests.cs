@@ -502,7 +502,8 @@ public sealed class EditMeetPageTests : IDisposable
             IsChampionship: isChampionship,
             AgeGroups: ageGroups,
             IsRegistrationOpen: false,
-            ShowsRegistrations: false);
+            ShowsRegistrations: false,
+            IsOngoing: false);
 
         private readonly List<MeetTypeSummary> _meetTypes =
         [

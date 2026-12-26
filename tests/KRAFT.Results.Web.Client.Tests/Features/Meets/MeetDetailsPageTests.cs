@@ -68,6 +68,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         _context.Services.AddSingleton(new HttpClient(handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         _context.Services.AddScoped<MyAthleteState>();
+        RegisterLiveMeetFeed();
         _context.AddAuthorization().SetAuthorized("anna");
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
 
@@ -1695,6 +1696,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         _context.Services.AddScoped<MyAthleteState>();
+        RegisterLiveMeetFeed();
         BunitAuthorizationContext authorization = _context.AddAuthorization();
 
         if (isAdmin)
@@ -1709,6 +1711,14 @@ public sealed class MeetDetailsPageTests : IDisposable
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
+    // None of these meets is ongoing, so the feed is never asked for a stream.
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The feed and its client are disposed by the DI container.")]
+    private void RegisterLiveMeetFeed()
+    {
+        _context.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+        _context.Services.AddSingleton(new LiveMeetFeed(new HttpClient(new FailingHttpMessageHandler()) { BaseAddress = new Uri("http://localhost") }, TimeProvider.System));
+    }
+
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterMeetSwitchClient()
     {
@@ -1718,6 +1728,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         _context.Services.AddScoped<MyAthleteState>();
+        RegisterLiveMeetFeed();
         _context.AddAuthorization();
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -1729,6 +1740,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddScoped<MyAthleteState>();
+        RegisterLiveMeetFeed();
         _context.AddAuthorization();
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -1740,6 +1752,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddScoped<MyAthleteState>();
+        RegisterLiveMeetFeed();
         _context.AddAuthorization();
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -1858,7 +1871,8 @@ public sealed class MeetDetailsPageTests : IDisposable
                     IsChampionship: false,
                     AgeGroups: MeetAgeGroups.None,
                     IsRegistrationOpen: false,
-                    ShowsRegistrations: false)
+                    ShowsRegistrations: false,
+                    IsOngoing: false)
                 : new List<MeetParticipation>
                 {
                     MakeParticipation(athlete: $"Athlete of {slug}", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)]),

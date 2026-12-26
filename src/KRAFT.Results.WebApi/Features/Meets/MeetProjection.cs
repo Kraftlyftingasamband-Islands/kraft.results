@@ -17,8 +17,7 @@ internal sealed record MeetProjection(
     bool HasResults,
     int RegistrationsWithoutParticipation)
 {
-    // An unset end date is stored as 0001-01-01 or as the start date; both mean a one-day meet.
-    private DateOnly LastDay => EndDate > StartDate ? EndDate : StartDate;
+    private MeetDays Days => new(StartDate, EndDate);
 
     // IsRaw (entity) maps to IsClassic (contract): raw powerlifting = equipment-free = classic style.
     // DOMAIN.md § Upcoming flag, § Ongoing meet and § Registration vs competitor count.
@@ -44,13 +43,13 @@ internal sealed record MeetProjection(
             Title,
             Location,
             StartDate,
-            LastDay > StartDate ? LastDay : null,
+            Days.LastDay > StartDate ? Days.LastDay : null,
             Category.ToDisplayName(),
             Category.ToShortDisplayName(),
             IsRaw,
             IsInternational,
-            StartDate > today,
-            StartDate <= today && today <= LastDay,
+            Days.IsUpcomingOn(today),
+            Days.IsOngoingOn(today),
             participantCount,
             AgeGroups,
             isRegistrationOpen,

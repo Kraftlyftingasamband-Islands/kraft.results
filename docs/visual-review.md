@@ -24,6 +24,7 @@ Capture:
 - <http://localhost:5100/meets/visual-review-registrations> — upcoming international meet, registered lifters with flags
 - <http://localhost:5100/meets/visual-review-old-meet> — old domestic meet with unknown body weights, year of birth only under each name
 - <http://localhost:5100/meets/visual-review-open-and-age-classes> — meet with open and age classes, everyone in the open class and juniors again in their own class
+- <http://localhost:5100/meets/visual-review-live> — an ongoing meet kept live: "Í beinni" first among the header tags and "5 keppendur · Uppfærist sjálfkrafa". `curl -X POST localhost:5199/visual-review/meet-live/changed` makes Birna Test's third squat good; within about two seconds her row shows it, highlighted for 5 seconds, without a reload. `/visual-review/meet-live/reset` undoes it
 - <http://localhost:5100/meets/visual-review-meet/gallery> — gallery with 40 photos and two photographers; one thumbnail fails and one large photo never arrives in time
 - <http://localhost:5100/meets/visual-review-international/gallery> — gallery with three photos and no place, the sheet fits its content
 - <http://localhost:5100/meets/visual-review-old-meet/gallery> — gallery with no photos, the empty state
@@ -76,6 +77,7 @@ Capture:
 | `GET /meets/visual-review-old-meet` | `fixtures/meet-old.json` (`showBodyWeight` false) |
 | `GET /meets/visual-review-open-and-age-classes` | `fixtures/meet-open-and-age-classes.json` (`resultMode` `AgeCategoriesAndOpen`) |
 | `GET /meets/{slug}/participations` | `fixtures/participations.json` (`MeetParticipation[]`), the same for the first four meets; `fixtures/participations-open-and-age-classes.json` for the open-and-age-classes meet |
+| `GET /meets/visual-review-live`, `.../participations`, `.../stream` | `fixtures/meet-live.json` (`isOngoing` true), `participations.json` with Birna Test's third squat good after `POST /visual-review/meet-live/changed`, and `text/event-stream` sending `connected` at once and `changed` after each change; `POST /visual-review/meet-live/reset` undoes it |
 | `GET /meets/visual-review-meet/photos` | `fixtures/photos.json` (`MeetPhotos`, 40 photos, a `broken-` and a `slow-` file) |
 | `GET /meets/visual-review-international/photos` | `fixtures/photos-few.json` (three photos, no place) |
 | `GET /meets/visual-review-old-meet/photos` | `fixtures/photos-empty.json` (no photos) |

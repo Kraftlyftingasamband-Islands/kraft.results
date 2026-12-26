@@ -13,6 +13,10 @@
             }
             <p class="meet-header-where">@_where</p>
             <div class="meet-header-tags">
+                @if (IsLive)
+                {
+                    <span class="meet-tag meet-tag--live">Í beinni</span>
+                }
                 @if (!string.IsNullOrWhiteSpace(Meet.Type))
                 {
                     <span class="meet-tag">@Meet.Type</span>
@@ -102,6 +106,10 @@
     // DOMAIN.md § Registration vs competitor count: "n skráðir" while the page lists registered lifters.
     [Parameter]
     public bool CountsRegistrations { get; set; }
+
+    // DOMAIN.md § Live meet page: the page of an ongoing meet updates by itself.
+    [Parameter]
+    public bool IsLive { get; set; }
 
     [Parameter, EditorRequired]
     public required IReadOnlyList<MeetParticipation> Winners { get; set; }

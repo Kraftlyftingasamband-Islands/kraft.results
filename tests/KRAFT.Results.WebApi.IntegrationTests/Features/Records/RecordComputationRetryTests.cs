@@ -7,6 +7,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Attempts;
+using KRAFT.Results.WebApi.Features.Meets.GetMeetStream;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
@@ -125,6 +126,37 @@ public sealed class RecordComputationRetryTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task RaisesTheSignalOfEveryOpenMeetStream_WhenARebuildSucceeds()
+    {
+        // Arrange
+        int participationId = await AddParticipantWithBenchAndDeadliftAsync("RtyE");
+        MeetChangeSignal signal = _factory.Services.GetRequiredService<MeetChangeSignal>();
+        using MeetChangeSubscription otherMeet = signal.Subscribe(int.MaxValue);
+        await RecordSquatAsync(participationId);
+
+        // Act
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        otherMeet.Reader.TryRead(out bool _).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RaisesNoMeetSignal_WhenEveryRebuildFails()
+    {
+        // Arrange
+        int participationId = await AddParticipantWithBenchAndDeadliftAsync("RtyF");
+        MeetChangeSignal signal = _factory.Services.GetRequiredService<MeetChangeSignal>();
+        using MeetChangeSubscription otherMeet = signal.Subscribe(int.MaxValue);
+
+        // Act
+        await RecordSquatFailingEveryTryAsync(participationId);
+
+        // Assert
+        otherMeet.Reader.TryRead(out bool _).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task StopsPromptlyAndCompletesTheItem_WhenShutDownDuringAWait()
     {
         // Arrange
@@ -132,6 +164,7 @@ public sealed class RecordComputationRetryTests(CollectionFixture fixture) : IAs
         ManualTimeProvider clock = new();
         using RecordComputationWorker worker = new(
             channel,
+            new MeetChangeSignal(),
             _factory.Services.GetRequiredService<IServiceScopeFactory>(),
             clock,
             NullLogger<RecordComputationWorker>.Instance);

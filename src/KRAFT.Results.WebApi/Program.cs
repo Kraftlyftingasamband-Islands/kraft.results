@@ -6,6 +6,7 @@ using System.Threading.RateLimiting;
 using KRAFT.Results.WebApi;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features;
+using KRAFT.Results.WebApi.Features.Meets.GetMeetStream;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequestsStream;
@@ -59,7 +60,8 @@ builder.Services.AddDbContext<ResultsDbContext>((IServiceProvider serviceProvide
     options.UseSqlServer(builder.Configuration.GetConnectionString("kraft-db"));
     options.AddInterceptors(
         serviceProvider.GetRequiredService<DomainEventInterceptor>(),
-        serviceProvider.GetRequiredService<WaitingRequestsChangeInterceptor>());
+        serviceProvider.GetRequiredService<WaitingRequestsChangeInterceptor>(),
+        serviceProvider.GetRequiredService<MeetChangeInterceptor>());
 });
 
 builder.Services.AddProblemDetails(options =>

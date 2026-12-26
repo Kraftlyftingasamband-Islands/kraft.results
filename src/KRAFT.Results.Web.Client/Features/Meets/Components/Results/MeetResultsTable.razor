@@ -35,7 +35,7 @@
             @for (int i = 0; i < lifters.Count; i++)
             {
                 MeetParticipation p = lifters[i];
-                <tr class="@(p.Disqualified ? "row-dq" : null)">
+                <tr class="@RowClass(p)">
                     @if (i == 0 && !ByPoints)
                     {
                         <th scope="rowgroup" rowspan="@lifters.Count" class="class-cell">@weightClass kg</th>
@@ -97,8 +97,21 @@
     [Parameter]
     public bool ByAgeCategoryPlace { get; init; }
 
+    // The rows a live update just changed, highlighted for a few seconds.
+    [Parameter]
+    public IReadOnlySet<int> ChangedRows { get; init; } = new HashSet<int>();
+
     private List<(string WeightClass, List<MeetParticipation> Lifters)> _groups = [];
 
     protected override void OnParametersSet() =>
         _groups = MeetParticipationGroups.ForResults(Participations, ByPoints, ByAgeCategoryPlace);
+
+    private string? RowClass(MeetParticipation p) =>
+        (p.Disqualified, ChangedRows.Contains(p.ParticipationId)) switch
+        {
+            (true, true) => "row-dq row-changed",
+            (true, false) => "row-dq",
+            (false, true) => "row-changed",
+            _ => null,
+        };
 }

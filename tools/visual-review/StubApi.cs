@@ -99,6 +99,64 @@ foreach ((string slug, string fixture, string participations, string registeredL
     app.MapGet($"/meets/{slug}/team-points", () => Results.Text("{\"women\":[],\"men\":[],\"combined\":[]}", "application/json"));
 }
 
+// "Live meet": an ongoing meet whose page keeps itself live over GET /meets/visual-review-live/stream.
+// POST /visual-review/meet-live/changed makes Birna Test's third squat good and sends "changed"; /reset undoes it.
+int liveMeetChanges = 0;
+
+string LiveMeetParticipations()
+{
+    System.Text.Json.Nodes.JsonArray participations = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "participations.json")))!.AsArray();
+
+    if (liveMeetChanges > 0)
+    {
+        System.Text.Json.Nodes.JsonNode birna = participations.First(p => (int)p!["participationId"]! == 2)!;
+        foreach (System.Text.Json.Nodes.JsonNode? attempt in birna["attempts"]!.AsArray())
+        {
+            if ((int)attempt!["discipline"]! == 1 && (int)attempt["round"]! == 3)
+            {
+                attempt["isGood"] = true;
+            }
+        }
+
+        birna["total"] = (decimal)birna["total"]! + 5m;
+    }
+
+    return participations.ToJsonString();
+}
+
+async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> LiveMeetEvents([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+{
+    int sent = liveMeetChanges;
+    yield return new System.Net.ServerSentEvents.SseItem<string>("visual-review-live", "connected");
+
+    while (!cancellationToken.IsCancellationRequested)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            yield break;
+        }
+
+        if (liveMeetChanges != sent)
+        {
+            sent = liveMeetChanges;
+            yield return new System.Net.ServerSentEvents.SseItem<string>("visual-review-live", "changed");
+        }
+    }
+}
+
+app.MapGet("/meets/visual-review-live", () => Fixture("meet-live.json"));
+app.MapGet("/meets/visual-review-live/participations", () => Results.Text(LiveMeetParticipations(), "application/json"));
+app.MapGet("/meets/visual-review-live/stream", (CancellationToken cancellationToken) => TypedResults.ServerSentEvents(LiveMeetEvents(cancellationToken)));
+app.MapPost("/visual-review/meet-live/{state}", (string state) =>
+{
+    liveMeetChanges = state == "changed" ? liveMeetChanges + 1 : 0;
+    return Results.NoContent();
+});
+
 foreach ((string slug, string photos) in galleries)
 {
     app.MapGet($"/meets/{slug}/photos", () => Fixture(photos));
