@@ -107,7 +107,17 @@ jobs:
     - name: Build
       run: dotnet build tests/KRAFT.Results.WebApi.IntegrationTests/KRAFT.Results.WebApi.IntegrationTests.csproj --no-restore
     - name: Integration Test
-      run: dotnet test tests/KRAFT.Results.WebApi.IntegrationTests/KRAFT.Results.WebApi.IntegrationTests.csproj --no-build --verbosity normal -- ${{ matrix.filter }}
+      run: dotnet test tests/KRAFT.Results.WebApi.IntegrationTests/KRAFT.Results.WebApi.IntegrationTests.csproj --no-build --verbosity normal -- ${{ matrix.filter }} --report-xunit-trx --results-directory "$RUNNER_TEMP/trx"
+    - name: List failed integration tests
+      # The test log holds every SQL command, so a failed test's name is otherwise hard to find.
+      if: failure()
+      run: |
+        failed=$(grep -ho '<UnitTestResult [^>]*outcome="Failed"[^>]*>' "$RUNNER_TEMP"/trx/*.trx \
+          | sed -E 's/.*testName="([^"]*)".*/- \1/' || true)
+        {
+          echo "### Failed integration tests (${{ matrix.shard }})"
+          echo "${failed:-No TRX report lists a failed test.}"
+        } | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: [unit-client-e2e, integration]
