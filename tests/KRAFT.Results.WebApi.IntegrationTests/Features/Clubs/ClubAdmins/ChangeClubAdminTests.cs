@@ -477,7 +477,7 @@ public sealed class ChangeClubAdminTests(CollectionFixture fixture) : IAsyncDisp
         JsonWebToken token = new(body!.AccessToken);
 
         // Timestamps and the token id differ per login; every other claim must stay the same.
-        string[] perLogin = ["exp", "iat", "nbf", "jti"];
+        string[] perLogin = ["exp", "iat", "nbf", "jti", "auth_time"];
         return token.Claims
             .Where(c => !perLogin.Contains(c.Type))
             .Select(c => $"{c.Type}={c.Value}")
