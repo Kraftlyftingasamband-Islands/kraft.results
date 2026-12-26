@@ -104,6 +104,8 @@ else
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 
+app.UseLegacyRedirects();
+
 app.UseAntiforgery();
 
 app.MapStaticAssets();
