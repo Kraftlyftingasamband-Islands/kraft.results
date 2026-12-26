@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 
 using KRAFT.Results.Tests.Shared;
@@ -84,6 +84,20 @@ public sealed class CollectionFixture : IAsyncLifetime
         {
             builder.UseSetting("RateLimiting:Auth:PermitLimit", "5");
             builder.UseSetting("RateLimiting:AuthAddress:PermitLimit", "30");
+
+            // docker-compose.yml sets ASPNETCORE_FORWARDEDHEADERS_ENABLED on the API container.
+            builder.UseSetting("FORWARDEDHEADERS_ENABLED", "true");
+        });
+
+        _childFactories.Add(childFactory);
+        return childFactory.CreateClient();
+    }
+
+    public HttpClient CreateClientWithProductionRegisterLimit()
+    {
+        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("RateLimiting:Register:PermitLimit", "20");
 
             // docker-compose.yml sets ASPNETCORE_FORWARDEDHEADERS_ENABLED on the API container.
             builder.UseSetting("FORWARDEDHEADERS_ENABLED", "true");
