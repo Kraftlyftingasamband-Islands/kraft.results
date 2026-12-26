@@ -11,7 +11,7 @@
         }
 
         <div class="confirm-dialog-actions">
-            <button class="btn-confirm" @onclick="HandleConfirm" disabled="@IsLoading" aria-busy="@IsLoading">
+            <button class="btn-confirm @(ConfirmStyle == ConfirmDialogStyle.Primary ? "btn-confirm--primary" : null)" @onclick="HandleConfirm" disabled="@IsLoading" aria-busy="@IsLoading">
                 @if (IsLoading)
                 {
                     <span>Augnablik...</span>
@@ -47,6 +47,9 @@
 
     [Parameter]
     public bool IsLoading { get; set; }
+
+    [Parameter]
+    public ConfirmDialogStyle ConfirmStyle { get; set; } = ConfirmDialogStyle.Danger;
 
     public async Task ShowAsync()
     {

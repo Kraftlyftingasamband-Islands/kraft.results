@@ -100,12 +100,16 @@ else
                         {
                             <span class="claim-pill claim-pill--waiting">@claim.ClaimantCount vilja þennan keppanda</span>
                         }
+                        @if (!row.IsAnswered && claim.UserIsSelfRegistered)
+                        {
+                            <span class="claim-pill claim-pill--waiting">@ClaimsPage.UnverifiedEmailMark</span>
+                        }
                     </div>
                 </div>
                 @if (!row.IsAnswered)
                 {
                     <div class="claim-actions">
-                        <button type="button" class="claim-btn claim-btn--primary" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Approve)">Samþykkja</button>
+                        <button type="button" class="claim-btn claim-btn--primary" disabled="@_isBusy" @onclick="() => ApproveAsync(claim)">Samþykkja</button>
                         <button type="button" class="claim-btn" disabled="@_isBusy" @onclick="() => AnswerAsync(claim.ClaimId, Reject)">Hafna</button>
                     </div>
                 }
@@ -186,6 +190,15 @@ else
                    OnConfirm="UndoAsync"
                    ErrorMessage="@_dialogError"
                    IsLoading="_isBusy" />
+
+    <ConfirmDialog @ref="_approveDialog"
+                   Id="approve-claim-dialog"
+                   Title="Samþykkja tengingu"
+                   Message="@(_approveClaim is null ? string.Empty : ClaimsPage.UnverifiedApprovalMessage(_approveClaim.UserName))"
+                   ConfirmLabel="Samþykkja"
+                   ConfirmStyle="ConfirmDialogStyle.Primary"
+                   OnConfirm="ConfirmApproveAsync"
+                   IsLoading="_isBusy" />
 }
 
 @code {
@@ -213,6 +226,8 @@ else
     private ConfirmDialog? _undoDialog;
     private ClubAdminMember? _removeAdmin;
     private ClubLinkedUser? _undoUser;
+    private ConfirmDialog? _approveDialog;
+    private WaitingAthleteClaim? _approveClaim;
 
     private bool IsLastAdmin => _panel?.Admins.Count <= 1;
 
@@ -355,6 +370,32 @@ else
         {
             _loadFailed = true;
         }
+    }
+
+    // A self-registered account belongs to whoever made it, so the approver is asked to check by phone first;
+    // the warning never blocks approval (DOMAIN.md § Athlete claims).
+    private async Task ApproveAsync(WaitingAthleteClaim claim)
+    {
+        if (!claim.UserIsSelfRegistered)
+        {
+            await AnswerAsync(claim.ClaimId, Approve);
+            return;
+        }
+
+        _approveClaim = claim;
+        await (_approveDialog?.ShowAsync() ?? Task.CompletedTask);
+    }
+
+    private async Task ConfirmApproveAsync()
+    {
+        if (_approveClaim is null)
+        {
+            return;
+        }
+
+        int claimId = _approveClaim.ClaimId;
+        await (_approveDialog?.CloseAsync() ?? Task.CompletedTask);
+        await AnswerAsync(claimId, Approve);
     }
 
     private async Task AnswerAsync(int claimId, string action)

@@ -408,6 +408,93 @@ public sealed class MyClubPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").ShouldBeEmpty());
         _handler!.Sent.ShouldBe(["POST /claims/5/approve"]);
+        _context.JSInterop.Invocations["Kraftresults.showDialog"].ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void MarksClaimFromSelfRegisteredAccount_AfterClaimantCount()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(5, claimants: 2, selfRegistered: true)]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").Count.ShouldBe(1));
+        cut.FindAll(".my-club-claim .claim-pill").Select(p => p.TextContent).ShouldBe(["2 vilja þennan keppanda", "Óstaðfest netfang"]);
+    }
+
+    [Fact]
+    public void LeavesClaimFromAdminCreatedAccountUnmarked()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(5)]));
+
+        // Act
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").Count.ShouldBe(1));
+        cut.FindAll(".my-club-claim .claim-pill").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AsksBeforeApprovingClaimFromSelfRegisteredAccount()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(5, selfRegistered: true)]));
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".my-club-claim .claim-btn--primary").Click();
+
+        // Assert
+        _handler!.Sent.ShouldBeEmpty();
+        _context.JSInterop.Invocations["Kraftresults.showDialog"].Select(i => i.Arguments[0]).ShouldBe(["approve-claim-dialog"]);
+        cut.Find("#approve-claim-dialog .confirm-dialog-title").TextContent.ShouldBe("Samþykkja tengingu");
+        cut.Find("#approve-claim-dialog .confirm-dialog-message").TextContent.ShouldBe(
+            "Guðrún Helgadóttir stofnaði aðganginn án þess að netfangið væri staðfest. Hafðu samband við keppandann, til dæmis í síma, og fáðu staðfest að þetta sé rétt manneskja. Notandinn sér kennitölu keppandans.");
+        IElement confirm = cut.Find("#approve-claim-dialog .btn-confirm");
+        confirm.TextContent.Trim().ShouldBe("Samþykkja");
+        confirm.ClassList.ShouldContain("btn-confirm--primary");
+    }
+
+    [Fact]
+    public void ApprovesClaimFromSelfRegisteredAccount_OnceConfirmed()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(5, selfRegistered: true)]));
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").Count.ShouldBe(1));
+        cut.Find(".my-club-claim .claim-btn--primary").Click();
+
+        // Act
+        cut.Find("#approve-claim-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").ShouldBeEmpty());
+        _handler!.Sent.ShouldBe(["POST /claims/5/approve"]);
+        _context.JSInterop.Invocations["Kraftresults.closeDialog"].Select(i => i.Arguments[0]).ShouldContain("approve-claim-dialog");
+    }
+
+    [Fact]
+    public void LeavesClaimFromSelfRegisteredAccountWaiting_WhenApprovalIsCancelled()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(waiting: [Waiting(5, selfRegistered: true)]));
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".my-club-claim").Count.ShouldBe(1));
+        cut.Find(".my-club-claim .claim-btn--primary").Click();
+
+        // Act
+        cut.Find("#approve-claim-dialog .btn-cancel").Click();
+
+        // Assert
+        _handler!.Sent.ShouldBeEmpty();
+        cut.FindAll(".my-club-claim").Count.ShouldBe(1);
+        _context.JSInterop.Invocations["Kraftresults.closeDialog"].Select(i => i.Arguments[0]).ShouldBe(["approve-claim-dialog"]);
     }
 
     [Fact]
@@ -613,7 +700,7 @@ public sealed class MyClubPageTests : IDisposable
     private static ClubUpcomingMeet Upcoming(string slug, string title, DateOnly startDate, NominationWindow window, int registered, bool classesChangeable = true, int waitingRequests = 0) =>
         new(slug, title, startDate, window, RegistrationDeadlines.For(startDate), registered, classesChangeable, waitingRequests);
 
-    private static WaitingAthleteClaim Waiting(int id) =>
+    private static WaitingAthleteClaim Waiting(int id, int claimants = 1, bool selfRegistered = false) =>
         new(
             id,
             "Guðrún Helgadóttir",
@@ -623,8 +710,9 @@ public sealed class MyClubPageTests : IDisposable
             2006,
             "Stjarnan",
             new DateTime(2027, 1, 7, 12, 0, 0, DateTimeKind.Utc),
-            1,
-            WaitsOnClub: true);
+            claimants,
+            WaitsOnClub: true,
+            UserIsSelfRegistered: selfRegistered);
 
     private static ClubAdminMember Admin(int userId, string name, bool isCaller) =>
         new(userId, name, AppointedOn, "KRAFT Admin", isCaller);
