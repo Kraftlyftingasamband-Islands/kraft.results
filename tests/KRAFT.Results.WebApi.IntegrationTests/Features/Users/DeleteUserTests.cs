@@ -71,6 +71,23 @@ public sealed class DeleteUserTests(CollectionFixture fixture)
     }
 
     [Fact]
+    public async Task RejectsTokenOfDeletedUser_WhenNewAccountTakesItsUsername()
+    {
+        // Arrange
+        ClaimTestUser deleted = await AthleteClaimTestApi.CreateSignedInUserAsync(fixture, _authorizedHttpClient);
+        (await _authorizedHttpClient.DeleteAsync($"{BasePath}/{deleted.UserId}", CancellationToken.None)).EnsureSuccessStatusCode();
+        CreateUserCommand successor = new CreateUserCommandBuilder().WithUsername(deleted.Command.UserName).Build();
+        (await _authorizedHttpClient.PostAsJsonAsync(BasePath, successor, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await deleted.Client.GetAsync($"{BasePath}/me", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        deleted.Client.Dispose();
+    }
+
+    [Fact]
     public async Task ReturnsNoContent_WhenSuccessful()
     {
         // Arrange

@@ -68,7 +68,15 @@ internal sealed class UpdateUserHandler
             return result;
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (UserIndexes.ConflictOf(ex) is Error conflict)
+        {
+            _logger.LogWarning(ex, "Another user took the e-mail {Email} while user {UserId} was being updated", command.Email, userId);
+            return Result.Failure(conflict);
+        }
 
         return Result.Success();
     }

@@ -154,6 +154,31 @@ public sealed class UpdateUserTests(CollectionFixture fixture)
         error.Code.ShouldBe("Users.EmailExists");
     }
 
+    [Fact]
+    public async Task SavesEmailForOneUserAndAnswersConflict_WhenSameEmailIsSetConcurrently()
+    {
+        // Arrange
+        int[] userIds = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => CreateUserAsync()));
+        UpdateUserCommand command = new UpdateUserCommandBuilder()
+            .WithEmail($"{Guid.NewGuid()}@example.com")
+            .Build();
+
+        // Act
+        HttpResponseMessage[] responses = await Task.WhenAll(userIds.Select(userId =>
+            _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{userId}", command, CancellationToken.None)));
+
+        // Assert
+        responses.Count(r => r.StatusCode == HttpStatusCode.OK).ShouldBe(1);
+
+        foreach (HttpResponseMessage response in responses.Where(r => r.StatusCode != HttpStatusCode.OK))
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+            error.ShouldNotBeNull();
+            error.Code.ShouldBe("Users.EmailExists");
+        }
+    }
+
     private async Task<int> CreateUserAsync()
     {
         CreateUserCommand createCommand = new CreateUserCommandBuilder().Build();

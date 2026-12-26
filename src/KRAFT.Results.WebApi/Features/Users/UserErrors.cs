@@ -45,7 +45,7 @@ internal static class UserErrors
 
     internal static readonly Error UserNameClaimMissing = new(
         Code: UserNameClaimMissingCode,
-        Description: "The authentication token is missing the required name claim.");
+        Description: "The authentication token is missing a valid user id claim.");
 
     internal static readonly Error UserNotFound = new(
         Code: UserNotFoundCode,

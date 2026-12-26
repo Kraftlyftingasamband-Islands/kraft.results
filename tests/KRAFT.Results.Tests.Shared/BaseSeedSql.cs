@@ -13,8 +13,10 @@ public static class BaseSeedSql
 {
     public static string SeedUsersAndRoles() =>
         $"""
-        INSERT INTO Users (Username, Password, Email)
-        VALUES ('{TestSeedConstants.User.Username}', '{TestSeedConstants.User.Password}', '{TestSeedConstants.User.Email}');
+        SET IDENTITY_INSERT Users ON;
+        INSERT INTO Users (UserId, Username, Password, Email)
+        VALUES ({TestSeedConstants.User.Id}, '{TestSeedConstants.User.Username}', '{TestSeedConstants.User.Password}', '{TestSeedConstants.User.Email}');
+        SET IDENTITY_INSERT Users OFF;
 
         INSERT INTO Roles (RoleId, RoleName)
         VALUES ({TestSeedConstants.Role.AdminId}, '{TestSeedConstants.Role.AdminName}');
