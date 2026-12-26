@@ -93,6 +93,20 @@ public sealed class CollectionFixture : IAsyncLifetime
         return childFactory.CreateClient();
     }
 
+    public HttpClient CreateClientWithProductionRegisterLimit()
+    {
+        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("RateLimiting:Register:PermitLimit", "20");
+
+            // docker-compose.yml sets ASPNETCORE_FORWARDEDHEADERS_ENABLED on the API container.
+            builder.UseSetting("FORWARDEDHEADERS_ENABLED", "true");
+        });
+
+        _childFactories.Add(childFactory);
+        return childFactory.CreateClient();
+    }
+
     public async Task ExecuteSqlAsync(FormattableString sql)
     {
         await using AsyncServiceScope scope = Factory!.Services.CreateAsyncScope();

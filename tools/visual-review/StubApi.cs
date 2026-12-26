@@ -295,6 +295,35 @@ app.MapGet("/users/2/edit", () => Fixture("user-edit-linked.json"));
 app.MapGet("/users/3/edit", () => Fixture("user-edit-future-switch.json"));
 app.MapGet("/users/4/edit", () => Fixture("user-edit-no-club.json"));
 app.MapPut("/users/{userId:int}", () => Results.Ok());
+
+// Registration: username "tekid" or e-mail "tekid@example.com" is taken, username "margar" is rate limited,
+// anyone else gets an unsigned token for a user without roles (the client only reads its claims).
+app.MapPost("/users/register", async (HttpRequest request) =>
+{
+    using System.Text.Json.JsonDocument body = await System.Text.Json.JsonDocument.ParseAsync(request.Body);
+    string userName = body.RootElement.GetProperty("userName").GetString() ?? string.Empty;
+    string email = body.RootElement.GetProperty("email").GetString() ?? string.Empty;
+
+    if (userName == "margar")
+    {
+        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+    }
+
+    if (userName == "tekid")
+    {
+        return Results.Text("{\"code\":\"Users.UserNameExists\",\"description\":\"User name already exists\"}", "application/json", statusCode: StatusCodes.Status409Conflict);
+    }
+
+    if (email == "tekid@example.com")
+    {
+        return Results.Text("{\"code\":\"Users.EmailExists\",\"description\":\"There is already a user with that e-mail\"}", "application/json", statusCode: StatusCodes.Status409Conflict);
+    }
+
+    static string Encode(string json) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    long expires = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds();
+    string token = $"{Encode("{\"alg\":\"none\"}")}.{Encode($"{{\"sub\":\"99\",\"name\":\"{userName}\",\"exp\":{expires}}}")}.";
+    return Results.Text($"{{\"accessToken\":\"{token}\",\"refreshToken\":\"\"}}", "application/json");
+});
 app.MapPatch("/users/{userId:int}/role", () => Results.Ok());
 app.MapPut("/users/{userId:int}/club-admin", async (HttpRequest request) =>
 {

@@ -37,6 +37,10 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(e => e.Lastname)
             .HasMaxLength(50);
 
+        // Existing and admin-created accounts were not self-registered.
+        builder.Property(e => e.IsSelfRegistered)
+            .HasDefaultValue(false, "DF_Users_IsSelfRegistered");
+
         builder.Property(e => e.ModifiedBy)
             .HasMaxLength(50)
             .HasDefaultValue("klaus", "DF_Users_ModifiedBy");
