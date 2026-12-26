@@ -14,6 +14,7 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Users;
 public sealed class CreateUserTests
 {
     private const string Path = "/users";
+    private const int ConcurrentRequests = 8;
 
     private readonly HttpClient _authorizedHttpClient;
     private readonly HttpClient _unauthorizedHttpClient;
@@ -35,6 +36,38 @@ public sealed class CreateUserTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task CreatesOneUserAndAnswersConflict_WhenSameUsernameIsCreatedConcurrently()
+    {
+        // Arrange
+        string username = Guid.NewGuid().ToString();
+        IEnumerable<CreateUserCommand> commands = Enumerable.Range(0, ConcurrentRequests)
+            .Select(_ => new CreateUserCommandBuilder().WithUsername(username).Build());
+
+        // Act
+        HttpResponseMessage[] responses = await Task.WhenAll(commands.Select(command =>
+            _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None)));
+
+        // Assert
+        await ShouldBeOneCreatedAndConflictsAsync(responses, "Users.UserNameExists");
+    }
+
+    [Fact]
+    public async Task CreatesOneUserAndAnswersConflict_WhenSameEmailIsCreatedConcurrently()
+    {
+        // Arrange
+        string email = $"{Guid.NewGuid()}@example.com";
+        IEnumerable<CreateUserCommand> commands = Enumerable.Range(0, ConcurrentRequests)
+            .Select(_ => new CreateUserCommandBuilder().WithEmail(email).Build());
+
+        // Act
+        HttpResponseMessage[] responses = await Task.WhenAll(commands.Select(command =>
+            _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None)));
+
+        // Assert
+        await ShouldBeOneCreatedAndConflictsAsync(responses, "Users.EmailExists");
     }
 
     [Fact]
@@ -167,5 +200,18 @@ public sealed class CreateUserTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    private static async Task ShouldBeOneCreatedAndConflictsAsync(HttpResponseMessage[] responses, string conflictCode)
+    {
+        responses.Count(r => r.StatusCode == HttpStatusCode.Created).ShouldBe(1);
+
+        foreach (HttpResponseMessage response in responses.Where(r => r.StatusCode != HttpStatusCode.Created))
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+            error.ShouldNotBeNull();
+            error.Code.ShouldBe(conflictCode);
+        }
     }
 }

@@ -13,6 +13,7 @@ internal static class Constants
 
     internal static class TestUser
     {
+        internal const int Id = TestSeedConstants.User.Id;
         internal const string Username = TestSeedConstants.User.Username;
         internal const string Password = TestSeedConstants.User.Password;
         internal const string Email = TestSeedConstants.User.Email;

@@ -72,7 +72,15 @@ internal sealed class CreateUserHandler
 
         _dbContext.Set<User>().Add(user);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (UserIndexes.ConflictOf(ex) is Error conflict)
+        {
+            _logger.LogWarning(ex, "Another user took the username {Username} or its e-mail while this one was being created", command.UserName);
+            return conflict;
+        }
 
         _logger.LogInformation("User {Username} created", command.UserName);
 

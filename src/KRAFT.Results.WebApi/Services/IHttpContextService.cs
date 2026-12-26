@@ -2,7 +2,7 @@
 
 internal interface IHttpContextService
 {
-    string? GetUserName();
+    int? GetUserId();
 
     bool IsInRole(string role);
 }

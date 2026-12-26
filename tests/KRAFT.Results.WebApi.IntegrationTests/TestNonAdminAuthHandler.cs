@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 
@@ -24,6 +25,7 @@ internal sealed class TestNonAdminAuthHandler : AuthenticationHandler<Authentica
     {
         ClaimsIdentity identity = new(
         [
+            new Claim(ClaimTypes.NameIdentifier, Constants.TestUser.Id.ToString(CultureInfo.InvariantCulture)),
             new Claim(JwtRegisteredClaimNames.Name, Constants.TestUser.Username),
         ],
         "Test");

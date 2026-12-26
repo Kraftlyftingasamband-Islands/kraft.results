@@ -1299,7 +1299,11 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     b.HasKey("UserId");
 
-                    b.HasIndex(new[] { "UserId" }, "IX_Users_UsernameUnique")
+                    b.HasIndex(new[] { "Email" }, "IX_Users_Email_Unique")
+                        .IsUnique()
+                        .HasFilter("[Email] IS NOT NULL");
+
+                    b.HasIndex(new[] { "Username" }, "IX_Users_Username_Unique")
                         .IsUnique();
 
                     b.ToTable("Users", "dbo");

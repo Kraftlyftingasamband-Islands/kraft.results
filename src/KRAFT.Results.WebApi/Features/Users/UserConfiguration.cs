@@ -9,7 +9,11 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
     {
         builder.ToTable("Users", "dbo");
 
-        builder.HasIndex(e => e.UserId, "IX_Users_UsernameUnique").IsUnique();
+        builder.HasIndex(e => e.Username, UserIndexes.UsernameUnique).IsUnique();
+
+        builder.HasIndex(e => e.Email, UserIndexes.EmailUnique)
+            .IsUnique()
+            .HasFilter("[Email] IS NOT NULL");
 
         // Existing users get the time the column was added, so answers from before then raise no notice.
         builder.Property(e => e.AnswersSeenOn)

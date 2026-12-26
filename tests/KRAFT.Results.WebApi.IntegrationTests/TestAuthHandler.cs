@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿using System.Globalization;
+using System.Security.Claims;
 using System.Text.Encodings.Web;
 
 using Microsoft.AspNetCore.Authentication;
@@ -24,6 +25,7 @@ internal sealed class TestAuthHandler : AuthenticationHandler<AuthenticationSche
     {
         ClaimsIdentity identity = new(
         [
+            new Claim(ClaimTypes.NameIdentifier, Constants.TestUser.Id.ToString(CultureInfo.InvariantCulture)),
             new Claim(JwtRegisteredClaimNames.Name, Constants.TestUser.Username),
             new Claim(ClaimTypes.Role, "Admin"),
         ],

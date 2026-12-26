@@ -10,6 +10,7 @@ public static class TestSeedConstants
 
     public static class User
     {
+        public const int Id = 1;
         public const string Username = "testuser";
         public const string Password = "testuser";
         public const string Email = "test@email.com";
