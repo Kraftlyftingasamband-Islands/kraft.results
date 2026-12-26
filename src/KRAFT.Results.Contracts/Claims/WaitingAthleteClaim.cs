@@ -10,4 +10,5 @@ public sealed record class WaitingAthleteClaim(
     string? AthleteClub,
     DateTime RequestedOn,
     int ClaimantCount,
-    bool WaitsOnClub);
+    bool WaitsOnClub,
+    bool UserIsSelfRegistered);

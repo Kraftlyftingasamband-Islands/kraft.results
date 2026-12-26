@@ -57,7 +57,8 @@ internal sealed class GetWaitingAthleteClaimsHandler(ResultsDbContext dbContext)
                     athlete.Club,
                     c.RequestedOn,
                     claimantsPerAthlete[c.AthleteId],
-                    athlete.ClubId is int clubId && clubsWithAdmin.Contains(clubId));
+                    athlete.ClubId is int clubId && clubsWithAdmin.Contains(clubId),
+                    rows.UserIsSelfRegisteredOf(c));
             })
             .ToList();
     }

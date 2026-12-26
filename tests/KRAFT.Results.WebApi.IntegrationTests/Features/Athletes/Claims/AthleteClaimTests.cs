@@ -357,6 +357,36 @@ public sealed class AthleteClaimTests(CollectionFixture fixture) : IAsyncDisposa
     }
 
     [Fact]
+    public async Task MarksWaitingClaim_WhenUserRegisteredTheAccountThemselves()
+    {
+        // Arrange
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin);
+        using HttpClient selfRegistered = await AthleteClaimTestApi.RegisterSignedInUserAsync(fixture);
+        int claimId = await AthleteClaimTestApi.RequestClaimAsync(selfRegistered, slug);
+
+        // Act
+        IReadOnlyList<WaitingAthleteClaim> waiting = await AthleteClaimTestApi.GetWaitingAsync(_admin);
+
+        // Assert
+        waiting.Single(c => c.ClaimId == claimId).UserIsSelfRegistered.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task DoesNotMarkWaitingClaim_WhenAdminCreatedTheAccount()
+    {
+        // Arrange
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin);
+        ClaimTestUser user = await CreateUserAsync();
+        int claimId = await AthleteClaimTestApi.RequestClaimAsync(user.Client, slug);
+
+        // Act
+        IReadOnlyList<WaitingAthleteClaim> waiting = await AthleteClaimTestApi.GetWaitingAsync(_admin);
+
+        // Assert
+        waiting.Single(c => c.ClaimId == claimId).UserIsSelfRegistered.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task ListsAnsweredClaimsNewestFirst_WithoutWithdrawnOnes()
     {
         // Arrange
