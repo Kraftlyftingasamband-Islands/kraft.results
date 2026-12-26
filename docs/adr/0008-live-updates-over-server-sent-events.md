@@ -16,3 +16,7 @@ The API streams server-sent events to the Web host, which already holds a live c
 
 - Writes that bypass `SaveChanges` (`ExecuteUpdate`, `ExecuteDelete`) do not signal; the periodic recount covers them.
 - The signal is in-process, so it assumes one API instance.
+
+## Revisions
+
+- The meet page reuses the transport for anonymous viewers: the API stream says only that a meet changed, and the web host shares one stream per meet. Viewers read results through the existing endpoints, so visibility has one rule.
