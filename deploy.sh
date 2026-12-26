@@ -41,12 +41,45 @@ ensure_build_space() {
     fi
 }
 
+API_CONTAINER="kraft-api"
+HEALTH_WAIT_SECONDS=300
+HEALTH_POLL_SECONDS=5
+
+api_health() {
+    docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$API_CONTAINER" 2>/dev/null || true
+}
+
+# Each entry's output is printed as JSON so a multi-line output stays on one line.
+last_health_check() {
+    docker inspect -f '{{if .State.Health}}{{range .State.Health.Log}}{{.End}} exit {{.ExitCode}} {{json .Output}}{{"\n"}}{{end}}{{end}}' "$API_CONTAINER" 2>/dev/null | grep -v '^$' | tail -n 1 || true
+}
+
+wait_for_healthy_api() {
+    local waited=0
+    local status
+    status=$(api_health)
+    while [ "$status" != "healthy" ] && [ "$waited" -lt "$HEALTH_WAIT_SECONDS" ]; do
+        sleep "$HEALTH_POLL_SECONDS"
+        waited=$((waited + HEALTH_POLL_SECONDS))
+        status=$(api_health)
+    done
+
+    if [ "$status" != "healthy" ]; then
+        echo "$(date): Deploy failed, $API_CONTAINER is ${status:-unknown} after $((HEALTH_WAIT_SECONDS / 60)) minutes" >&2
+        last_health_check | sed 's/^/Last health check: /' >&2
+        return 1
+    fi
+}
+
 if [ "$1" = "--build" ]; then
     ensure_build_space
     echo "$(date): Building and starting containers..."
     $COMPOSE build api
     $COMPOSE build web
     $COMPOSE up -d api web
+    if ! wait_for_healthy_api; then
+        exit 1
+    fi
     git rev-parse HEAD > "$DEPLOYED_COMMIT_FILE"
     docker image prune -f > /dev/null
     docker builder prune -af > /dev/null || true
