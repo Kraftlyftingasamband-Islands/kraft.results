@@ -38,6 +38,9 @@ public sealed class Register
     [InlineData("sigga@example.com", "Sigríður", "Jónsdóttir", "Users.UserNameContainsAt")]
     [InlineData("sigga", " ", "Jónsdóttir", "Users.FirstNameEmpty")]
     [InlineData("sigga", "Sigríður", "", "Users.LastNameEmpty")]
+    [InlineData("uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu", "Sigríður", "Jónsdóttir", "Users.UserNameTooLong")]
+    [InlineData("sigga", "fffffffffffffffffffffffffffffffffffffffffffffffffff", "Jónsdóttir", "Users.FirstNameTooLong")]
+    [InlineData("sigga", "Sigríður", "lllllllllllllllllllllllllllllllllllllllllllllllllll", "Users.LastNameTooLong")]
     public void ReturnsError_WhenFieldIsInvalid(string userName, string firstName, string lastName, string expectedCode)
     {
         // Act
@@ -46,6 +49,19 @@ public sealed class Register
         // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(expectedCode);
+    }
+
+    [Fact]
+    public void AcceptsFiftyCharacterUsernameAndNames()
+    {
+        // Arrange
+        string fifty = new('a', 50);
+
+        // Act
+        Result<User> result = User.Register(fifty, fifty, fifty, ValidEmail, ValidPassword);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
     }
 
     [Fact]

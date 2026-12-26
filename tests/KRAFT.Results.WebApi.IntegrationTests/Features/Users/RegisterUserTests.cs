@@ -172,6 +172,7 @@ public sealed class RegisterUserTests(CollectionFixture fixture)
     [InlineData("firstName", "Users.FirstNameEmpty")]
     [InlineData("lastName", "Users.LastNameEmpty")]
     [InlineData("email", "Email.Empty")]
+    [InlineData("password", "Password.Empty")]
     public async Task ReturnsBadRequest_WithErrorCode_WhenFieldIsMissing(string field, string expectedCode)
     {
         // Arrange
@@ -181,7 +182,33 @@ public sealed class RegisterUserTests(CollectionFixture fixture)
             "username" => builder.WithUsername(string.Empty),
             "firstName" => builder.WithFirstName(string.Empty),
             "lastName" => builder.WithLastName(string.Empty),
-            _ => builder.WithEmail(string.Empty),
+            "email" => builder.WithEmail(string.Empty),
+            _ => builder.WithPassword(string.Empty),
+        };
+        RegisterUserCommand command = builder.Build();
+
+        // Act
+        HttpResponseMessage response = await _anonymousClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        await ShouldBeErrorAsync(response, HttpStatusCode.BadRequest, expectedCode);
+    }
+
+    [Theory]
+    [InlineData("username", "Users.UserNameTooLong")]
+    [InlineData("firstName", "Users.FirstNameTooLong")]
+    [InlineData("lastName", "Users.LastNameTooLong")]
+    [InlineData("email", "Email.TooLong")]
+    public async Task ReturnsBadRequest_WithErrorCode_WhenFieldIsTooLongForItsColumn(string field, string expectedCode)
+    {
+        // Arrange
+        RegisterUserCommandBuilder builder = new();
+        _ = field switch
+        {
+            "username" => builder.WithUsername(new string('u', 51)),
+            "firstName" => builder.WithFirstName(new string('f', 51)),
+            "lastName" => builder.WithLastName(new string('l', 51)),
+            _ => builder.WithEmail($"{new string('e', 89)}@example.com"),
         };
         RegisterUserCommand command = builder.Build();
 
