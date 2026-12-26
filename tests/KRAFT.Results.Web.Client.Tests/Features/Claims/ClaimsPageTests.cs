@@ -293,6 +293,110 @@ public sealed class ClaimsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").ShouldBeEmpty());
         _handler!.Posted.ShouldBe(["/claims/7/approve"]);
+        _context.JSInterop.Invocations["Kraftresults.showDialog"].ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void MarksClaimFromSelfRegisteredAccount()
+    {
+        // Arrange
+        Register(waiting: [Waiting(1, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1, selfRegistered: true)]);
+
+        // Act
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").Count.ShouldBe(1));
+        cut.FindAll(".waiting-claim .claim-pill").Select(p => p.TextContent).ShouldBe(["Óstaðfest netfang"]);
+    }
+
+    [Fact]
+    public void ShowsUnverifiedMarkAfterClaimantCount_WhenBothApply()
+    {
+        // Arrange
+        Register(waiting: [Waiting(1, "Gunna", "gunna@example.com", 2006, "Stjarnan", claimants: 2, waitsOnClub: true, selfRegistered: true)]);
+
+        // Act
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").Count.ShouldBe(1));
+        cut.FindAll(".waiting-claim .claim-pill").Select(p => p.TextContent).ShouldBe(["2 vilja þennan keppanda", "Óstaðfest netfang"]);
+    }
+
+    [Fact]
+    public async Task DropsUnverifiedMark_WhenClaimIsAnsweredElsewhere()
+    {
+        // Arrange
+        List<WaitingAthleteClaim> waiting = [Waiting(1, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1, selfRegistered: true)];
+        Register(waiting: waiting);
+        IRenderedComponent<ClaimsPage> cut = await RenderLiveAsync();
+
+        // Act
+        waiting.Clear();
+        await _context.Services.GetRequiredService<WaitingRequestsState>().RefreshAsync();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.Find(".waiting-claim").ClassList.ShouldContain("claim-row--answered"));
+        cut.FindAll(".waiting-claim .claim-pill").Select(p => p.TextContent).ShouldBe(["Þegar svarað"]);
+    }
+
+    [Fact]
+    public void AsksBeforeApprovingClaimFromSelfRegisteredAccount()
+    {
+        // Arrange
+        Register(waiting: [Waiting(7, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1, selfRegistered: true)]);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".waiting-claim .claim-btn--primary").Click();
+
+        // Assert
+        _handler!.Posted.ShouldBeEmpty();
+        _context.JSInterop.Invocations["Kraftresults.showDialog"].Select(i => i.Arguments[0]).ShouldBe(["approve-claim-dialog"]);
+        cut.Find("#approve-claim-dialog .confirm-dialog-title").TextContent.ShouldBe("Samþykkja tengingu");
+        cut.Find("#approve-claim-dialog .confirm-dialog-message").TextContent.ShouldBe(
+            "Páll Þórsson stofnaði aðganginn án þess að netfangið væri staðfest. Hafðu samband við keppandann, til dæmis í síma, og fáðu staðfest að þetta sé rétt manneskja. Notandinn sér kennitölu keppandans.");
+        IElement confirm = cut.Find("#approve-claim-dialog .btn-confirm");
+        confirm.TextContent.Trim().ShouldBe("Samþykkja");
+        confirm.ClassList.ShouldContain("btn-confirm--primary");
+    }
+
+    [Fact]
+    public void ApprovesClaimFromSelfRegisteredAccount_OnceConfirmed()
+    {
+        // Arrange
+        Register(waiting: [Waiting(7, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1, selfRegistered: true)]);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").Count.ShouldBe(1));
+        cut.Find(".waiting-claim .claim-btn--primary").Click();
+
+        // Act
+        cut.Find("#approve-claim-dialog .btn-confirm").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").ShouldBeEmpty());
+        _handler!.Posted.ShouldBe(["/claims/7/approve"]);
+        _context.JSInterop.Invocations["Kraftresults.closeDialog"].Select(i => i.Arguments[0]).ShouldContain("approve-claim-dialog");
+    }
+
+    [Fact]
+    public void LeavesClaimFromSelfRegisteredAccountWaiting_WhenApprovalIsCancelled()
+    {
+        // Arrange
+        Register(waiting: [Waiting(7, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1, selfRegistered: true)]);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").Count.ShouldBe(1));
+        cut.Find(".waiting-claim .claim-btn--primary").Click();
+
+        // Act
+        cut.Find("#approve-claim-dialog .btn-cancel").Click();
+
+        // Assert
+        _handler!.Posted.ShouldBeEmpty();
+        cut.FindAll(".waiting-claim").Count.ShouldBe(1);
+        _context.JSInterop.Invocations["Kraftresults.closeDialog"].Select(i => i.Arguments[0]).ShouldBe(["approve-claim-dialog"]);
     }
 
     [Fact]
@@ -415,8 +519,8 @@ public sealed class ClaimsPageTests : IDisposable
         _handler?.Dispose();
     }
 
-    private static WaitingAthleteClaim Waiting(int id, string user, string email, int? year, string? club, int claimants, bool waitsOnClub = false) =>
-        new(id, user, email, "sigridur-jonsdottir", "Sigríður Jónsdóttir", year, club, RequestedOn, claimants, waitsOnClub);
+    private static WaitingAthleteClaim Waiting(int id, string user, string email, int? year, string? club, int claimants, bool waitsOnClub = false, bool selfRegistered = false) =>
+        new(id, user, email, "sigridur-jonsdottir", "Sigríður Jónsdóttir", year, club, RequestedOn, claimants, waitsOnClub, selfRegistered);
 
     private static WaitingNominationRequest MeetRequest(int id, string? club) =>
         new(

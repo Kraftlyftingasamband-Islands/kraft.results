@@ -366,12 +366,33 @@ public sealed class ClubAdminRightsTests(CollectionFixture fixture) : IAsyncDisp
         waiting.UserEmail.ShouldBe(claimant.Command.Email);
         waiting.AthleteBirthYear.ShouldBe(2006);
         waiting.WaitsOnClub.ShouldBeTrue();
+        waiting.UserIsSelfRegistered.ShouldBeFalse();
         panel.Admins.Select(a => (a.UserId, a.IsCaller)).ShouldBe([(clubAdmin.UserId, true), (linkedAdmin.UserId, false)]);
         panel.Admins[0].Name.ShouldBe($"{clubAdmin.Command.FirstName} {clubAdmin.Command.LastName}");
         ClubLinkedUser other = panel.LinkedUsers.ShouldHaveSingleItem();
         other.UserId.ShouldBe(linked.UserId);
         other.Email.ShouldBe(linked.Command.Email);
         other.AthleteBirthYear.ShouldBe(2005);
+    }
+
+    [Fact]
+    public async Task Panel_MarksWaitingClaim_WhenUserRegisteredTheAccountThemselves()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        ClubDetails? club = await GetClubAsync(clubId);
+        string slug = await AthleteClaimTestApi.CreateAthleteAsync(_admin, clubId: clubId);
+        using HttpClient selfRegistered = await AthleteClaimTestApi.RegisterSignedInUserAsync(fixture);
+        int claimId = await AthleteClaimTestApi.RequestClaimAsync(selfRegistered, slug);
+
+        // Act
+        ClubAdminPanel? panel = await clubAdmin.Client.GetFromJsonAsync<ClubAdminPanel>(
+            $"/teams/{club!.Slug}/admin-panel", CancellationToken.None);
+
+        // Assert
+        WaitingAthleteClaim waiting = panel!.WaitingClaims.ShouldHaveSingleItem();
+        waiting.ClaimId.ShouldBe(claimId);
+        waiting.UserIsSelfRegistered.ShouldBeTrue();
     }
 
     [Fact]

@@ -64,6 +64,14 @@ dialog::backdrop {
     background: var(--color-danger-dark);
 }
 
+.btn-confirm--primary {
+    background: var(--color-primary);
+}
+
+.btn-confirm--primary:hover {
+    background: var(--color-primary-dark);
+}
+
 .btn-confirm:disabled {
     opacity: 0.6;
     cursor: not-allowed;

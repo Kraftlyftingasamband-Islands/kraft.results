@@ -24,7 +24,7 @@ internal sealed class AthleteClaimRows
 
         Dictionary<int, ClaimUser> users = await dbContext.Set<User>()
             .Where(u => userIds.Contains(u.UserId))
-            .Select(u => new ClaimUser(u.UserId, u.Firstname, u.Lastname, u.Email))
+            .Select(u => new ClaimUser(u.UserId, u.Firstname, u.Lastname, u.Email, u.IsSelfRegistered))
             .ToDictionaryAsync(u => u.UserId, cancellationToken);
 
         Dictionary<int, ClaimAthlete> athletes = await dbContext.Set<Athlete>()
@@ -53,7 +53,10 @@ internal sealed class AthleteClaimRows
     internal string? UserEmailOf(AthleteClaim claim) =>
         claim.UserId is int id && _users.TryGetValue(id, out ClaimUser? user) ? user.Email : null;
 
-    internal sealed record class ClaimUser(int UserId, string? Firstname, string? Lastname, string? Email)
+    internal bool UserIsSelfRegisteredOf(AthleteClaim claim) =>
+        claim.UserId is int id && _users.TryGetValue(id, out ClaimUser? user) && user.IsSelfRegistered;
+
+    internal sealed record class ClaimUser(int UserId, string? Firstname, string? Lastname, string? Email, bool IsSelfRegistered)
     {
         internal string FullName => $"{Firstname} {Lastname}".Trim();
     }

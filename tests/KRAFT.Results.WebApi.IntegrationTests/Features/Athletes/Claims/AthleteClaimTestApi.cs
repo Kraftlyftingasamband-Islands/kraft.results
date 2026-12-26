@@ -75,6 +75,18 @@ internal static class AthleteClaimTestApi
         return new ClaimTestUser(userId, command, client);
     }
 
+    // Registers through the open registration endpoint, so the account is self-registered and signed in as itself.
+    internal static async Task<HttpClient> RegisterSignedInUserAsync(CollectionFixture fixture)
+    {
+        HttpClient client = fixture.Factory!.CreateClient();
+        HttpResponseMessage registered = await client.PostAsJsonAsync(
+            "/users/register", new RegisterUserCommandBuilder().Build(), CancellationToken.None);
+        registered.EnsureSuccessStatusCode();
+        AuthenticatedResponse? token = await registered.Content.ReadFromJsonAsync<AuthenticatedResponse>(CancellationToken.None);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token!.AccessToken);
+        return client;
+    }
+
     internal static Task<AthleteClaimState?> GetStateAsync(HttpClient client, string slug) =>
         client.GetFromJsonAsync<AthleteClaimState>($"/athletes/{slug}/claim", CancellationToken.None);
 
