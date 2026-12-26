@@ -9,12 +9,15 @@
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Records
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Season
 @using KRAFT.Results.Web.Client.Features.Clubs.Components.Timeline
+@using Microsoft.Extensions.Configuration
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
+@inject IConfiguration Configuration
 
 <DataLoader @key="Slug" T="ClubDetails" Loader="LoadAsync" Noun="félag">
     <ChildContent Context="team">
+        <LinkPreviewTags Preview="@(LinkPreview.ForClub(team, Year, new Uri(NavigationManager.BaseUri), Configuration["ImageBaseUrl"] ?? string.Empty))" />
         <ClubHero Club="team" Season="SelectedSeason(team)" RecordCount="RecordCount">
             <Actions>
                 <AuthorizeView Roles="Admin">

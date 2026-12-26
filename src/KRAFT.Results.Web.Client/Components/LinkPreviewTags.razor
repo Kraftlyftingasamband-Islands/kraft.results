@@ -1,0 +1,16 @@
+@if (Preview is not null)
+{
+    <HeadContent>
+        <meta name="description" content="@Preview.Description" />
+        <meta property="og:title" content="@Preview.Title" />
+        <meta property="og:description" content="@Preview.Description" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="@Preview.Url.AbsoluteUri" />
+        <meta property="og:image" content="@Preview.Image.AbsoluteUri" />
+    </HeadContent>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public LinkPreview? Preview { get; set; }
+}

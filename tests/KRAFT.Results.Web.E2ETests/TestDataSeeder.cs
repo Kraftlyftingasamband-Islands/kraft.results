@@ -21,6 +21,9 @@ internal static class TestDataSeeder
 {
     public const int SeededMeetYear = TestSeedConstants.Meet.Year;
     public const string SeededMeetSlug = TestSeedConstants.Meet.Slug;
+
+    // A past meet whose results are not published, so a visitor sees only its header.
+    public const string UnpublishedMeetSlug = "unpublished-meet-2017";
     public const string NonAdminUsername = "e2e-reader";
     public const string NonAdminPassword = "e2e-reader-password";
 
@@ -154,6 +157,14 @@ internal static class TestDataSeeder
             ClassicSquatWeight,
             cancellationToken);
 
+        await CreateMeetAsync(
+            httpClient,
+            "Unpublished Meet",
+            new DateOnly(2017, 9, 9),
+            isRaw: false,
+            cancellationToken,
+            publishedResults: false);
+
         await WaitForRecordsAsync(httpClient, "equipped", cancellationToken);
         await WaitForRecordsAsync(httpClient, "classic", cancellationToken);
     }
@@ -240,7 +251,8 @@ internal static class TestDataSeeder
         string title,
         DateOnly startDate,
         bool isRaw,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool publishedResults = true)
     {
         CreateMeetCommand command = new(
             Title: title,
@@ -250,7 +262,7 @@ internal static class TestDataSeeder
             CalcPlaces: true,
             Text: null,
             Location: null,
-            PublishedResults: true,
+            PublishedResults: publishedResults,
             ResultModeId: DefaultResultModeId,
             PublishedInCalendar: true,
             IsInTeamCompetition: false,
