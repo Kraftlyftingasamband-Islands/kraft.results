@@ -14,56 +14,48 @@
 
 <PageTitle>Innskráning</PageTitle>
 
-<div class="login-wrapper">
-    <div class="login-card">
-        <div class="login-panel">
-            <img class="login-logo" src="images/kraft-logo.png" alt="Kraftlyftingasamband Íslands" width="120" height="120" />
-            <span class="login-brand">Úrslit</span>
-            <RefereeLights Left="@_light" Centre="@_light" Right="@_light" Size="RefereeLightsSize.Small" />
+<AuthCard Title="Innskráning" Light="@_light">
+    @if (!string.IsNullOrEmpty(_infoMessage))
+    {
+        <p class="success-message" role="status">@_infoMessage</p>
+    }
+
+    <EditForm Model="_model" OnValidSubmit="HandleLogin" FormName="login">
+        <DataAnnotationsValidator />
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <ErrorMessage Id="login-error" Message="@_errorMessage" />
+        }
+
+        <div class="form-field">
+            <label class="form-label" for="username">Notandanafn eða tölvupóstfang</label>
+            <InputText id="username"
+                       class="form-input"
+                       autocomplete="username"
+                       aria-describedby="@(HasError ? "login-error" : null)"
+                       @bind-Value="_model.Username"
+                       disabled="@_isLoading" />
         </div>
 
-        <div class="login-form">
-            <h1 class="login-title">Innskráning</h1>
-
-            @if (!string.IsNullOrEmpty(_infoMessage))
-            {
-                <p class="success-message" role="status">@_infoMessage</p>
-            }
-
-            <EditForm Model="_model" OnValidSubmit="HandleLogin" FormName="login">
-                <DataAnnotationsValidator />
-
-                @if (!string.IsNullOrEmpty(_errorMessage))
-                {
-                    <ErrorMessage Id="login-error" Message="@_errorMessage" />
-                }
-
-                <div class="form-field">
-                    <label class="form-label" for="username">Notandanafn eða tölvupóstfang</label>
-                    <InputText id="username"
-                               class="form-input"
-                               autocomplete="username"
-                               aria-describedby="@(HasError ? "login-error" : null)"
-                               @bind-Value="_model.Username"
-                               disabled="@_isLoading" />
-                </div>
-
-                <div class="form-field">
-                    <label class="form-label" for="password">Lykilorð</label>
-                    <InputText type="password"
-                               id="password"
-                               class="form-input"
-                               autocomplete="current-password"
-                               aria-describedby="@(HasError ? "login-error" : null)"
-                               @bind-Value="_model.Password"
-                               disabled="@_isLoading" />
-                </div>
-
-                <SubmitButton Label="Skrá inn" IsLoading="@_isLoading" />
-            </EditForm>
+        <div class="form-field">
+            <label class="form-label" for="password">Lykilorð</label>
+            <InputText type="password"
+                       id="password"
+                       class="form-input"
+                       autocomplete="current-password"
+                       aria-describedby="@(HasError ? "login-error" : null)"
+                       @bind-Value="_model.Password"
+                       disabled="@_isLoading" />
         </div>
+
+        <SubmitButton Label="Skrá inn" IsLoading="@_isLoading" />
+    </EditForm>
+
+    <div class="login-links">
+        <p>Ertu ekki með aðgang? <a href="@RegisterHref">Stofna aðgang</a></p>
     </div>
-</div>
+</AuthCard>
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]
@@ -79,6 +71,9 @@
     private RefereeLight _light = RefereeLight.Off;
 
     private bool HasError => !string.IsNullOrEmpty(_errorMessage);
+
+    private string RegisterHref =>
+        string.IsNullOrEmpty(ReturnUrl) ? "/register" : $"/register?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
 
     private string SafeReturnUrl =>
         !string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//", StringComparison.Ordinal)
