@@ -12,6 +12,7 @@
                               ShowIpfPoints="ShowIpfPoints"
                               ShowClubs="ShowClubs"
                               IsInternational="IsInternational"
+                              ChangedRows="ChangedRows"
                               ShowBodyWeight="ShowBodyWeight" />
             <MeetResultsList Participations="group.Lifters"
                              ByAgeCategoryPlace="group.RankedByAgeCategoryPlace"
@@ -19,6 +20,7 @@
                              ShowIpfPoints="ShowIpfPoints"
                              ShowClubs="ShowClubs"
                              IsInternational="IsInternational"
+                             ChangedRows="ChangedRows"
                              ShowBodyWeight="ShowBodyWeight" />
         </section>
     }
@@ -52,6 +54,10 @@
 
     [Parameter]
     public string? SelectedAgeCategorySlug { get; init; }
+
+    // The rows a live update just changed, highlighted for a few seconds.
+    [Parameter]
+    public IReadOnlySet<int> ChangedRows { get; init; } = new HashSet<int>();
 
     protected override void OnParametersSet()
     {

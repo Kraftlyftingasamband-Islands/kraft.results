@@ -1,7 +1,10 @@
+using KRAFT.Results.WebApi.Features.Meets.GetMeetStream;
+
 namespace KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 
 internal sealed class RecordComputationWorker(
     RecordComputationChannel channel,
+    MeetChangeSignal meetChangeSignal,
     IServiceScopeFactory serviceScopeFactory,
     TimeProvider timeProvider,
     ILogger<RecordComputationWorker> logger) : BackgroundService
@@ -15,6 +18,7 @@ internal sealed class RecordComputationWorker(
     ];
 
     private readonly RecordComputationChannel _channel = channel;
+    private readonly MeetChangeSignal _meetChangeSignal = meetChangeSignal;
     private readonly IServiceScopeFactory _serviceScopeFactory = serviceScopeFactory;
     private readonly TimeProvider _timeProvider = timeProvider;
     private readonly ILogger<RecordComputationWorker> _logger = logger;
@@ -50,6 +54,9 @@ internal sealed class RecordComputationWorker(
             try
             {
                 await RebuildAsync(slots, stoppingToken);
+
+                // Record slots do not map to a meet, so every open meet stream is told about the new record marks.
+                _meetChangeSignal.RaiseAll();
                 return;
             }
             catch (OperationCanceledException)

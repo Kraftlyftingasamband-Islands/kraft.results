@@ -167,7 +167,8 @@ public sealed class ClubRegistrationBarTests : IDisposable
             IsChampionship: true,
             AgeGroups: MeetAgeGroups.None,
             IsRegistrationOpen: false,
-            ShowsRegistrations: false);
+            ShowsRegistrations: false,
+            IsOngoing: false);
 
     private static MeetNominations Nominations(NominationWindow window, int registered, bool canWithdraw) =>
         new(

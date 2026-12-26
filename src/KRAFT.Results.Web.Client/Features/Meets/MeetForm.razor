@@ -377,7 +377,8 @@
         IsChampionship: _model.IsChampionship,
         AgeGroups: _model.AgeGroups,
         IsRegistrationOpen: false,
-        ShowsRegistrations: false);
+        ShowsRegistrations: false,
+        IsOngoing: false);
 
     private static (bool Holds, string Text) Effect(bool holds, string whenHolds, string otherwise) =>
         (holds, holds ? whenHolds : otherwise);

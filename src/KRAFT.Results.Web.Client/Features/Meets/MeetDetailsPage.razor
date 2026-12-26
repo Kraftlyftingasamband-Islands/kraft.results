@@ -10,8 +10,11 @@
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
+@inject LiveMeetFeed LiveMeetFeed
+@inject TimeProvider TimeProvider
+@implements IDisposable
 
-<DataLoader @key="Slug" T="MeetPageData" Loader="LoadAsync" Noun="mót">
+<DataLoader @key="Slug" @ref="_loader" T="MeetPageData" Loader="LoadAsync" Noun="mót" OnLoaded="OnPageLoaded">
     <ChildContent Context="pageData">
         @{
             if (!ReferenceEquals(_lastPageData, pageData))
@@ -40,6 +43,7 @@
         <MeetHeaderCard Meet="pageData.Meet"
                         ParticipantCount="HeaderCount(pageData)"
                         CountsRegistrations="ListsRegisteredLifters(_state)"
+                        IsLive="pageData.Meet.IsOngoing"
                         Winners="_winners"
                         OnDelete="ShowDeleteDialog" />
 
@@ -114,7 +118,7 @@
                 }
             </MeetResultsFilterBar>
 
-            <p class="results-count" role="status">@ResultsCount(shownCount, Participations.Count)</p>
+            <p class="results-count" role="status">@ResultsCount(shownCount, Participations.Count)@(pageData.Meet.IsOngoing ? LiveSuffix : null)</p>
 
             @if (shownCount == 0)
             {
@@ -123,6 +127,7 @@
             else if (ShowPointsView)
             {
                 <MeetPointsSection Participations="shown"
+                                   ChangedRows="ChangedRows"
                                    IncludedDisciplines="IncludedDisciplines"
                                    ShowClubs="ShowClubs"
                                    IsInternational="pageData.Meet.IsInternational" />
@@ -130,6 +135,7 @@
             else
             {
                 <MeetResultsSection Participations="shown"
+                                    ChangedRows="ChangedRows"
                                     IncludedDisciplines="IncludedDisciplines"
                                     ShowIpfPoints="ShowIpfPoints"
                                     ShowClubs="ShowClubs"
@@ -159,38 +165,13 @@
 </DataLoader>
 
 @code {
-    private sealed record MeetPageData(
-        MeetDetails Meet,
-        IReadOnlyList<MeetParticipation> Participations,
-        IReadOnlyList<MeetRegisteredLifter> RegisteredLifters,
-        Dictionary<Discipline, bool> IncludedDisciplines,
-        bool ShowIpfPoints,
-        bool ShowClubs,
-        bool ShowIpfPointLeaders,
-        MeetTeamPointsResponse? TeamPointsResponse,
-        bool ShowTeamStandings,
-        bool IsPreGenderSplit,
-        IReadOnlyList<SectionNav.SectionNavLink> NavLinks,
-        MeetPageState State,
-        bool ShowUnpublishedNotice);
-
-    private enum MeetPageState
-    {
-        Results,
-        RegistrationOpen,
-
-        // Only global admins (KRAFT) see who is registered while registration is open.
-        RegistrationOpenForAdmin,
-        Upcoming,
-        Registrations,
-        Unpublished,
-        NoResults,
-    }
-
     private const string PointsView = "points";
     private const string GenderParameter = "gender";
     private const string AgeCategoryParameter = "ageCategory";
     private const string RecordsParameter = "records";
+    private const string LiveSuffix = " · Uppfærist sjálfkrafa";
+
+    internal static readonly TimeSpan ChangedRowHighlight = TimeSpan.FromSeconds(5);
 
     // MeetDetails.ResultMode carries the enum name; this mode is "Opinn flokkur og aldursflokkar".
     private const string OpenAndAgeClassesResultMode = "AgeCategoriesAndOpen";
@@ -206,6 +187,12 @@
     private MeetPageState _state;
     private bool _showUnpublishedNotice;
     private bool _isOpenAndAgeClasses;
+    private DataLoader<MeetPageData>? _loader;
+    private MeetPageData? _loadedData;
+    private IDisposable? _liveWatch;
+    private string? _watchedSlug;
+    private readonly Dictionary<int, DateTimeOffset> _changedUntil = [];
+    private readonly CancellationTokenSource _disposed = new();
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -236,110 +223,125 @@
     private bool ShowTeamStandings;
     private bool IsPreGenderSplit;
 
-    private async Task<MeetPageData?> LoadAsync()
+    private IReadOnlySet<int> ChangedRows
     {
-        string slug = Slug;
-        MeetDetails? meet = await HttpClient.GetFromJsonAsync<MeetDetails>($"/meets/{slug}");
-
-        if (meet is null)
+        get
         {
-            return null;
+            DateTimeOffset now = TimeProvider.GetUtcNow();
+            return _changedUntil.Where(c => c.Value > now).Select(c => c.Key).ToHashSet();
+        }
+    }
+
+    private async Task<MeetPageData?> LoadAsync() =>
+        await MeetPageLoader.LoadAsync(HttpClient, Slug, await IsAdminAsync());
+
+    public void Dispose()
+    {
+        StopWatching();
+        _disposed.Cancel();
+        _disposed.Dispose();
+    }
+
+    protected override void OnParametersSet()
+    {
+        // The open watch belongs to the meet shown before.
+        if (_watchedSlug is not null && _watchedSlug != Slug)
+        {
+            StopWatching();
+        }
+    }
+
+    // DOMAIN.md § Live meet page: the page is live while the meet last read is ongoing, in every state, so the
+    // first saved attempt turns the registrations list into results.
+    private void OnPageLoaded(MeetPageData data)
+    {
+        MeetPageData? previous = _loadedData;
+        _loadedData = data;
+
+        if (previous is not null && !ReferenceEquals(previous, data) && previous.Meet.Slug == data.Meet.Slug)
+        {
+            MarkChanged(LiveRowChanges.Between(previous.Participations, data.Participations));
         }
 
-        bool isAdmin = await IsAdminAsync();
-        bool showUnpublishedNotice = isAdmin && !meet.PublishedResults;
-
-        if (meet.IsRegistrationOpen && isAdmin)
+        if (!data.Meet.IsOngoing)
         {
-            IReadOnlyList<MeetRegisteredLifter> registered = await ReadRegisteredLiftersAsync(slug);
-
-            // A meet open for registration has no results yet, so the unpublished notice would add nothing.
-            return registered.Count > 0
-                ? RegistrationsPage(meet, MeetPageState.RegistrationOpenForAdmin, registered, showUnpublishedNotice: false)
-                : MessagePage(meet, MeetPageState.RegistrationOpenForAdmin, showUnpublishedNotice: false);
+            StopWatching();
+            return;
         }
 
-        if (meet.IsRegistrationOpen)
+        // A prerender ends with its response, so only an interactive page keeps a stream open.
+        if (_liveWatch is null && RendererInfo.IsInteractive)
         {
-            return MessagePage(meet, MeetPageState.RegistrationOpen, showUnpublishedNotice);
+            _watchedSlug = Slug;
+            _liveWatch = LiveMeetFeed.Watch(Slug, OnLiveRead);
+        }
+    }
+
+    // Visitors and signed-in users who are not admins see the shared read; an admin reads again with their own
+    // client, so they keep unpublished results.
+    private Task OnLiveRead(MeetPageData? shared) => InvokeAsync(async () =>
+    {
+        if (_loader is null || _disposed.IsCancellationRequested)
+        {
+            return;
         }
 
-        if (meet.ShowsRegistrations || meet.IsUpcoming)
+        if (await IsAdminAsync())
         {
-            IReadOnlyList<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(slug);
+            await _loader.ReloadSilentlyAsync();
+        }
+        else if (shared is not null)
+        {
+            await _loader.ReloadSilentlyAsync(() => Task.FromResult<MeetPageData?>(shared));
+        }
+    });
 
-            if (lifters.Count > 0)
+    private void MarkChanged(IReadOnlySet<int> participationIds)
+    {
+        if (participationIds.Count == 0)
+        {
+            return;
+        }
+
+        DateTimeOffset until = TimeProvider.GetUtcNow() + ChangedRowHighlight;
+
+        foreach (int participationId in participationIds)
+        {
+            _changedUntil[participationId] = until;
+        }
+
+        _ = ClearChangedAsync();
+    }
+
+    private async Task ClearChangedAsync()
+    {
+        try
+        {
+            await Task.Delay(ChangedRowHighlight, TimeProvider, _disposed.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await InvokeAsync(() =>
+        {
+            DateTimeOffset now = TimeProvider.GetUtcNow();
+
+            foreach (int participationId in _changedUntil.Where(c => c.Value <= now).Select(c => c.Key).ToList())
             {
-                return RegistrationsPage(meet, MeetPageState.Registrations, lifters, showUnpublishedNotice);
+                _changedUntil.Remove(participationId);
             }
 
-            if (meet.IsUpcoming)
-            {
-                return MessagePage(meet, MeetPageState.Upcoming, showUnpublishedNotice);
-            }
-        }
+            StateHasChanged();
+        });
+    }
 
-        Task<IReadOnlyList<MeetParticipation>?> participationsTask =
-            HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{slug}/participations");
-        Task<MeetTeamPointsResponse?>? teamPointsTask = meet.ShowTeamPoints
-            ? HttpClient.GetFromJsonAsync<MeetTeamPointsResponse>($"/meets/{slug}/team-points")
-            : null;
-
-        await Task.WhenAll(participationsTask, teamPointsTask ?? Task.CompletedTask);
-
-        IReadOnlyList<MeetParticipation> participations = await participationsTask ?? [];
-
-        MeetPageState state = DetermineState(meet, participations.Count > 0, isAdmin);
-
-        if (state != MeetPageState.Results)
-        {
-            return MessagePage(meet, state, showUnpublishedNotice);
-        }
-
-        Dictionary<Discipline, bool> attemptWeights = participations
-            .SelectMany(p => p.Attempts)
-            .GroupBy(a => a.Discipline)
-            .ToDictionary(g => g.Key, g => g.Any(a => a.Weight > 0));
-
-        Dictionary<Discipline, bool> includedDisciplines = meet.Disciplines
-            .ToDictionary(d => d, d => attemptWeights.GetValueOrDefault(d, false));
-
-        bool showIpfPoints = participations.Any(x => x.IpfPoints > 0);
-        bool showClubs = participations.Any(p => !string.IsNullOrWhiteSpace(p.Club));
-        bool showIpfPointLeaders = meet.CalculatePlaces && showIpfPoints;
-
-        MeetTeamPointsResponse? teamPointsResponse = null;
-        bool showTeamStandings = false;
-        bool isPreGenderSplit = false;
-
-        if (meet.ShowTeamPoints)
-        {
-            teamPointsResponse = await teamPointsTask!;
-            showTeamStandings = teamPointsResponse is not null
-                && (teamPointsResponse.Women.Count > 0
-                    || teamPointsResponse.Men.Count > 0
-                    || teamPointsResponse.Combined.Count > 0);
-            isPreGenderSplit = meet.StartDate.Year < 2015;
-        }
-
-        List<SectionNav.SectionNavLink> navLinks = [];
-        navLinks.Add(new SectionNav.SectionNavLink("Úrslit", "#urslit"));
-        if (showTeamStandings) { navLinks.Add(new SectionNav.SectionNavLink("Liðakeppni", "#lidakeppni")); }
-
-        return new MeetPageData(
-            meet,
-            participations,
-            [],
-            includedDisciplines,
-            showIpfPoints,
-            showClubs,
-            showIpfPointLeaders,
-            teamPointsResponse,
-            showTeamStandings,
-            isPreGenderSplit,
-            navLinks,
-            state,
-            showUnpublishedNotice);
+    private void StopWatching()
+    {
+        _liveWatch?.Dispose();
+        _liveWatch = null;
+        _watchedSlug = null;
     }
 
     // Nav links hold only their anchor; the page path and the current query (for example
@@ -358,36 +360,6 @@
     private static string ResultsCount(int shown, int all) =>
         shown == all ? DisplayFormat.AthleteCount(all) : $"{shown} af {all} keppendum";
 
-    private static MeetPageData MessagePage(MeetDetails meet, MeetPageState state, bool showUnpublishedNotice) =>
-        new(
-            meet,
-            [],
-            [],
-            [],
-            ShowIpfPoints: false,
-            ShowClubs: false,
-            ShowIpfPointLeaders: false,
-            TeamPointsResponse: null,
-            ShowTeamStandings: false,
-            IsPreGenderSplit: false,
-            [],
-            state,
-            showUnpublishedNotice);
-
-    private static MeetPageData RegistrationsPage(
-        MeetDetails meet,
-        MeetPageState state,
-        IReadOnlyList<MeetRegisteredLifter> lifters,
-        bool showUnpublishedNotice) =>
-        MessagePage(meet, state, showUnpublishedNotice) with
-        {
-            RegisteredLifters = lifters,
-            NavLinks = [new SectionNav.SectionNavLink("Skráðir keppendur", "#skradir")],
-        };
-
-    private async Task<IReadOnlyList<MeetRegisteredLifter>> ReadRegisteredLiftersAsync(string slug) =>
-        await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetRegisteredLifter>>($"/meets/{slug}/registered-lifters") ?? [];
-
     private static bool ListsRegisteredLifters(MeetPageState state) =>
         state is MeetPageState.Registrations or MeetPageState.RegistrationOpenForAdmin;
 
@@ -397,18 +369,6 @@
 
     private static string RegistrationOpenMessage(MeetDetails meet) =>
         $"Skráning er opin til {DisplayFormat.Date(RegistrationDeadlines.For(meet.StartDate).RegistrationCloses)}. Listi yfir keppendur birtist þegar henni lýkur.";
-
-    // For a meet past its start date without registered lifters to list. Unpublished wins over "no results",
-    // so a visitor never learns more about an unpublished meet than its date.
-    private static MeetPageState DetermineState(MeetDetails meet, bool hasParticipants, bool isAdmin)
-    {
-        if (!meet.PublishedResults && !isAdmin)
-        {
-            return MeetPageState.Unpublished;
-        }
-
-        return hasParticipants ? MeetPageState.Results : MeetPageState.NoResults;
-    }
 
     private async Task<bool> IsAdminAsync()
     {

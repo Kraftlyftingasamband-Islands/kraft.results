@@ -38,6 +38,10 @@ internal static class MeetErrors
         MeetNotFoundCode,
         "Meet not found.");
 
+    internal static readonly Error MeetNotOngoing = new(
+        "Meets.NotOngoing",
+        "Meet is not ongoing.");
+
     internal static readonly Error TitleTooLong = new(
         "Meets.TitleTooLong",
         $"Title cannot exceed {Meet.TitleMaxLength} characters.");

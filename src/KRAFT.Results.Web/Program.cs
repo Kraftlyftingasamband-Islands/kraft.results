@@ -2,6 +2,7 @@ using System.Globalization;
 
 using KRAFT.Results.Web;
 using KRAFT.Results.Web.Client.Features.Auth;
+using KRAFT.Results.Web.Client.Features.Meets;
 using KRAFT.Results.Web.Components;
 
 using Microsoft.AspNetCore.Authorization;
@@ -30,6 +31,28 @@ builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, BlazorAutho
 
 Uri apiBaseAddress = builder.Configuration.GetValue<Uri>("API:BaseAddress")
     ?? throw new InvalidOperationException("No API base address");
+
+// One feed for every circuit, so many viewers of a meet share one API stream and one read per change. Its client is
+// made here, not by IHttpClientFactory, whose default resilience handler would end the long-lived stream, and it
+// carries no user's token.
+builder.Services.AddSingleton(services =>
+{
+    HttpClientHandler httpHandler = new() { CheckCertificateRevocationList = true };
+    if (!builder.Environment.IsProduction())
+    {
+#pragma warning disable S4830 // Server certificates should be verified during SSL/TLS connections
+        httpHandler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+#pragma warning restore S4830
+    }
+
+    HttpClient visitorClient = new(httpHandler)
+    {
+        BaseAddress = apiBaseAddress,
+        Timeout = TimeSpan.FromSeconds(30),
+    };
+
+    return new LiveMeetFeed(visitorClient, services.GetRequiredService<TimeProvider>());
+});
 
 builder.Services.AddScoped(services =>
 {

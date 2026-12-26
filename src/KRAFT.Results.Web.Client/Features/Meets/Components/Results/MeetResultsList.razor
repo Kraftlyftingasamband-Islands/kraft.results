@@ -7,7 +7,7 @@
         bool first = true;
         @foreach (MeetParticipation p in lifters)
         {
-            <li class="@((first ? "class-start " : string.Empty) + (p.Disqualified ? "row-dq" : string.Empty))">
+            <li class="@((first ? "class-start " : string.Empty) + (p.Disqualified ? "row-dq" : string.Empty) + (ChangedRows.Contains(p.ParticipationId) ? " row-changed" : string.Empty))">
                 @if (first && !ByPoints)
                 {
                     <div class="class-label">@weightClass kg</div>
@@ -72,6 +72,10 @@
     // Ranks and orders the lifters by their place within their age class instead of the stored place.
     [Parameter]
     public bool ByAgeCategoryPlace { get; init; }
+
+    // The rows a live update just changed, highlighted for a few seconds.
+    [Parameter]
+    public IReadOnlySet<int> ChangedRows { get; init; } = new HashSet<int>();
 
     private List<(string WeightClass, List<MeetParticipation> Lifters)> _groups = [];
 

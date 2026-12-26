@@ -138,4 +138,54 @@ public sealed class GetMeetDetailsTests(CollectionFixture fixture) : IAsyncLifet
             await _authorizedClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
         }
     }
+
+    [Fact]
+    public async Task IsOngoing_WhenMeetStartsToday()
+    {
+        // Arrange — the meet from InitializeAsync starts today (UTC)
+
+        // Act
+        MeetDetails? result = await _httpClient.GetFromJsonAsync<MeetDetails>(
+            $"{BasePath}/{_meetSlug}",
+            CancellationToken.None);
+
+        // Assert
+        result.ShouldNotBeNull();
+        result.IsOngoing.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(1, null, false)]
+    [InlineData(-1, 0, true)]
+    [InlineData(-2, null, false)]
+    [InlineData(-2, -1, false)]
+    public async Task IsOngoing_FromTheStartDateThroughTheLastDay(int startsInDays, int? endsInDays, bool expected)
+    {
+        // Arrange
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithStartDate(today.AddDays(startsInDays))
+            .WithEndDate(endsInDays is int days ? today.AddDays(days) : null)
+            .Build();
+        HttpResponseMessage createResponse = await _authorizedClient.PostAsJsonAsync(
+            "/meets", command, CancellationToken.None);
+        createResponse.EnsureSuccessStatusCode();
+        string slug = createResponse.Headers.Location!.ToString().TrimStart('/');
+
+        try
+        {
+            // Act
+            MeetDetails? result = await _httpClient.GetFromJsonAsync<MeetDetails>(
+                $"{BasePath}/{slug}",
+                CancellationToken.None);
+
+            // Assert
+            result.ShouldNotBeNull();
+            result.IsOngoing.ShouldBe(expected);
+        }
+        finally
+        {
+            await _authorizedClient.DeleteAsync($"/meets/{slug}", CancellationToken.None);
+        }
+    }
 }

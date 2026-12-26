@@ -73,3 +73,8 @@
 .row-dq {
     background: var(--color-surface-subtle);
 }
+
+/* A row a live update just changed. */
+.row-changed td {
+    background: var(--color-notice-bg);
+}

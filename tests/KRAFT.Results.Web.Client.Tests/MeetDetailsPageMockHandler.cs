@@ -55,7 +55,8 @@ internal sealed class MeetDetailsPageMockHandler(
         IsChampionship: false,
         AgeGroups: ageGroups,
         IsRegistrationOpen: isRegistrationOpen,
-        ShowsRegistrations: showsRegistrations);
+        ShowsRegistrations: showsRegistrations,
+        IsOngoing: false);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
