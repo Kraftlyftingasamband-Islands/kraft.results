@@ -35,6 +35,18 @@ internal static class UserErrors
         Code: "Users.UserNameContainsAt",
         Description: "Username cannot contain '@'");
 
+    internal static readonly Error UserNameTooLong = new(
+        Code: "Users.UserNameTooLong",
+        Description: $"Username cannot be longer than {User.MaximumNameLength} characters");
+
+    internal static readonly Error FirstNameTooLong = new(
+        Code: "Users.FirstNameTooLong",
+        Description: $"First name cannot be longer than {User.MaximumNameLength} characters");
+
+    internal static readonly Error LastNameTooLong = new(
+        Code: "Users.LastNameTooLong",
+        Description: $"Last name cannot be longer than {User.MaximumNameLength} characters");
+
     internal static readonly Error FirstNameEmpty = new(
         Code: "Users.FirstNameEmpty",
         Description: "First name must contain a value");

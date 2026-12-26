@@ -6,6 +6,9 @@ namespace KRAFT.Results.WebApi.Features.Users;
 
 internal sealed class User
 {
+    // Users.Username, Firstname, Lastname and CreatedBy are nvarchar(50).
+    internal const int MaximumNameLength = 50;
+
     // For EF core
     private User()
     {
@@ -116,6 +119,11 @@ internal sealed class User
             return UserErrors.UserNameContainsAt;
         }
 
+        if (userName.Length > MaximumNameLength)
+        {
+            return UserErrors.UserNameTooLong;
+        }
+
         if (string.IsNullOrWhiteSpace(firstName))
         {
             return UserErrors.FirstNameEmpty;
@@ -124,6 +132,16 @@ internal sealed class User
         if (string.IsNullOrWhiteSpace(lastName))
         {
             return UserErrors.LastNameEmpty;
+        }
+
+        if (firstName.Length > MaximumNameLength)
+        {
+            return UserErrors.FirstNameTooLong;
+        }
+
+        if (lastName.Length > MaximumNameLength)
+        {
+            return UserErrors.LastNameTooLong;
         }
 
         if (string.IsNullOrWhiteSpace(password))
