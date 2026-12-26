@@ -15,6 +15,7 @@ public static class AuthServices
         services.AddScoped<JwtAuthenticationStateProvider>();
         services.AddScoped<AuthenticationStateProvider>(provider =>
             provider.GetRequiredService<JwtAuthenticationStateProvider>());
+        services.AddScoped<TokenRenewal>();
         services.AddScoped<MyAthleteState>();
         services.AddScoped<WaitingRequestsState>();
 

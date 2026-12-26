@@ -8,6 +8,9 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
 {
     private static readonly AuthenticationState Anonymous = new(new ClaimsPrincipal(new ClaimsIdentity()));
 
+    // Claims a renewal changes without changing who the user is or what they may do.
+    private static readonly string[] TimeClaims = ["exp", "iat", "nbf"];
+
     private readonly TokenStorageService _tokenStorage;
     private readonly TimeProvider _timeProvider;
     private string? _cachedToken;
@@ -53,6 +56,23 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
         NotifyAuthenticationStateChanged(Task.FromResult(authState));
     }
 
+    // A renewal that changes nothing but the token's times is not an authentication-state change, so open pages are
+    // not re-rendered and their fields keep their values and focus. A renewal that changes the roles is announced.
+    public AuthenticationState MarkUserAsRenewed(string token)
+    {
+        AuthenticationState renewed = BuildAuthenticationState(token);
+        AuthenticationState? current = _cachedState;
+        _cachedToken = token;
+        _cachedState = renewed;
+
+        if (current is null || !SameUser(current, renewed))
+        {
+            NotifyAuthenticationStateChanged(Task.FromResult(renewed));
+        }
+
+        return renewed;
+    }
+
     public void MarkUserAsLoggedOut()
     {
         _cachedToken = null;
@@ -67,6 +87,15 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
 
         return new AuthenticationState(new ClaimsPrincipal(identity));
     }
+
+    private static bool SameUser(AuthenticationState current, AuthenticationState renewed) =>
+        IdentityClaims(current).SequenceEqual(IdentityClaims(renewed));
+
+    private static IEnumerable<(string Type, string Value)> IdentityClaims(AuthenticationState state) =>
+        state.User.Claims
+            .Where(c => !TimeClaims.Contains(c.Type))
+            .Select(c => (c.Type, c.Value))
+            .Order();
 
     private bool HasExpired(AuthenticationState state)
     {
