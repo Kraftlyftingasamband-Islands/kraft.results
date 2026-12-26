@@ -334,6 +334,26 @@ app.MapPut("/users/{userId:int}/club-admin", async (HttpRequest request) =>
         : Results.Text("{\"code\":\"ClubAdmins.LastClubAdmin\",\"description\":\"The user is the club's last admin.\"}", "application/json", statusCode: StatusCodes.Status409Conflict);
 });
 
+// Password reset links: every user gets the same canned link; the token "visual-review-token" works and any
+// other is dead, so both views of the reset page can be loaded.
+const string ResetLinkDead = "{\"code\":\"Users.PasswordResetLinkDead\",\"description\":\"The password reset link has expired or has already been used.\"}";
+app.MapPost("/users/{userId:int}/password-reset-link", () =>
+    Results.Text("{\"token\":\"visual-review-token\",\"expiresAt\":\"2026-12-27T14:05:00Z\"}", "application/json"));
+app.MapPost("/users/password-reset/check", async (HttpRequest request) =>
+{
+    using System.Text.Json.JsonDocument body = await System.Text.Json.JsonDocument.ParseAsync(request.Body);
+    return body.RootElement.GetProperty("token").GetString() == "visual-review-token"
+        ? Results.Ok()
+        : Results.Text(ResetLinkDead, "application/json", statusCode: StatusCodes.Status400BadRequest);
+});
+app.MapPost("/users/password-reset", async (HttpRequest request) =>
+{
+    using System.Text.Json.JsonDocument body = await System.Text.Json.JsonDocument.ParseAsync(request.Body);
+    return body.RootElement.GetProperty("token").GetString() == "visual-review-token"
+        ? Results.Ok()
+        : Results.Text(ResetLinkDead, "application/json", statusCode: StatusCodes.Status400BadRequest);
+});
+
 // The athlete page's claim card follows one claim on visual-review-athlete; POST /visual-review/claim/{offer}
 // sets it directly (0 CanClaim, 1 Waiting, 2 Mine, 3 NotOffered) and POST /visual-review/claims/empty/{bool}
 // empties "Beiðnir".

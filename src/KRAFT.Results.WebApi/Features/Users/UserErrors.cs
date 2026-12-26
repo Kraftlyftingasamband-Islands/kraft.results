@@ -1,4 +1,5 @@
-﻿using KRAFT.Results.WebApi.Abstractions;
+﻿using KRAFT.Results.Contracts;
+using KRAFT.Results.WebApi.Abstractions;
 
 namespace KRAFT.Results.WebApi.Features.Users;
 
@@ -87,6 +88,10 @@ internal static class UserErrors
     internal static readonly Error IncorrectCurrentPassword = new(
         Code: IncorrectCurrentPasswordCode,
         Description: "The current password is incorrect.");
+
+    internal static readonly Error PasswordResetLinkDead = new(
+        Code: ErrorCodes.UsersPasswordResetLinkDead,
+        Description: "The password reset link has expired or has already been used.");
 
     internal static readonly Error PasswordsDoNotMatch = new(
         Code: PasswordsDoNotMatchCode,

@@ -618,8 +618,20 @@ A login token lasts **60 minutes** (`Jwt:ExpirationInMinutes`). While a page is 
 
 - The token carries the time of the login it descends from (`auth_time`); a renewed token keeps it. Renewal is refused (401) **12 hours** after the login, after a password change since the login (`Users.PasswordChangedOn`, compared in whole seconds), for a deleted user, and for a token from before the login time was recorded. A refused renewal leaves the current token to run out, and the usual session-expired flow then sends the user to log in again.
 - A renewed token carries the roles in the database at the time of renewal, so a removed role lasts at most one token lifetime (`docs/adr/0007-club-admin-rights-from-database.md`). When the roles and name are unchanged the page is not re-rendered, so fields keep their values and focus.
-- Only changing the password sets the password-changed time; hashing a legacy plain-text password at login does not.
+- Changing the password and resetting it through a password reset link set the password-changed time; hashing a legacy plain-text password at login does not.
 - The token stays in `sessionStorage`, so closing the tab still logs out. A page asleep past the token's expiry, such as on a closed laptop, logs in again.
+
+### Password reset links
+
+Someone who has forgotten their password gets a **password reset link** from an admin. Until KRAFT sends email, the admin passes the link on.
+
+- An admin creates it on the user edit page ("Búa til hlekk", `POST /users/{userId}/password-reset-link`). The link `/reset-password/{token}` is shown **once**, with "Afrita" and the time it expires; nobody can see it again later.
+- A link works for **24 hours** and **once**. Creating a new link for a user deletes their older links, so only the newest one works. Deleting the user deletes their links.
+- The token is 32 random bytes; only its **SHA-256 hash** is stored (`PasswordResetLinks.TokenHash`), and the token and its hash are never logged. The API takes the token in the request body, never the path. The web host leaves `/reset-password` requests out of its traces.
+- On the reset page the user types the new password twice; it needs **at least 8 characters**. A successful reset sets the password and the password-changed time (so earlier logins can no longer be renewed, see Login renewal), uses up the link, logs out the browser and sends the user to the login page with "Lykilorði hefur verið breytt. Skráðu þig inn með nýja lykilorðinu." A logged-in user can use a link too.
+- An unknown, replaced, used or expired link answers one error, `Users.PasswordResetLinkDead`, and the page shows "Hlekkurinn er útrunninn eða hefur þegar verið notaður. Hafðu samband við KRAFT til að fá nýjan." A failed reset, such as mismatched passwords, leaves the link working.
+- Checking and using a link (`POST /users/password-reset/check`, `POST /users/password-reset`) is anonymous and limited to **30 requests a minute** per visitor address each, as logins are (`RateLimiting:AuthAddress:PermitLimit`).
+- The login page says "Gleymt lykilorð? Hafðu samband við KRAFT."
 
 ## WADA / IPF Reference
 

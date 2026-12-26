@@ -86,6 +86,29 @@ internal sealed class User
         return Result.Success();
     }
 
+    // A reset proves who the user is by the link instead of the current password (DOMAIN.md § User, "Password reset links").
+    internal Result ResetPassword(string newPassword, string confirmNewPassword, DateTime now)
+    {
+        if (newPassword != confirmNewPassword)
+        {
+            return UserErrors.PasswordsDoNotMatch;
+        }
+
+        Result<Password> hashedNewPassword = ValueObjects.Password.Hash(newPassword);
+
+        if (hashedNewPassword.IsFailure)
+        {
+            return Result.Failure(hashedNewPassword.Error);
+        }
+
+        Password = hashedNewPassword.FromResult();
+        PasswordChangedOn = now;
+        ModifiedOn = now;
+        ModifiedBy = Username;
+
+        return Result.Success();
+    }
+
     // The token's login time has whole seconds only, so the change is compared at that precision.
     internal bool PasswordChangedSince(DateTimeOffset loginTime) =>
         PasswordChangedOn is DateTime changedOn

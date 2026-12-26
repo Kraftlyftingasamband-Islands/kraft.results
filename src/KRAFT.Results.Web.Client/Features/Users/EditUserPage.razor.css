@@ -10,3 +10,35 @@
     padding-block-start: 1rem;
     border-block-start: 1px solid var(--color-border);
 }
+
+.reset-link-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.reset-link-row p {
+    flex: 1 1 16rem;
+    margin: 0;
+    font-size: var(--text-base);
+    color: var(--color-text-secondary);
+}
+
+.reset-link {
+    display: flex;
+    gap: 0.5rem;
+    margin-block-start: 1rem;
+}
+
+.reset-link input {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.reset-link-note {
+    margin: 0.5rem 0 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}

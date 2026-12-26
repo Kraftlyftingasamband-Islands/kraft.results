@@ -181,7 +181,7 @@ public sealed class MakeUserUsernameAndEmailUniqueMigrationTests(SqlServerFixtur
             .ToListAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        keys.ShouldBe(["FK_AthleteClaims_Users:SET_NULL:0", "FK_ClubAdmins_Users:SET_NULL:0", "FK_UserRoles_Users:CASCADE:0"]);
+        keys.ShouldBe(["FK_AthleteClaims_Users:SET_NULL:0", "FK_ClubAdmins_Users:SET_NULL:0", "FK_PasswordResetLinks_Users:CASCADE:0", "FK_UserRoles_Users:CASCADE:0"]);
     }
 
     [Fact]

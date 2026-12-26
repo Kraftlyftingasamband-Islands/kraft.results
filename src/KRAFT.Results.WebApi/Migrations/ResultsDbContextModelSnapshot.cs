@@ -1235,6 +1235,41 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.ToTable("UserRoles", "dbo");
                 });
 
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Users.PasswordResetLink", b =>
+                {
+                    b.Property<int>("PasswordResetLinkId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PasswordResetLinkId"));
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<DateTime?>("UsedOn")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PasswordResetLinkId");
+
+                    b.HasIndex(new[] { "TokenHash" }, "IX_PasswordResetLinks_TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "UserId" }, "IX_PasswordResetLinks_UserId");
+
+                    b.ToTable("PasswordResetLinks", "dbo");
+                });
+
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Users.User", b =>
                 {
                     b.Property<int>("UserId")
@@ -1646,6 +1681,16 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Users.PasswordResetLink", b =>
+                {
+                    b.HasOne("KRAFT.Results.WebApi.Features.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_PasswordResetLinks_Users");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.AgeCategories.AgeCategory", b =>
