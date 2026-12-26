@@ -7,7 +7,7 @@
     {
         @* Structural invariant: the placeholder div must remain the img's immediate next
            sibling — the onerror handler uses nextElementSibling to reveal it on load failure. *@
-        <img src="@($"{_teamLogoBaseUrl}/{Filename}{_sizeQuery}")"
+        <img src="@_src"
              alt="@Alt"
              loading="lazy"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
@@ -29,11 +29,6 @@
 </div>
 
 @code {
-    // Servable variants from the legacy image host cache — parameter order is load-bearing.
-    // See DOMAIN.md § Legacy Image Host for the full table.
-    private const string SmallQuery = "?width=64&height=64&crop=auto";
-    private const string LargeQuery = "?width=128&height=128";
-
     [Parameter]
     public string? Filename { get; set; }
 
@@ -53,7 +48,7 @@
     private string _sizeClass = "";
     private string _textClass = "";
     private string _shieldClass = "";
-    private string _sizeQuery = "";
+    private string? _src;
     private bool _isValidFilename;
 
     protected override void OnInitialized()
@@ -75,20 +70,13 @@
         _textClass = hasText && !Shield ? "team-logo--text" : "";
         _shieldClass = hasText && Shield ? "team-logo--shield" : "";
 
-        _sizeQuery = Size switch
+        string variant = Size switch
         {
-            ClubLogoSize.Large => LargeQuery,
-            _ => SmallQuery,
+            ClubLogoSize.Large => LegacyImage.ClubLogoLarge,
+            _ => LegacyImage.ClubLogoSmall,
         };
 
-        _isValidFilename = Filename is not null
-            && !Filename.Contains('/')
-            && !Filename.Contains('\\')
-            && !Filename.Contains(':')
-            && !Filename.Contains('?')
-            && !Filename.Contains('#')
-            && !Filename.Contains(',')
-            && !Filename.Contains(' ')
-            && !Filename.Contains('%');
+        _src = LegacyImage.Src(_teamLogoBaseUrl, Filename, variant);
+        _isValidFilename = _src is not null;
     }
 }

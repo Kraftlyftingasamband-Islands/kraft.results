@@ -16,8 +16,10 @@
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
 @using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.Extensions.Configuration
 
 @inject HttpClient HttpClient
+@inject IConfiguration Configuration
 @inject NavigationManager NavigationManager
 @inject MyAthleteState MyAthleteState
 @inject WaitingRequestsState WaitingRequestsState
@@ -28,6 +30,7 @@
             IReadOnlyList<ProgressionPoint> progression = ProgressionPoint.Series(pageData.Participations, _isClassic);
             bool showProgression = progression.Count >= MinimumProgressionPoints;
         }
+        <LinkPreviewTags Preview="@(LinkPreview.ForAthlete(pageData.Athlete, new Uri(NavigationManager.BaseUri), Configuration["ImageBaseUrl"] ?? string.Empty))" />
         <AuthorizeView Roles="Admin">
             <div class="admin-actions athlete-admin-row">
                 <a href="/athletes/@Slug/edit" class="btn-action" aria-label="Breyta keppanda">

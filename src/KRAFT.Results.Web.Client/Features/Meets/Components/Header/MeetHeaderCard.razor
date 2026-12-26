@@ -123,14 +123,10 @@
 
     protected override void OnParametersSet()
     {
-        string dates = Preview && Meet.StartDate == default ? "Dagsetning vantar" : Dates(Meet);
-        _where = string.IsNullOrWhiteSpace(Meet.Location) ? dates : $"{dates}, {Meet.Location}";
+        _where = Preview && Meet.StartDate == default
+            ? MeetWhereLine.WithLocation("Dagsetning vantar", Meet.Location)
+            : MeetWhereLine.For(Meet);
     }
-
-    private static string Dates(MeetDetails meet) =>
-        meet.EndDate is DateOnly endDate && endDate != meet.StartDate
-            ? $"{DisplayFormat.Date(meet.StartDate)} - {DisplayFormat.Date(endDate)}"
-            : DisplayFormat.Date(meet.StartDate);
 
     // DOMAIN.md § Best lifter: "Stigahæst" for women and "Stigahæstur" for men.
     private static string WinnerLabel(MeetParticipation winner) =>
