@@ -93,7 +93,7 @@ internal sealed class User
 
         if (!Password.IsHashed)
         {
-            Password = ValueObjects.Password.Hash(Password);
+            Password = ValueObjects.Password.HashStored(Password);
         }
 
         if (!Password.Verify(currentPassword))

@@ -98,6 +98,21 @@ public sealed class ChangePasswordPageTests : IDisposable
         navigation.Uri.ShouldBe("http://localhost/");
     }
 
+    [Fact]
+    public void ShowsMinimumLengthMessage_WhenApiAnswersPasswordTooShort()
+    {
+        // Arrange
+        RegisterHttpClient(HttpStatusCode.BadRequest, new ErrorResponse("Password.TooShort", "Password must be at least 8 characters"));
+        IRenderedComponent<ChangePasswordPage> cut = _context.Render<ChangePasswordPage>();
+        FillAllFields(cut);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#change-password-error").TextContent.Trim().ShouldBe("Lykilorð verður að vera a.m.k. 8 stafir."));
+    }
+
     public void Dispose()
     {
         _context.Dispose();

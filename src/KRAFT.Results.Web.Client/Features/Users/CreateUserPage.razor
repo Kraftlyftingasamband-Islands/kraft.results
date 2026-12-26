@@ -74,6 +74,7 @@
                        aria-describedby="@(HasError ? "create-error" : null)"
                        @bind-Value="_model.Password"
                        disabled="@_isLoading" />
+            <ValidationMessage For="@(() => _model.Password)" />
         </div>
 
         </fieldset>
@@ -92,6 +93,8 @@
 </div>
 
 @code {
+    private const string MinimumLengthMessage = "Lykilorð verður að vera a.m.k. 8 stafir.";
+
     private readonly CreateUserModel _model = new();
     private bool _isLoading;
     private bool _saved;
@@ -120,6 +123,13 @@
             if (response.StatusCode == HttpStatusCode.Conflict)
             {
                 _errorMessage = "Notandanafn e\u00f0a t\u00f6lvup\u00f3stfang er \u00feegar \u00ed notkun.";
+                return;
+            }
+
+            if (response.StatusCode == HttpStatusCode.BadRequest
+                && await response.Content.ReadFromJsonAsync<Contracts.ErrorResponse>() is { Code: "Password.TooShort" })
+            {
+                _errorMessage = MinimumLengthMessage;
                 return;
             }
 
@@ -158,6 +168,7 @@
         public string Email { get; set; } = string.Empty;
 
         [Required]
+        [MinLength(8, ErrorMessage = MinimumLengthMessage)]
         public string Password { get; set; } = string.Empty;
 
         public bool IsFilled =>

@@ -61,6 +61,36 @@ public sealed class LoginTests(CollectionFixture fixture)
     }
 
     [Fact]
+    public async Task ReturnsOkAndHashesStoredPassword_WhenStoredPlainTextPasswordHasFewerThanEightCharacters()
+    {
+        // Arrange
+        string username = $"short{Guid.NewGuid():N}"[..20];
+        const string password = "short";
+        await fixture.ExecuteSqlAsync($"INSERT INTO dbo.Users (Username, Password, Email) VALUES ({username}, {password}, {username + "@email.com"})");
+        LoginCommand body = new LoginCommandBuilder()
+            .WithUsername(username)
+            .WithPassword(password)
+            .Build();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _unauthorizedHttpClient.PostAsJsonAsync(Path, body, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            List<string> stored = await fixture.SqlQueryAsync<string>($"SELECT Password AS Value FROM dbo.Users WHERE Username = {username}");
+            Password storedPassword = Password.Parse(stored.ShouldHaveSingleItem());
+            storedPassword.IsHashed.ShouldBeTrue();
+            storedPassword.Verify(password).ShouldBeTrue();
+        }
+        finally
+        {
+            await fixture.ExecuteSqlAsync($"DELETE FROM dbo.Users WHERE Username = {username}");
+        }
+    }
+
+    [Fact]
     public async Task Deserializes()
     {
         // Arrange

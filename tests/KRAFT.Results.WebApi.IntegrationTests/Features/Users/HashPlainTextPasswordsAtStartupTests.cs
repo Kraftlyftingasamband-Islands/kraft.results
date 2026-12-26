@@ -17,6 +17,8 @@ public sealed class HashPlainTextPasswordsAtStartupTests(SqlServerFixture sqlSer
 {
     private const string PlainTextUsername = "plaintextuser";
     private const string PlainTextPassword = "plain.text-password";
+    private const string ShortPlainTextUsername = "shortplaintextuser";
+    private const string ShortPlainTextPassword = "short";
     private const string HashedUsername = "hasheduser";
     private const string BlankUsername = "blankuser";
     private const string SeededModifiedBy = "seed";
@@ -46,6 +48,7 @@ public sealed class HashPlainTextPasswordsAtStartupTests(SqlServerFixture sqlSer
         }
 
         await InsertUserAsync(PlainTextUsername, PlainTextPassword);
+        await InsertUserAsync(ShortPlainTextUsername, ShortPlainTextPassword);
         await InsertUserAsync(HashedUsername, _hashedPassword);
         await InsertUserAsync(BlankUsername, string.Empty);
 
@@ -71,6 +74,18 @@ public sealed class HashPlainTextPasswordsAtStartupTests(SqlServerFixture sqlSer
         Password password = Password.Parse(stored.Password);
         password.IsHashed.ShouldBeTrue();
         password.Verify(PlainTextPassword).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ReplacesShortPlainTextPasswordWithItsHash_WhenApiStarts()
+    {
+        // Act
+        StoredUser stored = await ReadUserAsync(ShortPlainTextUsername);
+
+        // Assert
+        Password password = Password.Parse(stored.Password);
+        password.IsHashed.ShouldBeTrue();
+        password.Verify(ShortPlainTextPassword).ShouldBeTrue();
     }
 
     [Fact]

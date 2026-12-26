@@ -1,9 +1,11 @@
 using System.Net;
+using System.Net.Http.Json;
 
 using AngleSharp.Dom;
 
 using Bunit;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Web.Client.Features.Users;
 
 using Microsoft.AspNetCore.Components;
@@ -125,6 +127,39 @@ public sealed class CreateUserPageTests : IDisposable
         navigation.Uri.ShouldBe("http://localhost/");
     }
 
+    [Fact]
+    public void ShowsMinimumLengthMessageAndDoesNotSave_WhenPasswordHasSevenCharacters()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateUserPage> cut = _context.Render<CreateUserPage>();
+        FillAllFields(cut);
+        cut.Find("#password").Change("1234567");
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.Find(".validation-message").TextContent.Trim().ShouldBe("Lykilorð verður að vera a.m.k. 8 stafir.");
+        navigation.Uri.ShouldBe("http://localhost/");
+    }
+
+    [Fact]
+    public void ShowsMinimumLengthMessage_WhenApiAnswersPasswordTooShort()
+    {
+        // Arrange
+        RegisterHttpClient(HttpStatusCode.BadRequest, new ErrorResponse("Password.TooShort", "Password must be at least 8 characters"));
+        IRenderedComponent<CreateUserPage> cut = _context.Render<CreateUserPage>();
+        FillAllFields(cut);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#create-error").TextContent.Trim().ShouldBe("Lykilorð verður að vera a.m.k. 8 stafir."));
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -140,20 +175,27 @@ public sealed class CreateUserPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(HttpStatusCode postStatus = HttpStatusCode.Created)
+    private void RegisterHttpClient(HttpStatusCode postStatus = HttpStatusCode.Created, ErrorResponse? error = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        StatusHttpMessageHandler handler = new(postStatus);
+        StatusHttpMessageHandler handler = new(postStatus, error);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
     }
 
-    private sealed class StatusHttpMessageHandler(HttpStatusCode status) : HttpMessageHandler
+    private sealed class StatusHttpMessageHandler(HttpStatusCode status, ErrorResponse? error) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            return Task.FromResult(new HttpResponseMessage(status));
+            HttpResponseMessage response = new(status);
+
+            if (error is not null)
+            {
+                response.Content = JsonContent.Create(error);
+            }
+
+            return Task.FromResult(response);
         }
     }
 }

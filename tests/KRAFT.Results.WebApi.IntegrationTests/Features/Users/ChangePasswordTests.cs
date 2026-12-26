@@ -104,6 +104,27 @@ public sealed class ChangePasswordTests(CollectionFixture fixture)
     }
 
     [Fact]
+    public async Task ReturnsBadRequest_WithTooShortCode_WhenNewPasswordHasSevenCharacters()
+    {
+        // Arrange
+        ChangePasswordCommand command = new ChangePasswordCommandBuilder()
+            .WithCurrentPassword(Constants.TestUser.Password)
+            .WithNewPassword("1234567")
+            .WithConfirmNewPassword("1234567")
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(
+            ChangePasswordPath, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe("Password.TooShort");
+    }
+
+    [Fact]
     public async Task ReturnsUnauthorized_WhenNotAuthenticated()
     {
         // Arrange

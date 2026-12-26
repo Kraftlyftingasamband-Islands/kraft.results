@@ -202,6 +202,24 @@ public sealed class CreateUserTests
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task ReturnsBadRequest_WithTooShortCode_WhenPasswordHasSevenCharacters()
+    {
+        // Arrange
+        CreateUserCommand command = new CreateUserCommandBuilder()
+            .WithPassword("1234567")
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe("Password.TooShort");
+    }
+
     private static async Task ShouldBeOneCreatedAndConflictsAsync(HttpResponseMessage[] responses, string conflictCode)
     {
         responses.Count(r => r.StatusCode == HttpStatusCode.Created).ShouldBe(1);

@@ -14,14 +14,14 @@ internal sealed class PlainTextPasswordHasher
     {
         List<User> users = await dbContext.Set<User>().ToListAsync(cancellationToken);
 
-        // Password.Hash refuses a blank value, and IsHashed cannot be translated to SQL.
+        // Password.HashStored refuses a blank value, and IsHashed cannot be translated to SQL.
         List<User> plainTextUsers = users
             .Where(user => !string.IsNullOrWhiteSpace(user.Password.Value) && !user.Password.IsHashed)
             .ToList();
 
         foreach (User user in plainTextUsers)
         {
-            user.Password = Password.Hash(user.Password.Value).FromResult();
+            user.Password = Password.HashStored(user.Password.Value).FromResult();
         }
 
         if (plainTextUsers.Count > 0)

@@ -10,8 +10,11 @@ internal sealed class Password : ValueObject<string>
     private const int SaltSize = 16; // 128 bits
     private const int HashSize = 32; // 256 bits
     private const int Iterations = 100_000;
+    private const int MinimumLength = 8;
 
     private static readonly HashAlgorithmName Algorithm = HashAlgorithmName.SHA512;
+
+    private static readonly Error Empty = new("Password.Empty", "Password cannot be empty");
 
     private Password(string password)
         : base(password)
@@ -50,27 +53,28 @@ internal sealed class Password : ValueObject<string>
 
     internal static Result<Password> Hash(string value)
     {
-        if (Validate(value) is { IsFailure: true } validationResult)
+        if (string.IsNullOrWhiteSpace(value))
         {
-            return validationResult.Error;
+            return Empty;
         }
 
-        byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
-        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(value, salt, Iterations, Algorithm, HashSize);
+        if (value.Length < MinimumLength)
+        {
+            return new Error("Password.TooShort", $"Password must be at least {MinimumLength} characters");
+        }
 
-        string password = $"{Convert.ToHexString(salt)}{Separator}{Convert.ToHexString(hash)}";
-
-        return new Password(password);
+        return HashValue(value);
     }
 
-    internal static Result Validate(string password)
+    // A stored password predates the length rule, so hashing it must not refuse a short one.
+    internal static Result<Password> HashStored(string value)
     {
-        if (string.IsNullOrWhiteSpace(password))
+        if (string.IsNullOrWhiteSpace(value))
         {
-            return new Error("Password.Empty", "Password cannot be empty");
+            return Empty;
         }
 
-        return Result.Success();
+        return HashValue(value);
     }
 
     internal bool Verify(string unhashedPassword)
@@ -87,5 +91,13 @@ internal sealed class Password : ValueObject<string>
         byte[] input = Rfc2898DeriveBytes.Pbkdf2(unhashedPassword, salt, Iterations, Algorithm, hash.Length);
 
         return CryptographicOperations.FixedTimeEquals(hash, input);
+    }
+
+    private static Password HashValue(string value)
+    {
+        byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
+        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(value, salt, Iterations, Algorithm, HashSize);
+
+        return new Password($"{Convert.ToHexString(salt)}{Separator}{Convert.ToHexString(hash)}");
     }
 }
