@@ -16,11 +16,13 @@ public sealed class CreateUserTests
     private const string Path = "/users";
     private const int ConcurrentRequests = 8;
 
+    private readonly CollectionFixture _fixture;
     private readonly HttpClient _authorizedHttpClient;
     private readonly HttpClient _unauthorizedHttpClient;
 
     public CreateUserTests(CollectionFixture fixture)
     {
+        _fixture = fixture;
         _authorizedHttpClient = fixture.CreateAuthorizedHttpClient();
         _unauthorizedHttpClient = fixture.Factory!.CreateClient();
     }
@@ -133,6 +135,53 @@ public sealed class CreateUserTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("@")]
+    [InlineData("name@example.com")]
+    public async Task ReturnsBadRequest_WithErrorCode_WhenUsernameContainsAt(string username)
+    {
+        // Arrange
+        CreateUserCommand command = new CreateUserCommandBuilder()
+            .WithUsername(username)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe("Users.UserNameContainsAt");
+    }
+
+    [Fact]
+    public async Task ReturnsConflict_WithErrorCode_WhenEmailEqualsExistingUsername()
+    {
+        // Arrange
+        string legacyUsername = $"{Guid.NewGuid():N}@example.com";
+        await _fixture.ExecuteSqlAsync($"INSERT INTO dbo.Users (Username, Password) VALUES ({legacyUsername}, {"legacy-password"})");
+        CreateUserCommand command = new CreateUserCommandBuilder()
+            .WithEmail(legacyUsername.ToUpperInvariant())
+            .Build();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+            error.ShouldNotBeNull();
+            error.Code.ShouldBe("Users.EmailExists");
+        }
+        finally
+        {
+            await _fixture.ExecuteSqlAsync($"DELETE FROM dbo.Users WHERE Username = {legacyUsername}");
+        }
     }
 
     [Theory]

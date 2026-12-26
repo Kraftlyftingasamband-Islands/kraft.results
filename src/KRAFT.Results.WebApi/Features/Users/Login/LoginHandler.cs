@@ -27,12 +27,9 @@ internal sealed class LoginHandler
             return UserErrors.InvalidUsernameOrPassword;
         }
 
-        if (await _dbContext.Set<User>()
-            .Include(x => x.UserRoles)
-            .ThenInclude(x => x.Role)
-            .FirstOrDefaultAsync(x => x.Username == command.Username, cancellationToken) is not User user)
+        if (await FindByUsernameOrEmailAsync(command.Username, cancellationToken) is not User user)
         {
-            _logger.LogWarning("Login attempt with invalid username: {Username}", command.Username);
+            _logger.LogWarning("Login attempt with invalid username or e-mail: {Username}", command.Username);
             return UserErrors.InvalidUsernameOrPassword;
         }
 
@@ -53,5 +50,18 @@ internal sealed class LoginHandler
         string token = _tokenProvider.CreateToken(user);
 
         return new AuthenticatedResponse(token, string.Empty);
+    }
+
+    // A username match wins over an e-mail match, so a legacy username that equals another account's
+    // e-mail keeps working (DOMAIN.md § User, "Account identification"). Letter case is ignored by the
+    // database collation.
+    private async Task<User?> FindByUsernameOrEmailAsync(string identifier, CancellationToken cancellationToken)
+    {
+        IQueryable<User> users = _dbContext.Set<User>()
+            .Include(x => x.UserRoles)
+            .ThenInclude(x => x.Role);
+
+        return await users.FirstOrDefaultAsync(x => x.Username == identifier, cancellationToken)
+            ?? await users.FirstOrDefaultAsync(x => x.Email == identifier, cancellationToken);
     }
 }

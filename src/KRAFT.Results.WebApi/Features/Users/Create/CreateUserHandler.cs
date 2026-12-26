@@ -64,7 +64,10 @@ internal sealed class CreateUserHandler
             return UserErrors.UserNameExists;
         }
 
-        if (await _dbContext.Set<User>().AnyAsync(x => x.Email == email.FromResult(), cancellationToken))
+        string newEmail = email.FromResult();
+
+        // An e-mail equal to another account's username would be unreachable at login, where the username wins.
+        if (await _dbContext.Set<User>().AnyAsync(x => x.Email == newEmail || x.Username == newEmail, cancellationToken))
         {
             _logger.LogWarning("User e-mail {Email} already exists", command.Email);
             return UserErrors.EmailExists;

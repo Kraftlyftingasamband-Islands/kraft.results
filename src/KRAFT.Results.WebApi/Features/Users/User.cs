@@ -45,6 +45,12 @@ internal sealed class User
             return UserErrors.UserNameEmpty;
         }
 
+        // Login accepts a username or an e-mail; a username without '@' can never be mistaken for one.
+        if (userName.Contains('@', StringComparison.Ordinal))
+        {
+            return UserErrors.UserNameContainsAt;
+        }
+
         if (string.IsNullOrWhiteSpace(firstName))
         {
             return UserErrors.FirstNameEmpty;

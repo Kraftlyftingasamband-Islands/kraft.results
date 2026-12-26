@@ -43,6 +43,20 @@ public sealed class LoginTests : IDisposable
     }
 
     [Fact]
+    public void LabelsLoginFieldAsUsernameOrEmail()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login");
+
+        // Act
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+
+        // Assert
+        cut.Find("label[for='username']").TextContent.ShouldBe("Notandanafn eða tölvupóstfang");
+    }
+
+    [Fact]
     public void ShowsUnlitLightsBesideTheForm()
     {
         // Arrange

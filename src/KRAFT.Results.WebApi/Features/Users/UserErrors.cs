@@ -31,6 +31,10 @@ internal static class UserErrors
         Code: "Users.UserNameEmpty",
         Description: "Username must contain a value");
 
+    internal static readonly Error UserNameContainsAt = new(
+        Code: "Users.UserNameContainsAt",
+        Description: "Username cannot contain '@'");
+
     internal static readonly Error FirstNameEmpty = new(
         Code: "Users.FirstNameEmpty",
         Description: "First name must contain a value");
