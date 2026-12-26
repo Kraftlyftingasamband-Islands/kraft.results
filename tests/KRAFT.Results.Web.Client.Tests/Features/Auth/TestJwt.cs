@@ -4,10 +4,12 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Auth;
 
 internal static class TestJwt
 {
-    public static string ExpiringAt(DateTimeOffset expiresAt)
+    public static string ExpiringAt(DateTimeOffset expiresAt) => ExpiringAt(expiresAt, "Admin");
+
+    public static string ExpiringAt(DateTimeOffset expiresAt, string role)
     {
         string header = Encode("{\"alg\":\"none\",\"typ\":\"JWT\"}");
-        string payload = Encode($"{{\"unique_name\":\"admin\",\"role\":\"Admin\",\"exp\":{expiresAt.ToUnixTimeSeconds()}}}");
+        string payload = Encode($"{{\"unique_name\":\"admin\",\"role\":\"{role}\",\"exp\":{expiresAt.ToUnixTimeSeconds()}}}");
 
         return $"{header}.{payload}.signature";
     }

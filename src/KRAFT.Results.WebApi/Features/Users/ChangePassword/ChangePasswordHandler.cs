@@ -11,12 +11,14 @@ internal sealed class ChangePasswordHandler
     private readonly ILogger<ChangePasswordHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly IHttpContextService _httpContextService;
+    private readonly TimeProvider _timeProvider;
 
-    public ChangePasswordHandler(ILogger<ChangePasswordHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService)
+    public ChangePasswordHandler(ILogger<ChangePasswordHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
     {
         _logger = logger;
         _dbContext = dbContext;
         _httpContextService = httpContextService;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Result> Handle(ChangePasswordCommand command, CancellationToken cancellationToken)
@@ -30,7 +32,7 @@ internal sealed class ChangePasswordHandler
 
         User user = userResult.FromResult();
 
-        Result result = user.ChangePassword(command.CurrentPassword, command.NewPassword, command.ConfirmNewPassword);
+        Result result = user.ChangePassword(command.CurrentPassword, command.NewPassword, command.ConfirmNewPassword, _timeProvider.GetUtcNow().UtcDateTime);
 
         if (result.IsFailure)
         {

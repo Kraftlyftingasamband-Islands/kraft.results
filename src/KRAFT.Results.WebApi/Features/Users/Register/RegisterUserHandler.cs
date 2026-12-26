@@ -12,12 +12,14 @@ internal sealed class RegisterUserHandler
     private readonly ILogger<RegisterUserHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly TokenProvider _tokenProvider;
+    private readonly TimeProvider _timeProvider;
 
-    public RegisterUserHandler(ILogger<RegisterUserHandler> logger, ResultsDbContext dbContext, TokenProvider tokenProvider)
+    public RegisterUserHandler(ILogger<RegisterUserHandler> logger, ResultsDbContext dbContext, TokenProvider tokenProvider, TimeProvider timeProvider)
     {
         _logger = logger;
         _dbContext = dbContext;
         _tokenProvider = tokenProvider;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Result<AuthenticatedResponse>> Handle(RegisterUserCommand command, CancellationToken cancellationToken)
@@ -79,6 +81,6 @@ internal sealed class RegisterUserHandler
 
         _logger.LogInformation("User {Username} registered", command.UserName);
 
-        return new AuthenticatedResponse(_tokenProvider.CreateToken(user), string.Empty);
+        return new AuthenticatedResponse(_tokenProvider.CreateToken(user, _timeProvider.GetUtcNow()), string.Empty);
     }
 }

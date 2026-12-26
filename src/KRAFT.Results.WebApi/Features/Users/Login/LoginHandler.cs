@@ -12,12 +12,14 @@ internal sealed class LoginHandler
     private readonly ILogger<LoginHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly TokenProvider _tokenProvider;
+    private readonly TimeProvider _timeProvider;
 
-    public LoginHandler(ILogger<LoginHandler> logger, ResultsDbContext dbContext, TokenProvider tokenProvider)
+    public LoginHandler(ILogger<LoginHandler> logger, ResultsDbContext dbContext, TokenProvider tokenProvider, TimeProvider timeProvider)
     {
         _logger = logger;
         _dbContext = dbContext;
         _tokenProvider = tokenProvider;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Result<AuthenticatedResponse>> Handle(LoginCommand command, CancellationToken cancellationToken)
@@ -47,7 +49,7 @@ internal sealed class LoginHandler
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        string token = _tokenProvider.CreateToken(user);
+        string token = _tokenProvider.CreateToken(user, _timeProvider.GetUtcNow());
 
         return new AuthenticatedResponse(token, string.Empty);
     }

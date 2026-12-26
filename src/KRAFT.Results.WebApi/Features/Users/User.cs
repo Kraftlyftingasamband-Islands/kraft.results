@@ -43,6 +43,9 @@ internal sealed class User
     // (DOMAIN.md § User, "Self-registered accounts").
     public bool IsSelfRegistered { get; private set; }
 
+    // A login from before this time can no longer be renewed (DOMAIN.md § User, "Login renewal").
+    public DateTime? PasswordChangedOn { get; private set; }
+
     public ICollection<UserRole> UserRoles { get; } = [];
 
     internal static Result<User> Create(User creator, string userName, string firstName, string lastName, Email email, Password password) =>
@@ -51,7 +54,7 @@ internal sealed class User
     internal static Result<User> Register(string userName, string firstName, string lastName, Email email, Password password) =>
         New(userName, userName, firstName, lastName, email, password, isSelfRegistered: true);
 
-    internal Result ChangePassword(string currentPassword, string newPassword, string confirmNewPassword)
+    internal Result ChangePassword(string currentPassword, string newPassword, string confirmNewPassword, DateTime now)
     {
         if (newPassword != confirmNewPassword)
         {
@@ -76,11 +79,17 @@ internal sealed class User
         }
 
         Password = hashedNewPassword.FromResult();
-        ModifiedOn = DateTime.UtcNow;
+        PasswordChangedOn = now;
+        ModifiedOn = now;
         ModifiedBy = Username;
 
         return Result.Success();
     }
+
+    // The token's login time has whole seconds only, so the change is compared at that precision.
+    internal bool PasswordChangedSince(DateTimeOffset loginTime) =>
+        PasswordChangedOn is DateTime changedOn
+        && new DateTimeOffset(DateTime.SpecifyKind(changedOn, DateTimeKind.Utc)).ToUnixTimeSeconds() > loginTime.ToUnixTimeSeconds();
 
     // Not an edit of the user, so ModifiedOn and ModifiedBy stay as they were.
     internal void MarkAnswersSeen(DateTime now) => AnswersSeenOn = now;

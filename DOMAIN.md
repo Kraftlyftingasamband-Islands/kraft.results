@@ -612,6 +612,15 @@ Anyone can create an account on `/register` (`POST /users/register`, no login ne
 - On success the API returns a token and the page signs the user in and sends them to `returnUrl` when it is a local path (starts with `/`, not `//`), otherwise to `/`. A signed-in user opening `/register` is sent there at once. The login page links to it ("Ertu ekki með aðgang? Stofna aðgang") and it links back ("Ertu með aðgang? Skrá inn"), both passing `returnUrl` on.
 - **Limit:** 20 registrations an hour from one visitor address (`RateLimiting:Register:PermitLimit`, `RateLimiting:Register:WindowMinutes`), counted whether they succeed or not; the 21st answers 429 and the page shows "Of margar tilraunir. Reyndu aftur eftir eina klukkustund."
 
+### Login renewal
+
+A login token lasts **60 minutes** (`Jwt:ExpirationInMinutes`). While a page is open, it replaces the token with a new 60-minute one when under **10 minutes** remain (`POST /users/renew`), without a redirect or a reload, so someone entering results during a meet is not signed out.
+
+- The token carries the time of the login it descends from (`auth_time`); a renewed token keeps it. Renewal is refused (401) **12 hours** after the login, after a password change since the login (`Users.PasswordChangedOn`, compared in whole seconds), for a deleted user, and for a token from before the login time was recorded. A refused renewal leaves the current token to run out, and the usual session-expired flow then sends the user to log in again.
+- A renewed token carries the roles in the database at the time of renewal, so a removed role lasts at most one token lifetime (`docs/adr/0007-club-admin-rights-from-database.md`). When the roles and name are unchanged the page is not re-rendered, so fields keep their values and focus.
+- Only changing the password sets the password-changed time; hashing a legacy plain-text password at login does not.
+- The token stays in `sessionStorage`, so closing the tab still logs out. A page asleep past the token's expiry, such as on a closed laptop, logs in again.
+
 ## WADA / IPF Reference
 
 KRAFT (Icelandic Powerlifting Federation) follows IPF rules, which implement the WADA Code. Anti-doping oversight for Icelandic athletes is handled by **Lyfjaeftirlit Islands** (Icelandic Anti-Doping Authority). KRAFT does not maintain independent ban rules.
