@@ -9,6 +9,7 @@ using KRAFT.Results.Contracts.Claims;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Athletes;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
+using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -199,6 +200,7 @@ public sealed class AthleteClaimTests : IDisposable
             .Build());
         _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
         _context.Services.AddScoped<MyAthleteState>();
+        _context.Services.AddScoped<WaitingRequestsState>();
         BunitAuthorizationContext authorization = _context.AddAuthorization();
 
         if (signedIn)

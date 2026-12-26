@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 
 using Bunit;
 using Bunit.TestDoubles;
@@ -22,7 +22,8 @@ public sealed class WaitingRequestsStreamTests : IDisposable
 
     // The stream runs in the background, which a busy machine can slow beyond bUnit's one-second default.
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
-    private static readonly WaitingRequestCounts Two = new(new WaitingRequestCount(2, null), null, "r1");
+    private static readonly UnseenAnswer RejectedClaim = new(UnseenAnswerKind.ClaimRejected, null, null, null, null, null, null, null, "jon-jonsson", "Jón Jónsson");
+    private static readonly WaitingRequestCounts Two = new(new WaitingRequestCount(2, null), null, "r1", []);
 
     private readonly BunitContext _context = new();
     private readonly ManualTimeProvider _clock = new();
@@ -38,7 +39,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         WaitUntil(() => _handler!.Streams.Count == 1);
 
         // Act
-        _handler!.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(3, null), null, string.Empty));
+        _handler!.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(3, null), null, string.Empty, []));
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("3"), Patience);
@@ -78,7 +79,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
     }
 
     [Fact]
-    public async Task OpensNoStream_ForUserWhoIsNoKindOfAdmin()
+    public async Task OpensNoStream_ForUserWhoIsNoKindOfAdminAndHasNoAthleteClaimOrAnswer()
     {
         // Arrange
         Register(PlainUser);
@@ -89,6 +90,123 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         // Assert
         await LoadedAsync();
         _handler!.StreamsAsked.ShouldBe(0);
+    }
+
+    [Fact]
+    public void OpensTheStream_ForLinkedAthlete()
+    {
+        // Arrange
+        Register(new CurrentUser(new CurrentUserAthlete("anna-jonsdottir", "Anna Jónsdóttir"), null, null));
+
+        // Act
+        RenderCount();
+
+        // Assert
+        WaitUntil(() => _handler!.Streams.Count == 1);
+    }
+
+    [Fact]
+    public void OpensTheStream_ForUserWithAWaitingClaim()
+    {
+        // Arrange
+        Register(new CurrentUser(null, null, new CurrentUserClaim("anna-jonsdottir", "Anna Jónsdóttir", true)));
+
+        // Act
+        RenderCount();
+
+        // Assert
+        WaitUntil(() => _handler!.Streams.Count == 1);
+    }
+
+    [Fact]
+    public void OpensTheStream_ForUserWithUnseenAnswers()
+    {
+        // Arrange
+        Register(PlainUser, counts: Two with { Answers = [RejectedClaim] });
+
+        // Act
+        RenderCount();
+
+        // Assert
+        WaitUntil(() => _handler!.Streams.Count == 1);
+    }
+
+    [Fact]
+    public async Task Total_CountsTheUnseenAnswers()
+    {
+        // Arrange
+        Register(PlainUser, counts: Two with { Answers = [RejectedClaim] });
+
+        // Act
+        RenderCount();
+
+        // Assert
+        await LoadedAsync();
+        _context.Services.GetRequiredService<WaitingRequestsState>().Total.ShouldBe(3);
+    }
+
+    [Fact]
+    public void ReloadsTheUser_WhenAnApprovedClaimArrives()
+    {
+        // Arrange
+        Register(new CurrentUser(null, null, new CurrentUserClaim("anna-jonsdottir", "Anna Jónsdóttir", true)));
+        RenderCount();
+        WaitUntil(() => _handler!.Streams.Count == 1);
+        int asked = _handler!.MeAsked;
+
+        // Act
+        _handler.Latest.Send(Two with { Answers = [RejectedClaim with { Kind = UnseenAnswerKind.ClaimApproved }] });
+
+        // Assert
+        WaitUntil(() => _handler.MeAsked == asked + 1);
+    }
+
+    [Fact]
+    public async Task MarkingAnswersSeen_TellsTheServer_AndReadsTheNumbersAgain()
+    {
+        // Arrange
+        Register(PlainUser, counts: Two with { Answers = [RejectedClaim] });
+        RenderCount();
+        await LoadedAsync();
+        WaitingRequestsState state = _context.Services.GetRequiredService<WaitingRequestsState>();
+        _handler!.Counts = Two;
+
+        // Act
+        await state.MarkAnswersSeenAsync();
+
+        // Assert
+        _handler.AnswersSeenPosted.ShouldBe(1);
+        state.Answers.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task OpeningTheClaimedAthletesPage_MarksTheClaimAnswerSeen()
+    {
+        // Arrange
+        Register(PlainUser, counts: Two with { Answers = [RejectedClaim] });
+        RenderCount();
+        WaitingRequestsState state = _context.Services.GetRequiredService<WaitingRequestsState>();
+
+        // Act
+        await state.MarkClaimAnswerSeenAsync(RejectedClaim.AthleteSlug!);
+
+        // Assert
+        _handler!.AnswersSeenPosted.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task OpeningAnotherAthletesPage_LeavesTheClaimAnswerUnseen()
+    {
+        // Arrange
+        Register(PlainUser, counts: Two with { Answers = [RejectedClaim] });
+        RenderCount();
+        WaitingRequestsState state = _context.Services.GetRequiredService<WaitingRequestsState>();
+
+        // Act
+        await state.MarkClaimAnswerSeenAsync("someone-else");
+
+        // Assert
+        _handler!.AnswersSeenPosted.ShouldBe(0);
     }
 
     [Fact]
@@ -140,7 +258,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         _handler!.Latest.Body.Drop();
         AdvanceOnceWaiting(TimeSpan.FromSeconds(1.3));
         WaitUntil(() => _handler.Streams.Count == 2);
-        _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(4, null), null, string.Empty));
+        _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(4, null), null, string.Empty, []));
         cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("4"), Patience);
 
         // Act
@@ -208,10 +326,10 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         WaitUntil(() => _handler!.Streams.Count == 1);
         TaskCompletionSource hold = new();
         _handler!.HoldCounts = hold.Task;
-        _handler.Counts = new WaitingRequestCounts(new WaitingRequestCount(1, null), null, string.Empty);
+        _handler.Counts = new WaitingRequestCounts(new WaitingRequestCount(1, null), null, string.Empty, []);
         WaitingRequestsState state = _context.Services.GetRequiredService<WaitingRequestsState>();
         Task olderAnswer = state.RefreshAsync();
-        _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(5, null), null, string.Empty));
+        _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(5, null), null, string.Empty, []));
         await cut.WaitForAssertionAsync(() => state.Count(WaitingRequestKind.Club).ShouldBe(5), Patience);
 
         // Act
@@ -248,9 +366,9 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         _context.Render<MenuWaitingCount>(parameters => parameters.Add(p => p.Kind, WaitingRequestKind.Club));
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void Register(CurrentUser me, bool admin = false, bool signedIn = true, HttpStatusCode streamStatus = HttpStatusCode.OK)
+    private void Register(CurrentUser me, bool admin = false, bool signedIn = true, HttpStatusCode streamStatus = HttpStatusCode.OK, WaitingRequestCounts? counts = null)
     {
-        _handler = new StreamingWaitingRequestsHandler(me) { Counts = Two, StreamStatus = streamStatus };
+        _handler = new StreamingWaitingRequestsHandler(me) { Counts = counts ?? Two, StreamStatus = streamStatus };
         _context.Services.AddSingleton(new HttpClient(_handler) { BaseAddress = new Uri("http://localhost") });
         _context.Services.AddSingleton<TimeProvider>(_clock);
         _context.Services.AddScoped<MyAthleteState>();

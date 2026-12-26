@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequests;
 
+// Every caller also gets their unseen answers as an athlete (UnseenAnswers).
 // Each number counts exactly what the page it leads to lists: "Mitt félag" for the club, and the section
 // "Bíða svars frá KRAFT" on "Beiðnir" for KRAFT. Club admin rights come from the database, never the token
 // (docs/adr/0007-club-admin-rights-from-database.md).
@@ -37,7 +38,10 @@ internal sealed class GetMyWaitingRequestsHandler(
             return callerResult.Error;
         }
 
-        ClubAdmin? appointment = await dbContext.GetActiveClubAdminAsync(callerResult.FromResult().UserId, cancellationToken);
+        User caller = callerResult.FromResult();
+        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        IReadOnlyList<UnseenAnswer> answers = await UnseenAnswers.LoadAsync(dbContext, caller, now, cancellationToken);
+        ClubAdmin? appointment = await dbContext.GetActiveClubAdminAsync(caller.UserId, cancellationToken);
         bool isGlobalAdmin = httpContextService.IsInRole("Admin");
         HashSet<string> answerable = [];
         WaitingRequestCount? club = null;
@@ -45,10 +49,10 @@ internal sealed class GetMyWaitingRequestsHandler(
 
         if (appointment is null && !isGlobalAdmin)
         {
-            return new WaitingRequestCounts(club, kraft, RevisionOf(answerable));
+            return new WaitingRequestCounts(club, kraft, RevisionOf(answerable), answers);
         }
 
-        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        DateOnly today = DateOnly.FromDateTime(now);
         IReadOnlyList<WaitingNominationRequestRow> requestRows = await WaitingNominationRequests.LoadAsync(dbContext, today, cancellationToken);
 
         if (appointment is not null)
@@ -68,7 +72,7 @@ internal sealed class GetMyWaitingRequestsHandler(
             answerable.UnionWith(requestRows.Select(r => RequestToken(r.Request.NominationId)));
         }
 
-        return new WaitingRequestCounts(club, kraft, RevisionOf(answerable));
+        return new WaitingRequestCounts(club, kraft, RevisionOf(answerable), answers);
     }
 
     private static string ClaimToken(int claimId) => $"claim:{claimId.ToString(CultureInfo.InvariantCulture)}";

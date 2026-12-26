@@ -9,6 +9,7 @@ using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequests;
 using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequestsStream;
 using KRAFT.Results.WebApi.Features.Users.Infrastructure;
 using KRAFT.Results.WebApi.Features.Users.Login;
+using KRAFT.Results.WebApi.Features.Users.MarkAnswersSeen;
 using KRAFT.Results.WebApi.Features.Users.Update;
 
 namespace KRAFT.Results.WebApi.Features.Users;
@@ -28,6 +29,7 @@ internal static class UserServices
         services.AddScoped<ChangePasswordHandler>();
         services.AddScoped<GetMeHandler>();
         services.AddScoped<GetMyWaitingRequestsHandler>();
+        services.AddScoped<MarkAnswersSeenHandler>();
         services.AddSingleton<WaitingRequestsSignal>();
         services.AddScoped<GetMyWaitingRequestsStreamHandler>();
         services.AddScoped<WaitingRequestsChangeInterceptor>();

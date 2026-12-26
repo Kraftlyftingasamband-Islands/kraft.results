@@ -1,11 +1,16 @@
 @implements IDisposable
 @inject WaitingRequestsState WaitingRequestsState
 
-<WaitingCountBadge Count="WaitingRequestsState.Count(Kind)" />
+<WaitingCountBadge Count="Count" Label="@(Kind == WaitingRequestKind.Answers ? WaitingRequestsText.NewAnswers(Count) : null)" OnLight="OnLight" />
 
 @code {
     [Parameter, EditorRequired]
     public WaitingRequestKind Kind { get; set; }
+
+    [Parameter]
+    public bool OnLight { get; set; }
+
+    private int Count => WaitingRequestsState.Count(Kind);
 
     protected override async Task OnInitializedAsync()
     {

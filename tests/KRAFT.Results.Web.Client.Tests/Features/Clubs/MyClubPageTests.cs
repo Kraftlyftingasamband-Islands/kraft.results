@@ -712,7 +712,7 @@ public sealed class MyClubPageTests : IDisposable
                 return path switch
                 {
                     "/users/me" => Ok(new CurrentUser(null, _club, null)),
-                    WaitingRequestsPath => Ok(new WaitingRequestCounts(null, null, $"r{_revision}")),
+                    WaitingRequestsPath => Ok(new WaitingRequestCounts(null, null, $"r{_revision}", [])),
                     _ => Ok(_panel),
                 };
             }

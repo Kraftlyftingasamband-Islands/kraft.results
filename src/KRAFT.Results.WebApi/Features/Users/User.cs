@@ -33,6 +33,9 @@ internal sealed class User
 
     public int? FacebookUserId { get; private set; }
 
+    // Answers to the user as an athlete made after this time are unseen (DOMAIN.md § Registration, "Svör til keppanda").
+    public DateTime AnswersSeenOn { get; private set; }
+
     public ICollection<UserRole> UserRoles { get; } = [];
 
     internal static Result<User> Create(User creator, string userName, string firstName, string lastName, Email email, Password password)
@@ -57,6 +60,8 @@ internal sealed class User
             return UserErrors.PasswordEmpty;
         }
 
+        DateTime now = DateTime.UtcNow;
+
         User user = new()
         {
             Username = userName,
@@ -64,8 +69,9 @@ internal sealed class User
             Lastname = lastName,
             Email = email,
             Password = password,
-            CreatedOn = DateTime.UtcNow,
+            CreatedOn = now,
             CreatedBy = creator.Username,
+            AnswersSeenOn = now,
         };
 
         return user;
@@ -101,6 +107,9 @@ internal sealed class User
 
         return Result.Success();
     }
+
+    // Not an edit of the user, so ModifiedOn and ModifiedBy stay as they were.
+    internal void MarkAnswersSeen(DateTime now) => AnswersSeenOn = now;
 
     internal Result Update(User modifier, string firstName, string lastName, Email email)
     {

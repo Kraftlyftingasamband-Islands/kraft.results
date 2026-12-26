@@ -74,7 +74,7 @@ internal sealed class WaitingRequestsChangeInterceptor(WaitingRequestsSignal sig
 
     private static bool CanChangeNumbers(EntityEntry entry) =>
         entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
-        && entry.Entity is Nomination or AthleteClaim or ClubAdmin or ClubHistoryEntry or Meet;
+        && entry.Entity is Nomination or AthleteClaim or ClubAdmin or ClubHistoryEntry or Meet or User;
 
     private void NoteChanges(DbContext? context)
     {

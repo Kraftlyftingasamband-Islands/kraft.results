@@ -12,3 +12,8 @@
     font: 700 var(--text-xs) / 1 var(--font-body);
     font-variant-numeric: tabular-nums;
 }
+
+.waiting-count--on-light {
+    background: var(--color-primary);
+    color: var(--color-white);
+}

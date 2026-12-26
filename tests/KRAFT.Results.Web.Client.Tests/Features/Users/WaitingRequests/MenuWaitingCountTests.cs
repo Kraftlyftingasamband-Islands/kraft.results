@@ -1,4 +1,4 @@
-using Bunit;
+﻿using Bunit;
 using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts.Users;
@@ -24,7 +24,7 @@ public sealed class MenuWaitingCountTests : IDisposable
     public void ShowsClubCount_WithItsMeaningForScreenReaders()
     {
         // Arrange
-        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty));
+        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty, []));
 
         // Act
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
@@ -38,7 +38,7 @@ public sealed class MenuWaitingCountTests : IDisposable
     public void ShowsKraftCount_InTheSingular()
     {
         // Arrange
-        Register(PlainUser, new WaitingRequestCounts(null, new WaitingRequestCount(1, null), string.Empty), admin: true);
+        Register(PlainUser, new WaitingRequestCounts(null, new WaitingRequestCount(1, null), string.Empty, []), admin: true);
 
         // Act
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Kraft);
@@ -52,7 +52,7 @@ public sealed class MenuWaitingCountTests : IDisposable
     public void ShowsNothing_WhenNothingWaits()
     {
         // Arrange
-        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(0, null), null, string.Empty));
+        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(0, null), null, string.Empty, []));
 
         // Act
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
@@ -66,7 +66,7 @@ public sealed class MenuWaitingCountTests : IDisposable
     public void ShowsNothing_WhenTheCountFails()
     {
         // Arrange
-        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty), fails: true);
+        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty, []), fails: true);
 
         // Act
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
@@ -77,25 +77,39 @@ public sealed class MenuWaitingCountTests : IDisposable
     }
 
     [Fact]
-    public void NeverAsks_ForUserWhoIsNoKindOfAdmin()
+    public void ShowsNoClubCount_ForUserWhoIsNoKindOfAdmin()
     {
         // Arrange
-        Register(PlainUser, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty));
+        Register(PlainUser, new WaitingRequestCounts(null, null, string.Empty, []));
 
         // Act
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Paths.ShouldContain("/users/me"));
-        _handler!.WaitingRequestsAsked.ShouldBe(0);
+        cut.WaitForAssertion(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsAnswerCount_WithItsMeaningForScreenReaders()
+    {
+        // Arrange
+        UnseenAnswer answer = new(UnseenAnswerKind.ClaimRejected, null, null, null, null, null, null, null, "jon-jonsson", "Jón Jónsson");
+        Register(PlainUser, new WaitingRequestCounts(null, null, string.Empty, [answer, answer with { AthleteSlug = "anna" }]));
+
+        // Act
+        IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Answers);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("2"));
+        cut.Find(".waiting-count").GetAttribute("aria-label").ShouldBe("2 ný svör");
     }
 
     [Fact]
     public void NeverAsks_ForVisitor()
     {
         // Arrange
-        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty), signedIn: false);
+        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty, []), signedIn: false);
 
         // Act
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
@@ -109,10 +123,10 @@ public sealed class MenuWaitingCountTests : IDisposable
     public void Refreshes_WhenAPageIsOpened()
     {
         // Arrange
-        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty));
+        Register(ClubAdmin, new WaitingRequestCounts(new WaitingRequestCount(2, null), null, string.Empty, []));
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
         cut.WaitForAssertion(() => cut.Find(".waiting-count").TextContent.ShouldBe("2"));
-        _handler!.Counts = new WaitingRequestCounts(new WaitingRequestCount(1, null), null, string.Empty);
+        _handler!.Counts = new WaitingRequestCounts(new WaitingRequestCount(1, null), null, string.Empty, []);
 
         // Act
         _context.Services.GetRequiredService<NavigationManager>().NavigateTo("/my-club");

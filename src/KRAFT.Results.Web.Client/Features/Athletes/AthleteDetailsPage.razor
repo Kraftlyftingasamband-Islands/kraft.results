@@ -1,4 +1,4 @@
-@page "/athletes/{slug}"
+﻿@page "/athletes/{slug}"
 
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Athletes
@@ -14,11 +14,13 @@
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Progression
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Registrations
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
+@using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
 @using Microsoft.AspNetCore.Components.Routing
 
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 @inject MyAthleteState MyAthleteState
+@inject WaitingRequestsState WaitingRequestsState
 
 <DataLoader @key="Slug" T="AthletePageData" Loader="LoadAsync" Noun="keppanda" OnLoaded="SelectInitialEquipment">
     <ChildContent Context="pageData">
@@ -240,8 +242,6 @@
         await LoadClaimStateAsync(Slug);
     }
 
-    private AthleteClaimState? ClaimStateFor(string slug) => _claimStateSlug == slug ? _claimState : null;
-
     private async Task LoadClaimStateAsync(string slug)
     {
         if (AuthenticationState is null || (await AuthenticationState).User.Identity?.IsAuthenticated != true)
@@ -249,6 +249,14 @@
             return;
         }
 
+        await ReadClaimStateAsync(slug);
+        await WaitingRequestsState.MarkClaimAnswerSeenAsync(slug);
+    }
+
+    private AthleteClaimState? ClaimStateFor(string slug) => _claimStateSlug == slug ? _claimState : null;
+
+    private async Task ReadClaimStateAsync(string slug)
+    {
         try
         {
             HttpResponseMessage response = await HttpClient.GetAsync($"/athletes/{slug}/claim");

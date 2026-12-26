@@ -558,7 +558,7 @@ public sealed class ClaimsPageTests : IDisposable
             if (path == "/users/me/waiting-requests")
             {
                 WaitingRequestCount kraft = new(waiting.Count(c => !c.WaitsOnClub) + meetRequests.Count, null);
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new WaitingRequestCounts(null, kraft, Revision())) });
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new WaitingRequestCounts(null, kraft, Revision(), [])) });
             }
 
             if (path == "/nomination-requests/waiting-on-kraft")

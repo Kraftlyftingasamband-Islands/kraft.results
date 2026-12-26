@@ -1,0 +1,9 @@
+[
+  {"kind":0,"meetSlug":"visual-review-upcoming","meetTitle":"Bikarmeistaramót í kraftlyftingum","startDate":"2027-03-20","ageCategory":"Opinn flokkur","weightCategory":"69","reason":null,"answerBy":null,"athleteSlug":"visual-review-athlete","athleteName":null},
+  {"kind":1,"meetSlug":"visual-review-registered","meetTitle":"Opið mót í kraftlyftingum","startDate":"2027-02-13","ageCategory":"Opinn flokkur","weightCategory":"69","reason":"Liðið er fullt","answerBy":null,"athleteSlug":"visual-review-athlete","athleteName":null},
+  {"kind":2,"meetSlug":"visual-review-meet","meetTitle":"Íslandsmeistaramót í klassískum kraftlyftingum","startDate":"2027-02-27","ageCategory":"Opinn flokkur","weightCategory":"69","reason":null,"answerBy":"2027-02-06","athleteSlug":"visual-review-athlete","athleteName":null},
+  {"kind":4,"meetSlug":"visual-review-open-and-age-classes","meetTitle":"Vormót í bekkpressu","startDate":"2027-04-10","ageCategory":"Opinn flokkur","weightCategory":"69","reason":"Keppnisgjald var ekki greitt fyrir skráningarfrest, svo skráningin var fjarlægð","answerBy":null,"athleteSlug":"visual-review-athlete","athleteName":null},
+  {"kind":3,"meetSlug":"visual-review-international","meetTitle":"Haustmót í réttstöðulyftu","startDate":"2027-05-08","ageCategory":"Opinn flokkur","weightCategory":"69","reason":null,"answerBy":null,"athleteSlug":"visual-review-athlete","athleteName":null},
+  {"kind":5,"meetSlug":null,"meetTitle":null,"startDate":null,"ageCategory":null,"weightCategory":null,"reason":null,"answerBy":null,"athleteSlug":"visual-review-athlete","athleteName":"Sigríður Jónsdóttir"},
+  {"kind":6,"meetSlug":null,"meetTitle":null,"startDate":null,"ageCategory":null,"weightCategory":null,"reason":null,"answerBy":null,"athleteSlug":"visual-review-athlete","athleteName":"Sigríður Jónsdóttir"}
+]
