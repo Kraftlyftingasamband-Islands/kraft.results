@@ -112,6 +112,18 @@ public sealed class DisplayFormatTests
         result.ShouldBe("15.03.2024");
     }
 
+    [Theory]
+    [InlineData(14, 5, "14:05")]
+    [InlineData(9, 0, "09:00")]
+    public void WhenTimeFormatted_UsesTwentyFourHourClockWithColon(int hour, int minute, string expected)
+    {
+        // Act
+        string result = DisplayFormat.Time(new DateTime(2026, 12, 27, hour, minute, 0, DateTimeKind.Utc));
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
     [Fact]
     public void WhenDateTimeFormatted_UsesIcelandicDotSeparatedDate()
     {

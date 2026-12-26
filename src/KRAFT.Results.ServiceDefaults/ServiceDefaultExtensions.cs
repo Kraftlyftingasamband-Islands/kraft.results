@@ -17,6 +17,7 @@ public static class ServiceDefaultExtensions
 {
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
+    private const string ResetPasswordPath = "/reset-password";
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
@@ -60,10 +61,11 @@ public static class ServiceDefaultExtensions
                 tracing.AddSource(builder.Environment.ApplicationName)
                     .AddAspNetCoreInstrumentation(tracing =>
 
-                        // Exclude health check requests from tracing
+                        // Exclude health check requests from tracing, and reset-password pages, whose path holds a password reset token.
                         tracing.Filter = context =>
                             !context.Request.Path.StartsWithSegments(HealthEndpointPath, StringComparison.InvariantCulture)
-                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath, StringComparison.InvariantCulture))
+                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath, StringComparison.InvariantCulture)
+                            && !context.Request.Path.StartsWithSegments(ResetPasswordPath, StringComparison.OrdinalIgnoreCase))
 
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     // .AddGrpcClientInstrumentation()

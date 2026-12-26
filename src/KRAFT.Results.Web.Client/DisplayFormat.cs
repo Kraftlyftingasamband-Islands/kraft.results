@@ -31,6 +31,9 @@ public static class DisplayFormat
     public static string Date(DateTime value) =>
         value.ToString("dd.MM.yyyy", IcelandicCulture);
 
+    public static string Time(DateTime value) =>
+        value.ToString("HH:mm", IcelandicCulture);
+
     public static string MonthYear(DateOnly value) =>
         value.ToString("MMM yyyy", IcelandicCulture);
 

@@ -26,6 +26,7 @@ public sealed class EditUserPageTests : IDisposable
     private readonly List<ChangeUserRoleCommand> _roleChanges = [];
     private readonly List<ChangeClubAdminCommand> _clubAdminChanges = [];
     private readonly List<string> _deleteUris = [];
+    private readonly List<string> _linkRequests = [];
 
     [Fact]
     public void ShowsLoadingSpinner_WhenDataIsBeingFetched()
@@ -652,6 +653,84 @@ public sealed class EditUserPageTests : IDisposable
         _deleteUris.ShouldBe(["/users/1", "/users/1?confirmed=true"]);
     }
 
+    [Fact]
+    public void ShowsPasswordPanelBetweenTheFormAndTheDangerZone()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(p => p.Add(c => c.UserId, 1));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#password-reset-panel"));
+        AngleSharp.Dom.IElement panel = cut.Find("#password-reset-panel");
+        panel.PreviousElementSibling!.TagName.ShouldBe("FORM");
+        panel.NextElementSibling!.ClassList.ShouldContain("form-panel-danger");
+        panel.QuerySelector(".form-panel-title")!.TextContent.ShouldBe("Lykilorð");
+        panel.QuerySelector("p")!.TextContent.ShouldBe("Búðu til hlekk ef notandinn hefur gleymt lykilorðinu. Hann virkar einu sinni og í 24 klst.");
+        panel.QuerySelector("button")!.TextContent.Trim().ShouldBe("Búa til hlekk");
+    }
+
+    [Fact]
+    public void ShowsTheLinkOnceWithCopyAndExpiry_AfterCreatingIt()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(p => p.Add(c => c.UserId, 1));
+        cut.WaitForAssertion(() => cut.Find("#create-reset-link-button"));
+
+        // Act
+        cut.Find("#create-reset-link-button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#reset-link"));
+        _linkRequests.ShouldBe(["/users/1/password-reset-link"]);
+        AngleSharp.Dom.IElement panel = cut.Find("#password-reset-panel");
+        panel.QuerySelector("p")!.TextContent.ShouldBe("Sendu notandanum hlekkinn. Hann birtist aðeins núna.");
+        AngleSharp.Dom.IElement link = cut.Find("#reset-link");
+        link.GetAttribute("value").ShouldBe("http://localhost/reset-password/q7Vt2mXc9Lk4Rz8N");
+        link.HasAttribute("readonly").ShouldBeTrue();
+        link.GetAttribute("aria-label").ShouldBe("Hlekkur");
+        panel.QuerySelector("button.claim-btn--primary")!.TextContent.Trim().ShouldBe("Afrita");
+        panel.QuerySelector(".reset-link-note")!.TextContent.ShouldBe("Gildir til 27.12.2026 kl. 14:05. Eldri hlekkir virka ekki lengur.");
+        cut.FindAll("#create-reset-link-button").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void CopiesTheLinkToTheClipboard()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(p => p.Add(c => c.UserId, 1));
+        cut.WaitForAssertion(() => cut.Find("#create-reset-link-button"));
+        cut.Find("#create-reset-link-button").Click();
+        cut.WaitForAssertion(() => cut.Find("#copy-reset-link-button"));
+
+        // Act
+        cut.Find("#copy-reset-link-button").Click();
+
+        // Assert
+        JSRuntimeInvocation invocation = _context.JSInterop.VerifyInvoke("navigator.clipboard.writeText");
+        invocation.Arguments.ShouldBe(["http://localhost/reset-password/q7Vt2mXc9Lk4Rz8N"]);
+    }
+
+    [Fact]
+    public void ShowsAnError_WhenCreatingTheLinkFails()
+    {
+        // Arrange
+        RegisterHttpClient(onCreateLink: () => new HttpResponseMessage(HttpStatusCode.NotFound));
+        IRenderedComponent<EditUserPage> cut = _context.Render<EditUserPage>(p => p.Add(c => c.UserId, 1));
+        cut.WaitForAssertion(() => cut.Find("#create-reset-link-button"));
+
+        // Act
+        cut.Find("#create-reset-link-button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#reset-link-error").TextContent.Trim().ShouldBe("Notandi fannst ekki."));
+        cut.FindAll("#reset-link").ShouldBeEmpty();
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -685,7 +764,8 @@ public sealed class EditUserPageTests : IDisposable
         int? clubAdminClubId = null,
         Func<HttpRequestMessage, HttpResponseMessage>? onDelete = null,
         Func<ChangeClubAdminCommand, HttpResponseMessage>? onClubAdmin = null,
-        LinkedAthlete? linked = null)
+        LinkedAthlete? linked = null,
+        Func<HttpResponseMessage>? onCreateLink = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         UserEditDetails user = new(
@@ -698,7 +778,7 @@ public sealed class EditUserPageTests : IDisposable
             LinkedAthleteName: linked?.Name,
             LinkedAthleteClubId: linked?.ClubId,
             LinkedAthleteNextSwitch: linked?.NextSwitch);
-        EditUserPageMockHandler handler = new(_roleChanges, _clubAdminChanges, _deleteUris, currentUserId, user, delay, onDelete, onClubAdmin);
+        EditUserPageMockHandler handler = new(_roleChanges, _clubAdminChanges, _deleteUris, _linkRequests, currentUserId, user, delay, onDelete, onClubAdmin, onCreateLink);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         BunitAuthorizationContext authContext = _context.AddAuthorization();
@@ -728,11 +808,13 @@ public sealed class EditUserPageTests : IDisposable
         List<ChangeUserRoleCommand> roleChanges,
         List<ChangeClubAdminCommand> clubAdminChanges,
         List<string> deleteUris,
+        List<string> linkRequests,
         int currentUserId,
         UserEditDetails user,
         bool delay,
         Func<HttpRequestMessage, HttpResponseMessage>? onDelete,
-        Func<ChangeClubAdminCommand, HttpResponseMessage>? onClubAdmin) : HttpMessageHandler
+        Func<ChangeClubAdminCommand, HttpResponseMessage>? onClubAdmin,
+        Func<HttpResponseMessage>? onCreateLink) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -761,6 +843,22 @@ public sealed class EditUserPageTests : IDisposable
                 }
 
                 return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+
+            if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath.EndsWith("/password-reset-link", StringComparison.Ordinal))
+            {
+                linkRequests.Add(request.RequestUri.AbsolutePath);
+
+                if (onCreateLink is not null)
+                {
+                    return onCreateLink();
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new CreatedPasswordResetLink(
+                        "q7Vt2mXc9Lk4Rz8N", new DateTime(2026, 12, 27, 14, 5, 0, DateTimeKind.Utc))),
+                };
             }
 
             if (request.Method == HttpMethod.Delete)

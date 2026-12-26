@@ -16,6 +16,7 @@
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IJSRuntime JSRuntime
 
 <PageTitle>Breyta notanda</PageTitle>
 <h1>Breyta notanda</h1>
@@ -127,6 +128,32 @@
                          IsLoading="@_isLoading" />
             </EditForm>
 
+            <div class="form-panel" id="password-reset-panel">
+                <h2 class="form-panel-title">Lykilorð</h2>
+                @if (_resetLink is null)
+                {
+                    <div class="reset-link-row">
+                        <p>Búðu til hlekk ef notandinn hefur gleymt lykilorðinu. Hann virkar einu sinni og í 24 klst.</p>
+                        <button type="button" id="create-reset-link-button" class="claim-btn" @onclick="CreateResetLink" disabled="@_isCreatingResetLink">Búa til hlekk</button>
+                    </div>
+                    @if (_resetLinkErrorMessage is not null)
+                    {
+                        <ErrorMessage Id="reset-link-error" Message="@_resetLinkErrorMessage" />
+                    }
+                }
+                else
+                {
+                    <div class="reset-link-row">
+                        <p>Sendu notandanum hlekkinn. Hann birtist aðeins núna.</p>
+                    </div>
+                    <div class="reset-link">
+                        <input id="reset-link" class="form-input" readonly aria-label="Hlekkur" value="@ResetLinkUrl" />
+                        <button type="button" id="copy-reset-link-button" class="claim-btn claim-btn--primary" @onclick="CopyResetLink">Afrita</button>
+                    </div>
+                    <p class="reset-link-note">Gildir til @DisplayFormat.Date(_resetLink.ExpiresAt) kl. @DisplayFormat.Time(_resetLink.ExpiresAt). Eldri hlekkir virka ekki lengur.</p>
+                }
+            </div>
+
             <div class="form-panel form-panel-danger">
                 <h2 class="form-panel-title">Hættusvæði</h2>
                 <div class="danger-zone-row">
@@ -228,6 +255,45 @@
         { NextSwitch: DateOnly next } => $"Keppandinn skiptir um félag {DisplayFormat.Date(next)}. Getur orðið stjórnandi eftir það.",
         _ => $"Keppandinn {_linkedAthlete.Name} er ekki í félagi. Getur ekki verið stjórnandi félags.",
     };
+
+    // Iceland keeps UTC all year, so the expiry is shown as the API sends it.
+    private CreatedPasswordResetLink? _resetLink;
+    private bool _isCreatingResetLink;
+    private string? _resetLinkErrorMessage;
+
+    private string ResetLinkUrl => $"{NavigationManager.BaseUri}reset-password/{_resetLink?.Token}";
+
+    private async Task CreateResetLink()
+    {
+        _isCreatingResetLink = true;
+        _resetLinkErrorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PostAsync($"/users/{UserId}/password-reset-link", null);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _resetLinkErrorMessage = response.StatusCode == HttpStatusCode.NotFound
+                    ? "Notandi fannst ekki."
+                    : "Villa kom upp. Reyndu aftur síðar.";
+                return;
+            }
+
+            _resetLink = await response.Content.ReadFromJsonAsync<CreatedPasswordResetLink>();
+        }
+        catch (HttpRequestException)
+        {
+            _resetLinkErrorMessage = "Villa kom upp. Reyndu aftur síðar.";
+        }
+        finally
+        {
+            _isCreatingResetLink = false;
+        }
+    }
+
+    private async Task CopyResetLink() =>
+        await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", ResetLinkUrl);
 
     private bool HasUnsavedChanges() => FormSnapshot.Of(_model) != _savedSnapshot;
 

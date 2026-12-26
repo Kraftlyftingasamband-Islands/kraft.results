@@ -217,6 +217,22 @@ public sealed class LoginTests : IDisposable
         cut.Find(".login-links a").GetAttribute("href").ShouldBe("/register");
     }
 
+    [Fact]
+    public void TellsVisitorsWhoForgotTheirPasswordToContactKraft()
+    {
+        // Arrange
+        UseApi(() => new StubResponseHandler(HttpStatusCode.Unauthorized));
+        NavigationManager.NavigateTo("/login");
+
+        // Act
+        IRenderedComponent<Login> cut = _context.Render<Login>();
+
+        // Assert
+        AngleSharp.Dom.IElement line = cut.FindAll(".login-links p")[^1];
+        line.TextContent.ShouldBe("Gleymt lykilorð? Hafðu samband við KRAFT.");
+        line.QuerySelector("a").ShouldBeNull();
+    }
+
     public void Dispose()
     {
         _context.Dispose();
