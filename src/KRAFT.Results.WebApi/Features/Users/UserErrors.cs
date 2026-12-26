@@ -14,10 +14,15 @@ internal static class UserErrors
     internal const string RoleNotFoundCode = "Users.RoleNotFound";
     internal const string IncorrectCurrentPasswordCode = "Users.IncorrectCurrentPassword";
     internal const string PasswordsDoNotMatchCode = "Users.PasswordsDoNotMatch";
+    internal const string RenewalRefusedCode = "Users.RenewalRefused";
 
     internal static readonly Error InvalidUsernameOrPassword = new(
         Code: InvalidUsernameOrPasswordCode,
         Description: "Invalid username or password.");
+
+    internal static readonly Error RenewalRefused = new(
+        Code: RenewalRefusedCode,
+        Description: "The login can no longer be renewed.");
 
     internal static readonly Error UserNameExists = new(
         Code: UserNameExistsCode,

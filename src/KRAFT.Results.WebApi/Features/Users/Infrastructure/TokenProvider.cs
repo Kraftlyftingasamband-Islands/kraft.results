@@ -13,13 +13,16 @@ namespace KRAFT.Results.WebApi.Features.Users.Infrastructure;
 internal sealed class TokenProvider
 {
     private readonly IOptions<JwtOptions> _options;
+    private readonly TimeProvider _timeProvider;
 
-    public TokenProvider(IOptions<JwtOptions> jwtOptions)
+    public TokenProvider(IOptions<JwtOptions> jwtOptions, TimeProvider timeProvider)
     {
         _options = jwtOptions;
+        _timeProvider = timeProvider;
     }
 
-    public string CreateToken(User user)
+    // A renewed token keeps the time of the login it descends from, which limits how long renewal can go on.
+    public string CreateToken(User user, DateTimeOffset loginTime)
     {
         SymmetricSecurityKey securityKey = new(Encoding.UTF8.GetBytes(_options.Value.Key));
         SigningCredentials credentials = new(securityKey, SecurityAlgorithms.HmacSha256);
@@ -30,6 +33,10 @@ internal sealed class TokenProvider
             new Claim(JwtRegisteredClaimNames.Name, user.Username.ToString(CultureInfo.InvariantCulture)),
             new Claim(JwtRegisteredClaimNames.Iss, _options.Value.Issuer),
             new Claim(JwtRegisteredClaimNames.Aud, _options.Value.Audience),
+            new Claim(
+                JwtRegisteredClaimNames.AuthTime,
+                loginTime.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                ClaimValueTypes.Integer64),
         ];
 
         foreach (UserRole userRole in user.UserRoles)
@@ -40,7 +47,7 @@ internal sealed class TokenProvider
         SecurityTokenDescriptor tokenDescriptor = new()
         {
             Subject = new ClaimsIdentity(claims),
-            Expires = DateTime.UtcNow.AddMinutes(_options.Value.ExpirationInMinutes),
+            Expires = _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(_options.Value.ExpirationInMinutes),
             SigningCredentials = credentials,
             Issuer = _options.Value.Issuer,
             Audience = _options.Value.Audience,

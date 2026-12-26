@@ -11,6 +11,7 @@ using KRAFT.Results.WebApi.Features.Users.Infrastructure;
 using KRAFT.Results.WebApi.Features.Users.Login;
 using KRAFT.Results.WebApi.Features.Users.MarkAnswersSeen;
 using KRAFT.Results.WebApi.Features.Users.Register;
+using KRAFT.Results.WebApi.Features.Users.RenewToken;
 using KRAFT.Results.WebApi.Features.Users.Update;
 
 namespace KRAFT.Results.WebApi.Features.Users;
@@ -20,6 +21,7 @@ internal static class UserServices
     internal static IServiceCollection AddUsers(this IServiceCollection services)
     {
         services.AddScoped<LoginHandler>();
+        services.AddScoped<RenewTokenHandler>();
         services.AddScoped<TokenProvider>();
         services.AddScoped<CreateUserHandler>();
         services.AddScoped<RegisterUserHandler>();

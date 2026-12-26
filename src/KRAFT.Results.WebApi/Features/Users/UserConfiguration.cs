@@ -49,6 +49,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasDefaultValueSql("(getdate())", "DF_Users_Modified")
             .HasColumnType("datetime");
 
+        builder.Property(e => e.PasswordChangedOn)
+            .HasColumnType("datetime2");
+
         builder.Property(e => e.Password)
             .HasMaxLength(256)
             .HasConversion(
