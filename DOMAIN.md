@@ -581,6 +581,18 @@ The rankings page also draws a **strength map** per gender: a dot per ranked lif
 
 ---
 
+## User
+
+### Account identification
+
+An account is identified by its **username** (`Users.Username`) or its **email** (`Users.Email`, optional). Both are unique ignoring letter case.
+
+- `POST /users/login` takes one identifier, labelled "Notandanafn eða tölvupóstfang" on the login page, and accepts either a username or an email, ignoring letter case.
+- A username match wins over an email match: an account whose username equals another account's email is the one logged in. An account without an email logs in only with its username.
+- An unknown username or email and a wrong password both answer the same 401 `Users.InvalidUsernameOrPassword`.
+- A new username cannot contain `@` (400 `Users.UserNameContainsAt`). Older usernames with `@` keep working, because the username is matched first.
+- A new user's email cannot equal an existing username, ignoring letter case (409 `Users.EmailExists`). Changing an existing user's email checks only that no other account has that email.
+
 ## WADA / IPF Reference
 
 KRAFT (Icelandic Powerlifting Federation) follows IPF rules, which implement the WADA Code. Anti-doping oversight for Icelandic athletes is handled by **Lyfjaeftirlit Islands** (Icelandic Anti-Doping Authority). KRAFT does not maintain independent ban rules.

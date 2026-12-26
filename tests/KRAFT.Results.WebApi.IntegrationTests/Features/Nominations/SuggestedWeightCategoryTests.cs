@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
@@ -232,12 +233,13 @@ public sealed class SuggestedWeightCategoryTests(CollectionFixture fixture) : IA
         _ => throw new ArgumentOutOfRangeException(nameof(reason)),
     };
 
-    // A lifter of the club since long before every meet the tests record results in.
+    // A lifter of the club since long before every meet the tests record results in. Age categories go by birth year,
+    // so the day varies to keep the kennitölur of the lifters these tests create from colliding.
     private Task<string> CreateLongStandingLifterAsync(int clubId) =>
         NominationTestApi.CreateLifterAsync(
             _admin,
             clubId,
-            dateOfBirth: new DateOnly(Today.Year - 22, 6, 1),
+            dateOfBirth: new DateOnly(Today.Year - 22, 1, 1).AddDays(RandomNumberGenerator.GetInt32(0, 365)),
             clubStartDate: new DateOnly(Today.Year - 3, 1, 1));
 
     private Task<int> CompeteAsync(
