@@ -39,7 +39,7 @@ internal sealed class LoginHandler
         if (!user.Password.IsHashed)
         {
             _logger.LogInformation("Migrating password hash for user: {Username}", command.Username);
-            user.Password = Password.Hash(user.Password);
+            user.Password = Password.HashStored(user.Password);
         }
 
         if (!user.Password.Verify(command.Password))
