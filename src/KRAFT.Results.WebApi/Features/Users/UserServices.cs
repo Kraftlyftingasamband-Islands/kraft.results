@@ -10,6 +10,7 @@ using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequestsStream;
 using KRAFT.Results.WebApi.Features.Users.Infrastructure;
 using KRAFT.Results.WebApi.Features.Users.Login;
 using KRAFT.Results.WebApi.Features.Users.MarkAnswersSeen;
+using KRAFT.Results.WebApi.Features.Users.Register;
 using KRAFT.Results.WebApi.Features.Users.Update;
 
 namespace KRAFT.Results.WebApi.Features.Users;
@@ -21,6 +22,7 @@ internal static class UserServices
         services.AddScoped<LoginHandler>();
         services.AddScoped<TokenProvider>();
         services.AddScoped<CreateUserHandler>();
+        services.AddScoped<RegisterUserHandler>();
         services.AddScoped<DeleteUserHandler>();
         services.AddScoped<GetUsersHandler>();
         services.AddScoped<GetUserEditDetailsHandler>();

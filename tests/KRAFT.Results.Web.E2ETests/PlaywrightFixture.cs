@@ -89,6 +89,7 @@ public sealed class PlaywrightFixture : IAsyncLifetime
             "--SqlServer:Persistent=false",
             "--RateLimiting:Auth:PermitLimit=1000",
             "--RateLimiting:AuthAddress:PermitLimit=1000",
+            "--RateLimiting:Register:PermitLimit=1000",
             "--BackfillJob:Enabled=false",
         ];
 

@@ -1,4 +1,4 @@
-using System.Net.Sockets;
+﻿using System.Net.Sockets;
 
 using Aspire.Hosting.Dotnet;
 
@@ -34,6 +34,7 @@ IResourceBuilder<SqlServerDatabaseResource> db = sql.AddDatabase("kraft-db");
 
 string? rateLimitPermit = builder.Configuration.GetValue<string>("RateLimiting:Auth:PermitLimit");
 string? addressRateLimitPermit = builder.Configuration.GetValue<string>("RateLimiting:AuthAddress:PermitLimit");
+string? registerRateLimitPermit = builder.Configuration.GetValue<string>("RateLimiting:Register:PermitLimit");
 
 IResourceBuilder<DotnetProjectResource> api = builder
     .AddDotnetProject("api", "../KRAFT.Results.WebApi/KRAFT.Results.WebApi.csproj")
@@ -48,6 +49,11 @@ if (rateLimitPermit is not null)
 if (addressRateLimitPermit is not null)
 {
     api = api.WithEnvironment("RateLimiting__AuthAddress__PermitLimit", addressRateLimitPermit);
+}
+
+if (registerRateLimitPermit is not null)
+{
+    api = api.WithEnvironment("RateLimiting__Register__PermitLimit", registerRateLimitPermit);
 }
 
 string? backfillEnabled = builder.Configuration.GetValue<string>("BackfillJob:Enabled");

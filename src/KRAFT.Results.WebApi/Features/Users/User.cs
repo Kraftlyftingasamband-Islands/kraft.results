@@ -36,52 +36,17 @@ internal sealed class User
     // Answers to the user as an athlete made after this time are unseen (DOMAIN.md § Registration, "Svör til keppanda").
     public DateTime AnswersSeenOn { get; private set; }
 
+    // An account made through registration rather than by an admin; nobody has checked who it belongs to
+    // (DOMAIN.md § User, "Self-registered accounts").
+    public bool IsSelfRegistered { get; private set; }
+
     public ICollection<UserRole> UserRoles { get; } = [];
 
-    internal static Result<User> Create(User creator, string userName, string firstName, string lastName, Email email, Password password)
-    {
-        if (string.IsNullOrWhiteSpace(userName))
-        {
-            return UserErrors.UserNameEmpty;
-        }
+    internal static Result<User> Create(User creator, string userName, string firstName, string lastName, Email email, Password password) =>
+        New(creator.Username, userName, firstName, lastName, email, password, isSelfRegistered: false);
 
-        // Login accepts a username or an e-mail; a username without '@' can never be mistaken for one.
-        if (userName.Contains('@', StringComparison.Ordinal))
-        {
-            return UserErrors.UserNameContainsAt;
-        }
-
-        if (string.IsNullOrWhiteSpace(firstName))
-        {
-            return UserErrors.FirstNameEmpty;
-        }
-
-        if (string.IsNullOrWhiteSpace(lastName))
-        {
-            return UserErrors.LastNameEmpty;
-        }
-
-        if (string.IsNullOrWhiteSpace(password))
-        {
-            return UserErrors.PasswordEmpty;
-        }
-
-        DateTime now = DateTime.UtcNow;
-
-        User user = new()
-        {
-            Username = userName,
-            Firstname = firstName,
-            Lastname = lastName,
-            Email = email,
-            Password = password,
-            CreatedOn = now,
-            CreatedBy = creator.Username,
-            AnswersSeenOn = now,
-        };
-
-        return user;
-    }
+    internal static Result<User> Register(string userName, string firstName, string lastName, Email email, Password password) =>
+        New(userName, userName, firstName, lastName, email, password, isSelfRegistered: true);
 
     internal Result ChangePassword(string currentPassword, string newPassword, string confirmNewPassword)
     {
@@ -136,5 +101,51 @@ internal sealed class User
         ModifiedBy = modifier.Username;
 
         return Result.Success();
+    }
+
+    private static Result<User> New(string createdBy, string userName, string firstName, string lastName, Email email, Password password, bool isSelfRegistered)
+    {
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            return UserErrors.UserNameEmpty;
+        }
+
+        // Login accepts a username or an e-mail; a username without '@' can never be mistaken for one.
+        if (userName.Contains('@', StringComparison.Ordinal))
+        {
+            return UserErrors.UserNameContainsAt;
+        }
+
+        if (string.IsNullOrWhiteSpace(firstName))
+        {
+            return UserErrors.FirstNameEmpty;
+        }
+
+        if (string.IsNullOrWhiteSpace(lastName))
+        {
+            return UserErrors.LastNameEmpty;
+        }
+
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return UserErrors.PasswordEmpty;
+        }
+
+        DateTime now = DateTime.UtcNow;
+
+        User user = new()
+        {
+            Username = userName,
+            Firstname = firstName,
+            Lastname = lastName,
+            Email = email,
+            Password = password,
+            CreatedOn = now,
+            CreatedBy = createdBy,
+            AnswersSeenOn = now,
+            IsSelfRegistered = isSelfRegistered,
+        };
+
+        return user;
     }
 }
