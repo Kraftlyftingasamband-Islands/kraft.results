@@ -7,6 +7,7 @@ using KRAFT.Results.Web.Components;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("is-IS");
 CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("is-IS");
@@ -21,10 +22,12 @@ builder.Services.AddRazorComponents()
     // Prerendered state (DataLoader keeps up to 400 KB of JSON) is sent back over the circuit;
     // past the 32 KB default the page silently stays non-interactive.
     .AddHubOptions(options => options.MaximumReceiveMessageSize = 1024 * 1024)
-    .AddInteractiveWebAssemblyComponents();
+    .AddInteractiveWebAssemblyComponents()
+    .RegisterPersistentService<VisitorAddress>(RenderMode.InteractiveServer);
 
 builder.Services.AddAuthentication();
 builder.Services.AddAuthServices();
+builder.Services.AddScoped<VisitorAddress>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, BlazorAuthorizationMiddlewareResultHandler>();
@@ -68,9 +71,14 @@ builder.Services.AddScoped(services =>
 #pragma warning restore S4830
     }
 
-    AuthorizationMessageHandler handler = new(tokenStorage, authStateProvider, navigationManager, apiBaseAddress)
+    VisitorAddressMessageHandler visitorAddressHandler = new(services.GetRequiredService<VisitorAddress>())
     {
         InnerHandler = httpHandler,
+    };
+
+    AuthorizationMessageHandler handler = new(tokenStorage, authStateProvider, navigationManager, apiBaseAddress)
+    {
+        InnerHandler = visitorAddressHandler,
     };
 
     return new HttpClient(handler)
