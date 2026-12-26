@@ -26,6 +26,7 @@ public sealed class IntegrationTestFactory : WebApplicationFactory<Program>
     {
         builder.UseSetting(ReloadConfigOnChangeKey, "false");
         builder.UseSetting("RateLimiting:Auth:PermitLimit", "10000");
+        builder.UseSetting("RateLimiting:AuthAddress:PermitLimit", "10000");
         builder.ConfigureServices(ReplaceDbContext);
     }
 

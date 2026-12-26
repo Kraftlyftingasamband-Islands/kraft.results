@@ -11,6 +11,7 @@ using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequestsStream;
 using KRAFT.Results.WebApi.Features.Users.Infrastructure;
+using KRAFT.Results.WebApi.Features.Users.Login;
 using KRAFT.Results.WebApi.Middleware;
 using KRAFT.Results.WebApi.Services;
 
@@ -81,6 +82,9 @@ builder.Services.AddHealthChecks();
 
 int authRateLimitPermitLimit = builder.Configuration.GetValue("RateLimiting:Auth:PermitLimit", 5);
 TimeSpan authRateLimitWindow = builder.Configuration.GetValue("RateLimiting:Auth:WindowMinutes", 1) * TimeSpan.FromMinutes(1);
+int authAddressRateLimitPermitLimit = builder.Configuration.GetValue("RateLimiting:AuthAddress:PermitLimit", 30);
+
+builder.Services.AddSingleton(_ => new LoginAttemptLimiter(authRateLimitPermitLimit, authRateLimitWindow));
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -97,6 +101,14 @@ builder.Services.AddRateLimiter(options =>
             Window = authRateLimitWindow,
         });
     });
+    options.AddPolicy("login-address", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = authAddressRateLimitPermitLimit,
+                Window = authRateLimitWindow,
+            }));
 });
 
 builder.Services.AddHttpContextAccessor();
