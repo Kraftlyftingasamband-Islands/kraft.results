@@ -14,7 +14,7 @@ using Shouldly;
 namespace KRAFT.Results.WebApi.IntegrationTests.Features.Platforms;
 
 // Other tests leave platforms run today behind, so each test runs its meet on a day of its own, years ahead, with the
-// API's clock moved there.
+// API's clock moved to that morning so two hours later is still the same day.
 [Collection(nameof(NominationsCollection))]
 public sealed class RunningPlatformsTests(CollectionFixture fixture) : IAsyncLifetime
 {
@@ -38,7 +38,8 @@ public sealed class RunningPlatformsTests(CollectionFixture fixture) : IAsyncLif
                 services.AddSingleton<TimeProvider>(_clock);
             }));
         _client = _factory.CreateClient();
-        _clock.Advance(TimeSpan.FromDays(_day));
+        DateTimeOffset morningOfOurDay = new(NominationTestApi.Today.AddDays(_day), new TimeOnly(10, 0), TimeSpan.Zero);
+        _clock.Advance(morningOfOurDay - _clock.GetUtcNow());
         return ValueTask.CompletedTask;
     }
 
