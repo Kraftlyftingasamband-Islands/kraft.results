@@ -1243,6 +1243,64 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.ToTable("LiftingGroups", "dbo");
                 });
 
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Platforms.Live.PlatformAction", b =>
+                {
+                    b.Property<int>("PlatformActionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PlatformActionId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte?>("Discipline")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("DisciplineId");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ParticipationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlatformId")
+                        .HasColumnType("int");
+
+                    b.Property<short?>("Round")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("RulesBroken")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UndoneAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UndoneBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("PlatformActionId");
+
+                    b.HasIndex(new[] { "PlatformId", "CreatedAt" }, "IX_PlatformActions_PlatformId_CreatedAt");
+
+                    b.ToTable("PlatformActions", "dbo");
+                });
+
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Platforms.Platform", b =>
                 {
                     b.Property<int>("PlatformId")
@@ -1845,6 +1903,16 @@ namespace KRAFT.Results.WebApi.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_LiftingGroups_Platforms");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Platforms.Live.PlatformAction", b =>
+                {
+                    b.HasOne("KRAFT.Results.WebApi.Features.Platforms.Platform", null)
+                        .WithMany()
+                        .HasForeignKey("PlatformId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_PlatformActions_Platforms");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Platforms.Platform", b =>

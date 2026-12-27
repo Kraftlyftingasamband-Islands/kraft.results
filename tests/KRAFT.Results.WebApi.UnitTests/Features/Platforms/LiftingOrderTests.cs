@@ -267,6 +267,83 @@ public sealed class LiftingOrderTests
         order.Current.ShouldBeNull();
     }
 
+    [Fact]
+    public void CountsASkippedRoundAsDone_AndGivesTheNextRoundTheSkippedWeight()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B")];
+        OrderRequest[] requests = [Opener(1, 100m), Opener(2, 110m)];
+        OrderActions actions = OrderActions.None with { Skips = [new OrderSkip(1, Discipline.Squat, 1, 100m)] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [Judged(2, 1, 110m, good: true)], requests, locked: null, actions);
+
+        // Assert
+        order.Position!.Round.ShouldBe((short)2);
+        order.Current!.Lifter.ParticipationId.ShouldBe(1);
+        order.Current.Weight.ShouldBe(100m);
+        order.Current.IsGiven.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void LeavesOutAWithdrawnLifter_FromEveryLaterRound()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B")];
+        OrderRequest[] requests = [Opener(1, 100m), Opener(2, 110m)];
+        OrderActions actions = OrderActions.None with { Withdrawn = new HashSet<int> { 1 } };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [], requests, locked: null, actions);
+
+        // Assert
+        order.Round.ShouldHaveSingleItem().Lifter.ParticipationId.ShouldBe(2);
+    }
+
+    [Fact]
+    public void LeavesOutAWithdrawnLifterWithoutAnOpener_FromTheMissingOpeners()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B")];
+        OrderActions actions = OrderActions.None with { Withdrawn = new HashSet<int> { 1 } };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [], [Opener(2, 110m)], locked: null, actions);
+
+        // Assert
+        order.MissingOpeners.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void PutsAnExtraAttempt_AfterEveryoneElseDueInTheRound()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B"), new(3, 10, 3, "C")];
+        OrderRequest[] requests = [Opener(1, 100m), Opener(2, 110m), Opener(3, 120m)];
+        OrderActions actions = OrderActions.None with { Extras = [new OrderExtra(1, Discipline.Squat, 1, AtOnce: false)] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [], requests, locked: null, actions);
+
+        // Assert
+        order.Round.Select(e => e.Lifter.ParticipationId).ShouldBe([2, 3, 1]);
+    }
+
+    [Fact]
+    public void PutsAnExtraAttemptFirst_WhenItFollowsAtOnce()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B"), new(3, 10, 3, "C")];
+        OrderRequest[] requests = [Opener(1, 100m), Opener(2, 110m), Opener(3, 120m)];
+        OrderActions actions = OrderActions.None with { Extras = [new OrderExtra(3, Discipline.Squat, 1, AtOnce: true)] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [], requests, locked: null, actions);
+
+        // Assert
+        order.Round.Select(e => e.Lifter.ParticipationId).ShouldBe([3, 1, 2]);
+    }
+
     private static OrderRequest Opener(int participationId, decimal weight, Discipline discipline = Discipline.Squat) =>
         new(participationId, discipline, 1, weight);
 

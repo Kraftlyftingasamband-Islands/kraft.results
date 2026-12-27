@@ -41,6 +41,7 @@ internal static class PlatformServices
         services.AddScoped<WeighInHandler>();
         services.AddScoped<LivePlatforms>();
         services.AddScoped<LivePlatformCommands>();
+        services.AddScoped<RecordAttemptCheck>();
         services.AddScoped<GetPlatformStateHandler>();
         services.AddScoped<GetPlatformStreamHandler>();
         services.AddScoped<GetRunningPlatformsHandler>();

@@ -36,4 +36,31 @@ internal static class LivePlatformErrors
     internal static readonly Error RoundUnknown = new(
         ErrorCodes.PlatformsRoundUnknown,
         "A round is 1, 2 or 3.");
+
+    internal static readonly Error NothingToUndo = new(
+        ErrorCodes.PlatformsNothingToUndo,
+        "Nothing done on the platform today is left to undo.");
+
+    internal static readonly Error AttemptNotMarked = new(
+        ErrorCodes.PlatformsAttemptNotMarked,
+        "The lifter has no judged attempt in this round.");
+
+    internal static readonly Error ExtraAttemptNotAllowed = new(
+        ErrorCodes.PlatformsExtraAttemptNotAllowed,
+        "An extra attempt is given only in the current group's current lift, for the current round or the round just finished.");
+
+    internal static readonly Error SkipNotAllowed = new(
+        ErrorCodes.PlatformsSkipNotAllowed,
+        "Only a lifter due in the current round can skip it.");
+
+    internal static readonly Error AlreadyWithdrawn = new(
+        ErrorCodes.PlatformsAlreadyWithdrawn,
+        "The lifter has already withdrawn.");
+
+    internal static readonly Error NotWithdrawn = new(
+        ErrorCodes.PlatformsNotWithdrawn,
+        "The lifter has not withdrawn.");
+
+    // The description is the operator screen's Icelandic sentence for each rule broken.
+    internal static Error WeightBreaksRule(string messages) => new(ErrorCodes.PlatformsWeightBreaksRule, messages);
 }
