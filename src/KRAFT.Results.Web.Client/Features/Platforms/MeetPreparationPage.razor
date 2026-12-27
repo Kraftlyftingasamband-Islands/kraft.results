@@ -30,20 +30,22 @@ else
         <h2>Holl og tímar</h2>
         <span class="prep-muted">@Summary</span>
         <span class="prep-spacer"></span>
-        <button type="button" class="prep-btn prep-btn--quiet" disabled="@(!_preparation.CanDrawLots || _busy)" @onclick="DrawLotsAsync">
-            @(_preparation.HasDrawnLots ? "Draga rásnúmer aftur" : "Draga rásnúmer")
-        </button>
-        <button type="button" class="prep-btn prep-btn--quiet" disabled="@(_preparation.IsRegistrationOpen || _busy)" @onclick="ProposeGroupsAsync">
-            @(_preparation.Groups.Count > 0 ? "Stinga aftur upp á hollum" : "Stinga upp á hollum")
-        </button>
-        @if (_preparation.SchedulePublishedAt is null)
-        {
-            <button type="button" class="prep-btn" disabled="@(_preparation.IsRegistrationOpen || _busy)" @onclick="PublishScheduleAsync">Birta dagskrá</button>
-        }
-        else
-        {
-            <button type="button" class="prep-btn prep-btn--quiet" disabled="@_busy" @onclick="UnpublishScheduleAsync">Hætta við birtingu</button>
-        }
+        <div class="prep-header-actions">
+            <button type="button" class="prep-btn prep-btn--quiet" disabled="@(!_preparation.CanDrawLots || _busy)" @onclick="DrawLotsAsync">
+                @(_preparation.HasDrawnLots ? "Draga rásnúmer aftur" : "Draga rásnúmer")
+            </button>
+            <button type="button" class="prep-btn prep-btn--quiet" disabled="@(_preparation.IsRegistrationOpen || _busy)" @onclick="ProposeGroupsAsync">
+                @(_preparation.Groups.Count > 0 ? "Stinga aftur upp á hollum" : "Stinga upp á hollum")
+            </button>
+            @if (_preparation.SchedulePublishedAt is null)
+            {
+                <button type="button" class="prep-btn" disabled="@(_preparation.IsRegistrationOpen || _busy)" @onclick="PublishScheduleAsync">Birta dagskrá</button>
+            }
+            else
+            {
+                <button type="button" class="prep-btn prep-btn--quiet" disabled="@_busy" @onclick="UnpublishScheduleAsync">Hætta við birtingu</button>
+            }
+        </div>
     </div>
 
     @if (_preparation.SchedulePublishedAt is null)

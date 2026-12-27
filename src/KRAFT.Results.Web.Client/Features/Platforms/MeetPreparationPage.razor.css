@@ -22,6 +22,12 @@
     margin-inline-start: auto;
 }
 
+.prep-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
 .prep-muted {
     color: var(--color-text-secondary);
 }
@@ -131,7 +137,7 @@
 .prep-times {
     flex-basis: 100%;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 5.75rem auto 5.75rem;
+    grid-template-columns: minmax(max-content, 1fr) 6.25rem auto 6.25rem;
     gap: 0.5rem 0.35rem;
     align-items: center;
     margin-block-start: 0.75rem;
@@ -162,6 +168,11 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center;
+}
+
+/* The typed time is the point; the picker icon would crowd it out of the narrow field. */
+.prep-time::-webkit-calendar-picker-indicator {
+    display: none;
 }
 
 .prep-time--start {
@@ -304,5 +315,9 @@
 
     .prep-spacer {
         display: none;
+    }
+
+    .prep-times {
+        grid-template-columns: minmax(max-content, 1fr) 4.75rem auto 4.75rem;
     }
 }
