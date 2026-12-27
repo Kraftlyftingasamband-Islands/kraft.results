@@ -62,6 +62,7 @@ Capture:
 - <http://localhost:5100/reset-password/dead> — the dead link: "Hlekkurinn er útrunninn eða hefur þegar verið notaður. Hafðu samband við KRAFT til að fá nýjan." and "Til baka í innskráningu"
 - <http://localhost:5100/users/1/edit> (Admin role, as above) — the "Lykilorð" panel above "Hættusvæði" with "Búa til hlekk"; pressing it shows the link `…/reset-password/visual-review-token` with "Afrita" and "Gildir til 27.12.2026 kl. 14:05. Eldri hlekkir virka ekki lengur."
 - <http://localhost:5100/register> — "Stofna aðgang": first and last name side by side (stacked on a phone), username with "Má ekki innihalda @", e-mail, password with "Að minnsta kosti 8 stafir", and "Ertu með aðgang? Skrá inn". Submitting empty shows each field's message; username "tekid" shows "Notandanafn er þegar í notkun.", e-mail `tekid@example.com` "Tölvupóstfang er þegar í notkun.", username "margar" "Of margar tilraunir. Reyndu aftur eftir eina klukkustund."; anyone else is signed in and sent to `returnUrl` (or `/`)
+- <http://localhost:5100/meets/visual-review-meet/prepare> — "Holl" on the preparation page (Admin role, as above): 26 lifters in three proposed groups (7 women, then 10 and 9 men) on "Pallur 1" with lot numbers, and one lifter under "Án holls"; "Færa" or a name opens the move panel, which for a name also corrects the lot number
 - <http://localhost:5100/rankings> — rankings with 40 fictional lifters (`?discipline=squat&equipmentType=all&year=all` for the squat labels, equipped marks and all years; the strength map shows under the podium, and below rank 10 on a phone)
 
 ## Why these settings
@@ -108,6 +109,7 @@ Capture:
 | `GET /meets/{slug}/nominations/awaiting-weigh-in`, `POST /meets/{meetId}/participants` | `fixtures/awaiting-weigh-in.json` for `visual-review-meet`, `[]` for the others; adding `oskar-olafsson` answers 409 `Meets.OutsideRegisteredWeightClass`, anyone else 201 |
 | `GET /athletes?search=` | with `meetDate`, `fixtures/athlete-search.json` (`AthleteSummary[]`, one lifter with a club, one without); without it, `fixtures/athlete-search-claim.json` (`visual-review-athlete` and a lifter with no birth year); `[]` without a search |
 | `GET /athletes/visual-review-athlete/clubhistory/preview`, `.../{id}/preview`, `.../{id}/removal-preview` | `ClubHistoryChangePreview` with 1, 0 and 2 changed results |
+| `GET /meets/visual-review-meet/preparation` | `fixtures/meet-preparation.json` (`MeetPreparation`) |
 | `GET /meets/types` | `fixtures/meet-types.json` (`MeetTypeSummary[]`, for the meet form) |
 | `GET /rankings` | `fixtures/rankings.json` paged by `page`/`pageSize`, with `year` 2026 when none is asked for and null for `all` |
 | `GET /rankings/map` | `fixtures/rankings-map.json` (the same lifters per gender, `dots` without unknown body weights, precomputed classic total `lines`), filtered by `gender`; 400 unless `equipmentType` is `classic` or `equipped` |

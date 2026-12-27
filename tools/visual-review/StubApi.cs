@@ -191,6 +191,7 @@ app.MapGet("/images/{file}", async (string file, int width, int height, Cancella
 });
 
 app.MapGet("/meets/types", () => Fixture("meet-types.json"));
+app.MapGet("/meets/visual-review-meet/preparation", () => Fixture("meet-preparation.json"));
 
 // GET /rankings: a fictional ranking of 40 lifters, paged as the real API pages it. The year is the
 // one asked for, null for 'all', and 2026 standing in for the season year when none is given.
