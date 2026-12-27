@@ -2,6 +2,7 @@ using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,13 @@ internal sealed class NominationConfiguration : IEntityTypeConfiguration<Nominat
         builder.HasIndex(e => e.ParticipationId, "IX_Nominations_ParticipationId")
             .IsUnique()
             .HasFilter("[ParticipationId] IS NOT NULL");
+
+        // A lot number is unique among a meet's registrations; a withdrawn one frees its number (DOMAIN.md § Lot number).
+        builder.HasIndex(e => new { e.MeetId, e.LotNo }, "IX_Nominations_MeetId_LotNo_Active")
+            .IsUnique()
+            .HasFilter("[LotNo] IS NOT NULL AND [WithdrawnOn] IS NULL");
+
+        builder.HasIndex(e => e.LiftingGroupId, "IX_Nominations_LiftingGroupId");
 
         builder.Property(e => e.RegisteredOn)
             .HasColumnType("datetime2");
@@ -90,6 +98,13 @@ internal sealed class NominationConfiguration : IEntityTypeConfiguration<Nominat
             .HasForeignKey(e => e.ParticipationId)
             .OnDelete(DeleteBehavior.SetNull)
             .HasConstraintName("FK_Nominations_Participations");
+
+        // Removing a group clears its lifters first; a group never takes lifters with it.
+        builder.HasOne<LiftingGroup>()
+            .WithMany()
+            .HasForeignKey(e => e.LiftingGroupId)
+            .OnDelete(DeleteBehavior.ClientSetNull)
+            .HasConstraintName("FK_Nominations_LiftingGroups");
 
         builder.HasOne<AgeCategory>()
             .WithMany()

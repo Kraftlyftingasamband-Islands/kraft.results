@@ -4,6 +4,7 @@ using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Features.Meets;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Services;
 using KRAFT.Results.WebApi.ValueObjects;
 
@@ -105,6 +106,7 @@ internal sealed class CreateNominationHandler(
                     }
                 }
 
+                nomination.AssignLot(await dbContext.NextLotAsync(meet.MeetId, cancellationToken));
                 await dbContext.SaveChangesAsync(cancellationToken);
                 nominationId = nomination.NominationId;
 

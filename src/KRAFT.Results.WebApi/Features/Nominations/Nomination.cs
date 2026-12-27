@@ -1,4 +1,5 @@
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 
@@ -72,6 +73,12 @@ internal sealed class Nomination
     // Set when the club declined the request; the lifter sees it.
     public string? DeclineReason { get; private set; }
 
+    // Drawn by the meet's operators (DOMAIN.md § Lot number); kept on a withdrawn row but free for others.
+    public int? LotNo { get; private set; }
+
+    // The group the lifter lifts in (DOMAIN.md § Groups and platforms); null until placed.
+    public int? LiftingGroupId { get; private set; }
+
     // A registration: not withdrawn and either made directly or an approved request (DOMAIN.md § Registration).
     internal bool IsActive => WithdrawnOn is null && (RequestedOn is null || ApprovedOn is not null);
 
@@ -79,6 +86,8 @@ internal sealed class Nomination
     internal bool IsUnansweredRequest => WithdrawnOn is null && RequestedOn is not null && ApprovedOn is null;
 
     internal bool HasParticipation => ParticipationId is not null;
+
+    internal LotNumber? Lot => LotNo is int lotNo ? LotNumber.FromStored(lotNo) : null;
 
     internal static Nomination Register(
         User registrar,
@@ -192,8 +201,18 @@ internal sealed class Nomination
     // IPF technical rules § 5 items 4 and 6: a lifter weighs in only in the nominated weight class.
     internal bool Admits(WeightCategory weightCategory) => weightCategory.WeightCategoryId == WeightCategoryId;
 
+    internal void AssignLot(LotNumber? lot) => LotNo = lot?.Value;
+
+    internal void PlaceIn(int? liftingGroupId) => LiftingGroupId = liftingGroupId;
+
+    // A lifter whose class changes leaves the group: it was made for the old class.
     internal void Change(User changer, int ageCategoryId, int weightCategoryId, DateTime now)
     {
+        if (ageCategoryId != AgeCategoryId || weightCategoryId != WeightCategoryId)
+        {
+            LiftingGroupId = null;
+        }
+
         AgeCategoryId = ageCategoryId;
         WeightCategoryId = weightCategoryId;
         ChangedOn = now;
@@ -204,6 +223,7 @@ internal sealed class Nomination
     {
         WithdrawnOn = now;
         WithdrawnBy = withdrawer.Username;
+        LiftingGroupId = null;
     }
 
     internal Result Remove(User remover, string? reason, DateTime now)

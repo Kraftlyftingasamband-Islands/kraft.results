@@ -1,0 +1,33 @@
+using KRAFT.Results.WebApi.Features.Platforms.AddGroup;
+using KRAFT.Results.WebApi.Features.Platforms.AddPlatform;
+using KRAFT.Results.WebApi.Features.Platforms.ChangeGroup;
+using KRAFT.Results.WebApi.Features.Platforms.CorrectLot;
+using KRAFT.Results.WebApi.Features.Platforms.DrawLots;
+using KRAFT.Results.WebApi.Features.Platforms.Get;
+using KRAFT.Results.WebApi.Features.Platforms.MoveLifters;
+using KRAFT.Results.WebApi.Features.Platforms.ProposeGroups;
+using KRAFT.Results.WebApi.Features.Platforms.RemoveGroup;
+using KRAFT.Results.WebApi.Features.Platforms.RemovePlatform;
+using KRAFT.Results.WebApi.Features.Platforms.SplitDay;
+
+namespace KRAFT.Results.WebApi.Features.Platforms;
+
+internal static class PlatformServices
+{
+    internal static IServiceCollection AddPlatforms(this IServiceCollection services)
+    {
+        services.AddScoped<GetMeetPreparationHandler>();
+        services.AddScoped<DrawLotsHandler>();
+        services.AddScoped<CorrectLotNumberHandler>();
+        services.AddScoped<ProposeGroupsHandler>();
+        services.AddScoped<MoveLiftersHandler>();
+        services.AddScoped<AddGroupHandler>();
+        services.AddScoped<ChangeGroupHandler>();
+        services.AddScoped<RemoveGroupHandler>();
+        services.AddScoped<AddPlatformHandler>();
+        services.AddScoped<RemovePlatformHandler>();
+        services.AddScoped<SplitDayHandler>();
+
+        return services;
+    }
+}
