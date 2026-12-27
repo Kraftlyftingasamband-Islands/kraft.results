@@ -163,13 +163,13 @@
 }
 
 .prep-class li {
+    display: flex;
     padding: 0.1rem 0;
     break-inside: avoid;
 }
 
 .prep-class li i {
-    display: inline-block;
-    width: 1.7rem;
+    flex: 0 0 1.7rem;
     font-style: normal;
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
