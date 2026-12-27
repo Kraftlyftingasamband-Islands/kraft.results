@@ -218,6 +218,7 @@
     private static readonly RoleOption[] s_roleOptions =
     [
         new("Admin", "Stjórnandi", "Getur breytt öllu, líka notendum og félögum"),
+        new("MeetOperator", "Mótsstjóri", "Getur undirbúið og keyrt mót þar til þeim lýkur"),
     ];
 
     private sealed record FormSnapshot(string FirstName, string LastName, string Email, string Roles, int? ClubAdminClubId)

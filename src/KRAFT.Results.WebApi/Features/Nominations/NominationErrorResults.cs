@@ -4,6 +4,7 @@ using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.Features.Meets;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Users;
 
 namespace KRAFT.Results.WebApi.Features.Nominations;
@@ -19,6 +20,8 @@ internal static class NominationErrorResults
                 or ClubErrors.ClubNotFoundCode
                 or ErrorCodes.NominationsNotFound => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
             ClubAdminErrors.ForbiddenCode
+                or MeetOperatorErrors.ForbiddenCode
+                or MeetOperatorErrors.MeetEndedCode
                 or ErrorCodes.NominationsAthleteNotInClub
                 or ErrorCodes.NominationsNoLinkedAthlete => TypedResults.Problem(
                 statusCode: StatusCodes.Status403Forbidden,

@@ -159,7 +159,7 @@ public sealed class EditUserPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsOnlyAdminSwitch_WithItsLabelAndHint()
+    public void ShowsAdminThenMeetOperatorSwitch_WithTheirLabelsAndHints()
     {
         // Arrange
         RegisterHttpClient();
@@ -171,11 +171,33 @@ public sealed class EditUserPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            cut.FindAll("button[role='switch']").Select(s => s.Id).ToList().ShouldBe(["role-admin"]);
-            cut.Find(".toggle-label").TextContent.Trim().ShouldBe("Stjórnandi");
+            cut.FindAll("button[role='switch']").Select(s => s.Id).ToList().ShouldBe(["role-admin", "role-meetoperator"]);
+            cut.FindAll(".toggle-label").Select(l => l.TextContent.Trim()).ToList().ShouldBe(["Stjórnandi", "Mótsstjóri"]);
             cut.Find("#role-admin").GetAttribute("aria-label").ShouldBe("Stjórnandi");
-            cut.Find(".toggle-hint").TextContent.Trim().ShouldBe("Getur breytt öllu, líka notendum og félögum");
+            cut.Find("#role-meetoperator").GetAttribute("aria-label").ShouldBe("Mótsstjóri");
+            cut.FindAll(".toggle-hint").Select(h => h.TextContent.Trim()).ToList().ShouldBe(
+            [
+                "Getur breytt öllu, líka notendum og félögum",
+                "Getur undirbúið og keyrt mót þar til þeim lýkur",
+            ]);
         });
+    }
+
+    [Fact]
+    public void SavesMeetOperatorBesideAdmin_WhenMeetOperatorSwitchTurnedOn()
+    {
+        // Arrange
+        RegisterHttpClient(currentUserId: 2);
+        IRenderedComponent<EditUserPage> cut = RenderLoaded();
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("#role-meetoperator").Click();
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        _roleChanges.ShouldHaveSingleItem().Roles.Order().ShouldBe(["Admin", "MeetOperator"]);
     }
 
     [Fact]

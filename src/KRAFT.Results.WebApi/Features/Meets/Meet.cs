@@ -74,6 +74,8 @@ internal sealed class Meet : AggregateRoot
 
     public ICollection<Photo> Photos { get; } = [];
 
+    internal MeetDays Days => new(DateOnly.FromDateTime(StartDate), DateOnly.FromDateTime(EndDate));
+
     internal MeetRegistrationWindow RegistrationWindow => new(DateOnly.FromDateTime(StartDate), RegistrationOpensOn);
 
     internal static Result<Meet> Create(

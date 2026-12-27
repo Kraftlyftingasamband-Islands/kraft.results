@@ -57,6 +57,40 @@ public sealed class ChangeUserRoleTests(CollectionFixture fixture)
     }
 
     [Fact]
+    public async Task ReturnsOk_WhenMeetOperatorIsAssigned()
+    {
+        // Arrange
+        int userId = await CreateUserAsync();
+        ChangeUserRoleCommand command = new(["MeetOperator"]);
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
+            $"{BasePath}/{userId}/role", command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        UserEditDetails details = await GetEditDetailsAsync(userId);
+        details.Roles.ShouldBe(["MeetOperator"]);
+    }
+
+    [Fact]
+    public async Task ReturnsOk_WhenAdminAndMeetOperatorAreAssigned()
+    {
+        // Arrange
+        int userId = await CreateUserAsync();
+        ChangeUserRoleCommand command = new(["Admin", "MeetOperator"]);
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PatchAsJsonAsync(
+            $"{BasePath}/{userId}/role", command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        UserEditDetails details = await GetEditDetailsAsync(userId);
+        details.Roles.Order().ShouldBe(["Admin", "MeetOperator"]);
+    }
+
+    [Fact]
     public async Task ReturnsNotFound_WhenUserDoesNotExist()
     {
         // Arrange
