@@ -332,6 +332,61 @@ public sealed class RegisteredLiftersTests(CollectionFixture fixture) : IAsyncDi
     }
 
     [Fact]
+    public async Task ListsRegistrationWithLogoOfClubOnMeetDate()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        await GiveClubLogoAsync(clubId, "registered-club.png");
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string lifter = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, lifter);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 20);
+
+        // Act
+        List<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(_visitor, meet);
+
+        // Assert
+        lifters.ShouldHaveSingleItem().ClubLogoImageFilename.ShouldBe("registered-club.png");
+    }
+
+    [Fact]
+    public async Task ListsParticipationWithLogoOfItsClub()
+    {
+        // Arrange
+        (int clubId, _) = await CreateClubWithAdminAsync();
+        await GiveClubLogoAsync(clubId, "participating-club.png");
+        string meet = await NominationTestApi.CreateMeetAsync(_admin, opensInDays: null);
+        string weighedIn = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await AddParticipantAsync(meet, weighedIn);
+
+        // Act
+        List<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(_visitor, meet);
+
+        // Assert
+        lifters.ShouldHaveSingleItem().ClubLogoImageFilename.ShouldBe("participating-club.png");
+    }
+
+    [Fact]
+    public async Task ListsNoLogo_WhenClubHasNone()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string registered = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        string weighedIn = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, registered);
+        await AddParticipantAsync(meet, weighedIn);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 20);
+
+        // Act
+        List<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(_visitor, meet);
+
+        // Assert
+        lifters.Count.ShouldBe(2);
+        lifters.ShouldAllBe(l => l.ClubLogoImageFilename == null);
+    }
+
+    [Fact]
     public async Task ReturnsNotFound_WhenMeetDoesNotExist()
     {
         // Act
@@ -379,6 +434,10 @@ public sealed class RegisteredLiftersTests(CollectionFixture fixture) : IAsyncDi
             CancellationToken.None);
         response.EnsureSuccessStatusCode();
     }
+
+    // No endpoint writes a club's logo; logos come from the legacy system.
+    private Task GiveClubLogoAsync(int clubId, string logoFilename) =>
+        fixture.ExecuteSqlAsync($"UPDATE Teams SET LogoImageFilename = {logoFilename} WHERE TeamId = {clubId}");
 
     private async Task<string?> ClubShortTitleOfAsync(string athleteSlug)
     {

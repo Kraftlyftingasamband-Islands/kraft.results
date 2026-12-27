@@ -4,7 +4,11 @@ using Bunit;
 
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Web.Client.Components;
 using KRAFT.Results.Web.Client.Features.Meets;
+
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
 
@@ -12,9 +16,19 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Meets;
 
 public sealed class MeetRegistrationsTests : IDisposable
 {
+    private const string ImageBaseUrl = "https://images.example/images";
+
     private static readonly ParticipationCountry Norway = new("NOR", "NO", "Noregur");
 
     private readonly BunitContext _context = new();
+
+    public MeetRegistrationsTests()
+    {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ImageBaseUrl"] = ImageBaseUrl })
+            .Build();
+        _context.Services.AddSingleton(configuration);
+    }
 
     [Fact]
     public void GroupsByGenderAndAgeCategory_InResultsOrder()
@@ -309,6 +323,67 @@ public sealed class MeetRegistrationsTests : IDisposable
         cut.FindAll(".registration-name").ShouldHaveSingleItem().TextContent.ShouldBe("Lifter 1");
     }
 
+    [Fact]
+    public void ShowsSmallClubLogoInFrontOfName_WithBirthYearAndClubStillUnderIt()
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR", yearOfBirth: 1978, clubLogo: "kfr.png"),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
+
+        // Assert
+        IElement row = cut.Find(".registration-list li");
+        row.FirstElementChild!.ClassList.ShouldContain("registration-logo");
+        IElement logo = row.FirstElementChild.QuerySelector("img")!;
+        logo.GetAttribute("src").ShouldBe($"{ImageBaseUrl}/kfr.png{LegacyImage.ClubLogoSmall}");
+        logo.GetAttribute("alt").ShouldBe(string.Empty);
+        cut.Find(".registration-meta").TextContent.Trim().ShouldBe("1978, KFR");
+    }
+
+    [Theory]
+    [InlineData("KFR", null)]
+    [InlineData("KFR", "")]
+    [InlineData("", null)]
+    public void ShowsEmptyLogoSlot_WhenThereIsNoLogo(string club, string? clubLogo)
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: club, clubLogo: clubLogo),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
+
+        // Assert
+        IElement slot = cut.Find(".registration-list li").FirstElementChild!;
+        slot.ClassList.ShouldContain("registration-logo");
+        slot.ChildElementCount.ShouldBe(0);
+        slot.TextContent.Trim().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsNoLogoSlot_WhenMeetIsInternational()
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR", country: Norway, clubLogo: "kfr.png"),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters, isInternational: true);
+
+        // Assert
+        cut.FindAll(".registration-logo").ShouldBeEmpty();
+        cut.FindAll("img[src*=\"kfr.png\"]").ShouldBeEmpty();
+        cut.FindAll(".registration-meta .country-flag").Count.ShouldBe(1);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -322,6 +397,7 @@ public sealed class MeetRegistrationsTests : IDisposable
         string weightCategory,
         decimal maxWeight = 0m,
         string club = "",
+        string? clubLogo = null,
         int yearOfBirth = 1990,
         ParticipationCountry? country = null,
         string? name = null,
@@ -336,6 +412,7 @@ public sealed class MeetRegistrationsTests : IDisposable
             WeightCategory: weightCategory,
             WeightCategoryMaxWeight: maxWeight,
             Club: club,
+            ClubLogoImageFilename: clubLogo,
             Country: country ?? new ParticipationCountry("ISL", "IS", "Ísland"),
             BestResult: bestResult);
 

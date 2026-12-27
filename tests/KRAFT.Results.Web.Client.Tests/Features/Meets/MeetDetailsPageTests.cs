@@ -1626,6 +1626,7 @@ public sealed class MeetDetailsPageTests : IDisposable
             "63",
             63m,
             "Stjarnan",
+            null,
             new ParticipationCountry("ISL", "IS", "Ísland"),
             null);
 

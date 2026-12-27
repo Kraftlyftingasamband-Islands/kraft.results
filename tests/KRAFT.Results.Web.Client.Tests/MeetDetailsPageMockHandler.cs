@@ -126,6 +126,7 @@ internal sealed class MeetDetailsPageMockHandler(
             participation.WeightCategory,
             participation.BodyWeight,
             participation.Club,
+            participation.ClubLogoImageFilename,
             participation.Country,
             null);
 }

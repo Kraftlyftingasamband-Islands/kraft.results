@@ -9,6 +9,7 @@
     "weightCategory": "63",
     "weightCategoryMaxWeight": 63,
     "club": "Stjarnan",
+    "clubLogoImageFilename": "stjarnan.png",
     "country": {
       "code": "ISL",
       "alpha2Code": "IS",
@@ -29,6 +30,7 @@
     "weightCategory": "69",
     "weightCategoryMaxWeight": 69,
     "club": "Ármann",
+    "clubLogoImageFilename": "armann.png",
     "country": {
       "code": "ISL",
       "alpha2Code": "IS",
@@ -46,6 +48,7 @@
     "weightCategory": "69",
     "weightCategoryMaxWeight": 69,
     "club": "",
+    "clubLogoImageFilename": null,
     "country": {
       "code": "ISL",
       "alpha2Code": "IS",
@@ -66,6 +69,7 @@
     "weightCategory": "84+",
     "weightCategoryMaxWeight": 999,
     "club": "Breiðablik",
+    "clubLogoImageFilename": "broken-breidablik.png",
     "country": {
       "code": "ISL",
       "alpha2Code": "IS",
@@ -86,6 +90,7 @@
     "weightCategory": "83",
     "weightCategoryMaxWeight": 83,
     "club": "Stjarnan",
+    "clubLogoImageFilename": "stjarnan.png",
     "country": {
       "code": "ISL",
       "alpha2Code": "IS",
@@ -106,6 +111,7 @@
     "weightCategory": "74",
     "weightCategoryMaxWeight": 74,
     "club": "Grótta",
+    "clubLogoImageFilename": null,
     "country": {
       "code": "ISL",
       "alpha2Code": "IS",
@@ -123,6 +129,7 @@
     "weightCategory": "120+",
     "weightCategoryMaxWeight": 999,
     "club": "Ármann",
+    "clubLogoImageFilename": "armann.png",
     "country": {
       "code": "ISL",
       "alpha2Code": "IS",
@@ -143,6 +150,7 @@
     "weightCategory": "83",
     "weightCategoryMaxWeight": 83,
     "club": "Breiðablik",
+    "clubLogoImageFilename": "breidablik.png",
     "country": {
       "code": "ISL",
       "alpha2Code": "IS",
