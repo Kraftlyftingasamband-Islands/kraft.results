@@ -317,7 +317,17 @@
         display: none;
     }
 
+    /* Each label above its fields, so a 12-hour clock ("10:30 AM") on a phone set to English still fits. */
     .prep-times {
-        grid-template-columns: minmax(max-content, 1fr) 4.75rem auto 4.75rem;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        row-gap: 0.35rem;
+    }
+
+    .prep-times-label {
+        grid-column: 1 / -1;
+    }
+
+    .prep-times-label:not(:first-child) {
+        margin-block-start: 0.4rem;
     }
 }
