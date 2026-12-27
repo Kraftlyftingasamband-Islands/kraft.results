@@ -102,7 +102,7 @@ public sealed partial class PlatformOperatorPage
         if (firstRender)
         {
             _self = DotNetObjectReference.Create(this);
-            _keys = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/KRAFT.Results.Web.Client/Features/Platforms/PlatformOperatorPage.razor.js");
+            _keys = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./Features/Platforms/PlatformOperatorPage.razor.js");
             await _keys.InvokeVoidAsync("attach", _self, _root);
         }
 
