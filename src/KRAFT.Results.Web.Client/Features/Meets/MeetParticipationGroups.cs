@@ -19,6 +19,19 @@ internal static class MeetParticipationGroups
         IEnumerable<MeetRegisteredLifter> lifters) =>
         ByGenderAndAgeCategory(lifters, x => new GenderAgeCategory(x.Gender, x.AgeCategory, x.AgeCategorySlug));
 
+    // "Skráðir keppendur" ranks a class by current result, then older result, then lifters without one; an older result
+    // ranks below every current one, also when it is higher.
+    internal static IEnumerable<MeetRegisteredLifter> InBestResultOrder(IEnumerable<MeetRegisteredLifter> lifters) =>
+        lifters
+            .OrderBy(x => x.BestResult switch
+            {
+                { Year: null } => 0,
+                not null => 1,
+                null => 2,
+            })
+            .ThenByDescending(x => x.BestResult?.Value)
+            .ThenBy(x => x.Athlete, IcelandicNames);
+
     // At a meet with open and age classes everyone competes in the open class, ranked by the stored place, and
     // each other age class lists its own lifters again, ranked by their place within that class.
     // A selected open class shows only the open classes; another selected slug only its own classes.

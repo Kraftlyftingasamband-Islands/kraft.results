@@ -4,6 +4,12 @@
     margin-block-end: 1.5rem;
 }
 
+.registration-note {
+    margin: -0.25rem 0 0;
+    font-size: var(--text-base);
+    color: var(--color-text-secondary);
+}
+
 .registration-group h3 {
     margin-block: 1.25rem 0.5rem;
 }
@@ -45,16 +51,27 @@
     gap: 0.4rem;
 }
 
+/* Capped so the result stays near the name on a wide screen. */
 .registration-list li {
     display: flex;
-    flex-direction: column;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    max-width: 32rem;
     line-height: 1.3;
+}
+
+.registration-who {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
 }
 
 .registration-name {
     font-weight: 600;
     color: var(--color-text);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .registration-name:hover {
@@ -74,4 +91,23 @@
 
 .registration-meta-country ::deep .country-flag {
     color: inherit;
+}
+
+.registration-best {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.registration-best small {
+    font-size: var(--text-xs);
+}
+
+.registration-best--older,
+.registration-best--none {
+    font-weight: 400;
+    color: var(--color-text-muted);
 }

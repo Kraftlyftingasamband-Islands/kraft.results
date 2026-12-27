@@ -1,6 +1,10 @@
 @using KRAFT.Results.Contracts.Meets
 
 <div class="registrations">
+    @if (_showsBestResults)
+    {
+        <p class="registration-note">Besti árangur í þyngdarflokknum síðustu 12 mánuði fyrir mótið. Ártal fylgir eldri árangri.</p>
+    }
     @foreach (IGrouping<MeetParticipationGroups.GenderAgeCategory, MeetRegisteredLifter> group in MeetParticipationGroups.ByGenderAndAgeCategory(Lifters))
     {
         <section class="registration-group">
@@ -11,20 +15,37 @@
                     <div class="registration-class">
                         <span class="registration-class-label">@weightCategory.Key kg</span>
                         <ul class="registration-list">
-                            @foreach (MeetRegisteredLifter lifter in weightCategory.OrderBy(x => x.Athlete, StringComparer.CurrentCulture))
+                            @foreach (MeetRegisteredLifter lifter in MeetParticipationGroups.InBestResultOrder(weightCategory))
                             {
                                 <li>
-                                    <a class="registration-name" href="@($"/athletes/{lifter.AthleteSlug}")">@lifter.Athlete</a>
-                                    @if (IsInternational)
+                                    <span class="registration-who">
+                                        <a class="registration-name" href="@($"/athletes/{lifter.AthleteSlug}")">@lifter.Athlete</a>
+                                        @if (IsInternational)
+                                        {
+                                            <span class="registration-meta registration-meta-country">
+                                                <CountryFlag Country="lifter.Country" />
+                                                @BirthYear(lifter)
+                                            </span>
+                                        }
+                                        else if (DomesticMeta(lifter) is { Length: > 0 } meta)
+                                        {
+                                            <span class="registration-meta">@meta</span>
+                                        }
+                                    </span>
+                                    @if (_showsBestResults)
                                     {
-                                        <span class="registration-meta registration-meta-country">
-                                            <CountryFlag Country="lifter.Country" />
-                                            @BirthYear(lifter)
-                                        </span>
-                                    }
-                                    else if (DomesticMeta(lifter) is { Length: > 0 } meta)
-                                    {
-                                        <span class="registration-meta">@meta</span>
+                                        @switch (lifter.BestResult)
+                                        {
+                                            case { Year: int year } older:
+                                                <span class="registration-best registration-best--older">@DisplayFormat.Weight(older.Value)<small>@year.ToString(System.Globalization.CultureInfo.CurrentCulture)</small></span>
+                                                break;
+                                            case { } current:
+                                                <span class="registration-best">@DisplayFormat.Weight(current.Value)</span>
+                                                break;
+                                            default:
+                                                <span class="registration-best registration-best--none">–</span>
+                                                break;
+                                        }
                                     }
                                 </li>
                             }
@@ -43,6 +64,12 @@
     // Lifters at international meets compete for their countries, so the country replaces the club.
     [Parameter]
     public bool IsInternational { get; set; }
+
+    // The explanation line and the dashes are left out when nobody on the list has a result.
+    private bool _showsBestResults;
+
+    protected override void OnParametersSet() =>
+        _showsBestResults = Lifters.Any(x => x.BestResult is not null);
 
     // YearOfBirth is 0 when the athlete's date of birth is unknown.
     private static string BirthYear(MeetRegisteredLifter lifter) =>

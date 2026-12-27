@@ -149,20 +149,147 @@ public sealed class MeetRegistrationsTests : IDisposable
     }
 
     [Fact]
-    public void ShowsOnlyNameAndMeta_WithoutRankOrPoints()
+    public void ShowsNameMetaAndBestResult_WithoutRankOrPoints()
     {
         // Arrange
         List<MeetRegisteredLifter> lifters =
         [
-            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR"),
+            MakeLifter(1, "Konur", "Opinn flokkur", "open", "57", club: "KFR", bestResult: new(300m, null)),
         ];
 
         // Act
         IRenderedComponent<MeetRegistrations> cut = Render(lifters);
 
         // Assert
-        cut.Find(".registration-list li").Children.Select(c => c.ClassName).ShouldBe(["registration-name", "registration-meta"]);
+        IElement row = cut.Find(".registration-list li");
+        row.QuerySelectorAll("a.registration-name, .registration-meta, .registration-best").Length.ShouldBe(3);
+        row.LastElementChild!.ClassList.ShouldContain("registration-best");
         cut.FindAll(".medal-badge").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsCurrentResultAsWeight_WithoutYear()
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Karlar", "Opinn flokkur", "open", "83", bestResult: new(612.5m, null)),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
+
+        // Assert
+        IElement best = cut.Find(".registration-best");
+        best.TextContent.Trim().ShouldBe("612,5");
+        best.ClassList.ShouldNotContain("registration-best--older");
+        best.QuerySelectorAll("small").Length.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsOlderResultMuted_WithYearUnderIt()
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Karlar", "Opinn flokkur", "open", "83", bestResult: new(700m, 2024)),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
+
+        // Assert
+        IElement best = cut.Find(".registration-best");
+        best.ClassList.ShouldContain("registration-best--older");
+        best.FirstChild!.TextContent.Trim().ShouldBe("700,0");
+        best.QuerySelector("small")!.TextContent.ShouldBe("2024");
+    }
+
+    [Fact]
+    public void ShowsExplanationAndDash_WhenSomeLifterHasResult()
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Karlar", "Opinn flokkur", "open", "83", bestResult: new(612.5m, null)),
+            MakeLifter(2, "Konur", "Opinn flokkur", "open", "63"),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
+
+        // Assert
+        cut.Find(".registration-note").TextContent.ShouldBe("Besti árangur í þyngdarflokknum síðustu 12 mánuði fyrir mótið. Ártal fylgir eldri árangri.");
+        IElement none = cut.FindAll(".registration-best--none").ShouldHaveSingleItem();
+        none.TextContent.Trim().ShouldBe("–");
+    }
+
+    [Fact]
+    public void ShowsNoExplanationOrDash_WhenNobodyHasResult()
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Karlar", "Opinn flokkur", "open", "83"),
+            MakeLifter(2, "Karlar", "Opinn flokkur", "open", "83"),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
+
+        // Assert
+        cut.FindAll(".registration-note").Count.ShouldBe(0);
+        cut.FindAll(".registration-best").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsResultAndFlag_WhenMeetIsInternational()
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Karlar", "Opinn flokkur", "open", "93", country: Norway, bestResult: new(705m, null)),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters, isInternational: true);
+
+        // Assert
+        cut.Find(".registration-meta .country-flag").GetAttribute("title").ShouldBe("Noregur");
+        cut.Find(".registration-best").TextContent.Trim().ShouldBe("705,0");
+    }
+
+    [Fact]
+    public void OrdersEachClass_ByCurrentThenOlderResultThenNone_TiesInIcelandicNameOrder()
+    {
+        // Arrange
+        List<MeetRegisteredLifter> lifters =
+        [
+            MakeLifter(1, "Karlar", "Opinn flokkur", "open", "83", name: "Örn Ólafsson"),
+            MakeLifter(2, "Karlar", "Opinn flokkur", "open", "83", name: "Sveinn Atlason", bestResult: new(700m, 2024)),
+            MakeLifter(3, "Karlar", "Opinn flokkur", "open", "83", name: "Óskar Ólafsson", bestResult: new(612.5m, null)),
+            MakeLifter(4, "Karlar", "Opinn flokkur", "open", "83", name: "Davíð Þórsson", bestResult: new(587.5m, null)),
+            MakeLifter(5, "Karlar", "Opinn flokkur", "open", "83", name: "Ari Pálsson"),
+            MakeLifter(6, "Karlar", "Opinn flokkur", "open", "83", name: "Oddur Jónsson", bestResult: new(612.5m, null)),
+            MakeLifter(7, "Karlar", "Opinn flokkur", "open", "83", name: "Zóphonías Sveinsson", bestResult: new(500m, 2023)),
+            MakeLifter(8, "Karlar", "Opinn flokkur", "open", "83", name: "Ásta Björk"),
+        ];
+
+        // Act
+        IRenderedComponent<MeetRegistrations> cut = Render(lifters);
+
+        // Assert
+        cut.FindAll(".registration-name").Select(n => n.TextContent).ShouldBe(
+        [
+            "Oddur Jónsson",
+            "Óskar Ólafsson",
+            "Davíð Þórsson",
+            "Sveinn Atlason",
+            "Zóphonías Sveinsson",
+            "Ari Pálsson",
+            "Ásta Björk",
+            "Örn Ólafsson",
+        ]);
     }
 
     [Fact]
@@ -196,9 +323,11 @@ public sealed class MeetRegistrationsTests : IDisposable
         decimal maxWeight = 0m,
         string club = "",
         int yearOfBirth = 1990,
-        ParticipationCountry? country = null) =>
+        ParticipationCountry? country = null,
+        string? name = null,
+        MeetRegisteredLifterBestResult? bestResult = null) =>
         new(
-            Athlete: $"Lifter {id}",
+            Athlete: name ?? $"Lifter {id}",
             AthleteSlug: $"lifter-{id}",
             Gender: gender,
             YearOfBirth: yearOfBirth,
@@ -207,7 +336,8 @@ public sealed class MeetRegistrationsTests : IDisposable
             WeightCategory: weightCategory,
             WeightCategoryMaxWeight: maxWeight,
             Club: club,
-            Country: country ?? new ParticipationCountry("ISL", "IS", "Ísland"));
+            Country: country ?? new ParticipationCountry("ISL", "IS", "Ísland"),
+            BestResult: bestResult);
 
     private IRenderedComponent<MeetRegistrations> Render(List<MeetRegisteredLifter> lifters, bool isInternational = false) =>
         _context.Render<MeetRegistrations>(parameters => parameters

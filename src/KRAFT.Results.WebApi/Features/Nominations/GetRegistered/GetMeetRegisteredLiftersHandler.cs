@@ -61,11 +61,18 @@ internal sealed class GetMeetRegisteredLiftersHandler(
             return [];
         }
 
-        return ToLifters(await ParticipationRowsAsync(meetId, cancellationToken));
+        return await ToLiftersAsync(meet, await ParticipationRowsAsync(meetId, cancellationToken), cancellationToken);
     }
 
-    private static List<MeetRegisteredLifter> ToLifters(IEnumerable<LifterRow> rows) =>
-        rows
+    private async Task<List<MeetRegisteredLifter>> ToLiftersAsync(Meet meet, List<LifterRow> rows, CancellationToken cancellationToken)
+    {
+        Dictionary<(int AthleteId, int WeightCategoryId), MeetRegisteredLifterBestResult> bestResults = await RegisteredLifterBestResults.ReadAsync(
+            dbContext,
+            meet,
+            [.. rows.Select(r => (r.AthleteId, r.WeightCategoryId))],
+            cancellationToken);
+
+        return rows
             .Select(r => new MeetRegisteredLifter(
                 r.Name,
                 r.Slug,
@@ -76,15 +83,17 @@ internal sealed class GetMeetRegisteredLiftersHandler(
                 r.WeightCategory,
                 r.WeightCategoryMaxWeight,
                 r.Club ?? string.Empty,
-                r.Country.ToParticipationCountry()))
+                r.Country.ToParticipationCountry(),
+                bestResults.GetValueOrDefault((r.AthleteId, r.WeightCategoryId))))
             .OrderBy(l => l.Athlete, StringComparer.Ordinal)
             .ToList();
+    }
 
     private async Task<List<MeetRegisteredLifter>> RegistrationsAndParticipationsAsync(Meet meet, CancellationToken cancellationToken)
     {
         List<LifterRow> participations = await ParticipationRowsAsync(meet.MeetId, cancellationToken);
         List<LifterRow> registrations = await RegistrationRowsAsync(meet.MeetId, DateOnly.FromDateTime(meet.StartDate), cancellationToken);
-        return ToLifters([.. participations, .. registrations]);
+        return await ToLiftersAsync(meet, [.. participations, .. registrations], cancellationToken);
     }
 
     // A lifter with a participation is listed by it: its class comes from body weight and its club is the one results use.
@@ -99,6 +108,7 @@ internal sealed class GetMeetRegisteredLiftersHandler(
                 p.Athlete.DateOfBirth,
                 p.Athlete.Country,
                 p.AgeCategory.TitleShort != null ? p.AgeCategory.Slug : null,
+                p.WeightCategoryId,
                 p.WeightCategory.Title,
                 p.WeightCategory.MaxWeight,
                 p.Club != null ? p.Club.TitleShort : null))
@@ -124,6 +134,7 @@ internal sealed class GetMeetRegisteredLiftersHandler(
                     x.Athlete.DateOfBirth,
                     x.Athlete.Country,
                     x.AgeCategory.Slug,
+                    w.WeightCategoryId,
                     w.Title,
                     w.MaxWeight,
                     null))
@@ -148,6 +159,7 @@ internal sealed class GetMeetRegisteredLiftersHandler(
         DateOnly? DateOfBirth,
         Country Country,
         string? AgeCategorySlug,
+        int WeightCategoryId,
         string WeightCategory,
         decimal WeightCategoryMaxWeight,
         string? Club);
