@@ -431,6 +431,8 @@ Each press sends the lifter, lift and round it is for (`POST /meets/{slug}/platf
 
 `GET /meets/{slug}/platforms/{number}/stream` sends the platform's whole state as the server-sent event `state` on connecting and after every committed change of the meet's platforms, participations, attempts and requested weights, with no merge window, and `heartbeat` when nothing changed for ten seconds (docs/adr/0008-live-updates-over-server-sent-events.md). The stream is authorized when it opens. Every open operator screen of the platform follows it. When the stream, or the page's own connection to the server, is lost, the screen says "Samband rofið. Ekkert skráist fyrr en það kemst aftur á. Reyni aftur sjálfkrafa.", its buttons are off, and it keeps trying with a growing wait; when the server is reached but has forgotten the session the page reloads itself. Other pages keep the reconnect dialog.
 
+A platform is **running** while its meet is ongoing today, its last action (`Platform.LastActionAt`, set by every press) was less than 2 hours ago, and lifts are left in its order. `GET /platforms/running` answers anyone `{"running":true}` when any platform is running and `{"running":false}` otherwise, naming no meet; the automatic deploy waits while it is true (README § Deploy).
+
 ### Result modes
 
 `Meet.ResultModeId` sets how a meet's age classes are ranked.
