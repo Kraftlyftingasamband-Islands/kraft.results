@@ -13,6 +13,7 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Users;
 public sealed class RemoveEditorRoleMigrationTests(SqlServerFixture sqlServer) : IAsyncLifetime
 {
     private const string PreviousMigration = "20261223153311_AddClubHistory";
+    private const string MigrationUnderTest = "20261223231907_RemoveEditorRole";
 
     private const int AdminRoleId = 1;
     private const int EditorRoleId = 2;
@@ -49,7 +50,7 @@ public sealed class RemoveEditorRoleMigrationTests(SqlServerFixture sqlServer) :
                OR (u.Username = {EditorOnlyUsername} AND r.RoleId = {EditorRoleId});
             """);
 
-        await _dbContext.Database.MigrateAsync();
+        await _dbContext.GetService<IMigrator>().MigrateAsync(MigrationUnderTest);
     }
 
     public async ValueTask DisposeAsync()
