@@ -18,6 +18,16 @@
                             @foreach (MeetRegisteredLifter lifter in MeetParticipationGroups.InBestResultOrder(weightCategory))
                             {
                                 <li>
+                                    @if (!IsInternational)
+                                    {
+                                        <span class="registration-logo">
+                                            @if (!string.IsNullOrEmpty(lifter.ClubLogoImageFilename))
+                                            {
+                                                @* Empty alt: the club's short name is in the text beside it. *@
+                                                <ClubLogo Filename="@lifter.ClubLogoImageFilename" Alt="" Size="ClubLogoSize.Small" />
+                                            }
+                                        </span>
+                                    }
                                     <span class="registration-who">
                                         <a class="registration-name" href="@($"/athletes/{lifter.AthleteSlug}")">@lifter.Athlete</a>
                                         @if (IsInternational)

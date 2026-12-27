@@ -83,6 +83,7 @@ internal sealed class GetMeetRegisteredLiftersHandler(
                 r.WeightCategory,
                 r.WeightCategoryMaxWeight,
                 r.Club ?? string.Empty,
+                r.ClubLogoImageFilename,
                 r.Country.ToParticipationCountry(),
                 bestResults.GetValueOrDefault((r.AthleteId, r.WeightCategoryId))))
             .OrderBy(l => l.Athlete, StringComparer.Ordinal)
@@ -111,7 +112,8 @@ internal sealed class GetMeetRegisteredLiftersHandler(
                 p.WeightCategoryId,
                 p.WeightCategory.Title,
                 p.WeightCategory.MaxWeight,
-                p.Club != null ? p.Club.TitleShort : null))
+                p.Club != null ? p.Club.TitleShort : null,
+                p.Club != null ? p.Club.LogoImageFilename : null))
             .ToListAsync(cancellationToken);
 
     // Registrations store no club; it is the one the lifter's history gives on the meet's start date.
@@ -137,18 +139,24 @@ internal sealed class GetMeetRegisteredLiftersHandler(
                     w.WeightCategoryId,
                     w.Title,
                     w.MaxWeight,
+                    null,
                     null))
             .ToListAsync(cancellationToken);
 
         List<int> athleteIds = [.. rows.Select(r => r.AthleteId)];
 
-        Dictionary<int, string?> clubs = await dbContext.Set<Athlete>()
+        Dictionary<int, (string? Title, string? LogoImageFilename)> clubs = await dbContext.Set<Athlete>()
             .Where(a => athleteIds.Contains(a.AthleteId))
             .WithCurrentClub(meetDate)
-            .Select(a => new { a.Athlete.AthleteId, Club = a.Club == null ? null : a.Club.TitleShort })
-            .ToDictionaryAsync(a => a.AthleteId, a => a.Club, cancellationToken);
+            .Select(a => new
+            {
+                a.Athlete.AthleteId,
+                Club = a.Club == null ? null : a.Club.TitleShort,
+                LogoImageFilename = a.Club == null ? null : a.Club.LogoImageFilename,
+            })
+            .ToDictionaryAsync(a => a.AthleteId, a => (a.Club, a.LogoImageFilename), cancellationToken);
 
-        return [.. rows.Select(r => r with { Club = clubs[r.AthleteId] })];
+        return [.. rows.Select(r => r with { Club = clubs[r.AthleteId].Title, ClubLogoImageFilename = clubs[r.AthleteId].LogoImageFilename })];
     }
 
     private sealed record class LifterRow(
@@ -162,5 +170,6 @@ internal sealed class GetMeetRegisteredLiftersHandler(
         int WeightCategoryId,
         string WeightCategory,
         decimal WeightCategoryMaxWeight,
-        string? Club);
+        string? Club,
+        string? ClubLogoImageFilename);
 }
