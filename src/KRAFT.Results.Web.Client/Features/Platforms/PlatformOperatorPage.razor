@@ -1,0 +1,172 @@
+@page "/meets/{slug}/platforms/{number:int}"
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@attribute [Authorize(Roles = "Admin,MeetOperator")]
+
+@using System.Net
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Platforms
+
+@implements IAsyncDisposable
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+@inject TimeProvider TimeProvider
+
+<PageTitle>Pallur @Number</PageTitle>
+
+<div class="op-root @(Offline ? "op-root--off" : null)" data-reconnect="auto" @ref="_root">
+    <div class="op-off" role="alert" hidden="@(!Offline)">@OperatorText.ConnectionLost</div>
+
+    @if (_refusal is not null)
+    {
+        <a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
+        <p class="op-refused" role="alert">@_refusal</p>
+    }
+    else if (_state is null)
+    {
+        <p class="op-muted">Tengist palli...</p>
+    }
+    else if (_state.Position is not PlatformPosition position)
+    {
+        <h1 class="op-title">@_state.MeetTitle</h1>
+        <p class="op-muted">Pallur @_state.PlatformNumber: öllum lyftum er lokið.</p>
+    }
+    else
+    {
+        <div class="op-header">
+            <h2>@OperatorText.LiftName(position.Discipline), @position.Round. umferð</h2>
+            <span class="op-muted">Pallur @_state.PlatformNumber, holl @position.GroupNumber</span>
+        </div>
+
+        @if (_error is not null)
+        {
+            <p class="op-error" role="alert">@_error</p>
+        }
+
+        <div class="op-grid">
+            <div class="op-main">
+                <section class="op-card op-current" aria-label="Á palli">
+                    @if (_state.Current is PlatformLifter current)
+                    {
+                        <div class="op-current-top">
+                            <div>
+                                <div class="op-name">@current.Name</div>
+                                <div class="op-muted">@OperatorText.Settings(current.Settings, position.Discipline)</div>
+                            </div>
+                            <div class="op-kg">@DisplayFormat.Weight(current.Weight)</div>
+                            <div class="op-clock" aria-label="Klukka keppanda">@DisplayFormat.Countdown(AttemptRemaining)</div>
+                        </div>
+                        <div class="op-actions">
+                            <button type="button" class="op-start" disabled="@(!CanAct || (_state.Clock?.StoppedAt is not null))" @onclick="PrimaryAsync">
+                                @(_state.Clock is null ? "Stöng tilbúin" : "Lyfta hafin") <kbd>Bil</kbd>
+                            </button>
+                            <button type="button" class="op-good" disabled="@(!CanAct)" @onclick="() => MarkAsync(true)">Gild <kbd>G</kbd></button>
+                            <button type="button" class="op-bad" disabled="@(!CanAct)" @onclick="() => MarkAsync(false)">Ógild <kbd>O</kbd></button>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="op-muted">Enginn keppandi með þyngd í þessari umferð. Skráðu opnun þeirra sem vantar hana.</p>
+                    }
+                </section>
+
+                @foreach (PendingNextWeight pending in _state.PendingWeights)
+                {
+                    string key = WeightKey(pending.ParticipationId, pending.Discipline, pending.Round);
+                    <section class="op-card op-next" aria-label="Næsta þyngd">
+                        <div>
+                            <b>@pending.Name</b>
+                            <div class="op-muted op-sm">@pending.Round. tilraun, @DisplayFormat.Weight(pending.LastWeight) var @(pending.LastGood ? "gild" : "ógild")</div>
+                        </div>
+                        <span class="op-next-clock">@DisplayFormat.Countdown(NextWeightRemaining(pending))</span>
+                        <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="Næsta þyngd @pending.Name"
+                               value="@WeightText(key, pending.GivenWeight)" @oninput="e => _typed[key] = e.Value?.ToString() ?? string.Empty" disabled="@Offline" />
+                        <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(key, null)">Skrá <kbd>Enter</kbd></button>
+                    </section>
+                }
+
+                @foreach (MissingOpener missing in _state.MissingOpeners)
+                {
+                    string key = WeightKey(missing.ParticipationId, position.Discipline, 1);
+                    <section class="op-card op-next" aria-label="Vantar opnun">
+                        <div><b>@missing.Name</b>: vantar opnun</div>
+                        <span></span>
+                        <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="Opnun @missing.Name"
+                               value="@WeightText(key, null)" @oninput="e => _typed[key] = e.Value?.ToString() ?? string.Empty" disabled="@Offline" />
+                        <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(key, null)">Skrá <kbd>Enter</kbd></button>
+                    </section>
+                }
+
+                <section class="op-card op-scroll">
+                    <table class="op-table">
+                        <thead>
+                            <tr>
+                                <th>Nr.</th>
+                                <th>Nafn</th>
+                                <th>1.</th>
+                                <th>2.</th>
+                                <th>3.</th>
+                                <th>Statíf</th>
+                                <th>@OperatorText.SecondSettingHeading(position.Discipline)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (PlatformTableRow row in _state.Table)
+                            {
+                                <tr class="@(row.ParticipationId == _state.Current?.ParticipationId ? "op-row--current" : null)">
+                                    <td>@OperatorText.Lot(row.LotNo)</td>
+                                    <td><b>@row.Name</b></td>
+                                    @foreach (PlatformAttemptCell cell in row.Attempts)
+                                    {
+                                        <td>
+                                            @if (cell.Weight is decimal weight)
+                                            {
+                                                <span class="op-at @(cell.Good switch { true => "op-at--good", false => "op-at--bad", null => "op-at--pending" })">@DisplayFormat.Weight(weight)</span>
+                                            }
+                                        </td>
+                                    }
+                                    <td>@OperatorText.RackHeight(row.Settings, position.Discipline)</td>
+                                    <td>@OperatorText.SecondSetting(row.Settings, position.Discipline)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+            </div>
+
+            <aside class="op-aside">
+                <section class="op-card">
+                    <h3 class="op-list-heading">Næst á pall</h3>
+                    <ol class="op-list">
+                        @if (_state.Next.Count == 0)
+                        {
+                            <li class="op-muted">Enginn eftir í umferðinni.</li>
+                        }
+                        @foreach (PlatformLifter next in _state.Next)
+                        {
+                            <li><span>@next.Name</span><b>@DisplayFormat.Weight(next.Weight)</b></li>
+                        }
+                    </ol>
+                </section>
+                @if (position.Round < 3)
+                {
+                    <section class="op-card">
+                        <h3 class="op-list-heading">@(position.Round + 1). umferð</h3>
+                        <ol class="op-list">
+                            @if (_state.NextRound.Count == 0)
+                            {
+                                <li class="op-muted">Engin þyngd komin.</li>
+                            }
+                            @foreach (NextRoundWeight next in _state.NextRound)
+                            {
+                                <li class="@(next.Weight is null ? "op-missing" : null)"><span>@next.Name</span><b>@(next.Weight is decimal w ? DisplayFormat.Weight(w) : "vantar")</b></li>
+                            }
+                        </ol>
+                    </section>
+                }
+            </aside>
+        </div>
+    }
+</div>

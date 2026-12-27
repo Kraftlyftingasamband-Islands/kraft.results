@@ -13,6 +13,13 @@ public static class DisplayFormat
     public static string AttemptWeight(decimal value) =>
         value.ToString("0.0#", IcelandicCulture);
 
+    // A clock counting down, such as a lifter's minute: m:ss, never below 0:00.
+    public static string Countdown(TimeSpan remaining)
+    {
+        int seconds = Math.Max(0, (int)Math.Ceiling(remaining.TotalSeconds));
+        return string.Create(IcelandicCulture, $"{seconds / 60}:{seconds % 60:D2}");
+    }
+
     public static string BodyWeight(decimal value) =>
         value.ToString("0.00", IcelandicCulture);
 
