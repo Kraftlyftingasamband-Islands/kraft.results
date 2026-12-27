@@ -27,8 +27,8 @@ else
     <h1>@_preparation.MeetTitle</h1>
 
     <div class="prep-header">
-        <h2>Holl</h2>
-        <span class="prep-muted">@DisplayFormat.AthleteCount(LifterCount)</span>
+        <h2>Holl og tímar</h2>
+        <span class="prep-muted">@Summary</span>
         <span class="prep-spacer"></span>
         <button type="button" class="prep-btn prep-btn--quiet" disabled="@(!_preparation.CanDrawLots || _busy)" @onclick="DrawLotsAsync">
             @(_preparation.HasDrawnLots ? "Draga rásnúmer aftur" : "Draga rásnúmer")
@@ -36,7 +36,25 @@ else
         <button type="button" class="prep-btn prep-btn--quiet" disabled="@(_preparation.IsRegistrationOpen || _busy)" @onclick="ProposeGroupsAsync">
             @(_preparation.Groups.Count > 0 ? "Stinga aftur upp á hollum" : "Stinga upp á hollum")
         </button>
+        @if (_preparation.SchedulePublishedAt is null)
+        {
+            <button type="button" class="prep-btn" disabled="@(_preparation.IsRegistrationOpen || _busy)" @onclick="PublishScheduleAsync">Birta dagskrá</button>
+        }
+        else
+        {
+            <button type="button" class="prep-btn prep-btn--quiet" disabled="@_busy" @onclick="UnpublishScheduleAsync">Hætta við birtingu</button>
+        }
     </div>
+
+    @if (_preparation.SchedulePublishedAt is null)
+    {
+        <p class="prep-schedule-status">Dagskráin er ekki birt. Aðeins stjórnendur og mótsstjórar sjá tímana.</p>
+    }
+    else
+    {
+        DateTime updatedAt = _preparation.ScheduleUpdatedAt ?? _preparation.SchedulePublishedAt.Value;
+        <p class="prep-schedule-status">Dagskráin er birt. Síðast uppfært @DisplayFormat.Date(updatedAt) kl. @DisplayFormat.Time(updatedAt)</p>
+    }
 
     @if (_preparation.IsRegistrationOpen)
     {
@@ -80,6 +98,23 @@ else
                     {
                         <p class="prep-warning">Fleiri en @_preparation.MaxGroupSize keppendur eru í hollinu.</p>
                     }
+                    <div class="prep-times">
+                        <span class="prep-times-label prep-times-label--start">Keppni hefst</span>
+                        <input type="time" class="prep-time prep-time--start" aria-label="Keppni hefst" value="@TimeValue(group.Times.StartsAt)" disabled="@_busy"
+                               @onchange="e => ChangeTimeAsync(group, GroupTime.StartsAt, e)" />
+                        <span class="prep-times-label">Vigtun</span>
+                        <input type="time" class="prep-time" aria-label="Vigtun frá" value="@TimeValue(group.Times.WeighInFrom)" disabled="@_busy"
+                               @onchange="e => ChangeTimeAsync(group, GroupTime.WeighInFrom, e)" />
+                        <span class="prep-times-dash" aria-hidden="true">–</span>
+                        <input type="time" class="prep-time" aria-label="Vigtun til" value="@TimeValue(group.Times.WeighInTo)" disabled="@_busy"
+                               @onchange="e => ChangeTimeAsync(group, GroupTime.WeighInTo, e)" />
+                        <span class="prep-times-label">Búnaðarskoðun</span>
+                        <input type="time" class="prep-time" aria-label="Búnaðarskoðun frá" value="@TimeValue(group.Times.EquipmentCheckFrom)" disabled="@_busy"
+                               @onchange="e => ChangeTimeAsync(group, GroupTime.EquipmentCheckFrom, e)" />
+                        <span class="prep-times-dash" aria-hidden="true">–</span>
+                        <input type="time" class="prep-time" aria-label="Búnaðarskoðun til" value="@TimeValue(group.Times.EquipmentCheckTo)" disabled="@_busy"
+                               @onchange="e => ChangeTimeAsync(group, GroupTime.EquipmentCheckTo, e)" />
+                    </div>
                 </div>
                 @if (group.Lifters.Count == 0)
                 {
@@ -147,6 +182,10 @@ else
 
     [Parameter]
     public string Slug { get; set; } = string.Empty;
+
+    private string Summary => _preparation?.ExpectedEnd is DateTime expectedEnd
+        ? $"{DisplayFormat.AthleteCount(LifterCount)}, áætluð lok {DisplayFormat.Time(expectedEnd)}"
+        : DisplayFormat.AthleteCount(LifterCount);
 
     private int LifterCount => _preparation is null ? 0 : _preparation.Groups.Sum(g => g.Lifters.Count) + _preparation.Unplaced.Count;
 
@@ -275,11 +314,61 @@ else
             ? SendAsync(() => HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/groups/{group.GroupId}", new ChangeGroupCommand(platformId, group.DayPart)))
             : Task.CompletedTask;
 
+    private Task PublishScheduleAsync() =>
+        SendAsync(() => HttpClient.PostAsync($"/meets/{Slug}/preparation/schedule/publish", null), PreparationMessages.ForPublishCode);
+
+    private Task UnpublishScheduleAsync() =>
+        SendAsync(() => HttpClient.DeleteAsync($"/meets/{Slug}/preparation/schedule/publish"));
+
+    // A typed time keeps the date of the time it replaces, or else falls on the meet's first day; an emptied field
+    // clears the time. The API moves the part's other times when the first start changes, so the page reloads.
+    private Task ChangeTimeAsync(PreparationGroup group, GroupTime field, ChangeEventArgs e)
+    {
+        string? input = e.Value?.ToString();
+        DateTime? current = TimeOf(group.Times, field);
+        DateTime? changed;
+
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            changed = null;
+        }
+        else if (DisplayFormat.TryParseTime(input, out TimeOnly time))
+        {
+            DateOnly date = current is DateTime stored ? DateOnly.FromDateTime(stored) : _preparation!.StartDate;
+            changed = date.ToDateTime(time);
+        }
+        else
+        {
+            return Task.CompletedTask;
+        }
+
+        GroupTimes times = group.Times;
+        ChangeGroupTimesCommand command = new(
+            field == GroupTime.StartsAt ? changed : times.StartsAt,
+            field == GroupTime.WeighInFrom ? changed : times.WeighInFrom,
+            field == GroupTime.WeighInTo ? changed : times.WeighInTo,
+            field == GroupTime.EquipmentCheckFrom ? changed : times.EquipmentCheckFrom,
+            field == GroupTime.EquipmentCheckTo ? changed : times.EquipmentCheckTo);
+
+        return SendAsync(() => HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/groups/{group.GroupId}/times", command));
+    }
+
+    private static DateTime? TimeOf(GroupTimes times, GroupTime field) => field switch
+    {
+        GroupTime.StartsAt => times.StartsAt,
+        GroupTime.WeighInFrom => times.WeighInFrom,
+        GroupTime.WeighInTo => times.WeighInTo,
+        GroupTime.EquipmentCheckFrom => times.EquipmentCheckFrom,
+        _ => times.EquipmentCheckTo,
+    };
+
+    private static string TimeValue(DateTime? time) => time is DateTime value ? DisplayFormat.Time(value) : string.Empty;
+
     private Task SplitDayAsync(bool split) =>
         SendAsync(() => HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/day-split", new SplitDayCommand(split)));
 
     // Every change reloads the page's state from the API, so what shows is what was saved.
-    private async Task SendAsync(Func<Task<HttpResponseMessage>> send)
+    private async Task SendAsync(Func<Task<HttpResponseMessage>> send, Func<string?, string>? messageFor = null)
     {
         _busy = true;
         _error = null;
@@ -294,7 +383,7 @@ else
             }
             else
             {
-                _error = PreparationMessages.ForCode(await ReadCodeAsync(response));
+                _error = (messageFor ?? PreparationMessages.ForCode)(await ReadCodeAsync(response));
             }
 
             await LoadAsync();
@@ -320,6 +409,15 @@ else
         {
             return null;
         }
+    }
+
+    private enum GroupTime
+    {
+        StartsAt,
+        WeighInFrom,
+        WeighInTo,
+        EquipmentCheckFrom,
+        EquipmentCheckTo,
     }
 
     private sealed record class Moving(string Label, IReadOnlyList<string> AthleteSlugs, PreparationLifter? Lifter);

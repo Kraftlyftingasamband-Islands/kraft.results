@@ -26,7 +26,8 @@ internal sealed class MeetDetailsPageMockHandler(
     bool isRegistrationOpen = false,
     bool showsRegistrations = false,
     List<MeetRegisteredLifter>? registeredLifters = null,
-    List<AwaitingWeighInLifter>? awaitingWeighIn = null) : HttpMessageHandler
+    List<AwaitingWeighInLifter>? awaitingWeighIn = null,
+    MeetSchedule? schedule = null) : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -99,6 +100,14 @@ internal sealed class MeetDetailsPageMockHandler(
             {
                 Content = JsonContent.Create(awaitingWeighIn ?? []),
             };
+        }
+
+        // Without a schedule the API answers 404, as it does for a visitor before the schedule is published.
+        if (path.EndsWith("/schedule", StringComparison.OrdinalIgnoreCase))
+        {
+            return schedule is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(schedule) };
         }
 
         if (path.EndsWith("/team-points", StringComparison.OrdinalIgnoreCase))

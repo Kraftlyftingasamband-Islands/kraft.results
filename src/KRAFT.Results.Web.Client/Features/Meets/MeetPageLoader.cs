@@ -11,6 +11,9 @@ namespace KRAFT.Results.Web.Client.Features.Meets;
 // view for every viewer who is not an admin.
 internal static class MeetPageLoader
 {
+    private static readonly SectionNav.SectionNavLink RegisteredLiftersLink = new("Skráðir keppendur", "#skradir");
+    private static readonly SectionNav.SectionNavLink ScheduleLink = new("Dagskrá", "#dagskra");
+
     internal static async Task<MeetPageData?> LoadAsync(HttpClient httpClient, string slug, bool isAdmin)
     {
         MeetDetails? meet = await httpClient.GetFromJsonAsync<MeetDetails>($"/meets/{slug}");
@@ -37,18 +40,24 @@ internal static class MeetPageLoader
             return MessagePage(meet, MeetPageState.RegistrationOpen, showUnpublishedNotice);
         }
 
+        MeetSchedule? schedule = meet.IsInternational ? null : await ReadPublishedScheduleAsync(httpClient, slug);
+
         if (meet.ShowsRegistrations || meet.IsUpcoming)
         {
             IReadOnlyList<MeetRegisteredLifter> lifters = await ReadRegisteredLiftersAsync(httpClient, slug);
 
             if (lifters.Count > 0)
             {
-                return RegistrationsPage(meet, MeetPageState.Registrations, lifters, showUnpublishedNotice);
+                return RegistrationsPage(meet, MeetPageState.Registrations, lifters, showUnpublishedNotice) with
+                {
+                    Schedule = schedule,
+                    NavLinks = [schedule is null ? RegisteredLiftersLink : ScheduleLink],
+                };
             }
 
             if (meet.IsUpcoming)
             {
-                return MessagePage(meet, MeetPageState.Upcoming, showUnpublishedNotice);
+                return MessagePage(meet, MeetPageState.Upcoming, showUnpublishedNotice) with { Schedule = schedule };
             }
         }
 
@@ -66,7 +75,7 @@ internal static class MeetPageLoader
 
         if (state != MeetPageState.Results)
         {
-            return MessagePage(meet, state, showUnpublishedNotice);
+            return MessagePage(meet, state, showUnpublishedNotice) with { Schedule = schedule };
         }
 
         Dictionary<Discipline, bool> attemptWeights = participations
@@ -102,6 +111,11 @@ internal static class MeetPageLoader
             navLinks.Add(new SectionNav.SectionNavLink("Liðakeppni", "#lidakeppni"));
         }
 
+        if (schedule is not null)
+        {
+            navLinks.Add(ScheduleLink);
+        }
+
         return new MeetPageData(
             meet,
             participations,
@@ -115,7 +129,8 @@ internal static class MeetPageLoader
             isPreGenderSplit,
             navLinks,
             state,
-            showUnpublishedNotice);
+            showUnpublishedNotice,
+            schedule);
     }
 
     private static MeetPageData MessagePage(MeetDetails meet, MeetPageState state, bool showUnpublishedNotice) =>
@@ -142,8 +157,31 @@ internal static class MeetPageLoader
         MessagePage(meet, state, showUnpublishedNotice) with
         {
             RegisteredLifters = lifters,
-            NavLinks = [new SectionNav.SectionNavLink("Skráðir keppendur", "#skradir")],
+            NavLinks = [RegisteredLiftersLink],
         };
+
+    // DOMAIN.md § Schedule: an operator or admin also reads an unpublished schedule, which the meet page never shows.
+    // A schedule without groups has no times to show. The schedule only adds to the page, so an unreadable one is left out.
+    private static async Task<MeetSchedule?> ReadPublishedScheduleAsync(HttpClient httpClient, string slug)
+    {
+        using HttpResponseMessage response = await httpClient.GetAsync(new Uri($"/meets/{slug}/schedule", UriKind.Relative));
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        try
+        {
+            MeetSchedule? schedule = await response.Content.ReadFromJsonAsync<MeetSchedule>();
+
+            return schedule is { PublishedAt: not null, Groups.Count: > 0 } ? schedule : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 
     private static async Task<IReadOnlyList<MeetRegisteredLifter>> ReadRegisteredLiftersAsync(HttpClient httpClient, string slug) =>
         await httpClient.GetFromJsonAsync<IReadOnlyList<MeetRegisteredLifter>>($"/meets/{slug}/registered-lifters") ?? [];

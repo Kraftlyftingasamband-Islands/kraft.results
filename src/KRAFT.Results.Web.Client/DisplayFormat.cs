@@ -34,6 +34,10 @@ public static class DisplayFormat
     public static string Time(DateTime value) =>
         value.ToString("HH:mm", IcelandicCulture);
 
+    // A time input's value is "HH:mm" or "HH:mm:ss" whatever the page's culture.
+    public static bool TryParseTime(string? input, out TimeOnly value) =>
+        TimeOnly.TryParse(input, CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
+
     public static string MonthYear(DateOnly value) =>
         value.ToString("MMM yyyy", IcelandicCulture);
 

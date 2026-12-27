@@ -1,0 +1,183 @@
+.schedule {
+    container-type: inline-size;
+    margin-block-end: 1.5rem;
+}
+
+.schedule h2 {
+    margin-block-end: 0.15rem;
+}
+
+.schedule-updated {
+    margin: 0 0 0.75rem;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.schedule-part {
+    margin-block: 1.25rem 0.5rem;
+}
+
+.schedule-card {
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.schedule-group {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+    grid-template-areas:
+        "start main prep"
+        "start lifters lifters";
+    gap: 0.25rem 1.5rem;
+    padding: 1.1rem 1.5rem;
+    border-block-start: 1px solid var(--color-border);
+}
+
+.schedule-group:first-child {
+    border-block-start: 0;
+}
+
+.schedule-start {
+    grid-area: start;
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+}
+
+.schedule-start-label {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+}
+
+.schedule-start-time {
+    font-family: var(--font-heading);
+    font-size: 2.75rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--color-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.schedule-main {
+    grid-area: main;
+    min-width: 0;
+}
+
+.schedule-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0.15rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+}
+
+.schedule-platform {
+    padding: 0.1rem 0.55rem;
+    border-radius: var(--radius-full);
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 600;
+}
+
+.schedule-description {
+    margin: 0;
+    color: var(--color-text-secondary);
+}
+
+.schedule-prep {
+    grid-area: prep;
+    display: grid;
+    gap: 0.2rem;
+    align-self: start;
+    margin: 0.75rem 0 0;
+}
+
+.schedule-prep div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.schedule-prep dt {
+    color: var(--color-text-secondary);
+}
+
+.schedule-prep dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.schedule-lifters {
+    grid-area: lifters;
+    min-width: 0;
+}
+
+.schedule-lifters summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-block-start: 0.5rem;
+    color: var(--color-primary);
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.schedule-lifters summary::-webkit-details-marker {
+    display: none;
+}
+
+.schedule-lifters summary::after {
+    content: "";
+    width: 0.35rem;
+    height: 0.35rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-0.15rem) rotate(45deg);
+}
+
+.schedule-lifters[open] summary::after {
+    transform: translateY(0.1rem) rotate(-135deg);
+}
+
+.schedule-lifters ::deep .registrations {
+    margin-block-end: 0.25rem;
+}
+
+@container (max-width: 40rem) {
+    .schedule-group {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "main start"
+            "prep prep"
+            "lifters lifters";
+        gap: 0.25rem 1rem;
+        padding: 1rem 1.1rem;
+    }
+
+    .schedule-start {
+        align-items: flex-end;
+    }
+
+    .schedule-start-time {
+        font-size: 2.25rem;
+    }
+
+    .schedule-title {
+        margin-block-start: 0;
+    }
+
+    .schedule-prep {
+        margin-block-start: 0.6rem;
+        padding-block-start: 0.6rem;
+        border-block-start: 1px solid var(--color-border);
+    }
+}

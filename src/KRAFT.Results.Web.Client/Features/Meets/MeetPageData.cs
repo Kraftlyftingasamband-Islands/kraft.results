@@ -18,4 +18,5 @@ internal sealed record MeetPageData(
     bool IsPreGenderSplit,
     IReadOnlyList<SectionNav.SectionNavLink> NavLinks,
     MeetPageState State,
-    bool ShowUnpublishedNotice);
+    bool ShowUnpublishedNotice,
+    MeetSchedule? Schedule = null);

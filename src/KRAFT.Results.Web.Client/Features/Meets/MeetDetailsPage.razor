@@ -46,6 +46,7 @@
                         ParticipantCount="HeaderCount(pageData)"
                         CountsRegistrations="ListsRegisteredLifters(_state)"
                         IsLive="pageData.Meet.IsOngoing"
+                        FirstStart="FirstStart(pageData.Schedule)"
                         Winners="_winners"
                         OnDelete="ShowDeleteDialog" />
 
@@ -72,6 +73,9 @@
             case MeetPageState.RegistrationOpen:
                 <div class="meet-message">@RegistrationOpenMessage(pageData.Meet)</div>
                 break;
+            case MeetPageState.Upcoming when pageData.Schedule is not null:
+                <MeetScheduleSection Schedule="pageData.Schedule" />
+                break;
             case MeetPageState.Upcoming:
                 <div class="meet-message">Mótið fer fram @(Meet is not null ? DisplayFormat.Date(Meet.StartDate) : string.Empty).</div>
                 break;
@@ -87,15 +91,20 @@
                     <div class="meet-message">Enginn skráður enn.</div>
                 }
                 break;
+            case MeetPageState.Registrations when pageData.Schedule is not null:
+                <MeetScheduleSection Schedule="pageData.Schedule" />
+                break;
             case MeetPageState.Registrations:
                 <h2 id="skradir">Skráðir keppendur</h2>
                 <MeetRegistrations Lifters="pageData.RegisteredLifters" IsInternational="pageData.Meet.IsInternational" />
                 break;
             case MeetPageState.Unpublished:
                 <div class="meet-message">Úrslit hafa ekki verið birt.</div>
+                @TrailingSchedule(pageData)
                 break;
             case MeetPageState.NoResults:
                 <div class="meet-message">Engin úrslit hafa verið skráð.</div>
+                @TrailingSchedule(pageData)
                 break;
         }
 
@@ -153,6 +162,11 @@
             <h2 id="lidakeppni">Liðakeppni</h2>
 
             <MeetTeamStandings Standings="_teamPointsResponse" IsPreGenderSplit="IsPreGenderSplit" />
+        }
+
+        @if (_state == MeetPageState.Results)
+        {
+            @TrailingSchedule(pageData)
         }
 
         <ConfirmDialog @ref="_deleteDialog"
@@ -361,6 +375,14 @@
 
     private static string ResultsCount(int shown, int all) =>
         shown == all ? DisplayFormat.AthleteCount(all) : $"{shown} af {all} keppendum";
+
+    // Results and message pages keep the published schedule below what they show.
+    private static RenderFragment TrailingSchedule(MeetPageData pageData) => pageData.Schedule is MeetSchedule schedule
+        ? @<MeetScheduleSection Schedule="schedule" />
+        : _ => { };
+
+    private static DateTime? FirstStart(MeetSchedule? schedule) =>
+        schedule?.Groups.Select(g => g.Times.StartsAt).Where(s => s is not null).Min();
 
     private static bool ListsRegisteredLifters(MeetPageState state) =>
         state is MeetPageState.Registrations or MeetPageState.RegistrationOpenForAdmin;
