@@ -52,7 +52,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task Order_RunsEachGroupsThreeRoundsOfALift_BeforeTheNextGroup_ThroughEveryLift()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
         List<(int Group, Discipline Discipline, short Round, int Lifter)> seen = [];
 
         // Act
@@ -88,7 +88,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task Order_PutsTheLowerLotNumberFirst_WhenWeightsTie()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [100m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [100m, 60m, 120m]], groups: 1);
         await CorrectLotAsync(meet, lifters[0], 2);
         await CorrectLotAsync(meet, lifters[1], 1);
 
@@ -104,7 +104,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task Mark_RecordsTheWeightIpfGives_WhenNoWeightWasHandedIn()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[101m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[101m, 60m, 120m]], groups: 1);
         (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
         PlatformState second = await ReadAsync(meet);
 
@@ -128,7 +128,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task Mark_UpdatesTheParticipationsBestLift_AsTypedResultsDo()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
 
         // Act
         (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
@@ -147,7 +147,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task RequestWeight_ReordersTheRound_UnlessTheBarIsReadyForTheCurrentLifter()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
         PlatformState before = await ReadAsync(meet);
         (await PostAsync(meet, "bar-ready", Slot(before))).EnsureSuccessStatusCode();
 
@@ -166,7 +166,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task RequestWeight_ReordersTheRoundAtOnce_WithoutTheLock()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
 
         // Act
         (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 120m))).EnsureSuccessStatusCode();
@@ -214,7 +214,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task Mark_ReturnsConflict_AndSavesNothing_ForALifterWhoIsNotCurrent()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
 
         // Act
         HttpResponseMessage response = await _operator.PostAsJsonAsync(
@@ -231,7 +231,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task Mark_ReturnsConflict_WhenTheSameLiftIsMarkedTwice()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
         PlatformState state = await ReadAsync(meet);
         (await MarkAsync(meet, state, good: true)).EnsureSuccessStatusCode();
 
@@ -247,7 +247,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task RequestWeight_ReturnsConflict_ForARoundAlreadyMarked()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
         (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
 
         // Act
@@ -263,7 +263,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task RequestWeight_ReturnsBadRequest_ForAWeightNotAboveZero(decimal weight)
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
 
         // Act
         HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, weight));
@@ -276,7 +276,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task Order_LeavesOutALifterWithoutAnOpener_UntilOneIsTyped()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], []], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], []], groups: 1);
         (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
         PlatformState waiting = await ReadAsync(meet);
 
@@ -296,7 +296,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
     public async Task Stream_SendsTheState_OnConnecting_AndAfterAMark()
     {
         // Arrange
-        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
         using HttpRequestMessage request = new(HttpMethod.Get, Url(meet, "stream"));
         using HttpResponseMessage response = await _operator.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -382,7 +382,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
         return (await response.Content.ReadFromJsonAsync<PlatformState>(CancellationToken.None))!;
     }
 
-    private async Task CorrectLotAsync(string meet, Lifter lifter, int lot) =>
+    private async Task CorrectLotAsync(string meet, LiveLifter lifter, int lot) =>
         (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lots/{lifter.Slug}", new CorrectLotNumberCommand(lot), CancellationToken.None)).EnsureSuccessStatusCode();
 
     private async Task<Attempt> AttemptAsync(int participationId, Discipline discipline, short round)
@@ -399,61 +399,6 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
         return await db.Set<Attempt>().CountAsync(a => a.ParticipationId == participationId, CancellationToken.None);
     }
 
-    // A meet ongoing today with one platform. Each lifter is weighed in with the given openers, in lift order; with two
-    // groups the second lifter lifts in group 2, and lot numbers follow the lifters' order.
-    private async Task<(string Meet, List<Lifter> Lifters)> RunningMeetAsync(decimal[][] openers, int groups)
-    {
-        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
-        string meet = await NominationTestApi.CreateMeetAsync(_admin);
-        List<(string Slug, decimal Limit)> registered = [];
-
-        for (int i = 0; i < openers.Length; i++)
-        {
-            string slug = await NominationTestApi.CreateLifterAsync(_admin, clubId);
-            (_, decimal limit) = await NominationTestApi.RegisterInClassAsync(_admin, meet, slug);
-            registered.Add((slug, limit));
-        }
-
-        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 10);
-        (await _operator.PostAsync($"/meets/{meet}/preparation/lots", null, CancellationToken.None)).EnsureSuccessStatusCode();
-        (await _operator.PostAsync($"/meets/{meet}/preparation/groups/proposal", null, CancellationToken.None)).EnsureSuccessStatusCode();
-
-        for (int i = 0; i < registered.Count; i++)
-        {
-            (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lots/{registered[i].Slug}", new CorrectLotNumberCommand(100 + i), CancellationToken.None)).EnsureSuccessStatusCode();
-        }
-
-        if (groups == 2)
-        {
-            MeetPreparation preparation = (await _operator.GetFromJsonAsync<MeetPreparation>($"/meets/{meet}/preparation/", CancellationToken.None))!;
-            HttpResponseMessage added = await _operator.PostAsJsonAsync($"/meets/{meet}/preparation/groups", new AddGroupCommand(preparation.Platforms[0].PlatformId), CancellationToken.None);
-            added.EnsureSuccessStatusCode();
-            int groupId = await added.Content.ReadFromJsonAsync<int>(CancellationToken.None);
-            (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([registered[1].Slug], groupId), CancellationToken.None)).EnsureSuccessStatusCode();
-        }
-
-        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 0);
-
-        Discipline[] lifts = [Discipline.Squat, Discipline.Bench, Discipline.Deadlift];
-        List<Lifter> lifters = [];
-
-        for (int i = 0; i < registered.Count; i++)
-        {
-            (string slug, decimal limit) = registered[i];
-            List<Opener> lifterOpeners = [.. openers[i].Select((weight, lift) => new Opener(lifts[lift], weight))];
-            (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners, RackSettings.None), CancellationToken.None)).EnsureSuccessStatusCode();
-        }
-
-        MeetWeighIn weighIn = (await _operator.GetFromJsonAsync<MeetWeighIn>($"/meets/{meet}/preparation/weigh-in", CancellationToken.None))!;
-        Dictionary<string, int> participations = weighIn.Groups.SelectMany(g => g.Lifters).ToDictionary(l => l.AthleteSlug, l => l.ParticipationId!.Value);
-
-        foreach ((string slug, _) in registered)
-        {
-            lifters.Add(new Lifter(slug, participations[slug]));
-        }
-
-        return (meet, lifters);
-    }
-
-    private sealed record class Lifter(string Slug, int ParticipationId);
+    private Task<(string Meet, List<LiveLifter> Lifters)> RunningMeetAsync(decimal[][] openers, int groups) =>
+        LivePlatformTestApi.RunningMeetAsync(_admin, _operator, openers, groups);
 }

@@ -12,6 +12,7 @@ using KRAFT.Results.WebApi.Features.Platforms.ProposeGroups;
 using KRAFT.Results.WebApi.Features.Platforms.PublishSchedule;
 using KRAFT.Results.WebApi.Features.Platforms.RemoveGroup;
 using KRAFT.Results.WebApi.Features.Platforms.RemovePlatform;
+using KRAFT.Results.WebApi.Features.Platforms.Running;
 using KRAFT.Results.WebApi.Features.Platforms.Schedule;
 using KRAFT.Results.WebApi.Features.Platforms.SplitDay;
 using KRAFT.Results.WebApi.Features.Platforms.WeighIn;
@@ -42,6 +43,7 @@ internal static class PlatformServices
         services.AddScoped<LivePlatformCommands>();
         services.AddScoped<GetPlatformStateHandler>();
         services.AddScoped<GetPlatformStreamHandler>();
+        services.AddScoped<GetRunningPlatformsHandler>();
         services.AddSingleton<PlatformChangeSignal>();
         services.AddScoped<PlatformChangeInterceptor>();
 
