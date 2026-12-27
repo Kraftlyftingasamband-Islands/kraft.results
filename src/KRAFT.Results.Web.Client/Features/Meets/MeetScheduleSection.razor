@@ -1,0 +1,95 @@
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.Platforms
+
+<section class="schedule" aria-labelledby="dagskra">
+    <h2 id="dagskra">Dagskrá</h2>
+    @if (Schedule.UpdatedAt is DateTime updatedAt)
+    {
+        <p class="schedule-updated">Síðast uppfært @DisplayFormat.Date(updatedAt) kl. @DisplayFormat.Time(updatedAt)</p>
+    }
+
+    @if (_isSplit)
+    {
+        <h3 class="schedule-part">Fyrri hluti</h3>
+        @GroupCard([.. Schedule.Groups.Where(g => g.DayPart == DayPart.First)])
+        <h3 class="schedule-part">Seinni hluti</h3>
+        @GroupCard([.. Schedule.Groups.Where(g => g.DayPart == DayPart.Second)])
+    }
+    else
+    {
+        @GroupCard(Schedule.Groups)
+    }
+
+    @if (Schedule.Ungrouped.Count > 0)
+    {
+        <h2 class="schedule-ungrouped">Án holls</h2>
+        <MeetRegistrations Lifters="Schedule.Ungrouped" IsInternational="false" />
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required MeetSchedule Schedule { get; set; }
+
+    private bool _isSplit;
+
+    protected override void OnParametersSet() =>
+        _isSplit = Schedule.Groups.Any(g => g.DayPart == DayPart.Second);
+
+    private RenderFragment GroupCard(IReadOnlyList<MeetScheduleGroup> groups) =>
+        @<div class="schedule-card">
+            @foreach (MeetScheduleGroup group in groups)
+            {
+                <article class="schedule-group" aria-label="@($"Holl {group.Number}")">
+                    <div class="schedule-start">
+                        @if (group.Times.StartsAt is DateTime startsAt)
+                        {
+                            <span class="schedule-start-label">Keppni hefst</span>
+                            <span class="schedule-start-time">@DisplayFormat.Time(startsAt)</span>
+                        }
+                    </div>
+                    <div class="schedule-main">
+                        <h4 class="schedule-title">
+                            Holl @group.Number
+                            @if (Schedule.PlatformCount > 1)
+                            {
+                                <span class="schedule-platform">Pallur @group.PlatformNumber</span>
+                            }
+                        </h4>
+                        @if (!string.IsNullOrWhiteSpace(group.Description))
+                        {
+                            <p class="schedule-description">@group.Description</p>
+                        }
+                    </div>
+                    <dl class="schedule-prep">
+                        @if (Range(group.Times.WeighInFrom, group.Times.WeighInTo) is { } weighIn)
+                        {
+                            <div>
+                                <dt>Vigtun</dt>
+                                <dd>@weighIn</dd>
+                            </div>
+                        }
+                        @if (Range(group.Times.EquipmentCheckFrom, group.Times.EquipmentCheckTo) is { } equipmentCheck)
+                        {
+                            <div>
+                                <dt>Búnaðarskoðun</dt>
+                                <dd>@equipmentCheck</dd>
+                            </div>
+                        }
+                    </dl>
+                    <details class="schedule-lifters">
+                        <summary>@DisplayFormat.AthleteCount(group.Lifters.Count)</summary>
+                        <MeetRegistrations Lifters="group.Lifters" IsInternational="false" />
+                    </details>
+                </article>
+            }
+        </div>;
+
+    private static string? Range(DateTime? from, DateTime? to) => (from, to) switch
+    {
+        (DateTime f, DateTime t) => $"{DisplayFormat.Time(f)}–{DisplayFormat.Time(t)}",
+        (DateTime f, null) => DisplayFormat.Time(f),
+        (null, DateTime t) => DisplayFormat.Time(t),
+        _ => null,
+    };
+}

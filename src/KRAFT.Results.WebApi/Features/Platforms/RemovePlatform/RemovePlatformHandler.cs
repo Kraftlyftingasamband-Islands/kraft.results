@@ -50,6 +50,7 @@ internal sealed class RemovePlatformHandler(ResultsDbContext dbContext, IHttpCon
                     platforms[i].Renumber(i + 1);
                 }
 
+                await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             },

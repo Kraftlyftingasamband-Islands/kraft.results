@@ -1,0 +1,33 @@
+{
+  "meetId": 1,
+  "title": "Bikarmót í klassískum kraftlyftingum",
+  "slug": "visual-review-schedule",
+  "location": "Digranes, Kópavogi",
+  "text": "Fixture meet for visual review.",
+  "startDate": "2027-04-24",
+  "endDate": null,
+  "type": "Kraftlyftingar",
+  "meetTypeId": 1,
+  "resultMode": "Total",
+  "calculatePlaces": true,
+  "isInTeamCompetition": false,
+  "showBodyWeight": true,
+  "publishedInCalendar": true,
+  "publishedResults": false,
+  "recordsPossible": true,
+  "isClassic": true,
+  "showTeamPoints": false,
+  "disciplines": [
+    1,
+    2,
+    3
+  ],
+  "photoCount": 0,
+  "isUpcoming": true,
+  "isInternational": false,
+  "registrationOpensOn": "2027-03-01",
+  "isChampionship": false,
+  "ageGroups": 0,
+  "isRegistrationOpen": false,
+  "showsRegistrations": true
+}

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Platforms.ChangeGroup;
 
-// Moves a group to another platform or part of the day.
+// Moves a group to another platform or part of the day, where it gets suggested times.
 internal sealed class ChangeGroupHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
     public async Task<Result> Handle(string slug, int groupId, ChangeGroupCommand command, CancellationToken cancellationToken)
@@ -31,8 +31,11 @@ internal sealed class ChangeGroupHandler(ResultsDbContext dbContext, IHttpContex
             PreparationErrors.Changed,
             async () =>
             {
-                LiftingGroup? group = await dbContext.Set<LiftingGroup>()
-                    .FirstOrDefaultAsync(g => g.LiftingGroupId == groupId && g.MeetId == meet.MeetId, cancellationToken);
+                List<LiftingGroup> groups = await dbContext.Set<LiftingGroup>()
+                    .Where(g => g.MeetId == meet.MeetId)
+                    .ToListAsync(cancellationToken);
+
+                LiftingGroup? group = groups.FirstOrDefault(g => g.LiftingGroupId == groupId);
 
                 if (group is null)
                 {
@@ -45,6 +48,9 @@ internal sealed class ChangeGroupHandler(ResultsDbContext dbContext, IHttpContex
                 }
 
                 group.MoveTo(command.PlatformId, command.DayPart);
+                List<PreparationLifterRow> lifters = await PreparationLifters.ReadAsync(dbContext, meet.MeetId, cancellationToken);
+                meet.Timetable(groups, lifters).SuggestMissing();
+                await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             },

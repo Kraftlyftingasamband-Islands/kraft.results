@@ -5,7 +5,7 @@
 // meet whose body weights are unknown. Then a meet with open and age classes, an upcoming domestic meet
 // open for registration, which shows visitors no lifters and global admins its registered lifters (the stub checks
 // no roles; the page asks only for the Admin role), and a domestic meet whose registration has closed,
-// which lists its registered lifters.
+// which lists its registered lifters, and one whose published schedule ("Dagskrá") replaces that list.
 // The gallery serves many photos for the domestic meet, three for the international meet and
 // none for the old meet; /images stands in for the external image host.
 (string Slug, string Fixture, string Participations, string RegisteredLifters)[] meets =
@@ -17,6 +17,7 @@
     ("visual-review-open-and-age-classes", "meet-open-and-age-classes.json", "participations-open-and-age-classes.json", "participations-empty.json"),
     ("visual-review-upcoming", "meet-upcoming.json", "participations-empty.json", "registered-lifters.json"),
     ("visual-review-registered", "meet-registered.json", "participations-empty.json", "registered-lifters.json"),
+    ("visual-review-schedule", "meet-schedule.json", "participations-empty.json", "registered-lifters-schedule.json"),
 ];
 
 (string Slug, string Photos)[] galleries =
@@ -191,7 +192,35 @@ app.MapGet("/images/{file}", async (string file, int width, int height, Cancella
 });
 
 app.MapGet("/meets/types", () => Fixture("meet-types.json"));
-app.MapGet("/meets/visual-review-meet/preparation", () => Fixture("meet-preparation.json"));
+
+// "Birta dagskrá" publishes the schedule until "Hætta við birtingu"; saved times answer 204 and are not kept.
+bool preparationSchedulePublished = false;
+app.MapGet("/meets/visual-review-meet/preparation", () =>
+{
+    System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meet-preparation.json")))!;
+    if (preparationSchedulePublished)
+    {
+        root["schedulePublishedAt"] = "2025-03-10T10:00:00";
+        root["scheduleUpdatedAt"] = "2025-03-12T14:05:00";
+    }
+
+    return Results.Text(root.ToJsonString(), "application/json");
+});
+app.MapPost("/meets/visual-review-meet/preparation/schedule/publish", () =>
+{
+    preparationSchedulePublished = true;
+    return Results.NoContent();
+});
+app.MapDelete("/meets/visual-review-meet/preparation/schedule/publish", () =>
+{
+    preparationSchedulePublished = false;
+    return Results.NoContent();
+});
+app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}/times", (int groupId) => Results.NoContent());
+
+// Only visual-review-schedule has a published schedule; the other meets answer 404, as the API does for a visitor
+// before publishing.
+app.MapGet("/meets/visual-review-schedule/schedule", () => Fixture("schedule.json"));
 
 // GET /rankings: a fictional ranking of 40 lifters, paged as the real API pages it. The year is the
 // one asked for, null for 'all', and 2026 standing in for the season year when none is given.

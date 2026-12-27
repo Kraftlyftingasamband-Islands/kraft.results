@@ -127,6 +127,10 @@
     [Parameter]
     public bool Preview { get; set; }
 
+    // The earliest start in the meet's published schedule, shown with the start date.
+    [Parameter]
+    public DateTime? FirstStart { get; set; }
+
     // DOMAIN.md § Groups and platforms: a domestic meet is prepared until it ends.
     private bool CanBePrepared => !Meet.IsInternational && (Meet.IsUpcoming || Meet.IsOngoing);
 
@@ -134,7 +138,7 @@
     {
         _where = Preview && Meet.StartDate == default
             ? MeetWhereLine.WithLocation("Dagsetning vantar", Meet.Location)
-            : MeetWhereLine.For(Meet);
+            : MeetWhereLine.For(Meet, FirstStart);
     }
 
     // DOMAIN.md § Best lifter: "Stigahæst" for women and "Stigahæstur" for men.

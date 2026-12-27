@@ -1,6 +1,7 @@
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Services;
 
@@ -14,9 +15,11 @@ internal sealed class UpdateMeetHandler
     private readonly ResultsDbContext _dbContext;
     private readonly IHttpContextService _httpContextService;
     private readonly ResultClubSync _resultClubSync;
+    private readonly TimeProvider _timeProvider;
 
-    public UpdateMeetHandler(ILogger<UpdateMeetHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService, ResultClubSync resultClubSync)
+    public UpdateMeetHandler(ILogger<UpdateMeetHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService, ResultClubSync resultClubSync, TimeProvider timeProvider)
     {
+        _timeProvider = timeProvider;
         _resultClubSync = resultClubSync;
         _logger = logger;
         _dbContext = dbContext;
@@ -89,11 +92,30 @@ internal sealed class UpdateMeetHandler
         if (meet.StartDate != previousStartDate)
         {
             await _resultClubSync.SyncMeetAsync(meet, cancellationToken);
+            await MoveScheduleAsync(meet, meet.StartDate - previousStartDate, cancellationToken);
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
+    }
+
+    // The groups' times keep their place in the meet's day when the meet moves (DOMAIN.md § Schedule).
+    private async Task MoveScheduleAsync(Meet meet, TimeSpan delta, CancellationToken cancellationToken)
+    {
+        List<LiftingGroup> groups = await _dbContext.Set<LiftingGroup>()
+            .Where(g => g.MeetId == meet.MeetId)
+            .ToListAsync(cancellationToken);
+
+        foreach (LiftingGroup group in groups)
+        {
+            group.ShiftBy(delta);
+        }
+
+        if (groups.Count > 0)
+        {
+            meet.TouchSchedule(_timeProvider.GetUtcNow().UtcDateTime);
+        }
     }
 
     private Task<bool> IsDuplicateAsync(string currentSlug, string title, DateOnly startDate, CancellationToken cancellationToken) =>

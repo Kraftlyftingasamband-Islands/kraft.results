@@ -57,9 +57,13 @@ internal sealed class GetMeetPreparationHandler(ResultsDbContext dbContext, IHtt
             !isRegistrationOpen && !lotsLocked,
             [.. platforms.Select(p => new PreparationPlatform(p.PlatformId, p.Number, groups.Any(g => g.PlatformId == p.PlatformId)))],
             groups
-                .Select(g => new PreparationGroup(g.LiftingGroupId, g.Number, g.PlatformId, platformNumbers[g.PlatformId], g.DayPart, InOrder(lifterByGroup[g.LiftingGroupId])))
+                .Select(g => new PreparationGroup(g.LiftingGroupId, g.Number, g.PlatformId, platformNumbers[g.PlatformId], g.DayPart, InOrder(lifterByGroup[g.LiftingGroupId]), g.Times))
                 .ToList(),
-            InOrder(lifterByGroup[Unplaced]));
+            InOrder(lifterByGroup[Unplaced]),
+            DateOnly.FromDateTime(meet.Meet.StartDate),
+            meet.Meet.SchedulePublishedAt,
+            meet.Meet.ScheduleUpdatedAt,
+            meet.Timetable(groups, lifters).ExpectedEnd);
     }
 
     private static List<PreparationLifter> InOrder(IEnumerable<PreparationLifterRow> lifters) =>

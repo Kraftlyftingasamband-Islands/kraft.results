@@ -17,6 +17,9 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Platforms;
 
 public sealed class MeetPreparationPageTests : IDisposable
 {
+    private static readonly DateOnly MeetDay = new(2027, 4, 24);
+    private static readonly GroupTimes NoTimes = new(null, null, null, null, null);
+
     private readonly BunitContext _context = new();
     private readonly PreparationApi _api = new();
     private readonly HttpClient _httpClient;
@@ -143,6 +146,143 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".prep-error").TextContent.ShouldBe("Annar keppandi á mótinu hefur þetta rásnúmer."));
     }
 
+    [Fact]
+    public void ShowsEachGroupsTimes_AndTheExpectedEnd()
+    {
+        // Arrange
+        GroupTimes times = new(At(11, 0), At(9, 0), At(10, 30), At(9, 15), At(10, 30));
+        _api.Current = Preparation(groups: [TimedGroup(1, times, Lifter("a", "A", 1, "Karlar 83 kg"))], expectedEnd: At(15, 50));
+
+        // Act
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".prep-header h2").TextContent.ShouldBe("Holl og tímar"));
+        cut.Find(".prep-header .prep-muted").TextContent.ShouldBe("1 keppandi, áætluð lok 15:50");
+        TimeInput(cut, "Keppni hefst").GetAttribute("value").ShouldBe("11:00");
+        TimeInput(cut, "Vigtun frá").GetAttribute("value").ShouldBe("09:00");
+        TimeInput(cut, "Vigtun til").GetAttribute("value").ShouldBe("10:30");
+        TimeInput(cut, "Búnaðarskoðun frá").GetAttribute("value").ShouldBe("09:15");
+        TimeInput(cut, "Búnaðarskoðun til").GetAttribute("value").ShouldBe("10:30");
+    }
+
+    [Fact]
+    public void LeavesOutTheExpectedEnd_WhenNoGroupHasAStart()
+    {
+        // Arrange
+        _api.Current = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))]);
+
+        // Act
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".prep-header .prep-muted").TextContent.ShouldBe("1 keppandi"));
+        TimeInput(cut, "Keppni hefst").GetAttribute("value").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SendsEveryTime_WithTheTypedTimeOnTheStoredDate()
+    {
+        // Arrange
+        DateTime secondDay = new(2027, 4, 25, 9, 0, 0, DateTimeKind.Utc);
+        GroupTimes times = new(new DateTime(2027, 4, 25, 11, 0, 0, DateTimeKind.Utc), secondDay, null, null, null);
+        _api.Current = Preparation(groups: [TimedGroup(7, times, Lifter("a", "A", 1, "Karlar 83 kg"))]);
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        cut.WaitForAssertion(() => TimeInput(cut, "Keppni hefst").GetAttribute("value").ShouldBe("11:00"));
+
+        // Act
+        TimeInput(cut, "Keppni hefst").Change("12:30");
+
+        // Assert
+        cut.WaitForAssertion(() => _api.TimeChanges.ShouldHaveSingleItem().ShouldBe(
+            (7, new ChangeGroupTimesCommand(new DateTime(2027, 4, 25, 12, 30, 0, DateTimeKind.Utc), secondDay, null, null, null))));
+    }
+
+    [Fact]
+    public void PutsATypedTimeOnTheMeetsFirstDay_WhenTheFieldWasEmpty()
+    {
+        // Arrange
+        _api.Current = Preparation(groups: [Group(3, Lifter("a", "A", 1, "Karlar 83 kg"))]);
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll("input[type=time]").Count.ShouldBe(5));
+
+        // Act
+        TimeInput(cut, "Vigtun til").Change("10:30");
+
+        // Assert
+        cut.WaitForAssertion(() => _api.TimeChanges.ShouldHaveSingleItem().ShouldBe(
+            (3, new ChangeGroupTimesCommand(null, null, MeetDay.ToDateTime(new TimeOnly(10, 30)), null, null))));
+    }
+
+    [Fact]
+    public void ClearsATime_WhenItsFieldIsEmptied()
+    {
+        // Arrange
+        GroupTimes times = new(At(11, 0), At(9, 0), At(10, 30), null, null);
+        _api.Current = Preparation(groups: [TimedGroup(1, times, Lifter("a", "A", 1, "Karlar 83 kg"))]);
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        cut.WaitForAssertion(() => TimeInput(cut, "Vigtun frá").GetAttribute("value").ShouldBe("09:00"));
+
+        // Act
+        TimeInput(cut, "Vigtun frá").Change(string.Empty);
+
+        // Assert
+        cut.WaitForAssertion(() => _api.TimeChanges.ShouldHaveSingleItem().Command.ShouldBe(
+            new ChangeGroupTimesCommand(At(11, 0), null, At(10, 30), null, null)));
+    }
+
+    [Fact]
+    public void PublishesTheSchedule_AndSaysItIsNotPublishedBefore()
+    {
+        // Arrange
+        _api.Current = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))]);
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".prep-schedule-status").TextContent.ShouldBe("Dagskráin er ekki birt. Aðeins stjórnendur og mótsstjórar sjá tímana."));
+
+        // Act
+        cut.FindAll(".prep-header button").Single(b => b.TextContent == "Birta dagskrá").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.ScheduleRequests.ShouldBe([HttpMethod.Post]));
+    }
+
+    [Fact]
+    public void OffersToUnpublish_AndSaysWhenThePublishedScheduleWasLastUpdated()
+    {
+        // Arrange
+        _api.Current = Preparation(
+            groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))],
+            publishedAt: new DateTime(2027, 4, 19, 10, 0, 0, DateTimeKind.Utc),
+            updatedAt: new DateTime(2027, 4, 20, 14, 5, 0, DateTimeKind.Utc));
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".prep-schedule-status").TextContent.ShouldBe("Dagskráin er birt. Síðast uppfært 20.04.2027 kl. 14:05"));
+        cut.FindAll(".prep-header button").ShouldNotContain(b => b.TextContent == "Birta dagskrá");
+
+        // Act
+        cut.FindAll(".prep-header button").Single(b => b.TextContent == "Hætta við birtingu").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.ScheduleRequests.ShouldBe([HttpMethod.Delete]));
+    }
+
+    [Theory]
+    [InlineData("Preparation.GroupWithoutTime", "Öll holl með keppendum þurfa tíma áður en dagskráin er birt.")]
+    [InlineData(ErrorCodes.PreparationRegistrationOpen, "Dagskráin er birt þegar skráningu lýkur.")]
+    public void ExplainsWhyTheScheduleCannotBePublished(string code, string message)
+    {
+        // Arrange
+        _api.Current = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))]);
+        _api.PublishError = code;
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".prep-header button").ShouldContain(b => b.TextContent == "Birta dagskrá"));
+
+        // Act
+        cut.FindAll(".prep-header button").Single(b => b.TextContent == "Birta dagskrá").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".prep-error").TextContent.ShouldBe(message));
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -154,14 +294,20 @@ public sealed class MeetPreparationPageTests : IDisposable
         new(slug, name, lotNo, classLabel, classLabel);
 
     private static PreparationGroup Group(int number, params PreparationLifter[] lifters) =>
-        new(number, number, 1, 1, DayPart.First, lifters);
+        new(number, number, 1, 1, DayPart.First, lifters, NoTimes);
+
+    private static PreparationGroup TimedGroup(int number, GroupTimes times, params PreparationLifter[] lifters) =>
+        new(number, number, 1, 1, DayPart.First, lifters, times);
 
     private static MeetPreparation Preparation(
         IReadOnlyList<PreparationGroup>? groups = null,
         IReadOnlyList<PreparationLifter>? unplaced = null,
         int maxGroupSize = 14,
         bool isRegistrationOpen = false,
-        DateOnly? closesOn = null) =>
+        DateOnly? closesOn = null,
+        DateTime? publishedAt = null,
+        DateTime? updatedAt = null,
+        DateTime? expectedEnd = null) =>
         new(
             "test-meet",
             "Íslandsmót",
@@ -172,7 +318,16 @@ public sealed class MeetPreparationPageTests : IDisposable
             CanDrawLots: !isRegistrationOpen,
             [new PreparationPlatform(1, 1, groups is { Count: > 0 })],
             groups ?? [],
-            unplaced ?? []);
+            unplaced ?? [],
+            MeetDay,
+            publishedAt,
+            updatedAt ?? publishedAt,
+            expectedEnd);
+
+    private static DateTime At(int hour, int minute) => MeetDay.ToDateTime(new TimeOnly(hour, minute));
+
+    private static AngleSharp.Dom.IElement TimeInput(IRenderedComponent<MeetPreparationPage> cut, string label) =>
+        cut.Find($"input[type=time][aria-label='{label}']");
 
     private IRenderedComponent<MeetPreparationPage> Render() =>
         _context.Render<MeetPreparationPage>(parameters => parameters.Add(p => p.Slug, "test-meet"));
@@ -197,6 +352,12 @@ public sealed class MeetPreparationPageTests : IDisposable
 
         internal List<MoveLiftersCommand> Moves { get; } = [];
 
+        internal List<(int GroupId, ChangeGroupTimesCommand Command)> TimeChanges { get; } = [];
+
+        internal List<HttpMethod> ScheduleRequests { get; } = [];
+
+        internal string? PublishError { get; set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
@@ -212,6 +373,21 @@ public sealed class MeetPreparationPageTests : IDisposable
             {
                 Moves.Add((await request.Content!.ReadFromJsonAsync<MoveLiftersCommand>(cancellationToken))!);
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            if (path.StartsWith("/meets/test-meet/preparation/groups/", StringComparison.Ordinal) && path.EndsWith("/times", StringComparison.Ordinal))
+            {
+                int groupId = int.Parse(path.Split('/')[5], System.Globalization.CultureInfo.InvariantCulture);
+                TimeChanges.Add((groupId, (await request.Content!.ReadFromJsonAsync<ChangeGroupTimesCommand>(cancellationToken))!));
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            if (path == "/meets/test-meet/preparation/schedule/publish")
+            {
+                ScheduleRequests.Add(request.Method);
+                return PublishError is not null
+                    ? new HttpResponseMessage(HttpStatusCode.Conflict) { Content = JsonContent.Create(new ErrorResponse(PublishError, PublishError)) }
+                    : new HttpResponseMessage(HttpStatusCode.NoContent);
             }
 
             if (path.StartsWith("/meets/test-meet/preparation/lots/", StringComparison.Ordinal) && LotError is not null)

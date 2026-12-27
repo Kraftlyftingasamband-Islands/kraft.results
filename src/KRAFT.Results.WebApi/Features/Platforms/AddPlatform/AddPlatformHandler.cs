@@ -32,6 +32,7 @@ internal sealed class AddPlatformHandler(ResultsDbContext dbContext, IHttpContex
 
                 created = Platform.Create(meet.MeetId, last + 1);
                 dbContext.Set<Platform>().Add(created);
+                await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             },

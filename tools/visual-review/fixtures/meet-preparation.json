@@ -70,7 +70,14 @@
           "classKey": "Konur 76 kg",
           "classLabel": "Konur 76 kg"
         }
-      ]
+      ],
+      "times": {
+        "startsAt": "2025-03-15T11:00:00",
+        "weighInFrom": "2025-03-15T09:00:00",
+        "weighInTo": "2025-03-15T10:30:00",
+        "equipmentCheckFrom": "2025-03-15T09:15:00",
+        "equipmentCheckTo": "2025-03-15T10:30:00"
+      }
     },
     {
       "groupId": 2,
@@ -149,7 +156,14 @@
           "classKey": "Karlar 83 kg",
           "classLabel": "Karlar 83 kg"
         }
-      ]
+      ],
+      "times": {
+        "startsAt": "2025-03-15T11:45:00",
+        "weighInFrom": "2025-03-15T09:00:00",
+        "weighInTo": "2025-03-15T10:30:00",
+        "equipmentCheckFrom": "2025-03-15T09:15:00",
+        "equipmentCheckTo": "2025-03-15T10:30:00"
+      }
     },
     {
       "groupId": 3,
@@ -221,7 +235,14 @@
           "classKey": "Karlar 120+ kg",
           "classLabel": "Karlar 120+ kg"
         }
-      ]
+      ],
+      "times": {
+        "startsAt": "2025-03-15T13:30:00",
+        "weighInFrom": "2025-03-15T11:30:00",
+        "weighInTo": "2025-03-15T13:00:00",
+        "equipmentCheckFrom": "2025-03-15T11:45:00",
+        "equipmentCheckTo": "2025-03-15T13:00:00"
+      }
     }
   ],
   "unplaced": [
@@ -232,5 +253,9 @@
       "classKey": "Karlar 83 kg",
       "classLabel": "Karlar 83 kg"
     }
-  ]
+  ],
+  "startDate": "2025-03-15",
+  "schedulePublishedAt": null,
+  "scheduleUpdatedAt": null,
+  "expectedEnd": "2025-03-15T15:50:00"
 }
