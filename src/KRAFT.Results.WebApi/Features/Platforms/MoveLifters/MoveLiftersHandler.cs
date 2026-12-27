@@ -61,6 +61,7 @@ internal sealed class MoveLiftersHandler(ResultsDbContext dbContext, IHttpContex
                     entities.PlaceIn(athleteId, command.GroupId);
                 }
 
+                await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             },

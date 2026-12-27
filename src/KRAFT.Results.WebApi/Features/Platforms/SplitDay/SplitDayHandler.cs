@@ -43,6 +43,7 @@ internal sealed class SplitDayHandler(ResultsDbContext dbContext, IHttpContextSe
                     }
                 }
 
+                await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             },

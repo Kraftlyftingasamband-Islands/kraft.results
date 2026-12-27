@@ -60,6 +60,7 @@ internal sealed class RemoveGroupHandler(ResultsDbContext dbContext, IHttpContex
                     groups[i].Renumber(i + 1);
                 }
 
+                await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             },

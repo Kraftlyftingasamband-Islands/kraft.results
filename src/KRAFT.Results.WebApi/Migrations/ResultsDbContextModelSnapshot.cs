@@ -736,6 +736,12 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(1, "DF_Meets_ResultModeId");
 
+                    b.Property<DateTime?>("SchedulePublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ScheduleUpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("ShowBodyWeight")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -1133,6 +1139,12 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<int>("DayPart")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("EquipmentCheckFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EquipmentCheckTo")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("MeetId")
                         .HasColumnType("int");
 
@@ -1141,6 +1153,15 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     b.Property<int>("PlatformId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("WeighInFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("WeighInTo")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("LiftingGroupId");
 

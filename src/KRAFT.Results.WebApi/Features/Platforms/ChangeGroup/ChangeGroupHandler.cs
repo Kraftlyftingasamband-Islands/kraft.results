@@ -45,6 +45,7 @@ internal sealed class ChangeGroupHandler(ResultsDbContext dbContext, IHttpContex
                 }
 
                 group.MoveTo(command.PlatformId, command.DayPart);
+                await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             },

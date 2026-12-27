@@ -91,6 +91,7 @@ internal sealed class ProposeGroupsHandler(ResultsDbContext dbContext, IHttpCont
             }
         }
 
+        await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

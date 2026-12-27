@@ -1,13 +1,16 @@
 using KRAFT.Results.WebApi.Features.Platforms.AddGroup;
 using KRAFT.Results.WebApi.Features.Platforms.AddPlatform;
 using KRAFT.Results.WebApi.Features.Platforms.ChangeGroup;
+using KRAFT.Results.WebApi.Features.Platforms.ChangeGroupTimes;
 using KRAFT.Results.WebApi.Features.Platforms.CorrectLot;
 using KRAFT.Results.WebApi.Features.Platforms.DrawLots;
 using KRAFT.Results.WebApi.Features.Platforms.Get;
 using KRAFT.Results.WebApi.Features.Platforms.MoveLifters;
 using KRAFT.Results.WebApi.Features.Platforms.ProposeGroups;
+using KRAFT.Results.WebApi.Features.Platforms.PublishSchedule;
 using KRAFT.Results.WebApi.Features.Platforms.RemoveGroup;
 using KRAFT.Results.WebApi.Features.Platforms.RemovePlatform;
+using KRAFT.Results.WebApi.Features.Platforms.Schedule;
 using KRAFT.Results.WebApi.Features.Platforms.SplitDay;
 
 namespace KRAFT.Results.WebApi.Features.Platforms;
@@ -30,6 +33,10 @@ internal static class PlatformEndpoints
         group.MapAddPlatformEndpoint();
         group.MapRemovePlatformEndpoint();
         group.MapSplitDayEndpoint();
+        group.MapChangeGroupTimesEndpoint();
+        group.MapPublishScheduleEndpoints();
+
+        endpoints.MapGetMeetScheduleEndpoint();
 
         return endpoints;
     }

@@ -55,6 +55,9 @@ public static class ErrorCodes
     public const string PreparationPlatformNotEmpty = "Preparation.PlatformNotEmpty";
     public const string PreparationDayPartUnknown = "Preparation.DayPartUnknown";
     public const string PreparationChanged = "Preparation.Changed";
+    public const string PreparationTimesReversed = "Preparation.TimesReversed";
+    public const string PreparationGroupWithoutTime = "Preparation.GroupWithoutTime";
+    public const string ScheduleNotPublished = "Schedule.NotPublished";
 
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";

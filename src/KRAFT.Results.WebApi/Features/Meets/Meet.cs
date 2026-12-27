@@ -70,6 +70,12 @@ internal sealed class Meet : AggregateRoot
 
     public MeetCategory Category { get; private set; }
 
+    // When the schedule (DOMAIN.md § Schedule) became public; null while only admins and meet operators see it.
+    public DateTime? SchedulePublishedAt { get; private set; }
+
+    // The "Síðast uppfært" stamp of a public schedule.
+    public DateTime? ScheduleUpdatedAt { get; private set; }
+
     public ICollection<Participation> Participations { get; } = [];
 
     public ICollection<Photo> Photos { get; } = [];
@@ -77,6 +83,8 @@ internal sealed class Meet : AggregateRoot
     internal MeetDays Days => new(DateOnly.FromDateTime(StartDate), DateOnly.FromDateTime(EndDate));
 
     internal MeetRegistrationWindow RegistrationWindow => new(DateOnly.FromDateTime(StartDate), RegistrationOpensOn);
+
+    internal bool IsSchedulePublished => SchedulePublishedAt is not null;
 
     internal static Result<Meet> Create(
         User creator,
@@ -295,6 +303,23 @@ internal sealed class Meet : AggregateRoot
         }
 
         return Result.Success();
+    }
+
+    internal void PublishSchedule(DateTime now)
+    {
+        SchedulePublishedAt = now;
+        ScheduleUpdatedAt = now;
+    }
+
+    internal void UnpublishSchedule() => SchedulePublishedAt = null;
+
+    // A change to a public schedule shows at once and moves its stamp.
+    internal void TouchSchedule(DateTime now)
+    {
+        if (IsSchedulePublished)
+        {
+            ScheduleUpdatedAt = now;
+        }
     }
 
     // Unpublished results stay visible to admins so they can review them before publishing, and so do the

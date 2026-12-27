@@ -38,6 +38,7 @@ internal sealed class AddGroupHandler(ResultsDbContext dbContext, IHttpContextSe
 
                 created = LiftingGroup.Create(meet.MeetId, command.PlatformId, last + 1);
                 dbContext.Set<LiftingGroup>().Add(created);
+                await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             },

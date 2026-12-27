@@ -49,6 +49,22 @@ internal static class PreparationErrors
         ErrorCodes.PreparationDayPartUnknown,
         "The part of the day must be the first or the second.");
 
+    internal static readonly Error TimesReversed = new(
+        ErrorCodes.PreparationTimesReversed,
+        "A weigh-in or equipment check must end after it starts.");
+
+    internal static readonly Error ScheduleRegistrationOpen = new(
+        ErrorCodes.PreparationRegistrationOpen,
+        "The schedule is published once registration has closed.");
+
+    internal static readonly Error GroupWithoutTime = new(
+        ErrorCodes.PreparationGroupWithoutTime,
+        "Every group with lifters needs its start, weigh-in and equipment check times before the schedule is published.");
+
+    internal static readonly Error ScheduleNotPublished = new(
+        ErrorCodes.ScheduleNotPublished,
+        "The meet's schedule has not been published.");
+
     internal static readonly Error Changed = new(
         ErrorCodes.PreparationChanged,
         "Someone else changed the meet's preparation at the same time. Try again.");
