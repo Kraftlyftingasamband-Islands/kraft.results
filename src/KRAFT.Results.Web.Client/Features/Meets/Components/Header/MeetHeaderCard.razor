@@ -51,26 +51,32 @@
         </div>
         @if (!Preview)
         {
-            <AuthorizeView Roles="Admin">
+            <AuthorizeView Roles="Admin,MeetOperator" Context="operatorContext">
                 <div class="admin-actions">
-                    <a href="/meets/@Meet.Slug/results" class="btn-action" aria-label="Skrá úrslit">Skrá úrslit</a>
-                    <a href="/meets/@Meet.Slug/edit" class="btn-action" aria-label="Breyta móti">
-                        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
-                            <path d="m15 5 4 4"/>
-                        </svg>
-                        Breyta
-                    </a>
-                    <button class="btn-action btn-danger" aria-label="Eyða móti" @onclick="OnDelete">
-                        <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 6h18"/>
-                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                            <line x1="10" x2="10" y1="11" y2="17"/>
-                            <line x1="14" x2="14" y1="11" y2="17"/>
-                        </svg>
-                        Eyða
-                    </button>
+                    @if (CanBePrepared)
+                    {
+                        <a href="/meets/@Meet.Slug/prepare" class="btn-action" aria-label="Undirbúa mót">Undirbúa mót</a>
+                    }
+                    <AuthorizeView Roles="Admin">
+                        <a href="/meets/@Meet.Slug/results" class="btn-action" aria-label="Skrá úrslit">Skrá úrslit</a>
+                        <a href="/meets/@Meet.Slug/edit" class="btn-action" aria-label="Breyta móti">
+                            <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                                <path d="m15 5 4 4"/>
+                            </svg>
+                            Breyta
+                        </a>
+                        <button class="btn-action btn-danger" aria-label="Eyða móti" @onclick="OnDelete">
+                            <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 6h18"/>
+                                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                                <line x1="10" x2="10" y1="11" y2="17"/>
+                                <line x1="14" x2="14" y1="11" y2="17"/>
+                            </svg>
+                            Eyða
+                        </button>
+                    </AuthorizeView>
                 </div>
             </AuthorizeView>
         }
@@ -120,6 +126,9 @@
     // A form's preview of the header: a section heading instead of the page heading, and no links or actions.
     [Parameter]
     public bool Preview { get; set; }
+
+    // DOMAIN.md § Groups and platforms: a domestic meet is prepared until it ends.
+    private bool CanBePrepared => !Meet.IsInternational && (Meet.IsUpcoming || Meet.IsOngoing);
 
     protected override void OnParametersSet()
     {
