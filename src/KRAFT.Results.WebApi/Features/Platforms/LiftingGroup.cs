@@ -42,10 +42,19 @@ internal sealed class LiftingGroup
 
     internal void Renumber(int number) => Number = number;
 
+    // Its times were set for the platform's part it leaves, so it gets new suggestions where it goes.
     internal void MoveTo(int platformId, DayPart dayPart)
     {
+        if (PlatformId == platformId && DayPart == dayPart)
+        {
+            return;
+        }
+
         PlatformId = platformId;
         DayPart = dayPart;
+        StartsAt = null;
+        WeighIn(null, null);
+        CheckEquipment(null, null);
     }
 
     internal void StartAt(DateTime? startsAt) => StartsAt = startsAt;
@@ -73,9 +82,11 @@ internal sealed class LiftingGroup
 
     internal void ShiftBy(TimeSpan delta)
     {
-        StartsAt += delta;
+        ShiftStartBy(delta);
         ShiftPreparationBy(delta);
     }
+
+    internal void ShiftStartBy(TimeSpan delta) => StartsAt += delta;
 
     internal void ShiftPreparationBy(TimeSpan delta)
     {

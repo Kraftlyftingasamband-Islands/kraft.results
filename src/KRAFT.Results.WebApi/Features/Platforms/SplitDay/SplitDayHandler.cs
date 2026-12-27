@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace KRAFT.Results.WebApi.Features.Platforms.SplitDay;
 
 // "Skipta deginum í tvo hluta": on each platform the later half of the groups goes to the second part of the day, the
-// first ceil(n / 2) stay in the first. Removing the split puts every group back in the first part.
+// first ceil(n / 2) stay in the first. Removing the split puts every group back in the first part. A group that changes
+// part gets suggested times in its new part.
 internal sealed class SplitDayHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
     public async Task<Result> Handle(string slug, SplitDayCommand command, CancellationToken cancellationToken)
@@ -42,6 +43,9 @@ internal sealed class SplitDayHandler(ResultsDbContext dbContext, IHttpContextSe
                         onPlatform[i].MoveTo(onPlatform[i].PlatformId, command.Split && i >= firstPart ? DayPart.Second : DayPart.First);
                     }
                 }
+
+                List<PreparationLifterRow> lifters = await PreparationLifters.ReadAsync(dbContext, meet.MeetId, cancellationToken);
+                meet.Timetable(groups, lifters).SuggestMissing();
 
                 await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);

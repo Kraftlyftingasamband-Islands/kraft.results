@@ -32,7 +32,7 @@ public sealed class GroupDescriptionTests
     }
 
     [Fact]
-    public void NamesConsecutiveClassesAsARange()
+    public void ListsClasses_WhenTheyDoNotFollowEachOther()
     {
         // Act
         string description = GroupDescription.For([Meet[4], Meet[5], Meet[8]], Meet);

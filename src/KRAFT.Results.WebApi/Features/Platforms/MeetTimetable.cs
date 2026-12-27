@@ -20,37 +20,35 @@ internal sealed class MeetTimetable(IReadOnlyList<LiftingGroup> groups, IReadOnl
     internal bool IsFirstOfItsPart(LiftingGroup group) =>
         OnPlatform(group.PlatformId, group.DayPart)[0].LiftingGroupId == group.LiftingGroupId;
 
-    // The first group of a platform's part starts at a new time: the part's other times move by the same amount, and the
-    // times not set yet are suggested.
+    // The first group of a platform's part starts at a new time: the platform's part moves by the same amount, the
+    // part's weigh-in and check follow its earliest start across platforms, and the times not set yet are suggested.
     internal void MoveFirstStart(LiftingGroup first, DateTime startsAt)
     {
-        if (first.StartsAt is DateTime previous && previous != startsAt)
-        {
-            TimeSpan delta = startsAt - previous;
-            bool wasPartStart = PartStart(first.DayPart) == previous;
+        DateTime? partStartBefore = PartStart(first.DayPart);
 
+        if (first.StartsAt is DateTime previous)
+        {
             foreach (LiftingGroup group in OnPlatform(first.PlatformId, first.DayPart).Where(g => g != first))
             {
-                group.ShiftBy(delta);
-            }
-
-            first.ShiftPreparationBy(delta);
-
-            // The weigh-in of the whole part follows its earliest start.
-            if (wasPartStart)
-            {
-                foreach (LiftingGroup group in groups.Where(g => g.DayPart == first.DayPart && g.PlatformId != first.PlatformId))
-                {
-                    group.ShiftPreparationBy(delta);
-                }
+                group.ShiftStartBy(startsAt - previous);
             }
         }
 
         first.StartAt(startsAt);
+
+        if (partStartBefore is DateTime before && PartStart(first.DayPart) is DateTime after && after != before)
+        {
+            foreach (LiftingGroup group in groups.Where(g => g.DayPart == first.DayPart))
+            {
+                group.ShiftPreparationBy(after - before);
+            }
+        }
+
         SuggestMissing();
     }
 
-    private void SuggestMissing()
+    // Fills every time not set yet from the first starts of the platforms' parts (DOMAIN.md § Schedule).
+    internal void SuggestMissing()
     {
         DateTime? firstPartEnd = null;
 
