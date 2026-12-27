@@ -7,7 +7,7 @@ internal static class PreparationMessages
     internal const string SaveFailed = "Ekki tókst að vista. Reyndu aftur.";
 
     // Publishing the schedule answers with its own messages; RegistrationOpen means something else there.
-    internal const string GroupWithoutTimeCode = "Preparation.GroupWithoutTime";
+    internal const string GroupWithoutTimeCode = ErrorCodes.PreparationGroupWithoutTime;
 
     internal static string ForPublishCode(string? code) => code switch
     {
