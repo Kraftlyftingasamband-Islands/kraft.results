@@ -1,14 +1,10 @@
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
-using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Users;
-using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.Services;
 using KRAFT.Results.WebApi.ValueObjects;
-
-using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Meets.UpdateParticipation;
 
@@ -67,39 +63,18 @@ internal sealed class UpdateParticipationHandler(
         BodyWeight bodyWeight = bodyWeightResult.FromResult();
         AgeCategory ageCategory = ageCategoryResult.FromResult();
 
-        Result<WeightCategory> weightCategoryResult = await _rules.ResolveWeightCategoryAsync(
+        Result changed = await _rules.ChangeDetailsAsync(
             participation,
             bodyWeight,
             ageCategory,
+            userResult.FromResult().Username,
             cancellationToken);
 
-        if (weightCategoryResult.IsFailure)
+        if (changed.IsFailure)
         {
-            _logger.LogWarning("No matching weight category for body weight {BodyWeight}", command.BodyWeight);
-            return Result.Failure(weightCategoryResult.Error);
+            _logger.LogWarning("Participation {ParticipationId} was not changed to body weight {BodyWeight}: {Error}", participationId, command.BodyWeight, changed.Error.Code);
+            return changed;
         }
-
-        WeightCategory weightCategory = weightCategoryResult.FromResult();
-        bool detailsChange = bodyWeight.Value != participation.Weight.Value || ageCategory.AgeCategoryId != participation.AgeCategoryId;
-
-        if (detailsChange)
-        {
-            Nomination? nomination = await _dbContext.ActiveNominations()
-                .AsNoTracking()
-                .FirstOrDefaultAsync(n => n.ParticipationId == participationId, cancellationToken);
-
-            if (nomination is not null && !nomination.Admits(weightCategory))
-            {
-                _logger.LogWarning("Body weight {BodyWeight} is outside the registered weight class of nomination {NominationId}", command.BodyWeight, nomination.NominationId);
-                return MeetErrors.OutsideRegisteredWeightClass;
-            }
-        }
-
-        participation.UpdateDetails(
-            bodyWeight,
-            ageCategory.AgeCategoryId,
-            weightCategory.WeightCategoryId,
-            userResult.FromResult().Username);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
