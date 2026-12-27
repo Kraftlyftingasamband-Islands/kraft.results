@@ -6,13 +6,17 @@
     "yearOfBirth": 1995,
     "ageCategory": "Opinn flokkur",
     "ageCategorySlug": "open",
-    "weightCategory": "63 kg",
+    "weightCategory": "63",
     "weightCategoryMaxWeight": 62.5,
     "club": "Test Club",
     "country": {
       "code": "ISL",
       "alpha2Code": "IS",
       "name": "Ísland"
+    },
+    "bestResult": {
+      "value": 342.5,
+      "year": null
     }
   },
   {
@@ -22,14 +26,15 @@
     "yearOfBirth": 1995,
     "ageCategory": "Opinn flokkur",
     "ageCategorySlug": "open",
-    "weightCategory": "63 kg",
+    "weightCategory": "63",
     "weightCategoryMaxWeight": 63,
     "club": "Test Club",
     "country": {
       "code": "NOR",
       "alpha2Code": "NO",
       "name": "Noregur"
-    }
+    },
+    "bestResult": null
   },
   {
     "athlete": "Jón Record",
@@ -38,13 +43,17 @@
     "yearOfBirth": 1995,
     "ageCategory": "Opinn flokkur",
     "ageCategorySlug": "open",
-    "weightCategory": "93 kg",
+    "weightCategory": "93",
     "weightCategoryMaxWeight": 92,
     "club": "Test Club",
     "country": {
       "code": "SWE",
       "alpha2Code": "SE",
       "name": "Svíþjóð"
+    },
+    "bestResult": {
+      "value": 700.0,
+      "year": 2024
     }
   },
   {
@@ -54,13 +63,17 @@
     "yearOfBirth": 1995,
     "ageCategory": "Opinn flokkur",
     "ageCategorySlug": "open",
-    "weightCategory": "93 kg",
+    "weightCategory": "93",
     "weightCategoryMaxWeight": 91,
     "club": "Test Club",
     "country": {
       "code": "DNK",
       "alpha2Code": "DK",
       "name": "Danmörk"
+    },
+    "bestResult": {
+      "value": 705.0,
+      "year": null
     }
   },
   {
@@ -70,13 +83,14 @@
     "yearOfBirth": 1995,
     "ageCategory": "Öldungaflokkur 1",
     "ageCategorySlug": "masters1",
-    "weightCategory": "93 kg",
+    "weightCategory": "93",
     "weightCategoryMaxWeight": 92.5,
     "club": "Test Club",
     "country": {
       "code": "ANT",
       "alpha2Code": "AN",
       "name": "Hollensku Antillur"
-    }
+    },
+    "bestResult": null
   }
 ]
