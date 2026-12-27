@@ -172,6 +172,43 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task RequestWeight_Warns_WhenTheOpenerIsChangedLaterThanThreeMinutesBeforeTheFirstGroupStarts()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        MeetPreparation preparation = (await _operator.GetFromJsonAsync<MeetPreparation>($"/meets/{meet}/preparation", CancellationToken.None))!;
+        DateTime now = DateTime.UtcNow;
+        DateTime startsAt = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc).AddMinutes(2);
+        (await _operator.PutAsJsonAsync(
+            $"/meets/{meet}/preparation/groups/{preparation.Groups[0].GroupId}/times",
+            new ChangeGroupTimesCommand(startsAt, null, null, null, null),
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m));
+
+        // Assert
+        await ShouldWarnAsync(response, "Of seint að breyta opnun.");
+    }
+
+    [Fact]
+    public async Task RequestWeight_Warns_WhenTheThirdDeadliftIsChangedOnceTheBarIsReady()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Deadlift, 3);
+        int id = lifters[0].ParticipationId;
+        (await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Deadlift, 3, 135m))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "bar-ready", Slot(await ReadAsync(meet)))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Deadlift, 3, 137.5m));
+
+        // Assert
+        await ShouldWarnAsync(response, "Ekki má breyta 3. tilraun aftur.");
+    }
+
+    [Fact]
     public async Task RequestWeight_Warns_WhenLighterThanTheWeightLastOnTheBarInTheRound()
     {
         // Arrange
@@ -234,6 +271,40 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         // Assert
         await ShouldWarnAsync(response, "101,0 er ekki margfeldi af 2,5 kg.");
         (await AttemptAsync(lifters[0].ParticipationId, Discipline.Squat, 1)).Weight.ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task CorrectAttempt_Warns_WhenHeavierThanALaterRound()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await PostAsync(meet, "corrections/attempts", new CorrectAttemptCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 105m, Good: true));
+
+        // Assert
+        await ShouldWarnAsync(response, "105,0 er þyngra en 2. tilraun, 102,5.");
+        (await AttemptAsync(lifters[0].ParticipationId, Discipline.Squat, 1)).Weight.ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task Mark_RecordsALaterRoundBelowAnEarlierOne_AfterAConfirmedLighterRound()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[190m, 60m, 120m]], groups: 1);
+        int id = lifters[0].ParticipationId;
+        (await MarkAsync(meet, await ReadAsync(meet), good: false)).EnsureSuccessStatusCode();
+        (await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Squat, 2, 187.5m, Confirmed: true))).EnsureSuccessStatusCode();
+        (await MarkAsync(meet, await ReadAsync(meet), good: false)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await MarkAsync(meet, await ReadAsync(meet), good: true);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await AttemptAsync(id, Discipline.Squat, 3)).Weight.ShouldBe(187.5m);
     }
 
     [Fact]
@@ -470,6 +541,23 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
 
         // Assert
         (await ReadAsync(meet)).Table.ShouldHaveSingleItem().Settings.ShouldBe(RackSettings.None);
+    }
+
+    [Fact]
+    public async Task Undo_PassesOverTheActionOfALifterNoLongerOnThePlatform()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[1].ParticipationId, Discipline.Squat, 1, 112.5m))).EnsureSuccessStatusCode();
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m))).EnsureSuccessStatusCode();
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[0].Slug], null), CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await UndoAsync(meet);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(meet)).Current!.Weight.ShouldBe(110m);
     }
 
     [Fact]

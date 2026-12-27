@@ -140,6 +140,28 @@ internal sealed class LivePlatformCommands(
         return [WeightRules.SavedAttemptChanged(slot.Round)];
     }
 
+    private static Result UndoLifterAction(LivePlatform live, PlatformAction action, Participation participation, User user, DateTime now)
+    {
+        switch (action.Kind)
+        {
+            case PlatformActionKind.Withdraw:
+                live.Platform.Restore(action.Old<PlatformClock>(), now);
+                return Result.Success();
+            case PlatformActionKind.CorrectRack:
+                Result<LifterRackSettings> settings = LifterRackSettings.Create(action.Old<RackSettings>(), [.. live.Disciplines]);
+
+                if (settings.IsFailure)
+                {
+                    return settings.Error;
+                }
+
+                participation.ChangeRackSettings(settings.FromResult(), user.Username);
+                return Result.Success();
+            default:
+                return Result.Success();
+        }
+    }
+
     private void Keep(LivePlatform live, PlatformActionKind kind, LiftSlot? slot, int? participationId, object? oldValue, object? newValue, IReadOnlyCollection<BrokenRule> rules, User user, DateTime now)
     {
         dbContext.Set<PlatformAction>().Add(PlatformAction.Create(live.Platform.PlatformId, kind, slot, participationId, oldValue, newValue, rules, user.Username, now));
@@ -270,12 +292,13 @@ internal sealed class LivePlatformCommands(
             participation.RequestWeight(command.Discipline, command.Round, current.Weight, user.Username, now);
         }
 
-        // A weight the table confirmed against the rules is lifted as confirmed.
-        bool confirmed = live.Actions.Any(a => a.Kind == PlatformActionKind.Weight
+        // A weight the table confirmed against the rules is lifted as confirmed, and so is any later round of the lift
+        // once an earlier one was confirmed: a round that follows a confirmed lighter one may fall below the round before.
+        bool confirmed = live.Actions.Any(a => a.Kind is PlatformActionKind.Weight or PlatformActionKind.CorrectAttempt
             && a.RulesBroken is not null
             && a.ParticipationId == slot.ParticipationId
             && a.Discipline == slot.Discipline
-            && a.Round == slot.Round);
+            && a.Round <= slot.Round);
         AttemptOrder order = confirmed ? AttemptOrder.Confirmed : AttemptOrder.Checked;
         ResultInputs inputs = await resultCascade.ResolveInputsAsync(participation.MeetId, participation.AthleteId, cancellationToken);
         Result recorded = participation.RecordAttempt(command.Discipline, command.Round, current.Weight, command.Good, user.Username, inputs, judgedAt: now, order);
@@ -461,92 +484,83 @@ internal sealed class LivePlatformCommands(
         return Result.Success();
     }
 
-    // Undo restores what the action's OldValue holds; a restored attempt passes the order rule as confirmed.
+    // Undo restores what the action's OldValue holds; a restored attempt passes the order rule as confirmed. An action
+    // of a lifter since moved out of the platform's groups no longer bears on the platform and is passed over.
     private async Task<Result> UndoAsync(LivePlatform live, User user, DateTime now, CancellationToken cancellationToken)
     {
-        PlatformAction? action = live.Actions.LastOrDefault(a => a.CreatedAt >= now.Date);
+        PlatformAction? action = live.Actions.LastOrDefault(a => a.CreatedAt >= now.Date
+            && a.ParticipationId is int id
+            && live.Find(id) is not null);
 
         if (action is null)
         {
             return LivePlatformErrors.NothingToUndo;
         }
 
-        Participation? participation = action.ParticipationId is int id ? live.Find(id) : null;
-        LiftSlot? slot = action.Discipline is Discipline discipline && action.Round is short round && participation is not null
-            ? new LiftSlot(participation.ParticipationId, discipline, round)
-            : null;
+        Participation participation = live.Find(action.ParticipationId!.Value)!;
+        Result restored = action is { Discipline: Discipline discipline, Round: short round }
+            ? await UndoLiftActionAsync(live, action, participation, new LiftSlot(participation.ParticipationId, discipline, round), user, now, cancellationToken)
+            : UndoLifterAction(live, action, participation, user, now);
 
-        switch (action.Kind)
+        if (restored.IsFailure)
         {
-            case PlatformActionKind.Mark:
-                MarkUndo mark = action.Old<MarkUndo>();
-
-                if (live.AttemptAt(slot!.ParticipationId, slot.Discipline, slot.Round) is Attempt marked)
-                {
-                    await RemoveAsync(participation!, marked, cancellationToken);
-                }
-
-                if (mark.SavedGivenWeight)
-                {
-                    participation!.WithdrawRequestedWeight(slot.Discipline, slot.Round);
-                }
-
-                live.Platform.Restore(mark.Clock, now);
-                break;
-            case PlatformActionKind.Weight:
-                if (action.Old<WeightValue>().Weight is decimal weight)
-                {
-                    participation!.RequestWeight(slot!.Discipline, slot.Round, weight, user.Username, now);
-                }
-                else
-                {
-                    participation!.WithdrawRequestedWeight(slot!.Discipline, slot.Round);
-                }
-
-                break;
-            case PlatformActionKind.BarReady or PlatformActionKind.LiftStarted or PlatformActionKind.Skip:
-                live.Platform.Restore(action.Old<PlatformClock>(), now);
-                break;
-            case PlatformActionKind.Withdraw:
-                live.Platform.Restore(action.Old<PlatformClock>(), now);
-                break;
-            case PlatformActionKind.ExtraAttempt:
-                AttemptValue taken = action.Old<AttemptValue>();
-                ResultInputs inputs = await resultCascade.ResolveInputsAsync(participation!.MeetId, participation.AthleteId, cancellationToken);
-                Result restored = participation.RecordAttempt(slot!.Discipline, slot.Round, taken.Weight, taken.Good, user.Username, inputs, taken.JudgedAt, AttemptOrder.Confirmed);
-
-                if (restored.IsFailure)
-                {
-                    return restored;
-                }
-
-                break;
-            case PlatformActionKind.CorrectAttempt:
-                AttemptValue previous = action.Old<AttemptValue>();
-
-                if (live.AttemptAt(slot!.ParticipationId, slot.Discipline, slot.Round) is Attempt corrected)
-                {
-                    ResultInputs correctionInputs = await resultCascade.ResolveInputsAsync(participation!.MeetId, participation.AthleteId, cancellationToken);
-                    participation.UpdateAttempt(corrected, previous.Weight, previous.Good, user.Username, correctionInputs, AttemptOrder.Confirmed);
-                }
-
-                break;
-            case PlatformActionKind.CorrectRack:
-                Result<LifterRackSettings> settings = LifterRackSettings.Create(action.Old<RackSettings>(), [.. live.Disciplines]);
-
-                if (settings.IsSuccess)
-                {
-                    participation!.ChangeRackSettings(settings.FromResult(), user.Username);
-                }
-
-                break;
-            case PlatformActionKind.Resume:
-                break;
+            return restored;
         }
 
         action.Undo(user.Username, now);
         live.Platform.Touch(now);
         return Result.Success();
+    }
+
+    private async Task<Result> UndoLiftActionAsync(LivePlatform live, PlatformAction action, Participation participation, LiftSlot slot, User user, DateTime now, CancellationToken cancellationToken)
+    {
+        switch (action.Kind)
+        {
+            case PlatformActionKind.Mark:
+                MarkUndo mark = action.Old<MarkUndo>();
+
+                if (live.AttemptAt(slot.ParticipationId, slot.Discipline, slot.Round) is Attempt marked)
+                {
+                    await RemoveAsync(participation, marked, cancellationToken);
+                }
+
+                if (mark.SavedGivenWeight)
+                {
+                    participation.WithdrawRequestedWeight(slot.Discipline, slot.Round);
+                }
+
+                live.Platform.Restore(mark.Clock, now);
+                return Result.Success();
+            case PlatformActionKind.Weight:
+                if (action.Old<WeightValue>().Weight is decimal weight)
+                {
+                    participation.RequestWeight(slot.Discipline, slot.Round, weight, user.Username, now);
+                }
+                else
+                {
+                    participation.WithdrawRequestedWeight(slot.Discipline, slot.Round);
+                }
+
+                return Result.Success();
+            case PlatformActionKind.BarReady or PlatformActionKind.LiftStarted or PlatformActionKind.Skip:
+                live.Platform.Restore(action.Old<PlatformClock>(), now);
+                return Result.Success();
+            case PlatformActionKind.ExtraAttempt:
+                AttemptValue taken = action.Old<AttemptValue>();
+                ResultInputs inputs = await resultCascade.ResolveInputsAsync(participation.MeetId, participation.AthleteId, cancellationToken);
+                return participation.RecordAttempt(slot.Discipline, slot.Round, taken.Weight, taken.Good, user.Username, inputs, taken.JudgedAt, AttemptOrder.Confirmed);
+            case PlatformActionKind.CorrectAttempt:
+                if (live.AttemptAt(slot.ParticipationId, slot.Discipline, slot.Round) is not Attempt corrected)
+                {
+                    return LivePlatformErrors.AttemptNotMarked;
+                }
+
+                AttemptValue previous = action.Old<AttemptValue>();
+                ResultInputs correctionInputs = await resultCascade.ResolveInputsAsync(participation.MeetId, participation.AthleteId, cancellationToken);
+                return participation.UpdateAttempt(corrected, previous.Weight, previous.Good, user.Username, correctionInputs, AttemptOrder.Confirmed);
+            default:
+                return UndoLifterAction(live, action, participation, user, now);
+        }
     }
 
     private async Task RemoveAsync(Participation participation, Attempt attempt, CancellationToken cancellationToken)
