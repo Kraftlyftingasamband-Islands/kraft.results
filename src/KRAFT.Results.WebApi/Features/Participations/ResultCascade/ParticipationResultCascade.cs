@@ -1,3 +1,4 @@
+using KRAFT.Results.Contracts;
 using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Meets;
@@ -110,14 +111,16 @@ internal sealed class ParticipationResultCascade(
         return groups.Distinct();
     }
 
-    private static void RankGroup(List<Participation> groupParticipations)
+    private static void RankGroup(List<Participation> groupParticipations, IReadOnlyList<Discipline> requiredDisciplines)
     {
         List<Participation> ranked = groupParticipations
             .Where(p => p.Total > 0)
             .Where(p => !p.Disqualified)
-            .OrderByDescending(p => p.Total)
-            .ThenBy(p => p.Weight.Value)
-            .ThenBy(p => p.LotNo)
+            .OrderByPlace(
+                p => p.Total,
+                p => p.Weight.Value,
+                p => p.LotNo,
+                p => p.TotalCompletedAt(requiredDisciplines))
             .ToList();
 
         int place = 1;
@@ -185,9 +188,9 @@ internal sealed class ParticipationResultCascade(
         HashSet<(int MeetId, int WeightCategoryId)> rankedCombined,
         CancellationToken cancellationToken)
     {
-        (bool CalcPlaces, int ResultModeId) meet = await _dbContext.Set<Meet>()
+        (bool CalcPlaces, int ResultModeId, MeetCategory Category) meet = await _dbContext.Set<Meet>()
             .Where(m => m.MeetId == group.MeetId)
-            .Select(m => new ValueTuple<bool, int>(m.CalcPlaces, m.ResultModeId))
+            .Select(m => new ValueTuple<bool, int, MeetCategory>(m.CalcPlaces, m.ResultModeId, m.Category))
             .SingleOrDefaultAsync(cancellationToken);
 
         if (!meet.CalcPlaces)
@@ -203,6 +206,7 @@ internal sealed class ParticipationResultCascade(
         }
 
         IQueryable<Participation> query = _dbContext.Set<Participation>()
+            .Include(p => p.Attempts)
             .Where(p => p.MeetId == group.MeetId)
             .Where(p => p.WeightCategoryId == group.WeightCategoryId);
 
@@ -211,7 +215,7 @@ internal sealed class ParticipationResultCascade(
             query = query.Where(p => p.AgeCategoryId == group.AgeCategoryId);
         }
 
-        RankGroup(await query.ToListAsync(cancellationToken));
+        RankGroup(await query.ToListAsync(cancellationToken), meet.Category.GetDisciplines());
 
         return combined;
     }

@@ -300,6 +300,11 @@ internal sealed class Participation : AggregateRoot
         Disqualified = bombedOut || inputs.BannedOnMeetDate;
     }
 
+    internal DateTime? TotalCompletedAt(IEnumerable<Discipline> requiredDisciplines) =>
+        PlaceOrder.TotalCompletedAt(
+            requiredDisciplines,
+            Attempts.Select(a => (a.Discipline, a.Round, a.Weight, a.Good, a.JudgedAt)).ToList());
+
     private bool IsInAttemptOrder(Discipline discipline, short round, decimal weight)
     {
         foreach (Attempt existing in Attempts)

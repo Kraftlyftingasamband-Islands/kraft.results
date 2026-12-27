@@ -73,6 +73,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                         a.Round,
                         a.Weight,
                         a.Good,
+                        a.JudgedAt,
                         Records = a.Records.AsQueryable()
                             .Where(MeetRecordFilter.SetAtMeet)
                             .Select(MeetAttemptRecords.ToRow)
@@ -99,9 +100,13 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 .Where(r => !r.Disqualified && r.Total > 0)
                 .GroupBy(r => (r.Gender, r.WeightCategoryId, r.AgeCategoryId))
                 .SelectMany(g => g
-                    .OrderByDescending(r => r.Total)
-                    .ThenBy(r => r.Weight)
-                    .ThenBy(r => r.LotNo)
+                    .OrderByPlace(
+                        r => r.Total,
+                        r => r.Weight,
+                        r => r.LotNo,
+                        r => PlaceOrder.TotalCompletedAt(
+                            r.Category.GetDisciplines(),
+                            r.Attempts.Select(a => (a.Discipline, a.Round, a.Weight, a.Good, a.JudgedAt)).ToList()))
                     .Select((r, index) => (r.ParticipationId, Place: index + 1)))
                 .ToDictionary(r => r.ParticipationId, r => r.Place);
 
