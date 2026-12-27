@@ -126,5 +126,6 @@ internal sealed class MeetDetailsPageMockHandler(
             participation.WeightCategory,
             participation.BodyWeight,
             participation.Club,
-            participation.Country);
+            participation.Country,
+            null);
 }

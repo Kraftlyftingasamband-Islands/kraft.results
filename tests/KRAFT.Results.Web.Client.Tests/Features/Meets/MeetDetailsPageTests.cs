@@ -1626,7 +1626,8 @@ public sealed class MeetDetailsPageTests : IDisposable
             "63",
             63m,
             "Stjarnan",
-            new ParticipationCountry("ISL", "IS", "Ísland"));
+            new ParticipationCountry("ISL", "IS", "Ísland"),
+            null);
 
     private static MeetTeamPointsResponse MakeTeamPoints() =>
         new(true, [], [new TeamCompetitionStanding(1, "Ármann", "ÁRM", "armann", null, 12)], []);
