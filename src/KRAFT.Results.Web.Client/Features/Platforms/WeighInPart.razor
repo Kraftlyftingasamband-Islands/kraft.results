@@ -1,0 +1,271 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Entry
+
+@inject HttpClient HttpClient
+
+@if (_loadError is not null)
+{
+    <p class="wi-error" role="alert">@_loadError</p>
+}
+else if (_weighIn is null)
+{
+    <p class="wi-muted">Sæki vigtun...</p>
+}
+else
+{
+    IReadOnlyList<WeighInLifter> lifters = SelectedLifters;
+
+    <div class="wi-header">
+        <h2>@Heading</h2>
+        <span class="wi-muted">@lifters.Count(l => l.ParticipationId is not null) af @lifters.Count vigtaðir, í röð eftir rásnúmeri</span>
+        <span class="wi-spacer"></span>
+        <div class="wi-groups" role="group" aria-label="Holl">
+            @foreach (WeighInGroup group in _weighIn.Groups)
+            {
+                <button type="button" class="wi-btn wi-btn--quiet" aria-pressed="@(_selectedGroupId == group.GroupId ? "true" : "false")"
+                        @onclick="() => Select(group.GroupId)">Holl @group.Number</button>
+            }
+            @if (_weighIn.Unplaced.Count > 0)
+            {
+                <button type="button" class="wi-btn wi-btn--quiet" aria-pressed="@(_selectedGroupId is null ? "true" : "false")"
+                        @onclick="() => Select(null)">Án holls</button>
+            }
+        </div>
+    </div>
+
+    <div class="wi-card">
+        @if (lifters.Count == 0)
+        {
+            <p class="wi-empty wi-muted">Enginn keppandi.</p>
+        }
+        @foreach (WeighInLifter lifter in lifters)
+        {
+            if (_form is not null && _form.AthleteSlug == lifter.AthleteSlug)
+            {
+                @EditRow(lifter, _form)
+            }
+            else
+            {
+                <div class="wi-row">
+                    <span class="wi-lot">@LotText(lifter)</span>
+                    <div>
+                        <b class="wi-name">@lifter.Name</b>
+                        <div class="wi-info">@Info(lifter)</div>
+                    </div>
+                    @if (lifter.ParticipationId is null)
+                    {
+                        <button type="button" class="wi-btn wi-btn--quiet" disabled="@_busy" @onclick="() => Open(lifter)">Vigta</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="wi-link" disabled="@_busy" @onclick="() => Open(lifter)">Breyta</button>
+                    }
+                </div>
+            }
+        }
+    </div>
+}
+
+@code {
+    private MeetWeighIn? _weighIn;
+    private string? _loadError;
+    private int? _selectedGroupId;
+    private WeighInForm? _form;
+    private string? _error;
+    private bool _busy;
+
+    [Parameter]
+    [EditorRequired]
+    public string Slug { get; set; } = string.Empty;
+
+    private string Heading => _selectedGroupId is int id && _weighIn!.Groups.FirstOrDefault(g => g.GroupId == id) is WeighInGroup group
+        ? $"Vigtun, holl {group.Number}"
+        : "Vigtun, án holls";
+
+    private IReadOnlyList<WeighInLifter> SelectedLifters =>
+        _selectedGroupId is int id
+            ? _weighIn!.Groups.FirstOrDefault(g => g.GroupId == id)?.Lifters ?? []
+            : _weighIn!.Unplaced;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+        _selectedGroupId = _weighIn?.Groups.FirstOrDefault()?.GroupId;
+    }
+
+    private RenderFragment EditRow(WeighInLifter lifter, WeighInForm form) =>
+        @<form class="wi-row wi-row--editing wi-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <span class="wi-lot">@LotText(lifter)</span>
+            <div>
+                <b class="wi-name">@lifter.Name</b>
+                <div class="wi-info">@lifter.ClassLabel</div>
+            </div>
+            <div class="wi-row-actions">
+                <button type="submit" class="wi-btn" disabled="@_busy">Skrá vigtun</button>
+                <button type="button" class="wi-link" @onclick="Close">Hætta við</button>
+            </div>
+            <div class="wi-fields">
+                <label>
+                    Líkamsþyngd
+                    <input class="wi-input" inputmode="decimal" aria-label="Líkamsþyngd" @bind="form.BodyWeight" />
+                </label>
+                @foreach (Discipline discipline in _weighIn!.Disciplines)
+                {
+                    Discipline lift = discipline;
+                    <label>
+                        @LiftName(lift), opnun
+                        <input class="wi-input" inputmode="decimal" aria-label="@($"{LiftName(lift)}, opnun")"
+                               value="@form.Openers.GetValueOrDefault(lift)" @onchange="e => form.Openers[lift] = e.Value?.ToString() ?? string.Empty" />
+                    </label>
+                }
+                @if (_weighIn.Disciplines.Contains(Discipline.Squat))
+                {
+                    <h4>Hnébeygja</h4>
+                    <label>
+                        Statíf
+                        <input class="wi-input" inputmode="numeric" aria-label="Hnébeygja, statíf" @bind="form.SquatRackHeight" />
+                    </label>
+                    <label>
+                        Staða
+                        <select class="wi-input" aria-label="Hnébeygja, staða" @bind="form.SquatRackPosition">
+                            <option value="">–</option>
+                            <option value="@nameof(SquatRackPosition.In)">Inn</option>
+                            <option value="@nameof(SquatRackPosition.Out)">Út</option>
+                            <option value="@nameof(SquatRackPosition.LeftIn)">Vinstri inn</option>
+                            <option value="@nameof(SquatRackPosition.RightIn)">Hægri inn</option>
+                        </select>
+                    </label>
+                    <label class="wi-wide">
+                        Athugasemd
+                        <input class="wi-input" maxlength="100" aria-label="Hnébeygja, athugasemd" @bind="form.SquatNote" />
+                    </label>
+                }
+                @if (_weighIn.Disciplines.Contains(Discipline.Bench))
+                {
+                    <h4>Bekkpressa</h4>
+                    <label>
+                        Statíf
+                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressa, statíf" @bind="form.BenchRackHeight" />
+                    </label>
+                    <label>
+                        Öryggi
+                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressa, öryggi" @bind="form.BenchSafetyHeight" />
+                    </label>
+                    <label>
+                        Kubbar, cm
+                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressa, kubbar" @bind="form.BenchBlocksCm" />
+                    </label>
+                    <label>
+                        Athugasemd
+                        <input class="wi-input" maxlength="100" aria-label="Bekkpressa, athugasemd" @bind="form.BenchNote" />
+                    </label>
+                }
+            </div>
+            @if (_error is not null)
+            {
+                <p class="wi-error" role="alert">@_error</p>
+            }
+        </form>;
+
+    private static string LotText(WeighInLifter lifter) =>
+        lifter.LotNo?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–";
+
+    private static string LiftName(Discipline discipline) => discipline switch
+    {
+        Discipline.Squat => "Hnébeygja",
+        Discipline.Bench => "Bekkpressa",
+        _ => "Réttstöðulyfta",
+    };
+
+    // "Karlar 74 kg, vigtaði 73,40. Opnar á 197,5 / 120,0 / –", with a missing opener as a dash.
+    private string Info(WeighInLifter lifter)
+    {
+        if (lifter.BodyWeight is not decimal bodyWeight)
+        {
+            return lifter.ClassLabel;
+        }
+
+        IEnumerable<string> openers = _weighIn!.Disciplines.Select(d =>
+            lifter.Openers.FirstOrDefault(o => o.Discipline == d) is Opener opener ? DisplayFormat.Weight(opener.Weight) : "–");
+
+        return $"{lifter.ClassLabel}, vigtaði {DisplayFormat.BodyWeight(bodyWeight)}. Opnar á {string.Join(" / ", openers)}";
+    }
+
+    private void Select(int? groupId)
+    {
+        _selectedGroupId = groupId;
+        Close();
+    }
+
+    private void Open(WeighInLifter lifter)
+    {
+        _form = WeighInForm.From(lifter);
+        _error = null;
+    }
+
+    private void Close()
+    {
+        _form = null;
+        _error = null;
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Slug}/preparation/weigh-in");
+
+            if (response.IsSuccessStatusCode)
+            {
+                _weighIn = await response.Content.ReadFromJsonAsync<MeetWeighIn>();
+                _loadError = null;
+                return;
+            }
+
+            _loadError = "Ekki tókst að sækja vigtunina.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _loadError = "Ekki tókst að sækja vigtunina.";
+        }
+    }
+
+    // Nothing is saved while a field is wrong, and a refused weigh-in keeps everything typed.
+    private async Task SaveAsync()
+    {
+        WeighInForm form = _form!;
+        (WeighInCommand? command, string? problem) = form.ToCommand(_weighIn!.Disciplines);
+
+        if (command is null)
+        {
+            _error = problem;
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            HttpResponseMessage response = await HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/weigh-in/{form.AthleteSlug}", command);
+
+            if (response.IsSuccessStatusCode)
+            {
+                _form = null;
+                await LoadAsync();
+                return;
+            }
+
+            _error = WeighInMessages.ForCode(await EntryText.ReadErrorCodeAsync(response), command.BodyWeight, form.RegisteredClass);
+        }
+        catch (HttpRequestException)
+        {
+            _error = PreparationMessages.SaveFailed;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

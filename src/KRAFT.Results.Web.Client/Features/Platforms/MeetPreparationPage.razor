@@ -26,6 +26,18 @@ else
 {
     <h1>@_preparation.MeetTitle</h1>
 
+    <div class="prep-parts" role="group" aria-label="Hluti undirbúnings">
+        <button type="button" aria-pressed="@(_part == PreparationPart.Groups ? "true" : "false")" @onclick="() => _part = PreparationPart.Groups">Holl og tímar</button>
+        <button type="button" aria-pressed="@(_part == PreparationPart.WeighIn ? "true" : "false")" @onclick="() => _part = PreparationPart.WeighIn">Vigtun</button>
+    </div>
+
+    @if (_part == PreparationPart.WeighIn)
+    {
+        <WeighInPart Slug="@Slug" />
+    }
+    else
+    {
+
     <div class="prep-header">
         <h2>Holl og tímar</h2>
         <span class="prep-muted">@Summary</span>
@@ -170,10 +182,12 @@ else
             }
         </ul>
     }
+    }
 }
 
 @code {
     private MeetPreparation? _preparation;
+    private PreparationPart _part;
     private string? _loadError;
     private string? _error;
     private bool _busy;
@@ -411,6 +425,12 @@ else
         {
             return null;
         }
+    }
+
+    private enum PreparationPart
+    {
+        Groups,
+        WeighIn,
     }
 
     private enum GroupTime

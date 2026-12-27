@@ -59,6 +59,23 @@ public sealed class MeetPreparationPageTests : IDisposable
     }
 
     [Fact]
+    public void OpensTheWeighInPart()
+    {
+        // Arrange
+        _api.Current = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))]);
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".prep-parts button").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".prep-parts button").Single(b => b.TextContent == "Vigtun").Click();
+
+        // Assert
+        cut.FindComponents<WeighInPart>().ShouldHaveSingleItem();
+        cut.FindAll(".prep-card").ShouldBeEmpty();
+        cut.FindAll(".prep-parts button").Single(b => b.TextContent == "Vigtun").GetAttribute("aria-pressed").ShouldBe("true");
+    }
+
+    [Fact]
     public void WarnsAboutAGroupOverTheMaximum()
     {
         // Arrange
