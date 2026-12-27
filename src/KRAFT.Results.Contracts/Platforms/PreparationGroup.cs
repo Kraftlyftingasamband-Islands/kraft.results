@@ -7,4 +7,5 @@ public sealed record class PreparationGroup(
     int PlatformId,
     int PlatformNumber,
     DayPart DayPart,
-    IReadOnlyList<PreparationLifter> Lifters);
+    IReadOnlyList<PreparationLifter> Lifters,
+    GroupTimes Times);
