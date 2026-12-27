@@ -40,6 +40,9 @@ public static class ErrorCodes
     public const string ClubAdminsAthleteNotInClub = "ClubAdmins.AthleteNotInClub";
     public const string ClubAdminsForbidden = "ClubAdmins.Forbidden";
 
+    public const string MeetOperatorsForbidden = "MeetOperators.Forbidden";
+    public const string MeetOperatorsMeetEnded = "MeetOperators.MeetEnded";
+
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";
     public const string MeetsRegistrationOpensAfterDeadline = "Meets.RegistrationOpensAfterDeadline";

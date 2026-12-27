@@ -1,4 +1,5 @@
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.WebApi.Features.Meets;
 
 namespace KRAFT.Results.WebApi.Features.Nominations;
 
@@ -13,8 +14,9 @@ internal sealed record class NominationMeetRow(
     MeetAgeGroups AgeGroups,
     DateOnly? RegistrationOpensOn)
 {
-    // The end date, or the start date when the end date is unset (DOMAIN.md § Ongoing meet).
-    internal DateOnly LastDay => DateOnly.FromDateTime(EndDate > StartDate ? EndDate : StartDate);
+    internal MeetDays Days => new(DateOnly.FromDateTime(StartDate), DateOnly.FromDateTime(EndDate));
+
+    internal DateOnly LastDay => Days.LastDay;
 
     internal NominationMeet ToRules() =>
         new(MeetId, DateOnly.FromDateTime(StartDate), IsChampionship, IsInternational, AgeGroups, RegistrationOpensOn);

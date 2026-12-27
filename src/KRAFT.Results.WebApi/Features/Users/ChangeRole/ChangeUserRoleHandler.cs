@@ -9,7 +9,7 @@ namespace KRAFT.Results.WebApi.Features.Users.ChangeRole;
 
 internal sealed class ChangeUserRoleHandler
 {
-    private static readonly HashSet<string> AllowedRoles = ["Admin"];
+    private static readonly HashSet<string> AllowedRoles = ["Admin", "MeetOperator"];
 
     private readonly ILogger<ChangeUserRoleHandler> _logger;
     private readonly ResultsDbContext _dbContext;

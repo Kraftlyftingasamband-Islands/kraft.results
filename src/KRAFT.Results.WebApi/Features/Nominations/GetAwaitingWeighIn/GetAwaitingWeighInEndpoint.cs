@@ -24,12 +24,12 @@ internal static class GetAwaitingWeighInEndpoint
         })
         .WithName(Name)
         .WithSummary("Gets the registered lifters of a meet who have no participation yet.")
-        .WithDescription("For the results entry page, sorted by name in Icelandic order.")
+        .WithDescription("For the results entry page, sorted by name in Icelandic order. Open to an admin, and to a meet operator up to the meet's last day.")
         .Produces<List<AwaitingWeighInLifter>>()
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
-        .RequireAuthorization(policy => policy.RequireRole("Admin"));
+        .RequireAuthorization();
 
         return endpoints;
     }

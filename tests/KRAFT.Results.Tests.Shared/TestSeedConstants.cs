@@ -16,6 +16,14 @@ public static class TestSeedConstants
         public const string Email = "test@email.com";
     }
 
+    public static class MeetOperatorUser
+    {
+        public const int Id = 2;
+        public const string Username = "meetoperator";
+        public const string Password = "meetoperator";
+        public const string Email = "meetoperator@email.com";
+    }
+
     public static class Athlete
     {
         public const int Id = 1;
@@ -74,5 +82,7 @@ public static class TestSeedConstants
     {
         public const int AdminId = 1;
         public const string AdminName = "Admin";
+        public const int MeetOperatorId = 2;
+        public const string MeetOperatorName = "MeetOperator";
     }
 }

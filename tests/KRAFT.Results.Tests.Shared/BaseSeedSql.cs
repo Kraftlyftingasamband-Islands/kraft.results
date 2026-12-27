@@ -11,20 +11,27 @@ namespace KRAFT.Results.Tests.Shared;
 /// </summary>
 public static class BaseSeedSql
 {
+    // The AddMeetOperatorRole migration inserts the MeetOperator row into an empty Roles table, so it is
+    // replaced here to give each role a fixed id.
     public static string SeedUsersAndRoles() =>
         $"""
         SET IDENTITY_INSERT Users ON;
         INSERT INTO Users (UserId, Username, Password, Email)
-        VALUES ({TestSeedConstants.User.Id}, '{TestSeedConstants.User.Username}', '{TestSeedConstants.User.Password}', '{TestSeedConstants.User.Email}');
+        VALUES
+            ({TestSeedConstants.User.Id}, '{TestSeedConstants.User.Username}', '{TestSeedConstants.User.Password}', '{TestSeedConstants.User.Email}'),
+            ({TestSeedConstants.MeetOperatorUser.Id}, '{TestSeedConstants.MeetOperatorUser.Username}', '{TestSeedConstants.MeetOperatorUser.Password}', '{TestSeedConstants.MeetOperatorUser.Email}');
         SET IDENTITY_INSERT Users OFF;
 
+        DELETE FROM Roles WHERE RoleName = '{TestSeedConstants.Role.MeetOperatorName}';
         INSERT INTO Roles (RoleId, RoleName)
-        VALUES ({TestSeedConstants.Role.AdminId}, '{TestSeedConstants.Role.AdminName}');
+        VALUES
+            ({TestSeedConstants.Role.AdminId}, '{TestSeedConstants.Role.AdminName}'),
+            ({TestSeedConstants.Role.MeetOperatorId}, '{TestSeedConstants.Role.MeetOperatorName}');
 
         INSERT INTO UserRoles (UserId, RoleId, CreatedOn, CreatedBy, ModifiedOn, ModifiedBy)
-        SELECT u.UserId, {TestSeedConstants.Role.AdminId}, GETUTCDATE(), 'seed', GETUTCDATE(), 'seed'
-        FROM Users u
-        WHERE u.Username = '{TestSeedConstants.User.Username}';
+        VALUES
+            ({TestSeedConstants.User.Id}, {TestSeedConstants.Role.AdminId}, GETUTCDATE(), 'seed', GETUTCDATE(), 'seed'),
+            ({TestSeedConstants.MeetOperatorUser.Id}, {TestSeedConstants.Role.MeetOperatorId}, GETUTCDATE(), 'seed', GETUTCDATE(), 'seed');
         """;
 
     public static string SeedClub() =>

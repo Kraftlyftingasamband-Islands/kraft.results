@@ -5,6 +5,7 @@ using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.Services;
@@ -20,9 +21,11 @@ internal sealed class AddParticipantHandler
     private readonly ResultsDbContext _dbContext;
     private readonly IHttpContextService _httpContextService;
     private readonly WeightCategoryResolver _weightCategoryResolver;
+    private readonly TimeProvider _timeProvider;
 
-    public AddParticipantHandler(ILogger<AddParticipantHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService, WeightCategoryResolver weightCategoryResolver)
+    public AddParticipantHandler(ILogger<AddParticipantHandler> logger, ResultsDbContext dbContext, IHttpContextService httpContextService, WeightCategoryResolver weightCategoryResolver, TimeProvider timeProvider)
     {
+        _timeProvider = timeProvider;
         _weightCategoryResolver = weightCategoryResolver;
         _logger = logger;
         _dbContext = dbContext;
@@ -40,16 +43,6 @@ internal sealed class AddParticipantHandler
 
         User creator = creatorResult.FromResult();
 
-        Athlete? athlete = await _dbContext.Set<Athlete>()
-            .Include(a => a.ClubHistory)
-            .FirstOrDefaultAsync(a => a.Slug == command.AthleteSlug, cancellationToken);
-
-        if (athlete is null)
-        {
-            _logger.LogWarning("Athlete with slug {AthleteSlug} was not found", command.AthleteSlug);
-            return new Result<int>(AthleteErrors.AthleteNotFound);
-        }
-
         Meet? meet = await _dbContext.Set<Meet>()
             .Where(m => EF.Property<int>(m, "MeetId") == meetId)
             .FirstOrDefaultAsync(cancellationToken);
@@ -58,6 +51,31 @@ internal sealed class AddParticipantHandler
         {
             _logger.LogWarning("Meet with Id {MeetId} was not found", meetId);
             return new Result<int>(MeetErrors.MeetNotFound);
+        }
+
+        Result<MeetOperatorAccess> accessResult = MeetOperatorAccess.ForMeet(_httpContextService, meet.Days, _timeProvider);
+
+        if (accessResult.IsFailure)
+        {
+            return new Result<int>(accessResult.Error);
+        }
+
+        MeetOperatorAccess access = accessResult.FromResult();
+
+        if (!access.IsAdmin && meet.IsInternational)
+        {
+            _logger.LogWarning("Meet operator {Username} attempted to add a participant to international meet {MeetId}", creator.Username, meetId);
+            return new Result<int>(MeetOperatorErrors.Forbidden);
+        }
+
+        Athlete? athlete = await _dbContext.Set<Athlete>()
+            .Include(a => a.ClubHistory)
+            .FirstOrDefaultAsync(a => a.Slug == command.AthleteSlug, cancellationToken);
+
+        if (athlete is null)
+        {
+            _logger.LogWarning("Athlete with slug {AthleteSlug} was not found", command.AthleteSlug);
+            return new Result<int>(AthleteErrors.AthleteNotFound);
         }
 
         if (command.AgeCategorySlug is not null && command.AgeCategorySlug.Length > AgeCategory.SlugMaxLength)
@@ -77,6 +95,13 @@ internal sealed class AddParticipantHandler
         Nomination? nomination = await _dbContext.ActiveNominations()
             .AsNoTracking()
             .FirstOrDefaultAsync(n => n.MeetId == meetId && n.AthleteId == athlete.AthleteId, cancellationToken);
+
+        // A meet operator weighs in registered lifters only; adding anyone else stays with admins (DOMAIN.md § User).
+        if (!access.IsAdmin && nomination is null)
+        {
+            _logger.LogWarning("Meet operator {Username} attempted to add athlete {AthleteId} without an active registration to meet {MeetId}", creator.Username, athlete.AthleteId, meetId);
+            return new Result<int>(MeetOperatorErrors.Forbidden);
+        }
 
         DateOnly meetDate = DateOnly.FromDateTime(meet.StartDate);
         string ageSlug = AgeCategory.ResolveSlug(athlete.DateOfBirth, meetDate);
