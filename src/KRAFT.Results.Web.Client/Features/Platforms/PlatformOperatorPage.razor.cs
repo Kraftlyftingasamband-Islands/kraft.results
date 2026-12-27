@@ -18,6 +18,14 @@ public sealed partial class PlatformOperatorPage
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
     private readonly Dictionary<string, string> _typed = [];
+
+    // The rule a weight breaks, by field, as the server named it; the next save of the same value confirms it.
+    private readonly Dictionary<string, string> _warnings = [];
+    private readonly Dictionary<string, string> _corrections = [];
+    private readonly Dictionary<string, bool> _correctedGood = [];
+    private RackForm _rack = new();
+    private PlatformTableRow? _editing;
+    private string? _dialogError;
     private ElementReference _root;
     private PlatformFeed? _feed;
     private PlatformState? _state;
@@ -78,6 +86,7 @@ public sealed partial class PlatformOperatorPage
         "primary" => PrimaryAsync(),
         "good" => MarkAsync(good: true),
         "bad" => MarkAsync(good: false),
+        "undo" => UndoAsync(),
         _ => Task.CompletedTask,
     };
 
@@ -116,6 +125,43 @@ public sealed partial class PlatformOperatorPage
 
     private static string WeightKey(int participationId, Discipline discipline, short round) =>
         string.Create(CultureInfo.InvariantCulture, $"{participationId}:{(int)discipline}:{round}");
+
+    private static async Task<ErrorResponse?> ReadErrorAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    private string SaveLabel(string key, string label = "Skrá") => _warnings.ContainsKey(key) ? $"{label} samt" : label;
+
+    private void Type(string key, object? value)
+    {
+        _typed[key] = value?.ToString() ?? string.Empty;
+        _warnings.Remove(key);
+    }
+
+    private string CorrectionText(string key, decimal weight) =>
+        _corrections.TryGetValue(key, out string? typed) ? typed : DisplayFormat.Weight(weight);
+
+    private bool CorrectionGood(string key, bool good) => _correctedGood.TryGetValue(key, out bool chosen) ? chosen : good;
+
+    private void TypeCorrection(string key, object? value)
+    {
+        _corrections[key] = value?.ToString() ?? string.Empty;
+        _warnings.Remove(key);
+    }
+
+    private void ChooseGood(string key, object? value)
+    {
+        _correctedGood[key] = string.Equals(value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        _warnings.Remove(key);
+    }
 
     private TimeSpan NextWeightRemaining(PendingNextWeight pending) => pending.MarkedAt + Minute - ServerNow;
 
@@ -186,6 +232,18 @@ public sealed partial class PlatformOperatorPage
         {
             _typed.Remove(key);
         }
+
+        if (_editing is not null)
+        {
+            _editing = state.Table.FirstOrDefault(r => r.ParticipationId == _editing.ParticipationId);
+        }
+        else
+        {
+            foreach (string key in _warnings.Keys.Where(k => !open.Contains(k)).ToList())
+            {
+                _warnings.Remove(key);
+            }
+        }
     }
 
     private Task PrimaryAsync()
@@ -234,11 +292,95 @@ public sealed partial class PlatformOperatorPage
             int.Parse(parts[0], CultureInfo.InvariantCulture),
             (Discipline)int.Parse(parts[1], CultureInfo.InvariantCulture),
             short.Parse(parts[2], CultureInfo.InvariantCulture),
-            weight);
+            weight,
+            _warnings.ContainsKey(key));
 
-        if (await SendAsync("requested-weights", command))
+        if (await SendAsync("requested-weights", command, key))
         {
             _typed.Remove(key);
+        }
+    }
+
+    private async Task UndoAsync()
+    {
+        if (Offline || _busy)
+        {
+            return;
+        }
+
+        await SendAsync<object?>("undo", null);
+    }
+
+    private async Task PrintAsync()
+    {
+        if (_keys is not null)
+        {
+            await _keys.InvokeVoidAsync("printOrder");
+        }
+    }
+
+    private async Task OpenCorrectionAsync(PlatformTableRow row)
+    {
+        _editing = row;
+        _dialogError = null;
+        _corrections.Clear();
+        _correctedGood.Clear();
+        _rack = RackForm.ForLift(row.Settings, _state!.Position!.Discipline);
+        StateHasChanged();
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", "op-correct");
+    }
+
+    private async Task CloseCorrectionAsync()
+    {
+        _editing = null;
+        _dialogError = null;
+        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", "op-correct");
+    }
+
+    private async Task CorrectAttemptAsync(PlatformTableRow row, PlatformMarkedAttempt marked)
+    {
+        string key = WeightKey(row.ParticipationId, marked.Discipline, marked.Round);
+
+        if (!DisplayFormat.TryParseWeight(CorrectionText(key, marked.Weight), out decimal weight) || weight <= 0)
+        {
+            _dialogError = OperatorText.ForCode(ErrorCodes.PlatformsWeightMustBePositive);
+            return;
+        }
+
+        CorrectAttemptCommand command = new(row.ParticipationId, marked.Discipline, marked.Round, weight, CorrectionGood(key, marked.Good), _warnings.ContainsKey(key));
+
+        if (await SendAsync("corrections/attempts", command, key))
+        {
+            _corrections.Remove(key);
+            _correctedGood.Remove(key);
+        }
+    }
+
+    private Task ExtraAttemptAsync(PlatformTableRow row, PlatformMarkedAttempt marked) =>
+        SendFromDialogAsync("extra-attempts", new LiftCommand(row.ParticipationId, marked.Discipline, marked.Round), close: true);
+
+    private Task SkipAsync(PlatformTableRow row) =>
+        SendFromDialogAsync("skips", new LiftCommand(row.ParticipationId, _state!.Position!.Discipline, _state.Position.Round), close: true);
+
+    private Task WithdrawAsync(PlatformTableRow row, bool withdraw) =>
+        SendFromDialogAsync(withdraw ? "withdrawals" : "resumptions", new ParticipantCommand(row.ParticipationId), close: true);
+
+    private async Task CorrectRackAsync(PlatformTableRow row)
+    {
+        if (!_rack.TryRead(row.Settings, _state!.Position!.Discipline, out RackSettings? settings))
+        {
+            _dialogError = OperatorText.ForCode(ErrorCodes.WeighInRackSettingOutOfRange);
+            return;
+        }
+
+        await SendFromDialogAsync("corrections/rack", new CorrectRackCommand(row.ParticipationId, settings), close: false);
+    }
+
+    private async Task SendFromDialogAsync<TCommand>(string action, TCommand command, bool close)
+    {
+        if (await SendAsync(action, command) && close)
+        {
+            await CloseCorrectionAsync();
         }
     }
 
@@ -252,10 +394,12 @@ public sealed partial class PlatformOperatorPage
         new(_state!.Current!.ParticipationId, _state.Position!.Discipline, _state.Position.Round);
 
     // The screen changes only when the stream brings the saved state.
-    private async Task<bool> SendAsync<TCommand>(string action, TCommand command)
+    // A warning goes under the field it is for; other errors under the dialog when it is open, else under the header.
+    private async Task<bool> SendAsync<TCommand>(string action, TCommand command, string? field = null)
     {
         _busy = true;
         _error = null;
+        _dialogError = null;
         StateHasChanged();
 
         try
@@ -264,10 +408,29 @@ public sealed partial class PlatformOperatorPage
 
             if (response.IsSuccessStatusCode)
             {
+                if (field is not null)
+                {
+                    _warnings.Remove(field);
+                }
+
                 return true;
             }
 
-            _error = OperatorText.ForCode(await EntryText.ReadErrorCodeAsync(response));
+            ErrorResponse? error = await ReadErrorAsync(response);
+
+            if (error?.Code == ErrorCodes.PlatformsWeightBreaksRule && field is not null)
+            {
+                _warnings[field] = error.Description;
+            }
+            else if (_editing is not null)
+            {
+                _dialogError = OperatorText.ForCode(error?.Code);
+            }
+            else
+            {
+                _error = OperatorText.ForCode(error?.Code);
+            }
+
             return false;
         }
         catch (HttpRequestException)

@@ -4,6 +4,7 @@
 
 @attribute [Authorize(Roles = "Admin,MeetOperator")]
 
+@using System.Globalization
 @using System.Net
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Platforms
@@ -38,6 +39,9 @@
         <div class="op-header">
             <h2>@OperatorText.LiftName(position.Discipline), @position.Round. umferð</h2>
             <span class="op-muted">Pallur @_state.PlatformNumber, holl @position.GroupNumber</span>
+            <span class="op-spacer"></span>
+            <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="UndoAsync">Afturkalla <kbd>Ctrl Z</kbd></button>
+            <button type="button" class="op-btn op-btn--quiet" @onclick="PrintAsync">Prenta röð</button>
         </div>
 
         @if (_error is not null)
@@ -82,8 +86,12 @@
                         </div>
                         <span class="op-next-clock">@DisplayFormat.Countdown(NextWeightRemaining(pending))</span>
                         <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="Næsta þyngd @pending.Name"
-                               value="@WeightText(key, pending.GivenWeight)" @oninput="e => _typed[key] = e.Value?.ToString() ?? string.Empty" disabled="@Offline" />
-                        <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(key, null)">Skrá <kbd>Enter</kbd></button>
+                               value="@WeightText(key, pending.GivenWeight)" @oninput="e => Type(key, e.Value)" disabled="@Offline" />
+                        <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(key, null)">@SaveLabel(key) <kbd>Enter</kbd></button>
+                        @if (_warnings.TryGetValue(key, out string? warning))
+                        {
+                            <p class="op-warn" role="alert">@warning</p>
+                        }
                     </section>
                 }
 
@@ -94,8 +102,12 @@
                         <div><b>@missing.Name</b>: vantar opnun</div>
                         <span></span>
                         <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="Opnun @missing.Name"
-                               value="@WeightText(key, null)" @oninput="e => _typed[key] = e.Value?.ToString() ?? string.Empty" disabled="@Offline" />
-                        <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(key, null)">Skrá <kbd>Enter</kbd></button>
+                               value="@WeightText(key, null)" @oninput="e => Type(key, e.Value)" disabled="@Offline" />
+                        <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(key, null)">@SaveLabel(key) <kbd>Enter</kbd></button>
+                        @if (_warnings.TryGetValue(key, out string? warning))
+                        {
+                            <p class="op-warn" role="alert">@warning</p>
+                        }
                     </section>
                 }
 
@@ -110,6 +122,7 @@
                                 <th>3.</th>
                                 <th>Statíf</th>
                                 <th>@OperatorText.SecondSettingHeading(position.Discipline)</th>
+                                <th><span class="op-sr">Breyta</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -117,11 +130,18 @@
                             {
                                 <tr class="@(row.ParticipationId == _state.Current?.ParticipationId ? "op-row--current" : null)">
                                     <td>@OperatorText.Lot(row.LotNo)</td>
-                                    <td><b>@row.Name</b></td>
+                                    <td><b>@row.Name</b>@if (row.Withdrawn)
+                                        {
+                                            <span class="op-withdrawn">hætt</span>
+                                        }</td>
                                     @foreach (PlatformAttemptCell cell in row.Attempts)
                                     {
                                         <td>
-                                            @if (cell.Weight is decimal weight)
+                                            @if (cell.Skipped)
+                                            {
+                                                <span class="op-at op-at--skipped" title="Sleppt">–</span>
+                                            }
+                                            else if (cell.Weight is decimal weight)
                                             {
                                                 <span class="op-at @(cell.Good switch { true => "op-at--good", false => "op-at--bad", null => "op-at--pending" })">@DisplayFormat.Weight(weight)</span>
                                             }
@@ -129,6 +149,7 @@
                                     }
                                     <td>@OperatorText.RackHeight(row.Settings, position.Discipline)</td>
                                     <td>@OperatorText.SecondSetting(row.Settings, position.Discipline)</td>
+                                    <td><button type="button" class="op-link" disabled="@Offline" @onclick="() => OpenCorrectionAsync(row)">Breyta</button></td>
                                 </tr>
                             }
                         </tbody>
@@ -168,5 +189,114 @@
                 }
             </aside>
         </div>
+    }
+    <dialog id="op-correct" class="op-dialog" aria-labelledby="op-correct-title" @oncancel="CloseCorrectionAsync">
+        @if (_editing is PlatformTableRow editing && _state?.Position is PlatformPosition at)
+        {
+            <div class="op-dialog-content">
+                <h2 id="op-correct-title" class="op-dialog-title">Breyta</h2>
+                <p class="op-dialog-context">@editing.Name@(editing.LotNo is int lot ? $", nr. {lot}" : null)</p>
+
+                @if (editing.Marked.Count > 0)
+                {
+                    <h3 class="op-dialog-heading">Tilraunir</h3>
+                    @foreach (PlatformMarkedAttempt marked in editing.Marked)
+                    {
+                        string key = WeightKey(editing.ParticipationId, marked.Discipline, marked.Round);
+                        <div class="op-dialog-attempt">
+                            <span>@OperatorText.LiftName(marked.Discipline), @marked.Round.</span>
+                            <input class="op-input" inputmode="decimal" autocomplete="off" aria-label="Þyngd @marked.Round. tilraunar"
+                                   value="@CorrectionText(key, marked.Weight)" @oninput="e => TypeCorrection(key, e.Value)" />
+                            <select class="op-select" aria-label="Dómur @marked.Round. tilraunar" @onchange="e => ChooseGood(key, e.Value)">
+                                <option value="true" selected="@CorrectionGood(key, marked.Good)">Gild</option>
+                                <option value="false" selected="@(!CorrectionGood(key, marked.Good))">Ógild</option>
+                            </select>
+                            <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => CorrectAttemptAsync(editing, marked)">@SaveLabel(key, "Vista")</button>
+                            @if (marked.Discipline == at.Discipline)
+                            {
+                                <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="() => ExtraAttemptAsync(editing, marked)">Aukatilraun</button>
+                            }
+                            @if (_warnings.TryGetValue(key, out string? warning))
+                            {
+                                <p class="op-warn" role="alert">@warning</p>
+                            }
+                        </div>
+                    }
+                }
+
+                @if (at.Discipline != Discipline.Deadlift)
+                {
+                    <h3 class="op-dialog-heading">Statíf, @OperatorText.LiftName(at.Discipline).ToLower(CultureInfo.GetCultureInfo("is-IS"))</h3>
+                    <div class="op-dialog-rack">
+                        <label>Hæð<input class="op-input" inputmode="numeric" value="@_rack.Height" @oninput="e => _rack.Height = e.Value?.ToString()" /></label>
+                        @if (at.Discipline == Discipline.Squat)
+                        {
+                            <label>Staða
+                                <select class="op-select" @onchange="e => _rack.Position = e.Value?.ToString()">
+                                    <option value="" selected="@string.IsNullOrEmpty(_rack.Position)">–</option>
+                                    @foreach (SquatRackPosition option in Enum.GetValues<SquatRackPosition>())
+                                    {
+                                        <option value="@option" selected="@(_rack.Position == option.ToString())">@OperatorText.Position(option)</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        else
+                        {
+                            <label>Öryggi<input class="op-input" inputmode="numeric" value="@_rack.Safety" @oninput="e => _rack.Safety = e.Value?.ToString()" /></label>
+                            <label>Kubbar<input class="op-input" inputmode="numeric" value="@_rack.Blocks" @oninput="e => _rack.Blocks = e.Value?.ToString()" /></label>
+                        }
+                        <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => CorrectRackAsync(editing)">Vista statíf</button>
+                    </div>
+                }
+
+                @if (_dialogError is not null)
+                {
+                    <p class="op-warn" role="alert">@_dialogError</p>
+                }
+
+                <div class="op-dialog-actions">
+                    @if (!editing.Withdrawn)
+                    {
+                        <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="() => SkipAsync(editing)">Sleppa tilraun</button>
+                        <button type="button" class="op-btn op-btn--danger" disabled="@(Offline || _busy)" @onclick="() => WithdrawAsync(editing, withdraw: true)">Hættir keppni</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="() => WithdrawAsync(editing, withdraw: false)">Heldur áfram keppni</button>
+                    }
+                    <span class="op-spacer"></span>
+                    <button type="button" class="op-btn op-btn--quiet" @onclick="CloseCorrectionAsync">Loka</button>
+                </div>
+            </div>
+        }
+    </dialog>
+
+    @if (_state?.Position is PlatformPosition printed)
+    {
+        <section class="op-print" aria-hidden="true">
+            <h1>@_state.MeetTitle</h1>
+            <p>Pallur @_state.PlatformNumber, holl @printed.GroupNumber · @OperatorText.LiftName(printed.Discipline)</p>
+            <table>
+                <thead>
+                    <tr><th>Nr.</th><th>Nafn</th><th>Þyngd</th><th>Statíf</th><th>@OperatorText.SecondSettingHeading(printed.Discipline)</th><th>1.</th><th>2.</th><th>3.</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (PlatformTableRow row in OperatorText.PrintOrder(_state.Table))
+                    {
+                        <tr>
+                            <td>@OperatorText.Lot(row.LotNo)</td>
+                            <td>@row.Name</td>
+                            <td>@(row.Attempts[0].Weight is decimal opener ? DisplayFormat.Weight(opener) : string.Empty)</td>
+                            <td>@OperatorText.RackHeight(row.Settings, printed.Discipline)</td>
+                            <td>@OperatorText.SecondSetting(row.Settings, printed.Discipline)</td>
+                            <td class="op-box"></td>
+                            <td class="op-box"></td>
+                            <td class="op-box"></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
     }
 </div>

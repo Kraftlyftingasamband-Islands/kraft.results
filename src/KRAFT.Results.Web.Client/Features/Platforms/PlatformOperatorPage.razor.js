@@ -1,18 +1,36 @@
 // Keys of the operator screen: space for the first button, G for "Gild", O for "Ógild", Enter to save a weight. They
 // work while a weight field has focus and do nothing while another text field or a dialog has it, or while the
-// connection is lost. A key held down acts once.
+// connection is lost. Ctrl+Z (Cmd+Z) is "Afturkalla" only outside text fields and dialogs, where the browser's own
+// undo of the typing runs instead. A key held down acts once.
 let page = null;
 let root = null;
 
 const actions = { " ": "primary", g: "good", o: "bad" };
 
 function onKeyDown(event) {
-    if (!page || event.ctrlKey || event.metaKey || event.altKey) {
+    if (!page) {
         return;
     }
 
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     const target = document.activeElement;
+
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key === "z") {
+        if (target && (target.closest("dialog") || target.matches("input, textarea, select, [contenteditable=''], [contenteditable='true']"))) {
+            return;
+        }
+
+        event.preventDefault();
+        if (!event.repeat && !isOffline()) {
+            page.invokeMethodAsync("PressAsync", "undo");
+        }
+        return;
+    }
+
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+    }
+
     const weightField = target instanceof HTMLInputElement && target.hasAttribute("data-weight") ? target : null;
 
     if (target && target.closest("dialog")) {
@@ -67,4 +85,18 @@ export function focusWeight(prefix) {
         field.focus();
         field.select();
     }
+}
+
+// "Prenta röð": prints only the order sheet, on A4. The rules reach the layout outside the page, so they are global.
+export function printOrder() {
+    if (!document.getElementById("op-print-style")) {
+        const style = document.createElement("style");
+        style.id = "op-print-style";
+        style.textContent = "@media print { @page { size: A4; margin: 15mm; } body * { visibility: hidden !important; } "
+            + ".op-print, .op-print * { visibility: visible !important; } "
+            + ".op-print { display: block !important; position: absolute; inset: 0 auto auto 0; width: 100%; } }";
+        document.head.appendChild(style);
+    }
+
+    window.print();
 }
