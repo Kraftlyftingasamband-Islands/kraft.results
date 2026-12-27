@@ -254,7 +254,31 @@ async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> PlatformEven
 app.MapGet("/meets/visual-review-meet/platforms/1", () => Results.Text(PlatformState(), "application/json"));
 app.MapGet("/meets/visual-review-meet/platforms/1/stream", (CancellationToken cancellationToken) =>
     platformOffline ? Results.StatusCode(503) : TypedResults.ServerSentEvents(PlatformEvents(cancellationToken)));
-app.MapPost("/meets/visual-review-meet/platforms/1/{action}", (string action) => Results.NoContent());
+
+// A weight of 187,5 for Dagur breaks the rule against going lighter than a failed lift until confirmed, as does a
+// corrected weight that is not a multiple of 2.5 kg.
+app.MapPost("/meets/visual-review-meet/platforms/1/{**action}", async (string action, HttpRequest request) =>
+{
+    if (action is "requested-weights" or "corrections/attempts")
+    {
+        using System.Text.Json.JsonDocument body = await System.Text.Json.JsonDocument.ParseAsync(request.Body);
+        decimal weight = body.RootElement.GetProperty("weight").GetDecimal();
+        bool confirmed = body.RootElement.TryGetProperty("confirmed", out System.Text.Json.JsonElement c) && c.GetBoolean();
+
+        if (!confirmed && action == "requested-weights" && weight == 187.5m)
+        {
+            return Results.Text("{\"code\":\"Platforms.WeightBreaksRule\",\"description\":\"187,5 er léttara en síðasta tilraun, 190,0.\"}", "application/json", statusCode: 409);
+        }
+
+        if (!confirmed && action == "corrections/attempts" && weight % 2.5m != 0)
+        {
+            string text = weight.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+            return Results.Text("{\"code\":\"Platforms.WeightBreaksRule\",\"description\":\"" + text + " er ekki margfeldi af 2,5 kg.\"}", "application/json", statusCode: 409);
+        }
+    }
+
+    return Results.NoContent();
+});
 app.MapPost("/visual-review/platform/offline/{offline}", (bool offline) =>
 {
     platformOffline = offline;

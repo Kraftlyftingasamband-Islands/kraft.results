@@ -281,7 +281,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
         PlatformState waiting = await ReadAsync(meet);
 
         // Act
-        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[1].ParticipationId, Discipline.Squat, 1, 90m))).EnsureSuccessStatusCode();
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[1].ParticipationId, Discipline.Squat, 1, 105m))).EnsureSuccessStatusCode();
         PlatformState joined = await ReadAsync(meet);
 
         // Assert
