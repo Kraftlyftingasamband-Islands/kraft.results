@@ -143,19 +143,33 @@ internal sealed class Participation : AggregateRoot
         ClubId = clubId;
     }
 
-    internal void RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy, ResultInputs inputs)
+    // Reads Attempts for the order rule: callers must have loaded them.
+    internal Result RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy, ResultInputs inputs)
     {
+        if (!IsInAttemptOrder(discipline, round, weight))
+        {
+            return MeetErrors.AttemptOutOfOrder;
+        }
+
         Attempt attempt = Attempt.Create(ParticipationId, discipline, round, weight, good, createdBy);
         Attempts.Add(attempt);
         ApplyResultInputs(inputs);
         Raise(new AttemptRecordedEvent(ParticipationId));
+        return Result.Success();
     }
 
-    internal void UpdateAttempt(Attempt attempt, decimal weight, bool good, string modifiedBy, ResultInputs inputs)
+    // Reads Attempts for the order rule: callers must have loaded them.
+    internal Result UpdateAttempt(Attempt attempt, decimal weight, bool good, string modifiedBy, ResultInputs inputs)
     {
+        if (!IsInAttemptOrder(attempt.Discipline, attempt.Round, weight))
+        {
+            return MeetErrors.AttemptOutOfOrder;
+        }
+
         attempt.Update(weight, good, modifiedBy);
         ApplyResultInputs(inputs);
         Raise(new AttemptRecordedEvent(ParticipationId));
+        return Result.Success();
     }
 
     internal void RemoveAttempt(Attempt attempt, ResultInputs inputs)
@@ -211,6 +225,28 @@ internal sealed class Participation : AggregateRoot
 
         Total = bombedOut ? 0 : total;
         Disqualified = bombedOut || inputs.BannedOnMeetDate;
+    }
+
+    private bool IsInAttemptOrder(Discipline discipline, short round, decimal weight)
+    {
+        foreach (Attempt existing in Attempts)
+        {
+            if (existing.Discipline != discipline
+                || existing.Round < AttemptSlot.MinRound
+                || existing.Round > AttemptSlot.MaxRound
+                || existing.Weight <= 0)
+            {
+                continue;
+            }
+
+            if ((existing.Round < round && existing.Weight > weight)
+                || (existing.Round > round && existing.Weight < weight))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private decimal BestGoodLift(Discipline discipline)

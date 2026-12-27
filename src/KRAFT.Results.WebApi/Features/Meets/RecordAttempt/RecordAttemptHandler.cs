@@ -67,23 +67,6 @@ internal sealed class RecordAttemptHandler
             return MeetErrors.ParticipationNotFound;
         }
 
-        foreach (Attempt existingAttempt in participation.Attempts
-            .Where(a => a.Discipline == discipline)
-            .Where(a => a.Round >= AttemptSlot.MinRound)
-            .Where(a => a.Round <= AttemptSlot.MaxRound)
-            .Where(a => a.Weight > 0))
-        {
-            if (existingAttempt.Round < round && existingAttempt.Weight > command.Weight)
-            {
-                return MeetErrors.AttemptOutOfOrder;
-            }
-
-            if (existingAttempt.Round > round && existingAttempt.Weight < command.Weight)
-            {
-                return MeetErrors.AttemptOutOfOrder;
-            }
-        }
-
         Result<User> userResult = await _dbContext.GetUserAsync(_httpContextService, cancellationToken);
 
         if (userResult.IsFailure)
@@ -102,13 +85,13 @@ internal sealed class RecordAttemptHandler
             .Where(a => a.Discipline == discipline)
             .FirstOrDefault(a => a.Round == round);
 
-        if (existing is not null)
+        Result recordResult = existing is not null
+            ? participation.UpdateAttempt(existing, command.Weight, command.Good, user.Username, inputs)
+            : participation.RecordAttempt(discipline, round, command.Weight, command.Good, user.Username, inputs);
+
+        if (recordResult.IsFailure)
         {
-            participation.UpdateAttempt(existing, command.Weight, command.Good, user.Username, inputs);
-        }
-        else
-        {
-            participation.RecordAttempt(discipline, round, command.Weight, command.Good, user.Username, inputs);
+            return recordResult;
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
