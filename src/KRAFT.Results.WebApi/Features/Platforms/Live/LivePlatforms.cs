@@ -1,0 +1,71 @@
+using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Meets;
+using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Services;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace KRAFT.Results.WebApi.Features.Platforms.Live;
+
+// Finds a platform the caller may run and loads everything its order needs (DOMAIN.md § Running a platform).
+internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
+{
+    // Checks the caller and the day: those MeetOperatorAccess admits, on days the meet is ongoing.
+    internal async Task<Result<LivePlatformKey>> FindAsync(string slug, int number, CancellationToken cancellationToken)
+    {
+        Result<PreparationMeet> meetResult = await PreparationMeet.FindAsync(dbContext, httpContextService, timeProvider, slug, cancellationToken);
+
+        if (meetResult.IsFailure)
+        {
+            return meetResult.Error;
+        }
+
+        Meet meet = meetResult.FromResult().Meet;
+
+        if (!meet.Days.IsOngoingOn(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)))
+        {
+            return LivePlatformErrors.MeetNotOngoing;
+        }
+
+        int? platformId = await dbContext.Set<Platform>()
+            .Where(p => p.MeetId == meet.MeetId && p.Number == number)
+            .Select(p => (int?)p.PlatformId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (platformId is not int id)
+        {
+            return PreparationErrors.PlatformNotFound;
+        }
+
+        return new LivePlatformKey(meet, id);
+    }
+
+    // Tracked for a command, so the participation and platform it changes are saved with it.
+    internal async Task<LivePlatform> LoadAsync(LivePlatformKey key, bool track, CancellationToken cancellationToken)
+    {
+        IQueryable<Platform> platforms = dbContext.Set<Platform>();
+        IQueryable<LiftingGroup> groups = dbContext.Set<LiftingGroup>().AsNoTracking();
+        IQueryable<Participation> participations = dbContext.Set<Participation>()
+            .Include(p => p.Athlete)
+            .Include(p => p.Attempts)
+            .Include(p => p.RequestedWeights)
+            .AsSplitQuery();
+
+        if (!track)
+        {
+            platforms = platforms.AsNoTracking();
+            participations = participations.AsNoTracking();
+        }
+
+        Platform platform = await platforms.FirstAsync(p => p.PlatformId == key.PlatformId, cancellationToken);
+        List<LiftingGroup> platformGroups = await groups
+            .Where(g => g.PlatformId == key.PlatformId)
+            .ToListAsync(cancellationToken);
+        List<int> groupIds = [.. platformGroups.Select(g => g.LiftingGroupId)];
+        List<Participation> lifters = await participations
+            .Where(p => p.MeetId == key.Meet.MeetId && p.LiftingGroupId != null && groupIds.Contains(p.LiftingGroupId.Value))
+            .ToListAsync(cancellationToken);
+
+        return new LivePlatform(key, platform, platformGroups, lifters);
+    }
+}

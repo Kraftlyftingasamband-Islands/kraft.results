@@ -15,6 +15,10 @@ internal sealed class PlatformConfiguration : IEntityTypeConfiguration<Platform>
 
         builder.HasIndex(e => e.MeetId, "IX_Platforms_MeetId");
 
+        builder.Property(e => e.RowVersion).IsRowVersion();
+
+        builder.Ignore(e => e.Locked);
+
         // Deleting a meet deletes its groups and platforms explicitly (DeleteMeetHandler).
         builder.HasOne<Meet>()
             .WithMany()

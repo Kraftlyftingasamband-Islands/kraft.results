@@ -359,6 +359,9 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<bool>("Good")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("JudgedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("ModifiedBy")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1248,11 +1251,35 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PlatformId"));
 
+                    b.Property<DateTime?>("BarReadyAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastActionAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LiftStartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte?>("LockedDiscipline")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int?>("LockedParticipationId")
+                        .HasColumnType("int");
+
+                    b.Property<short?>("LockedRound")
+                        .HasColumnType("smallint");
+
                     b.Property<int>("MeetId")
                         .HasColumnType("int");
 
                     b.Property<int>("Number")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.HasKey("PlatformId");
 

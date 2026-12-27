@@ -31,6 +31,9 @@ internal sealed class Attempt
 
     public string CreatedBy { get; private set; } = null!;
 
+    // When the table judged the lift on the operator screen; null for results typed in afterwards. Only the live path sets it.
+    public DateTime? JudgedAt { get; private set; }
+
     public Participation Participation { get; private set; } = null!;
 
     public ICollection<Record> Records { get; } = [];
@@ -41,7 +44,8 @@ internal sealed class Attempt
         short round,
         decimal weight,
         bool good,
-        string createdBy)
+        string createdBy,
+        DateTime? judgedAt = null)
     {
         return new Attempt
         {
@@ -54,6 +58,7 @@ internal sealed class Attempt
             CreatedOn = DateTime.UtcNow,
             ModifiedBy = createdBy,
             ModifiedOn = DateTime.UtcNow,
+            JudgedAt = judgedAt,
         };
     }
 

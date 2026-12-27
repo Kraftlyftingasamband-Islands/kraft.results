@@ -7,6 +7,7 @@ using KRAFT.Results.WebApi;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features;
 using KRAFT.Results.WebApi.Features.Meets.GetMeetStream;
+using KRAFT.Results.WebApi.Features.Platforms.Live;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.Users.GetMyWaitingRequestsStream;
@@ -62,7 +63,8 @@ builder.Services.AddDbContext<ResultsDbContext>((IServiceProvider serviceProvide
     options.AddInterceptors(
         serviceProvider.GetRequiredService<DomainEventInterceptor>(),
         serviceProvider.GetRequiredService<WaitingRequestsChangeInterceptor>(),
-        serviceProvider.GetRequiredService<MeetChangeInterceptor>());
+        serviceProvider.GetRequiredService<MeetChangeInterceptor>(),
+        serviceProvider.GetRequiredService<PlatformChangeInterceptor>());
 });
 
 builder.Services.AddProblemDetails(options =>
