@@ -64,6 +64,14 @@ public static class ErrorCodes
     public const string WeighInNoteTooLong = "WeighIn.NoteTooLong";
     public const string WeighInDuplicateOpener = "WeighIn.DuplicateOpener";
     public const string ScheduleNotPublished = "Schedule.NotPublished";
+    public const string PlatformsMeetNotOngoing = "Platforms.MeetNotOngoing";
+    public const string PlatformsNotCurrent = "Platforms.NotCurrent";
+    public const string PlatformsBarNotReady = "Platforms.BarNotReady";
+    public const string PlatformsRoundAlreadyMarked = "Platforms.RoundAlreadyMarked";
+    public const string PlatformsChanged = "Platforms.Changed";
+    public const string PlatformsWeightMustBePositive = "Platforms.WeightMustBePositive";
+    public const string PlatformsLiftNotContested = "Platforms.LiftNotContested";
+    public const string PlatformsRoundUnknown = "Platforms.RoundUnknown";
 
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";

@@ -190,16 +190,22 @@ internal sealed class Participation : AggregateRoot
 
         foreach ((Discipline discipline, decimal weight) in openers.ByDiscipline)
         {
-            RequestedWeight? existing = RequestedWeights.FirstOrDefault(r => r.Round == OpeningRound && r.Discipline == discipline);
+            RequestWeight(discipline, OpeningRound, weight, requestedBy, now);
+        }
+    }
 
-            if (existing is null)
-            {
-                RequestedWeights.Add(RequestedWeight.Create(discipline, OpeningRound, weight, requestedBy, now));
-            }
-            else
-            {
-                existing.Change(weight, requestedBy, now);
-            }
+    // A weight for round 2 or 3, or an opener typed at the table. Reads RequestedWeights: callers must have loaded them.
+    internal void RequestWeight(Discipline discipline, short round, decimal weight, string requestedBy, DateTime now)
+    {
+        RequestedWeight? existing = RequestedWeights.FirstOrDefault(r => r.Round == round && r.Discipline == discipline);
+
+        if (existing is null)
+        {
+            RequestedWeights.Add(RequestedWeight.Create(discipline, round, weight, requestedBy, now));
+        }
+        else
+        {
+            existing.Change(weight, requestedBy, now);
         }
     }
 
@@ -211,14 +217,14 @@ internal sealed class Participation : AggregateRoot
     }
 
     // Reads Attempts for the order rule: callers must have loaded them.
-    internal Result RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy, ResultInputs inputs)
+    internal Result RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy, ResultInputs inputs, DateTime? judgedAt = null)
     {
         if (!IsInAttemptOrder(discipline, round, weight))
         {
             return MeetErrors.AttemptOutOfOrder;
         }
 
-        Attempt attempt = Attempt.Create(ParticipationId, discipline, round, weight, good, createdBy);
+        Attempt attempt = Attempt.Create(ParticipationId, discipline, round, weight, good, createdBy, judgedAt);
         Attempts.Add(attempt);
         ApplyResultInputs(inputs);
         Raise(new AttemptRecordedEvent(ParticipationId));

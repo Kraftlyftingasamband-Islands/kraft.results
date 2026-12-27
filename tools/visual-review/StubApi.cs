@@ -218,6 +218,49 @@ app.MapDelete("/meets/visual-review-meet/preparation/schedule/publish", () =>
 });
 app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}/times", (int groupId) => Results.NoContent());
 
+// "Pallur 1": the operator screen of a running platform (GET /meets/visual-review-meet/platforms/1 and its stream).
+// The lifter's minute started 18 seconds ago and Dagur's next-weight minute 22 seconds ago. Presses answer 204 and change
+// nothing. POST /visual-review/platform/offline/true refuses the stream with 503, so the screen shows the connection lost.
+bool platformOffline = false;
+
+string PlatformState()
+{
+    DateTime now = DateTime.UtcNow;
+    return File.ReadAllText(Path.Combine(fixtures, "platform-state.json"))
+        .Replace("__NOW__", now.ToString("O"), StringComparison.Ordinal)
+        .Replace("__BAR_READY__", now.AddSeconds(-18).ToString("O"), StringComparison.Ordinal)
+        .Replace("__MARKED__", now.AddSeconds(-22).ToString("O"), StringComparison.Ordinal);
+}
+
+async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> PlatformEvents([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+{
+    yield return new System.Net.ServerSentEvents.SseItem<string>(PlatformState(), "state");
+
+    while (!cancellationToken.IsCancellationRequested && !platformOffline)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            yield break;
+        }
+
+        yield return new System.Net.ServerSentEvents.SseItem<string>(string.Empty, "heartbeat");
+    }
+}
+
+app.MapGet("/meets/visual-review-meet/platforms/1", () => Results.Text(PlatformState(), "application/json"));
+app.MapGet("/meets/visual-review-meet/platforms/1/stream", (CancellationToken cancellationToken) =>
+    platformOffline ? Results.StatusCode(503) : TypedResults.ServerSentEvents(PlatformEvents(cancellationToken)));
+app.MapPost("/meets/visual-review-meet/platforms/1/{action}", (string action) => Results.NoContent());
+app.MapPost("/visual-review/platform/offline/{offline}", (bool offline) =>
+{
+    platformOffline = offline;
+    return Results.NoContent();
+});
+
 // "Vigtun": a saved weigh-in answers 204 and is not kept; a body weight above 200 kg answers the registered-class refusal.
 app.MapGet("/meets/visual-review-meet/preparation/weigh-in", () => Fixture("meet-weigh-in.json"));
 app.MapPut("/meets/visual-review-meet/preparation/weigh-in/{athleteSlug}", async (string athleteSlug, HttpRequest request) =>

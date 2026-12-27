@@ -27,6 +27,9 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
             .HasDefaultValueSql("(getdate())", "DF_Attempts_ModifiedOn")
             .HasColumnType("datetime");
 
+        builder.Property(e => e.JudgedAt)
+            .HasColumnType("datetime2");
+
         builder.Property(e => e.Weight)
             .HasColumnType("numeric(18, 2)");
 

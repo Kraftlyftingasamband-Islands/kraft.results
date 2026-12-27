@@ -1,0 +1,389 @@
+{
+  "meetSlug": "visual-review-meet",
+  "meetTitle": "Íslandsmeistaramót í kraftlyftingum",
+  "platformNumber": 1,
+  "position": {
+    "groupNumber": 1,
+    "dayPart": 0,
+    "discipline": 1,
+    "round": 2
+  },
+  "current": {
+    "participationId": 1002,
+    "name": "Birkir Hauksson",
+    "lotNo": 2,
+    "weight": 200,
+    "isWeightGiven": false,
+    "settings": {
+      "squatRackHeight": 14,
+      "squatRackPosition": 0,
+      "squatNote": null,
+      "benchRackHeight": null,
+      "benchSafetyHeight": null,
+      "benchBlocksCm": null,
+      "benchNote": null
+    }
+  },
+  "clock": {
+    "startedAt": "__BAR_READY__",
+    "stoppedAt": null
+  },
+  "next": [
+    {
+      "participationId": 1007,
+      "name": "Fannar Gíslason",
+      "lotNo": 7,
+      "weight": 202.5,
+      "isWeightGiven": false,
+      "settings": {
+        "squatRackHeight": 12,
+        "squatRackPosition": 2,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1001,
+      "name": "Hákon Leifsson",
+      "lotNo": 1,
+      "weight": 205,
+      "isWeightGiven": false,
+      "settings": {
+        "squatRackHeight": 16,
+        "squatRackPosition": 1,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1013,
+      "name": "Jökull Pálsson",
+      "lotNo": 13,
+      "weight": 210,
+      "isWeightGiven": false,
+      "settings": {
+        "squatRackHeight": 11,
+        "squatRackPosition": 0,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1005,
+      "name": "Kjartan Orri Bjarkason",
+      "lotNo": 5,
+      "weight": 215,
+      "isWeightGiven": false,
+      "settings": {
+        "squatRackHeight": 15,
+        "squatRackPosition": 3,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1009,
+      "name": "Logi Sverrisson",
+      "lotNo": 9,
+      "weight": 220,
+      "isWeightGiven": false,
+      "settings": {
+        "squatRackHeight": null,
+        "squatRackPosition": null,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    }
+  ],
+  "nextRound": [
+    {
+      "participationId": 1004,
+      "name": "Andri Steinarsson",
+      "weight": 187.5
+    },
+    {
+      "participationId": 1011,
+      "name": "Dagur Elíasson",
+      "weight": null
+    }
+  ],
+  "missingOpeners": [],
+  "pendingWeights": [
+    {
+      "participationId": 1011,
+      "name": "Dagur Elíasson",
+      "discipline": 1,
+      "round": 3,
+      "lastWeight": 190,
+      "lastGood": false,
+      "givenWeight": 190,
+      "markedAt": "__MARKED__"
+    }
+  ],
+  "table": [
+    {
+      "participationId": 1004,
+      "lotNo": 4,
+      "name": "Andri Steinarsson",
+      "attempts": [
+        {
+          "round": 1,
+          "weight": 175,
+          "good": true
+        },
+        {
+          "round": 2,
+          "weight": 182.5,
+          "good": true
+        },
+        {
+          "round": 3,
+          "weight": 187.5,
+          "good": null
+        }
+      ],
+      "settings": {
+        "squatRackHeight": 10,
+        "squatRackPosition": 0,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1011,
+      "lotNo": 11,
+      "name": "Dagur Elíasson",
+      "attempts": [
+        {
+          "round": 1,
+          "weight": 180,
+          "good": true
+        },
+        {
+          "round": 2,
+          "weight": 190,
+          "good": false
+        },
+        {
+          "round": 3,
+          "weight": null,
+          "good": null
+        }
+      ],
+      "settings": {
+        "squatRackHeight": 13,
+        "squatRackPosition": 0,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1002,
+      "lotNo": 2,
+      "name": "Birkir Hauksson",
+      "attempts": [
+        {
+          "round": 1,
+          "weight": 190,
+          "good": true
+        },
+        {
+          "round": 2,
+          "weight": 200,
+          "good": null
+        },
+        {
+          "round": 3,
+          "weight": null,
+          "good": null
+        }
+      ],
+      "settings": {
+        "squatRackHeight": 14,
+        "squatRackPosition": 0,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1007,
+      "lotNo": 7,
+      "name": "Fannar Gíslason",
+      "attempts": [
+        {
+          "round": 1,
+          "weight": 202.5,
+          "good": false
+        },
+        {
+          "round": 2,
+          "weight": 202.5,
+          "good": null
+        },
+        {
+          "round": 3,
+          "weight": null,
+          "good": null
+        }
+      ],
+      "settings": {
+        "squatRackHeight": 12,
+        "squatRackPosition": 2,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1001,
+      "lotNo": 1,
+      "name": "Hákon Leifsson",
+      "attempts": [
+        {
+          "round": 1,
+          "weight": 197.5,
+          "good": true
+        },
+        {
+          "round": 2,
+          "weight": 205,
+          "good": null
+        },
+        {
+          "round": 3,
+          "weight": null,
+          "good": null
+        }
+      ],
+      "settings": {
+        "squatRackHeight": 16,
+        "squatRackPosition": 1,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1013,
+      "lotNo": 13,
+      "name": "Jökull Pálsson",
+      "attempts": [
+        {
+          "round": 1,
+          "weight": 200,
+          "good": true
+        },
+        {
+          "round": 2,
+          "weight": 210,
+          "good": null
+        },
+        {
+          "round": 3,
+          "weight": null,
+          "good": null
+        }
+      ],
+      "settings": {
+        "squatRackHeight": 11,
+        "squatRackPosition": 0,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1005,
+      "lotNo": 5,
+      "name": "Kjartan Orri Bjarkason",
+      "attempts": [
+        {
+          "round": 1,
+          "weight": 207.5,
+          "good": true
+        },
+        {
+          "round": 2,
+          "weight": 215,
+          "good": null
+        },
+        {
+          "round": 3,
+          "weight": null,
+          "good": null
+        }
+      ],
+      "settings": {
+        "squatRackHeight": 15,
+        "squatRackPosition": 3,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    },
+    {
+      "participationId": 1009,
+      "lotNo": 9,
+      "name": "Logi Sverrisson",
+      "attempts": [
+        {
+          "round": 1,
+          "weight": 212.5,
+          "good": true
+        },
+        {
+          "round": 2,
+          "weight": 220,
+          "good": null
+        },
+        {
+          "round": 3,
+          "weight": null,
+          "good": null
+        }
+      ],
+      "settings": {
+        "squatRackHeight": null,
+        "squatRackPosition": null,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    }
+  ],
+  "serverNow": "__NOW__"
+}

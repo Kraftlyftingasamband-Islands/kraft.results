@@ -1,0 +1,202 @@
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Platforms;
+
+namespace KRAFT.Results.WebApi.Features.Platforms.Live;
+
+// The lifting order of a platform (DOMAIN.md § Lifting order), worked out from its groups, lifters, judged attempts and
+// requested weights alone, so every rule is reachable without a database. Parts run in order; within a part each lift
+// is done by one group after another, and each group does its three rounds before the next group starts
+// (docs/ipf-technical-rules-2026.md § 6.1 (d), (p)).
+internal static class LiftingOrder
+{
+    internal const short FirstRound = 1;
+    internal const short LastRound = 3;
+
+    private const decimal Step = 2.5m;
+
+    internal static PlatformOrder Build(
+        IReadOnlyList<OrderGroup> groups,
+        IReadOnlyList<Discipline> disciplines,
+        IReadOnlyList<OrderLifter> lifters,
+        IReadOnlyList<OrderAttempt> attempts,
+        IReadOnlyList<OrderRequest> requests,
+        LiftSlot? locked)
+    {
+        Dictionary<int, List<OrderLifter>> byGroup = lifters
+            .GroupBy(l => l.GroupId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        Dictionary<(int, Discipline, short), OrderAttempt> attemptBySlot = attempts
+            .GroupBy(a => (a.ParticipationId, a.Discipline, a.Round))
+            .ToDictionary(g => g.Key, g => g.First());
+        Dictionary<(int, Discipline, short), decimal> requestBySlot = requests
+            .GroupBy(r => (r.ParticipationId, r.Discipline, r.Round))
+            .ToDictionary(g => g.Key, g => g.First().Weight);
+
+        LiftingRecords records = new(attemptBySlot, requestBySlot);
+
+        foreach (IGrouping<DayPart, OrderGroup> part in groups.OrderBy(g => g.DayPart).ThenBy(g => g.Number).GroupBy(g => g.DayPart))
+        {
+            foreach (Discipline discipline in disciplines.Order())
+            {
+                foreach (OrderGroup group in part)
+                {
+                    if (!byGroup.TryGetValue(group.GroupId, out List<OrderLifter>? members))
+                    {
+                        continue;
+                    }
+
+                    for (short round = FirstRound; round <= LastRound; round++)
+                    {
+                        List<OrderLifter> due = [.. members.Where(l => records.IsDue(l.ParticipationId, discipline, round))];
+
+                        if (due.Count > 0)
+                        {
+                            return Position(new OrderPosition(group, discipline, round), members, due, records, locked);
+                        }
+                    }
+                }
+            }
+        }
+
+        return PlatformOrder.Finished;
+    }
+
+    // IPF gives a lifter who hands in no weight 2.5 kg more after a good lift, raised to the next multiple of 2.5 kg, or
+    // the same weight after a failed one (docs/ipf-technical-rules-2026.md § 6.1 (k)).
+    internal static decimal GivenWeight(decimal lastWeight, bool lastGood) =>
+        lastGood ? Math.Ceiling((lastWeight + Step) / Step) * Step : lastWeight;
+
+    private static PlatformOrder Position(
+        OrderPosition position,
+        List<OrderLifter> members,
+        List<OrderLifter> due,
+        LiftingRecords records,
+        LiftSlot? locked)
+    {
+        List<RoundEntry> round = [];
+        List<OrderLifter> missingOpeners = [];
+
+        foreach (OrderLifter lifter in due)
+        {
+            if (records.WeightFor(lifter.ParticipationId, position.Discipline, position.Round) is (decimal weight, bool isGiven))
+            {
+                round.Add(new RoundEntry(lifter, weight, isGiven));
+            }
+            else
+            {
+                missingOpeners.Add(lifter);
+            }
+        }
+
+        // Lowest weight first, then lowest lot number; a lifter without a lot number comes after those with one
+        // (docs/ipf-technical-rules-2026.md § 6.1 (g)).
+        List<RoundEntry> sorted = round
+            .OrderBy(e => e.Weight)
+            .ThenBy(e => e.Lifter.LotNo > 0 ? 0 : 1)
+            .ThenBy(e => e.Lifter.LotNo)
+            .ThenBy(e => e.Lifter.ParticipationId)
+            .ToList();
+
+        // From "Stöng tilbúin" until the lift is marked the current lifter stays, whatever weight is typed.
+        if (locked is not null
+            && locked.Discipline == position.Discipline
+            && locked.Round == position.Round
+            && sorted.FindIndex(e => e.Lifter.ParticipationId == locked.ParticipationId) is int index and > 0)
+        {
+            RoundEntry current = sorted[index];
+            sorted.RemoveAt(index);
+            sorted.Insert(0, current);
+        }
+
+        return new PlatformOrder(
+            position,
+            sorted,
+            [.. missingOpeners.OrderBy(l => l.LotNo > 0 ? 0 : 1).ThenBy(l => l.LotNo).ThenBy(l => l.ParticipationId)],
+            NextRound(position, members, records),
+            PendingWeights(position, members, records));
+    }
+
+    // The weights handed in for the next round by those who have lifted in this one; null while missing.
+    private static List<NextRoundEntry> NextRound(OrderPosition position, List<OrderLifter> members, LiftingRecords records)
+    {
+        if (position.Round == LastRound)
+        {
+            return [];
+        }
+
+        short next = (short)(position.Round + 1);
+
+        return members
+            .Where(l => records.Attempt(l.ParticipationId, position.Discipline, position.Round) is not null)
+            .Select(l => new NextRoundEntry(l, records.Request(l.ParticipationId, position.Discipline, next)))
+            .OrderBy(e => e.Weight is null ? 1 : 0)
+            .ThenBy(e => e.Weight)
+            .ThenBy(e => e.Lifter.LotNo > 0 ? 0 : 1)
+            .ThenBy(e => e.Lifter.LotNo)
+            .ToList();
+    }
+
+    // Lifters marked at the table in round 1 or 2 of this lift whose next weight is not saved yet, oldest mark first.
+    private static List<PendingWeight> PendingWeights(OrderPosition position, List<OrderLifter> members, LiftingRecords records)
+    {
+        List<PendingWeight> pending = [];
+
+        foreach (OrderLifter lifter in members)
+        {
+            for (short round = LastRound - 1; round >= FirstRound; round--)
+            {
+                OrderAttempt? last = records.Attempt(lifter.ParticipationId, position.Discipline, round);
+
+                if (last is null)
+                {
+                    continue;
+                }
+
+                short next = (short)(round + 1);
+
+                if (last.JudgedAt is DateTime judgedAt
+                    && records.Attempt(lifter.ParticipationId, position.Discipline, next) is null
+                    && records.Request(lifter.ParticipationId, position.Discipline, next) is null)
+                {
+                    pending.Add(new PendingWeight(lifter, position.Discipline, next, last, GivenWeight(last.Weight, last.Good), judgedAt));
+                }
+
+                break;
+            }
+        }
+
+        return [.. pending.OrderBy(p => p.MarkedAt).ThenBy(p => p.Lifter.ParticipationId)];
+    }
+
+    private sealed class LiftingRecords(
+        Dictionary<(int, Discipline, short), OrderAttempt> attempts,
+        Dictionary<(int, Discipline, short), decimal> requests)
+    {
+        internal OrderAttempt? Attempt(int participationId, Discipline discipline, short round) =>
+            attempts.GetValueOrDefault((participationId, discipline, round));
+
+        internal decimal? Request(int participationId, Discipline discipline, short round) =>
+            requests.TryGetValue((participationId, discipline, round), out decimal weight) ? weight : null;
+
+        // A lifter is due in a round once the round before it is marked; a lifter with three failed attempts in a lift
+        // still lifts the later lifts.
+        internal bool IsDue(int participationId, Discipline discipline, short round) =>
+            Attempt(participationId, discipline, round) is null
+            && (round == FirstRound || Attempt(participationId, discipline, (short)(round - 1)) is not null);
+
+        internal (decimal Weight, bool IsGiven)? WeightFor(int participationId, Discipline discipline, short round)
+        {
+            if (Request(participationId, discipline, round) is decimal requested)
+            {
+                return (requested, false);
+            }
+
+            if (round == FirstRound || Attempt(participationId, discipline, (short)(round - 1)) is not OrderAttempt last)
+            {
+                return null;
+            }
+
+            return (GivenWeight(last.Weight, last.Good), true);
+        }
+    }
+}

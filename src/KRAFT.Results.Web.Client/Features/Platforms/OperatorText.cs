@@ -1,0 +1,107 @@
+using System.Globalization;
+
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Platforms;
+
+namespace KRAFT.Results.Web.Client.Features.Platforms;
+
+internal static class OperatorText
+{
+    internal const string ConnectionLost = "Samband rofið. Ekkert skráist fyrr en það kemst aftur á. Reyni aftur sjálfkrafa.";
+
+    internal static string LiftName(Discipline discipline) => discipline switch
+    {
+        Discipline.Squat => "Hnébeygja",
+        Discipline.Bench => "Bekkpressa",
+        _ => "Réttstöðulyfta",
+    };
+
+    internal static string Lot(int? lotNo) => lotNo?.ToString(CultureInfo.InvariantCulture) ?? "–";
+
+    internal static string Position(SquatRackPosition? position) => position switch
+    {
+        SquatRackPosition.In => "Inn",
+        SquatRackPosition.Out => "Út",
+        SquatRackPosition.LeftIn => "Vinstri inn",
+        SquatRackPosition.RightIn => "Hægri inn",
+        _ => "–",
+    };
+
+    // The rack column and the second setting column of the group's table, by lift.
+    internal static string RackHeight(RackSettings settings, Discipline discipline) => discipline switch
+    {
+        Discipline.Squat => Number(settings.SquatRackHeight),
+        Discipline.Bench => Number(settings.BenchRackHeight),
+        _ => "–",
+    };
+
+    internal static string SecondSettingHeading(Discipline discipline) => discipline switch
+    {
+        Discipline.Squat => "Staða",
+        Discipline.Bench => "Öryggi",
+        _ => string.Empty,
+    };
+
+    internal static string SecondSetting(RackSettings settings, Discipline discipline) => discipline switch
+    {
+        Discipline.Squat => Position(settings.SquatRackPosition),
+        Discipline.Bench => Number(settings.BenchSafetyHeight),
+        _ => string.Empty,
+    };
+
+    // "Statíf 14, inn" under the current lifter's name; empty for the deadlift and when nothing is given.
+    internal static string Settings(RackSettings settings, Discipline discipline)
+    {
+        List<string> parts = [];
+
+        if (discipline == Discipline.Squat)
+        {
+            Add(parts, settings.SquatRackHeight, "Statíf");
+            if (settings.SquatRackPosition is not null)
+            {
+                parts.Add(Position(settings.SquatRackPosition).ToLower(CultureInfo.GetCultureInfo("is-IS")));
+            }
+
+            AddNote(parts, settings.SquatNote);
+        }
+        else if (discipline == Discipline.Bench)
+        {
+            Add(parts, settings.BenchRackHeight, "Statíf");
+            Add(parts, settings.BenchSafetyHeight, "Öryggi");
+            Add(parts, settings.BenchBlocksCm, "Kubbar");
+            AddNote(parts, settings.BenchNote);
+        }
+
+        return string.Join(", ", parts);
+    }
+
+    internal static string ForCode(string? code) => code switch
+    {
+        ErrorCodes.MeetsAttemptOutOfOrder => "Tilraunin er ekki í réttri röð",
+        ErrorCodes.PlatformsNotCurrent => "Keppandinn er ekki lengur á palli. Skjárinn sýnir nú stöðuna.",
+        ErrorCodes.PlatformsChanged => "Annar skjár skráði á sama tíma. Ekkert var skráð.",
+        ErrorCodes.PlatformsBarNotReady => "Stöngin hefur ekki verið gerð tilbúin.",
+        ErrorCodes.PlatformsRoundAlreadyMarked => "Þessi umferð hefur þegar verið dæmd.",
+        ErrorCodes.PlatformsWeightMustBePositive => "Þyngdin verður að vera tala hærri en núll.",
+        ErrorCodes.PlatformsMeetNotOngoing => "Mótið er ekki í gangi í dag.",
+        _ => "Ekki tókst að skrá. Reyndu aftur.",
+    };
+
+    private static string Number(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "–";
+
+    private static void Add(List<string> parts, int? value, string label)
+    {
+        if (value is int number)
+        {
+            parts.Add($"{label} {number.ToString(CultureInfo.InvariantCulture)}");
+        }
+    }
+
+    private static void AddNote(List<string> parts, string? note)
+    {
+        if (!string.IsNullOrWhiteSpace(note))
+        {
+            parts.Add(note);
+        }
+    }
+}

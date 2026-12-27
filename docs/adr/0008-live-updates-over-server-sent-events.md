@@ -20,3 +20,4 @@ The API streams server-sent events to the Web host, which already holds a live c
 ## Revisions
 
 - The meet page reuses the transport for anonymous viewers: the API stream says only that a meet changed, and the web host shares one stream per meet. Viewers read results through the existing endpoints, so visibility has one rule.
+- The stream of a platform in a running meet carries the platform's state itself, unlike the meet stream. Its readers are authorized for that platform, so there is no per-viewer visibility rule to keep in one place, and a second request per change would delay the screens.

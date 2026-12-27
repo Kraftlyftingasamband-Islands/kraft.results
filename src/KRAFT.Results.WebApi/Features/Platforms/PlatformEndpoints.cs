@@ -6,6 +6,7 @@ using KRAFT.Results.WebApi.Features.Platforms.CorrectLot;
 using KRAFT.Results.WebApi.Features.Platforms.DrawLots;
 using KRAFT.Results.WebApi.Features.Platforms.Get;
 using KRAFT.Results.WebApi.Features.Platforms.GetWeighIn;
+using KRAFT.Results.WebApi.Features.Platforms.Live;
 using KRAFT.Results.WebApi.Features.Platforms.MoveLifters;
 using KRAFT.Results.WebApi.Features.Platforms.ProposeGroups;
 using KRAFT.Results.WebApi.Features.Platforms.PublishSchedule;
@@ -41,6 +42,7 @@ internal static class PlatformEndpoints
         group.MapWeighInEndpoint();
 
         endpoints.MapGetMeetScheduleEndpoint();
+        endpoints.MapLivePlatformEndpoints();
 
         return endpoints;
     }
