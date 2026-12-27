@@ -1,0 +1,25 @@
+using KRAFT.Results.WebApi.Features.Meets;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace KRAFT.Results.WebApi.Features.Platforms;
+
+internal sealed class PlatformConfiguration : IEntityTypeConfiguration<Platform>
+{
+    public void Configure(EntityTypeBuilder<Platform> builder)
+    {
+        builder.ToTable("Platforms", "dbo");
+
+        builder.HasKey(e => e.PlatformId);
+
+        builder.HasIndex(e => e.MeetId, "IX_Platforms_MeetId");
+
+        // Deleting a meet deletes its groups and platforms explicitly (DeleteMeetHandler).
+        builder.HasOne<Meet>()
+            .WithMany()
+            .HasForeignKey(e => e.MeetId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_Platforms_Meets");
+    }
+}

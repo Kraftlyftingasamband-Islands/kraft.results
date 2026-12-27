@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.Platforms;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -65,6 +66,18 @@ internal sealed partial class DeleteMeetHandler
                 _logger.LogWarning("Cannot delete meet '{Slug}' because it has active registrations", slug);
                 return Result.Failure(MeetErrors.MeetHasNominations);
             }
+
+            await _dbContext.Set<Nomination>()
+                .Where(n => n.MeetId == meetId && n.LiftingGroupId != null)
+                .ExecuteUpdateAsync(n => n.SetProperty(x => x.LiftingGroupId, (int?)null), cancellationToken);
+
+            await _dbContext.Set<LiftingGroup>()
+                .Where(g => g.MeetId == meetId)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await _dbContext.Set<Platform>()
+                .Where(p => p.MeetId == meetId)
+                .ExecuteDeleteAsync(cancellationToken);
 
             await _dbContext.Set<Nomination>()
                 .Where(n => n.MeetId == meetId)

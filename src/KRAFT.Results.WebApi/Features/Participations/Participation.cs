@@ -6,6 +6,7 @@ using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Clubs;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations.ResultCascade;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -60,6 +61,9 @@ internal sealed class Participation : AggregateRoot
     public int LotNo { get; private set; }
 
     public int? TeamPoints { get; private set; }
+
+    // The group the lifter lifts in (DOMAIN.md § Groups and platforms); null until placed.
+    public int? LiftingGroupId { get; private set; }
 
     public AgeCategory AgeCategory { get; private set; } = null!;
 
@@ -118,6 +122,11 @@ internal sealed class Participation : AggregateRoot
 
         return participation;
     }
+
+    // 0 means no lot number, as on nearly every old result.
+    internal void AssignLot(LotNumber? lot) => LotNo = lot?.Value ?? 0;
+
+    internal void PlaceIn(int? liftingGroupId) => LiftingGroupId = liftingGroupId;
 
     internal void UpdateDetails(BodyWeight bodyWeight, int ageCategoryId, int weightCategoryId, string modifiedBy)
     {

@@ -166,6 +166,17 @@ internal sealed class AddParticipantHandler
 
         Participation participation = participationResult.FromResult();
 
+        // A registered lifter keeps the drawn number and the group; anyone else added after the draw gets the next number.
+        if (nomination is null)
+        {
+            participation.AssignLot(await _dbContext.NextLotAsync(meetId, cancellationToken));
+        }
+        else
+        {
+            participation.AssignLot(nomination.Lot);
+            participation.PlaceIn(nomination.LiftingGroupId);
+        }
+
         _dbContext.Set<Participation>().Add(participation);
 
         if (nomination is null)

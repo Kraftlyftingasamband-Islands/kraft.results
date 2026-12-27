@@ -1,4 +1,5 @@
-﻿using KRAFT.Results.WebApi.ValueObjects;
+﻿using KRAFT.Results.WebApi.Features.Platforms;
+using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -87,6 +88,15 @@ internal sealed class ParticipationConfiguration : IEntityTypeConfiguration<Part
             .HasForeignKey(d => d.ClubId)
             .OnDelete(DeleteBehavior.NoAction)
             .HasConstraintName("FK_Participations_Teams");
+
+        builder.HasIndex(e => e.LiftingGroupId, "IX_Participations_LiftingGroupId");
+
+        // Removing a group clears its lifters first; a group never takes results with it.
+        builder.HasOne<LiftingGroup>()
+            .WithMany()
+            .HasForeignKey(e => e.LiftingGroupId)
+            .OnDelete(DeleteBehavior.ClientSetNull)
+            .HasConstraintName("FK_Participations_LiftingGroups");
 
         builder.HasOne(d => d.WeightCategory)
             .WithMany(p => p.Participations)

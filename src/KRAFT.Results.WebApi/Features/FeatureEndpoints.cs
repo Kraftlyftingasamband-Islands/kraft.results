@@ -6,6 +6,7 @@ using KRAFT.Results.WebApi.Features.Dashboard;
 using KRAFT.Results.WebApi.Features.Eras;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Nominations;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Rankings;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.TeamCompetition;
@@ -24,6 +25,7 @@ internal static class FeatureEndpoints
         builder.MapEraEndpoints();
         builder.MapMeetEndpoints();
         builder.MapNominationEndpoints();
+        builder.MapPlatformEndpoints();
         builder.MapRankingEndpoints();
         builder.MapRecordEndpoints();
         builder.MapTeamCompetitionEndpoints();

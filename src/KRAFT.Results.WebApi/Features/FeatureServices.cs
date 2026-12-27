@@ -5,6 +5,7 @@ using KRAFT.Results.WebApi.Features.Eras;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Rankings;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.TeamCompetition;
@@ -22,6 +23,7 @@ internal static class FeatureServices
         services.AddEras();
         services.AddMeets();
         services.AddNominations();
+        services.AddPlatforms();
         services.AddParticipations();
         services.AddRankings();
         services.AddRecords();

@@ -43,6 +43,19 @@ public static class ErrorCodes
     public const string MeetOperatorsForbidden = "MeetOperators.Forbidden";
     public const string MeetOperatorsMeetEnded = "MeetOperators.MeetEnded";
 
+    public const string PreparationInternationalMeet = "Preparation.InternationalMeet";
+    public const string PreparationRegistrationOpen = "Preparation.RegistrationOpen";
+    public const string PreparationLotsLocked = "Preparation.LotsLocked";
+    public const string PreparationLotNumberTaken = "Preparation.LotNumberTaken";
+    public const string PreparationLotNumberMustBePositive = "Preparation.LotNumberMustBePositive";
+    public const string PreparationLifterNotFound = "Preparation.LifterNotFound";
+    public const string PreparationGroupNotFound = "Preparation.GroupNotFound";
+    public const string PreparationPlatformNotFound = "Preparation.PlatformNotFound";
+    public const string PreparationGroupNotEmpty = "Preparation.GroupNotEmpty";
+    public const string PreparationPlatformNotEmpty = "Preparation.PlatformNotEmpty";
+    public const string PreparationDayPartUnknown = "Preparation.DayPartUnknown";
+    public const string PreparationChanged = "Preparation.Changed";
+
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";
     public const string MeetsRegistrationOpensAfterDeadline = "Meets.RegistrationOpensAfterDeadline";
