@@ -71,6 +71,18 @@ wait_for_healthy_api() {
     fi
 }
 
+# A restart freezes every screen at the venue for a moment, so the automatic deploy waits while a meet is being run.
+# The runtime image has bash but neither curl nor wget. Anything but a clear yes (no answer within 10 seconds, an
+# error status, a stopped container) counts as no, so a broken check never holds deploys back.
+platform_running() {
+    timeout 10 docker exec "$API_CONTAINER" bash -c '
+        exec 3<>/dev/tcp/localhost/8080 || exit 1
+        printf "GET /platforms/running HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3
+        response=$(cat <&3)
+        head -n 1 <<< "$response" | grep -q " 200 " && grep -q "\"running\":true" <<< "$response"
+    ' 2>/dev/null
+}
+
 if [ "$1" = "--build" ]; then
     ensure_build_space
     echo "$(date): Building and starting containers..."
@@ -90,6 +102,10 @@ git fetch origin main
 REMOTE=$(git rev-parse origin/main)
 DEPLOYED=$(cat "$DEPLOYED_COMMIT_FILE" 2>/dev/null || true)
 if [ "$DEPLOYED" != "$REMOTE" ]; then
+    if platform_running; then
+        echo "$(date): A platform is running at a meet, waiting with the deploy (run deploy.sh --build to deploy anyway)"
+        exit 0
+    fi
     echo "$(date): Changes detected, deploying..."
     git reset --hard origin/main
     git clean -fd -e "$DEPLOYED_COMMIT_FILE"
