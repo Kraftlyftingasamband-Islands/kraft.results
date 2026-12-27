@@ -1,0 +1,63 @@
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Platforms;
+using KRAFT.Results.WebApi.Abstractions;
+
+namespace KRAFT.Results.WebApi.Features.Platforms;
+
+// A lifter's rack settings, checked (DOMAIN.md § Rack settings). Only lifts the meet contests take settings; deadlift has none.
+internal sealed record class LifterRackSettings(
+    RackSettingNumber? SquatRackHeight,
+    SquatRackPosition? SquatRackPosition,
+    RackNote? SquatNote,
+    RackSettingNumber? BenchRackHeight,
+    RackSettingNumber? BenchSafetyHeight,
+    RackSettingNumber? BenchBlocksCm,
+    RackNote? BenchNote)
+{
+    internal static Result<LifterRackSettings> Create(RackSettings settings, IReadOnlyCollection<Discipline> contested)
+    {
+        bool hasSquat = settings.SquatRackHeight is not null || settings.SquatRackPosition is not null || !string.IsNullOrWhiteSpace(settings.SquatNote);
+        bool hasBench = settings.BenchRackHeight is not null
+            || settings.BenchSafetyHeight is not null
+            || settings.BenchBlocksCm is not null
+            || !string.IsNullOrWhiteSpace(settings.BenchNote);
+
+        if ((hasSquat && !contested.Contains(Discipline.Squat)) || (hasBench && !contested.Contains(Discipline.Bench)))
+        {
+            return WeighInErrors.LiftNotContested;
+        }
+
+        if (settings.SquatRackPosition is SquatRackPosition position && !Enum.IsDefined(position))
+        {
+            return WeighInErrors.RackPositionUnknown;
+        }
+
+        int?[] numbers = [settings.SquatRackHeight, settings.BenchRackHeight, settings.BenchSafetyHeight, settings.BenchBlocksCm];
+
+        if (numbers.Any(n => n is int value && RackSettingNumber.Create(value).IsFailure))
+        {
+            return WeighInErrors.RackSettingOutOfRange;
+        }
+
+        string?[] notes = [settings.SquatNote, settings.BenchNote];
+
+        if (notes.Any(n => !string.IsNullOrWhiteSpace(n) && RackNote.Create(n).IsFailure))
+        {
+            return WeighInErrors.NoteTooLong;
+        }
+
+        return new LifterRackSettings(
+            Number(settings.SquatRackHeight),
+            settings.SquatRackPosition,
+            Note(settings.SquatNote),
+            Number(settings.BenchRackHeight),
+            Number(settings.BenchSafetyHeight),
+            Number(settings.BenchBlocksCm),
+            Note(settings.BenchNote));
+    }
+
+    // Called once the values are known to be valid.
+    private static RackSettingNumber? Number(int? value) => value is int number ? RackSettingNumber.Create(number).FromResult() : null;
+
+    private static RackNote? Note(string? value) => string.IsNullOrWhiteSpace(value) ? null : RackNote.Create(value).FromResult();
+}

@@ -5,6 +5,7 @@ using KRAFT.Results.WebApi.Features.Platforms.ChangeGroupTimes;
 using KRAFT.Results.WebApi.Features.Platforms.CorrectLot;
 using KRAFT.Results.WebApi.Features.Platforms.DrawLots;
 using KRAFT.Results.WebApi.Features.Platforms.Get;
+using KRAFT.Results.WebApi.Features.Platforms.GetWeighIn;
 using KRAFT.Results.WebApi.Features.Platforms.MoveLifters;
 using KRAFT.Results.WebApi.Features.Platforms.ProposeGroups;
 using KRAFT.Results.WebApi.Features.Platforms.PublishSchedule;
@@ -12,6 +13,7 @@ using KRAFT.Results.WebApi.Features.Platforms.RemoveGroup;
 using KRAFT.Results.WebApi.Features.Platforms.RemovePlatform;
 using KRAFT.Results.WebApi.Features.Platforms.Schedule;
 using KRAFT.Results.WebApi.Features.Platforms.SplitDay;
+using KRAFT.Results.WebApi.Features.Platforms.WeighIn;
 
 namespace KRAFT.Results.WebApi.Features.Platforms;
 
@@ -33,6 +35,8 @@ internal static class PlatformServices
         services.AddScoped<ChangeGroupTimesHandler>();
         services.AddScoped<PublishScheduleHandler>();
         services.AddScoped<GetMeetScheduleHandler>();
+        services.AddScoped<GetMeetWeighInHandler>();
+        services.AddScoped<WeighInHandler>();
 
         return services;
     }

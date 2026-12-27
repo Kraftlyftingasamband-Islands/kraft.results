@@ -89,6 +89,12 @@ internal sealed class ParticipationConfiguration : IEntityTypeConfiguration<Part
             .OnDelete(DeleteBehavior.NoAction)
             .HasConstraintName("FK_Participations_Teams");
 
+        builder.Property(e => e.SquatNote)
+            .HasMaxLength(RackNote.MaxLength);
+
+        builder.Property(e => e.BenchNote)
+            .HasMaxLength(RackNote.MaxLength);
+
         builder.HasIndex(e => e.LiftingGroupId, "IX_Participations_LiftingGroupId");
 
         // Removing a group clears its lifters first; a group never takes results with it.

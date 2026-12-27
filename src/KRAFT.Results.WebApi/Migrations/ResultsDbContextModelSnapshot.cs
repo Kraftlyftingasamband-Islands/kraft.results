@@ -988,6 +988,19 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<int>("AthleteId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("BenchBlocksCm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BenchNote")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("BenchRackHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("BenchSafetyHeight")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Benchpress")
                         .HasColumnType("numeric(18, 2)");
 
@@ -1046,6 +1059,16 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<decimal>("Squat")
                         .HasColumnType("decimal(18, 2)");
 
+                    b.Property<string>("SquatNote")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("SquatRackHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SquatRackPosition")
+                        .HasColumnType("int");
+
                     b.Property<int?>("TeamPoints")
                         .HasColumnType("int");
 
@@ -1078,6 +1101,51 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.HasIndex(new[] { "AthleteId", "Disqualified" }, "nci_wi_Participations_6F9B90B41FACB987C7A9");
 
                     b.ToTable("Participations", "dbo");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Participations.RequestedWeight", b =>
+                {
+                    b.Property<int>("RequestedWeightId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RequestedWeightId"));
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("datetime");
+
+                    b.Property<byte>("Discipline")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("DisciplineId");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("ModifiedOn")
+                        .HasColumnType("datetime");
+
+                    b.Property<int>("ParticipationId")
+                        .HasColumnType("int");
+
+                    b.Property<short>("Round")
+                        .HasColumnType("smallint");
+
+                    b.Property<decimal>("Weight")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.HasKey("RequestedWeightId");
+
+                    b.HasIndex(new[] { "ParticipationId", "Discipline", "Round" }, "IX_RequestedWeights_ParticipationId_DisciplineId_Round")
+                        .IsUnique();
+
+                    b.ToTable("RequestedWeights", "dbo");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Photos.Photo", b =>
@@ -1715,6 +1783,16 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Navigation("WeightCategory");
                 });
 
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Participations.RequestedWeight", b =>
+                {
+                    b.HasOne("KRAFT.Results.WebApi.Features.Participations.Participation", null)
+                        .WithMany("RequestedWeights")
+                        .HasForeignKey("ParticipationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_RequestedWeights_Participations");
+                });
+
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Photos.Photo", b =>
                 {
                     b.HasOne("KRAFT.Results.WebApi.Features.Meets.Meet", "Meet")
@@ -1866,6 +1944,8 @@ namespace KRAFT.Results.WebApi.Migrations
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Participations.Participation", b =>
                 {
                     b.Navigation("Attempts");
+
+                    b.Navigation("RequestedWeights");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Roles.Role", b =>

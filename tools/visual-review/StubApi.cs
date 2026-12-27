@@ -218,6 +218,16 @@ app.MapDelete("/meets/visual-review-meet/preparation/schedule/publish", () =>
 });
 app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}/times", (int groupId) => Results.NoContent());
 
+// "Vigtun": a saved weigh-in answers 204 and is not kept; a body weight above 200 kg answers the registered-class refusal.
+app.MapGet("/meets/visual-review-meet/preparation/weigh-in", () => Fixture("meet-weigh-in.json"));
+app.MapPut("/meets/visual-review-meet/preparation/weigh-in/{athleteSlug}", async (string athleteSlug, HttpRequest request) =>
+{
+    using System.Text.Json.JsonDocument body = await System.Text.Json.JsonDocument.ParseAsync(request.Body);
+    return body.RootElement.GetProperty("bodyWeight").GetDecimal() > 200m
+        ? Results.Text("{\"code\":\"Meets.OutsideRegisteredWeightClass\",\"description\":\"Outside the registered class.\"}", "application/json", statusCode: StatusCodes.Status409Conflict)
+        : Results.NoContent();
+});
+
 // Only visual-review-schedule has a published schedule; the other meets answer 404, as the API does for a visitor
 // before publishing.
 app.MapGet("/meets/visual-review-schedule/schedule", () => Fixture("schedule.json"));

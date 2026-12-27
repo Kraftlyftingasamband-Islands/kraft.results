@@ -57,6 +57,12 @@ public static class ErrorCodes
     public const string PreparationChanged = "Preparation.Changed";
     public const string PreparationTimesReversed = "Preparation.TimesReversed";
     public const string PreparationGroupWithoutTime = "Preparation.GroupWithoutTime";
+    public const string WeighInLiftNotContested = "WeighIn.LiftNotContested";
+    public const string WeighInOpenerMustBePositive = "WeighIn.OpenerMustBePositive";
+    public const string WeighInRackSettingOutOfRange = "WeighIn.RackSettingOutOfRange";
+    public const string WeighInRackPositionUnknown = "WeighIn.RackPositionUnknown";
+    public const string WeighInNoteTooLong = "WeighIn.NoteTooLong";
+    public const string WeighInDuplicateOpener = "WeighIn.DuplicateOpener";
     public const string ScheduleNotPublished = "Schedule.NotPublished";
 
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";

@@ -43,6 +43,7 @@ internal static class MeetServices
         services.AddScoped<GetMeetYearsHandler>();
         services.AddScoped<RecordAttemptHandler>();
         services.AddScoped<ParticipationDetailsRules>();
+        services.AddScoped<ParticipantAdmission>();
         services.AddScoped<RemoveParticipantHandler>();
         services.AddScoped<UpdateMeetHandler>();
         services.AddScoped<UpdateParticipationHandler>();

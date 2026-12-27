@@ -1,0 +1,216 @@
+{
+  "disciplines": [
+    1,
+    2,
+    3
+  ],
+  "groups": [
+    {
+      "groupId": 1,
+      "number": 1,
+      "lifters": [
+        {
+          "athleteSlug": "hakon-leifsson",
+          "name": "Hákon Leifsson",
+          "lotNo": 1,
+          "classLabel": "Karlar 74 kg",
+          "registeredClass": "74",
+          "participationId": 101,
+          "bodyWeight": 73.4,
+          "openers": [
+            {
+              "discipline": 1,
+              "weight": 197.5
+            },
+            {
+              "discipline": 2,
+              "weight": 120.0
+            },
+            {
+              "discipline": 3,
+              "weight": 220.0
+            }
+          ],
+          "settings": {
+            "squatRackHeight": 10,
+            "squatRackPosition": 0,
+            "squatNote": null,
+            "benchRackHeight": 6,
+            "benchSafetyHeight": 3,
+            "benchBlocksCm": null,
+            "benchNote": null
+          }
+        },
+        {
+          "athleteSlug": "birkir-hauksson",
+          "name": "Birkir Hauksson",
+          "lotNo": 2,
+          "classLabel": "Karlar 66 kg",
+          "registeredClass": "66",
+          "participationId": 102,
+          "bodyWeight": 65.85,
+          "openers": [
+            {
+              "discipline": 1,
+              "weight": 190.0
+            },
+            {
+              "discipline": 2,
+              "weight": 122.5
+            }
+          ],
+          "settings": {
+            "squatRackHeight": null,
+            "squatRackPosition": null,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null
+          }
+        },
+        {
+          "athleteSlug": "edda-bjork-jonsdottir",
+          "name": "Edda Björk Jónsdóttir",
+          "lotNo": 3,
+          "classLabel": "Konur 63 kg",
+          "registeredClass": "63",
+          "participationId": null,
+          "bodyWeight": null,
+          "openers": [],
+          "settings": {
+            "squatRackHeight": null,
+            "squatRackPosition": null,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null
+          }
+        },
+        {
+          "athleteSlug": "andri-steinarsson",
+          "name": "Andri Steinarsson",
+          "lotNo": 4,
+          "classLabel": "Karlar 66 kg",
+          "registeredClass": "66",
+          "participationId": null,
+          "bodyWeight": null,
+          "openers": [],
+          "settings": {
+            "squatRackHeight": null,
+            "squatRackPosition": null,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null
+          }
+        },
+        {
+          "athleteSlug": "fannar-gislason",
+          "name": "Fannar Gíslason",
+          "lotNo": 7,
+          "classLabel": "Karlar 74 kg",
+          "registeredClass": "74",
+          "participationId": null,
+          "bodyWeight": null,
+          "openers": [],
+          "settings": {
+            "squatRackHeight": null,
+            "squatRackPosition": null,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null
+          }
+        },
+        {
+          "athleteSlug": "alda-sif-geirsdottir-langt-nafn",
+          "name": "Alda Sif Geirsdóttir Thorarensen Kristjánsdóttir",
+          "lotNo": 8,
+          "classLabel": "Konur 57 kg",
+          "registeredClass": "57",
+          "participationId": null,
+          "bodyWeight": null,
+          "openers": [],
+          "settings": {
+            "squatRackHeight": null,
+            "squatRackPosition": null,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null
+          }
+        }
+      ]
+    },
+    {
+      "groupId": 2,
+      "number": 2,
+      "lifters": [
+        {
+          "athleteSlug": "kjartan-orri-bjarkason",
+          "name": "Kjartan Orri Bjarkason",
+          "lotNo": 5,
+          "classLabel": "Karlar 83 kg",
+          "registeredClass": "83",
+          "participationId": null,
+          "bodyWeight": null,
+          "openers": [],
+          "settings": {
+            "squatRackHeight": null,
+            "squatRackPosition": null,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null
+          }
+        },
+        {
+          "athleteSlug": "olafur-breki-jonasson",
+          "name": "Ólafur Breki Jónasson",
+          "lotNo": 6,
+          "classLabel": "Karlar 93 kg",
+          "registeredClass": "93",
+          "participationId": null,
+          "bodyWeight": null,
+          "openers": [],
+          "settings": {
+            "squatRackHeight": null,
+            "squatRackPosition": null,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null
+          }
+        }
+      ]
+    }
+  ],
+  "unplaced": [
+    {
+      "athleteSlug": "seinn-sigurdsson",
+      "name": "Seinn Sigurðsson",
+      "lotNo": null,
+      "classLabel": "Karlar 93 kg",
+      "registeredClass": "93",
+      "participationId": null,
+      "bodyWeight": null,
+      "openers": [],
+      "settings": {
+        "squatRackHeight": null,
+        "squatRackPosition": null,
+        "squatNote": null,
+        "benchRackHeight": null,
+        "benchSafetyHeight": null,
+        "benchBlocksCm": null,
+        "benchNote": null
+      }
+    }
+  ]
+}

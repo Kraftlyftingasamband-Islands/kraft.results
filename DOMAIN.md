@@ -392,6 +392,27 @@ Two groups of 13 in a powerlifting meet starting 11:00 give group 2 at 11:45, we
 
 **The meet page** reads `GET /meets/{slug}/schedule`, which is anonymous: before publishing only those `MeetOperatorAccess` admits get it (with `PublishedAt` null), others 404 `Schedule.NotPublished`; an international meet answers 409. Empty groups are hidden. Each group lists the same rows as "Skráðir keppendur" (registrations and participations, withdrawn registrations left out), also once the meet has results, and lifters without a group come under "Án holls". A group's description names its classes per gender, women first, joined by " og ": "Allar konur"/"Allir karlar" when the group holds every lifter of that gender, otherwise "Konur"/"Karlar", or "{age category} kvenna/karla" when all of them share one age category other than open, followed by the weight classes: one ("105 kg"), a run of the gender's classes in the meet ("83–120+ kg") or a list ("83, 93 og 120 kg"). The page shows a published schedule only: it replaces "Skráðir keppendur" and the "Mótið fer fram" message, and comes below results, team standings and the "no results" and "unpublished" messages; while registration is open the page is unchanged. Once published, the line under the title reads "{date} kl. {first start}, {place}".
 
+### Weigh-in
+
+The **weigh-in** ("Vigtun") part of `/meets/{slug}/prepare` lists one group at a time, chosen with "Holl {n}" or "Án holls" (shown when a lifter has no group); it opens on the first group by number. Lifters are in lot order, then those without a lot by name in Icelandic order, under "{n} af {m} vigtaðir", where n counts the group's lifters with a participation. A weighed lifter shows class, body weight and openers ("–" for a missing one) with "Breyta"; the others "Vigta". `GET /meets/{slug}/preparation/weigh-in` reads it, for those `MeetOperatorAccess` admits.
+
+"Skrá vigtun" sends `PUT /meets/{slug}/preparation/weigh-in/{athleteSlug}` with body weight, the openers and the rack settings, saved all or nothing. A registered lifter without a participation gets one by the rules of the results page (`ParticipantAdmission`: the registered age category and class, lot number and group); a weighed lifter, also one weighed in on the results page, has body weight corrected as in § Correcting a participation. A body weight outside the registered class answers 409 `Meets.OutsideRegisteredWeightClass`, shown as "{body weight} kg er utan {class} kg flokks", and nothing is saved. Only body weight is required; an opener left out, or a setting sent empty, is cleared. A lifter with neither a registration nor a participation in the meet answers 404.
+
+A **requested weight** (`RequestedWeight`) is the weight a lifter asks for in one round of a lift before it is judged: participation, discipline, round, weight, who and when, unique per participation, discipline and round. It is not an attempt: recording one creates no `Attempt`, and totals, records, places, "Úr leik" and whether a meet has results read attempts only (docs/adr/0009-requested-weights-stored-apart-from-attempts.md). The only check is a weight above zero (400 `WeighIn.OpenerMustBePositive`). An **opener** is the requested weight of round 1; there is one per lift the meet contests (`MeetCategory.GetDisciplines`), and one for another lift answers 400 `WeighIn.LiftNotContested`.
+
+**Rack settings** tell the loaders how to set up for a lifter, stored on the participation:
+
+| Lift | Setting | Value |
+|---|---|---|
+| Hnébeygja | Statíf (`SquatRackHeight`) | whole number 1–99 |
+| Hnébeygja | Staða (`SquatRackPosition`) | Inn, Út, Vinstri inn, Hægri inn |
+| Bekkpressa | Statíf (`BenchRackHeight`) | whole number 1–99 |
+| Bekkpressa | Öryggi (`BenchSafetyHeight`) | whole number 1–99 |
+| Bekkpressa | Kubbar (`BenchBlocksCm`) | centimetres, 1–99 |
+| each of the two | Athugasemd (`SquatNote`, `BenchNote`) | up to 100 characters; a blank note is none |
+
+Only the settings of lifts the meet contests are shown and accepted (400 `WeighIn.LiftNotContested`); deadlift has none. A number outside 1–99 answers 400 `WeighIn.RackSettingOutOfRange`, an unknown position 400 `WeighIn.RackPositionUnknown`, a longer note 400 `WeighIn.NoteTooLong`. No anonymous endpoint returns a requested weight or a setting. Removing a participation removes its requested weights and settings.
+
 ### Result modes
 
 `Meet.ResultModeId` sets how a meet's age classes are ranked.

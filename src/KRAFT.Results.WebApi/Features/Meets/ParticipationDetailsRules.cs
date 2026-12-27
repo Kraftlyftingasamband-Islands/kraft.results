@@ -1,5 +1,6 @@
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
+using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -80,5 +81,40 @@ internal sealed class ParticipationDetailsRules(ResultsDbContext dbContext, Weig
         }
 
         return weightCategory;
+    }
+
+    // Sets a corrected body weight and age category with the class they give. A lifter weighed in from a registration
+    // stays in the registered class (IPF technical rules § 5).
+    public async Task<Result> ChangeDetailsAsync(
+        Participation participation,
+        BodyWeight bodyWeight,
+        AgeCategory ageCategory,
+        string modifiedBy,
+        CancellationToken cancellationToken)
+    {
+        Result<WeightCategory> weightCategoryResult = await ResolveWeightCategoryAsync(participation, bodyWeight, ageCategory, cancellationToken);
+
+        if (weightCategoryResult.IsFailure)
+        {
+            return Result.Failure(weightCategoryResult.Error);
+        }
+
+        WeightCategory weightCategory = weightCategoryResult.FromResult();
+        bool detailsChange = bodyWeight.Value != participation.Weight.Value || ageCategory.AgeCategoryId != participation.AgeCategoryId;
+
+        if (detailsChange)
+        {
+            Nomination? nomination = await _dbContext.ActiveNominations()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(n => n.ParticipationId == participation.ParticipationId, cancellationToken);
+
+            if (nomination is not null && !nomination.Admits(weightCategory))
+            {
+                return MeetErrors.OutsideRegisteredWeightClass;
+            }
+        }
+
+        participation.UpdateDetails(bodyWeight, ageCategory.AgeCategoryId, weightCategory.WeightCategoryId, modifiedBy);
+        return Result.Success();
     }
 }

@@ -1,4 +1,5 @@
 ﻿using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
@@ -65,11 +66,28 @@ internal sealed class Participation : AggregateRoot
     // The group the lifter lifts in (DOMAIN.md § Groups and platforms); null until placed.
     public int? LiftingGroupId { get; private set; }
 
+    // Rack settings for the loaders (DOMAIN.md § Rack settings); null until given. Changed only through ChangeRackSettings.
+    public int? SquatRackHeight { get; private set; }
+
+    public SquatRackPosition? SquatRackPosition { get; private set; }
+
+    public string? SquatNote { get; private set; }
+
+    public int? BenchRackHeight { get; private set; }
+
+    public int? BenchSafetyHeight { get; private set; }
+
+    public int? BenchBlocksCm { get; private set; }
+
+    public string? BenchNote { get; private set; }
+
     public AgeCategory AgeCategory { get; private set; } = null!;
 
     public Athlete Athlete { get; private set; } = null!;
 
     public ICollection<Attempt> Attempts { get; } = [];
+
+    public ICollection<RequestedWeight> RequestedWeights { get; } = [];
 
     public Meet Meet { get; private set; } = null!;
 
@@ -142,6 +160,46 @@ internal sealed class Participation : AggregateRoot
             AgeCategoryId = ageCategoryId;
             WeightCategoryId = weightCategoryId;
             Raise(new ParticipationDetailsChangedEvent(ParticipationId, previous));
+        }
+    }
+
+    internal void ChangeRackSettings(LifterRackSettings settings, string modifiedBy)
+    {
+        SquatRackHeight = settings.SquatRackHeight?.Value;
+        SquatRackPosition = settings.SquatRackPosition;
+        SquatNote = settings.SquatNote?.Value;
+        BenchRackHeight = settings.BenchRackHeight?.Value;
+        BenchSafetyHeight = settings.BenchSafetyHeight?.Value;
+        BenchBlocksCm = settings.BenchBlocksCm?.Value;
+        BenchNote = settings.BenchNote?.Value;
+        ModifiedOn = DateTime.UtcNow;
+        ModifiedBy = modifiedBy;
+    }
+
+    // Openers are the requested weights of round 1; a lift left out has its opener withdrawn. Reads RequestedWeights:
+    // callers must have loaded them. No attempt, total or place changes (docs/adr/0009-requested-weights-stored-apart-from-attempts.md).
+    internal void RequestOpeners(OpeningWeights openers, string requestedBy)
+    {
+        const short OpeningRound = 1;
+        DateTime now = DateTime.UtcNow;
+
+        foreach (RequestedWeight withdrawn in RequestedWeights.Where(r => r.Round == OpeningRound && !openers.ByDiscipline.ContainsKey(r.Discipline)).ToList())
+        {
+            RequestedWeights.Remove(withdrawn);
+        }
+
+        foreach ((Discipline discipline, decimal weight) in openers.ByDiscipline)
+        {
+            RequestedWeight? existing = RequestedWeights.FirstOrDefault(r => r.Round == OpeningRound && r.Discipline == discipline);
+
+            if (existing is null)
+            {
+                RequestedWeights.Add(RequestedWeight.Create(discipline, OpeningRound, weight, requestedBy, now));
+            }
+            else
+            {
+                existing.Change(weight, requestedBy, now);
+            }
         }
     }
 
