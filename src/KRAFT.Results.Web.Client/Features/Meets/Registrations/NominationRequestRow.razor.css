@@ -5,12 +5,6 @@
     align-items: center;
 }
 
-.nomination-request-age {
-    padding-left: 0.5rem;
-    font-size: var(--text-base);
-    color: var(--color-text);
-}
-
 .nomination-request-select {
     width: 100%;
     min-height: 2.75rem;

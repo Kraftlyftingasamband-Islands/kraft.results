@@ -31,7 +31,7 @@
 
         <div class="edit-dialog-field">
             <label class="form-label" for="@($"{Id}-age")">Aldursflokkur</label>
-            <select id="@($"{Id}-age")" class="form-input" @onchange="HandleAgeCategoryChange">
+            <select id="@($"{Id}-age")" class="form-input @(AgeCategoryOptions().Count() == 1 ? "select-locked" : null)" disabled="@(AgeCategoryOptions().Count() == 1)" @onchange="HandleAgeCategoryChange">
                 @foreach (string slug in AgeCategoryOptions())
                 {
                     <option value="@slug" selected="@(slug == _ageCategorySlug)">@AgeCategoryLabel(slug)</option>

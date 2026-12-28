@@ -93,7 +93,7 @@
 
             <div class="field field-age-category">
                 <label class="form-label" for="age-category-select">Aldursflokkur</label>
-                <select id="age-category-select" class="form-input age-category-select"
+                <select id="age-category-select" class="form-input age-category-select @(!string.IsNullOrEmpty(_selectedAthleteSlug) && _eligibleAgeCategorySlugs.Count == 1 ? "select-locked" : null)"
                         disabled="@(string.IsNullOrEmpty(_selectedAthleteSlug) || _eligibleAgeCategorySlugs.Count <= 1)"
                         @onchange="(e) => _selectedAgeCategorySlug = e.Value?.ToString() ?? string.Empty">
                     @if (_eligibleAgeCategorySlugs.Count == 0)

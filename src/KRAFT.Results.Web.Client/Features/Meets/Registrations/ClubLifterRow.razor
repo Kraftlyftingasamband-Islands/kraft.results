@@ -75,7 +75,7 @@ else if (Lifter is not null)
         else if (Lifter.Status == ClubLifterStatus.Registrable && CanRegister)
         {
             <div class="club-lifter-classes">
-                <select class="club-lifter-select" aria-label="Aldursflokkur" value="@AgeCategory?.Slug" disabled="@IsBusy" @onchange="e => OnAgeCategoryChosen.InvokeAsync(e.Value?.ToString())">
+                <select class="club-lifter-select @(Lifter.Options.Count == 1 ? "select-locked" : null)" aria-label="Aldursflokkur" value="@AgeCategory?.Slug" disabled="@(IsBusy || Lifter.Options.Count == 1)" @onchange="e => OnAgeCategoryChosen.InvokeAsync(e.Value?.ToString())">
                     @foreach (NominationAgeCategoryOption option in Lifter.Options)
                     {
                         <option value="@option.Slug">@option.Title</option>

@@ -13,7 +13,7 @@
             <p class="nomination-dialog-lifter request-nomination-meet">@_meetTitle, @DisplayFormat.Date(_startDate)</p>
 
             <label class="form-label" for="@($"{DialogId}-age")">Aldursflokkur</label>
-            <select id="@($"{DialogId}-age")" class="nomination-dialog-select" aria-label="Aldursflokkur" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+            <select id="@($"{DialogId}-age")" class="nomination-dialog-select @(_options.Count == 1 ? "select-locked" : null)" disabled="@(_options.Count == 1)" aria-label="Aldursflokkur" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
                 @foreach (NominationAgeCategoryOption option in _options)
                 {
                     <option value="@option.Slug">@option.Title</option>

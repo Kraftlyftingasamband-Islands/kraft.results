@@ -72,7 +72,7 @@ public sealed class MyClubPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsTheOnlyAgeCategoryAsText()
+    public void DisablesTheOnlyAgeCategory()
     {
         // Arrange
         Register(Stjarnan, Panel(requests: [Request(5, twoAgeCategories: false)]));
@@ -82,8 +82,10 @@ public sealed class MyClubPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".nomination-request"));
-        cut.Find(".nomination-request-age").TextContent.ShouldBe("Unglingaflokkur");
-        cut.FindAll(".nomination-request select[aria-label=Aldursflokkur]").ShouldBeEmpty();
+        IElement age = cut.Find(".nomination-request select[aria-label=Aldursflokkur]");
+        age.HasAttribute("disabled").ShouldBeTrue();
+        age.ClassList.ShouldContain("select-locked");
+        age.QuerySelectorAll("option").Select(o => o.TextContent).ShouldBe(["Unglingaflokkur"]);
     }
 
     [Fact]
