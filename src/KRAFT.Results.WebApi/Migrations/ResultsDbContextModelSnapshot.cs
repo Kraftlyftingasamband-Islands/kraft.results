@@ -1312,6 +1312,12 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<DateTime?>("BarReadyAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("DisplayKey")
+                        .IsRequired()
+                        .HasMaxLength(43)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(43)");
+
                     b.Property<DateTime?>("LastActionAt")
                         .HasColumnType("datetime2");
 
@@ -1340,6 +1346,9 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasColumnType("rowversion");
 
                     b.HasKey("PlatformId");
+
+                    b.HasIndex(new[] { "DisplayKey" }, "IX_Platforms_DisplayKey")
+                        .IsUnique();
 
                     b.HasIndex(new[] { "MeetId" }, "IX_Platforms_MeetId");
 

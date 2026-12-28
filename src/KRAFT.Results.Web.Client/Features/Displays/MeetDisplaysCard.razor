@@ -1,0 +1,154 @@
+@using KRAFT.Results.Contracts.Meets
+@using KRAFT.Results.Contracts.Platforms
+
+@inject HttpClient HttpClient
+
+@* The "Skjáir" card (DOMAIN.md § Displays): links to each platform's operator screen and audience display, for those
+   MeetOperatorAccess admits, on a domestic meet with groups until its last day has passed. Its links come only from
+   the operator-gated endpoint, which answers none once the meet has ended. *@
+
+@if (_links.Count > 0)
+{
+    <section class="displays-card" aria-labelledby="displays-card-title">
+        <h2 id="displays-card-title" class="displays-card-title">Skjáir</h2>
+        <p class="displays-card-note">Aðeins stjórnendur og mótsstjórar sjá þetta. Tenglarnir hætta að virka þegar mótinu lýkur.</p>
+        @if (_error is not null)
+        {
+            <p class="displays-card-error" role="alert">@_error</p>
+        }
+        <ul class="displays-card-rows">
+            @foreach (MeetDisplayLink link in _links)
+            {
+                <li class="displays-card-row">
+                    @if (_links.Count > 1)
+                    {
+                        <strong class="displays-card-platform">Pallur @link.PlatformNumber</strong>
+                    }
+                    <a class="displays-card-btn displays-card-btn--primary" href="/meets/@Meet.Slug/platforms/@link.PlatformNumber">Stjórnborð</a>
+                    <a class="displays-card-btn" href="/displays/@link.Key/audience" target="_blank" rel="noopener noreferrer">Áhorfendur</a>
+                    <button type="button" class="displays-card-renew" @onclick="() => AskRenewAsync(link.PlatformNumber)">Endurnýja tengla</button>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <ConfirmDialog @ref="_dialog"
+                   Id="renew-display-links"
+                   Title="Endurnýja tengla?"
+                   Message="@RenewMessage"
+                   ConfirmLabel="Endurnýja"
+                   ConfirmStyle="ConfirmDialogStyle.Primary"
+                   IsLoading="_renewing"
+                   OnConfirm="RenewAsync" />
+}
+
+@code {
+    private const string AdminRole = "Admin";
+    private const string MeetOperatorRole = "MeetOperator";
+
+    private IReadOnlyList<MeetDisplayLink> _links = [];
+    private ConfirmDialog? _dialog;
+    private int? _platformToRenew;
+    private bool _renewing;
+    private string? _error;
+    private string? _loadedSlug;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter, EditorRequired]
+    public required MeetDetails Meet { get; set; }
+
+    private string RenewMessage =>
+        (_links.Count > 1 ? $"Tenglar palls {_platformToRenew} hætta að virka" : "Tenglarnir hætta að virka")
+        + " og skjáir sem eru opnir með þeim sýna mótið ekki lengur. Opna þarf þá aftur með nýjum tenglum.";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedSlug == Meet.Slug)
+        {
+            return;
+        }
+
+        _loadedSlug = Meet.Slug;
+        _links = [];
+
+        if (Meet.IsInternational || !(Meet.IsUpcoming || Meet.IsOngoing) || !await IsOperatorAsync())
+        {
+            return;
+        }
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.GetAsync(new Uri($"/meets/{Uri.EscapeDataString(Meet.Slug)}/displays", UriKind.Relative));
+
+            if (response.IsSuccessStatusCode)
+            {
+                _links = await response.Content.ReadFromJsonAsync<List<MeetDisplayLink>>() ?? [];
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            // The card stays hidden; the rest of the page is unaffected.
+        }
+    }
+
+    private async Task<bool> IsOperatorAsync()
+    {
+        if (AuthenticationState is null)
+        {
+            return false;
+        }
+
+        System.Security.Claims.ClaimsPrincipal user = (await AuthenticationState).User;
+        return user.IsInRole(AdminRole) || user.IsInRole(MeetOperatorRole);
+    }
+
+    private async Task AskRenewAsync(int platformNumber)
+    {
+        _platformToRenew = platformNumber;
+        _error = null;
+
+        if (_dialog is not null)
+        {
+            await _dialog.ShowAsync();
+        }
+    }
+
+    private async Task RenewAsync()
+    {
+        if (_platformToRenew is not int number)
+        {
+            return;
+        }
+
+        _renewing = true;
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.PostAsync(new Uri($"/meets/{Uri.EscapeDataString(Meet.Slug)}/platforms/{number}/display-key/renewal", UriKind.Relative), null);
+
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<MeetDisplayLink>() is MeetDisplayLink renewed)
+            {
+                _links = [.. _links.Select(l => l.PlatformNumber == renewed.PlatformNumber ? renewed : l)];
+            }
+            else
+            {
+                _error = "Ekki tókst að endurnýja tenglana. Reyndu aftur.";
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            _error = "Ekki tókst að endurnýja tenglana. Reyndu aftur.";
+        }
+        finally
+        {
+            _renewing = false;
+        }
+
+        if (_dialog is not null)
+        {
+            await _dialog.CloseAsync();
+        }
+    }
+}

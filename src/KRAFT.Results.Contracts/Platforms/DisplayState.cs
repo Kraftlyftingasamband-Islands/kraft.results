@@ -1,0 +1,15 @@
+namespace KRAFT.Results.Contracts.Platforms;
+
+// What the venue's displays of a platform show, read by the platform's display key (DOMAIN.md § Displays). Current
+// and Next are null once the platform is finished. IsWaiting: the current group has not started its lift yet, so the
+// screen shows the lifter without a clock. Clock is set from "Stöng tilbúin" until the lift is marked. LastMark is the
+// newest judged attempt on the platform. ServerNow lets a screen count the clock down by the server's time.
+public sealed record class DisplayState(
+    string MeetTitle,
+    int PlatformNumber,
+    DisplayLifter? Current,
+    bool IsWaiting,
+    AttemptClock? Clock,
+    DisplayNextLifter? Next,
+    DisplayMark? LastMark,
+    DateTime ServerNow);

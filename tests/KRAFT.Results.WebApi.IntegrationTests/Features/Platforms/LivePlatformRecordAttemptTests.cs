@@ -132,6 +132,34 @@ public sealed class LivePlatformRecordAttemptTests(CollectionFixture fixture) : 
         (await RecordCountAsync(attemptId)).ShouldBe(0);
     }
 
+    [Fact]
+    public async Task Display_MarksARecordAttempt_AtLeast0Point5AboveTheRecord()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetWithRecordAsync([[SquatRecord + 0.5m, 60m, 120m]]);
+        string key = (await _admin.GetFromJsonAsync<List<MeetDisplayLink>>($"/meets/{meet}/displays", CancellationToken.None))!.Single().Key;
+
+        // Act
+        DisplayState state = (await _admin.GetFromJsonAsync<DisplayState>($"/displays/{key}", CancellationToken.None))!;
+
+        // Assert
+        state.Current!.IsRecordAttempt.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Display_DoesNotMarkARecordAttempt_LessThan0Point5AboveTheRecord()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetWithRecordAsync([[SquatRecord, 60m, 120m]]);
+        string key = (await _admin.GetFromJsonAsync<List<MeetDisplayLink>>($"/meets/{meet}/displays", CancellationToken.None))!.Single().Key;
+
+        // Act
+        DisplayState state = (await _admin.GetFromJsonAsync<DisplayState>($"/displays/{key}", CancellationToken.None))!;
+
+        // Assert
+        state.Current!.IsRecordAttempt.ShouldBeFalse();
+    }
+
     private static string Url(string meet, string action) => $"/meets/{meet}/platforms/1/{action}";
 
     private Task<HttpResponseMessage> MarkAsync(string meet, PlatformState state, bool good) =>

@@ -1,0 +1,209 @@
+@page "/displays/{key}/audience"
+
+@layout DisplayLayout
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@using KRAFT.Results.Contracts.Platforms
+
+@implements IDisposable
+
+@inject DisplayFeed DisplayFeed
+@inject TimeProvider TimeProvider
+
+<PageTitle>@(_state is null ? "Skjár" : $"Pallur {_state.PlatformNumber}")</PageTitle>
+
+<div class="aud-root" data-reconnect="auto">
+    <div class="aud-screen">
+        @if (_gone)
+        {
+            <div class="aud-s aud-s--message">
+                <p class="aud-message">@DisplayText.Gone</p>
+            </div>
+        }
+        else if (_state is null)
+        {
+            <div class="aud-s aud-s--message"></div>
+        }
+        else if (Verdict is DisplayMark mark)
+        {
+            @Screen(mark.Lifter, mark.Good ? "aud-s--good" : "aud-s--bad", mark.Good ? DisplayText.Good : DisplayText.Failed, _verdictRecord, _state.Current)
+        }
+        else if (_state.Current is DisplayLifter current)
+        {
+            @Screen(current, null, _state.IsWaiting ? string.Empty : DisplayFormat.Countdown(Remaining), current.IsRecordAttempt, null)
+        }
+        else
+        {
+            <div class="aud-s aud-s--message">
+                <h1 class="aud-title">@_state.MeetTitle</h1>
+            </div>
+        }
+        <div class="aud-lost" role="status" hidden="@(!_lost)">@DisplayText.ConnectionLost</div>
+    </div>
+</div>
+
+@code {
+    internal static readonly TimeSpan VerdictTime = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
+
+    private DisplayState? _state;
+    private bool _gone;
+    private bool _lost;
+    private DateTime? _seenMarkAt;
+    private DisplayMark? _verdict;
+    private bool _verdictRecord;
+    private DateTimeOffset _verdictUntil;
+    private TimeSpan _serverOffset;
+    private IDisposable? _watch;
+    private PeriodicTimer? _ticker;
+
+    [Parameter]
+    public string Key { get; set; } = string.Empty;
+
+    // The white or red screen after a mark, for 5 seconds or until the bar is made ready for the next lift.
+    private DisplayMark? Verdict => _verdict is not null && _state?.Clock is null && TimeProvider.GetUtcNow() < _verdictUntil ? _verdict : null;
+
+    // The lifter's minute: 1:00 until "Stöng tilbúin", then counting down by the server's time, frozen at "Lyfta hafin".
+    private TimeSpan Remaining =>
+        _state?.Clock is AttemptClock clock ? clock.StartedAt + Minute - (clock.StoppedAt ?? TimeProvider.GetUtcNow().UtcDateTime + _serverOffset) : Minute;
+
+    public void Dispose()
+    {
+        _watch?.Dispose();
+        _ticker?.Dispose();
+    }
+
+    protected override void OnInitialized()
+    {
+        _watch = DisplayFeed.Watch(Key, OnFeedAsync);
+        _ticker = new PeriodicTimer(TimeSpan.FromMilliseconds(250), TimeProvider);
+        _ = TickAsync(_ticker);
+    }
+
+    private static string AttemptClass(DisplayAttemptMark attempt) => attempt switch
+    {
+        { Good: true } => "aud-pip--good",
+        { Good: false } => "aud-pip--failed",
+        { IsCurrent: true } => "aud-pip--current",
+        _ => string.Empty,
+    };
+
+    private RenderFragment Screen(DisplayLifter lifter, string? variant, string time, bool isRecord, DisplayLifter? after) => __builder =>
+    {
+        DisplayNextLifter? next = after is null ? _state!.Next : new DisplayNextLifter(after.Name, after.Gender, after.Weight);
+        IReadOnlyList<Disc> discs = DiscPlan.ForSide(lifter.Weight);
+        <div class="aud-s @variant">
+            <div class="aud-main">
+                <div class="aud-bar" aria-hidden="true" style="@($"--bar-width:{DisplayFormat.SvgNumber(DiscPlan.Width(discs))}")">
+                    <i class="aud-sleeve aud-sleeve--inner"></i>
+                    @foreach (Disc disc in discs)
+                    {
+                        <i class="aud-disc" style="@($"background:{disc.Color};height:{DisplayFormat.SvgNumber(disc.Height)}em;width:{DisplayFormat.SvgNumber(disc.Width)}em")"></i>
+                    }
+                    <i class="aud-sleeve"></i>
+                </div>
+                <div class="aud-info">
+                    <div class="aud-name @DisplayText.NameSize(lifter.Name)">@lifter.Name</div>
+                    <div class="aud-club">
+                        <span>@lifter.Club</span>
+                        @if (isRecord)
+                        {
+                            <b class="aud-record">@DisplayText.Record</b>
+                        }
+                    </div>
+                    <div class="aud-row">
+                        <div class="aud-kg">@DisplayFormat.Weight(lifter.Weight)</div>
+                        <div class="aud-side">
+                            <div class="aud-pips">
+                                @foreach (DisplayAttemptMark attempt in lifter.Attempts)
+                                {
+                                    <i class="aud-pip @AttemptClass(attempt)"></i>
+                                }
+                            </div>
+                            <div class="aud-time">@time</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="aud-next">
+                @if (next is not null)
+                {
+                    <span>@DisplayText.Next(next.Gender)</span>
+                    <strong>@next.Name</strong>
+                    <strong class="aud-next-kg">@DisplayFormat.Weight(next.Weight)</strong>
+                }
+            </div>
+        </div>
+    };
+
+    private Task OnFeedAsync(DisplayFeedEvent feedEvent) => InvokeAsync(() =>
+    {
+        if (feedEvent.IsGone)
+        {
+            _gone = true;
+            _lost = false;
+        }
+        else if (feedEvent.State is DisplayState state)
+        {
+            Apply(state);
+            _lost = false;
+        }
+        else
+        {
+            _lost = true;
+        }
+
+        StateHasChanged();
+    });
+
+    private void Apply(DisplayState state)
+    {
+        DisplayState? previous = _state;
+        _serverOffset = state.ServerNow - TimeProvider.GetUtcNow().UtcDateTime;
+        _state = state;
+        _gone = false;
+
+        if (state.LastMark is not DisplayMark mark)
+        {
+            return;
+        }
+
+        // The first state only tells which mark is old; a mark seen later is new.
+        if (previous is not null && (_seenMarkAt is null || mark.JudgedAt > _seenMarkAt))
+        {
+            _verdict = mark;
+            _verdictUntil = TimeProvider.GetUtcNow() + VerdictTime;
+            _verdictRecord = previous?.Current is DisplayLifter was && was.Name == mark.Lifter.Name && was.Weight == mark.Lifter.Weight && was.IsRecordAttempt;
+        }
+
+        if (_seenMarkAt is null || mark.JudgedAt > _seenMarkAt)
+        {
+            _seenMarkAt = mark.JudgedAt;
+        }
+    }
+
+    private async Task TickAsync(PeriodicTimer ticker)
+    {
+        try
+        {
+            while (await ticker.WaitForNextTickAsync())
+            {
+                if (_state?.Clock is not null || _verdict is not null)
+                {
+                    if (_verdict is not null && Verdict is null)
+                    {
+                        _verdict = null;
+                    }
+
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page closed.
+        }
+    }
+}

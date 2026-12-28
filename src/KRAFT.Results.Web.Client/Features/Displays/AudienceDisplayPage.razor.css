@@ -1,0 +1,253 @@
+/* A 16:9 screen as large as the window allows, scaled by its width (1em = 1/120 of it), on black around it. */
+.aud-root {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #000;
+    overflow: hidden;
+}
+
+.aud-screen {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    container-type: inline-size;
+    overflow: hidden;
+}
+
+.aud-s {
+    --fg: var(--color-white);
+    --soft: rgba(255, 255, 255, 0.72);
+    --line: rgba(255, 255, 255, 0.2);
+    --disc: rgba(255, 255, 255, 0.45);
+    font-size: calc(100cqw / 120);
+    height: 100%;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    background: var(--lights-housing-bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.aud-s--good {
+    --fg: var(--color-text);
+    --soft: var(--color-text-secondary);
+    --line: var(--color-border);
+    --disc: rgba(0, 0, 0, 0.35);
+    background: var(--light-white);
+    box-shadow: inset 0 0 0 1em var(--color-text);
+}
+
+.aud-s--bad {
+    --soft: rgba(255, 255, 255, 0.92);
+    --line: rgba(255, 255, 255, 0.45);
+    --disc: var(--color-white);
+    background: #c81e1e;
+}
+
+.aud-s--message {
+    grid-template-rows: 1fr;
+    place-items: center;
+    text-align: center;
+    padding: 0 8em;
+}
+
+.aud-title {
+    margin: 0;
+    font: 700 7em/1.1 var(--font-heading);
+    letter-spacing: -0.02em;
+}
+
+.aud-message {
+    margin: 0;
+    font-size: 4em;
+    color: var(--soft);
+}
+
+.aud-main {
+    display: grid;
+    grid-template-columns: 26.5em minmax(0, 1fr);
+    align-items: center;
+    column-gap: 5em;
+    padding-right: 5em;
+    min-height: 0;
+}
+
+/* --bar-width is the drawing's width in its own units (DiscPlan.Width): a bar too heavy for the 26.5em column is drawn smaller. */
+.aud-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.18em;
+    font-size: min(2.35em, calc(26.5em / var(--bar-width, 1)));
+    min-width: 0;
+    overflow: hidden;
+}
+
+.aud-bar i {
+    display: block;
+    flex: none;
+    border-radius: 0.25em;
+    box-shadow: inset 0 0 0 0.07em var(--disc);
+}
+
+.aud-sleeve {
+    height: 1.3em;
+    width: 1.9em;
+    background: #a9adb8;
+}
+
+.aud-sleeve--inner {
+    width: 0.8em;
+}
+
+.aud-info {
+    min-width: 0;
+}
+
+.aud-name {
+    font: 700 8.2em/1 var(--font-heading);
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aud-name--m {
+    font-size: 6.3em;
+}
+
+.aud-name--l {
+    font-size: 5em;
+}
+
+.aud-name--xl {
+    font-size: 3.9em;
+}
+
+.aud-club {
+    font-size: 3em;
+    color: var(--soft);
+    margin-top: 0.55em;
+    height: 1.4em;
+    display: flex;
+    align-items: center;
+    gap: 0.9em;
+    white-space: nowrap;
+}
+
+.aud-record {
+    font-size: 0.75em;
+    font-weight: 700;
+    background: var(--pill-tint-record);
+    color: var(--pill-text-record);
+    padding: 0.35em 0.7em;
+    border-radius: 0.2em;
+}
+
+.aud-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-top: 2.6em;
+}
+
+.aud-kg {
+    font: 700 21em/0.8 var(--font-heading);
+    letter-spacing: -0.05em;
+    margin-left: -0.03em;
+}
+
+.aud-side {
+    text-align: end;
+}
+
+.aud-time {
+    font: 700 8em/0.8 var(--font-heading);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    min-height: 0.8em;
+}
+
+.aud-pips {
+    display: flex;
+    gap: 1.1em;
+    justify-content: flex-end;
+    margin-bottom: 3.4em;
+}
+
+.aud-pip {
+    width: 2.9em;
+    height: 2.9em;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 0.3em var(--line);
+}
+
+.aud-pip--good {
+    background: var(--color-white);
+    box-shadow: none;
+}
+
+.aud-s--good .aud-pip--good {
+    box-shadow: inset 0 0 0 0.3em var(--color-text);
+}
+
+.aud-pip--failed {
+    background: var(--light-red);
+    box-shadow: none;
+}
+
+.aud-s--bad .aud-pip--failed {
+    box-shadow: inset 0 0 0 0.3em var(--color-white);
+}
+
+.aud-pip--current {
+    box-shadow: inset 0 0 0 0.5em var(--color-white);
+}
+
+.aud-next {
+    border-top: 0.15em solid var(--line);
+    margin: 0 5em;
+    padding: 2.2em 0 2.6em;
+    min-height: 7.6em;
+    box-sizing: border-box;
+    display: flex;
+    align-items: baseline;
+    gap: 1em;
+    white-space: nowrap;
+}
+
+.aud-next span {
+    font-size: 2.8em;
+    color: var(--soft);
+}
+
+.aud-next strong {
+    font: 600 2.8em/1 var(--font-body);
+}
+
+.aud-next-kg {
+    margin-left: auto;
+}
+
+/* data-circuit-off is set by ReconnectModal.razor.js while the page's own connection to the server is down. */
+.aud-lost {
+    position: absolute;
+    top: 1.5cqw;
+    right: 1.5cqw;
+    padding: 0.4cqw 0.9cqw;
+    border-radius: 0.3cqw;
+    background: rgba(200, 30, 30, 0.9);
+    color: var(--color-white);
+    font: 600 1.4cqw/1 var(--font-body);
+}
+
+.aud-lost[hidden] {
+    display: none;
+}
+
+.aud-root[data-circuit-off] .aud-lost {
+    display: block;
+}

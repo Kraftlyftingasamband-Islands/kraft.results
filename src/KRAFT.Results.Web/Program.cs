@@ -2,6 +2,7 @@ using System.Globalization;
 
 using KRAFT.Results.Web;
 using KRAFT.Results.Web.Client.Features.Auth;
+using KRAFT.Results.Web.Client.Features.Displays;
 using KRAFT.Results.Web.Client.Features.Meets;
 using KRAFT.Results.Web.Components;
 
@@ -57,6 +58,28 @@ builder.Services.AddSingleton(services =>
     return new LiveMeetFeed(visitorClient, services.GetRequiredService<TimeProvider>());
 });
 
+// One feed for every display, so all screens of a platform share one API stream. Like the meet feed's, its client is
+// made here, carries no user's token, and is not IHttpClientFactory's, whose handlers would end the stream and log the
+// request URI, which holds the display key.
+builder.Services.AddSingleton(services =>
+{
+    HttpClientHandler httpHandler = new() { CheckCertificateRevocationList = true };
+    if (!builder.Environment.IsProduction())
+    {
+#pragma warning disable S4830 // Server certificates should be verified during SSL/TLS connections
+        httpHandler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+#pragma warning restore S4830
+    }
+
+    HttpClient displayClient = new(httpHandler)
+    {
+        BaseAddress = apiBaseAddress,
+        Timeout = TimeSpan.FromSeconds(30),
+    };
+
+    return new DisplayFeed(displayClient, services.GetRequiredService<TimeProvider>());
+});
+
 builder.Services.AddScoped(services =>
 {
     TokenStorageService tokenStorage = services.GetRequiredService<TokenStorageService>();
@@ -101,6 +124,18 @@ else
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+
+// A display's link holds its key: kept out of search engines and out of the Referer of any request the page makes.
+app.Use(static (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/displays", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Headers["X-Robots-Tag"] = "noindex";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    }
+
+    return next(context);
+});
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 
