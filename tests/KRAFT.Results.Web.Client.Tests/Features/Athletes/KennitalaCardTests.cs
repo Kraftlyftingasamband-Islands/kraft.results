@@ -146,6 +146,9 @@ public sealed class KennitalaCardTests : IDisposable
     [Theory]
     [InlineData(HttpStatusCode.Conflict, ErrorCodes.KennitalaTaken, "Þessi kennitala er þegar skráð. Hafðu samband við KRAFT.")]
     [InlineData(HttpStatusCode.BadRequest, ErrorCodes.KennitalaDateOfBirthMismatch, "Kennitalan passar ekki við fæðingardaginn. Hafðu samband við KRAFT.")]
+    [InlineData(HttpStatusCode.BadRequest, ErrorCodes.KennitalaInvalid, "Þetta er ekki gild kennitala. Hún er tíu tölustafir og byrjar á fæðingardeginum.")]
+    [InlineData(HttpStatusCode.Forbidden, ErrorCodes.KennitalaForbidden, "Keppandinn er nú í öðru félagi. Aðeins KRAFT, keppandinn sjálfur og núverandi félag geta skráð kennitöluna.")]
+    [InlineData(HttpStatusCode.Forbidden, ErrorCodes.KennitalaOnlyGlobalAdminChanges, "Aðeins KRAFT getur breytt skráðri kennitölu.")]
     public void ShowsRefusalInDialog_WhenSaveIsRefused(HttpStatusCode status, string code, string message)
     {
         // Arrange
@@ -280,6 +283,11 @@ public sealed class KennitalaCardTests : IDisposable
             lock (_requestedPaths)
             {
                 _savedValues.Add(command!.Kennitala);
+            }
+
+            if (_refusal is (HttpStatusCode.Forbidden, string forbiddenCode))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = KennitalaProblem.Forbidden(forbiddenCode) };
             }
 
             if (_refusal is (HttpStatusCode status, string code))

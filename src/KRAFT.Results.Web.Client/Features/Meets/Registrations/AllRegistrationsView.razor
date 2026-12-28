@@ -83,11 +83,14 @@ else
                             <text> </text><ClubEnteredMark Entered="entered" />
                         }</div>
                 </div>
-                @if (lifter.CanChange)
+                @if (ChangeNominationDialog.Offers(lifter))
                 {
                     <div class="claim-actions">
                         <button type="button" class="claim-btn all-registered-change" @onclick="() => ShowChangeDialog(lifter)">Breyta</button>
-                        <button type="button" class="claim-btn claim-btn--danger all-registered-remove" @onclick="() => ShowRemoveDialog(lifter)">Fjarlægja</button>
+                        @if (lifter.CanChange)
+                        {
+                            <button type="button" class="claim-btn claim-btn--danger all-registered-remove" @onclick="() => ShowRemoveDialog(lifter)">Fjarlægja</button>
+                        }
                     </div>
                 }
             </div>

@@ -183,7 +183,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
             canWithdraw,
             "stjarnan",
             "Stjarnan",
-            [.. Enumerable.Range(1, registered).Select(i => new RegisteredLifter(i, $"l{i}", $"Lifter {i}", 2005, "open", "Opinn flokkur", 3, "63", CanChange: true, [], new NominationMarks(false, false, false, [], null, StartDate, false)))],
+            [.. Enumerable.Range(1, registered).Select(i => new RegisteredLifter(i, $"l{i}", $"Lifter {i}", 2005, "open", "Opinn flokkur", 3, "63", CanChange: true, HasParticipation: false, [], new NominationMarks(false, false, false, [], null, StartDate, false)))],
             [],
             [],
             []);

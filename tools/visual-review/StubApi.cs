@@ -1255,6 +1255,25 @@ app.MapPut("/athletes/visual-review-athlete/kennitala", async (HttpRequest reque
     kennitala = $"{digits[..6]}-{digits[6..]}";
     return KennitalaBody();
 });
+// "Kennitala" in "Breyta skráningu" for any other lifter: 123456-7890 answers 400 Kennitala.Invalid, a kennitala
+// starting 030303 answers 403 Kennitala.Forbidden (the lifter moved to another club), and anything else saves.
+app.MapPut("/athletes/{slug}/kennitala", async (HttpRequest request) =>
+{
+    System.Text.Json.Nodes.JsonNode? body = await System.Text.Json.Nodes.JsonNode.ParseAsync(request.Body);
+    string digits = ((string?)body?["kennitala"] ?? string.Empty).Trim().Replace("-", string.Empty, StringComparison.Ordinal);
+
+    if (digits == "1234567890")
+    {
+        return Results.Text("{\"code\":\"Kennitala.Invalid\",\"description\":\"The kennitala is not valid.\"}", "application/json", statusCode: 400);
+    }
+
+    if (digits.StartsWith("030303", StringComparison.Ordinal))
+    {
+        return Results.Text("{\"title\":\"Kennitala.Forbidden\",\"status\":403}", "application/problem+json", statusCode: 403);
+    }
+
+    return Results.Text($"{{\"kennitala\":\"{digits[..Math.Min(6, digits.Length)]}-{digits[Math.Min(6, digits.Length)..]}\"}}", "application/json");
+});
 app.MapPost("/visual-review/kennitala/clear", () =>
 {
     kennitala = null;

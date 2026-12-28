@@ -17,10 +17,10 @@ else if (Registered is not null)
             <div class="claim-row-title">@Registered.Name</div>
             <div class="claim-row-meta">@Registered.AgeCategory · @NominationText.WeightClass(Registered.WeightCategory) <span class="claim-pill club-lifter-registered-pill">@NominationText.Registered</span><NominationMarksView Marks="Registered.Marks" AgeGroups="AgeGroups" /></div>
         </div>
-        @if (Registered.CanChange || CanWithdraw)
+        @if (ChangeNominationDialog.Offers(Registered) || CanWithdraw)
         {
             <div class="claim-actions">
-                @if (Registered.CanChange)
+                @if (ChangeNominationDialog.Offers(Registered))
                 {
                     <button type="button" class="claim-btn" disabled="@IsBusy" @onclick="OnChange">Breyta</button>
                 }

@@ -97,6 +97,7 @@ internal sealed class GetMeetNominationsHandler(
                 x.Row.WeightCategoryId,
                 x.Row.WeightCategory,
                 acceptsChanges && !x.Row.HasParticipation,
+                x.Row.HasParticipation,
                 classOptions.For(NominationRules.OfferedAgeCategorySlugs(meet, x.Lifter.DateOfBirth), x.Lifter.Gender),
                 x.Row.Marks(meet, candidates[x.Row.AthleteId], marksAbsentees)))
             .ToList();

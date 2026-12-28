@@ -69,7 +69,7 @@
       "weightCategoryId": 6,
       "weightCategory": "69",
       "kennitala": null,
-      "canChange": true,
+      "canChange": false,
       "options": [
         {
           "slug": "open",

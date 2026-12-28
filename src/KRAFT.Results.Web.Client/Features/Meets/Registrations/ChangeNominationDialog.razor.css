@@ -91,3 +91,17 @@
     opacity: 0.6;
     cursor: not-allowed;
 }
+
+.change-nomination-kennitala {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: var(--text-base);
+    font-variant-numeric: tabular-nums;
+}
+
+.change-nomination-kennitala[aria-invalid="true"] {
+    border-color: var(--color-danger);
+}
