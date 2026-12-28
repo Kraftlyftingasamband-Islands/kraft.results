@@ -11,7 +11,8 @@ internal sealed record class NominationMeet(
     bool IsChampionship,
     bool IsInternational,
     MeetAgeGroups AgeGroups,
-    DateOnly? RegistrationOpensOn)
+    DateOnly? RegistrationOpensOn,
+    DateOnly LastDay)
 {
     // KRAFT's competition regulation, article 3: 1 month in a club before a meet, 3 before a championship.
     internal DateOnly MemberRequiredFrom => StartDate.AddMonths(IsChampionship ? -3 : -1);
@@ -42,13 +43,13 @@ internal sealed record class NominationMeet(
             _ => null,
         };
 
-    // A global admin registers from the opening day until the meet starts (DOMAIN.md § Registration).
+    // A global admin registers from the opening day through the meet's last day (DOMAIN.md § Registration).
     internal Error? GlobalAdminWindowErrorOn(DateOnly today) =>
         WindowOn(today) switch
         {
             NominationWindow.NotTaken => NominationErrors.MeetTakesNoRegistrations,
             NominationWindow.NotOpenYet => NominationErrors.RegistrationNotOpen,
-            _ when HasStartedOn(today) => NominationErrors.RegistrationClosed,
+            _ when today > LastDay => NominationErrors.RegistrationClosed,
             _ => null,
         };
 

@@ -19,5 +19,5 @@ internal sealed record class NominationMeetRow(
     internal DateOnly LastDay => Days.LastDay;
 
     internal NominationMeet ToRules() =>
-        new(MeetId, DateOnly.FromDateTime(StartDate), IsChampionship, IsInternational, AgeGroups, RegistrationOpensOn);
+        new(MeetId, DateOnly.FromDateTime(StartDate), IsChampionship, IsInternational, AgeGroups, RegistrationOpensOn, LastDay);
 }

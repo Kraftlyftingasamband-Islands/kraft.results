@@ -77,8 +77,9 @@ public sealed class NominationGlobalAdminTests(CollectionFixture fixture) : IAsy
     [Theory]
     [InlineData(30, 1, ErrorCodes.NominationsRegistrationNotOpen)]
     [InlineData(1, -30, null)]
-    [InlineData(0, -30, ErrorCodes.NominationsRegistrationClosed)]
-    public async Task GlobalAdminWindow_RunsFromOpeningDayUntilMeetStarts(int startsInDays, int opensInDays, string? expectedCode)
+    [InlineData(0, -30, null)]
+    [InlineData(-1, -30, ErrorCodes.NominationsRegistrationClosed)]
+    public async Task GlobalAdminWindow_RunsFromOpeningDayThroughLastDay(int startsInDays, int opensInDays, string? expectedCode)
     {
         // Arrange
         int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
@@ -100,6 +101,28 @@ public sealed class NominationGlobalAdminTests(CollectionFixture fixture) : IAsy
             response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
             (await ReadErrorCodeAsync(response)).ShouldBe(expectedCode);
         }
+    }
+
+    [Fact]
+    public async Task GlobalAdmin_RegistersOnMeetDay_MarksLate_AndLifterIsWeighedIn()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin, startsInDays: 0, opensInDays: -30);
+        string lifter = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+
+        // Act
+        (int nominationId, decimal limit) = await NominationTestApi.RegisterInClassAsync(_admin, meet, lifter);
+
+        // Assert
+        Nomination nomination = await NominationTestApi.GetNominationAsync(fixture, nominationId);
+        nomination.RegisteredAfterDeadline.ShouldBeTrue();
+        (await NominationTestApi.ReadAwaitingWeighInAsync(_admin, meet)).ShouldHaveSingleItem();
+        AllMeetNominations page = await NominationTestApi.ReadAllAsync(_admin, meet);
+        page.CanRegister.ShouldBeTrue();
+        HttpResponseMessage weighIn = await NominationTestApi.WeighInAsync(_admin, meet, lifter, limit - 1m, "open");
+        weighIn.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await NominationTestApi.ReadAwaitingWeighInAsync(_admin, meet)).ShouldBeEmpty();
     }
 
     [Fact]

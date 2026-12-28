@@ -217,8 +217,9 @@ public sealed class NominationRulesTests
     [InlineData("2027-01-05", ErrorCodes.NominationsRegistrationNotOpen)]
     [InlineData("2027-01-06", null)]
     [InlineData("2027-02-05", null)]
-    [InlineData("2027-02-06", ErrorCodes.NominationsRegistrationClosed)]
-    public void GlobalAdminWindow_RunsFromOpeningDayUntilMeetStarts(string today, string? expectedCode)
+    [InlineData("2027-02-06", null)]
+    [InlineData("2027-02-07", ErrorCodes.NominationsRegistrationClosed)]
+    public void GlobalAdminWindow_RunsFromOpeningDayThroughLastDay(string today, string? expectedCode)
     {
         // Act
         WebApi.Abstractions.Error? error = Meet().GlobalAdminWindowErrorOn(DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture));
@@ -226,6 +227,19 @@ public sealed class NominationRulesTests
         // Assert
         error?.Code.ShouldBe(expectedCode);
         (error is null).ShouldBe(expectedCode is null);
+    }
+
+    [Theory]
+    [InlineData("2027-02-06", null)]
+    [InlineData("2027-02-07", null)]
+    [InlineData("2027-02-08", ErrorCodes.NominationsRegistrationClosed)]
+    public void GlobalAdminWindow_OnATwoDayMeet_IncludesTheSecondDay(string today, string? expectedCode)
+    {
+        // Act
+        WebApi.Abstractions.Error? error = Meet(lastDay: MeetDate.AddDays(1)).GlobalAdminWindowErrorOn(DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture));
+
+        // Assert
+        error?.Code.ShouldBe(expectedCode);
     }
 
     [Theory]
@@ -240,8 +254,8 @@ public sealed class NominationRulesTests
         afterDeadline.ShouldBe(expected);
     }
 
-    private static NominationMeet Meet(bool isChampionship = false, MeetAgeGroups ageGroups = MeetAgeGroups.None) =>
-        new(1, MeetDate, isChampionship, IsInternational: false, ageGroups, RegistrationOpensOn: new DateOnly(2027, 1, 6));
+    private static NominationMeet Meet(bool isChampionship = false, MeetAgeGroups ageGroups = MeetAgeGroups.None, DateOnly? lastDay = null) =>
+        new(1, MeetDate, isChampionship, IsInternational: false, ageGroups, RegistrationOpensOn: new DateOnly(2027, 1, 6), lastDay ?? MeetDate);
 
     private static NominationCandidate Candidate(
         DateOnly? joinedOn = null,
