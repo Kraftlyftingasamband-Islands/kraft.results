@@ -276,6 +276,72 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         await ShouldBeNotFoundAsync(await _anonymous.GetAsync($"/displays/{key}/stream", CancellationToken.None));
     }
 
+    [Fact]
+    public async Task Get_Warmup_ListsTheRoundLeft_TheLiftsLeft_AndTheNextGroupsOpeners()
+    {
+        // Arrange
+        (string meet, _) = await LivePlatformTestApi.RunningMeetAsync(_admin, _operator, [[100m, 60m, 120m], [110m, 70m, 130m], [105m, 65m, 125m]], groups: 2);
+        string key = await KeyAsync(meet);
+
+        // Act
+        DisplayWarmup warmup = (await ReadAsync(key)).Warmup.ShouldNotBeNull();
+
+        // Assert
+        (warmup.GroupNumber, warmup.Discipline, warmup.Round).ShouldBe((1, Discipline.Squat, (short)1));
+        warmup.LeftInRound.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+            l => l.Weight.ShouldBe(105m),
+            l => l.LiftsUntilTurn.ShouldBe(1));
+        warmup.NextRound.ShouldBeEmpty();
+        warmup.NextLift.ShouldBeNull();
+        warmup.LiftsLeft.ShouldBe(6);
+        warmup.LiftsUntilLock.ShouldBe(3);
+        warmup.IsSingleLift.ShouldBeFalse();
+        WarmupOpeners next = warmup.NextGroup.ShouldNotBeNull();
+        (next.GroupNumber, next.Discipline).ShouldBe((2, Discipline.Squat));
+        next.Lifters.ShouldHaveSingleItem().Weight.ShouldBe(110m);
+    }
+
+    [Fact]
+    public async Task Get_Warmup_ShowsALifterOwingTheNextWeight_FromTheMark()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        await MarkCurrentAsync(meet, good: true);
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        WarmupWeight owed = state.Warmup.ShouldNotBeNull().NextRound.ShouldHaveSingleItem();
+        owed.Weight.ShouldBeNull();
+        owed.OwedSince.ShouldBe(state.LastMark.ShouldNotBeNull().JudgedAt);
+        state.Warmup.LiftsLeft.ShouldBe(5);
+        state.Warmup.LiftsUntilLock.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Get_Warmup_InTheThirdRound_ShowsTheGroupsOpenersForTheNextLift()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        await MarkCurrentAsync(meet, good: true);
+        await MarkCurrentAsync(meet, good: true);
+
+        // Act
+        DisplayWarmup warmup = (await ReadAsync(key)).Warmup.ShouldNotBeNull();
+
+        // Assert
+        warmup.Round.ShouldBe((short)3);
+        warmup.NextRound.ShouldBeEmpty();
+        WarmupOpeners nextLift = warmup.NextLift.ShouldNotBeNull();
+        (nextLift.GroupNumber, nextLift.Discipline).ShouldBe((1, Discipline.Bench));
+        nextLift.Lifters.ShouldHaveSingleItem().Weight.ShouldBe(60m);
+        warmup.NextGroup.ShouldNotBeNull().Discipline.ShouldBe(Discipline.Bench);
+        warmup.LiftsLeft.ShouldBe(1);
+    }
+
     // Null when the stream ended.
     private static async Task<DisplayState?> NextStateAsync(IAsyncEnumerator<SseItem<string>> events)
     {

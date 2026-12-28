@@ -10,6 +10,8 @@ namespace KRAFT.Results.WebApi.Features.Platforms.Live;
 // A platform with its groups and lifters, and the order worked out from them.
 internal sealed class LivePlatform
 {
+    private const int OpenerLockLifts = 3;
+
     private readonly Dictionary<int, Participation> _participations;
     private readonly IReadOnlyList<LiftingGroup> _groups;
     private readonly List<OrderGroup> _orderGroups;
@@ -122,7 +124,7 @@ internal sealed class LivePlatform
 
         if (index > 0)
         {
-            return LiftsLeft(part[index - 1], discipline) <= 3;
+            return LiftsLeft(part[index - 1].LiftingGroupId, discipline) <= OpenerLockLifts;
         }
 
         if (liftIndex <= 0)
@@ -132,7 +134,7 @@ internal sealed class LivePlatform
 
         Discipline previous = lifts[liftIndex - 1];
 
-        if (part.Any(g => LiftsLeft(g, previous) > 0))
+        if (part.Any(g => LiftsLeft(g.LiftingGroupId, previous) > 0))
         {
             return false;
         }
@@ -204,7 +206,9 @@ internal sealed class LivePlatform
             ? new DisplayMark(ToDisplayLifter(marked, mark.Weight, mark.Discipline, currentRound: null, isRecordAttempt: false), mark.Good, mark.JudgedAt!.Value)
             : null;
 
-        return new DisplayState(Key.Meet.Title, Platform.Number, current, isWaiting, clock, next, lastMark, now);
+        DisplayWarmup? warmup = position is null ? null : Warmup(position);
+
+        return new DisplayState(Key.Meet.Title, Platform.Number, current, isWaiting, clock, next, lastMark, warmup, now);
     }
 
     private static string NameOf(Participation participation) => $"{participation.Athlete.Firstname} {participation.Athlete.Lastname}";
@@ -291,10 +295,57 @@ internal sealed class LivePlatform
             })
             .ToList();
 
-    // Rounds of a lift not yet lifted or skipped by the group's lifters still competing.
-    private int LiftsLeft(LiftingGroup group, Discipline discipline) =>
-        _participations.Values
-            .Where(p => p.LiftingGroupId == group.LiftingGroupId && !IsWithdrawn(p.ParticipationId))
-            .Sum(p => Enumerable.Range(LiftingOrder.FirstRound, LiftingOrder.LastRound)
-                .Count(r => AttemptAt(p.ParticipationId, discipline, (short)r) is null && !IsSkipped(p.ParticipationId, discipline, (short)r)));
+    private int LiftsLeft(int groupId, Discipline discipline) =>
+        GroupProgress.LiftsLeft(groupId, discipline, _orderLifters, _orderAttempts, OrderActions);
+
+    // What the warm-up display shows (DOMAIN.md § Displays). No clock time is estimated: the only times are the minutes.
+    private DisplayWarmup Warmup(OrderPosition position)
+    {
+        List<Discipline> lifts = [.. Disciplines.Order()];
+        int liftsLeft = LiftsLeft(position.Group.GroupId, position.Discipline);
+        OrderPosition? nextGroup = GroupProgress.NextGroup(_orderGroups, Disciplines, _orderLifters, position);
+        Discipline? nextLift = lifts.SkipWhile(l => l != position.Discipline).Skip(1).Cast<Discipline?>().FirstOrDefault();
+
+        // A later group of the same part and lift may change openers until the group before it has three lifts or fewer
+        // left (docs/ipf-technical-rules-2026.md § 6.1 (j)); the first group of a part or lift has a deadline in time.
+        int untilLock = liftsLeft - OpenerLockLifts;
+        bool locksByLifts = nextGroup is not null
+            && nextGroup.Discipline == position.Discipline
+            && nextGroup.Group.DayPart == position.Group.DayPart;
+
+        List<WarmupLifter> leftInRound = [.. Order.Round.Skip(1).Select((e, i) => new WarmupLifter(e.Lifter.Name, e.Weight, i + 1))];
+        List<WarmupWeight> nextRound = [.. Order.NextRound.Select(e => new WarmupWeight(e.Lifter.Name, e.Weight, e.Weight is null ? OwedSince(e.Lifter) : null))];
+
+        return new DisplayWarmup(
+            position.Group.Number,
+            position.Discipline,
+            position.Round,
+            leftInRound,
+            nextRound,
+            position.Round == LiftingOrder.LastRound && nextLift is Discipline lift ? Openers(position.Group, lift) : null,
+            nextGroup is null ? null : Openers(nextGroup.Group, nextGroup.Discipline),
+            liftsLeft,
+            locksByLifts && untilLock is >= 1 and <= OpenerLockLifts ? untilLock : null,
+            lifts.Count == 1);
+    }
+
+    private DateTime? OwedSince(OrderLifter lifter) =>
+        Order.PendingWeights.FirstOrDefault(p => p.Lifter.ParticipationId == lifter.ParticipationId)?.MarkedAt;
+
+    // The group's openers for a lift, lightest first, then by lot; withdrawn lifters left out, those without one last.
+    private WarmupOpeners Openers(OrderGroup group, Discipline discipline)
+    {
+        List<WarmupWeight> lifters = _participations.Values
+            .Where(p => p.LiftingGroupId == group.GroupId && !IsWithdrawn(p.ParticipationId))
+            .Select(p => (Lifter: p, Opener: p.RequestedWeights.FirstOrDefault(r => r.Discipline == discipline && r.Round == LiftingOrder.FirstRound)?.Weight))
+            .OrderBy(x => x.Opener is null ? 1 : 0)
+            .ThenBy(x => x.Opener)
+            .ThenBy(x => x.Lifter.LotNo > 0 ? 0 : 1)
+            .ThenBy(x => x.Lifter.LotNo)
+            .ThenBy(x => x.Lifter.ParticipationId)
+            .Select(x => new WarmupWeight(NameOf(x.Lifter), x.Opener, null))
+            .ToList();
+
+        return new WarmupOpeners(group.Number, discipline, lifters);
+    }
 }
