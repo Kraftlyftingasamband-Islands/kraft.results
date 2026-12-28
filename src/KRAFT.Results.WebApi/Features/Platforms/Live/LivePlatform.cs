@@ -85,6 +85,13 @@ internal sealed class LivePlatform
             .Where(a => a.Discipline == position.Discipline && a.Round == position.Round && a.JudgedAt is not null)
             .MaxBy(a => a.JudgedAt);
 
+    // The newest mark anywhere on the platform.
+    internal Attempt? LastMark() =>
+        _participations.Values
+            .SelectMany(p => p.Attempts)
+            .Where(a => a.JudgedAt is not null)
+            .MaxBy(a => a.JudgedAt);
+
     // Changes typed at the table to a weight already handed in for the round.
     internal int ChangesOf(LiftSlot slot) =>
         Actions.Count(a => a.Kind == PlatformActionKind.Weight
@@ -164,6 +171,7 @@ internal sealed class LivePlatform
             [.. Order.MissingOpeners.Select(l => new MissingOpener(l.ParticipationId, l.Name))],
             [.. Order.PendingWeights.Select(p => new PendingNextWeight(p.Lifter.ParticipationId, p.Lifter.Name, p.Discipline, p.Round, p.Last.Weight, p.Last.Good, p.GivenWeight, p.MarkedAt))],
             position is null ? [] : Table(position),
+            Disciplines,
             now);
     }
 

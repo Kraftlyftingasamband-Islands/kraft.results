@@ -224,12 +224,23 @@
                     }
                 }
 
-                @if (at.Discipline != Discipline.Deadlift)
+                @if (_rackLift is Discipline rackLift)
                 {
-                    <h3 class="op-dialog-heading">Statíf, @OperatorText.LiftName(at.Discipline).ToLower(CultureInfo.GetCultureInfo("is-IS"))</h3>
+                    <h3 class="op-dialog-heading">Statíf, @OperatorText.LiftName(rackLift).ToLower(CultureInfo.GetCultureInfo("is-IS"))</h3>
                     <div class="op-dialog-rack">
+                        @if (RackLifts() is { Count: > 1 } rackLifts)
+                        {
+                            <label>Grein
+                                <select class="op-select" @onchange="e => ChooseRackLift(editing, e.Value)">
+                                    @foreach (Discipline lift in rackLifts)
+                                    {
+                                        <option value="@lift" selected="@(lift == rackLift)">@OperatorText.LiftName(lift)</option>
+                                    }
+                                </select>
+                            </label>
+                        }
                         <label>Hæð<input class="op-input" inputmode="numeric" value="@_rack.Height" @oninput="e => _rack.Height = e.Value?.ToString()" /></label>
-                        @if (at.Discipline == Discipline.Squat)
+                        @if (rackLift == Discipline.Squat)
                         {
                             <label>Staða
                                 <select class="op-select" @onchange="e => _rack.Position = e.Value?.ToString()">

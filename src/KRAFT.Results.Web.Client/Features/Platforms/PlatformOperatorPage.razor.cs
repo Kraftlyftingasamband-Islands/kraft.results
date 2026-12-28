@@ -24,6 +24,9 @@ public sealed partial class PlatformOperatorPage
     private readonly Dictionary<string, string> _corrections = [];
     private readonly Dictionary<string, bool> _correctedGood = [];
     private RackForm _rack = new();
+
+    // The lift whose rack settings the correction dialog edits; null when the meet has no lift with a rack.
+    private Discipline? _rackLift;
     private PlatformTableRow? _editing;
     private string? _dialogError;
     private ElementReference _root;
@@ -319,13 +322,19 @@ public sealed partial class PlatformOperatorPage
         }
     }
 
+    // Squat and bench have rack settings; the deadlift has none.
+    private List<Discipline> RackLifts() => [.. (_state?.Lifts ?? []).Where(d => d != Discipline.Deadlift)];
+
     private async Task OpenCorrectionAsync(PlatformTableRow row)
     {
         _editing = row;
         _dialogError = null;
         _corrections.Clear();
         _correctedGood.Clear();
-        _rack = RackForm.ForLift(row.Settings, _state!.Position!.Discipline);
+        Discipline current = _state!.Position!.Discipline;
+        List<Discipline> rackLifts = RackLifts();
+        _rackLift = rackLifts.Contains(current) ? current : rackLifts.Cast<Discipline?>().FirstOrDefault();
+        _rack = _rackLift is Discipline lift ? RackForm.ForLift(row.Settings, lift) : new RackForm();
         StateHasChanged();
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", "op-correct");
     }
@@ -365,9 +374,18 @@ public sealed partial class PlatformOperatorPage
     private Task WithdrawAsync(PlatformTableRow row, bool withdraw) =>
         SendFromDialogAsync(withdraw ? "withdrawals" : "resumptions", new ParticipantCommand(row.ParticipationId), close: true);
 
+    private void ChooseRackLift(PlatformTableRow row, object? value)
+    {
+        if (Enum.TryParse(value?.ToString(), out Discipline lift))
+        {
+            _rackLift = lift;
+            _rack = RackForm.ForLift(row.Settings, lift);
+        }
+    }
+
     private async Task CorrectRackAsync(PlatformTableRow row)
     {
-        if (!_rack.TryRead(row.Settings, _state!.Position!.Discipline, out RackSettings? settings))
+        if (_rackLift is not Discipline lift || !_rack.TryRead(row.Settings, lift, out RackSettings? settings))
         {
             _dialogError = OperatorText.ForCode(ErrorCodes.WeighInRackSettingOutOfRange);
             return;

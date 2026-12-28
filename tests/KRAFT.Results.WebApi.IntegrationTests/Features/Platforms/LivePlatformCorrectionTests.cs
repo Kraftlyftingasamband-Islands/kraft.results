@@ -8,6 +8,7 @@ using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.Features.Attempts;
+using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Platforms.Live;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
@@ -172,6 +173,105 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task RequestWeight_AllowsTwoChangesOfTheThirdBenchInABenchOnlyMeet_AndWarnsOnTheThird()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[60m]], groups: 1, MeetCategory.Benchpress);
+        await MarkUntilAsync(meet, Discipline.Bench, 3);
+        int id = lifters[0].ParticipationId;
+        (await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Bench, 3, 70m))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage first = await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Bench, 3, 72.5m));
+        HttpResponseMessage second = await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Bench, 3, 75m));
+        HttpResponseMessage third = await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Bench, 3, 77.5m));
+
+        // Assert
+        first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        second.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await ShouldWarnAsync(third, "Ekki má breyta 3. tilraun aftur.");
+    }
+
+    [Fact]
+    public async Task RequestWeight_Warns_WhenTheThirdBenchIsChangedInAFullMeet()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Bench, 3);
+        int id = lifters[0].ParticipationId;
+        (await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Bench, 3, 70m))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Bench, 3, 72.5m));
+
+        // Assert
+        await ShouldWarnAsync(response, "Ekki má breyta 3. tilraun eftir að hún er skráð.");
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesALighterWeightAndKeepsTheRule_WhenConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[190m, 60m, 120m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: false)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 187.5m, Confirmed: true));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(meet)).Current!.Weight.ShouldBe(187.5m);
+        (await ActionsAsync(lifters[0].ParticipationId))[^1].RulesBroken.ShouldBe("LighterThanFailed");
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesAChangedSecondAttemptAndKeepsTheRule_WhenConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 105m))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 107.5m, Confirmed: true));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(meet)).Current!.Weight.ShouldBe(107.5m);
+        (await ActionsAsync(lifters[0].ParticipationId))[^1].RulesBroken.ShouldBe("SavedAttemptChanged");
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesAnOpenerChangedTooLateAndKeepsTheRule_WhenConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[1].ParticipationId, Discipline.Squat, 1, 85m, Confirmed: true));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ActionsAsync(lifters[1].ParticipationId))[^1].RulesBroken.ShouldBe("OpenerTooLate");
+    }
+
+    [Fact]
+    public async Task Mark_RefusesAWeightBelowAnEarlierRound_WhenOnlyAnotherRuleWasConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 96m, Confirmed: true))).EnsureSuccessStatusCode();
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await MarkAsync(meet, await ReadAsync(meet), good: true);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!.Code.ShouldBe(ErrorCodes.MeetsAttemptOutOfOrder);
+    }
+
+    [Fact]
     public async Task RequestWeight_Warns_WhenTheOpenerIsChangedLaterThanThreeMinutesBeforeTheFirstGroupStarts()
     {
         // Arrange
@@ -323,6 +423,36 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task State_ListsTheMeetsLifts_SoTheDialogOffersOnlyContestedRacks()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[60m]], groups: 1, MeetCategory.Benchpress);
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.Lifts.ShouldBe([Discipline.Bench]);
+    }
+
+    [Fact]
+    public async Task CorrectRack_ChangesTheBenchSettings_DuringTheSquat()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        RackSettings settings = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 };
+
+        // Act
+        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings));
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        state.Position!.Discipline.ShouldBe(Discipline.Squat);
+        state.Table.ShouldHaveSingleItem().Settings.ShouldBe(settings);
+    }
+
+    [Fact]
     public async Task ExtraAttempt_TakesBackTheAttempt_AndTheLifterRepeatsTheRoundAtItsEnd()
     {
         // Arrange
@@ -359,6 +489,50 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         state.Current!.ParticipationId.ShouldBe(first);
         state.Next.ShouldHaveSingleItem().ParticipationId.ShouldNotBe(first);
+    }
+
+    [Fact]
+    public async Task ExtraAttempt_RepeatsTheLastLiftOfAGroupsLift_BeforeTheNextLiftHasAMark()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 130m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Squat, 3);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        PlatformState last = await ReadAsync(meet);
+        int lastLifter = last.Current!.ParticipationId;
+        (await MarkAsync(meet, last, good: true)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await PostAsync(meet, "extra-attempts", new LiftCommand(lastLifter, Discipline.Squat, 3));
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        state.Position!.Discipline.ShouldBe(Discipline.Squat);
+        state.Position.Round.ShouldBe((short)3);
+        state.Current!.ParticipationId.ShouldBe(lastLifter);
+    }
+
+    [Fact]
+    public async Task ExtraAttempt_IsRefused_OnceTheNextLiftHasAMark()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 130m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Squat, 3);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        PlatformState last = await ReadAsync(meet);
+        int lastLifter = last.Current!.ParticipationId;
+        (await MarkAsync(meet, last, good: true)).EnsureSuccessStatusCode();
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await PostAsync(meet, "extra-attempts", new LiftCommand(lastLifter, Discipline.Squat, 3));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        ErrorResponse error = (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!;
+        error.Code.ShouldBe(ErrorCodes.PlatformsExtraAttemptNotAllowed);
+        (await AttemptAsync(lastLifter, Discipline.Squat, 3)).Good.ShouldBeTrue();
     }
 
     [Fact]
@@ -561,6 +735,26 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task Undo_PassesOverACorrectionOfAnAttemptDeletedOnTheResultsPage()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: false)).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/attempts", new CorrectAttemptCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 100m, Good: true))).EnsureSuccessStatusCode();
+        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
+        (await _admin.DeleteAsync($"/meets/{meetId}/participants/{lifters[0].ParticipationId}/attempts/{(int)Discipline.Squat}/1", CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await UndoAsync(meet);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        List<PlatformAction> actions = await ActionsAsync(lifters[0].ParticipationId);
+        actions.Single(a => a.Kind == PlatformActionKind.Mark).UndoneAt.ShouldNotBeNull();
+        actions.Single(a => a.Kind == PlatformActionKind.CorrectAttempt).UndoneAt.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Undo_ReturnsConflict_WhenNothingIsLeftToUndo()
     {
         // Arrange
@@ -654,10 +848,10 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
 
     // A meet ongoing today with one platform. Each lifter is weighed in with the given openers, in lift order; with two
     // groups the second lifter lifts in group 2, and lot numbers follow the lifters' order.
-    private async Task<(string Meet, List<Lifter> Lifters)> RunningMeetAsync(decimal[][] openers, int groups)
+    private async Task<(string Meet, List<Lifter> Lifters)> RunningMeetAsync(decimal[][] openers, int groups, MeetCategory category = MeetCategory.Powerlifting)
     {
         int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
-        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin, meetTypeId: (int)category);
         List<(string Slug, decimal Limit)> registered = [];
 
         for (int i = 0; i < openers.Length; i++)
@@ -667,7 +861,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
             registered.Add((slug, limit));
         }
 
-        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 10);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 10, meetTypeId: (int)category);
         (await _operator.PostAsync($"/meets/{meet}/preparation/lots", null, CancellationToken.None)).EnsureSuccessStatusCode();
         (await _operator.PostAsync($"/meets/{meet}/preparation/groups/proposal", null, CancellationToken.None)).EnsureSuccessStatusCode();
 
@@ -685,9 +879,9 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
             (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([registered[1].Slug], groupId), CancellationToken.None)).EnsureSuccessStatusCode();
         }
 
-        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 0);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 0, meetTypeId: (int)category);
 
-        Discipline[] lifts = [Discipline.Squat, Discipline.Bench, Discipline.Deadlift];
+        IReadOnlyList<Discipline> lifts = category.GetDisciplines();
         List<Lifter> lifters = [];
 
         for (int i = 0; i < registered.Count; i++)

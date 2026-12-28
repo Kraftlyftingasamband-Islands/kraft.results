@@ -104,6 +104,44 @@ internal sealed class LivePlatformCommands(
         slot.Round == LastRound
         && (slot.Discipline == Discipline.Deadlift || (slot.Discipline == Discipline.Bench && live.Key.Meet.Category == MeetCategory.Benchpress));
 
+    // An action of a lifter since moved out of the platform's groups, or whose attempt was since deleted or typed on the
+    // results page, no longer bears on the platform and is passed over, so undo is never blocked by it.
+    private static bool CanUndo(LivePlatform live, PlatformAction action)
+    {
+        if (action.ParticipationId is not int id || live.Find(id) is null)
+        {
+            return false;
+        }
+
+        return action switch
+        {
+            { Kind: PlatformActionKind.CorrectAttempt, Discipline: Discipline discipline, Round: short round } => live.AttemptAt(id, discipline, round) is not null,
+            { Kind: PlatformActionKind.ExtraAttempt, Discipline: Discipline discipline, Round: short round } => live.AttemptAt(id, discipline, round) is null,
+            { Kind: PlatformActionKind.CorrectRack } => LifterRackSettings.Create(action.Old<RackSettings>(), [.. live.Disciplines]).IsSuccess,
+            _ => true,
+        };
+    }
+
+    // Offered in the current group's current lift, for the current round, or for the round just finished while the
+    // next has no mark yet. Once a group's last lift of round 3 is marked the platform moves on, so that round stays
+    // open until the next mark on the platform.
+    private static bool IsExtraAttemptOffered(LivePlatform live, Participation participation, LiftCommand command)
+    {
+        if (live.Order.Position is OrderPosition position
+            && position.Discipline == command.Discipline
+            && position.Group.GroupId == participation.LiftingGroupId)
+        {
+            return command.Round == position.Round
+                || (command.Round + 1 == position.Round && live.LastOnTheBar(position) is null);
+        }
+
+        return command.Round == LastRound
+            && live.LastMark() is Attempt last
+            && last.Discipline == command.Discipline
+            && last.Round == LastRound
+            && live.Find(last.ParticipationId)?.LiftingGroupId == participation.LiftingGroupId;
+    }
+
     private static Attempt? LatestBefore(Participation participation, Discipline discipline, short round) =>
         participation.Attempts.Where(a => a.Discipline == discipline && a.Round < round).MaxBy(a => a.Round);
 
@@ -148,14 +186,8 @@ internal sealed class LivePlatformCommands(
                 live.Platform.Restore(action.Old<PlatformClock>(), now);
                 return Result.Success();
             case PlatformActionKind.CorrectRack:
-                Result<LifterRackSettings> settings = LifterRackSettings.Create(action.Old<RackSettings>(), [.. live.Disciplines]);
-
-                if (settings.IsFailure)
-                {
-                    return settings.Error;
-                }
-
-                participation.ChangeRackSettings(settings.FromResult(), user.Username);
+                LifterRackSettings settings = LifterRackSettings.Create(action.Old<RackSettings>(), [.. live.Disciplines]).FromResult();
+                participation.ChangeRackSettings(settings, user.Username);
                 return Result.Success();
             default:
                 return Result.Success();
@@ -243,21 +275,7 @@ internal sealed class LivePlatformCommands(
     // The rules on the weight itself: steps of 2.5 kg, progression in the lift, and the rising bar in the round.
     private async Task<List<BrokenRule>> WeightRulesAsync(LivePlatform live, Participation participation, LiftSlot slot, decimal weight, CancellationToken cancellationToken)
     {
-        List<BrokenRule> rules = [];
-        Attempt? earlier = LatestBefore(participation, slot.Discipline, slot.Round);
-        bool needsRecord = !WeightRules.IsMultiple(weight)
-            || (earlier is { Good: true } && weight < earlier.Weight + WeightRules.Step && weight >= earlier.Weight);
-        bool isRecordAttempt = needsRecord && await recordAttempts.IsRecordAttemptAsync(participation.ParticipationId, slot.Discipline, weight, cancellationToken);
-
-        if (!WeightRules.IsMultiple(weight) && !isRecordAttempt)
-        {
-            rules.Add(WeightRules.NotMultiple(weight));
-        }
-
-        if (earlier is not null && WeightRules.AgainstEarlier(weight, earlier.Weight, earlier.Good, isRecordAttempt) is BrokenRule progression)
-        {
-            rules.Add(progression);
-        }
+        List<BrokenRule> rules = await StepRulesAsync(participation, slot.Discipline, slot.Round, weight, cancellationToken);
 
         if (live.Order.Position is OrderPosition position
             && position.Discipline == slot.Discipline
@@ -267,6 +285,29 @@ internal sealed class LivePlatformCommands(
             && weight < bar.Weight)
         {
             rules.Add(WeightRules.LighterThanBar(weight, bar.Weight));
+        }
+
+        return rules;
+    }
+
+    // Steps of 2.5 kg and progression against the latest earlier judged attempt of the lift; a record attempt is exempt
+    // from both steps.
+    private async Task<List<BrokenRule>> StepRulesAsync(Participation participation, Discipline discipline, short round, decimal weight, CancellationToken cancellationToken)
+    {
+        List<BrokenRule> rules = [];
+        Attempt? earlier = LatestBefore(participation, discipline, round);
+        bool needsRecord = !WeightRules.IsMultiple(weight)
+            || (earlier is { Good: true } && weight < earlier.Weight + WeightRules.Step && weight >= earlier.Weight);
+        bool isRecordAttempt = needsRecord && await recordAttempts.IsRecordAttemptAsync(participation.ParticipationId, discipline, weight, cancellationToken);
+
+        if (!WeightRules.IsMultiple(weight) && !isRecordAttempt)
+        {
+            rules.Add(WeightRules.NotMultiple(weight));
+        }
+
+        if (earlier is not null && WeightRules.AgainstEarlier(weight, earlier.Weight, earlier.Good, isRecordAttempt) is BrokenRule progression)
+        {
+            rules.Add(progression);
         }
 
         return rules;
@@ -292,10 +333,10 @@ internal sealed class LivePlatformCommands(
             participation.RequestWeight(command.Discipline, command.Round, current.Weight, user.Username, now);
         }
 
-        // A weight the table confirmed against the rules is lifted as confirmed, and so is any later round of the lift
-        // once an earlier one was confirmed: a round that follows a confirmed lighter one may fall below the round before.
+        // A weight the table confirmed against the order of rounds is lifted as confirmed, and so is any later round of
+        // the lift once an earlier one was: a round that follows a confirmed lighter one may fall below the round before.
         bool confirmed = live.Actions.Any(a => a.Kind is PlatformActionKind.Weight or PlatformActionKind.CorrectAttempt
-            && a.RulesBroken is not null
+            && a.BrokeAny(WeightRules.OrderCodes)
             && a.ParticipationId == slot.ParticipationId
             && a.Discipline == slot.Discipline
             && a.Round <= slot.Round);
@@ -325,19 +366,7 @@ internal sealed class LivePlatformCommands(
             return LivePlatformErrors.AttemptNotMarked;
         }
 
-        List<BrokenRule> rules = [];
-        Attempt? earlier = LatestBefore(participation, command.Discipline, command.Round);
-        bool isRecordAttempt = await recordAttempts.IsRecordAttemptAsync(participation.ParticipationId, command.Discipline, command.Weight, cancellationToken);
-
-        if (!WeightRules.IsMultiple(command.Weight) && !isRecordAttempt)
-        {
-            rules.Add(WeightRules.NotMultiple(command.Weight));
-        }
-
-        if (earlier is not null && WeightRules.AgainstEarlier(command.Weight, earlier.Weight, earlier.Good, isRecordAttempt) is BrokenRule progression)
-        {
-            rules.Add(progression);
-        }
+        List<BrokenRule> rules = await StepRulesAsync(participation, command.Discipline, command.Round, command.Weight, cancellationToken);
 
         if (EarliestAfter(participation, command.Discipline, command.Round) is Attempt later && later.Weight < command.Weight)
         {
@@ -395,13 +424,7 @@ internal sealed class LivePlatformCommands(
             return LivePlatformErrors.AttemptNotMarked;
         }
 
-        // Offered in the current group's current lift, for the current round, or for the round just finished while the
-        // next has no mark yet.
-        if (live.Order.Position is not OrderPosition position
-            || position.Discipline != command.Discipline
-            || position.Group.GroupId != participation.LiftingGroupId
-            || !(command.Round == position.Round
-                || (command.Round + 1 == position.Round && live.LastOnTheBar(position) is null)))
+        if (!IsExtraAttemptOffered(live, participation, command))
         {
             return LivePlatformErrors.ExtraAttemptNotAllowed;
         }
@@ -484,13 +507,10 @@ internal sealed class LivePlatformCommands(
         return Result.Success();
     }
 
-    // Undo restores what the action's OldValue holds; a restored attempt passes the order rule as confirmed. An action
-    // of a lifter since moved out of the platform's groups no longer bears on the platform and is passed over.
+    // Undo restores what the action's OldValue holds; a restored attempt passes the order rule as confirmed.
     private async Task<Result> UndoAsync(LivePlatform live, User user, DateTime now, CancellationToken cancellationToken)
     {
-        PlatformAction? action = live.Actions.LastOrDefault(a => a.CreatedAt >= now.Date
-            && a.ParticipationId is int id
-            && live.Find(id) is not null);
+        PlatformAction? action = live.Actions.LastOrDefault(a => a.CreatedAt >= now.Date && CanUndo(live, a));
 
         if (action is null)
         {
@@ -550,11 +570,7 @@ internal sealed class LivePlatformCommands(
                 ResultInputs inputs = await resultCascade.ResolveInputsAsync(participation.MeetId, participation.AthleteId, cancellationToken);
                 return participation.RecordAttempt(slot.Discipline, slot.Round, taken.Weight, taken.Good, user.Username, inputs, taken.JudgedAt, AttemptOrder.Confirmed);
             case PlatformActionKind.CorrectAttempt:
-                if (live.AttemptAt(slot.ParticipationId, slot.Discipline, slot.Round) is not Attempt corrected)
-                {
-                    return LivePlatformErrors.AttemptNotMarked;
-                }
-
+                Attempt corrected = live.AttemptAt(slot.ParticipationId, slot.Discipline, slot.Round)!;
                 AttemptValue previous = action.Old<AttemptValue>();
                 ResultInputs correctionInputs = await resultCascade.ResolveInputsAsync(participation.MeetId, participation.AthleteId, cancellationToken);
                 return participation.UpdateAttempt(corrected, previous.Weight, previous.Good, user.Username, correctionInputs, AttemptOrder.Confirmed);

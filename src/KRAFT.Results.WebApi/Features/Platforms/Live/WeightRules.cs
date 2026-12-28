@@ -17,6 +17,9 @@ internal static class WeightRules
 
     internal static BrokenRule ThirdChangedAgain { get; } = new("ThirdChangedAgain", "Ekki má breyta 3. tilraun aftur.");
 
+    // The rules whose confirmation lets an attempt fall below an earlier round or above a later one.
+    internal static IReadOnlySet<string> OrderCodes { get; } = new HashSet<string>(StringComparer.Ordinal) { "TooSmallStep", "LighterThanFailed", "HeavierThanLater" };
+
     internal static BrokenRule NotMultiple(decimal weight) =>
         new("NotMultiple", $"{Kg(weight)} er ekki margfeldi af 2,5 kg.");
 

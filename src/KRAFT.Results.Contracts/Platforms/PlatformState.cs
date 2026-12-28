@@ -3,7 +3,8 @@ namespace KRAFT.Results.Contracts.Platforms;
 // The whole state of a running platform, for /meets/{slug}/platforms/{number} and its stream (DOMAIN.md § Running a
 // platform). Position and Current are null once the platform is finished; Current is also null while every lifter
 // left in the round has no opener. Next is the rest of the round in order. Clock is set from "Stöng tilbúin" until the
-// lift is marked. ServerNow lets a screen count the clocks down by the server's time.
+// lift is marked. Lifts are the meet's lifts, in order. ServerNow lets a screen count the clocks down by the server's
+// time.
 public sealed record class PlatformState(
     string MeetSlug,
     string MeetTitle,
@@ -16,4 +17,5 @@ public sealed record class PlatformState(
     IReadOnlyList<MissingOpener> MissingOpeners,
     IReadOnlyList<PendingNextWeight> PendingWeights,
     IReadOnlyList<PlatformTableRow> Table,
+    IReadOnlyList<Discipline> Lifts,
     DateTime ServerNow);

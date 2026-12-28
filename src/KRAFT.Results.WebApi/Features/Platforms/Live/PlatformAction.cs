@@ -66,6 +66,9 @@ internal sealed class PlatformAction
             CreatedAt = now,
         };
 
+    internal bool BrokeAny(IReadOnlySet<string> codes) =>
+        RulesBroken is not null && RulesBroken.Split(',').Any(codes.Contains);
+
     internal T Old<T>() => JsonSerializer.Deserialize<T>(OldValue!, JsonSerializerOptions.Web)!;
 
     internal T New<T>() => JsonSerializer.Deserialize<T>(NewValue!, JsonSerializerOptions.Web)!;

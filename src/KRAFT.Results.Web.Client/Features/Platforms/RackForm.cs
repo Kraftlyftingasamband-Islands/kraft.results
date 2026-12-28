@@ -6,7 +6,7 @@ using KRAFT.Results.Contracts.Platforms;
 
 namespace KRAFT.Results.Web.Client.Features.Platforms;
 
-// The rack fields of the correction dialog for the current lift; the other lift's settings stay as they are.
+// The rack fields of the correction dialog for one lift; the other lift's settings stay as they are.
 internal sealed class RackForm
 {
     internal string? Height { get; set; }
