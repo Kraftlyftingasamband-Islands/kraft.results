@@ -29,6 +29,10 @@ public static class DisplayFormat
     public static string AxisTick(decimal value) =>
         value.ToString("0.##", IcelandicCulture);
 
+    // A disc's weight as written on it: no trailing zeros (25, 2,5, 1,25).
+    public static string DiscWeight(decimal value) =>
+        value.ToString("0.##", IcelandicCulture);
+
     public static string SvgNumber(double value) =>
         value.ToString("0.##", CultureInfo.InvariantCulture);
 

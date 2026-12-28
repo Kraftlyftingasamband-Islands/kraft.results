@@ -1,5 +1,6 @@
 using Bunit;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.Web.Client.Features.Displays;
 
@@ -253,10 +254,10 @@ public sealed class AudienceDisplayPageTests : IDisposable
     }
 
     private static DisplayLifter Lifter(string name, decimal weight, bool?[] marks, int? current, string gender = "f") =>
-        new(name, gender, "Breiðablik", weight, [.. marks.Select((m, i) => new DisplayAttemptMark((short)(i + 1), m, i + 1 == current))], false);
+        new(name, gender, "Breiðablik", weight, [.. marks.Select((m, i) => new DisplayAttemptMark((short)(i + 1), m, i + 1 == current))], false, Discipline.Squat, RackSettings.None);
 
     private static DisplayState State(DisplayLifter? current, AttemptClock? clock = null, DisplayMark? mark = null) =>
-        new("Bikarmót", 1, current, false, clock, new DisplayNextLifter("Tinna Rúnarsdóttir", "f", 265m), mark, null, Now);
+        new("Bikarmót", 1, current, false, clock, new DisplayNextLifter("Tinna Rúnarsdóttir", "f", 265m), mark, null, Now, []);
 
     private IRenderedComponent<AudienceDisplayPage> Render() =>
         _context.Render<AudienceDisplayPage>(p => p.Add(c => c.Key, DisplayApi.Key));
