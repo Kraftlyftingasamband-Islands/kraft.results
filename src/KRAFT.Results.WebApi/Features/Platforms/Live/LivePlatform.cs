@@ -1,6 +1,7 @@
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
@@ -182,8 +183,9 @@ internal sealed class LivePlatform
             now);
     }
 
-    // What the venue's displays show (DOMAIN.md § Displays). isRecordAttempt is worked out from the records by the caller.
-    internal DisplayState ToDisplay(DateTime now, bool isRecordAttempt)
+    // What the venue's displays show (DOMAIN.md § Displays). The record and the place a good lift would give are worked
+    // out by the caller, as they need lifters and records beyond the platform.
+    internal DisplayState ToDisplay(DateTime now, decimal? currentRecord, int? placeIfGood)
     {
         OrderPosition? position = Order.Position;
         AttemptClock? clock = CurrentClock;
@@ -194,7 +196,7 @@ internal sealed class LivePlatform
         if (position is not null && Order.Current is RoundEntry entry)
         {
             Participation lifter = _participations[entry.Lifter.ParticipationId];
-            current = ToDisplayLifter(lifter, entry.Weight, position.Discipline, position.Round, isRecordAttempt);
+            current = ToDisplayLifter(lifter, entry.Weight, position.Discipline, position.Round, isCurrent: true, currentRecord, placeIfGood);
             upcoming = Upcoming(entry, position, now);
             isWaiting = clock is null && !_participations.Values
                 .Where(p => p.LiftingGroupId == position.Group.GroupId)
@@ -203,30 +205,86 @@ internal sealed class LivePlatform
         }
 
         DisplayMark? lastMark = LastMark() is Attempt mark && Find(mark.ParticipationId) is Participation marked
-            ? new DisplayMark(ToDisplayLifter(marked, mark.Weight, mark.Discipline, currentRound: null, isRecordAttempt: false), mark.Good, mark.JudgedAt!.Value)
+            ? new DisplayMark(ToDisplayLifter(marked, mark.Weight, mark.Discipline, mark.Round, isCurrent: false, currentRecord: null, placeIfGood: null), mark.Good, mark.JudgedAt!.Value)
             : null;
 
-        DisplayNextLifter? next = upcoming.Count > 0 ? new DisplayNextLifter(upcoming[0].Name, upcoming[0].Gender, upcoming[0].Weight) : null;
+        DisplayNextLifter? next = upcoming.Count > 0 ? new DisplayNextLifter(upcoming[0].ParticipationId, upcoming[0].Name, upcoming[0].Gender, upcoming[0].Weight) : null;
         DisplayWarmup? warmup = position is null ? null : Warmup(position);
 
-        return new DisplayState(Key.Meet.Title, Platform.Number, current, isWaiting, clock, next, lastMark, warmup, now, upcoming);
+        // Before the platform's first lift and once it is finished, the board is empty.
+        List<DisplayRow> rows = position is null || current is null || lastMark is null ? [] : DisplayRows(position.Group.GroupId);
+
+        return new DisplayState(Key.Meet.Title, Platform.Number, current, isWaiting, clock, next, lastMark, warmup, now, upcoming, Disciplines, Key.Meet.CalcPlaces, rows);
     }
 
     private static string NameOf(Participation participation) => $"{participation.Athlete.Firstname} {participation.Athlete.Lastname}";
 
     private static int? Lot(int lotNo) => lotNo > 0 ? lotNo : null;
 
-    private static DisplayLifter ToDisplayLifter(Participation participation, decimal weight, Discipline discipline, short? currentRound, bool isRecordAttempt)
+    private static DisplayLifter ToDisplayLifter(
+        Participation participation,
+        decimal weight,
+        Discipline discipline,
+        short round,
+        bool isCurrent,
+        decimal? currentRecord,
+        int? placeIfGood)
     {
         List<DisplayAttemptMark> attempts = [];
 
-        for (short round = LiftingOrder.FirstRound; round <= LiftingOrder.LastRound; round++)
+        for (short r = LiftingOrder.FirstRound; r <= LiftingOrder.LastRound; r++)
         {
-            Attempt? attempt = participation.Attempts.FirstOrDefault(a => a.Discipline == discipline && a.Round == round);
-            attempts.Add(new DisplayAttemptMark(round, attempt?.Good, round == currentRound));
+            Attempt? attempt = participation.Attempts.FirstOrDefault(a => a.Discipline == discipline && a.Round == r);
+            attempts.Add(new DisplayAttemptMark(r, attempt?.Good, isCurrent && r == round));
         }
 
-        return new DisplayLifter(NameOf(participation), participation.Athlete.Gender.Value, participation.Club?.Title, weight, attempts, isRecordAttempt, discipline, SettingsOf(participation));
+        return new DisplayLifter(
+            participation.ParticipationId,
+            NameOf(participation),
+            participation.Athlete.Gender.Value,
+            participation.Club?.Title,
+            participation.Club?.TitleShort,
+            participation.Club?.LogoImageFilename,
+            participation.WeightCategory.Title,
+            discipline,
+            round,
+            weight,
+            attempts,
+            currentRecord,
+            placeIfGood,
+            SettingsOf(participation));
+    }
+
+    // The group's lifters by ranking group (DOMAIN.md § Result modes), in weight class order, then by stored place;
+    // those without a place follow by total and lot.
+    private List<DisplayRow> DisplayRows(int groupId)
+    {
+        bool byAgeClass = Key.Meet.ResultModeId != (int)ResultMode.AgeCategoriesAndOpen;
+
+        return _participations.Values
+            .Where(p => p.LiftingGroupId == groupId)
+            .OrderBy(p => p.WeightCategory.Gender.Value)
+            .ThenBy(p => p.WeightCategory.MinWeight)
+            .ThenBy(p => p.WeightCategoryId)
+            .ThenBy(p => byAgeClass ? p.AgeCategoryId : 0)
+            .ThenBy(p => p.Place > 0 ? 0 : 1)
+            .ThenBy(p => p.Place)
+            .ThenByDescending(p => p.Total)
+            .ThenBy(p => p.LotNo > 0 ? 0 : 1)
+            .ThenBy(p => p.LotNo)
+            .ThenBy(p => p.ParticipationId)
+            .Select(p => new DisplayRow(
+                p.ParticipationId,
+                Lot(p.LotNo),
+                NameOf(p),
+                p.Athlete.Gender.Value,
+                p.Club?.TitleShort,
+                p.WeightCategory.Title,
+                byAgeClass ? p.AgeCategory.Slug : null,
+                [.. Disciplines.SelectMany(d => Cells(p, d).Select(c => new DisplayRowAttempt(d, c.Round, c.Skipped ? null : c.Weight, c.Good)))],
+                p.Total,
+                p.Place))
+            .ToList();
     }
 
     private List<PlatformAttemptCell> Cells(Participation participation, Discipline discipline)
@@ -268,7 +326,7 @@ internal sealed class LivePlatform
             }
 
             Participation lifter = _participations[next.Lifter.ParticipationId];
-            upcoming.Add(new DisplayUpcomingLifter(next.Lifter.Name, lifter.Athlete.Gender.Value, next.Weight, nextAt.Discipline, SettingsOf(lifter)));
+            upcoming.Add(new DisplayUpcomingLifter(next.Lifter.ParticipationId, next.Lifter.Name, lifter.Athlete.Gender.Value, next.Weight, nextAt.Discipline, SettingsOf(lifter)));
             entry = next;
             at = nextAt;
         }

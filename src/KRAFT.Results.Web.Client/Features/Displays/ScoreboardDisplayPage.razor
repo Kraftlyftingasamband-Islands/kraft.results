@@ -1,0 +1,313 @@
+@page "/displays/{key}/scoreboard"
+
+@layout DisplayLayout
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Features.Platforms
+
+@implements IDisposable
+
+@inject DisplayFeed DisplayFeed
+@inject TimeProvider TimeProvider
+
+<PageTitle>@(_state is null ? "Skjár" : $"Stigatafla, pallur {_state.PlatformNumber}")</PageTitle>
+
+<div class="sb-root" data-reconnect="auto">
+    <div class="sb-screen">
+        @if (_gone)
+        {
+            <div class="sb-s sb-s--message">
+                <p class="sb-message">@DisplayText.Gone</p>
+            </div>
+        }
+        else if (_state is null)
+        {
+            <div class="sb-s sb-s--message"></div>
+        }
+        else if (Verdict is DisplayMark mark)
+        {
+            @Screen(mark.Lifter, mark.Good ? "sb-top--good" : "sb-top--bad", mark.Good ? DisplayText.GoodLift : DisplayText.FailedLift, isVerdict: true)
+        }
+        else if (_state.Current is DisplayLifter current)
+        {
+            @Screen(current, null, null, isVerdict: false)
+        }
+        else
+        {
+            <div class="sb-s sb-s--message">
+                <h1 class="sb-title">@_state.MeetTitle</h1>
+            </div>
+        }
+        <div class="sb-lost" role="status" hidden="@(!_lost)">@DisplayText.ConnectionLost</div>
+    </div>
+</div>
+
+@code {
+    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
+
+    private DisplayState? _state;
+    private bool _gone;
+    private bool _lost;
+    private DateTime? _seenMarkAt;
+    private DisplayMark? _verdict;
+    private DateTimeOffset _verdictUntil;
+    private TimeSpan _serverOffset;
+    private IDisposable? _watch;
+    private PeriodicTimer? _ticker;
+
+    [Parameter]
+    public string Key { get; set; } = string.Empty;
+
+    // The white or red band after a mark, for as long as the audience screen shows it.
+    private DisplayMark? Verdict => _verdict is not null && _state?.Clock is null && TimeProvider.GetUtcNow() < _verdictUntil ? _verdict : null;
+
+    private TimeSpan Remaining =>
+        _state?.Clock is AttemptClock clock ? clock.StartedAt + Minute - (clock.StoppedAt ?? TimeProvider.GetUtcNow().UtcDateTime + _serverOffset) : Minute;
+
+    public void Dispose()
+    {
+        _watch?.Dispose();
+        _ticker?.Dispose();
+    }
+
+    protected override void OnInitialized()
+    {
+        _watch = DisplayFeed.Watch(Key, OnFeedAsync);
+        _ticker = new PeriodicTimer(TimeSpan.FromMilliseconds(250), TimeProvider);
+        _ = TickAsync(_ticker);
+    }
+
+    private static string AttemptClass(DisplayRowAttempt attempt, bool isNow) => attempt switch
+    {
+        { Good: true } => "sb-a--good",
+        { Good: false } => "sb-a--bad",
+        _ when isNow => "sb-a--now",
+        _ => "sb-a--pending",
+    };
+
+    private static string? RowClass(bool isCurrent, bool isNext)
+    {
+        if (isCurrent)
+        {
+            return "sb-row--current";
+        }
+
+        return isNext ? "sb-row--next" : null;
+    }
+
+    private RenderFragment? NextTag(bool isNext) =>
+        isNext && _state?.Next is DisplayNextLifter next ? @<span class="sb-tag">@DisplayText.Next(next.Gender)</span> : null;
+
+    // Rows of a ranking group follow its heading; a one-lift meet has a class column instead of headings.
+    private static IEnumerable<(string? Heading, DisplayRow Row)> WithHeadings(IReadOnlyList<DisplayRow> rows, bool headings)
+    {
+        string? previous = null;
+
+        foreach (DisplayRow row in rows)
+        {
+            string heading = DisplayText.RankingGroup(row.Gender, row.WeightClass, row.AgeClass);
+            yield return (headings && heading != previous ? heading : null, row);
+            previous = heading;
+        }
+    }
+
+    private RenderFragment Screen(DisplayLifter lifter, string? variant, string? verdict, bool isVerdict) => __builder =>
+    {
+        DisplayState state = _state!;
+        IReadOnlyList<Disc> discs = DiscPlan.ForSide(lifter.Weight);
+        bool oneLift = state.Disciplines.Count == 1;
+        DisplayLifter? current = isVerdict ? null : state.Current;
+        int? nextId = state.Next?.ParticipationId;
+        List<(string? Heading, DisplayRow Row)> lines = [.. WithHeadings(state.Rows, headings: !oneLift)];
+        int columns = 3 + (oneLift ? 1 : 0) + state.Disciplines.Count * 3 + 1 + (state.CalcPlaces ? 1 : 0);
+        <div class="sb-s">
+            <section class="sb-top @variant">
+                <div class="sb-bar" aria-hidden="true" style="@($"--bar-width:{DisplayFormat.SvgNumber(DiscPlan.Width(discs))}")">
+                    <i class="sb-sleeve sb-sleeve--inner"></i>
+                    @foreach (Disc disc in discs)
+                    {
+                        <i class="sb-disc" style="@($"background:{disc.Color};height:{DisplayFormat.SvgNumber(disc.Height)}em;width:{DisplayFormat.SvgNumber(disc.Width)}em")"></i>
+                    }
+                    <i class="sb-sleeve"></i>
+                </div>
+                <div class="sb-info">
+                    <div class="sb-name @DisplayText.NameSize(lifter.Name)">@lifter.Name</div>
+                    <div class="sb-meta">
+                        <span class="sb-club">
+                            @if (lifter.Club is not null)
+                            {
+                                <span class="sb-logo"><ClubLogo Filename="@lifter.ClubLogo" FallbackText="@lifter.ClubShort" Alt="" Size="ClubLogoSize.Small" /></span>
+                                @lifter.Club
+                            }
+                        </span>
+                        <span>@DisplayText.WeightClass(lifter.WeightClass)</span>
+                        <span>@DisplayText.LiftAndRound(lifter.Discipline, lifter.Round)</span>
+                    </div>
+                    <div class="sb-stake">
+                        @if (!isVerdict && lifter.CurrentRecord is decimal record)
+                        {
+                            <span class="sb-record">@DisplayText.RecordAttempt(record)</span>
+                        }
+                        @if (!isVerdict && lifter.PlaceIfGood is int place)
+                        {
+                            <span class="sb-place">@DisplayText.PlaceIfGood(place)</span>
+                        }
+                    </div>
+                </div>
+                <div class="sb-right">
+                    <div class="sb-kg">@DisplayFormat.Weight(lifter.Weight)<small>kg</small></div>
+                    @if (verdict is not null)
+                    {
+                        <div class="sb-verdict">@verdict</div>
+                    }
+                    else if (!state.IsWaiting)
+                    {
+                        <div class="sb-clock">@DisplayFormat.Countdown(Remaining)</div>
+                    }
+                </div>
+            </section>
+            @if (lines.Count > 0)
+            {
+                <section class="sb-board">
+                    <table style="@($"--rows:{lines.Count + lines.Count(l => l.Heading is not null)}")">
+                        <thead>
+                            <tr>
+                                <th class="sb-l">Nr.</th>
+                                <th class="sb-l">Nafn</th>
+                                <th class="sb-l">Félag</th>
+                                @if (oneLift)
+                                {
+                                    <th class="sb-l">Flokkur</th>
+                                    @for (int round = 1; round <= 3; round++)
+                                    {
+                                        <th>@round. tilraun</th>
+                                    }
+                                }
+                                else
+                                {
+                                    @foreach (Discipline discipline in state.Disciplines)
+                                    {
+                                        <th colspan="3">@OperatorText.LiftName(discipline)</th>
+                                    }
+                                }
+                                <th>@(oneLift ? "Besta" : "Samtala")</th>
+                                @if (state.CalcPlaces)
+                                {
+                                    <th>Sæti</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ((string? heading, DisplayRow row) in lines)
+                            {
+                                bool isCurrent = current?.ParticipationId == row.ParticipationId;
+                                bool isNext = !isCurrent && nextId == row.ParticipationId;
+                                @if (heading is not null)
+                                {
+                                    <tr class="sb-class"><td colspan="@columns">@heading</td></tr>
+                                }
+                                <tr class="@RowClass(isCurrent, isNext)">
+                                    <td class="sb-l">@row.Lot</td>
+                                    <td class="sb-l sb-nm">@row.Name@NextTag(isNext)</td>
+                                    <td class="sb-l">@row.ClubShort</td>
+                                    @if (oneLift)
+                                    {
+                                        <td class="sb-l">@($"{row.WeightClass} kg")</td>
+                                    }
+                                    @foreach (DisplayRowAttempt attempt in row.Attempts)
+                                    {
+                                        bool isNow = isCurrent && attempt.Discipline == current!.Discipline && attempt.Round == current.Round;
+                                        <td class="@(attempt.Round == 1 ? "sb-gap" : null)">
+                                            @if (attempt.Weight is decimal weight)
+                                            {
+                                                <span class="sb-a @AttemptClass(attempt, isNow)">@DisplayFormat.Weight(weight)</span>
+                                            }
+                                        </td>
+                                    }
+                                    <td class="sb-t sb-gap">@(row.Total > 0 ? DisplayFormat.Weight(row.Total) : null)</td>
+                                    @if (state.CalcPlaces)
+                                    {
+                                        <td class="sb-t">@(row.Place > 0 ? row.Place : null)</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+            }
+        </div>
+    };
+
+    private Task OnFeedAsync(DisplayFeedEvent feedEvent) => InvokeAsync(() =>
+    {
+        if (feedEvent.IsGone)
+        {
+            _gone = true;
+            _lost = false;
+        }
+        else if (feedEvent.State is DisplayState state)
+        {
+            Apply(state);
+            _lost = false;
+        }
+        else
+        {
+            _lost = true;
+        }
+
+        StateHasChanged();
+    });
+
+    private void Apply(DisplayState state)
+    {
+        DisplayState? previous = _state;
+        _serverOffset = state.ServerNow - TimeProvider.GetUtcNow().UtcDateTime;
+        _state = state;
+        _gone = false;
+
+        if (state.LastMark is not DisplayMark mark)
+        {
+            return;
+        }
+
+        bool isNew = _seenMarkAt is null || mark.JudgedAt > _seenMarkAt;
+
+        // The first state only tells which mark is old; a mark seen later is new.
+        if (previous is not null && isNew)
+        {
+            _verdict = mark;
+            _verdictUntil = TimeProvider.GetUtcNow() + AudienceDisplayPage.VerdictTime;
+        }
+
+        if (isNew)
+        {
+            _seenMarkAt = mark.JudgedAt;
+        }
+    }
+
+    private async Task TickAsync(PeriodicTimer ticker)
+    {
+        try
+        {
+            while (await ticker.WaitForNextTickAsync())
+            {
+                if (_state?.Clock is not null || _verdict is not null)
+                {
+                    if (_verdict is not null && Verdict is null)
+                    {
+                        _verdict = null;
+                    }
+
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page closed.
+        }
+    }
+}

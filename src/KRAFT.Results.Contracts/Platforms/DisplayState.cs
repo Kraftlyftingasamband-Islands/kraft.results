@@ -5,6 +5,7 @@ namespace KRAFT.Results.Contracts.Platforms;
 // screen shows the lifter without a clock. Clock is set from "Stöng tilbúin" until the lift is marked. LastMark is the
 // newest judged attempt on the platform. Warmup is null once the platform is finished. ServerNow lets a screen count the
 // clock down by the server's time. Upcoming is up to two lifters after the current one, in order; the first is Next.
+// Rows are the current group's lifters, grouped by ranking group and ordered by place; empty when no group is lifting.
 public sealed record class DisplayState(
     string MeetTitle,
     int PlatformNumber,
@@ -15,4 +16,7 @@ public sealed record class DisplayState(
     DisplayMark? LastMark,
     DisplayWarmup? Warmup,
     DateTime ServerNow,
-    IReadOnlyList<DisplayUpcomingLifter> Upcoming);
+    IReadOnlyList<DisplayUpcomingLifter> Upcoming,
+    IReadOnlyList<Discipline> Disciplines,
+    bool CalcPlaces,
+    IReadOnlyList<DisplayRow> Rows);

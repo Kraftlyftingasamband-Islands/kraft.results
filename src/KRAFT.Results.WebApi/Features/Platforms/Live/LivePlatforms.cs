@@ -48,6 +48,8 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
         IQueryable<Participation> participations = dbContext.Set<Participation>()
             .Include(p => p.Athlete)
             .Include(p => p.Club)
+            .Include(p => p.WeightCategory)
+            .Include(p => p.AgeCategory)
             .Include(p => p.Attempts)
             .Include(p => p.RequestedWeights)
             .AsSplitQuery();

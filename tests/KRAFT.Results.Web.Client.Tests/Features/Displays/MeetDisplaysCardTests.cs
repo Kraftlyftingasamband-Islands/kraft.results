@@ -52,8 +52,8 @@ public sealed class MeetDisplaysCardTests : IDisposable
         cut.FindAll(".displays-card-row").ShouldHaveSingleItem();
         cut.FindAll(".displays-card-platform").ShouldBeEmpty();
         AngleSharp.Dom.IElement[] links = [.. cut.FindAll(".displays-card-btn")];
-        links.Select(l => (l.TextContent, l.GetAttribute("href"))).ShouldBe([("Stjórnborð", $"/meets/{Slug}/platforms/1"), ("Áhorfendur", "/displays/key-one/audience"), ("Upphitun", "/displays/key-one/warmup"), ("Hleðsla", "/displays/key-one/loaders")]);
-        links.Skip(1).Select(l => (l.GetAttribute("target"), l.GetAttribute("rel"))).ShouldBe([("_blank", "noopener noreferrer"), ("_blank", "noopener noreferrer"), ("_blank", "noopener noreferrer")]);
+        links.Select(l => (l.TextContent, l.GetAttribute("href"))).ShouldBe([("Stjórnborð", $"/meets/{Slug}/platforms/1"), ("Áhorfendur", "/displays/key-one/audience"), ("Upphitun", "/displays/key-one/warmup"), ("Hleðsla", "/displays/key-one/loaders"), ("Stigatafla", "/displays/key-one/scoreboard")]);
+        links.Skip(1).Select(l => (l.GetAttribute("target"), l.GetAttribute("rel"))).ShouldBe([("_blank", "noopener noreferrer"), ("_blank", "noopener noreferrer"), ("_blank", "noopener noreferrer"), ("_blank", "noopener noreferrer")]);
     }
 
     [Fact]
@@ -129,6 +129,7 @@ public sealed class MeetDisplaysCardTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".displays-card-btn").Select(l => l.GetAttribute("href")).ShouldContain("/displays/renewed-2/audience"));
+        cut.FindAll(".displays-card-btn").Select(l => l.GetAttribute("href")).ShouldContain("/displays/renewed-2/scoreboard");
         _api.Renewed.ShouldBe([$"/meets/{Slug}/platforms/2/display-key/renewal"]);
         cut.FindAll(".displays-card-btn").Select(l => l.GetAttribute("href")).ShouldContain("/displays/key-one/audience");
     }

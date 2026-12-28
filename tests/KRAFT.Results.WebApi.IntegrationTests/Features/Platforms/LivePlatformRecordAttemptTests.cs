@@ -143,7 +143,7 @@ public sealed class LivePlatformRecordAttemptTests(CollectionFixture fixture) : 
         DisplayState state = (await _admin.GetFromJsonAsync<DisplayState>($"/displays/{key}", CancellationToken.None))!;
 
         // Assert
-        state.Current!.IsRecordAttempt.ShouldBeTrue();
+        state.Current!.CurrentRecord.ShouldBe(SquatRecord);
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class LivePlatformRecordAttemptTests(CollectionFixture fixture) : 
         DisplayState state = (await _admin.GetFromJsonAsync<DisplayState>($"/displays/{key}", CancellationToken.None))!;
 
         // Assert
-        state.Current!.IsRecordAttempt.ShouldBeFalse();
+        state.Current!.CurrentRecord.ShouldBeNull();
     }
 
     private static string Url(string meet, string action) => $"/meets/{meet}/platforms/1/{action}";

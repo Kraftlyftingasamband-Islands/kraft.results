@@ -1,3 +1,8 @@
+using System.Globalization;
+
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Web.Client.Features.Platforms;
+
 namespace KRAFT.Results.Web.Client.Features.Displays;
 
 internal static class DisplayText
@@ -12,11 +17,34 @@ internal static class DisplayText
     internal const string WeightsIn = "Þyngdir sem eru komnar";
     internal const string Missing = "vantar";
     internal const string LastLift = "Síðasta lyftan á pallinum";
+    internal const string GoodLift = "Gild lyfta";
+    internal const string FailedLift = "Ógild lyfta";
 
     private const string Women = "f";
 
     // "Næst" before a woman, "Næstur" before a man.
     internal static string Next(string gender) => gender == Women ? "Næst" : "Næstur";
+
+    internal static string RecordAttempt(decimal record) => $"★ Reynir við Íslandsmet, nú {DisplayFormat.Weight(record)} kg";
+
+    internal static string PlaceIfGood(int place) => $"Fer í {place}. sæti";
+
+    internal static string WeightClass(string weightClass) => $"{weightClass} kg flokkur";
+
+    internal static string LiftAndRound(Discipline discipline, short round) => $"{OperatorText.LiftName(discipline)}, {round}. tilraun";
+
+    // "Karlar 83 kg, opinn flokkur"; without the age class where places are shared across age classes.
+    internal static string RankingGroup(string gender, string weightClass, string? ageClass)
+    {
+        string heading = $"{gender.ToGenderGroupLabel()} {weightClass} kg";
+
+        if (ageClass is null || ageClass.ToAgeCategoryLabel(gender) is not { Length: > 0 } label)
+        {
+            return heading;
+        }
+
+        return $"{heading}, {char.ToLower(label[0], CultureInfo.CurrentCulture)}{label[1..]}";
+    }
 
     // Smaller type for longer names, so a name of up to 40 characters stays on one line.
     internal static string NameSize(string name) => name.Length switch

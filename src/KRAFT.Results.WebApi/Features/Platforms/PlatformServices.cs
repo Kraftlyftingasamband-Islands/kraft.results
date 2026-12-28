@@ -43,6 +43,7 @@ internal static class PlatformServices
         services.AddScoped<LivePlatforms>();
         services.AddScoped<LivePlatformCommands>();
         services.AddScoped<RecordAttemptCheck>();
+        services.AddScoped<ProjectedPlace>();
         services.AddScoped<GetPlatformStateHandler>();
         services.AddScoped<GetPlatformStreamHandler>();
         services.AddScoped<GetRunningPlatformsHandler>();
