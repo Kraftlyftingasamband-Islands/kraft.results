@@ -277,13 +277,16 @@ public sealed class WarmupDisplayPageTests : IDisposable
         new(
             "Bikarmót",
             1,
-            new DisplayLifter("Birkir Hauksson", "m", "Breiðablik", 200m, [new(1, true, false), new(2, null, true), new(3, null, false)], false, Discipline.Squat, RackSettings.None),
+            new DisplayLifter(2, "Birkir Hauksson", "m", "Breiðablik", "BRE", null, "83", Discipline.Squat, 2, 200m, [new(1, true, false), new(2, null, true), new(3, null, false)], null, null, RackSettings.None),
             false,
             null,
             null,
             null,
             warmup,
             Now,
+            [],
+            [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
+            true,
             []);
 
     private IRenderedComponent<WarmupDisplayPage> Render() =>

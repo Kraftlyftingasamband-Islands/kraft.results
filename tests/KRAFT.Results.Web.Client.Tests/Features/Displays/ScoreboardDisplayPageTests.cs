@@ -259,6 +259,7 @@ public sealed class ScoreboardDisplayPageTests : IDisposable
             clock,
             new DisplayNextLifter(10, "Nökkvi Rúnarsson", "m", 265m),
             mark,
+            null,
             Now,
             AllLifts,
             true,
