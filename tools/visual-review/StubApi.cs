@@ -305,8 +305,10 @@ app.MapPost("/visual-review/platform/group/{group:int}", (int group) =>
 
 // The venue's displays. GET /meets/{slug}/displays gives the "Skjáir" card two platforms ("Pallur 1", "Pallur 2");
 // POST /visual-review/displays/platforms/1 gives one. /displays/visual-review-display serves the audience screen of a
-// running platform; POST /visual-review/display/{state} changes what it shows at once, with state lift (Birkir at 262,5,
-// his minute from 0:42), record (the same as a record attempt), good or bad (the white "Gild" or red "Ógild" screen
+// running platform, and /displays/visual-review-display/scoreboard its scoreboard with a group of 14 in a full meet;
+// POST /visual-review/display/{state} changes what it shows at once, with state lift (Birkir at 262,5, his minute from
+// 0:42), record (the same as a record attempt that would give 1st place), bench (the scoreboard of 20 lifters in a
+// bench-only meet), good or bad (the white "Gild" or red "Ógild" screen
 // after a new mark, for 5 seconds), long (a 28-character name at 80,0), name40 (a 40-character name), waiting (before the
 // group starts, no clock), finished (the meet's title), gone (the key no longer works) or offline (the stream refused,
 // so the screen keeps its picture with "Samband rofið"). /displays/visual-review-gone always answers 404. The same state
@@ -333,24 +335,30 @@ app.MapPost("/visual-review/displays/platforms/{count:int}", (int count) =>
     return Results.NoContent();
 });
 
-static System.Text.Json.Nodes.JsonObject DisplayLifter(string name, string gender, string club, decimal weight, bool?[] marks, int? current, bool record, int discipline = 1, System.Text.Json.Nodes.JsonObject? settings = null)
+static System.Text.Json.Nodes.JsonObject DisplayLifter(int id, string name, string gender, string club, string clubShort, string weightClass, int discipline, decimal weight, bool?[] marks, int round, bool current, decimal? record = null, int? place = null, System.Text.Json.Nodes.JsonObject? settings = null)
 {
     System.Text.Json.Nodes.JsonArray attempts = [];
 
     for (int i = 0; i < marks.Length; i++)
     {
-        attempts.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["round"] = i + 1, ["good"] = marks[i], ["isCurrent"] = i + 1 == current });
+        attempts.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["round"] = i + 1, ["good"] = marks[i], ["isCurrent"] = current && i + 1 == round });
     }
 
     return new System.Text.Json.Nodes.JsonObject
     {
+        ["participationId"] = id,
         ["name"] = name,
         ["gender"] = gender,
         ["club"] = club,
+        ["clubShort"] = clubShort,
+        ["clubLogo"] = null,
+        ["weightClass"] = weightClass,
+        ["discipline"] = discipline,
+        ["round"] = round,
         ["weight"] = weight,
         ["attempts"] = attempts,
-        ["isRecordAttempt"] = record,
-        ["discipline"] = discipline,
+        ["currentRecord"] = record,
+        ["placeIfGood"] = place,
         ["settings"] = settings ?? Rack(),
     };
 }
@@ -368,11 +376,120 @@ static System.Text.Json.Nodes.JsonObject Rack(int? squat = null, int? position =
         ["benchNote"] = benchNote,
     };
 
-static System.Text.Json.Nodes.JsonObject Upcoming(string name, string gender, decimal weight, int discipline, System.Text.Json.Nodes.JsonObject settings) =>
-    new() { ["name"] = name, ["gender"] = gender, ["weight"] = weight, ["discipline"] = discipline, ["settings"] = settings };
+static System.Text.Json.Nodes.JsonObject Upcoming(int id, string name, string gender, decimal weight, int discipline, System.Text.Json.Nodes.JsonObject settings) =>
+    new() { ["participationId"] = id, ["name"] = name, ["gender"] = gender, ["weight"] = weight, ["discipline"] = discipline, ["settings"] = settings };
 
-static System.Text.Json.Nodes.JsonObject NextLifter(string name, string gender, decimal weight) =>
-    new() { ["name"] = name, ["gender"] = gender, ["weight"] = weight };
+
+static System.Text.Json.Nodes.JsonObject NextLifter(int id, string name, string gender, decimal weight) =>
+    new() { ["participationId"] = id, ["name"] = name, ["gender"] = gender, ["weight"] = weight };
+
+// Negative weights are failed attempts, null a round with no weight; pending weights are handed in, not yet judged.
+static System.Text.Json.Nodes.JsonArray RowAttempts(params (int Discipline, decimal?[] Weights, bool Pending)[] lifts)
+{
+    System.Text.Json.Nodes.JsonArray attempts = [];
+
+    foreach ((int discipline, decimal?[] weights, bool pending) in lifts)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            decimal? weight = i < weights.Length ? weights[i] : null;
+            bool isPending = pending && i == weights.Length - 1;
+            attempts.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+            {
+                ["discipline"] = discipline,
+                ["round"] = i + 1,
+                ["weight"] = weight is decimal w ? Math.Abs(w) : null,
+                ["good"] = weight is decimal g && !isPending ? g > 0 : null,
+            });
+        }
+    }
+
+    return attempts;
+}
+
+static decimal Best(IEnumerable<decimal?> weights) => weights.Select(w => w ?? 0m).Append(0m).Max();
+
+static System.Text.Json.Nodes.JsonObject Row(int lot, string name, string gender, string club, string weightClass, System.Text.Json.Nodes.JsonArray attempts, decimal total, int place) =>
+    new()
+    {
+        ["participationId"] = lot,
+        ["lot"] = lot,
+        ["name"] = name,
+        ["gender"] = gender,
+        ["clubShort"] = club,
+        ["weightClass"] = weightClass,
+        ["ageClass"] = "open",
+        ["attempts"] = attempts,
+        ["total"] = total,
+        ["place"] = place,
+    };
+
+// The 14 lifters of a full meet in two classes; Birkir (lot 2) takes his second deadlift at 262,5. markGood is null
+// while he lifts, or the verdict once marked.
+static System.Text.Json.Nodes.JsonArray FullMeetRows(bool? markGood)
+{
+    (int Lot, string Name, string Club, string Class, decimal[] Squat, decimal[] Bench, decimal[] Deadlift)[] lifters =
+    [
+        (1, "Andri Steinarsson", "KFR", "83", [215m, 225m, -232.5m], [140m, 147.5m, -152.5m], [240m, 270m]),
+        (2, "Birkir Hauksson", "BRE", "83", [205m, 215m, 220m], [135m, 142.5m, 145m], [245m, 262.5m]),
+        (3, "Dagur Elíasson", "ÁRM", "83", [195m, -205m, 205m], [130m, 135m, -140m], [230m, 245m]),
+        (4, "Fannar Gíslason", "MAS", "83", [190m, 200m, -207.5m], [125m, -130m, 130m], [220m, -235m]),
+        (5, "Hákon Leifsson", "STJ", "83", [180m, 187.5m, 195m], [120m, 125m, 127.5m], [215m, 227.5m]),
+        (6, "Jökull Pálsson", "KA", "83", [170m, 180m, 185m], [110m, 115m, -120m], [200m, 212.5m]),
+        (7, "Kjartan Orri Bjarkason", "AKR", "83", [160m, 170m, -177.5m], [100m, 105m, 107.5m], [190m, 202.5m]),
+        (8, "Logi Sverrisson", "KFR", "93", [235m, 245m, -252.5m], [155m, 162.5m, 165m], [270m, 285m]),
+        (9, "Magni Þórarinsson", "ÁRM", "93", [225m, 237.5m, 242.5m], [150m, -157.5m, 157.5m], [260m, 275m]),
+        (10, "Nökkvi Rúnarsson", "BRE", "93", [220m, 230m, -237.5m], [145m, 150m, -155m], [255m, 265m]),
+        (11, "Ólafur Breki Jónasson", "STJ", "93", [210m, 220m, 225m], [140m, 145m, 147.5m], [240m, 255m]),
+        (12, "Sindri Viðarsson", "MAS", "93", [200m, -210m, 210m], [130m, 137.5m, -142.5m], [235m, 250m]),
+        (13, "Tómas Ingi Hilmarsson", "KA", "93", [190m, 200m, 205m], [125m, 130m, -135m], [225m, 237.5m]),
+        (14, "Úlfur Atlason", "AKR", "93", [185m, 195m, -202.5m], [120m, 122.5m, 125m], [210m, 222.5m]),
+    ];
+
+    var rows = lifters.Select(l =>
+    {
+        decimal second = l.Deadlift[1];
+        bool done = Math.Abs(second) < 262.5m || (l.Lot == 2 && markGood is not null);
+        decimal?[] deadlift = [l.Deadlift[0], l.Lot == 2 && markGood == false ? -Math.Abs(second) : second];
+        decimal total = Best(l.Squat.Cast<decimal?>()) + Best(l.Bench.Cast<decimal?>()) + Best(done ? deadlift : deadlift.Take(1));
+        return (l, deadlift, done, total);
+    }).ToList();
+
+    System.Text.Json.Nodes.JsonArray result = [];
+
+    foreach (var group in rows.GroupBy(r => r.l.Class))
+    {
+        int place = 1;
+
+        foreach (var r in group.OrderByDescending(r => r.total))
+        {
+            System.Text.Json.Nodes.JsonArray attempts = RowAttempts((1, r.l.Squat.Cast<decimal?>().ToArray(), false), (2, r.l.Bench.Cast<decimal?>().ToArray(), false), (3, r.deadlift, !r.done));
+            result.Add((System.Text.Json.Nodes.JsonNode)Row(r.l.Lot, r.l.Name, "m", r.l.Club, r.l.Class, attempts, r.total, place++));
+        }
+    }
+
+    return result;
+}
+
+// The largest group: 20 women in four classes of a bench-only meet; Móeiður (lot 12) takes her second attempt at 80,0.
+static System.Text.Json.Nodes.JsonArray BenchRows()
+{
+    string[] names = ["Alda Sif Geirsdóttir", "Bergdís Ólafsdóttir", "Diljá Rós Hauksdóttir", "Edda Björk Jónsdóttir", "Freyja Pálsdóttir", "Gréta Snorradóttir", "Heiða Karlsdóttir", "Ísold Arnarsdóttir", "Jara Steinsdóttir", "Katla Bjarnadóttir", "Lilja Dögg Atladóttir", "Móeiður Hilmarsdóttir", "Nanna Leifsdóttir", "Ragna Viðarsdóttir", "Salka Þórsdóttir", "Signý Elíasdóttir", "Svala Gísladóttir", "Tinna Rúnarsdóttir", "Una Sverrisdóttir", "Þórdís Orradóttir"];
+    string[] clubs = ["KFR", "BRE", "ÁRM", "MAS", "STJ", "KA", "AKR"];
+    string[] classes = ["57", "63", "69", "76"];
+    System.Text.Json.Nodes.JsonArray result = [];
+
+    for (int i = 0; i < names.Length; i++)
+    {
+        decimal opener = 47.5m + (i / 5 * 7.5m) + ((4 - (i % 5)) * 5m);
+        bool done = opener + 2.5m < 80m && i != 11;
+        decimal second = done && i % 6 == 4 ? -(opener + 2.5m) : opener + 2.5m;
+        decimal best = done && second > 0 ? second : opener;
+        result.Add((System.Text.Json.Nodes.JsonNode)Row(i + 1, names[i], "f", clubs[i % 7], classes[i / 5], RowAttempts((2, [opener, second], !done)), best, (i % 5) + 1));
+    }
+
+    return result;
+}
 
 System.Text.Json.Nodes.JsonObject Mark(System.Text.Json.Nodes.JsonObject lifter, bool good) =>
     new() { ["lifter"] = lifter, ["good"] = good, ["judgedAt"] = displayMarkAt.ToString("O") };
@@ -443,64 +560,74 @@ static System.Text.Json.Nodes.JsonObject? Warmup(string state, DateTime now)
 string DisplayStateJson()
 {
     DateTime now = DateTime.UtcNow;
-    System.Text.Json.Nodes.JsonObject? current = DisplayLifter("Birkir Hauksson", "m", "Breiðablik", 262.5m, [true, null, null], 2, displayState == "record", 1, Rack(14, 0));
-    System.Text.Json.Nodes.JsonObject? next = NextLifter("Nökkvi Rúnarsson", "m", 265m);
-    System.Text.Json.Nodes.JsonArray upcoming = [Upcoming("Nökkvi Rúnarsson", "m", 265m, 1, Rack(12, 2)), Upcoming("Fannar Gíslason", "m", 267.5m, 1, Rack(16, 1))];
+    System.Text.Json.Nodes.JsonObject? current = DisplayLifter(2, "Birkir Hauksson", "m", "Breiðablik", "BRE", "83", 3, 262.5m, [true, null, null], 2, true, displayState == "record" ? 260m : null, displayState == "record" ? 1 : null, Rack(14, 0));
+    System.Text.Json.Nodes.JsonObject? next = NextLifter(10, "Nökkvi Rúnarsson", "m", 265m);
+    System.Text.Json.Nodes.JsonArray upcoming = [Upcoming(10, "Nökkvi Rúnarsson", "m", 265m, 3, Rack()), Upcoming(1, "Andri Steinarsson", "m", 270m, 3, Rack())];
     System.Text.Json.Nodes.JsonObject? clock = new() { ["startedAt"] = now.AddSeconds(-18).ToString("O"), ["stoppedAt"] = null };
-    System.Text.Json.Nodes.JsonObject? mark = Mark(DisplayLifter("Hákon Leifsson", "m", "Stjarnan", 257.5m, [true, true, null], null, false), true);
+    System.Text.Json.Nodes.JsonObject? mark = Mark(DisplayLifter(5, "Hákon Leifsson", "m", "Stjarnan", "STJ", "83", 3, 257.5m, [true, true, null], 2, false), true);
+    System.Text.Json.Nodes.JsonArray rows = FullMeetRows(null);
+    int[] disciplines = [1, 2, 3];
     bool waiting = false;
 
     switch (displayState)
     {
         case "good" or "bad":
             bool good = displayState == "good";
-            mark = Mark(DisplayLifter("Birkir Hauksson", "m", "Breiðablik", 262.5m, [true, good, null], null, false), good);
-            current = DisplayLifter("Nökkvi Rúnarsson", "m", "Ármann", 265m, [true, null, null], 2, false);
-            next = NextLifter("Fannar Gíslason", "m", 267.5m);
-            upcoming = [Upcoming("Fannar Gíslason", "m", 267.5m, 1, Rack(16, 1)), Upcoming("Birkir Hauksson", "m", 270m, 1, Rack(14, 0))];
+            mark = Mark(DisplayLifter(2, "Birkir Hauksson", "m", "Breiðablik", "BRE", "83", 3, 262.5m, [true, good, null], 2, false), good);
+            current = DisplayLifter(10, "Nökkvi Rúnarsson", "m", "Ármann", "ÁRM", "93", 3, 265m, [true, null, null], 2, true);
+            next = NextLifter(8, "Logi Sverrisson", "m", 285m);
+            upcoming = [Upcoming(8, "Logi Sverrisson", "m", 285m, 3, Rack()), Upcoming(2, "Birkir Hauksson", "m", 270m, 3, Rack())];
+            rows = FullMeetRows(good);
             clock = null;
             break;
+        case "board20":
+            current = DisplayLifter(12, "Móeiður Hilmarsdóttir", "f", "Stjarnan", "STJ", "69", 2, 80m, [true, null, null], 2, true);
+            next = NextLifter(18, "Tinna Rúnarsdóttir", "f", 82.5m);
+            rows = BenchRows();
+            disciplines = [2];
+            break;
         case "long":
-            current = DisplayLifter("Kristjana Ósk Þorvaldsdóttir", "f", "Lyftingadeild Stjörnunnar", 80m, [false, true, null], 3, false);
-            next = NextLifter("Tinna Rúnarsdóttir", "f", 82.5m);
+            current = DisplayLifter(30, "Kristjana Ósk Þorvaldsdóttir", "f", "Lyftingadeild Stjörnunnar", "STJ", "69", 3, 80m, [false, true, null], 3, true);
+            next = NextLifter(31, "Tinna Rúnarsdóttir", "f", 82.5m);
             break;
         case "name40":
-            current = DisplayLifter("Guðmundur Sigurbjörn Þorvaldsson Hallgríms", "m", "Kraftlyftingadeild Breiðabliks", 330m, [true, true, null], 3, false);
+            current = DisplayLifter(32, "Guðmundur Sigurbjörn Þorvaldsson Hallgríms", "m", "Kraftlyftingadeild Breiðabliks", "BRE", "120+", 3, 330m, [true, true, null], 3, true);
             break;
         case "waiting":
-            current = DisplayLifter("Alda Sif Geirsdóttir", "f", "Ármann", 67.5m, [null, null, null], 1, false);
-            next = NextLifter("Edda Björk Jónsdóttir", "f", 70m);
+            current = DisplayLifter(33, "Alda Sif Geirsdóttir", "f", "Ármann", "ÁRM", "57", 1, 67.5m, [null, null, null], 1, true);
+            next = NextLifter(34, "Edda Björk Jónsdóttir", "f", 70m);
             clock = null;
             waiting = true;
             mark = null;
+            rows = [];
             break;
         case "squat":
-            current = DisplayLifter("Birkir Hauksson", "m", "Breiðablik", 200m, [true, null, null], 2, false, 1, Rack(14, 0));
-            next = NextLifter("Fannar Gíslason", "m", 202.5m);
-            upcoming = [Upcoming("Fannar Gíslason", "m", 202.5m, 1, Rack(12, 2)), Upcoming("Hákon Leifsson", "m", 205m, 1, Rack(16, 1))];
+            current = DisplayLifter(2, "Birkir Hauksson", "m", "Breiðablik", "BRE", "83", 1, 200m, [true, null, null], 2, true, settings: Rack(14, 0));
+            next = NextLifter(4, "Fannar Gíslason", "m", 202.5m);
+            upcoming = [Upcoming(4, "Fannar Gíslason", "m", 202.5m, 1, Rack(12, 2)), Upcoming(5, "Hákon Leifsson", "m", 205m, 1, Rack(16, 1))];
             break;
         case "bench":
-            current = DisplayLifter("Fannar Gíslason", "m", "Ármann", 132.5m, [true, null, null], 2, false, 2, Rack(bench: 7, safety: 3, blocks: 10, benchNote: "Þarf aðstoð við að lyfta úr statífi"));
-            next = NextLifter("Hákon Leifsson", "m", 135m);
-            upcoming = [Upcoming("Hákon Leifsson", "m", 135m, 2, Rack(bench: 8, safety: 4)), Upcoming("Jökull Pálsson", "m", 135m, 2, Rack(bench: 6, safety: 3, blocks: 5))];
+            current = DisplayLifter(4, "Fannar Gíslason", "m", "Ármann", "ÁRM", "93", 2, 132.5m, [true, null, null], 2, true, settings: Rack(bench: 7, safety: 3, blocks: 10, benchNote: "Þarf aðstoð við að lyfta úr statífi"));
+            next = NextLifter(5, "Hákon Leifsson", "m", 135m);
+            upcoming = [Upcoming(5, "Hákon Leifsson", "m", 135m, 2, Rack(bench: 8, safety: 4)), Upcoming(6, "Jökull Pálsson", "m", 135m, 2, Rack(bench: 6, safety: 3, blocks: 5))];
             break;
         case "deadlift":
-            current = DisplayLifter("Kjartan Orri Bjarkason", "m", "Stjarnan", 327.5m, [true, null, null], 2, false, 3, Rack(14, 0, "Ekki sýnt"));
-            next = NextLifter("Logi Sverrisson", "m", 330m);
-            upcoming = [Upcoming("Logi Sverrisson", "m", 330m, 3, Rack()), Upcoming("Magni Þórarinsson", "m", 335m, 3, Rack())];
+            current = DisplayLifter(7, "Kjartan Orri Bjarkason", "m", "Stjarnan", "STJ", "93", 3, 327.5m, [true, null, null], 2, true, settings: Rack(14, 0, "Ekki sýnt"));
+            next = NextLifter(8, "Logi Sverrisson", "m", 330m);
+            upcoming = [Upcoming(8, "Logi Sverrisson", "m", 330m, 3, Rack()), Upcoming(9, "Magni Þórarinsson", "m", 335m, 3, Rack())];
             break;
         case "missing":
-            current = DisplayLifter("Alda Sif Geirsdóttir", "f", "Ármann", 67.5m, [null, null, null], 1, false, 1, Rack());
-            next = NextLifter("Edda Björk Jónsdóttir", "f", 70m);
-            upcoming = [Upcoming("Edda Björk Jónsdóttir", "f", 70m, 1, Rack(8, 0)), Upcoming("Freyja Pálsdóttir", "f", 72.5m, 1, Rack())];
+            current = DisplayLifter(33, "Alda Sif Geirsdóttir", "f", "Ármann", "ÁRM", "57", 1, 67.5m, [null, null, null], 1, true, settings: Rack());
+            next = NextLifter(34, "Edda Björk Jónsdóttir", "f", 70m);
+            upcoming = [Upcoming(34, "Edda Björk Jónsdóttir", "f", 70m, 1, Rack(8, 0)), Upcoming(35, "Freyja Pálsdóttir", "f", 72.5m, 1, Rack())];
             break;
         case "heavy":
-            current = DisplayLifter("Guðmundur Sigurbjörn Þorvaldsson Hallgríms", "m", "Breiðablik", 525m, [true, true, null], 3, false, 3, Rack());
-            next = NextLifter("Kjartan Orri Bjarkason", "m", 340m);
-            upcoming = [Upcoming("Kjartan Orri Bjarkason", "m", 340m, 3, Rack()), Upcoming("Alda Sif Geirsdóttir", "f", 70m, 1, Rack(8, 3))];
+            current = DisplayLifter(32, "Guðmundur Sigurbjörn Þorvaldsson Hallgríms", "m", "Breiðablik", "BRE", "93", 3, 525m, [true, true, null], 3, true, settings: Rack());
+            next = NextLifter(7, "Kjartan Orri Bjarkason", "m", 340m);
+            upcoming = [Upcoming(7, "Kjartan Orri Bjarkason", "m", 340m, 3, Rack()), Upcoming(33, "Alda Sif Geirsdóttir", "f", 70m, 1, Rack(8, 3))];
             break;
         case "last":
-            current = DisplayLifter("Birkir Hauksson", "m", "Breiðablik", 280m, [true, true, null], 3, false, 3, Rack());
+            current = DisplayLifter(2, "Birkir Hauksson", "m", "Breiðablik", "BRE", "83", 3, 280m, [true, true, null], 3, true, settings: Rack());
             next = null;
             upcoming = [];
             break;
@@ -509,16 +636,19 @@ string DisplayStateJson()
             next = null;
             upcoming = [];
             clock = null;
+            rows = [];
             break;
         case "locks":
-            current = DisplayLifter("Hákon Leifsson", "m", "Stjarnan", 212.5m, [true, true, null], 3, false);
+            current = DisplayLifter(5, "Hákon Leifsson", "m", "Stjarnan", "STJ", "83", 1, 212.5m, [true, true, null], 3, true);
             clock = new() { ["startedAt"] = now.AddSeconds(-5).ToString("O"), ["stoppedAt"] = null };
             break;
         case "bench20":
-            current = DisplayLifter("Alda Sif Geirsdóttir", "f", "Ármann", 97.5m, [null, null, null], 1, false);
+            current = DisplayLifter(1, "Alda Sif Geirsdóttir", "f", "Ármann", "ÁRM", "57", 2, 97.5m, [null, null, null], 1, true);
+            rows = BenchRows();
+            disciplines = [2];
             break;
         case "lastlift":
-            current = DisplayLifter("Tómas Ingi Hilmarsson", "m", "Ármann", 285m, [true, true, null], 3, false);
+            current = DisplayLifter(13, "Tómas Ingi Hilmarsson", "m", "Ármann", "ÁRM", "93", 3, 285m, [true, true, null], 3, true);
             break;
     }
 
@@ -534,6 +664,9 @@ string DisplayStateJson()
         ["warmup"] = Warmup(displayState, now),
         ["serverNow"] = now.ToString("O"),
         ["upcoming"] = upcoming,
+        ["disciplines"] = new System.Text.Json.Nodes.JsonArray([.. disciplines.Select(d => (System.Text.Json.Nodes.JsonNode)d)]),
+        ["calcPlaces"] = true,
+        ["rows"] = rows,
     }.ToJsonString();
 }
 
