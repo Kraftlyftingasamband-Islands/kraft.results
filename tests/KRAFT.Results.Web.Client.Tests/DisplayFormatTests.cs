@@ -58,6 +58,23 @@ public sealed class DisplayFormatTests
     }
 
     [Theory]
+    [InlineData(25.0, "25")]
+    [InlineData(2.5, "2,5")]
+    [InlineData(1.25, "1,25")]
+    [InlineData(0.5, "0,5")]
+    public void WhenDiscWeightFormatted_DropsTrailingZerosWithComma(double input, string expected)
+    {
+        // Arrange
+        decimal value = (decimal)input;
+
+        // Act
+        string result = DisplayFormat.DiscWeight(value);
+
+        // Assert
+        result.ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData(12.345, "12.35")]
     [InlineData(250.0, "250")]
     public void WhenSvgNumberFormatted_UsesInvariantDotSeparatorWhateverTheCulture(double input, string expected)

@@ -188,14 +188,14 @@ internal sealed class LivePlatform
         OrderPosition? position = Order.Position;
         AttemptClock? clock = CurrentClock;
         DisplayLifter? current = null;
-        DisplayNextLifter? next = null;
+        List<DisplayUpcomingLifter> upcoming = [];
         bool isWaiting = false;
 
         if (position is not null && Order.Current is RoundEntry entry)
         {
             Participation lifter = _participations[entry.Lifter.ParticipationId];
             current = ToDisplayLifter(lifter, entry.Weight, position.Discipline, position.Round, isRecordAttempt);
-            next = NextAfter(entry, position, now);
+            upcoming = Upcoming(entry, position, now);
             isWaiting = clock is null && !_participations.Values
                 .Where(p => p.LiftingGroupId == position.Group.GroupId)
                 .SelectMany(p => p.Attempts)
@@ -206,9 +206,10 @@ internal sealed class LivePlatform
             ? new DisplayMark(ToDisplayLifter(marked, mark.Weight, mark.Discipline, currentRound: null, isRecordAttempt: false), mark.Good, mark.JudgedAt!.Value)
             : null;
 
+        DisplayNextLifter? next = upcoming.Count > 0 ? new DisplayNextLifter(upcoming[0].Name, upcoming[0].Gender, upcoming[0].Weight) : null;
         DisplayWarmup? warmup = position is null ? null : Warmup(position);
 
-        return new DisplayState(Key.Meet.Title, Platform.Number, current, isWaiting, clock, next, lastMark, warmup, now);
+        return new DisplayState(Key.Meet.Title, Platform.Number, current, isWaiting, clock, next, lastMark, warmup, now, upcoming);
     }
 
     private static string NameOf(Participation participation) => $"{participation.Athlete.Firstname} {participation.Athlete.Lastname}";
@@ -225,7 +226,7 @@ internal sealed class LivePlatform
             attempts.Add(new DisplayAttemptMark(round, attempt?.Good, round == currentRound));
         }
 
-        return new DisplayLifter(NameOf(participation), participation.Athlete.Gender.Value, participation.Club?.Title, weight, attempts, isRecordAttempt);
+        return new DisplayLifter(NameOf(participation), participation.Athlete.Gender.Value, participation.Club?.Title, weight, attempts, isRecordAttempt, discipline, SettingsOf(participation));
     }
 
     private List<PlatformAttemptCell> Cells(Participation participation, Discipline discipline)
@@ -245,20 +246,34 @@ internal sealed class LivePlatform
         return cells;
     }
 
-    // The lifter after the current one: the order as it stands once the current lift is marked, with the weight IPF
-    // gives to whoever has handed in none. It may be in the next round, group or lift.
-    private DisplayNextLifter? NextAfter(RoundEntry current, OrderPosition position, DateTime now)
+    // The two lifters after the current one: the order as it stands once the current lift is marked, then once the
+    // next is marked too, with the weight IPF gives to whoever has handed in none. Either may be in the next round,
+    // group or lift, and may be the current lifter again; fewer when the order runs out.
+    private List<DisplayUpcomingLifter> Upcoming(RoundEntry current, OrderPosition position, DateTime now)
     {
-        OrderAttempt marked = new(current.Lifter.ParticipationId, position.Discipline, position.Round, current.Weight, Good: true, JudgedAt: now);
-        PlatformOrder after = LiftingOrder.Build(_orderGroups, Disciplines, _orderLifters, [.. _orderAttempts, marked], _orderRequests, locked: null, OrderActions);
+        const int Count = 2;
+        List<DisplayUpcomingLifter> upcoming = [];
+        List<OrderAttempt> marked = [.. _orderAttempts];
+        RoundEntry entry = current;
+        OrderPosition at = position;
 
-        if (after.Current is not RoundEntry next)
+        while (upcoming.Count < Count)
         {
-            return null;
+            marked.Add(new OrderAttempt(entry.Lifter.ParticipationId, at.Discipline, at.Round, entry.Weight, Good: true, JudgedAt: now));
+            PlatformOrder after = LiftingOrder.Build(_orderGroups, Disciplines, _orderLifters, marked, _orderRequests, locked: null, OrderActions);
+
+            if (after.Current is not RoundEntry next || after.Position is not OrderPosition nextAt)
+            {
+                break;
+            }
+
+            Participation lifter = _participations[next.Lifter.ParticipationId];
+            upcoming.Add(new DisplayUpcomingLifter(next.Lifter.Name, lifter.Athlete.Gender.Value, next.Weight, nextAt.Discipline, SettingsOf(lifter)));
+            entry = next;
+            at = nextAt;
         }
 
-        Participation lifter = _participations[next.Lifter.ParticipationId];
-        return new DisplayNextLifter(next.Lifter.Name, lifter.Athlete.Gender.Value, next.Weight);
+        return upcoming;
     }
 
     private PlatformLifter ToLifter(RoundEntry entry) =>

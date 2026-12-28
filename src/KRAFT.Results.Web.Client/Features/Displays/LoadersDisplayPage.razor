@@ -1,0 +1,118 @@
+@page "/displays/{key}/loaders"
+
+@layout DisplayLayout
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@using KRAFT.Results.Contracts.Platforms
+
+@implements IDisposable
+
+@inject DisplayFeed DisplayFeed
+
+@* The loaders' screen (DOMAIN.md § Displays): what goes on the bar, how to set the racks, and who comes next. It
+   always shows the current lifter, so after a mark it goes straight to the next one without a verdict screen. *@
+
+<PageTitle>@(_state is null ? "Skjár" : $"Hleðsla – pallur {_state.PlatformNumber}")</PageTitle>
+
+<div class="ld-root" data-reconnect="auto">
+    <div class="ld-screen">
+        @if (_gone)
+        {
+            <div class="ld-s ld-s--message">
+                <p class="ld-message">@DisplayText.Gone</p>
+            </div>
+        }
+        else if (_state is null)
+        {
+            <div class="ld-s ld-s--message"></div>
+        }
+        else if (_state.Current is DisplayLifter current)
+        {
+            IReadOnlyList<LoaderDisc> discs = LoaderDiscs.ForSide(current.Weight);
+            IReadOnlyList<(string Label, string Value)> settings = LoadersText.Settings(current.Settings, current.Discipline);
+            string? note = LoadersText.Note(current.Settings, current.Discipline);
+            <div class="ld-s">
+                <div class="ld-main">
+                    <div class="ld-bar" aria-hidden="true" style="@($"--bar-width:{DisplayFormat.SvgNumber(LoaderDiscs.Width(discs))}")">
+                        <i class="ld-sleeve ld-sleeve--inner"></i>
+                        @foreach (LoaderDisc disc in discs)
+                        {
+                            <i class="ld-disc @(disc.Weight < 5m ? "ld-disc--small" : null)" style="@($"background:{disc.Color};color:{disc.Ink};height:{DisplayFormat.SvgNumber(disc.Height)}em;width:{DisplayFormat.SvgNumber(disc.Width)}em")"><span>@disc.Label</span></i>
+                        }
+                        <i class="ld-sleeve"></i>
+                    </div>
+                    <div class="ld-info">
+                        <div class="ld-name @LoadersText.NameSize(current.Name)">@current.Name</div>
+                        <div class="ld-kg">@DisplayFormat.Weight(current.Weight)</div>
+                        @if (settings.Count > 0)
+                        {
+                            <div class="ld-set">
+                                @foreach ((string label, string value) in settings)
+                                {
+                                    <div><span>@label</span><b>@value</b></div>
+                                }
+                            </div>
+                        }
+                        @if (note is not null)
+                        {
+                            <div class="ld-note">@note</div>
+                        }
+                    </div>
+                </div>
+                <div class="ld-next">
+                    @foreach (DisplayUpcomingLifter upcoming in _state.Upcoming)
+                    {
+                        <div class="ld-up">
+                            <div class="ld-up-name">@upcoming.Name</div>
+                            <div class="ld-up-kg">@DisplayFormat.Weight(upcoming.Weight)</div>
+                            <div class="ld-up-set">@LoadersText.Line(upcoming.Settings, upcoming.Discipline)</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="ld-s ld-s--message">
+                <h1 class="ld-title">@_state.MeetTitle</h1>
+            </div>
+        }
+        <div class="ld-lost" role="status" hidden="@(!_lost)">@DisplayText.ConnectionLost</div>
+    </div>
+</div>
+
+@code {
+    private DisplayState? _state;
+    private bool _gone;
+    private bool _lost;
+    private IDisposable? _watch;
+
+    [Parameter]
+    public string Key { get; set; } = string.Empty;
+
+    public void Dispose() => _watch?.Dispose();
+
+    protected override void OnInitialized() => _watch = DisplayFeed.Watch(Key, OnFeedAsync);
+
+    private Task OnFeedAsync(DisplayFeedEvent feedEvent) => InvokeAsync(() =>
+    {
+        if (feedEvent.IsGone)
+        {
+            _gone = true;
+            _lost = false;
+        }
+        else if (feedEvent.State is DisplayState state)
+        {
+            _state = state;
+            _gone = false;
+            _lost = false;
+        }
+        else
+        {
+            _lost = true;
+        }
+
+        StateHasChanged();
+    });
+}

@@ -154,6 +154,103 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Get_CarriesTheCurrentLiftAndItsRackSettings()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        RackSettings settings = new(14, SquatRackPosition.LeftIn, "Þarf aðstoð", 7, 3, 10, null);
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings))).EnsureSuccessStatusCode();
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        DisplayLifter current = state.Current.ShouldNotBeNull();
+        current.Discipline.ShouldBe(Discipline.Squat);
+        current.Settings.ShouldBe(settings);
+    }
+
+    [Fact]
+    public async Task Get_ListsTheNextTwoLifters_IntoTheNextRound()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 9 };
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[1].ParticipationId, settings))).EnsureSuccessStatusCode();
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        string first = state.Current.ShouldNotBeNull().Name;
+        state.Upcoming.Count.ShouldBe(2);
+        DisplayUpcomingLifter next = state.Upcoming[0];
+        next.Name.ShouldBe(state.Next.ShouldNotBeNull().Name);
+        next.Weight.ShouldBe(110m);
+        next.Discipline.ShouldBe(Discipline.Squat);
+        next.Settings.ShouldBe(settings);
+        DisplayUpcomingLifter after = state.Upcoming[1];
+        after.Name.ShouldBe(first);
+        after.Discipline.ShouldBe(Discipline.Squat);
+        after.Settings.ShouldBe(RackSettings.None);
+    }
+
+    [Fact]
+    public async Task Get_ListsTheSameLifterTwice_WhenTheyAreAloneOnThePlatform()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        string name = state.Current.ShouldNotBeNull().Name;
+        state.Upcoming.Select(u => (u.Name, u.Discipline)).ShouldBe([(name, Discipline.Squat), (name, Discipline.Squat)]);
+    }
+
+    [Fact]
+    public async Task Stream_SendsTheNewSettings_AfterARackCorrection()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        await using DisplayStream stream = await DisplayStream.OpenAsync(_anonymous, key);
+        (await stream.NextAsync()).ShouldNotBeNull();
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 16, SquatRackPosition = SquatRackPosition.Out };
+
+        // Act
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings))).EnsureSuccessStatusCode();
+        DisplayState? state = await stream.NextAsync();
+
+        // Assert
+        state.ShouldNotBeNull().Current.ShouldNotBeNull().Settings.ShouldBe(settings);
+    }
+
+    [Fact]
+    public async Task Stream_SendsTheNewWeightAndOrder_AfterAWeightIsHandedIn()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        await using DisplayStream stream = await DisplayStream.OpenAsync(_anonymous, key);
+        DisplayState before = (await stream.NextAsync()).ShouldNotBeNull();
+        RequestWeightCommand command = new(lifters[0].ParticipationId, Discipline.Squat, 1, 115m);
+
+        // Act
+        (await PostAsync(meet, "requested-weights", command)).EnsureSuccessStatusCode();
+        DisplayState? state = await stream.NextAsync();
+
+        // Assert
+        state.ShouldNotBeNull().Current.ShouldNotBeNull().Name.ShouldBe(before.Upcoming[0].Name);
+        state.Upcoming[0].Name.ShouldBe(before.Current!.Name);
+        state.Upcoming[0].Weight.ShouldBe(115m);
+    }
+
+    [Fact]
     public async Task Get_ReturnsNotFound_ForAnUnknownKey()
     {
         // Act
@@ -376,6 +473,9 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         List<MeetDisplayLink> links = (await _operator.GetFromJsonAsync<List<MeetDisplayLink>>($"/meets/{meet}/displays", CancellationToken.None))!;
         return links.ShouldHaveSingleItem().Key;
     }
+
+    private Task<HttpResponseMessage> PostAsync<TCommand>(string meet, string action, TCommand command) =>
+        _operator.PostAsJsonAsync($"/meets/{meet}/platforms/1/{action}", command, CancellationToken.None);
 
     private async Task<DisplayState> ReadAsync(string key)
     {

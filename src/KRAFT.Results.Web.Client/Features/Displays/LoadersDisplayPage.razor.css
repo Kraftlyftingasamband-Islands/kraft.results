@@ -1,0 +1,220 @@
+/* A 16:9 screen as large as the window allows, scaled by its width (1em = 1/120 of it), on black around it. */
+.ld-root {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #000;
+    overflow: hidden;
+}
+
+.ld-screen {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    container-type: inline-size;
+    overflow: hidden;
+}
+
+.ld-s {
+    --fg: var(--color-white);
+    --soft: rgba(255, 255, 255, 0.74);
+    --line: rgba(255, 255, 255, 0.2);
+    --disc: rgba(255, 255, 255, 0.45);
+    font-size: calc(100cqw / 120);
+    height: 100%;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) 19em;
+    background: var(--lights-housing-bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+
+.ld-s--message {
+    grid-template-rows: 1fr;
+    place-items: center;
+    text-align: center;
+    padding: 0 8em;
+}
+
+.ld-title {
+    margin: 0;
+    font: 700 7em/1.1 var(--font-heading);
+    letter-spacing: -0.02em;
+}
+
+.ld-message {
+    margin: 0;
+    font-size: 4em;
+    color: var(--soft);
+}
+
+.ld-main {
+    display: grid;
+    grid-template-columns: 54em minmax(0, 1fr);
+    gap: 4em;
+    align-items: center;
+    padding-right: 5em;
+    min-height: 0;
+}
+
+/* --bar-width is the drawing's width in its own units (LoaderDiscs.Width): a bar too heavy for the 54em column is
+   drawn smaller, ten 25 kg discs a side included. */
+.ld-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    font-size: min(1em, calc(54em / var(--bar-width, 1)));
+    min-width: 0;
+    overflow: hidden;
+}
+
+.ld-bar i {
+    display: grid;
+    flex: none;
+    place-items: center;
+    border-radius: 0.6em;
+    box-shadow: inset 0 0 0 0.18em var(--disc);
+    font-style: normal;
+}
+
+.ld-sleeve {
+    height: 3em;
+    width: 5em;
+    background: #a9adb8;
+    border-radius: 0.4em;
+}
+
+.ld-sleeve--inner {
+    width: 2em;
+}
+
+.ld-disc span {
+    font: 700 2.3em/1 var(--font-heading);
+}
+
+.ld-disc--small span {
+    font-size: 1.7em;
+}
+
+.ld-info {
+    min-width: 0;
+}
+
+.ld-name {
+    font: 700 4.6em/1.05 var(--font-heading);
+    letter-spacing: -0.02em;
+    margin-bottom: 0.75em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ld-name--m {
+    font-size: 3.8em;
+}
+
+.ld-name--l {
+    font-size: 3.1em;
+}
+
+.ld-kg {
+    font: 700 17em/0.8 var(--font-heading);
+    letter-spacing: -0.05em;
+}
+
+.ld-set {
+    display: flex;
+    gap: 4.5em;
+    margin-top: 4.4em;
+}
+
+.ld-set span {
+    display: block;
+    font-size: 2.3em;
+    color: var(--soft);
+    margin-bottom: 0.35em;
+}
+
+.ld-set b {
+    display: block;
+    font: 700 5.6em/1 var(--font-heading);
+    white-space: nowrap;
+}
+
+/* The note's own colour, so it is not mistaken for a setting. */
+.ld-note {
+    font-size: 2.6em;
+    margin-top: 1.1em;
+    color: #ffe08a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ld-next {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 0.15em solid var(--line);
+    min-height: 0;
+}
+
+.ld-up {
+    padding: 2.6em 4em;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 1.1em 2em;
+    min-width: 0;
+}
+
+.ld-up + .ld-up {
+    border-left: 0.15em solid var(--line);
+}
+
+.ld-up-name {
+    font-size: 3em;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ld-up-kg {
+    font: 700 5em/1 var(--font-heading);
+    text-align: end;
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: center;
+}
+
+.ld-up-set {
+    font-size: 2.3em;
+    color: var(--soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 1.1em;
+}
+
+/* data-circuit-off is set by ReconnectModal.razor.js while the page's own connection to the server is down. */
+.ld-lost {
+    position: absolute;
+    top: 1.5cqw;
+    right: 1.5cqw;
+    padding: 0.4cqw 0.9cqw;
+    border-radius: 0.3cqw;
+    background: rgba(200, 30, 30, 0.9);
+    color: var(--color-white);
+    font: 600 1.4cqw/1 var(--font-body);
+}
+
+.ld-lost[hidden] {
+    display: none;
+}
+
+.ld-root[data-circuit-off] .ld-lost {
+    display: block;
+}
