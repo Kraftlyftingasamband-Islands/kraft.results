@@ -237,10 +237,10 @@ public sealed class ScoreboardDisplayPageTests : IDisposable
         [.. marks.Select((m, i) => new DisplayAttemptMark((short)(i + 1), m, i + 1 == current))];
 
     private static DisplayLifter Birkir() =>
-        new(2, "Birkir Hauksson", "m", "Breiðablik", "BRE", "breidablik.png", "83", Discipline.Deadlift, 2, 262.5m, Marks([true, null, null], current: 2), null, null);
+        new(2, "Birkir Hauksson", "m", "Breiðablik", "BRE", "breidablik.png", "83", Discipline.Deadlift, 2, 262.5m, Marks([true, null, null], current: 2), null, null, RackSettings.None);
 
     private static DisplayLifter Nokkvi() =>
-        new(10, "Nökkvi Rúnarsson", "m", "Breiðablik", "BRE", null, "93", Discipline.Deadlift, 2, 265m, Marks([true, null, null], current: 2), null, null);
+        new(10, "Nökkvi Rúnarsson", "m", "Breiðablik", "BRE", null, "93", Discipline.Deadlift, 2, 265m, Marks([true, null, null], current: 2), null, null, RackSettings.None);
 
     private static DisplayRowAttempt[] Attempts(decimal?[] squat, decimal?[] bench, decimal?[] deadlift, bool?[] deadliftMarks) =>
     [
@@ -261,6 +261,7 @@ public sealed class ScoreboardDisplayPageTests : IDisposable
             mark,
             null,
             Now,
+            [],
             AllLifts,
             true,
             [
