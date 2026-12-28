@@ -94,6 +94,7 @@ internal static class LoadersText
     {
         > 30 => "ld-name--l",
         > 22 => "ld-name--m",
+        > 18 => "ld-name--s",
         _ => string.Empty,
     };
 

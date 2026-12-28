@@ -112,12 +112,16 @@
     text-overflow: ellipsis;
 }
 
+.ld-name--s {
+    font-size: 4em;
+}
+
 .ld-name--m {
-    font-size: 3.8em;
+    font-size: 3.2em;
 }
 
 .ld-name--l {
-    font-size: 3.1em;
+    font-size: 2.4em;
 }
 
 .ld-kg {
