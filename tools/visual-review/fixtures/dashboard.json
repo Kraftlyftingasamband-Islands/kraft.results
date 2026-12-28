@@ -2,7 +2,7 @@
   "seasonStats": { "meets": 12, "athletes": 214, "records": 31, "clubs": 18 },
   "upcomingMeets": [
     { "slug": "visual-review-upcoming", "title": "Byrjendamót og dómarapróf", "location": "Reykjavík", "startDate": "2027-01-23", "endDate": null, "category": "Powerlifting", "typeShortName": "PL", "isClassic": true, "isInternational": false, "isUpcoming": true, "isOngoing": false, "participantCount": 9, "ageGroups": 2, "isRegistrationOpen": true, "showsRegistrations": false },
-    { "slug": "visual-review-registered", "title": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum", "location": "Garðabær", "startDate": "2027-02-06", "endDate": null, "category": "Powerlifting", "typeShortName": "PL", "isClassic": true, "isInternational": false, "isUpcoming": true, "isOngoing": false, "participantCount": 0, "ageGroups": 2, "isRegistrationOpen": false, "showsRegistrations": false }
+    { "slug": "visual-review-registered", "title": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum", "location": "Garðabær", "startDate": "2027-02-06", "endDate": null, "category": "Powerlifting", "typeShortName": "PL", "isClassic": true, "isInternational": false, "isUpcoming": true, "isOngoing": false, "participantCount": 0, "ageGroups": 1, "isRegistrationOpen": false, "showsRegistrations": false }
   ],
   "topRankingsMen": [],
   "topRankingsWomen": [],
