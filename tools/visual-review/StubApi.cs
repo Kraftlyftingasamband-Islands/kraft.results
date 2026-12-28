@@ -446,25 +446,29 @@ static System.Text.Json.Nodes.JsonArray FullMeetRows(bool? markGood)
         (14, "Úlfur Atlason", "AKR", "93", [185m, 195m, -202.5m], [120m, 122.5m, 125m], [210m, 222.5m]),
     ];
 
-    var rows = lifters.Select(l =>
+    List<(int Index, decimal?[] Deadlift, bool Done, decimal Total)> rows = [];
+
+    for (int i = 0; i < lifters.Length; i++)
     {
-        decimal second = l.Deadlift[1];
-        bool done = Math.Abs(second) < 262.5m || (l.Lot == 2 && markGood is not null);
-        decimal?[] deadlift = [l.Deadlift[0], l.Lot == 2 && markGood == false ? -Math.Abs(second) : second];
-        decimal total = Best(l.Squat.Cast<decimal?>()) + Best(l.Bench.Cast<decimal?>()) + Best(done ? deadlift : deadlift.Take(1));
-        return (l, deadlift, done, total);
-    }).ToList();
+        decimal second = lifters[i].Deadlift[1];
+        bool birkir = lifters[i].Lot == 2;
+        bool done = Math.Abs(second) < 262.5m || (birkir && markGood is not null);
+        decimal?[] deadlift = [lifters[i].Deadlift[0], birkir && markGood == false ? -Math.Abs(second) : second];
+        decimal total = Best(lifters[i].Squat.Cast<decimal?>()) + Best(lifters[i].Bench.Cast<decimal?>()) + Best(done ? deadlift : deadlift.Take(1));
+        rows.Add((i, deadlift, done, total));
+    }
 
     System.Text.Json.Nodes.JsonArray result = [];
 
-    foreach (var group in rows.GroupBy(r => r.l.Class))
+    foreach (string weightClass in new[] { "83", "93" })
     {
         int place = 1;
 
-        foreach (var r in group.OrderByDescending(r => r.total))
+        foreach ((int index, decimal?[] deadlift, bool done, decimal total) in rows.Where(r => lifters[r.Index].Class == weightClass).OrderByDescending(r => r.Total))
         {
-            System.Text.Json.Nodes.JsonArray attempts = RowAttempts((1, r.l.Squat.Cast<decimal?>().ToArray(), false), (2, r.l.Bench.Cast<decimal?>().ToArray(), false), (3, r.deadlift, !r.done));
-            result.Add((System.Text.Json.Nodes.JsonNode)Row(r.l.Lot, r.l.Name, "m", r.l.Club, r.l.Class, attempts, r.total, place++));
+            (int lot, string name, string club, _, decimal[] squat, decimal[] bench, _) = lifters[index];
+            System.Text.Json.Nodes.JsonArray attempts = RowAttempts((1, squat.Cast<decimal?>().ToArray(), false), (2, bench.Cast<decimal?>().ToArray(), false), (3, deadlift, !done));
+            result.Add((System.Text.Json.Nodes.JsonNode)Row(lot, name, "m", club, weightClass, attempts, total, place++));
         }
     }
 

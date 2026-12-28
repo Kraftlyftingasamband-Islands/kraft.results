@@ -156,6 +156,7 @@
     height: 1.6em;
     border-radius: 50%;
     background: var(--color-white);
+    box-shadow: inset 0 0 0 0.08em var(--color-border);
     color: var(--color-primary);
     overflow: hidden;
     font: 700 0.9em var(--font-heading);
@@ -236,7 +237,7 @@
 }
 
 .sb-board table {
-    --row: min(1.9em, calc(27em / var(--rows, 1)));
+    --row: min(1.75em, calc(24em / var(--rows, 1)));
     width: 100%;
     border-collapse: collapse;
 }
