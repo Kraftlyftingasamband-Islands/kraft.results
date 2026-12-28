@@ -17,6 +17,14 @@ internal sealed class PlatformConfiguration : IEntityTypeConfiguration<Platform>
 
         builder.Property(e => e.RowVersion).IsRowVersion();
 
+        builder.Property(e => e.DisplayKey)
+            .HasConversion(key => key.Value, value => PlatformDisplayKey.FromStored(value))
+            .HasMaxLength(PlatformDisplayKey.Length)
+            .IsUnicode(false)
+            .IsRequired();
+
+        builder.HasIndex(e => e.DisplayKey, "IX_Platforms_DisplayKey").IsUnique();
+
         builder.Ignore(e => e.Locked);
 
         builder.Ignore(e => e.Clock);

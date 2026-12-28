@@ -18,6 +18,7 @@ public static class ServiceDefaultExtensions
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
     private const string ResetPasswordPath = "/reset-password";
+    private const string DisplaysPath = "/displays";
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
@@ -61,15 +62,20 @@ public static class ServiceDefaultExtensions
                 tracing.AddSource(builder.Environment.ApplicationName)
                     .AddAspNetCoreInstrumentation(tracing =>
 
-                        // Exclude health check requests from tracing, and reset-password pages, whose path holds a password reset token.
+                        // Exclude health check requests from tracing, reset-password pages, whose path holds a password reset token,
+                        // and displays, whose path holds a platform's display key.
                         tracing.Filter = context =>
                             !context.Request.Path.StartsWithSegments(HealthEndpointPath, StringComparison.InvariantCulture)
                             && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath, StringComparison.InvariantCulture)
-                            && !context.Request.Path.StartsWithSegments(ResetPasswordPath, StringComparison.OrdinalIgnoreCase))
+                            && !context.Request.Path.StartsWithSegments(ResetPasswordPath, StringComparison.OrdinalIgnoreCase)
+                            && !context.Request.Path.StartsWithSegments(DisplaysPath, StringComparison.OrdinalIgnoreCase))
 
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     // .AddGrpcClientInstrumentation()
-                    .AddHttpClientInstrumentation();
+                    .AddHttpClientInstrumentation(tracing =>
+
+                        // The Web host reads a display from the API by its key, which the URL holds.
+                        tracing.FilterHttpRequestMessage = request => !IsDisplayRequest(request.RequestUri));
             });
 
         builder.AddOpenTelemetryExporters();
@@ -119,4 +125,8 @@ public static class ServiceDefaultExtensions
             builder.Services.AddOpenTelemetry().UseOtlpExporter();
         }
     }
+
+    private static bool IsDisplayRequest(Uri? uri) =>
+        uri is not null
+        && (uri.IsAbsoluteUri ? uri.AbsolutePath : uri.OriginalString).StartsWith(DisplaysPath, StringComparison.OrdinalIgnoreCase);
 }

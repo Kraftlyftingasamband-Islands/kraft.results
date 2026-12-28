@@ -3,6 +3,7 @@
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Contracts.TeamCompetition
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Displays
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Results
 @using KRAFT.Results.Web.Client.Features.Meets.Components.TeamStandings
@@ -57,6 +58,8 @@
         </AuthorizeView>
 
         <MeetRequestCard Meet="pageData.Meet" />
+
+        <MeetDisplaysCard Meet="pageData.Meet" />
 
         @if (_navLinks.Count > 0)
         {

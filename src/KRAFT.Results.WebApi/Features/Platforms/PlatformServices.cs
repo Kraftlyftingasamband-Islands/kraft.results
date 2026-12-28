@@ -3,6 +3,7 @@ using KRAFT.Results.WebApi.Features.Platforms.AddPlatform;
 using KRAFT.Results.WebApi.Features.Platforms.ChangeGroup;
 using KRAFT.Results.WebApi.Features.Platforms.ChangeGroupTimes;
 using KRAFT.Results.WebApi.Features.Platforms.CorrectLot;
+using KRAFT.Results.WebApi.Features.Platforms.Displays;
 using KRAFT.Results.WebApi.Features.Platforms.DrawLots;
 using KRAFT.Results.WebApi.Features.Platforms.Get;
 using KRAFT.Results.WebApi.Features.Platforms.GetWeighIn;
@@ -45,6 +46,9 @@ internal static class PlatformServices
         services.AddScoped<GetPlatformStateHandler>();
         services.AddScoped<GetPlatformStreamHandler>();
         services.AddScoped<GetRunningPlatformsHandler>();
+        services.AddScoped<PlatformDisplays>();
+        services.AddScoped<MeetDisplays>();
+        services.AddScoped<GetDisplayStreamHandler>();
         services.AddSingleton<PlatformChangeSignal>();
         services.AddScoped<PlatformChangeInterceptor>();
 

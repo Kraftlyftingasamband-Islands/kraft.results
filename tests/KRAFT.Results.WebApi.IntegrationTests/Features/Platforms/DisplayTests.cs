@@ -1,0 +1,288 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
+using System.Text.Json;
+
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Platforms;
+using KRAFT.Results.Contracts.Users;
+using KRAFT.Results.Tests.Shared;
+using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
+
+using Shouldly;
+
+namespace KRAFT.Results.WebApi.IntegrationTests.Features.Platforms;
+
+// The venue's displays read a platform by its display key, without a login, until the meet's last day has passed.
+[Collection(nameof(NominationsCollection))]
+public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
+{
+    private readonly HttpClient _admin = fixture.CreateAuthorizedHttpClient();
+    private readonly HttpClient _operator = fixture.Factory!.CreateClient();
+    private readonly HttpClient _anonymous = fixture.Factory!.CreateClient();
+
+    public async ValueTask InitializeAsync()
+    {
+        HttpResponseMessage login = await _operator.PostAsJsonAsync(
+            "/users/login",
+            new LoginCommand(TestSeedConstants.MeetOperatorUser.Username, TestSeedConstants.MeetOperatorUser.Password),
+            CancellationToken.None);
+        login.EnsureSuccessStatusCode();
+        AuthenticatedResponse? token = await login.Content.ReadFromJsonAsync<AuthenticatedResponse>(CancellationToken.None);
+        _operator.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token!.AccessToken);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _admin.Dispose();
+        _operator.Dispose();
+        _anonymous.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public async Task GetMeetDisplays_ReturnsAKeyOf256BitsPerPlatform_ForAMeetOperator()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+
+        // Act
+        HttpResponseMessage response = await _operator.GetAsync($"/meets/{meet}/displays", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        MeetDisplayLink link = (await response.Content.ReadFromJsonAsync<List<MeetDisplayLink>>(CancellationToken.None))!.ShouldHaveSingleItem();
+        link.PlatformNumber.ShouldBe(1);
+        System.Buffers.Text.Base64Url.DecodeFromChars(link.Key).Length.ShouldBe(32);
+    }
+
+    [Fact]
+    public async Task GetMeetDisplays_ReturnsUnauthorized_ForAnAnonymousCaller()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+
+        // Act
+        HttpResponseMessage response = await _anonymous.GetAsync($"/meets/{meet}/displays", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task MeetDetails_NeverContainsTheKey()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+
+        // Act
+        string details = await _admin.GetStringAsync($"/meets/{meet}", CancellationToken.None);
+
+        // Assert
+        details.ShouldNotContain(key);
+    }
+
+    [Fact]
+    public async Task Get_ReturnsTheCurrentLifterWaitingAndTheNext_WithoutALogin()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+
+        // Act
+        HttpResponseMessage response = await _anonymous.GetAsync($"/displays/{key}", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        DisplayState state = (await response.Content.ReadFromJsonAsync<DisplayState>(CancellationToken.None))!;
+        state.PlatformNumber.ShouldBe(1);
+        state.IsWaiting.ShouldBeTrue();
+        state.Clock.ShouldBeNull();
+        state.LastMark.ShouldBeNull();
+        DisplayLifter current = state.Current.ShouldNotBeNull();
+        current.Weight.ShouldBe(100m);
+        current.Club.ShouldNotBeNullOrWhiteSpace();
+        current.IsRecordAttempt.ShouldBeFalse();
+        current.Attempts.Select(a => (a.Round, a.Good, a.IsCurrent)).ShouldBe([(1, null, true), (2, null, false), (3, null, false)]);
+        state.Next.ShouldNotBeNull().Weight.ShouldBe(110m);
+    }
+
+    [Fact]
+    public async Task Get_AfterAMark_ShowsTheMarkAndTheNextLifterNoLongerWaiting()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        DisplayState before = await ReadAsync(key);
+        await MarkCurrentAsync(meet, good: false);
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        DisplayMark mark = state.LastMark.ShouldNotBeNull();
+        mark.Good.ShouldBeFalse();
+        mark.Lifter.Name.ShouldBe(before.Current!.Name);
+        mark.Lifter.Attempts.Select(a => a.Good).ShouldBe([false, null, null]);
+        state.IsWaiting.ShouldBeFalse();
+        state.Current!.Name.ShouldBe(before.Next!.Name);
+        state.Current.Weight.ShouldBe(110m);
+
+        // The failed lifter repeats 100 kg in round 2 by the weight IPF gives.
+        state.Next.ShouldNotBeNull().Name.ShouldBe(before.Current.Name);
+        state.Next.Weight.ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task Get_ReturnsNotFound_ForAnUnknownKey()
+    {
+        // Act
+        HttpResponseMessage response = await _anonymous.GetAsync("/displays/" + new string('A', 43), CancellationToken.None);
+
+        // Assert
+        await ShouldBeNotFoundAsync(response);
+    }
+
+    [Fact]
+    public async Task Get_ReturnsNotFound_AfterTheMeetsLastDay()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: -1);
+
+        // Act
+        HttpResponseMessage response = await _anonymous.GetAsync($"/displays/{key}", CancellationToken.None);
+        List<MeetDisplayLink> links = (await _admin.GetFromJsonAsync<List<MeetDisplayLink>>($"/meets/{meet}/displays", CancellationToken.None))!;
+
+        // Assert
+        await ShouldBeNotFoundAsync(response);
+        links.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Get_WorksBeforeTheMeet()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 2);
+
+        // Act
+        HttpResponseMessage response = await _anonymous.GetAsync($"/displays/{key}", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Renewal_ReplacesTheKey_SoTheOldOneAnswersNotFound()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string old = await KeyAsync(meet);
+
+        // Act
+        HttpResponseMessage response = await _operator.PostAsync($"/meets/{meet}/platforms/1/display-key/renewal", null, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        MeetDisplayLink renewed = (await response.Content.ReadFromJsonAsync<MeetDisplayLink>(CancellationToken.None))!;
+        renewed.Key.ShouldNotBe(old);
+        (await KeyAsync(meet)).ShouldBe(renewed.Key);
+        await ShouldBeNotFoundAsync(await _anonymous.GetAsync($"/displays/{old}", CancellationToken.None));
+        (await _anonymous.GetAsync($"/displays/{renewed.Key}", CancellationToken.None)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Renewal_ReturnsUnauthorized_ForAnAnonymousCaller()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+
+        // Act
+        HttpResponseMessage response = await _anonymous.PostAsync($"/meets/{meet}/platforms/1/display-key/renewal", null, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Stream_SendsTheState_OnConnecting_AndAfterAMark_AndEndsWhenTheKeyIsReplaced()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        using HttpRequestMessage request = new(HttpMethod.Get, $"/displays/{key}/stream");
+        using HttpResponseMessage response = await _anonymous.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        response.EnsureSuccessStatusCode();
+        await using Stream body = await response.Content.ReadAsStreamAsync(timeout.Token);
+        await using IAsyncEnumerator<SseItem<string>> events = SseParser.Create(body).EnumerateAsync(timeout.Token).GetAsyncEnumerator(timeout.Token);
+        DisplayState first = (await NextStateAsync(events)).ShouldNotBeNull();
+
+        // Act
+        await MarkCurrentAsync(meet, good: true);
+        DisplayState? afterMark = await NextStateAsync(events);
+        (await _operator.PostAsync($"/meets/{meet}/platforms/1/display-key/renewal", null, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // States of changes signalled before the renewal may still come; then the stream ends.
+        int pending = 0;
+        while (await NextStateAsync(events) is not null)
+        {
+            pending++;
+        }
+
+        // Assert
+        first.LastMark.ShouldBeNull();
+        afterMark.ShouldNotBeNull().LastMark.ShouldNotBeNull().Good.ShouldBeTrue();
+        pending.ShouldBeLessThan(5);
+        await ShouldBeNotFoundAsync(await _anonymous.GetAsync($"/displays/{key}/stream", CancellationToken.None));
+    }
+
+    // Null when the stream ended.
+    private static async Task<DisplayState?> NextStateAsync(IAsyncEnumerator<SseItem<string>> events)
+    {
+        while (await events.MoveNextAsync())
+        {
+            if (events.Current.EventType == "state")
+            {
+                return JsonSerializer.Deserialize<DisplayState>(events.Current.Data, JsonSerializerOptions.Web)!;
+            }
+        }
+
+        return null;
+    }
+
+    private static async Task ShouldBeNotFoundAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!.Code.ShouldBe(ErrorCodes.DisplaysNotFound);
+    }
+
+    private async Task<string> KeyAsync(string meet)
+    {
+        List<MeetDisplayLink> links = (await _operator.GetFromJsonAsync<List<MeetDisplayLink>>($"/meets/{meet}/displays", CancellationToken.None))!;
+        return links.ShouldHaveSingleItem().Key;
+    }
+
+    private async Task<DisplayState> ReadAsync(string key)
+    {
+        HttpResponseMessage response = await _anonymous.GetAsync($"/displays/{key}", CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<DisplayState>(CancellationToken.None))!;
+    }
+
+    private async Task MarkCurrentAsync(string meet, bool good)
+    {
+        PlatformState state = (await _operator.GetFromJsonAsync<PlatformState>($"/meets/{meet}/platforms/1/", CancellationToken.None))!;
+        MarkLiftCommand command = new(state.Current!.ParticipationId, state.Position!.Discipline, state.Position.Round, good);
+        (await _operator.PostAsJsonAsync($"/meets/{meet}/platforms/1/marks", command, CancellationToken.None)).EnsureSuccessStatusCode();
+    }
+
+    private Task<(string Meet, List<LiveLifter> Lifters)> RunningMeetAsync(decimal[][] openers) =>
+        LivePlatformTestApi.RunningMeetAsync(_admin, _operator, openers, groups: 1);
+}

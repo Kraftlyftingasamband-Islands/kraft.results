@@ -33,6 +33,9 @@ internal sealed class Platform
 
     public DateTime? LastActionAt { get; private set; }
 
+    // Gives view-only access to the platform's display state until the meet ends (DOMAIN.md § Displays).
+    public PlatformDisplayKey DisplayKey { get; private set; } = null!;
+
     // Every action on a running platform changes the row, so two at once cannot both pass the current lifter check.
     public byte[] RowVersion { get; private set; } = [];
 
@@ -44,9 +47,12 @@ internal sealed class Platform
     // What undo restores of the clock and the lock.
     internal PlatformClock Clock => new(LockedParticipationId, LockedDiscipline, LockedRound, BarReadyAt, LiftStartedAt);
 
-    internal static Platform Create(int meetId, int number) => new() { MeetId = meetId, Number = number };
+    internal static Platform Create(int meetId, int number) => new() { MeetId = meetId, Number = number, DisplayKey = PlatformDisplayKey.Generate() };
 
     internal void Renumber(int number) => Number = number;
+
+    // Screens open with the old key stop showing the meet.
+    internal void RenewDisplayKey() => DisplayKey = PlatformDisplayKey.Generate();
 
     internal void BarReady(LiftSlot current, DateTime now)
     {

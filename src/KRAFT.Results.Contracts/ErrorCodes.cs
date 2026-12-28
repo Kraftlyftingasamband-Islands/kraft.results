@@ -79,6 +79,7 @@ public static class ErrorCodes
     public const string PlatformsSkipNotAllowed = "Platforms.SkipNotAllowed";
     public const string PlatformsAlreadyWithdrawn = "Platforms.AlreadyWithdrawn";
     public const string PlatformsNotWithdrawn = "Platforms.NotWithdrawn";
+    public const string DisplaysNotFound = "Displays.NotFound";
 
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";
