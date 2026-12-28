@@ -126,6 +126,10 @@ internal static class MeetErrors
         ErrorCodes.MeetsRegistrationOpensAfterDeadline,
         $"Registration must open no later than {RegistrationDeadlines.RegistrationClosesDaysBefore} days before the meet.");
 
+    internal static readonly Error AgeGroupsRequired = new(
+        ErrorCodes.MeetsAgeGroupsRequired,
+        "A meet must be for at least one age group: juniors, open or masters.");
+
     internal static Error InvalidStartDate(DateOnly startDate) => new(
         "Meets.InvalidStartDate",
         $"Start date '{startDate:yyyy-MM-dd}' is invalid. The year must be 1900 or later.");

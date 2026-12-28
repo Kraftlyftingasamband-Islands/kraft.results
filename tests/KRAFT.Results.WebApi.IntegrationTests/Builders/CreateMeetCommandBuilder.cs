@@ -21,7 +21,7 @@ internal sealed class CreateMeetCommandBuilder
     private bool _isInternational;
     private DateOnly? _registrationOpensOn;
     private bool _isChampionship;
-    private MeetAgeGroups _ageGroups;
+    private MeetAgeGroups _ageGroups = MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters;
 
     public CreateMeetCommandBuilder WithTitle(string title)
     {

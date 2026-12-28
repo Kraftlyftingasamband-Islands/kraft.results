@@ -411,7 +411,7 @@ public sealed class EditMeetPageTests : IDisposable
     }
 
     [Fact]
-    public void SendsNoAgeGroups_WhenEveryGroupIsUnchecked()
+    public void SendsNothingAndShowsError_WhenEveryGroupIsUnchecked()
     {
         // Arrange
         RegisterHttpClient(ageGroups: MeetAgeGroups.Open);
@@ -424,11 +424,88 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
+        cut.WaitForAssertion(() => cut.Find("#age-groups-error").TextContent.Trim().ShouldBe("Veldu að minnsta kosti einn hóp."));
+        cut.Find("#age-groups").GetAttribute("aria-describedby").ShouldBe("age-groups-error");
+        _sentCommand.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ClearsAgeGroupsError_WhenABoxIsChecked()
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Open);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#age-group-open").Change(false);
+        cut.Find("form").Submit();
+        cut.WaitForElement("#age-groups-error");
+
+        // Act
+        cut.Find("#age-group-masters").Change(true);
+
+        // Assert
+        cut.FindAll("#age-groups-error").ShouldBeEmpty();
+        cut.Find("#age-groups").HasAttribute("aria-describedby").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void SendsCheckedGroups_AfterAgeGroupsErrorIsCleared()
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Open);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#age-group-open").Change(false);
+        cut.Find("form").Submit();
+        cut.WaitForElement("#age-groups-error");
+        cut.Find("#age-group-juniors").Change(true);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
         cut.WaitForAssertion(() =>
         {
             _sentCommand.ShouldNotBeNull();
-            _sentCommand.AgeGroups.ShouldBe(MeetAgeGroups.None);
+            _sentCommand.AgeGroups.ShouldBe(MeetAgeGroups.Juniors);
         });
+    }
+
+    [Fact]
+    public void ShowsAgeGroupsErrorUnderBoxes_WhenApiRefusesMissingGroups()
+    {
+        // Arrange
+        RegisterHttpClient(putStatus: HttpStatusCode.BadRequest, putErrorCode: ErrorCodes.MeetsAgeGroupsRequired);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#age-groups-error").TextContent.Trim().ShouldBe("Veldu að minnsta kosti einn hóp."));
+        cut.Find("#age-groups").GetAttribute("aria-describedby").ShouldBe("age-groups-error");
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepsAgeGroups_WhenTitleChanges()
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Open);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("#title").Input("Íslandsmeistaramót unglinga");
+
+        // Assert
+        cut.Find("#age-group-juniors").HasAttribute("checked").ShouldBeFalse();
+        cut.Find("#age-group-open").HasAttribute("checked").ShouldBeTrue();
     }
 
     public void Dispose()
@@ -437,7 +514,7 @@ public sealed class EditMeetPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null, MeetAgeGroups ageGroups = MeetAgeGroups.None)
+    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null, MeetAgeGroups ageGroups = MeetAgeGroups.Open)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, registrationOpensOn, isChampionship, putErrorCode, ageGroups, command => _sentCommand = command);

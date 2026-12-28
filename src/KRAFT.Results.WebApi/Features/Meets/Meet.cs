@@ -106,7 +106,7 @@ internal sealed class Meet : AggregateRoot
         bool isInternational = false,
         DateOnly? registrationOpensOn = null,
         bool isChampionship = false,
-        MeetAgeGroups ageGroups = MeetAgeGroups.None)
+        MeetAgeGroups ageGroups = MeetAgeGroups.Open)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -157,6 +157,11 @@ internal sealed class Meet : AggregateRoot
         if (InvalidRegistrationOpening(isInternational, startDate, registrationOpensOn) is Error registrationError)
         {
             return registrationError;
+        }
+
+        if (!ageGroups.IsValid())
+        {
+            return MeetErrors.AgeGroupsRequired;
         }
 
         DateTime startDateTime = startDate.ToDateTime(TimeOnly.MinValue);
@@ -212,7 +217,7 @@ internal sealed class Meet : AggregateRoot
         bool isInternational = false,
         DateOnly? registrationOpensOn = null,
         bool isChampionship = false,
-        MeetAgeGroups ageGroups = MeetAgeGroups.None)
+        MeetAgeGroups ageGroups = MeetAgeGroups.Open)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -263,6 +268,11 @@ internal sealed class Meet : AggregateRoot
         if (InvalidRegistrationOpening(isInternational, startDate, registrationOpensOn) is Error registrationError)
         {
             return registrationError;
+        }
+
+        if (!ageGroups.IsValid())
+        {
+            return MeetErrors.AgeGroupsRequired;
         }
 
         DateTime startDateTime = startDate.ToDateTime(TimeOnly.MinValue);

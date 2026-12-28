@@ -67,10 +67,15 @@
                 return SaveResult.Failed("Mót með þessu nafni og dagsetningu er þegar til.");
             }
 
-            if (response.StatusCode == HttpStatusCode.BadRequest
-                && await ReadErrorCodeAsync(response) == ErrorCodes.MeetsRegistrationOpensAfterDeadline)
+            if (response.StatusCode == HttpStatusCode.BadRequest)
             {
-                return SaveResult.FailedOn(RegistrationOpening.FieldId, RegistrationOpening.AfterDeadlineMessage(values.StartDate));
+                switch (await ReadErrorCodeAsync(response))
+                {
+                    case ErrorCodes.MeetsRegistrationOpensAfterDeadline:
+                        return SaveResult.FailedOn(RegistrationOpening.FieldId, RegistrationOpening.AfterDeadlineMessage(values.StartDate));
+                    case ErrorCodes.MeetsAgeGroupsRequired:
+                        return SaveResult.FailedOn(AgeGroupsField.FieldId, AgeGroupsField.RequiredMessage);
+                }
             }
 
             if (!response.IsSuccessStatusCode)

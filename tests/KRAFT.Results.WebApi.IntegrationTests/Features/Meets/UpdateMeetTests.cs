@@ -555,6 +555,69 @@ public sealed class UpdateMeetTests(CollectionFixture fixture)
         }
     }
 
+    [Theory]
+    [InlineData(MeetAgeGroups.None, false)]
+    [InlineData(MeetAgeGroups.None, true)]
+    [InlineData((MeetAgeGroups)8, false)]
+    public async Task ReturnsBadRequest_WhenAgeGroupsAreNoneOrUndefined(MeetAgeGroups ageGroups, bool isInternational)
+    {
+        // Arrange
+        string slug = await CreateMeetAsync();
+        UpdateMeetCommand command = new UpdateMeetCommandBuilder()
+            .WithIsInternational(isInternational)
+            .WithShowTeamPoints(!isInternational)
+            .WithAgeGroups(ageGroups)
+            .Build();
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{slug}", command, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+            error.ShouldNotBeNull();
+            error.Code.ShouldBe(ErrorCodes.MeetsAgeGroupsRequired);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task ReturnsBadRequestAndChangesNothing_WhenNoAgeGroupsAreSent()
+    {
+        // Arrange
+        string slug = await CreateMeetAsync();
+        MeetDetails before = (await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{BasePath}/{slug}", CancellationToken.None))!;
+        JsonObject body = JsonSerializer.SerializeToNode(
+            new UpdateMeetCommandBuilder().WithTitle($"Renamed {Guid.NewGuid():N}").Build(),
+            JsonSerializerOptions.Web)!.AsObject();
+        body.Remove("ageGroups");
+
+        try
+        {
+            // Act
+            HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync($"{BasePath}/{slug}", body, CancellationToken.None);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+            error.ShouldNotBeNull();
+            error.Code.ShouldBe(ErrorCodes.MeetsAgeGroupsRequired);
+            MeetDetails? after = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{BasePath}/{slug}", CancellationToken.None);
+            after.ShouldNotBeNull();
+            after.Title.ShouldBe(before.Title);
+            after.AgeGroups.ShouldBe(before.AgeGroups);
+        }
+        finally
+        {
+            await _authorizedHttpClient.DeleteAsync($"{BasePath}/{slug}", CancellationToken.None);
+        }
+    }
+
     private async Task<string> CreateMeetAsync()
     {
         CreateMeetCommand createCommand = new CreateMeetCommandBuilder().Build();

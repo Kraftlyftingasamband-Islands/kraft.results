@@ -1533,6 +1533,20 @@ public sealed class MeetDetailsPageTests : IDisposable
             .ShouldBe(["Powerlifting", "Klassískt"]));
     }
 
+    [Fact]
+    public void ShowsNoAgeGroupTag_WhenMeetIsForOpenOnly()
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Open);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".meet-header-tags .meet-tag").Select(t => t.TextContent.Trim())
+            .ShouldBe(["Powerlifting", "Klassískt"]));
+    }
+
     public void Dispose()
     {
         _meetSwitchHandler?.Dispose();
