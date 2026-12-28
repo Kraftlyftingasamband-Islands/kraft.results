@@ -55,7 +55,7 @@ public sealed class AddMeetAgeGroupsMigrationTests(SqlServerFixture sqlServer) :
     }
 
     [Fact]
-    public async Task LeavesExistingMeetWithNoAgeGroups()
+    public async Task GivesExistingMeetTheGroupsItsTitleNames_AfterTheFullChain()
     {
         // Act
         int ageGroups = await _dbContext.Database
@@ -63,7 +63,7 @@ public sealed class AddMeetAgeGroupsMigrationTests(SqlServerFixture sqlServer) :
             .SingleAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        ((MeetAgeGroups)ageGroups).ShouldBe(MeetAgeGroups.None);
+        ((MeetAgeGroups)ageGroups).ShouldBe(MeetAgeGroups.Juniors);
     }
 
     private async Task ExecuteOnMasterAsync(string sql)

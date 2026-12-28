@@ -254,7 +254,7 @@ public sealed class NominationRulesTests
         afterDeadline.ShouldBe(expected);
     }
 
-    private static NominationMeet Meet(bool isChampionship = false, MeetAgeGroups ageGroups = MeetAgeGroups.None, DateOnly? lastDay = null) =>
+    private static NominationMeet Meet(bool isChampionship = false, MeetAgeGroups ageGroups = MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters, DateOnly? lastDay = null) =>
         new(1, MeetDate, isChampionship, IsInternational: false, ageGroups, RegistrationOpensOn: new DateOnly(2027, 1, 6), lastDay ?? MeetDate);
 
     private static NominationCandidate Candidate(

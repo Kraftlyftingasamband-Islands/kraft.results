@@ -10,7 +10,6 @@ public sealed class MeetAgeGroupsTests
 
     [Theory]
     [InlineData(MeetAgeGroups.Juniors, "Unglingar")]
-    [InlineData(MeetAgeGroups.Open, "Opinn flokkur")]
     [InlineData(MeetAgeGroups.Masters, "Öldungar")]
     public void Labels_WhenLimitedToOneGroup_NamesThatGroup(MeetAgeGroups groups, string expected)
     {
@@ -31,10 +30,21 @@ public sealed class MeetAgeGroupsTests
         labels.ShouldBe(["Unglingar", "Öldungar"]);
     }
 
+    [Fact]
+    public void Labels_WhenOpenWithAnotherGroup_NamesOpenBetweenTheOthersInGroupOrder()
+    {
+        // Act
+        IReadOnlyList<string> labels = (MeetAgeGroups.Masters | MeetAgeGroups.Open).Labels();
+
+        // Assert
+        labels.ShouldBe(["Opinn flokkur", "Öldungar"]);
+    }
+
     [Theory]
-    [InlineData(MeetAgeGroups.None)]
+    [InlineData(MeetAgeGroups.Open)]
     [InlineData(AllGroups)]
-    public void Labels_WhenOpenToEveryone_IsEmpty(MeetAgeGroups groups)
+    [InlineData(MeetAgeGroups.None)]
+    public void Labels_WhenOpenOnlyOrEveryoneOrNoneStored_IsEmpty(MeetAgeGroups groups)
     {
         // Act
         IReadOnlyList<string> labels = groups.Labels();
@@ -86,7 +96,7 @@ public sealed class MeetAgeGroupsTests
     [Theory]
     [InlineData(MeetAgeGroups.None)]
     [InlineData(AllGroups)]
-    public void AgeCategorySlugs_WhenOpenToEveryone_AreAllSevenCategories(MeetAgeGroups groups)
+    public void AgeCategorySlugs_ForEveryGroupOrNoneStored_AreAllSevenCategories(MeetAgeGroups groups)
     {
         // Act
         IReadOnlyList<string> slugs = groups.AgeCategorySlugs();
@@ -106,5 +116,75 @@ public sealed class MeetAgeGroupsTests
 
         // Assert
         sentence.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(MeetAgeGroups.Juniors)]
+    [InlineData(MeetAgeGroups.Open)]
+    [InlineData(MeetAgeGroups.Masters)]
+    [InlineData(AllGroups)]
+    public void IsValid_WithAtLeastOneGroup_IsTrue(MeetAgeGroups groups)
+    {
+        // Act
+        bool valid = groups.IsValid();
+
+        // Assert
+        valid.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(MeetAgeGroups.None)]
+    [InlineData((MeetAgeGroups)8)]
+    [InlineData(MeetAgeGroups.Open | (MeetAgeGroups)16)]
+    public void IsValid_WithNoGroupOrUndefinedBits_IsFalse(MeetAgeGroups groups)
+    {
+        // Act
+        bool valid = groups.IsValid();
+
+        // Assert
+        valid.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("Íslandsmeistaramót unglinga", MeetAgeGroups.Juniors)]
+    [InlineData("Evrópumeistaramót unglinga, opnum flokki og öldunga", AllGroups)]
+    [InlineData("Íslandsmeistaramót ungmenna", MeetAgeGroups.Juniors)]
+    [InlineData("Drengjamót", MeetAgeGroups.Juniors)]
+    [InlineData("Stúlknamót", MeetAgeGroups.Juniors)]
+    [InlineData("World Classic Junior Championships", MeetAgeGroups.Juniors)]
+    [InlineData("Nordisk mesterskap ungdom", MeetAgeGroups.Juniors)]
+    [InlineData("European Youth Cup", MeetAgeGroups.Juniors)]
+    [InlineData("Western Europe Cup Jr", MeetAgeGroups.Juniors)]
+    [InlineData("Jr. Nationals", MeetAgeGroups.Juniors)]
+    [InlineData("Íslandsmeistaramót öldunga", MeetAgeGroups.Masters)]
+    [InlineData("World Masters Championships", MeetAgeGroups.Masters)]
+    [InlineData("Mót í opnum flokki", MeetAgeGroups.Open)]
+    [InlineData("Mót fyrir opinn flokk", MeetAgeGroups.Open)]
+    [InlineData("European Open Championships", MeetAgeGroups.Open)]
+    [InlineData("ÍSLANDSMEISTARAMÓT UNGLINGA", MeetAgeGroups.Juniors)]
+    [InlineData("World Open, Junior and Masters Championships", AllGroups)]
+    public void FromTitle_NamesTheGroupsTheTitleMentions(string title, MeetAgeGroups expected)
+    {
+        // Act
+        MeetAgeGroups groups = MeetAgeGroupsExtensions.FromTitle(title);
+
+        // Assert
+        groups.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("Íslandsmeistaramót")]
+    [InlineData("Bikarmót í klassískum kraftlyftingum")]
+    [InlineData("Reopening meet")]
+    [InlineData("Openhouse cup")]
+    [InlineData("Jrmót")]
+    [InlineData("")]
+    public void FromTitle_WhenTitleNamesNoGroup_IsNone(string title)
+    {
+        // Act
+        MeetAgeGroups groups = MeetAgeGroupsExtensions.FromTitle(title);
+
+        // Assert
+        groups.ShouldBe(MeetAgeGroups.None);
     }
 }

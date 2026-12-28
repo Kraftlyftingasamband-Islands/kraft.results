@@ -213,17 +213,19 @@ public sealed class MeetRowTests : IDisposable
     public void ShowsAgeGroupPillsAfterKind_WhenMeetIsLimited()
     {
         // Act
-        IRenderedComponent<MeetRow> cut = Render(MakeMeet() with { AgeGroups = MeetAgeGroups.Open });
+        IRenderedComponent<MeetRow> cut = Render(MakeMeet() with { AgeGroups = MeetAgeGroups.Open | MeetAgeGroups.Juniors });
 
         // Assert
         AngleSharp.Dom.IElement pill = cut.Find(".meet-row-kind + .esc-pill--age-group");
-        pill.TextContent.ShouldBe("Opinn flokkur");
+        pill.TextContent.ShouldBe("Unglingar");
+        string[] pills = [.. cut.FindAll(".esc-pill--age-group").Select(p => p.TextContent)];
+        pills.ShouldBe(["Unglingar", "Opinn flokkur"]);
     }
 
     [Theory]
-    [InlineData(MeetAgeGroups.None)]
+    [InlineData(MeetAgeGroups.Open)]
     [InlineData(MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters)]
-    public void ShowsNoAgeGroupPill_WhenMeetIsOpenToEveryone(MeetAgeGroups ageGroups)
+    public void ShowsNoAgeGroupPill_WhenMeetIsOpenOnlyOrForEveryone(MeetAgeGroups ageGroups)
     {
         // Act
         IRenderedComponent<MeetRow> cut = Render(MakeMeet() with { AgeGroups = ageGroups });
@@ -251,7 +253,7 @@ public sealed class MeetRowTests : IDisposable
             IsUpcoming: false,
             IsOngoing: false,
             ParticipantCount: 38,
-            AgeGroups: MeetAgeGroups.None,
+            AgeGroups: MeetAgeGroups.Open,
             IsRegistrationOpen: false,
             ShowsRegistrations: false);
 

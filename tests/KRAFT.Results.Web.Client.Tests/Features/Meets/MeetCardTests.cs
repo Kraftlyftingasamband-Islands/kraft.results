@@ -151,7 +151,7 @@ public sealed class MeetCardTests : IDisposable
             IsUpcoming: false,
             IsOngoing: false,
             ParticipantCount: 0,
-            AgeGroups: MeetAgeGroups.None,
+            AgeGroups: MeetAgeGroups.Open,
             IsRegistrationOpen: false,
             ShowsRegistrations: false);
 
@@ -180,7 +180,7 @@ public sealed class MeetCardTests : IDisposable
             IsUpcoming: false,
             IsOngoing: false,
             ParticipantCount: 10,
-            AgeGroups: MeetAgeGroups.None,
+            AgeGroups: MeetAgeGroups.Open,
             IsRegistrationOpen: false,
             ShowsRegistrations: false);
 
@@ -454,9 +454,9 @@ public sealed class MeetCardTests : IDisposable
     }
 
     [Theory]
-    [InlineData(MeetAgeGroups.None)]
+    [InlineData(MeetAgeGroups.Open)]
     [InlineData(MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters)]
-    public void ShowsNoAgeGroupPill_WhenMeetIsOpenToEveryone(MeetAgeGroups ageGroups)
+    public void ShowsNoAgeGroupPill_WhenMeetIsOpenOnlyOrForEveryone(MeetAgeGroups ageGroups)
     {
         // Arrange
         MeetSummary meet = MakePastMeet() with { AgeGroups = ageGroups };
@@ -467,6 +467,21 @@ public sealed class MeetCardTests : IDisposable
 
         // Assert
         cut.FindAll(".esc-pill--age-group").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsOpenPillBetweenOthers_WhenMeetIsForOpenAndMasters()
+    {
+        // Arrange
+        MeetSummary meet = MakePastMeet() with { AgeGroups = MeetAgeGroups.Masters | MeetAgeGroups.Open };
+
+        // Act
+        IRenderedComponent<MeetCard> cut = _context.Render<MeetCard>(
+            p => p.Add(c => c.Meet, meet));
+
+        // Assert
+        string[] pills = [.. cut.FindAll(".esc-pill--age-group").Select(p => p.TextContent.Trim())];
+        pills.ShouldBe(["Opinn flokkur", "Öldungar"]);
     }
 
     public void Dispose()
@@ -488,7 +503,7 @@ public sealed class MeetCardTests : IDisposable
             IsUpcoming: false,
             IsOngoing: false,
             ParticipantCount: participantCount,
-            AgeGroups: MeetAgeGroups.None,
+            AgeGroups: MeetAgeGroups.Open,
             IsRegistrationOpen: false,
             ShowsRegistrations: false);
 
@@ -506,7 +521,7 @@ public sealed class MeetCardTests : IDisposable
             IsUpcoming: true,
             IsOngoing: false,
             ParticipantCount: participantCount,
-            AgeGroups: MeetAgeGroups.None,
+            AgeGroups: MeetAgeGroups.Open,
             IsRegistrationOpen: false,
             ShowsRegistrations: false);
 }

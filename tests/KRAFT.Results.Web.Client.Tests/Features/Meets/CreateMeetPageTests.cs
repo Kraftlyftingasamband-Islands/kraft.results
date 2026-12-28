@@ -900,7 +900,7 @@ public sealed class CreateMeetPageTests : IDisposable
     }
 
     [Fact]
-    public void OffersAgeGroupsFirstInRegistrationPanel()
+    public void OffersAgeGroupsFirstInRegistrationPanel_WithOnlyOpenChecked()
     {
         // Arrange
         RegisterHttpClient();
@@ -914,7 +914,8 @@ public sealed class CreateMeetPageTests : IDisposable
         field.QuerySelector(".form-label")!.TextContent.ShouldBe("Mótið er fyrir");
         string[] labels = [.. field.QuerySelectorAll("label").Select(l => l.TextContent.Trim())];
         labels.ShouldBe(["Unglinga", "Opinn flokk", "Öldunga"]);
-        field.QuerySelectorAll("input[type='checkbox']:checked").Length.ShouldBe(0);
+        string[] checkedIds = [.. field.QuerySelectorAll("input[type='checkbox']").Where(c => c.HasAttribute("checked")).Select(c => c.Id ?? string.Empty)];
+        checkedIds.ShouldBe(["age-group-open"]);
     }
 
     [Fact]
@@ -978,10 +979,162 @@ public sealed class CreateMeetPageTests : IDisposable
         // Act
         cut.Find("#age-group-masters").Change(true);
         cut.Find("#age-group-juniors").Change(true);
+        cut.Find("#age-group-open").Change(false);
 
         // Assert
         string[] tags = [.. cut.Find("#meet-preview").QuerySelectorAll(".meet-tag").Select(t => t.TextContent.Trim())];
         tags.ShouldBe(["Kraftlyftingar", "Með búnaði", "Unglingar", "Öldungar"]);
+    }
+
+    [Fact]
+    public void PreviewsNoAgeGroupLabel_WhenOnlyOpenIsChecked()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Assert
+        string[] tags = [.. cut.Find("#meet-preview").QuerySelectorAll(".meet-tag").Select(t => t.TextContent.Trim())];
+        tags.ShouldBe(["Kraftlyftingar", "Með búnaði"]);
+    }
+
+    [Theory]
+    [InlineData("Íslandsmeistaramót unglinga", new[] { "age-group-juniors" })]
+    [InlineData("Evrópumeistaramót unglinga, opnum flokki og öldunga", new[] { "age-group-juniors", "age-group-open", "age-group-masters" })]
+    [InlineData("Íslandsmeistaramót öldunga", new[] { "age-group-masters" })]
+    [InlineData("Bikarmót í kraftlyftingum", new[] { "age-group-open" })]
+    public void ChecksTheGroupsTheTitleNames(string title, string[] expected)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input(title);
+
+        // Assert
+        CheckedAgeGroups(cut).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void ChecksOnlyOpen_WhenTitleStopsNamingAGroup()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslandsmeistaramót unglinga");
+
+        // Act
+        cut.Find("#title").Input("Íslandsmeistaramót");
+
+        // Assert
+        CheckedAgeGroups(cut).ShouldBe(["age-group-open"]);
+    }
+
+    [Fact]
+    public void KeepsAdminsAgeGroups_WhenTitleChanges()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#age-group-masters").Change(true);
+
+        // Act
+        cut.Find("#title").Input("Íslandsmeistaramót unglinga");
+
+        // Assert
+        CheckedAgeGroups(cut).ShouldBe(["age-group-open", "age-group-masters"]);
+    }
+
+    [Fact]
+    public void SendsTitlesGroups_WhenSaved()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslandsmeistaramót unglinga");
+        cut.Find("#start-date").Change("2027-06-15");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            _sentCommand.ShouldNotBeNull();
+            _sentCommand.AgeGroups.ShouldBe(MeetAgeGroups.Juniors);
+        });
+    }
+
+    [Fact]
+    public void SendsNothingAndShowsError_WhenNoGroupIsChecked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        cut.Find("#age-group-open").Change(false);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#age-groups-error[role='alert']").TextContent.Trim().ShouldBe("Veldu að minnsta kosti einn hóp."));
+        cut.Find("#age-groups").GetAttribute("aria-describedby").ShouldBe("age-groups-error");
+        _sentCommand.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ShowsAgeGroupsError_WithOtherFieldErrors()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#age-group-open").Change(false);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#age-groups-error").TextContent.Trim().ShouldBe("Veldu að minnsta kosti einn hóp."));
+        cut.Find("#title-error").TextContent.Trim().ShouldBe("Nafn er skylda");
+    }
+
+    [Fact]
+    public void ClearsAgeGroupsError_WhenABoxIsChecked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        cut.Find("#age-group-open").Change(false);
+        cut.Find("form").Submit();
+        cut.WaitForElement("#age-groups-error");
+
+        // Act
+        cut.Find("#age-group-juniors").Change(true);
+
+        // Assert
+        cut.FindAll("#age-groups-error").ShouldBeEmpty();
+        cut.Find("#age-groups").HasAttribute("aria-describedby").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ShowsAgeGroupsErrorUnderBoxes_WhenServerRefusesMissingGroups()
+    {
+        // Arrange
+        RegisterHttpClient(HttpStatusCode.BadRequest, ErrorCodes.MeetsAgeGroupsRequired);
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#age-groups-error[role='alert']").TextContent.Trim().ShouldBe("Veldu að minnsta kosti einn hóp."));
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
     }
 
     public void Dispose()
@@ -1005,6 +1158,9 @@ public sealed class CreateMeetPageTests : IDisposable
         hintId.ShouldNotBeNull();
         cut.Find($"#{hintId}").TextContent.ShouldBe(hint);
     }
+
+    private static string[] CheckedAgeGroups(IRenderedComponent<CreateMeetPage> cut) =>
+        [.. cut.FindAll("#age-groups input[type='checkbox']").Where(c => c.HasAttribute("checked")).Select(c => c.Id ?? string.Empty)];
 
     private static string[] EffectLines(IRenderedComponent<CreateMeetPage> cut) =>
         [.. cut.FindAll("#meet-preview .effects-list li").Select(l => l.TextContent.Trim())];

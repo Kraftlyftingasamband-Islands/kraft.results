@@ -61,7 +61,8 @@ internal sealed class MeetConfiguration : IEntityTypeConfiguration<Meet>
             .HasDefaultValue(false, "DF_Meets_IsChampionship");
 
         builder.Property(e => e.AgeGroups)
-            .HasDefaultValue(MeetAgeGroups.None, "DF_Meets_AgeGroups");
+            .HasDefaultValue(MeetAgeGroups.Open, "DF_Meets_AgeGroups")
+            .HasSentinel(MeetAgeGroups.None);
 
         builder.Property(e => e.PublishedInCalendar)
             .HasDefaultValue(true, "DF_Meets_PublishedInCalendar");

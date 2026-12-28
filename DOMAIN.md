@@ -307,11 +307,25 @@ A club admin registers the club's lifters for a meet on "Skrá keppendur" (`/mee
 
 ### Meet age groups
 
-`Meet.AgeGroups` says which **age groups** a meet is for ("Mótið er fyrir" in the meet form, panel "Skráning"). There are three fixed groups, stored as one flags value (`MeetAgeGroups` in `Contracts`): **juniors** ("Unglinga" in the form), the **open class** ("Opinn flokk") and **masters** ("Öldunga"). Any combination may be saved, on domestic and international meets alike, and it is stored as checked. Existing meets have none set (the `AddMeetAgeGroups` migration).
+`Meet.AgeGroups` says which **age groups** a meet is for ("Mótið er fyrir" in the meet form, panel "Skráning"). There are three fixed groups, stored as one flags value (`MeetAgeGroups` in `Contracts`): **juniors** ("Unglinga" in the form), the **open class** ("Opinn flokk") and **masters** ("Öldunga"). Any combination may be saved, on domestic and international meets alike, and it is stored as checked.
 
-A meet with no group or all three is **open to everyone**. A meet with one or two groups is **limited**, and shows one label per group, in the order "Unglingar", "Opinn flokkur", "Öldungar": as pills on the front page cards and the meet list rows, and as tags in the meet page header (and in the form's preview, as the boxes are checked). An open meet shows no label.
+**At least one group is required.** `Meet.Create` and `Meet.Update` refuse no group, or a value with bits outside the three groups, with 400 `Meets.AgeGroupsRequired`. `POST /meets` without `AgeGroups` stores the open class (the column default is the open class too); `PUT /meets/{slug}` without it is refused and changes nothing. The form holds back a save with no box checked and shows "Veldu að minnsta kosti einn hóp." under the boxes (tied to the group by `aria-describedby`), as it does for the same refusal from the API; the message goes when a box changes.
 
-Each group maps to the age-category slugs (§ Age-category slug) it covers: juniors to `subjunior` and `junior`, open to `open`, masters to `masters1`–`masters4`. A meet open to everyone covers all seven. `MeetAgeGroupsExtensions` in `Contracts` is the one place that holds the labels and the mapping.
+**A new meet starts with the open class**, and on the create form only the boxes **follow the title** until the admin changes one of them: each group the title names is checked and the others not, and a title naming none leaves only open checked. The edit form never changes the boxes. A title names a group when it contains, ignoring case:
+
+| Group | Anywhere in the title | As a whole word |
+|-------|-----------------------|-----------------|
+| Juniors | `ungling`, `ungmenn`, `dreng`, `stúlkn`, `junior`, `ungdom`, `youth` | `jr` |
+| Open | `opnum flokki`, `opinn flokk` | `open` |
+| Masters | `öldung`, `master` | |
+
+A whole word has no letter or digit on either side. "Íslandsmeistaramót unglinga" names juniors only; "Íslandsmeistaramót" names no group (it does not contain `master`). `MeetAgeGroupsExtensions.FromTitle` holds the rule.
+
+**Labels.** A meet for the open class only, or for all three groups, shows no label: neither marks anything unusual. Every other combination shows one label per group, in the order "Unglingar", "Opinn flokkur", "Öldungar": as pills on the front page cards and the meet list rows, and as tags in the meet page header (and in the form's preview, as the boxes are checked).
+
+Each group maps to the age-category slugs (§ Age-category slug) it covers: juniors to `subjunior` and `junior`, open to `open`, masters to `masters1`–`masters4`. A meet covers exactly the slugs of its groups, so an open-only meet covers only `open` and refuses others with "Mótið er aðeins fyrir opinn flokk." (A stored `None`, which no meet has since the migration below, still reads as covering all seven.) `MeetAgeGroupsExtensions` in `Contracts` is the one place that holds the labels, the mapping and the title rule.
+
+**Existing meets** were given groups by the `RequireMeetAgeGroups` migration. A meet's lifters are its participations, and its active registrations (§ Registration) without a participation; their age categories map to groups as above, and `other` and `senior` add none. A meet with no group stored got the groups its title names together with the groups of its lifters, or all three when neither gave any. A meet that already had groups kept them and gained the group of any lifter outside them. Recorded lifters show who took part rather than who was allowed to, so a guess can be too narrow; an admin then checks another box.
 
 ---
 

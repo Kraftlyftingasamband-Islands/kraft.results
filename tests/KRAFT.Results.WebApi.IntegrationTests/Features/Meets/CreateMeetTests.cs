@@ -528,7 +528,7 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
     }
 
     [Fact]
-    public async Task StoresNoAgeGroups_WhenNoneAreSent()
+    public async Task StoresOpen_WhenNoAgeGroupsAreSent()
     {
         // Arrange
         JsonObject body = JsonSerializer.SerializeToNode(new CreateMeetCommandBuilder().Build(), JsonSerializerOptions.Web)!.AsObject();
@@ -545,11 +545,34 @@ public sealed class CreateMeetTests(CollectionFixture fixture)
         {
             MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>($"{Path}/{slug}", CancellationToken.None);
             details.ShouldNotBeNull();
-            details.AgeGroups.ShouldBe(MeetAgeGroups.None);
+            details.AgeGroups.ShouldBe(MeetAgeGroups.Open);
         }
         finally
         {
             await _authorizedHttpClient.DeleteAsync($"{Path}/{slug}", CancellationToken.None);
         }
+    }
+
+    [Theory]
+    [InlineData(MeetAgeGroups.None, false)]
+    [InlineData(MeetAgeGroups.None, true)]
+    [InlineData((MeetAgeGroups)8, false)]
+    public async Task ReturnsBadRequest_WhenAgeGroupsAreNoneOrUndefined(MeetAgeGroups ageGroups, bool isInternational)
+    {
+        // Arrange
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithIsInternational(isInternational)
+            .WithShowTeamPoints(!isInternational)
+            .WithAgeGroups(ageGroups)
+            .Build();
+
+        // Act
+        HttpResponseMessage response = await _authorizedHttpClient.PostAsJsonAsync(Path, command, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None);
+        error.ShouldNotBeNull();
+        error.Code.ShouldBe(ErrorCodes.MeetsAgeGroupsRequired);
     }
 }
