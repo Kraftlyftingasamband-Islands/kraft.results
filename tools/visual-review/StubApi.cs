@@ -303,6 +303,166 @@ app.MapPost("/visual-review/platform/group/{group:int}", (int group) =>
     return Results.NoContent();
 });
 
+// The venue's displays. GET /meets/{slug}/displays gives the "Skjáir" card two platforms ("Pallur 1", "Pallur 2");
+// POST /visual-review/displays/platforms/1 gives one. /displays/visual-review-display serves the audience screen of a
+// running platform; POST /visual-review/display/{state} changes what it shows at once, with state lift (Birkir at 262,5,
+// his minute from 0:42), record (the same as a record attempt), good or bad (the white "Gild" or red "Ógild" screen
+// after a new mark, for 5 seconds), long (a 28-character name at 80,0), name40 (a 40-character name), waiting (before the
+// group starts, no clock), finished (the meet's title), gone (the key no longer works) or offline (the stream refused,
+// so the screen keeps its picture with "Samband rofið"). /displays/visual-review-gone always answers 404.
+int displayPlatforms = 2;
+string displayState = "lift";
+int displayVersion = 0;
+DateTime displayMarkAt = DateTime.UtcNow.AddMinutes(-5);
+
+static string Link(int number) =>
+    new System.Text.Json.Nodes.JsonObject { ["platformNumber"] = number, ["key"] = number == 1 ? "visual-review-display" : $"visual-review-display-{number}" }.ToJsonString();
+
+app.MapGet("/meets/{slug}/displays", (string slug) =>
+    Results.Text("[" + string.Join(",", Enumerable.Range(1, displayPlatforms).Select(Link)) + "]", "application/json"));
+app.MapPost("/meets/{slug}/platforms/{number:int}/display-key/renewal", (string slug, int number) => Results.Text(Link(number), "application/json"));
+app.MapPost("/visual-review/displays/platforms/{count:int}", (int count) =>
+{
+    displayPlatforms = count;
+    return Results.NoContent();
+});
+
+static System.Text.Json.Nodes.JsonObject DisplayLifter(string name, string gender, string club, decimal weight, bool?[] marks, int? current, bool record)
+{
+    System.Text.Json.Nodes.JsonArray attempts = [];
+
+    for (int i = 0; i < marks.Length; i++)
+    {
+        attempts.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["round"] = i + 1, ["good"] = marks[i], ["isCurrent"] = i + 1 == current });
+    }
+
+    return new System.Text.Json.Nodes.JsonObject
+    {
+        ["name"] = name,
+        ["gender"] = gender,
+        ["club"] = club,
+        ["weight"] = weight,
+        ["attempts"] = attempts,
+        ["isRecordAttempt"] = record,
+    };
+}
+
+static System.Text.Json.Nodes.JsonObject NextLifter(string name, string gender, decimal weight) =>
+    new() { ["name"] = name, ["gender"] = gender, ["weight"] = weight };
+
+System.Text.Json.Nodes.JsonObject Mark(System.Text.Json.Nodes.JsonObject lifter, bool good) =>
+    new() { ["lifter"] = lifter, ["good"] = good, ["judgedAt"] = displayMarkAt.ToString("O") };
+
+string DisplayStateJson()
+{
+    DateTime now = DateTime.UtcNow;
+    System.Text.Json.Nodes.JsonObject? current = DisplayLifter("Birkir Hauksson", "m", "Breiðablik", 262.5m, [true, null, null], 2, displayState == "record");
+    System.Text.Json.Nodes.JsonObject? next = NextLifter("Nökkvi Rúnarsson", "m", 265m);
+    System.Text.Json.Nodes.JsonObject? clock = new() { ["startedAt"] = now.AddSeconds(-18).ToString("O"), ["stoppedAt"] = null };
+    System.Text.Json.Nodes.JsonObject? mark = Mark(DisplayLifter("Hákon Leifsson", "m", "Stjarnan", 257.5m, [true, true, null], null, false), true);
+    bool waiting = false;
+
+    switch (displayState)
+    {
+        case "good" or "bad":
+            bool good = displayState == "good";
+            mark = Mark(DisplayLifter("Birkir Hauksson", "m", "Breiðablik", 262.5m, [true, good, null], null, false), good);
+            current = DisplayLifter("Nökkvi Rúnarsson", "m", "Ármann", 265m, [true, null, null], 2, false);
+            next = NextLifter("Fannar Gíslason", "m", 267.5m);
+            clock = null;
+            break;
+        case "long":
+            current = DisplayLifter("Kristjana Ósk Þorvaldsdóttir", "f", "Lyftingadeild Stjörnunnar", 80m, [false, true, null], 3, false);
+            next = NextLifter("Tinna Rúnarsdóttir", "f", 82.5m);
+            break;
+        case "name40":
+            current = DisplayLifter("Guðmundur Sigurbjörn Þorvaldsson Hallgríms", "m", "Kraftlyftingadeild Breiðabliks", 330m, [true, true, null], 3, false);
+            break;
+        case "waiting":
+            current = DisplayLifter("Alda Sif Geirsdóttir", "f", "Ármann", 67.5m, [null, null, null], 1, false);
+            next = NextLifter("Edda Björk Jónsdóttir", "f", 70m);
+            clock = null;
+            waiting = true;
+            mark = null;
+            break;
+        case "finished":
+            current = null;
+            next = null;
+            clock = null;
+            break;
+    }
+
+    return new System.Text.Json.Nodes.JsonObject
+    {
+        ["meetTitle"] = "Bikarmót í klassískum kraftlyftingum",
+        ["platformNumber"] = 1,
+        ["current"] = current,
+        ["isWaiting"] = waiting,
+        ["clock"] = clock,
+        ["next"] = next,
+        ["lastMark"] = mark,
+        ["serverNow"] = now.ToString("O"),
+    }.ToJsonString();
+}
+
+async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> DisplayEvents([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+{
+    int sent = displayVersion;
+    int quiet = 0;
+    yield return new System.Net.ServerSentEvents.SseItem<string>(DisplayStateJson(), "state");
+
+    while (!cancellationToken.IsCancellationRequested && displayState is not ("offline" or "gone"))
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            yield break;
+        }
+
+        if (sent != displayVersion)
+        {
+            sent = displayVersion;
+            if (displayState is "offline" or "gone")
+            {
+                yield break;
+            }
+
+            quiet = 0;
+            yield return new System.Net.ServerSentEvents.SseItem<string>(DisplayStateJson(), "state");
+        }
+        else if (++quiet == 25)
+        {
+            quiet = 0;
+            yield return new System.Net.ServerSentEvents.SseItem<string>(string.Empty, "heartbeat");
+        }
+    }
+}
+
+app.MapGet("/displays/visual-review-display", () => displayState == "gone" ? Results.NotFound() : Results.Text(DisplayStateJson(), "application/json"));
+app.MapGet("/displays/visual-review-display/stream", (CancellationToken cancellationToken) =>
+    displayState switch
+    {
+        "gone" => Results.Text("{\"code\":\"Displays.NotFound\",\"description\":\"The display link does not work.\"}", "application/json", statusCode: 404),
+        "offline" => Results.StatusCode(503),
+        _ => TypedResults.ServerSentEvents(DisplayEvents(cancellationToken)),
+    });
+app.MapGet("/displays/visual-review-gone/stream", () =>
+    Results.Text("{\"code\":\"Displays.NotFound\",\"description\":\"The display link does not work.\"}", "application/json", statusCode: 404));
+app.MapPost("/visual-review/display/{state}", (string state) =>
+{
+    if (state is "good" or "bad")
+    {
+        displayMarkAt = DateTime.UtcNow;
+    }
+
+    displayState = state;
+    displayVersion++;
+    return Results.NoContent();
+});
+
 // "Vigtun": a saved weigh-in answers 204 and is not kept; a body weight above 200 kg answers the registered-class refusal.
 app.MapGet("/meets/visual-review-meet/preparation/weigh-in", () => Fixture("meet-weigh-in.json"));
 app.MapPut("/meets/visual-review-meet/preparation/weigh-in/{athleteSlug}", async (string athleteSlug, HttpRequest request) =>

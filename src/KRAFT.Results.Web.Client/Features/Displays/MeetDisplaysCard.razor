@@ -87,7 +87,7 @@
                 _links = await response.Content.ReadFromJsonAsync<List<MeetDisplayLink>>() ?? [];
             }
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
         {
             // The card stays hidden; the rest of the page is unaffected.
         }
@@ -137,7 +137,7 @@
                 _error = "Ekki tókst að endurnýja tenglana. Reyndu aftur.";
             }
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
         {
             _error = "Ekki tókst að endurnýja tenglana. Reyndu aftur.";
         }

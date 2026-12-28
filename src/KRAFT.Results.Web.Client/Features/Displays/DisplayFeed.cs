@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
+using System.Threading.Channels;
 
 using KRAFT.Results.Contracts.Platforms;
 
@@ -63,7 +64,6 @@ public sealed class DisplayFeed : IDisposable
     {
         Watcher watcher = new(onEvent);
         Display? started = null;
-        DisplayFeedEvent? last;
 
         lock (_lock)
         {
@@ -75,16 +75,17 @@ public sealed class DisplayFeed : IDisposable
             }
 
             display.Watchers.Add(watcher);
-            last = display.Last;
+
+            // Under the lock, so the last event comes before any later one.
+            if (display.Last is DisplayFeedEvent last)
+            {
+                watcher.Post(last);
+            }
         }
 
         if (started is not null)
         {
             _ = StreamAsync(started);
-        }
-        else if (last is not null)
-        {
-            _ = NotifyOneAsync(watcher, last);
         }
 
         return new WatchHandle(() => StopWatching(key, watcher));
@@ -93,20 +94,6 @@ public sealed class DisplayFeed : IDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5394:Do not use insecure randomness", Justification = "Jitter for a reconnect delay, not a secret.")]
     private static TimeSpan WithJitter(TimeSpan delay) =>
         delay * (1 + (((Random.Shared.NextDouble() * 2) - 1) * ReconnectJitter));
-
-    private static async Task NotifyOneAsync(Watcher watcher, DisplayFeedEvent feedEvent)
-    {
-        try
-        {
-            await watcher.OnEvent(feedEvent);
-        }
-#pragma warning disable CA1031 // One screen failing to apply an update must not stop the others getting it
-        catch (Exception)
-        {
-            // The screen keeps what it showed and gets the next update.
-        }
-#pragma warning restore CA1031
-    }
 
     private void StopWatching(string key, Watcher watcher)
     {
@@ -118,6 +105,8 @@ public sealed class DisplayFeed : IDisposable
             {
                 return;
             }
+
+            watcher.Stop();
 
             if (display.Watchers.Count == 0)
             {
@@ -142,7 +131,7 @@ public sealed class DisplayFeed : IDisposable
 
                 if (end == StreamEnd.Gone)
                 {
-                    await NotifyAsync(display, DisplayFeedEvent.Gone());
+                    Notify(display, DisplayFeedEvent.Gone());
                     return;
                 }
 
@@ -151,7 +140,7 @@ public sealed class DisplayFeed : IDisposable
                     delay = FirstReconnectDelay;
                 }
 
-                await NotifyAsync(display, DisplayFeedEvent.Lost());
+                Notify(display, DisplayFeedEvent.Lost());
                 await Task.Delay(WithJitter(delay), _timeProvider, cancellationToken);
                 delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, LongestReconnectDelay.Ticks));
             }
@@ -192,7 +181,7 @@ public sealed class DisplayFeed : IDisposable
                 if (item.EventType == "state" && JsonSerializer.Deserialize<DisplayState>(item.Data, JsonSerializerOptions.Web) is DisplayState state)
                 {
                     end = StreamEnd.AfterState;
-                    await NotifyAsync(display, DisplayFeedEvent.Received(state));
+                    Notify(display, DisplayFeedEvent.Received(state));
                 }
             }
         }
@@ -205,7 +194,7 @@ public sealed class DisplayFeed : IDisposable
         return end;
     }
 
-    private async Task NotifyAsync(Display display, DisplayFeedEvent feedEvent)
+    private void Notify(Display display, DisplayFeedEvent feedEvent)
     {
         Watcher[] watchers;
 
@@ -217,13 +206,43 @@ public sealed class DisplayFeed : IDisposable
 
         foreach (Watcher watcher in watchers)
         {
-            await NotifyOneAsync(watcher, feedEvent);
+            watcher.Post(feedEvent);
         }
     }
 
-    private sealed class Watcher(Func<DisplayFeedEvent, Task> onEvent)
+    // Each screen gets its events in order through its own queue, so a screen slow to apply one, such as one whose
+    // circuit is gone but not yet disposed, holds up neither the others nor the stream.
+    private sealed class Watcher
     {
-        internal Func<DisplayFeedEvent, Task> OnEvent { get; } = onEvent;
+        private readonly Func<DisplayFeedEvent, Task> _onEvent;
+        private readonly Channel<DisplayFeedEvent> _events = Channel.CreateUnbounded<DisplayFeedEvent>(new UnboundedChannelOptions { SingleReader = true });
+
+        internal Watcher(Func<DisplayFeedEvent, Task> onEvent)
+        {
+            _onEvent = onEvent;
+            _ = PumpAsync();
+        }
+
+        internal void Post(DisplayFeedEvent feedEvent) => _events.Writer.TryWrite(feedEvent);
+
+        internal void Stop() => _events.Writer.TryComplete();
+
+        private async Task PumpAsync()
+        {
+            await foreach (DisplayFeedEvent feedEvent in _events.Reader.ReadAllAsync())
+            {
+                try
+                {
+                    await _onEvent(feedEvent);
+                }
+#pragma warning disable CA1031 // One screen failing to apply an update must not stop it getting the next
+                catch (Exception)
+                {
+                    // The screen keeps what it showed and gets the next update.
+                }
+#pragma warning restore CA1031
+            }
+        }
     }
 
     private sealed class WatchHandle(Action stop) : IDisposable
