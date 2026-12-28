@@ -48,6 +48,8 @@
                 <AddParticipantForm MeetId="Meet.MeetId"
                                     MeetStartDate="Meet.StartDate"
                                     MeetTitle="@Meet.Title"
+                                    MeetSlug="@Meet.Slug"
+                                    AgeGroups="Meet.AgeGroups"
                                     IsInternational="Meet.IsInternational"
                                     RegisteredAthletes="@Participations.Select(p => p.AthleteSlug).ToHashSet()"
                                     RegisteredClasses="@AwaitingLifters.ToDictionary(l => l.AthleteSlug, l => l.WeightCategory)"

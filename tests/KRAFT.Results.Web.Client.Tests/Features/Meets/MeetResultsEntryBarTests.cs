@@ -107,7 +107,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
     }
 
     [Fact]
-    public void SearchesAthletesOnMeetDate()
+    public void SearchesAthletesForTheMeet()
     {
         // Arrange
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
@@ -116,7 +116,61 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         ChooseAthlete(cut, "Jón");
 
         // Assert
-        _api.Requests.ShouldContain(r => r.StartsWith("/athletes?search=", StringComparison.Ordinal) && r.Contains("&meetDate=", StringComparison.Ordinal));
+        _api.Requests.ShouldContain(r => r.StartsWith("/athletes?search=", StringComparison.Ordinal) && r.Contains("&meet=test-meet", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ShowsMeetsAgeGroupsAndDisablesAdd_WhenLifterHasNoAllowedCategory()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage(MeetAgeGroups.Masters);
+
+        // Act
+        ChooseAthlete(cut, "Örn");
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+        cut.Find("#bodyweight-input").Input("82,5");
+
+        // Assert
+        cut.Find(".add-participant-form .form-error").TextContent.ShouldBe("Mótið er aðeins fyrir öldunga.");
+        cut.Find("#age-category-select option").TextContent.ShouldBe("–");
+        cut.Find(".add-participant-form .submit-btn").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ShowsDateOfBirthMissingAndDisablesAdd_WhenLifterWithoutDateOfBirthHasNoAllowedCategory()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage(MeetAgeGroups.Masters);
+
+        // Act
+        ChooseAthlete(cut, "Dísa");
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+        cut.Find("#bodyweight-input").Input("62,8");
+
+        // Assert
+        cut.Find(".add-participant-form .form-error").TextContent.ShouldBe("Fæðingardag vantar");
+        cut.Find("#age-category-select option").TextContent.ShouldBe("–");
+        cut.Find(".add-participant-form .submit-btn").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(ErrorCodes.MeetsAgeGroupNotOffered, "Mótið er aðeins fyrir öldunga.")]
+    [InlineData(ErrorCodes.MeetsDateOfBirthMissing, "Fæðingardag vantar")]
+    public void ShowsRefusalReason_WhenAddIsRefusedForAgeGroups(string code, string expected)
+    {
+        // Arrange
+        _api.PostStatus = HttpStatusCode.Conflict;
+        _api.PostErrorCode = code;
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage(MeetAgeGroups.Masters);
+        ChooseAthlete(cut, "Jón");
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+
+        // Act
+        cut.Find("#bodyweight-input").Input("82,5");
+        cut.Find(".add-participant-form form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".add-participant-form .form-error").TextContent.ShouldBe(expected));
     }
 
     [Fact]
@@ -311,6 +365,24 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         _api.CreatedAthletes.ShouldHaveSingleItem().ClubStartDate.ShouldBe(new DateOnly(2024, 1, 1));
         cut.WaitForAssertion(() => FocusedIds().Count.ShouldBe(2));
         FocusedIds()[^1].ShouldBe(bodyWeightInputId);
+    }
+
+    [Fact]
+    public void FindsCreatedAthleteForTheMeet_WhenAthleteIsCreated()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        OpenNewAthleteDialog(cut, "Guðrún Helgadóttir");
+        cut.Find("#new-athlete-date-of-birth").Change("2001-09-04");
+        cut.Find("#new-athlete-gender").Change("f");
+        cut.Find("#new-athlete-club").Change("2");
+
+        // Act
+        cut.Find("#new-athlete form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Guðrún Helgadóttir"));
+        _api.Requests.ShouldContain(r => r.StartsWith("/athletes?search=Gu%C3%B0r%C3%BAn", StringComparison.Ordinal) && r.Contains("&meet=test-meet", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -664,9 +736,9 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             .ToList();
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private IRenderedComponent<MeetResultsEntryPage> RenderPage()
+    private IRenderedComponent<MeetResultsEntryPage> RenderPage(MeetAgeGroups ageGroups = MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters)
     {
-        _api.UseInner(new MeetDetailsPageMockHandler(_participations));
+        _api.UseInner(new MeetDetailsPageMockHandler(_participations, ageGroups: ageGroups));
         _api.Participations = _participations;
         HttpClient httpClient = new(_api) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
@@ -684,6 +756,8 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             new("gunnar", "Gunnar Gunnarsson", 1990, "M", ["open"], 3, "Óþekkt félag", true),
             new("sven-svensson", "Sven Svensson", 1990, "M", ["open"], 1, "Svíþjóð", true),
             new("petur-petursson", "Pétur Pétursson", 1990, "M", ["open"], 0, null, true),
+            new("orn-synisson", "Örn Sýnisson", 1998, "M", [], 2, "Ármann", true),
+            new("disa-prufudottir", "Dísa Prufudóttir", null, "F", [], 2, "Ármann", true),
         ];
 
         private static readonly ClubOption[] Clubs = [new(1, "Ármann"), new(2, "Stjarnan")];

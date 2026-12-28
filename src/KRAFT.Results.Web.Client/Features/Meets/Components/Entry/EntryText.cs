@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Meets;
 
 namespace KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
 
@@ -12,6 +13,7 @@ internal static class EntryText
     internal const string AlreadyAdded = "Keppandi er þegar skráður í þetta mót";
     internal const string NoMatchingWeightCategory = "Enginn þyngdarflokkur passar við þessa líkamsþyngd.";
     internal const string SaveFailed = "Villa kom upp. Reyndu aftur síðar.";
+    internal const string DateOfBirthMissing = "Fæðingardag vantar";
 
     private const string NoMatchingWeightCategoryCode = "Meets.NoMatchingWeightCategory";
     private const string AthleteAlreadyRegisteredCode = "Meets.AthleteAlreadyRegistered";
@@ -28,6 +30,15 @@ internal static class EntryText
             AthleteAlreadyRegisteredCode => AlreadyAdded,
             NoMatchingWeightCategoryCode => NoMatchingWeightCategory,
             _ => SaveFailed,
+        };
+
+    // Why a lifter cannot be added at a meet whose age groups give them no category, or null when they can.
+    internal static string? AgeGroupRefusal(string? code, MeetAgeGroups ageGroups) =>
+        code switch
+        {
+            ErrorCodes.MeetsDateOfBirthMissing => DateOfBirthMissing,
+            ErrorCodes.MeetsAgeGroupNotOffered => ageGroups.OnlyForSentence(),
+            _ => null,
         };
 
     // An error body that is not an ErrorResponse (a proxy page, an empty body) reads as no code.

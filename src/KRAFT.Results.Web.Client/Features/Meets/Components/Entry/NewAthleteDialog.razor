@@ -132,6 +132,9 @@
     [Parameter, EditorRequired]
     public DateOnly MeetStartDate { get; set; }
 
+    [Parameter, EditorRequired]
+    public string MeetSlug { get; set; } = string.Empty;
+
     // Receives the new athlete as the meet-date athlete search returns them, with the club and age categories on the meet date.
     [Parameter, EditorRequired]
     public EventCallback<AthleteSummary> OnCreated { get; set; }
@@ -283,7 +286,7 @@
     {
         string search = Uri.EscapeDataString($"{command.FirstName} {command.LastName}");
         List<AthleteSummary> matches = await HttpClient.GetFromJsonAsync<List<AthleteSummary>>(
-            $"/athletes?search={search}&meetDate={DisplayFormat.IsoDate(MeetStartDate)}") ?? [];
+            $"/athletes?search={search}&meetDate={DisplayFormat.IsoDate(MeetStartDate)}&meet={Uri.EscapeDataString(MeetSlug)}") ?? [];
 
         return matches.FirstOrDefault(a => a.Slug == slug);
     }
