@@ -291,6 +291,30 @@ public sealed class EditParticipantDialogTests : IDisposable
         _removeCount.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task DisablesAgeCategory_WhenOnlyOneIsOffered()
+    {
+        // Arrange
+        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation());
+
+        // Assert
+        AngleSharp.Dom.IElement age = cut.Find("#ed-age");
+        age.HasAttribute("disabled").ShouldBeTrue();
+        age.ClassList.ShouldContain("select-locked");
+    }
+
+    [Fact]
+    public async Task KeepsAgeCategoryEnabled_WhenSeveralAreOffered()
+    {
+        // Arrange
+        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation() with { EligibleAgeCategorySlugs = ["open", "masters1"] });
+
+        // Assert
+        AngleSharp.Dom.IElement age = cut.Find("#ed-age");
+        age.HasAttribute("disabled").ShouldBeFalse();
+        age.ClassList.ShouldNotContain("select-locked");
+    }
+
     public void Dispose()
     {
         _context.Dispose();

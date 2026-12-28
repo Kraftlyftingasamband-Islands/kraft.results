@@ -13,7 +13,7 @@
             <p class="change-nomination-lifter">@_lifter.Name</p>
 
             <label class="form-label" for="@($"{DialogId}-age")">Aldursflokkur</label>
-            <select id="@($"{DialogId}-age")" class="change-nomination-select" aria-label="Aldursflokkur" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+            <select id="@($"{DialogId}-age")" class="change-nomination-select @(_lifter.Options.Count == 1 ? "select-locked" : null)" disabled="@(_lifter.Options.Count == 1)" aria-label="Aldursflokkur" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
                 @foreach (NominationAgeCategoryOption option in _lifter.Options)
                 {
                     <option value="@option.Slug">@option.Title</option>
@@ -78,8 +78,13 @@
     private async Task ShowAsync(Registration lifter)
     {
         _lifter = lifter;
-        _ageCategorySlug = lifter.AgeCategorySlug;
-        _weightCategoryId = lifter.WeightCategoryId;
+        bool hasOneOption = lifter.Options.Count == 1;
+        bool storedCategoryIsOffered = lifter.Options.Any(o => o.Slug == lifter.AgeCategorySlug);
+        _ageCategorySlug = hasOneOption && !storedCategoryIsOffered ? lifter.Options[0].Slug : lifter.AgeCategorySlug;
+
+        // The only offered category may lack the stored weight class, such as a juniors-only one; it is then cleared.
+        bool chosenCategoryOffersStoredWeight = ChosenAgeCategory?.WeightCategories.Any(w => w.WeightCategoryId == lifter.WeightCategoryId) == true;
+        _weightCategoryId = hasOneOption && !chosenCategoryOffersStoredWeight ? null : lifter.WeightCategoryId;
         _errorMessage = null;
         StateHasChanged();
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);

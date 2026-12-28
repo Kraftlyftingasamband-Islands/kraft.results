@@ -62,7 +62,9 @@ public sealed class ClaimsPageTests : IDisposable
         cut.Find(".nomination-request .claim-row-title").TextContent.ShouldBe("Tinna Þórsdóttir");
         cut.Find(".nomination-request .claim-row-meta").TextContent
             .ShouldBe("1996 · Ármann · Íslandsmeistaramót í bekkpressu, 27.02.2027 · Svara í síðasta lagi 06.02.2027");
-        cut.Find(".nomination-request-age").TextContent.ShouldBe("Opinn flokkur");
+        IElement age = cut.Find(".nomination-request select[aria-label=Aldursflokkur]");
+        age.HasAttribute("disabled").ShouldBeTrue();
+        age.QuerySelector("option[selected]")!.TextContent.ShouldBe("Opinn flokkur");
         cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("3");
         cut.FindAll(".nomination-request button").Select(b => b.TextContent).ShouldBe(["Samþykkja", "Hafna"]);
         cut.FindAll("a.claim-btn").ShouldBeEmpty();

@@ -345,6 +345,96 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     }
 
     [Fact]
+    public void ClubLifterRow_DisablesAgeCategory_WhenOneIsOffered()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [Eva()]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".club-lifter select[aria-label=Aldursflokkur]"));
+        AngleSharp.Dom.IElement age = cut.Find(".club-lifter select[aria-label=Aldursflokkur]");
+        age.HasAttribute("disabled").ShouldBeTrue();
+        age.ClassList.ShouldContain("select-locked");
+        age.GetAttribute("value").ShouldBe("junior");
+    }
+
+    [Fact]
+    public void ClubLifterRow_KeepsAgeCategoryEnabled_WhenSeveralAreOffered()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [TwoCategoryLifter(3)]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".club-lifter select[aria-label=Aldursflokkur]"));
+        AngleSharp.Dom.IElement age = cut.Find(".club-lifter select[aria-label=Aldursflokkur]");
+        age.HasAttribute("disabled").ShouldBeFalse();
+        age.ClassList.ShouldNotContain("select-locked");
+    }
+
+    [Fact]
+    public void ChangeDialog_DisablesAgeCategory_WhenOneIsOffered()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin() with { Options = [Katrin().Options[0]] }]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Assert
+        AngleSharp.Dom.IElement age = cut.Find("#change-nomination-dialog select[aria-label=Aldursflokkur]");
+        age.HasAttribute("disabled").ShouldBeTrue();
+        age.ClassList.ShouldContain("select-locked");
+    }
+
+    [Fact]
+    public void ChangeDialog_KeepsAgeCategoryEnabled_WhenSeveralAreOffered()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Assert
+        cut.Find("#change-nomination-dialog select[aria-label=Aldursflokkur]").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ChangeDialog_SelectsTheOnlyOfferedCategoryAndClearsAWeightClassItLacks_WhenStoredOneIsNotOffered()
+    {
+        // Arrange
+        NominationAgeCategoryOption open = new("open", "Opinn flokkur", [new(3, "63"), new(4, "69")]);
+        Register(Stjarnan, Page(registered: [Katrin() with { WeightCategoryId = 5, WeightCategory = "47", Options = [open] }]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Assert
+        cut.Find("#change-nomination-dialog select[aria-label=Aldursflokkur]").GetAttribute("value").ShouldBe("open");
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe(string.Empty);
+
+        // Act
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").Change("4");
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+            [$"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"open\",\"weightCategoryId\":4}}"]));
+    }
+
+    [Fact]
     public void ChangeDialog_ClearsWeightClassTheNewAgeCategoryDoesNotOffer()
     {
         // Arrange

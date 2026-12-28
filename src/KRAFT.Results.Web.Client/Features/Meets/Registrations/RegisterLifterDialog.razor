@@ -35,7 +35,7 @@
             @if (_check.Options.Count > 0)
             {
                 <label class="form-label" for="@($"{DialogId}-age")">Aldursflokkur</label>
-                <select id="@($"{DialogId}-age")" class="nomination-dialog-select" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+                <select id="@($"{DialogId}-age")" class="nomination-dialog-select @(_check.Options.Count == 1 ? "select-locked" : null)" disabled="@(_check.Options.Count == 1)" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
                     @foreach (NominationAgeCategoryOption option in _check.Options)
                     {
                         <option value="@option.Slug">@option.Title</option>

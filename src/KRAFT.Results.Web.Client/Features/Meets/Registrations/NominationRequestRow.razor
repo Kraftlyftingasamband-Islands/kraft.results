@@ -15,19 +15,12 @@
     @if (State != LiveRowState.Answered)
     {
         <div class="nomination-request-classes">
-            @if (Request.Options.Count == 1)
-            {
-                <span class="nomination-request-age">@Request.Options[0].Title</span>
-            }
-            else
-            {
-                <select class="nomination-request-select" aria-label="Aldursflokkur" value="@ageCategory?.Slug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
-                    @foreach (NominationAgeCategoryOption option in Request.Options)
-                    {
-                        <option value="@option.Slug">@option.Title</option>
-                    }
-                </select>
-            }
+            <select class="nomination-request-select @(Request.Options.Count == 1 ? "select-locked" : null)" aria-label="Aldursflokkur" value="@ageCategory?.Slug" disabled="@(Request.Options.Count == 1)" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+                @foreach (NominationAgeCategoryOption option in Request.Options)
+                {
+                    <option value="@option.Slug">@option.Title</option>
+                }
+            </select>
             <select class="nomination-request-select" aria-label="Þyngdarflokkur" value="@ChosenWeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
                 <option value="">Þyngdarflokkur</option>
                 @foreach (NominationWeightCategoryOption option in ageCategory?.WeightCategories ?? [])
