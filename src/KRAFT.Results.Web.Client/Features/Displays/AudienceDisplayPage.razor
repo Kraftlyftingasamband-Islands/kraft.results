@@ -93,11 +93,12 @@
     private RenderFragment Screen(DisplayLifter lifter, string? variant, string time, bool isRecord, DisplayLifter? after) => __builder =>
     {
         DisplayNextLifter? next = after is null ? _state!.Next : new DisplayNextLifter(after.Name, after.Gender, after.Weight);
+        IReadOnlyList<Disc> discs = DiscPlan.ForSide(lifter.Weight);
         <div class="aud-s @variant">
             <div class="aud-main">
-                <div class="aud-bar" aria-hidden="true">
+                <div class="aud-bar" aria-hidden="true" style="@($"--bar-width:{DisplayFormat.SvgNumber(DiscPlan.Width(discs))}")">
                     <i class="aud-sleeve aud-sleeve--inner"></i>
-                    @foreach (Disc disc in DiscPlan.ForSide(lifter.Weight))
+                    @foreach (Disc disc in discs)
                     {
                         <i class="aud-disc" style="@($"background:{disc.Color};height:{DisplayFormat.SvgNumber(disc.Height)}em;width:{DisplayFormat.SvgNumber(disc.Width)}em")"></i>
                     }

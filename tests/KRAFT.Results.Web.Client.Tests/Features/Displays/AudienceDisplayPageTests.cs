@@ -61,6 +61,19 @@ public sealed class AudienceDisplayPageTests : IDisposable
     }
 
     [Fact]
+    public void GivesTheBarItsDrawnWidth_SoAHeavyBarIsScaledToFitItsColumn()
+    {
+        // Arrange
+        IRenderedComponent<AudienceDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(Lifter("Birkir Hauksson", 400m, [true, null, null], current: 2)));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".aud-bar").GetAttribute("style").ShouldBe("--bar-width:13.95"), Patience);
+    }
+
+    [Fact]
     public void Shows1Minute_BeforeTheBarIsReady()
     {
         // Arrange

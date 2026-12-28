@@ -47,4 +47,25 @@ public sealed class DiscPlanTests
         // Assert
         side.Select(d => (d.Weight, d.Color)).ShouldBe([(25m, "#d62828"), (15m, "#f2c430"), (20m, "#1d5fbf")]);
     }
+
+    [Fact]
+    public void MeasuresTheDrawing_FromSleevesDiscsAndGaps()
+    {
+        // Act
+        double width = DiscPlan.Width(DiscPlan.ForSide(400m));
+
+        // Assert
+        // 7 × 25 kg (1.15), 10 kg and 2.5 kg (0.7 each), sleeves 0.8 and 1.9, and 10 gaps of 0.18.
+        width.ShouldBe(13.95, 0.0001);
+    }
+
+    [Fact]
+    public void MeasuresTheEmptyBar_AsItsSleevesAndOneGap()
+    {
+        // Act
+        double width = DiscPlan.Width(DiscPlan.ForSide(25m));
+
+        // Assert
+        width.ShouldBe(2.88, 0.0001);
+    }
 }

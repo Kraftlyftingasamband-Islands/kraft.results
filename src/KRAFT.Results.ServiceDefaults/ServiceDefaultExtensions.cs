@@ -15,11 +15,6 @@ namespace Microsoft.Extensions.Hosting;
 // To learn more about using this project, see https://aka.ms/dotnet/aspire/service-defaults
 public static class ServiceDefaultExtensions
 {
-    private const string HealthEndpointPath = "/health";
-    private const string AlivenessEndpointPath = "/alive";
-    private const string ResetPasswordPath = "/reset-password";
-    private const string DisplaysPath = "/displays";
-
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
     {
@@ -60,22 +55,12 @@ public static class ServiceDefaultExtensions
             .WithTracing(tracing =>
             {
                 tracing.AddSource(builder.Environment.ApplicationName)
-                    .AddAspNetCoreInstrumentation(tracing =>
-
-                        // Exclude health check requests from tracing, reset-password pages, whose path holds a password reset token,
-                        // and displays, whose path holds a platform's display key.
-                        tracing.Filter = context =>
-                            !context.Request.Path.StartsWithSegments(HealthEndpointPath, StringComparison.InvariantCulture)
-                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath, StringComparison.InvariantCulture)
-                            && !context.Request.Path.StartsWithSegments(ResetPasswordPath, StringComparison.OrdinalIgnoreCase)
-                            && !context.Request.Path.StartsWithSegments(DisplaysPath, StringComparison.OrdinalIgnoreCase))
+                    .AddAspNetCoreInstrumentation(tracing => tracing.Filter = context => TraceFilter.IsTracedRequest(context.Request.Path))
 
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     // .AddGrpcClientInstrumentation()
                     .AddHttpClientInstrumentation(tracing =>
-
-                        // The Web host reads a display from the API by its key, which the URL holds.
-                        tracing.FilterHttpRequestMessage = request => !IsDisplayRequest(request.RequestUri));
+                        tracing.FilterHttpRequestMessage = request => TraceFilter.IsTracedOutgoingRequest(request.RequestUri));
             });
 
         builder.AddOpenTelemetryExporters();
@@ -103,10 +88,10 @@ public static class ServiceDefaultExtensions
         if (app.Environment.IsDevelopment())
         {
             // All health checks must pass for app to be considered ready to accept traffic after starting
-            app.MapHealthChecks(HealthEndpointPath);
+            app.MapHealthChecks(TraceFilter.HealthEndpointPath);
 
             // Only health checks tagged with the "live" tag must pass for app to be considered alive
-            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
+            app.MapHealthChecks(TraceFilter.AlivenessEndpointPath, new HealthCheckOptions
             {
                 Predicate = r => r.Tags.Contains("live"),
             });
@@ -125,8 +110,4 @@ public static class ServiceDefaultExtensions
             builder.Services.AddOpenTelemetry().UseOtlpExporter();
         }
     }
-
-    private static bool IsDisplayRequest(Uri? uri) =>
-        uri is not null
-        && (uri.IsAbsoluteUri ? uri.AbsolutePath : uri.OriginalString).StartsWith(DisplaysPath, StringComparison.OrdinalIgnoreCase);
 }

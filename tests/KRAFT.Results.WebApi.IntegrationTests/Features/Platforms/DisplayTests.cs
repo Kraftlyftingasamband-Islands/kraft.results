@@ -22,6 +22,7 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
     private readonly HttpClient _admin = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _operator = fixture.Factory!.CreateClient();
     private readonly HttpClient _anonymous = fixture.Factory!.CreateClient();
+    private readonly HttpClient _nonOperator = fixture.CreateNonAdminAuthorizedHttpClient();
 
     public async ValueTask InitializeAsync()
     {
@@ -39,6 +40,7 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         _admin.Dispose();
         _operator.Dispose();
         _anonymous.Dispose();
+        _nonOperator.Dispose();
         return ValueTask.CompletedTask;
     }
 
@@ -69,6 +71,21 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task GetMeetDisplays_ReturnsForbiddenWithoutTheKey_ForASignedInUserWhoIsNotAMeetOperator()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+
+        // Act
+        HttpResponseMessage response = await _nonOperator.GetAsync($"/meets/{meet}/displays", CancellationToken.None);
+
+        // Assert
+        string body = await ShouldBeForbiddenAsync(response);
+        body.ShouldNotContain(key);
     }
 
     [Fact]
@@ -211,6 +228,22 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Renewal_ReturnsForbiddenAndKeepsTheKey_ForASignedInUserWhoIsNotAMeetOperator()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+
+        // Act
+        HttpResponseMessage response = await _nonOperator.PostAsync($"/meets/{meet}/platforms/1/display-key/renewal", null, CancellationToken.None);
+
+        // Assert
+        string body = await ShouldBeForbiddenAsync(response);
+        body.ShouldNotContain(key);
+        (await KeyAsync(meet)).ShouldBe(key);
+    }
+
+    [Fact]
     public async Task Stream_SendsTheState_OnConnecting_AndAfterAMark_AndEndsWhenTheKeyIsReplaced()
     {
         // Arrange
@@ -261,6 +294,15 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
     {
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!.Code.ShouldBe(ErrorCodes.DisplaysNotFound);
+    }
+
+    private static async Task<string> ShouldBeForbiddenAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        string body = await response.Content.ReadAsStringAsync(CancellationToken.None);
+        using JsonDocument problem = JsonDocument.Parse(body);
+        problem.RootElement.GetProperty("title").GetString().ShouldBe(ErrorCodes.MeetOperatorsForbidden);
+        return body;
     }
 
     private async Task<string> KeyAsync(string meet)
