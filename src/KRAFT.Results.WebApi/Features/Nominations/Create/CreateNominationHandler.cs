@@ -118,7 +118,7 @@ internal sealed class CreateNominationHandler(
     }
 
     // The checks in the order DOMAIN.md § Registration gives; the first failure is the answer. A global admin
-    // registers until the meet starts, without a kennitala, and past the rules the board's exemption covers.
+    // registers through the meet's last day, without a kennitala, and past the rules the board's exemption covers.
     private async Task<Result<Registration>> CheckAsync(
         ClubAdminAccess access,
         NominationMeet meet,
