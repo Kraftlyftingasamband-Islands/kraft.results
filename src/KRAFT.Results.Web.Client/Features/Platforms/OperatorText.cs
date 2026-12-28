@@ -84,8 +84,23 @@ internal static class OperatorText
         ErrorCodes.PlatformsRoundAlreadyMarked => "Þessi umferð hefur þegar verið dæmd.",
         ErrorCodes.PlatformsWeightMustBePositive => "Þyngdin verður að vera tala hærri en núll.",
         ErrorCodes.PlatformsMeetNotOngoing => "Mótið er ekki í gangi í dag.",
+        ErrorCodes.PlatformsNothingToUndo => "Ekkert er eftir til að afturkalla í dag.",
+        ErrorCodes.PlatformsAttemptNotMarked => "Tilraunin hefur ekki verið dæmd.",
+        ErrorCodes.PlatformsExtraAttemptNotAllowed => "Aukatilraun er aðeins gefin í umferðinni sem er í gangi eða þeirri sem var að ljúka.",
+        ErrorCodes.PlatformsSkipNotAllowed => "Aðeins keppandi sem á eftir að lyfta í umferðinni getur sleppt henni.",
+        ErrorCodes.PlatformsAlreadyWithdrawn => "Keppandinn er þegar hættur keppni.",
+        ErrorCodes.PlatformsNotWithdrawn => "Keppandinn er ekki hættur keppni.",
+        ErrorCodes.WeighInRackSettingOutOfRange => "Stillingar statífs eru heilar tölur frá 1 til 99.",
+        ErrorCodes.WeighInNoteTooLong => "Athugasemd má vera í mesta lagi 100 stafir.",
         _ => "Ekki tókst að skrá. Reyndu aftur.",
     };
+
+    // "Prenta röð": the group's lifters in round 1 order, by opener then lot number, those without an opener last by lot.
+    internal static IEnumerable<PlatformTableRow> PrintOrder(IEnumerable<PlatformTableRow> rows) =>
+        rows.OrderBy(r => r.Attempts[0].Weight is null ? 1 : 0)
+            .ThenBy(r => r.Attempts[0].Weight)
+            .ThenBy(r => r.LotNo is null ? 1 : 0)
+            .ThenBy(r => r.LotNo);
 
     private static string Number(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "–";
 

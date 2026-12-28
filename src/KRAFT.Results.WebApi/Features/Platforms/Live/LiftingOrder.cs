@@ -20,8 +20,10 @@ internal static class LiftingOrder
         IReadOnlyList<OrderLifter> lifters,
         IReadOnlyList<OrderAttempt> attempts,
         IReadOnlyList<OrderRequest> requests,
-        LiftSlot? locked)
+        LiftSlot? locked,
+        OrderActions? actions = null)
     {
+        actions ??= OrderActions.None;
         Dictionary<int, List<OrderLifter>> byGroup = lifters
             .GroupBy(l => l.GroupId)
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -32,7 +34,11 @@ internal static class LiftingOrder
             .GroupBy(r => (r.ParticipationId, r.Discipline, r.Round))
             .ToDictionary(g => g.Key, g => g.First().Weight);
 
-        LiftingRecords records = new(attemptBySlot, requestBySlot);
+        Dictionary<(int, Discipline, short), OrderSkip> skipBySlot = actions.Skips
+            .GroupBy(k => (k.ParticipationId, k.Discipline, k.Round))
+            .ToDictionary(g => g.Key, g => g.First());
+
+        LiftingRecords records = new(attemptBySlot, requestBySlot, skipBySlot, actions.Withdrawn);
 
         foreach (IGrouping<DayPart, OrderGroup> part in groups.OrderBy(g => g.DayPart).ThenBy(g => g.Number).GroupBy(g => g.DayPart))
         {
@@ -51,7 +57,7 @@ internal static class LiftingOrder
 
                         if (due.Count > 0)
                         {
-                            return Position(new OrderPosition(group, discipline, round), members, due, records, locked);
+                            return Position(new OrderPosition(group, discipline, round), members, due, records, locked, actions.Extras);
                         }
                     }
                 }
@@ -71,7 +77,8 @@ internal static class LiftingOrder
         List<OrderLifter> members,
         List<OrderLifter> due,
         LiftingRecords records,
-        LiftSlot? locked)
+        LiftSlot? locked,
+        IReadOnlyList<OrderExtra> extras)
     {
         List<RoundEntry> round = [];
         List<OrderLifter> missingOpeners = [];
@@ -96,6 +103,18 @@ internal static class LiftingOrder
             .ThenBy(e => e.Lifter.LotNo)
             .ThenBy(e => e.Lifter.ParticipationId)
             .ToList();
+
+        // An extra attempt follows after everyone else due in the round, or at once for a record attempt and the third
+        // deadlift or single-lift bench press (docs/ipf-technical-rules-2026.md § 6.1 (i)).
+        Dictionary<int, OrderExtra> extraByLifter = extras
+            .Where(x => x.Discipline == position.Discipline && x.Round == position.Round)
+            .GroupBy(x => x.ParticipationId)
+            .ToDictionary(g => g.Key, g => g.First());
+        sorted = [
+            .. sorted.Where(e => extraByLifter.TryGetValue(e.Lifter.ParticipationId, out OrderExtra? x) && x.AtOnce),
+            .. sorted.Where(e => !extraByLifter.ContainsKey(e.Lifter.ParticipationId)),
+            .. sorted.Where(e => extraByLifter.TryGetValue(e.Lifter.ParticipationId, out OrderExtra? x) && !x.AtOnce),
+        ];
 
         // From "Stöng tilbúin" until the lift is marked the current lifter stays, whatever weight is typed.
         if (locked is not null
@@ -127,7 +146,7 @@ internal static class LiftingOrder
         short next = (short)(position.Round + 1);
 
         return members
-            .Where(l => records.Attempt(l.ParticipationId, position.Discipline, position.Round) is not null)
+            .Where(l => records.Attempt(l.ParticipationId, position.Discipline, position.Round) is not null && !records.IsWithdrawn(l.ParticipationId))
             .Select(l => new NextRoundEntry(l, records.Request(l.ParticipationId, position.Discipline, next)))
             .OrderBy(e => e.Weight is null ? 1 : 0)
             .ThenBy(e => e.Weight)
@@ -141,7 +160,7 @@ internal static class LiftingOrder
     {
         List<PendingWeight> pending = [];
 
-        foreach (OrderLifter lifter in members)
+        foreach (OrderLifter lifter in members.Where(l => !records.IsWithdrawn(l.ParticipationId)))
         {
             for (short round = LastRound - 1; round >= FirstRound; round--)
             {
@@ -170,19 +189,37 @@ internal static class LiftingOrder
 
     private sealed class LiftingRecords(
         Dictionary<(int, Discipline, short), OrderAttempt> attempts,
-        Dictionary<(int, Discipline, short), decimal> requests)
+        Dictionary<(int, Discipline, short), decimal> requests,
+        Dictionary<(int, Discipline, short), OrderSkip> skips,
+        IReadOnlySet<int> withdrawn)
     {
+        internal bool IsWithdrawn(int participationId) => withdrawn.Contains(participationId);
+
         internal OrderAttempt? Attempt(int participationId, Discipline discipline, short round) =>
             attempts.GetValueOrDefault((participationId, discipline, round));
 
         internal decimal? Request(int participationId, Discipline discipline, short round) =>
             requests.TryGetValue((participationId, discipline, round), out decimal weight) ? weight : null;
 
-        // A lifter is due in a round once the round before it is marked; a lifter with three failed attempts in a lift
-        // still lifts the later lifts.
+        // A lifter is due in a round once the round before it is marked or skipped; a lifter with three failed attempts
+        // in a lift still lifts the later lifts, and a withdrawn lifter lifts no more.
         internal bool IsDue(int participationId, Discipline discipline, short round) =>
-            Attempt(participationId, discipline, round) is null
-            && (round == FirstRound || Attempt(participationId, discipline, (short)(round - 1)) is not null);
+            !withdrawn.Contains(participationId)
+            && !IsDone(participationId, discipline, round)
+            && (round == FirstRound || IsDone(participationId, discipline, (short)(round - 1)));
+
+        // A skipped round counts as a failed lift at its weight for the weight IPF gives next.
+        internal OrderAttempt? Last(int participationId, Discipline discipline, short round)
+        {
+            if (Attempt(participationId, discipline, round) is OrderAttempt attempt)
+            {
+                return attempt;
+            }
+
+            return skips.TryGetValue((participationId, discipline, round), out OrderSkip? skip) && skip.Weight is decimal weight
+                ? new OrderAttempt(participationId, discipline, round, weight, Good: false, JudgedAt: null)
+                : null;
+        }
 
         internal (decimal Weight, bool IsGiven)? WeightFor(int participationId, Discipline discipline, short round)
         {
@@ -191,12 +228,15 @@ internal static class LiftingOrder
                 return (requested, false);
             }
 
-            if (round == FirstRound || Attempt(participationId, discipline, (short)(round - 1)) is not OrderAttempt last)
+            if (round == FirstRound || Last(participationId, discipline, (short)(round - 1)) is not OrderAttempt last)
             {
                 return null;
             }
 
             return (GivenWeight(last.Weight, last.Good), true);
         }
+
+        private bool IsDone(int participationId, Discipline discipline, short round) =>
+            Attempt(participationId, discipline, round) is not null || skips.ContainsKey((participationId, discipline, round));
     }
 }

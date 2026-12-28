@@ -41,6 +41,9 @@ internal sealed class Platform
             ? new LiftSlot(participationId, discipline, round)
             : null;
 
+    // What undo restores of the clock and the lock.
+    internal PlatformClock Clock => new(LockedParticipationId, LockedDiscipline, LockedRound, BarReadyAt, LiftStartedAt);
+
     internal static Platform Create(int meetId, int number) => new() { MeetId = meetId, Number = number };
 
     internal void Renumber(int number) => Number = number;
@@ -78,4 +81,14 @@ internal sealed class Platform
     }
 
     internal void Touch(DateTime now) => LastActionAt = now;
+
+    internal void Restore(PlatformClock clock, DateTime now)
+    {
+        LockedParticipationId = clock.LockedParticipationId;
+        LockedDiscipline = clock.LockedDiscipline;
+        LockedRound = clock.LockedRound;
+        BarReadyAt = clock.BarReadyAt;
+        LiftStartedAt = clock.LiftStartedAt;
+        LastActionAt = now;
+    }
 }

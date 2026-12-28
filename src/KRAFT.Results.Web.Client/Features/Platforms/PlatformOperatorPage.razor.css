@@ -271,6 +271,20 @@ kbd {
     color: var(--color-text-secondary);
 }
 
+/* Holds the hidden column labels, so they scroll with their table instead of widening the page. */
+.op-scroll {
+    position: relative;
+}
+
+.op-others {
+    margin-block-start: 1rem;
+}
+
+.op-others .op-table + .op-list-heading {
+    margin-block-start: 0.5rem;
+    border-top: 1px solid var(--color-border);
+}
+
 .op-list-heading {
     margin: 0;
     padding: 1rem 1.1rem 0;
@@ -301,6 +315,168 @@ kbd {
 
 .op-missing {
     color: #92400e;
+}
+
+.op-spacer {
+    margin-inline-start: auto;
+}
+
+.op-btn--quiet {
+    background: var(--color-white);
+    color: var(--color-text);
+    box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.op-btn--danger {
+    background: var(--color-danger-dark);
+}
+
+.op-warn {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--color-danger-dark);
+    font-weight: 600;
+}
+
+.op-link {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--color-primary);
+    font-weight: 600;
+    font-size: var(--text-base);
+    cursor: pointer;
+}
+
+.op-withdrawn {
+    margin-inline-start: 0.5rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: var(--radius-xs);
+    background: var(--color-bg);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+}
+
+.op-at--skipped {
+    color: var(--color-text-secondary);
+}
+
+.op-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.op-dialog {
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+    width: min(36rem, calc(100vw - 2rem));
+    max-width: none;
+}
+
+.op-dialog::backdrop {
+    background: var(--color-overlay);
+}
+
+.op-dialog-content {
+    padding: 1.375rem;
+}
+
+.op-dialog-title {
+    margin: 0 0 0.125rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+}
+
+.op-dialog-context {
+    margin: 0;
+    color: var(--color-text-secondary);
+}
+
+.op-dialog-heading {
+    margin: 1rem 0 0.25rem;
+    font-family: var(--font-heading);
+    font-size: 1rem;
+}
+
+.op-dialog-attempt {
+    display: grid;
+    grid-template-columns: minmax(7rem, 1fr) 6rem auto auto auto;
+    gap: 0.5rem;
+    align-items: center;
+    padding-block: 0.4rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.op-dialog-attempt .op-input,
+.op-dialog-rack .op-input {
+    width: 100%;
+    font-size: var(--text-md);
+}
+
+.op-select {
+    border: 1px solid #8b929e;
+    border-radius: var(--radius-xs);
+    background: var(--color-white);
+    padding: 0.4rem 0.5rem;
+    font-size: var(--text-md);
+}
+
+.op-dialog-rack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: flex-end;
+}
+
+.op-dialog-rack label {
+    display: grid;
+    gap: 0.2rem;
+    width: 6.5rem;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+}
+
+.op-dialog-rack .op-select {
+    width: 100%;
+}
+
+.op-dialog-rack .op-dialog-rack-lift {
+    width: 9rem;
+}
+
+.op-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-start: 1.25rem;
+}
+
+.op-print {
+    display: none;
+}
+
+.op-print table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11pt;
+}
+
+.op-print th,
+.op-print td {
+    border: 1px solid #000;
+    padding: 4pt 6pt;
+    text-align: start;
+}
+
+.op-print .op-box {
+    width: 18mm;
 }
 
 @container (max-width: 52rem) {
@@ -355,5 +531,11 @@ kbd {
     .op-actions kbd,
     .op-next kbd {
         display: none;
+    }
+}
+
+@media (max-width: 40rem) {
+    .op-dialog-attempt {
+        grid-template-columns: 1fr 6rem;
     }
 }

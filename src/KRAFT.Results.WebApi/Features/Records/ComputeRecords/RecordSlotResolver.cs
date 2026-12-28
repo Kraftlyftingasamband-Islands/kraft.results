@@ -68,6 +68,55 @@ internal sealed class RecordSlotResolver(
         return slots;
     }
 
+    // The slots a lift counts for while the meet runs: by the same rules as ResolveAffectedSlotsAsync, without waiting for
+    // published results or a valid total, and without the total.
+    internal async Task<IReadOnlyCollection<SlotKey>> ResolveLiftSlotsAsync(
+        int participationId,
+        Discipline discipline,
+        CancellationToken cancellationToken)
+    {
+        Participation? participation = await _dbContext.Set<Participation>()
+            .AsNoTracking()
+            .Include(p => p.Meet)
+            .Include(p => p.Athlete)
+                .ThenInclude(a => a.Bans)
+            .AsSingleQuery()
+            .FirstOrDefaultAsync(p => p.ParticipationId == participationId, cancellationToken);
+
+        if (participation is null)
+        {
+            return [];
+        }
+
+        Meet meet = participation.Meet;
+        DateOnly meetDate = DateOnly.FromDateTime(meet.StartDate);
+
+        if (!meet.RecordsPossible
+            || !participation.Athlete.IsEligibleForRecord(meetDate)
+            || participation.Athlete.Country != Country.Iceland)
+        {
+            return [];
+        }
+
+        List<Era> eras = await _referenceData.GetErasAsync(cancellationToken);
+        Era? era = eras.FirstOrDefault(e => e.StartDate <= meetDate && e.EndDate >= meetDate);
+
+        if (era is null)
+        {
+            return [];
+        }
+
+        Dictionary<string, int> slugToIdMap = await _referenceData.GetAgeCategorySlugMapAsync(cancellationToken);
+        RecordCategory category = meet.Category.MapDisciplineToRecordCategory(discipline);
+
+        return DetermineAffectedSlots(participation, meet, era, slugToIdMap)
+            .Where(s => s.RecordCategory != RecordCategory.Total)
+            .Where(s => s.RecordCategory == category
+                || (category == RecordCategory.Bench && s.RecordCategory == RecordCategory.BenchSingle)
+                || (category == RecordCategory.Deadlift && s.RecordCategory == RecordCategory.DeadliftSingle))
+            .ToList();
+    }
+
     private static List<SlotKey> DetermineAffectedSlots(
         Participation participation,
         Meet meet,

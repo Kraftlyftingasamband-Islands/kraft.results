@@ -66,6 +66,9 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
             .Where(p => p.MeetId == key.Meet.MeetId && p.LiftingGroupId != null && groupIds.Contains(p.LiftingGroupId.Value))
             .ToListAsync(cancellationToken);
 
-        return new LivePlatform(key, platform, platformGroups, lifters);
+        IQueryable<PlatformAction> actions = dbContext.Set<PlatformAction>().Where(a => a.PlatformId == key.PlatformId);
+        List<PlatformAction> platformActions = await (track ? actions : actions.AsNoTracking()).ToListAsync(cancellationToken);
+
+        return new LivePlatform(key, platform, platformGroups, lifters, platformActions);
     }
 }

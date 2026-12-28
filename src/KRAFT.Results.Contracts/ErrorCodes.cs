@@ -72,6 +72,13 @@ public static class ErrorCodes
     public const string PlatformsWeightMustBePositive = "Platforms.WeightMustBePositive";
     public const string PlatformsLiftNotContested = "Platforms.LiftNotContested";
     public const string PlatformsRoundUnknown = "Platforms.RoundUnknown";
+    public const string PlatformsWeightBreaksRule = "Platforms.WeightBreaksRule";
+    public const string PlatformsNothingToUndo = "Platforms.NothingToUndo";
+    public const string PlatformsAttemptNotMarked = "Platforms.AttemptNotMarked";
+    public const string PlatformsExtraAttemptNotAllowed = "Platforms.ExtraAttemptNotAllowed";
+    public const string PlatformsSkipNotAllowed = "Platforms.SkipNotAllowed";
+    public const string PlatformsAlreadyWithdrawn = "Platforms.AlreadyWithdrawn";
+    public const string PlatformsNotWithdrawn = "Platforms.NotWithdrawn";
 
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";

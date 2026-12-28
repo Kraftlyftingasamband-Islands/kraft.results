@@ -209,6 +209,15 @@ internal sealed class Participation : AggregateRoot
         }
     }
 
+    // Takes back a weight handed in, so the round is ordered by the weight IPF gives again.
+    internal void WithdrawRequestedWeight(Discipline discipline, short round)
+    {
+        if (RequestedWeights.FirstOrDefault(r => r.Round == round && r.Discipline == discipline) is RequestedWeight existing)
+        {
+            RequestedWeights.Remove(existing);
+        }
+    }
+
     // Only ResultClubSync calls this: the club is a copy of the club history (docs/adr/0006-participation-stores-club-copy.md).
     // Club is not an input to places, points or records, so a change raises no recalculation.
     internal void SetClub(int? clubId)
@@ -217,9 +226,17 @@ internal sealed class Participation : AggregateRoot
     }
 
     // Reads Attempts for the order rule: callers must have loaded them.
-    internal Result RecordAttempt(Discipline discipline, short round, decimal weight, bool good, string createdBy, ResultInputs inputs, DateTime? judgedAt = null)
+    internal Result RecordAttempt(
+        Discipline discipline,
+        short round,
+        decimal weight,
+        bool good,
+        string createdBy,
+        ResultInputs inputs,
+        DateTime? judgedAt = null,
+        AttemptOrder order = AttemptOrder.Checked)
     {
-        if (!IsInAttemptOrder(discipline, round, weight))
+        if (order == AttemptOrder.Checked && !IsInAttemptOrder(discipline, round, weight))
         {
             return MeetErrors.AttemptOutOfOrder;
         }
@@ -232,9 +249,9 @@ internal sealed class Participation : AggregateRoot
     }
 
     // Reads Attempts for the order rule: callers must have loaded them.
-    internal Result UpdateAttempt(Attempt attempt, decimal weight, bool good, string modifiedBy, ResultInputs inputs)
+    internal Result UpdateAttempt(Attempt attempt, decimal weight, bool good, string modifiedBy, ResultInputs inputs, AttemptOrder order = AttemptOrder.Checked)
     {
-        if (!IsInAttemptOrder(attempt.Discipline, attempt.Round, weight))
+        if (order == AttemptOrder.Checked && !IsInAttemptOrder(attempt.Discipline, attempt.Round, weight))
         {
             return MeetErrors.AttemptOutOfOrder;
         }

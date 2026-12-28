@@ -56,7 +56,30 @@ internal static class LivePlatformEndpoints
         MapCommand<LiftCommand>(group, "/bar-ready", "BarReady", "\"Stöng tilbúin\": starts the lifter's minute and holds the current lifter until the lift is marked.", static (c, s, n, cmd, ct) => c.BarReadyAsync(s, n, cmd, ct));
         MapCommand<LiftCommand>(group, "/lift-started", "LiftStarted", "\"Lyfta hafin\": stops the lifter's minute.", static (c, s, n, cmd, ct) => c.StartLiftAsync(s, n, cmd, ct));
         MapCommand<MarkLiftCommand>(group, "/marks", "MarkLift", "Marks the current lift good or failed and records it as an attempt.", static (c, s, n, cmd, ct) => c.MarkAsync(s, n, cmd, ct));
-        MapCommand<RequestWeightCommand>(group, "/requested-weights", "RequestWeight", "Saves a lifter's weight for a round not yet marked.", static (c, s, n, cmd, ct) => c.RequestWeightAsync(s, n, cmd, ct));
+        MapCommand<RequestWeightCommand>(group, "/requested-weights", "RequestWeight", "Saves a lifter's weight for a round not yet marked. A weight that breaks an IPF rule answers 409 Platforms.WeightBreaksRule, naming the rules, until sent again with Confirmed.", static (c, s, n, cmd, ct) => c.RequestWeightAsync(s, n, cmd, ct));
+        MapCommand<CorrectAttemptCommand>(group, "/corrections/attempts", "CorrectAttempt", "Changes the weight or result of a judged attempt; it keeps the time it was judged. A weight that breaks an IPF rule needs Confirmed.", static (c, s, n, cmd, ct) => c.CorrectAttemptAsync(s, n, cmd, ct));
+        MapCommand<CorrectRackCommand>(group, "/corrections/rack", "CorrectRack", "Changes a lifter's rack settings, checked as at weigh-in.", static (c, s, n, cmd, ct) => c.CorrectRackAsync(s, n, cmd, ct));
+        MapCommand<LiftCommand>(group, "/extra-attempts", "ExtraAttempt", "\"Aukatilraun\": takes back a disturbed attempt so the lifter repeats the round, at its end or at once.", static (c, s, n, cmd, ct) => c.ExtraAttemptAsync(s, n, cmd, ct));
+        MapCommand<LiftCommand>(group, "/skips", "SkipAttempt", "\"Sleppa tilraun\": the lifter leaves the current round without an attempt.", static (c, s, n, cmd, ct) => c.SkipAsync(s, n, cmd, ct));
+        MapCommand<ParticipantCommand>(group, "/withdrawals", "Withdraw", "\"Hættir keppni\": the lifter lifts no more rounds.", static (c, s, n, cmd, ct) => c.WithdrawAsync(s, n, cmd, ct));
+        MapCommand<ParticipantCommand>(group, "/resumptions", "Resume", "\"Heldur áfram keppni\": takes back a withdrawal.", static (c, s, n, cmd, ct) => c.ResumeAsync(s, n, cmd, ct));
+
+        group.MapPost("/undo", static async (
+            [FromRoute] string slug,
+            [FromRoute] int number,
+            [FromServices] LivePlatformCommands commands,
+            CancellationToken cancellationToken) =>
+        {
+            Result result = await commands.UndoAsync(slug, number, cancellationToken);
+            return result.Match(success: () => TypedResults.NoContent(), failure: ToHttpResult);
+        })
+        .WithName("UndoPlatformAction")
+        .WithSummary("\"Afturkalla\": takes back the platform's newest action of the day not yet undone.")
+        .WithDescription("Answers 409 Platforms.NothingToUndo when no action of the day is left. " + Access)
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status403Forbidden)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
     }
@@ -95,7 +118,11 @@ internal static class LivePlatformEndpoints
             ErrorCodes.MeetsAttemptOutOfOrder
                 or ErrorCodes.PlatformsWeightMustBePositive
                 or ErrorCodes.PlatformsLiftNotContested
-                or ErrorCodes.PlatformsRoundUnknown => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
+                or ErrorCodes.PlatformsRoundUnknown
+                or ErrorCodes.WeighInLiftNotContested
+                or ErrorCodes.WeighInRackPositionUnknown
+                or ErrorCodes.WeighInRackSettingOutOfRange
+                or ErrorCodes.WeighInNoteTooLong => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
             _ => PreparationErrorResults.ToHttpResult(error),
         };
 }

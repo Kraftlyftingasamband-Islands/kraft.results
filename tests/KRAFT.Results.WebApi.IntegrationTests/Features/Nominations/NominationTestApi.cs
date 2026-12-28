@@ -30,9 +30,11 @@ internal static class NominationTestApi
         int? opensInDays = -1,
         bool isChampionship = false,
         bool isInternational = false,
-        MeetAgeGroups ageGroups = MeetAgeGroups.None)
+        MeetAgeGroups ageGroups = MeetAgeGroups.None,
+        int? meetTypeId = null)
     {
         CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithMeetTypeId(meetTypeId)
             .WithStartDate(Today.AddDays(startsInDays))
             .WithRegistrationOpensOn(opensInDays is int days ? Today.AddDays(days) : null)
             .WithIsChampionship(isChampionship)
@@ -47,9 +49,10 @@ internal static class NominationTestApi
     }
 
     // Moves an open meet to start in the given number of days, so registrations made earlier face a later deadline.
-    internal static async Task MoveMeetAsync(HttpClient adminClient, string meetSlug, int startsInDays)
+    internal static async Task MoveMeetAsync(HttpClient adminClient, string meetSlug, int startsInDays, int? meetTypeId = null)
     {
         UpdateMeetCommand command = new UpdateMeetCommandBuilder()
+            .WithMeetTypeId(meetTypeId)
             .WithTitle($"Moved {Guid.NewGuid():N}")
             .WithStartDate(Today.AddDays(startsInDays))
             .WithRegistrationOpensOn(Today.AddDays(startsInDays - 30))

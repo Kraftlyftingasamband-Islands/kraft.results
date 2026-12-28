@@ -221,15 +221,28 @@ app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}/times", (
 // "Pallur 1": the operator screen of a running platform (GET /meets/visual-review-meet/platforms/1 and its stream).
 // The lifter's minute started 18 seconds ago and Dagur's next-weight minute 22 seconds ago. Presses answer 204 and change
 // nothing. POST /visual-review/platform/offline/true refuses the stream with 503, so the screen shows the connection lost.
+// POST /visual-review/platform/group/2 moves the platform on to holl 2, so holl 1's lifters are listed under the table
+// for correcting (platform-other-groups.json); /1 brings it back. A reload shows the change.
 bool platformOffline = false;
+int platformGroup = 1;
 
 string PlatformState()
 {
     DateTime now = DateTime.UtcNow;
-    return File.ReadAllText(Path.Combine(fixtures, "platform-state.json"))
+    string state = File.ReadAllText(Path.Combine(fixtures, "platform-state.json"))
         .Replace("__NOW__", now.ToString("O"), StringComparison.Ordinal)
         .Replace("__BAR_READY__", now.AddSeconds(-18).ToString("O"), StringComparison.Ordinal)
         .Replace("__MARKED__", now.AddSeconds(-22).ToString("O"), StringComparison.Ordinal);
+
+    if (platformGroup == 1)
+    {
+        return state;
+    }
+
+    System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(state)!;
+    root["position"]!["groupNumber"] = platformGroup;
+    root["otherGroups"] = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "platform-other-groups.json")));
+    return root.ToJsonString();
 }
 
 async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> PlatformEvents([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
@@ -254,10 +267,39 @@ async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> PlatformEven
 app.MapGet("/meets/visual-review-meet/platforms/1", () => Results.Text(PlatformState(), "application/json"));
 app.MapGet("/meets/visual-review-meet/platforms/1/stream", (CancellationToken cancellationToken) =>
     platformOffline ? Results.StatusCode(503) : TypedResults.ServerSentEvents(PlatformEvents(cancellationToken)));
-app.MapPost("/meets/visual-review-meet/platforms/1/{action}", (string action) => Results.NoContent());
+
+// A weight of 187,5 for Dagur breaks the rule against going lighter than a failed lift until confirmed, as does a
+// corrected weight that is not a multiple of 2.5 kg.
+app.MapPost("/meets/visual-review-meet/platforms/1/{**action}", async (string action, HttpRequest request) =>
+{
+    if (action is "requested-weights" or "corrections/attempts")
+    {
+        using System.Text.Json.JsonDocument body = await System.Text.Json.JsonDocument.ParseAsync(request.Body);
+        decimal weight = body.RootElement.GetProperty("weight").GetDecimal();
+        bool confirmed = body.RootElement.TryGetProperty("confirmed", out System.Text.Json.JsonElement c) && c.GetBoolean();
+
+        if (!confirmed && action == "requested-weights" && weight == 187.5m)
+        {
+            return Results.Text("{\"code\":\"Platforms.WeightBreaksRule\",\"description\":\"187,5 er léttara en síðasta tilraun, 190,0.\"}", "application/json", statusCode: 409);
+        }
+
+        if (!confirmed && action == "corrections/attempts" && weight % 2.5m != 0)
+        {
+            string text = weight.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+            return Results.Text("{\"code\":\"Platforms.WeightBreaksRule\",\"description\":\"" + text + " er ekki margfeldi af 2,5 kg.\"}", "application/json", statusCode: 409);
+        }
+    }
+
+    return Results.NoContent();
+});
 app.MapPost("/visual-review/platform/offline/{offline}", (bool offline) =>
 {
     platformOffline = offline;
+    return Results.NoContent();
+});
+app.MapPost("/visual-review/platform/group/{group:int}", (int group) =>
+{
+    platformGroup = group;
     return Results.NoContent();
 });
 

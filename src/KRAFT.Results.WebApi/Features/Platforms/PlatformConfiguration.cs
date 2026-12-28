@@ -19,6 +19,8 @@ internal sealed class PlatformConfiguration : IEntityTypeConfiguration<Platform>
 
         builder.Ignore(e => e.Locked);
 
+        builder.Ignore(e => e.Clock);
+
         // Deleting a meet deletes its groups and platforms explicitly (DeleteMeetHandler).
         builder.HasOne<Meet>()
             .WithMany()

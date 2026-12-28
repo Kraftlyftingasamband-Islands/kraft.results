@@ -165,7 +165,22 @@
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
         "benchNote": null
-      }
+      },
+      "withdrawn": false,
+      "marked": [
+        {
+          "discipline": 1,
+          "round": 1,
+          "weight": 175,
+          "good": true
+        },
+        {
+          "discipline": 1,
+          "round": 2,
+          "weight": 182.5,
+          "good": true
+        }
+      ]
     },
     {
       "participationId": 1011,
@@ -196,7 +211,22 @@
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
         "benchNote": null
-      }
+      },
+      "withdrawn": false,
+      "marked": [
+        {
+          "discipline": 1,
+          "round": 1,
+          "weight": 180,
+          "good": true
+        },
+        {
+          "discipline": 1,
+          "round": 2,
+          "weight": 190,
+          "good": false
+        }
+      ]
     },
     {
       "participationId": 1002,
@@ -227,7 +257,16 @@
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
         "benchNote": null
-      }
+      },
+      "withdrawn": false,
+      "marked": [
+        {
+          "discipline": 1,
+          "round": 1,
+          "weight": 190,
+          "good": true
+        }
+      ]
     },
     {
       "participationId": 1007,
@@ -258,7 +297,16 @@
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
         "benchNote": null
-      }
+      },
+      "withdrawn": false,
+      "marked": [
+        {
+          "discipline": 1,
+          "round": 1,
+          "weight": 202.5,
+          "good": false
+        }
+      ]
     },
     {
       "participationId": 1001,
@@ -289,7 +337,16 @@
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
         "benchNote": null
-      }
+      },
+      "withdrawn": false,
+      "marked": [
+        {
+          "discipline": 1,
+          "round": 1,
+          "weight": 197.5,
+          "good": true
+        }
+      ]
     },
     {
       "participationId": 1013,
@@ -320,7 +377,16 @@
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
         "benchNote": null
-      }
+      },
+      "withdrawn": false,
+      "marked": [
+        {
+          "discipline": 1,
+          "round": 1,
+          "weight": 200,
+          "good": true
+        }
+      ]
     },
     {
       "participationId": 1005,
@@ -351,7 +417,16 @@
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
         "benchNote": null
-      }
+      },
+      "withdrawn": false,
+      "marked": [
+        {
+          "discipline": 1,
+          "round": 1,
+          "weight": 207.5,
+          "good": true
+        }
+      ]
     },
     {
       "participationId": 1009,
@@ -382,8 +457,23 @@
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
         "benchNote": null
-      }
+      },
+      "withdrawn": false,
+      "marked": [
+        {
+          "discipline": 1,
+          "round": 1,
+          "weight": 212.5,
+          "good": true
+        }
+      ]
     }
+  ],
+  "otherGroups": [],
+  "lifts": [
+    1,
+    2,
+    3
   ],
   "serverNow": "__NOW__"
 }
