@@ -256,6 +256,74 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task RequestWeight_SavesAStepUnder2Point5AndKeepsTheRule_WhenConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 100m, Confirmed: true));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(meet)).Current!.Weight.ShouldBe(100m);
+        (await ActionsAsync(lifters[0].ParticipationId))[^1].RulesBroken.ShouldBe("TooSmallStep");
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesAnOpenerChangedASecondTimeAndKeepsTheRule_WhenConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 105m, Confirmed: true));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(meet)).Current!.Weight.ShouldBe(105m);
+        (await ActionsAsync(lifters[0].ParticipationId))[^1].RulesBroken.ShouldBe("OpenerChangedTwice");
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesAThirdChangeOfTheThirdDeadliftAndKeepsTheRule_WhenConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Deadlift, 3);
+        int id = lifters[0].ParticipationId;
+        (await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Deadlift, 3, 135m))).EnsureSuccessStatusCode();
+        (await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Deadlift, 3, 137.5m))).EnsureSuccessStatusCode();
+        (await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Deadlift, 3, 140m))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Deadlift, 3, 142.5m, Confirmed: true));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(meet)).Current!.Weight.ShouldBe(142.5m);
+        (await ActionsAsync(id))[^1].RulesBroken.ShouldBe("ThirdChangedAgain");
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesAWeightLighterThanTheBarAndKeepsTheRule_WhenConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[1].ParticipationId, Discipline.Squat, 1, 97.5m, Confirmed: true));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(meet)).Table.Single(r => r.ParticipationId == lifters[1].ParticipationId).Attempts[0].Weight.ShouldBe(97.5m);
+        (await ActionsAsync(lifters[1].ParticipationId))[^1].RulesBroken.ShouldBe("LighterThanBar");
+    }
+
+    [Fact]
     public async Task Mark_RefusesAWeightBelowAnEarlierRound_WhenOnlyAnotherRuleWasConfirmed()
     {
         // Arrange
@@ -387,6 +455,25 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         // Assert
         await ShouldWarnAsync(response, "105,0 er þyngra en 2. tilraun, 102,5.");
         (await AttemptAsync(lifters[0].ParticipationId, Discipline.Squat, 1)).Weight.ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task CorrectAttempt_SavesAWeightHeavierThanALaterRoundAndKeepsTheRule_WhenConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await PostAsync(meet, "corrections/attempts", new CorrectAttemptCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 105m, Good: true, Confirmed: true));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await AttemptAsync(lifters[0].ParticipationId, Discipline.Squat, 1)).Weight.ShouldBe(105m);
+        PlatformAction kept = (await ActionsAsync(lifters[0].ParticipationId))[^1];
+        kept.Kind.ShouldBe(PlatformActionKind.CorrectAttempt);
+        kept.RulesBroken.ShouldBe("HeavierThanLater");
     }
 
     [Fact]
