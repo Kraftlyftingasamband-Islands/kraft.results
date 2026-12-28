@@ -230,7 +230,7 @@
                     <div class="op-dialog-rack">
                         @if (RackLifts() is { Count: > 1 } rackLifts)
                         {
-                            <label>Grein
+                            <label class="op-dialog-rack-lift">Grein
                                 <select class="op-select" @onchange="e => ChooseRackLift(editing, e.Value)">
                                     @foreach (Discipline lift in rackLifts)
                                     {

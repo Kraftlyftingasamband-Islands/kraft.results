@@ -429,6 +429,14 @@ kbd {
     color: var(--color-text-secondary);
 }
 
+.op-dialog-rack .op-select {
+    width: 100%;
+}
+
+.op-dialog-rack .op-dialog-rack-lift {
+    width: 9rem;
+}
+
 .op-dialog-actions {
     display: flex;
     flex-wrap: wrap;
