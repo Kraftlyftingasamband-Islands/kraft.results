@@ -3,7 +3,7 @@
 
 @inject HttpClient HttpClient
 
-@* The "Skjáir" card (DOMAIN.md § Displays): links to each platform's operator screen and audience display, for those
+@* The "Skjáir" card (DOMAIN.md § Displays): links to each platform's operator screen, audience and warm-up displays, for those
    MeetOperatorAccess admits, on a domestic meet with groups until its last day has passed. Its links come only from
    the operator-gated endpoint, which answers none once the meet has ended. *@
 
@@ -26,6 +26,7 @@
                     }
                     <a class="displays-card-btn displays-card-btn--primary" href="/meets/@Meet.Slug/platforms/@link.PlatformNumber">Stjórnborð</a>
                     <a class="displays-card-btn" href="/displays/@link.Key/audience" target="_blank" rel="noopener noreferrer">Áhorfendur</a>
+                    <a class="displays-card-btn" href="/displays/@link.Key/warmup" target="_blank" rel="noopener noreferrer">Upphitun</a>
                     <button type="button" class="displays-card-renew" @onclick="() => AskRenewAsync(link.PlatformNumber)">Endurnýja tengla</button>
                 </li>
             }

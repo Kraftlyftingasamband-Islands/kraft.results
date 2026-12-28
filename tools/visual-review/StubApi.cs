@@ -309,7 +309,10 @@ app.MapPost("/visual-review/platform/group/{group:int}", (int group) =>
 // his minute from 0:42), record (the same as a record attempt), good or bad (the white "Gild" or red "Ógild" screen
 // after a new mark, for 5 seconds), long (a 28-character name at 80,0), name40 (a 40-character name), waiting (before the
 // group starts, no clock), finished (the meet's title), gone (the key no longer works) or offline (the stream refused,
-// so the screen keeps its picture with "Samband rofið"). /displays/visual-review-gone always answers 404.
+// so the screen keeps its picture with "Samband rofið"). /displays/visual-review-gone always answers 404. The same state
+// holds the warm-up display's part: in lift, round 2 of the squat with group 2 after 14 lifts; locks, round 3 with the
+// next lift's openers and group 2's openers locking after 1 lift; bench20, a bench-only meet with 20 lifters a column;
+// lastlift, the platform's last lift with no group after it.
 int displayPlatforms = 2;
 string displayState = "lift";
 int displayVersion = 0;
@@ -353,6 +356,69 @@ static System.Text.Json.Nodes.JsonObject NextLifter(string name, string gender, 
 System.Text.Json.Nodes.JsonObject Mark(System.Text.Json.Nodes.JsonObject lifter, bool good) =>
     new() { ["lifter"] = lifter, ["good"] = good, ["judgedAt"] = displayMarkAt.ToString("O") };
 
+static System.Text.Json.Nodes.JsonObject WarmupWeight(string name, decimal? weight, DateTime? owedSince) =>
+    new() { ["name"] = name, ["weight"] = weight, ["owedSince"] = owedSince?.ToString("O") };
+
+static System.Text.Json.Nodes.JsonObject WarmupOpeners(int group, int discipline, IEnumerable<System.Text.Json.Nodes.JsonObject> lifters) =>
+    new() { ["groupNumber"] = group, ["discipline"] = discipline, ["lifters"] = new System.Text.Json.Nodes.JsonArray([.. lifters]) };
+
+static System.Text.Json.Nodes.JsonArray LeftInRound(IEnumerable<(string Name, decimal Weight)> lifters) =>
+    [.. lifters.Select((l, i) => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["name"] = l.Name, ["weight"] = l.Weight, ["liftsUntilTurn"] = i + 1 })];
+
+static System.Text.Json.Nodes.JsonObject? Warmup(string state, DateTime now)
+{
+    (string Name, decimal Weight)[] groupTwo = [
+        ("Magni Þórarinsson", 185m), ("Nökkvi Rúnarsson", 190m), ("Ólafur Breki Jónasson", 192.5m), ("Sindri Viðarsson", 200m),
+        ("Tómas Ingi Hilmarsson", 205m), ("Úlfur Atlason", 210m), ("Viktor Snær Ómarsson", 217.5m), ("Þór Einarsson", 225m),
+        ("Ægir Máni Stefánsson", 227.5m), ("Baldur Freyr Sigurjónsson", 230m), ("Egill Örn Kristinsson", 235m), ("Garðar Hólm Björnsson", 240m),
+        ("Ívar Darri Guðmundsson", 247.5m), ("Orri Steinn Vilhjálmsson Kristjánsson", 260m),
+    ];
+    System.Text.Json.Nodes.JsonObject nextGroup = WarmupOpeners(2, 1, groupTwo.Select(l => WarmupWeight(l.Name, l.Weight, null)));
+
+    switch (state)
+    {
+        case "finished":
+            return null;
+        case "locks":
+            (string, decimal)[] bench = [("Andri Steinarsson", 110m), ("Dagur Elíasson", 115m), ("Hákon Leifsson", 120m), ("Birkir Hauksson", 122.5m), ("Fannar Gíslason", 127.5m), ("Jökull Pálsson", 130m), ("Kjartan Orri Bjarkason", 140m), ("Logi Sverrisson", 145m)];
+            return new System.Text.Json.Nodes.JsonObject
+            {
+                ["groupNumber"] = 1, ["discipline"] = 1, ["round"] = 3,
+                ["leftInRound"] = LeftInRound([("Jökull Pálsson", 217.5m), ("Kjartan Orri Bjarkason", 222.5m), ("Logi Sverrisson", 227.5m)]),
+                ["nextRound"] = new System.Text.Json.Nodes.JsonArray(),
+                ["nextLift"] = WarmupOpeners(1, 2, bench.Select(l => WarmupWeight(l.Item1, l.Item2, null))),
+                ["nextGroup"] = nextGroup, ["liftsLeft"] = 4, ["liftsUntilLock"] = 1, ["isSingleLift"] = false,
+            };
+        case "bench20":
+            IEnumerable<(string, decimal)> twenty = Enumerable.Range(0, 20).Select(i => (groupTwo[i % groupTwo.Length].Name, 100m + (2.5m * i)));
+            return new System.Text.Json.Nodes.JsonObject
+            {
+                ["groupNumber"] = 1, ["discipline"] = 2, ["round"] = 1,
+                ["leftInRound"] = LeftInRound(twenty.Take(19)),
+                ["nextRound"] = new System.Text.Json.Nodes.JsonArray([.. twenty.Take(20).Select((l, i) => WarmupWeight(l.Item1, i < 18 ? l.Item2 + 5m : null, i < 18 ? null : now.AddSeconds(-30 - i)))]),
+                ["nextLift"] = null,
+                ["nextGroup"] = WarmupOpeners(2, 2, twenty.Select(l => WarmupWeight(l.Item1, l.Item2 + 10m, null))),
+                ["liftsLeft"] = 60, ["liftsUntilLock"] = null, ["isSingleLift"] = true,
+            };
+        case "lastlift":
+            return new System.Text.Json.Nodes.JsonObject
+            {
+                ["groupNumber"] = 2, ["discipline"] = 3, ["round"] = 3,
+                ["leftInRound"] = LeftInRound([("Úlfur Atlason", 290m), ("Viktor Snær Ómarsson", 300m)]),
+                ["nextRound"] = new System.Text.Json.Nodes.JsonArray(),
+                ["nextLift"] = null, ["nextGroup"] = null, ["liftsLeft"] = 3, ["liftsUntilLock"] = null, ["isSingleLift"] = false,
+            };
+        default:
+            return new System.Text.Json.Nodes.JsonObject
+            {
+                ["groupNumber"] = 1, ["discipline"] = 1, ["round"] = 2,
+                ["leftInRound"] = LeftInRound([("Fannar Gíslason", 202.5m), ("Hákon Leifsson", 205m), ("Jökull Pálsson", 210m), ("Kjartan Orri Bjarkason", 215m), ("Logi Sverrisson", 220m)]),
+                ["nextRound"] = new System.Text.Json.Nodes.JsonArray(WarmupWeight("Andri Steinarsson", 187.5m, null), WarmupWeight("Dagur Elíasson", null, now.AddSeconds(-22))),
+                ["nextLift"] = null, ["nextGroup"] = nextGroup, ["liftsLeft"] = 14, ["liftsUntilLock"] = null, ["isSingleLift"] = false,
+            };
+    }
+}
+
 string DisplayStateJson()
 {
     DateTime now = DateTime.UtcNow;
@@ -390,6 +456,16 @@ string DisplayStateJson()
             next = null;
             clock = null;
             break;
+        case "locks":
+            current = DisplayLifter("Hákon Leifsson", "m", "Stjarnan", 212.5m, [true, true, null], 3, false);
+            clock = new() { ["startedAt"] = now.AddSeconds(-5).ToString("O"), ["stoppedAt"] = null };
+            break;
+        case "bench20":
+            current = DisplayLifter("Alda Sif Geirsdóttir", "f", "Ármann", 97.5m, [null, null, null], 1, false);
+            break;
+        case "lastlift":
+            current = DisplayLifter("Tómas Ingi Hilmarsson", "m", "Ármann", 285m, [true, true, null], 3, false);
+            break;
     }
 
     return new System.Text.Json.Nodes.JsonObject
@@ -401,6 +477,7 @@ string DisplayStateJson()
         ["clock"] = clock,
         ["next"] = next,
         ["lastMark"] = mark,
+        ["warmup"] = Warmup(displayState, now),
         ["serverNow"] = now.ToString("O"),
     }.ToJsonString();
 }

@@ -1,0 +1,198 @@
+@page "/displays/{key}/warmup"
+
+@layout DisplayLayout
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Features.Platforms
+
+@implements IDisposable
+
+@inject DisplayFeed DisplayFeed
+@inject TimeProvider TimeProvider
+
+@* The warm-up display (DOMAIN.md § Displays): how many lifts are left until each lifter's turn, which weights are
+   missing, and when the next group starts, counted in lifts. No clock time is estimated. *@
+
+<PageTitle>@(_state is null ? "Skjár" : $"Upphitun, pallur {_state.PlatformNumber}")</PageTitle>
+
+<div class="wu-root" data-reconnect="auto">
+    <div class="wu-screen">
+        @if (_gone)
+        {
+            <div class="wu wu--message">
+                <p class="wu-message">@DisplayText.Gone</p>
+            </div>
+        }
+        else if (_state is null)
+        {
+            <div class="wu wu--message"></div>
+        }
+        else if (_state.Warmup is DisplayWarmup warmup)
+        {
+            <div class="wu @(warmup.IsSingleLift ? "wu--compact" : null)">
+                <div class="wu-top">
+                    <div class="wu-where">@($"Holl {warmup.GroupNumber}")<br />@OperatorText.LiftName(warmup.Discipline), @DisplayText.Round(warmup.Round)</div>
+                    <div class="wu-name @NameSize(_state.Current?.Name)">@_state.Current?.Name</div>
+                    <div class="wu-kg">@(_state.Current is DisplayLifter current ? DisplayFormat.Weight(current.Weight) : null)</div>
+                    <div class="wu-time">@(_state.Current is null || _state.IsWaiting ? string.Empty : DisplayFormat.Countdown(LifterRemaining))</div>
+                </div>
+                <div class="wu-cols">
+                    <section class="wu-left">
+                        <h3>@DisplayText.LeftInRound</h3>
+                        <p class="wu-sub">@DisplayText.LiftsUntilTurn</p>
+                        <ol>
+                            @foreach (WarmupLifter lifter in warmup.LeftInRound)
+                            {
+                                <li class="@(lifter.LiftsUntilTurn == 1 ? "wu-next" : null)"><i>@lifter.LiftsUntilTurn</i><span>@lifter.Name</span><b>@DisplayFormat.Weight(lifter.Weight)</b></li>
+                            }
+                        </ol>
+                    </section>
+                    <section class="wu-middle">
+                        @if (warmup.NextLift is WarmupOpeners nextLift)
+                        {
+                            <h3>@OperatorText.LiftName(nextLift.Discipline)</h3>
+                            <p class="wu-sub">@DisplayText.GroupOpeners(nextLift.GroupNumber)</p>
+                            @Openers(nextLift)
+                        }
+                        else if (warmup.Round < LastRound)
+                        {
+                            <h3>@DisplayText.Round((short)(warmup.Round + 1))</h3>
+                            <p class="wu-sub">@DisplayText.WeightsIn</p>
+                            <ol>
+                                @foreach (WarmupWeight weight in warmup.NextRound)
+                                {
+                                    <li class="wu-nonum @(weight.Weight is null ? "wu-owe" : null)"><span>@weight.Name</span><b>@Owed(weight)</b></li>
+                                }
+                            </ol>
+                        }
+                    </section>
+                    <section class="wu-group">
+                        @if (warmup.NextGroup is WarmupOpeners nextGroup)
+                        {
+                            <h3>@DisplayText.GroupAfter(nextGroup.GroupNumber, warmup.LiftsLeft)</h3>
+                            <p class="wu-sub">@(warmup.LiftsUntilLock is int untilLock ? DisplayText.LocksAfter(untilLock) : DisplayText.Openers(OperatorText.LiftName(nextGroup.Discipline)))</p>
+                            @Openers(nextGroup)
+                        }
+                        else
+                        {
+                            <h3>@DisplayText.LastLift</h3>
+                        }
+                    </section>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="wu wu--message">
+                <h1 class="wu-title">@_state.MeetTitle</h1>
+            </div>
+        }
+        <div class="wu-lost" role="status" hidden="@(!_lost)">@DisplayText.ConnectionLost</div>
+    </div>
+</div>
+
+@code {
+    private const short LastRound = 3;
+
+    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
+
+    private DisplayState? _state;
+    private bool _gone;
+    private bool _lost;
+    private TimeSpan _serverOffset;
+    private IDisposable? _watch;
+    private PeriodicTimer? _ticker;
+
+    [Parameter]
+    public string Key { get; set; } = string.Empty;
+
+    private DateTime ServerNow => TimeProvider.GetUtcNow().UtcDateTime + _serverOffset;
+
+    // The lifter's minute: 1:00 until "Stöng tilbúin", then counting down by the server's time, frozen at "Lyfta hafin".
+    private TimeSpan LifterRemaining =>
+        _state?.Clock is AttemptClock clock ? clock.StartedAt + Minute - (clock.StoppedAt ?? ServerNow) : Minute;
+
+    private bool IsCounting =>
+        _state?.Clock is not null || _state?.Warmup?.NextRound.Any(w => w.OwedSince is not null) == true;
+
+    public void Dispose()
+    {
+        _watch?.Dispose();
+        _ticker?.Dispose();
+    }
+
+    protected override void OnInitialized()
+    {
+        _watch = DisplayFeed.Watch(Key, OnFeedAsync);
+        _ticker = new PeriodicTimer(TimeSpan.FromMilliseconds(250), TimeProvider);
+        _ = TickAsync(_ticker);
+    }
+
+    private static RenderFragment Openers(WarmupOpeners openers) => __builder =>
+    {
+        <ol>
+            @foreach ((WarmupWeight lifter, int index) in openers.Lifters.Select((l, i) => (l, i + 1)))
+            {
+                <li class="@(lifter.Weight is null ? "wu-owe" : null)"><i>@index</i><span>@lifter.Name</span><b>@(lifter.Weight is decimal weight ? DisplayFormat.Weight(weight) : DisplayText.Missing)</b></li>
+            }
+        </ol>
+    };
+
+    // Smaller type for longer names, so most fit beside the weight and clock; a longer one is cut with "…".
+    private static string? NameSize(string? name) => name?.Length switch
+    {
+        > 18 => "wu-name--l",
+        > 13 => "wu-name--m",
+        _ => null,
+    };
+
+    // A weight handed in, or "vantar" with what is left of the next-weight minute from the mark.
+    private string Owed(WarmupWeight weight) => weight switch
+    {
+        { Weight: decimal kg } => DisplayFormat.Weight(kg),
+        { OwedSince: DateTime since } => $"{DisplayText.Missing} {DisplayFormat.Countdown(since + Minute - ServerNow)}",
+        _ => DisplayText.Missing,
+    };
+
+    private Task OnFeedAsync(DisplayFeedEvent feedEvent) => InvokeAsync(() =>
+    {
+        if (feedEvent.IsGone)
+        {
+            _gone = true;
+            _lost = false;
+        }
+        else if (feedEvent.State is DisplayState state)
+        {
+            _serverOffset = state.ServerNow - TimeProvider.GetUtcNow().UtcDateTime;
+            _state = state;
+            _gone = false;
+            _lost = false;
+        }
+        else
+        {
+            _lost = true;
+        }
+
+        StateHasChanged();
+    });
+
+    private async Task TickAsync(PeriodicTimer ticker)
+    {
+        try
+        {
+            while (await ticker.WaitForNextTickAsync())
+            {
+                if (IsCounting)
+                {
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page closed.
+        }
+    }
+}

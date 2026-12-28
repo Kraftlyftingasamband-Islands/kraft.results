@@ -52,9 +52,8 @@ public sealed class MeetDisplaysCardTests : IDisposable
         cut.FindAll(".displays-card-row").ShouldHaveSingleItem();
         cut.FindAll(".displays-card-platform").ShouldBeEmpty();
         AngleSharp.Dom.IElement[] links = [.. cut.FindAll(".displays-card-btn")];
-        links.Select(l => (l.TextContent, l.GetAttribute("href"))).ShouldBe([("Stjórnborð", $"/meets/{Slug}/platforms/1"), ("Áhorfendur", "/displays/key-one/audience")]);
-        links[1].GetAttribute("target").ShouldBe("_blank");
-        links[1].GetAttribute("rel").ShouldBe("noopener noreferrer");
+        links.Select(l => (l.TextContent, l.GetAttribute("href"))).ShouldBe([("Stjórnborð", $"/meets/{Slug}/platforms/1"), ("Áhorfendur", "/displays/key-one/audience"), ("Upphitun", "/displays/key-one/warmup")]);
+        links.Skip(1).Select(l => (l.GetAttribute("target"), l.GetAttribute("rel"))).ShouldBe([("_blank", "noopener noreferrer"), ("_blank", "noopener noreferrer")]);
     }
 
     [Fact]
