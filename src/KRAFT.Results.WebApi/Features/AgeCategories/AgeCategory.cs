@@ -1,4 +1,5 @@
-﻿using KRAFT.Results.WebApi.Features.Participations;
+﻿using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Records;
 
 namespace KRAFT.Results.WebApi.Features.AgeCategories;
@@ -31,6 +32,14 @@ internal sealed class AgeCategory
             "masters1" or "masters2" or "masters3" or "masters4" => [primary, "open"],
             _ => ["open"],
         };
+    }
+
+    // The categories a lifter may enter at a meet: those the age gives that the meet's age groups cover
+    // (DOMAIN.md § Meet age groups). A missing date of birth counts as open.
+    internal static IReadOnlyList<string> ResolveAllowedSlugs(DateOnly? dateOfBirth, DateOnly meetDate, MeetAgeGroups groups)
+    {
+        IReadOnlyList<string> offered = groups.AgeCategorySlugs();
+        return [.. ResolveEligibleSlugs(dateOfBirth, meetDate).Where(offered.Contains)];
     }
 
     internal static IReadOnlyList<string> GetCascadeSlugs(string slug)

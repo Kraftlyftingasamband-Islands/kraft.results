@@ -22,6 +22,10 @@ internal static class MeetErrors
 
     internal const string AgeCategoryNotFoundCode = "Meets.AgeCategoryNotFound";
 
+    internal const string AgeGroupNotOfferedCode = ErrorCodes.MeetsAgeGroupNotOffered;
+
+    internal const string DateOfBirthMissingCode = ErrorCodes.MeetsDateOfBirthMissing;
+
     internal const string NoMatchingWeightCategoryCode = "Meets.NoMatchingWeightCategory";
 
     internal const string OutsideRegisteredWeightClassCode = ErrorCodes.MeetsOutsideRegisteredWeightClass;
@@ -83,8 +87,16 @@ internal static class MeetErrors
         "The body weight is outside the weight class the lifter is registered in.");
 
     internal static readonly Error AgeCategoryNotEligible = new(
-        "Meets.AgeCategoryNotEligible",
+        ErrorCodes.MeetsAgeCategoryNotEligible,
         "The athlete is not eligible for this age category at this meet.");
+
+    internal static readonly Error AgeGroupNotOffered = new(
+        ErrorCodes.MeetsAgeGroupNotOffered,
+        "The meet is not for the athlete's age group.");
+
+    internal static readonly Error DateOfBirthMissing = new(
+        ErrorCodes.MeetsDateOfBirthMissing,
+        "The athlete has no date of birth, and the meet is not for the open class.");
 
     internal static readonly Error AgeCategorySlugTooLong = new(
         "Meets.AgeCategorySlugTooLong",

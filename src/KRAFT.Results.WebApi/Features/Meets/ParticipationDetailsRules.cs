@@ -44,11 +44,12 @@ internal sealed class ParticipationDetailsRules(ResultsDbContext dbContext, Weig
             return MeetErrors.AgeCategoryNotFound;
         }
 
-        IReadOnlyList<string> eligibleSlugs = AgeCategory.ResolveEligibleSlugs(
+        IReadOnlyList<string> allowedSlugs = AgeCategory.ResolveAllowedSlugs(
             participation.Athlete.DateOfBirth,
-            DateOnly.FromDateTime(participation.Meet.StartDate));
+            DateOnly.FromDateTime(participation.Meet.StartDate),
+            participation.Meet.AgeGroups);
 
-        if (!eligibleSlugs.Contains(ageCategorySlug))
+        if (!allowedSlugs.Contains(ageCategorySlug))
         {
             return MeetErrors.AgeCategoryNotEligible;
         }

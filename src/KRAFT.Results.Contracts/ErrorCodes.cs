@@ -86,6 +86,9 @@ public static class ErrorCodes
     public const string MeetsRegistrationOpensAfterDeadline = "Meets.RegistrationOpensAfterDeadline";
     public const string MeetsOutsideRegisteredWeightClass = "Meets.OutsideRegisteredWeightClass";
     public const string MeetsAgeGroupsRequired = "Meets.AgeGroupsRequired";
+    public const string MeetsAgeGroupNotOffered = "Meets.AgeGroupNotOffered";
+    public const string MeetsDateOfBirthMissing = "Meets.DateOfBirthMissing";
+    public const string MeetsAgeCategoryNotEligible = "Meets.AgeCategoryNotEligible";
 
     public const string MeetsHasNominations = "Meets.HasNominations";
     public const string AthletesHasNominations = "Athletes.HasNominations";
