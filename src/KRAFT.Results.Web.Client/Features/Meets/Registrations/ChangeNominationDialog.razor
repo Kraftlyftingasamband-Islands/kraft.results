@@ -78,12 +78,13 @@
     private async Task ShowAsync(Registration lifter)
     {
         _lifter = lifter;
-        _ageCategorySlug = lifter.Options.Any(o => o.Slug == lifter.AgeCategorySlug) || lifter.Options.Count != 1
-            ? lifter.AgeCategorySlug
-            : lifter.Options[0].Slug;
-        _weightCategoryId = ChosenAgeCategory?.WeightCategories.Any(w => w.WeightCategoryId == lifter.WeightCategoryId) == true || lifter.Options.Count != 1
-            ? lifter.WeightCategoryId
-            : null;
+        bool hasOneOption = lifter.Options.Count == 1;
+        bool storedCategoryIsOffered = lifter.Options.Any(o => o.Slug == lifter.AgeCategorySlug);
+        _ageCategorySlug = hasOneOption && !storedCategoryIsOffered ? lifter.Options[0].Slug : lifter.AgeCategorySlug;
+
+        // The only offered category may lack the stored weight class, such as a juniors-only one; it is then cleared.
+        bool chosenCategoryOffersStoredWeight = ChosenAgeCategory?.WeightCategories.Any(w => w.WeightCategoryId == lifter.WeightCategoryId) == true;
+        _weightCategoryId = hasOneOption && !chosenCategoryOffersStoredWeight ? null : lifter.WeightCategoryId;
         _errorMessage = null;
         StateHasChanged();
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);

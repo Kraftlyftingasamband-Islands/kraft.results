@@ -30,9 +30,13 @@
         }
 
         <div class="edit-dialog-field">
+            @{
+                IReadOnlyList<string> ageCategoryOptions = AgeCategoryOptions();
+                bool hasOneAgeCategory = ageCategoryOptions.Count == 1;
+            }
             <label class="form-label" for="@($"{Id}-age")">Aldursflokkur</label>
-            <select id="@($"{Id}-age")" class="form-input @(AgeCategoryOptions().Count() == 1 ? "select-locked" : null)" disabled="@(AgeCategoryOptions().Count() == 1)" @onchange="HandleAgeCategoryChange">
-                @foreach (string slug in AgeCategoryOptions())
+            <select id="@($"{Id}-age")" class="form-input @(hasOneAgeCategory ? "select-locked" : null)" disabled="@hasOneAgeCategory" @onchange="HandleAgeCategoryChange">
+                @foreach (string slug in ageCategoryOptions)
                 {
                     <option value="@slug" selected="@(slug == _ageCategorySlug)">@AgeCategoryLabel(slug)</option>
                 }
@@ -114,7 +118,7 @@
     private bool CanSave => TryGetWeight(out _) && !_noMatchingWeightCategory && !IsLoading;
 
     // A stored age category the lifter is no longer eligible for stays selectable, so saving it unchanged is possible.
-    private IEnumerable<string> AgeCategoryOptions() =>
+    private IReadOnlyList<string> AgeCategoryOptions() =>
         Participation.EligibleAgeCategorySlugs.Contains(Participation.AgeCategorySlug)
             ? Participation.EligibleAgeCategorySlugs
             : [Participation.AgeCategorySlug, .. Participation.EligibleAgeCategorySlugs];
