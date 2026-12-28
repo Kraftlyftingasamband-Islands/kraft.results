@@ -495,6 +495,63 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task State_ListsAFinishedGroupsLifters_AndTheirAttemptsCanStillBeCorrected()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
+        for (int i = 0; i < 3; i++)
+        {
+            (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        }
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+        HttpResponseMessage response = await PostAsync(meet, "corrections/attempts", new CorrectAttemptCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 100m, Good: false));
+
+        // Assert
+        state.Position!.GroupNumber.ShouldBe(2);
+        PlatformOtherGroup other = state.OtherGroups.ShouldHaveSingleItem();
+        other.GroupNumber.ShouldBe(1);
+        other.Discipline.ShouldBe(Discipline.Squat);
+        PlatformTableRow row = other.Rows.ShouldHaveSingleItem();
+        row.ParticipationId.ShouldBe(lifters[0].ParticipationId);
+        row.Marked.Count.ShouldBe(3);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await AttemptAsync(lifters[0].ParticipationId, Discipline.Squat, 1)).Good.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task State_ListsEveryGroup_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[60m]], groups: 1, MeetCategory.Benchpress);
+        for (int i = 0; i < 3; i++)
+        {
+            (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        }
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.Position.ShouldBeNull();
+        state.OtherGroups.ShouldHaveSingleItem().Rows.ShouldHaveSingleItem().ParticipationId.ShouldBe(lifters[0].ParticipationId);
+    }
+
+    [Fact]
+    public async Task State_ListsNoOtherGroup_BeforeItHasAMark()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.OtherGroups.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task CorrectRack_ChangesTheRackSettings()
     {
         // Arrange

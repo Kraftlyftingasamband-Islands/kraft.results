@@ -238,7 +238,8 @@ public sealed partial class PlatformOperatorPage
 
         if (_editing is not null)
         {
-            _editing = state.Table.FirstOrDefault(r => r.ParticipationId == _editing.ParticipationId);
+            _editing = state.Table.Concat(state.OtherGroups.SelectMany(g => g.Rows))
+                .FirstOrDefault(r => r.ParticipationId == _editing.ParticipationId);
         }
         else
         {
@@ -331,9 +332,10 @@ public sealed partial class PlatformOperatorPage
         _dialogError = null;
         _corrections.Clear();
         _correctedGood.Clear();
-        Discipline current = _state!.Position!.Discipline;
         List<Discipline> rackLifts = RackLifts();
-        _rackLift = rackLifts.Contains(current) ? current : rackLifts.Cast<Discipline?>().FirstOrDefault();
+        _rackLift = _state?.Position?.Discipline is Discipline current && rackLifts.Contains(current)
+            ? current
+            : rackLifts.Cast<Discipline?>().FirstOrDefault();
         _rack = _rackLift is Discipline lift ? RackForm.ForLift(row.Settings, lift) : new RackForm();
         StateHasChanged();
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", "op-correct");

@@ -469,6 +469,11 @@
       ]
     }
   ],
-  "lifts": [0, 1, 2],
+  "otherGroups": [],
+  "lifts": [
+    1,
+    2,
+    3
+  ],
   "serverNow": "__NOW__"
 }

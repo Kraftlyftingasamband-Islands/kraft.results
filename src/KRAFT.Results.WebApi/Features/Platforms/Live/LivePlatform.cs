@@ -170,7 +170,8 @@ internal sealed class LivePlatform
             [.. Order.NextRound.Select(e => new NextRoundWeight(e.Lifter.ParticipationId, e.Lifter.Name, e.Weight))],
             [.. Order.MissingOpeners.Select(l => new MissingOpener(l.ParticipationId, l.Name))],
             [.. Order.PendingWeights.Select(p => new PendingNextWeight(p.Lifter.ParticipationId, p.Lifter.Name, p.Discipline, p.Round, p.Last.Weight, p.Last.Good, p.GivenWeight, p.MarkedAt))],
-            position is null ? [] : Table(position),
+            position is null ? [] : Rows(position.Group.GroupId, position.Discipline),
+            OtherGroups(position),
             Disciplines,
             now);
     }
@@ -199,9 +200,9 @@ internal sealed class LivePlatform
     private PlatformLifter ToLifter(RoundEntry entry) =>
         new(entry.Lifter.ParticipationId, entry.Lifter.Name, Lot(entry.Lifter.LotNo), entry.Weight, entry.IsGiven, SettingsOf(_participations[entry.Lifter.ParticipationId]));
 
-    private List<PlatformTableRow> Table(OrderPosition position) =>
+    private List<PlatformTableRow> Rows(int groupId, Discipline discipline) =>
         _participations.Values
-            .Where(p => p.LiftingGroupId == position.Group.GroupId)
+            .Where(p => p.LiftingGroupId == groupId)
             .OrderBy(p => p.LotNo > 0 ? 0 : 1)
             .ThenBy(p => p.LotNo)
             .ThenBy(p => p.ParticipationId)
@@ -209,10 +210,25 @@ internal sealed class LivePlatform
                 p.ParticipationId,
                 Lot(p.LotNo),
                 NameOf(p),
-                Cells(p, position.Discipline),
+                Cells(p, discipline),
                 SettingsOf(p),
                 IsWithdrawn(p.ParticipationId),
                 [.. p.Attempts.OrderBy(a => a.Discipline).ThenBy(a => a.Round).Select(a => new PlatformMarkedAttempt(a.Discipline, a.Round, a.Weight, a.Good))]))
+            .ToList();
+
+    // Attempts of a group that has moved on, or waits for a later lift, stay correctable ("Breyta").
+    private List<PlatformOtherGroup> OtherGroups(OrderPosition? position) =>
+        _groups
+            .Where(g => g.LiftingGroupId != position?.Group.GroupId)
+            .OrderBy(g => g.DayPart)
+            .ThenBy(g => g.Number)
+            .Select(g => (Group: g, Marked: _participations.Values.Where(p => p.LiftingGroupId == g.LiftingGroupId).SelectMany(p => p.Attempts).ToList()))
+            .Where(g => g.Marked.Count > 0)
+            .Select(g =>
+            {
+                Discipline latest = g.Marked.Max(a => a.Discipline);
+                return new PlatformOtherGroup(g.Group.Number, g.Group.DayPart, latest, Rows(g.Group.LiftingGroupId, latest));
+            })
             .ToList();
 
     // Rounds of a lift not yet lifted or skipped by the group's lifters still competing.

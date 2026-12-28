@@ -1,0 +1,229 @@
+[
+  {
+    "groupNumber": 1,
+    "dayPart": 0,
+    "discipline": 1,
+    "rows": [
+      {
+        "participationId": 2001,
+        "lotNo": 3,
+        "name": "Eiríkur Hrafnsson",
+        "attempts": [
+          {
+            "round": 1,
+            "weight": 150,
+            "good": true,
+            "skipped": false
+          },
+          {
+            "round": 2,
+            "weight": 157.5,
+            "good": true,
+            "skipped": false
+          },
+          {
+            "round": 3,
+            "weight": 162.5,
+            "good": false,
+            "skipped": false
+          }
+        ],
+        "settings": {
+          "squatRackHeight": 11,
+          "squatRackPosition": 0,
+          "squatNote": null,
+          "benchRackHeight": null,
+          "benchSafetyHeight": null,
+          "benchBlocksCm": null,
+          "benchNote": null
+        },
+        "withdrawn": false,
+        "marked": [
+          {
+            "discipline": 1,
+            "round": 1,
+            "weight": 150,
+            "good": true
+          },
+          {
+            "discipline": 1,
+            "round": 2,
+            "weight": 157.5,
+            "good": true
+          },
+          {
+            "discipline": 1,
+            "round": 3,
+            "weight": 162.5,
+            "good": false
+          }
+        ]
+      },
+      {
+        "participationId": 2002,
+        "lotNo": 6,
+        "name": "Gunnar Þór Ólafsson",
+        "attempts": [
+          {
+            "round": 1,
+            "weight": 165,
+            "good": true,
+            "skipped": false
+          },
+          {
+            "round": 2,
+            "weight": 172.5,
+            "good": false,
+            "skipped": false
+          },
+          {
+            "round": 3,
+            "weight": 177.5,
+            "good": true,
+            "skipped": false
+          }
+        ],
+        "settings": {
+          "squatRackHeight": 13,
+          "squatRackPosition": 1,
+          "squatNote": null,
+          "benchRackHeight": null,
+          "benchSafetyHeight": null,
+          "benchBlocksCm": null,
+          "benchNote": null
+        },
+        "withdrawn": false,
+        "marked": [
+          {
+            "discipline": 1,
+            "round": 1,
+            "weight": 165,
+            "good": true
+          },
+          {
+            "discipline": 1,
+            "round": 2,
+            "weight": 172.5,
+            "good": false
+          },
+          {
+            "discipline": 1,
+            "round": 3,
+            "weight": 177.5,
+            "good": true
+          }
+        ]
+      },
+      {
+        "participationId": 2003,
+        "lotNo": 8,
+        "name": "Ívar Kristjánsson",
+        "attempts": [
+          {
+            "round": 1,
+            "weight": 140,
+            "good": true,
+            "skipped": false
+          },
+          {
+            "round": 2,
+            "weight": 145,
+            "good": true,
+            "skipped": false
+          },
+          {
+            "round": 3,
+            "weight": 150,
+            "good": true,
+            "skipped": false
+          }
+        ],
+        "settings": {
+          "squatRackHeight": 9,
+          "squatRackPosition": 0,
+          "squatNote": null,
+          "benchRackHeight": null,
+          "benchSafetyHeight": null,
+          "benchBlocksCm": null,
+          "benchNote": null
+        },
+        "withdrawn": false,
+        "marked": [
+          {
+            "discipline": 1,
+            "round": 1,
+            "weight": 140,
+            "good": true
+          },
+          {
+            "discipline": 1,
+            "round": 2,
+            "weight": 145,
+            "good": true
+          },
+          {
+            "discipline": 1,
+            "round": 3,
+            "weight": 150,
+            "good": true
+          }
+        ]
+      },
+      {
+        "participationId": 2004,
+        "lotNo": 12,
+        "name": "Magnús Atli Brynjarsson",
+        "attempts": [
+          {
+            "round": 1,
+            "weight": 180,
+            "good": false,
+            "skipped": false
+          },
+          {
+            "round": 2,
+            "weight": 187.5,
+            "good": true,
+            "skipped": false
+          },
+          {
+            "round": 3,
+            "weight": 187.5,
+            "good": false,
+            "skipped": false
+          }
+        ],
+        "settings": {
+          "squatRackHeight": 15,
+          "squatRackPosition": 2,
+          "squatNote": null,
+          "benchRackHeight": null,
+          "benchSafetyHeight": null,
+          "benchBlocksCm": null,
+          "benchNote": null
+        },
+        "withdrawn": false,
+        "marked": [
+          {
+            "discipline": 1,
+            "round": 1,
+            "weight": 180,
+            "good": false
+          },
+          {
+            "discipline": 1,
+            "round": 2,
+            "weight": 187.5,
+            "good": true
+          },
+          {
+            "discipline": 1,
+            "round": 3,
+            "weight": 187.5,
+            "good": false
+          }
+        ]
+      }
+    ]
+  }
+]

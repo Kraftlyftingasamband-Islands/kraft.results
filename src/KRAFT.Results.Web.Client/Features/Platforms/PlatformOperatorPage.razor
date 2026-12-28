@@ -190,8 +190,55 @@
             </aside>
         </div>
     }
+    @if (_refusal is null && _state is { OtherGroups.Count: > 0 })
+    {
+        <section class="op-card op-scroll op-others" aria-label="Önnur holl">
+            @foreach (PlatformOtherGroup group in _state.OtherGroups)
+            {
+                <h3 class="op-list-heading">Holl @group.GroupNumber, @OperatorText.LiftName(group.Discipline).ToLower(CultureInfo.GetCultureInfo("is-IS"))</h3>
+                <table class="op-table">
+                    <thead>
+                        <tr>
+                            <th>Nr.</th>
+                            <th>Nafn</th>
+                            <th>1.</th>
+                            <th>2.</th>
+                            <th>3.</th>
+                            <th><span class="op-sr">Breyta</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (PlatformTableRow row in group.Rows)
+                        {
+                            <tr>
+                                <td>@OperatorText.Lot(row.LotNo)</td>
+                                <td><b>@row.Name</b>@if (row.Withdrawn)
+                                    {
+                                        <span class="op-withdrawn">hætt</span>
+                                    }</td>
+                                @foreach (PlatformAttemptCell cell in row.Attempts)
+                                {
+                                    <td>
+                                        @if (cell.Skipped)
+                                        {
+                                            <span class="op-at op-at--skipped" title="Sleppt">–</span>
+                                        }
+                                        else if (cell.Weight is decimal weight)
+                                        {
+                                            <span class="op-at @(cell.Good switch { true => "op-at--good", false => "op-at--bad", null => "op-at--pending" })">@DisplayFormat.Weight(weight)</span>
+                                        }
+                                    </td>
+                                }
+                                <td><button type="button" class="op-link" disabled="@Offline" @onclick="() => OpenCorrectionAsync(row)">Breyta</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+    }
     <dialog id="op-correct" class="op-dialog" aria-labelledby="op-correct-title" @oncancel="CloseCorrectionAsync">
-        @if (_editing is PlatformTableRow editing && _state?.Position is PlatformPosition at)
+        @if (_editing is PlatformTableRow editing && _state is not null)
         {
             <div class="op-dialog-content">
                 <h2 id="op-correct-title" class="op-dialog-title">Breyta</h2>
@@ -212,7 +259,7 @@
                                 <option value="false" selected="@(!CorrectionGood(key, marked.Good))">Ógild</option>
                             </select>
                             <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => CorrectAttemptAsync(editing, marked)">@SaveLabel(key, "Vista")</button>
-                            @if (marked.Discipline == at.Discipline)
+                            @if (marked.Discipline == _state.Position?.Discipline)
                             {
                                 <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="() => ExtraAttemptAsync(editing, marked)">Aukatilraun</button>
                             }
@@ -267,12 +314,15 @@
                 }
 
                 <div class="op-dialog-actions">
-                    @if (!editing.Withdrawn)
+                    @if (_state.Position is not null && !editing.Withdrawn)
                     {
-                        <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="() => SkipAsync(editing)">Sleppa tilraun</button>
+                        @if (_state.Table.Any(r => r.ParticipationId == editing.ParticipationId))
+                        {
+                            <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="() => SkipAsync(editing)">Sleppa tilraun</button>
+                        }
                         <button type="button" class="op-btn op-btn--danger" disabled="@(Offline || _busy)" @onclick="() => WithdrawAsync(editing, withdraw: true)">Hættir keppni</button>
                     }
-                    else
+                    else if (_state.Position is not null)
                     {
                         <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="() => WithdrawAsync(editing, withdraw: false)">Heldur áfram keppni</button>
                     }

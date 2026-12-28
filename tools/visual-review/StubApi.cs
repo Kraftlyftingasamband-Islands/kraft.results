@@ -221,15 +221,28 @@ app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}/times", (
 // "Pallur 1": the operator screen of a running platform (GET /meets/visual-review-meet/platforms/1 and its stream).
 // The lifter's minute started 18 seconds ago and Dagur's next-weight minute 22 seconds ago. Presses answer 204 and change
 // nothing. POST /visual-review/platform/offline/true refuses the stream with 503, so the screen shows the connection lost.
+// POST /visual-review/platform/group/2 moves the platform on to holl 2, so holl 1's lifters are listed under the table
+// for correcting (platform-other-groups.json); /1 brings it back. A reload shows the change.
 bool platformOffline = false;
+int platformGroup = 1;
 
 string PlatformState()
 {
     DateTime now = DateTime.UtcNow;
-    return File.ReadAllText(Path.Combine(fixtures, "platform-state.json"))
+    string state = File.ReadAllText(Path.Combine(fixtures, "platform-state.json"))
         .Replace("__NOW__", now.ToString("O"), StringComparison.Ordinal)
         .Replace("__BAR_READY__", now.AddSeconds(-18).ToString("O"), StringComparison.Ordinal)
         .Replace("__MARKED__", now.AddSeconds(-22).ToString("O"), StringComparison.Ordinal);
+
+    if (platformGroup == 1)
+    {
+        return state;
+    }
+
+    System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(state)!;
+    root["position"]!["groupNumber"] = platformGroup;
+    root["otherGroups"] = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "platform-other-groups.json")));
+    return root.ToJsonString();
 }
 
 async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> PlatformEvents([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
@@ -282,6 +295,11 @@ app.MapPost("/meets/visual-review-meet/platforms/1/{**action}", async (string ac
 app.MapPost("/visual-review/platform/offline/{offline}", (bool offline) =>
 {
     platformOffline = offline;
+    return Results.NoContent();
+});
+app.MapPost("/visual-review/platform/group/{group:int}", (int group) =>
+{
+    platformGroup = group;
     return Results.NoContent();
 });
 
