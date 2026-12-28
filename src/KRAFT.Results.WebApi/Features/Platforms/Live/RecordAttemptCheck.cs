@@ -10,9 +10,14 @@ namespace KRAFT.Results.WebApi.Features.Platforms.Live;
 // (docs/ipf-technical-rules-2026.md § 6.2). A slot without a record, or with a 0 kg standard, makes none.
 internal sealed class RecordAttemptCheck(ResultsDbContext dbContext, RecordSlotResolver resolver)
 {
-    internal async Task<bool> IsRecordAttemptAsync(int participationId, Discipline discipline, decimal weight, CancellationToken cancellationToken)
+    internal async Task<bool> IsRecordAttemptAsync(int participationId, Discipline discipline, decimal weight, CancellationToken cancellationToken) =>
+        await RecordToBeatAsync(participationId, discipline, weight, cancellationToken) is not null;
+
+    // The highest current record among the slots the weight beats, or null when it beats none.
+    internal async Task<decimal?> RecordToBeatAsync(int participationId, Discipline discipline, decimal weight, CancellationToken cancellationToken)
     {
         IReadOnlyCollection<SlotKey> slots = await resolver.ResolveLiftSlotsAsync(participationId, discipline, cancellationToken);
+        decimal? highest = null;
 
         foreach (SlotKey slot in slots)
         {
@@ -26,12 +31,12 @@ internal sealed class RecordAttemptCheck(ResultsDbContext dbContext, RecordSlotR
                     && r.IsRaw == slot.IsRaw)
                 .MaxAsync(r => (decimal?)r.Weight, cancellationToken);
 
-            if (current is decimal record && record > 0 && weight >= record + WeightRules.RecordMargin)
+            if (current is decimal record && record > 0 && weight >= record + WeightRules.RecordMargin && (highest is null || record > highest))
             {
-                return true;
+                highest = record;
             }
         }
 
-        return false;
+        return highest;
     }
 }

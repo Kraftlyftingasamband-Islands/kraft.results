@@ -130,8 +130,8 @@ public sealed class LoadersDisplayPageTests : IDisposable
     {
         // Arrange
         IRenderedComponent<LoadersDisplayPage> cut = Render();
-        DisplayUpcomingLifter first = new("Hákon Leifsson", "m", 135m, Discipline.Bench, RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 });
-        DisplayUpcomingLifter second = new("Logi Sverrisson", "m", 330m, Discipline.Deadlift, RackSettings.None with { SquatRackHeight = 14 });
+        DisplayUpcomingLifter first = new(5, "Hákon Leifsson", "m", 135m, Discipline.Bench, RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 });
+        DisplayUpcomingLifter second = new(8, "Logi Sverrisson", "m", 330m, Discipline.Deadlift, RackSettings.None with { SquatRackHeight = 14 });
 
         // Act
         _api.Push(State(Lifter("Fannar Gíslason", 132.5m, Discipline.Bench, RackSettings.None), [first, second]));
@@ -149,7 +149,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
     {
         // Arrange
         IRenderedComponent<LoadersDisplayPage> cut = Render();
-        DisplayUpcomingLifter upcoming = new("Hákon Leifsson", "m", 135m, discipline, settings);
+        DisplayUpcomingLifter upcoming = new(5, "Hákon Leifsson", "m", 135m, discipline, settings);
 
         // Act
         _api.Push(State(Lifter("Fannar Gíslason", 132.5m, Discipline.Bench, RackSettings.None), [upcoming]));
@@ -257,10 +257,10 @@ public sealed class LoadersDisplayPageTests : IDisposable
         [.. cut.FindAll(".ld-set > div").Select(d => (d.QuerySelector("span")!.TextContent, d.QuerySelector("b")!.TextContent))];
 
     private static DisplayLifter Lifter(string name, decimal weight, Discipline discipline, RackSettings settings) =>
-        new(name, "m", "Breiðablik", weight, [new DisplayAttemptMark(1, null, true), new DisplayAttemptMark(2, null, false), new DisplayAttemptMark(3, null, false)], false, discipline, settings);
+        new(1, name, "m", "Breiðablik", "BRE", null, "83", discipline, 1, weight, [new DisplayAttemptMark(1, null, true), new DisplayAttemptMark(2, null, false), new DisplayAttemptMark(3, null, false)], null, null, settings);
 
     private static DisplayState State(DisplayLifter? current, IReadOnlyList<DisplayUpcomingLifter>? upcoming = null) =>
-        new("Bikarmót", 1, current, false, null, new DisplayNextLifter("Hákon Leifsson", "m", 205m), null, null, Now, upcoming ?? [new DisplayUpcomingLifter("Hákon Leifsson", "m", 205m, Discipline.Squat, RackSettings.None)]);
+        new("Bikarmót", 1, current, false, null, new DisplayNextLifter(5, "Hákon Leifsson", "m", 205m), null, null, Now, upcoming ?? [new DisplayUpcomingLifter(5, "Hákon Leifsson", "m", 205m, Discipline.Squat, RackSettings.None)], [Discipline.Squat, Discipline.Bench, Discipline.Deadlift], true, []);
 
     private IRenderedComponent<LoadersDisplayPage> Render() =>
         _context.Render<LoadersDisplayPage>(p => p.Add(c => c.Key, DisplayApi.Key));

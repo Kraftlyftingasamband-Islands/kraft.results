@@ -1,0 +1,356 @@
+/* A 16:9 screen as large as the window allows, scaled by its width (1em = 1/120 of it), on black around it. */
+.sb-root {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #000;
+    overflow: hidden;
+}
+
+.sb-screen {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    container-type: inline-size;
+    overflow: hidden;
+    background: var(--color-white);
+}
+
+.sb-s {
+    font-size: calc(100cqw / 120);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+}
+
+.sb-s--message {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 8em;
+    background: var(--lights-housing-bg);
+    color: var(--color-white);
+}
+
+.sb-title {
+    margin: 0;
+    font: 700 7em/1.1 var(--font-heading);
+    letter-spacing: -0.02em;
+}
+
+.sb-message {
+    margin: 0;
+    font-size: 4em;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+/* The current lifter: dark while lifting, white after a good lift and red after a failed one, as the audience screen. */
+.sb-top {
+    --fg: var(--color-white);
+    --soft: rgba(255, 255, 255, 0.78);
+    --disc: rgba(255, 255, 255, 0.45);
+    background: var(--lights-housing-bg);
+    color: var(--fg);
+    display: grid;
+    grid-template-columns: 13em minmax(0, 1fr) auto;
+    column-gap: 3em;
+    align-items: center;
+    padding-right: 3.5em;
+    flex: 0 0 24em;
+    min-height: 0;
+}
+
+.sb-top--good {
+    --fg: var(--color-text);
+    --soft: var(--color-text-secondary);
+    --disc: rgba(0, 0, 0, 0.35);
+    background: var(--light-white);
+    box-shadow: inset 0 0 0 0.5em var(--color-text);
+}
+
+.sb-top--bad {
+    --soft: rgba(255, 255, 255, 0.92);
+    --disc: var(--color-white);
+    background: #c81e1e;
+}
+
+/* --bar-width is the drawing's width in its own units (DiscPlan.Width): a heavy bar is drawn smaller to fit its column. */
+.sb-bar {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    gap: 0.18em;
+    font-size: min(1.4em, calc(13em / var(--bar-width, 1)));
+    min-width: 0;
+    overflow: hidden;
+}
+
+.sb-bar i {
+    display: block;
+    flex: none;
+    border-radius: 0.25em;
+    box-shadow: inset 0 0 0 0.07em var(--disc);
+}
+
+.sb-sleeve {
+    height: 1.3em;
+    width: 1.9em;
+    background: #a9adb8;
+}
+
+.sb-sleeve--inner {
+    width: 0.8em;
+}
+
+.sb-info {
+    min-width: 0;
+}
+
+.sb-name {
+    font: 700 5.4em/1.05 var(--font-heading);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sb-name.aud-name--m {
+    font-size: 4.6em;
+}
+
+.sb-name.aud-name--l {
+    font-size: 3.9em;
+}
+
+.sb-name.aud-name--xl {
+    font-size: 3.2em;
+}
+
+.sb-meta {
+    font-size: 2em;
+    color: var(--soft);
+    margin-top: 0.5em;
+    display: flex;
+    gap: 1.1em;
+    align-items: center;
+    white-space: nowrap;
+    min-height: 1.6em;
+}
+
+.sb-club {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    color: var(--fg);
+    font-weight: 600;
+}
+
+.sb-logo {
+    display: inline-flex;
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 50%;
+    background: var(--color-white);
+    box-shadow: inset 0 0 0 0.08em var(--color-border);
+    color: var(--color-primary);
+    overflow: hidden;
+    font: 700 0.9em var(--font-heading);
+}
+
+.sb-logo ::deep .team-logo {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+}
+
+.sb-logo ::deep img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.sb-logo ::deep .team-logo-placeholder {
+    font-size: 0.55em;
+}
+
+.sb-stake {
+    margin-top: 1em;
+    display: flex;
+    gap: 0.9em;
+    min-height: 2.9em;
+}
+
+.sb-stake span {
+    font-size: 1.7em;
+    font-weight: 600;
+    padding: 0.32em 0.7em;
+    border-radius: var(--radius-xs);
+    white-space: nowrap;
+}
+
+.sb-record {
+    background: var(--pill-tint-record);
+    color: var(--pill-text-record);
+}
+
+.sb-place {
+    box-shadow: inset 0 0 0 0.1em var(--soft);
+}
+
+.sb-right {
+    text-align: end;
+}
+
+.sb-kg {
+    font: 700 10.5em/0.88 var(--font-heading);
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+}
+
+.sb-kg small {
+    font-size: 0.26em;
+    letter-spacing: 0;
+    margin-left: 0.2em;
+    color: var(--soft);
+}
+
+.sb-clock,
+.sb-verdict {
+    font: 700 3.6em/1 var(--font-heading);
+    margin-top: 0.45em;
+    white-space: nowrap;
+}
+
+/* The group: rows shrink in type with their number (--rows, heading rows included) so the largest group fits. */
+.sb-board {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 1.2em 3.5em 1em;
+    background: var(--color-white);
+    overflow: hidden;
+}
+
+.sb-board table {
+    --row: min(1.75em, calc(24em / var(--rows, 1)));
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.sb-board th {
+    font-weight: 500;
+    font-size: 1.25em;
+    color: var(--color-text-muted);
+    text-align: center;
+    padding-bottom: 0.2em;
+    white-space: nowrap;
+}
+
+.sb-board td {
+    font-size: var(--row);
+    line-height: 1.35;
+    text-align: center;
+    padding: 0.04em 0.2em;
+    border-top: 1px solid var(--color-border);
+    white-space: nowrap;
+}
+
+.sb-board .sb-l {
+    text-align: start;
+}
+
+.sb-board .sb-gap {
+    padding-left: 1em;
+}
+
+.sb-nm {
+    max-width: 22em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sb-board .sb-class td {
+    font: 700 var(--row) var(--font-heading);
+    color: var(--color-primary);
+    text-align: start;
+    border-top: 2px solid var(--color-text);
+}
+
+.sb-board .sb-row--current td {
+    background: var(--color-primary);
+    color: var(--color-white);
+    font-weight: 700;
+}
+
+.sb-board .sb-row--next td {
+    background: var(--color-notice-bg);
+}
+
+.sb-a {
+    display: inline-block;
+    min-width: 3.5em;
+    padding: 0.04em 0.2em;
+    border-radius: 0.2em;
+    font-weight: 600;
+}
+
+.sb-a--good {
+    background: var(--attempt-good-bg);
+    color: var(--attempt-good-fg);
+}
+
+.sb-a--bad {
+    background: var(--attempt-bad-bg);
+    color: var(--attempt-bad-fg);
+    text-decoration: line-through;
+}
+
+.sb-a--pending {
+    color: var(--color-text-muted);
+    box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.sb-row--current .sb-a--pending {
+    color: rgba(255, 255, 255, 0.85);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.sb-a--now {
+    background: var(--color-white);
+    color: var(--color-primary);
+}
+
+.sb-t {
+    font-weight: 700;
+}
+
+.sb-tag {
+    font-size: 0.72em;
+    font-weight: 700;
+    margin-left: 0.6em;
+}
+
+/* data-circuit-off is set by ReconnectModal.razor.js while the page's own connection to the server is down. */
+.sb-lost {
+    position: absolute;
+    top: 1.5cqw;
+    right: 1.5cqw;
+    padding: 0.4cqw 0.9cqw;
+    border-radius: 0.3cqw;
+    background: rgba(200, 30, 30, 0.9);
+    color: var(--color-white);
+    font: 600 1.4cqw/1 var(--font-body);
+}
+
+.sb-lost[hidden] {
+    display: none;
+}
+
+.sb-root[data-circuit-off] .sb-lost {
+    display: block;
+}

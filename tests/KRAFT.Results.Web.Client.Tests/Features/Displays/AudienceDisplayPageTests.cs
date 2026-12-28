@@ -108,7 +108,7 @@ public sealed class AudienceDisplayPageTests : IDisposable
         IRenderedComponent<AudienceDisplayPage> cut = Render();
 
         // Act
-        _api.Push(State(Lifter("Birkir Hauksson", 262.5m, [true, null, null], current: 2) with { IsRecordAttempt = true }));
+        _api.Push(State(Lifter("Birkir Hauksson", 262.5m, [true, null, null], current: 2) with { CurrentRecord = 260m }));
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".aud-record").TextContent.ShouldBe("★ Íslandsmet"), Patience);
@@ -254,10 +254,10 @@ public sealed class AudienceDisplayPageTests : IDisposable
     }
 
     private static DisplayLifter Lifter(string name, decimal weight, bool?[] marks, int? current, string gender = "f") =>
-        new(name, gender, "Breiðablik", weight, [.. marks.Select((m, i) => new DisplayAttemptMark((short)(i + 1), m, i + 1 == current))], false, Discipline.Squat, RackSettings.None);
+        new(1, name, gender, "Breiðablik", "BRE", null, "83", Discipline.Deadlift, (short)(current ?? 1), weight, [.. marks.Select((m, i) => new DisplayAttemptMark((short)(i + 1), m, i + 1 == current))], null, null, RackSettings.None);
 
     private static DisplayState State(DisplayLifter? current, AttemptClock? clock = null, DisplayMark? mark = null) =>
-        new("Bikarmót", 1, current, false, clock, new DisplayNextLifter("Tinna Rúnarsdóttir", "f", 265m), mark, null, Now, []);
+        new("Bikarmót", 1, current, false, clock, new DisplayNextLifter(2, "Tinna Rúnarsdóttir", "f", 265m), mark, null, Now, [], [Discipline.Squat, Discipline.Bench, Discipline.Deadlift], true, []);
 
     private IRenderedComponent<AudienceDisplayPage> Render() =>
         _context.Render<AudienceDisplayPage>(p => p.Add(c => c.Key, DisplayApi.Key));
