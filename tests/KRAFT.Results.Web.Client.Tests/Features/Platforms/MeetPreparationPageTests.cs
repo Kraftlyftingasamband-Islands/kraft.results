@@ -335,7 +335,7 @@ public sealed class MeetPreparationPageTests : IDisposable
 
         // Act
         Task saved = cut.Find(".session form").SubmitAsync();
-        await cut.WaitForAssertionAsync(() => cut.FindAll(".prep-header button").ShouldAllBe(b => b.HasAttribute("disabled")));
+        await cut.WaitForAssertionAsync(() => _api.SessionChanges.Count.ShouldBe(1));
         bool disabled = TimeInput(cut).HasAttribute("disabled");
         Task left = TimeInput(cut).BlurAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs());
         _api.HoldChanges.SetResult();
@@ -344,6 +344,58 @@ public sealed class MeetPreparationPageTests : IDisposable
         // Assert
         disabled.ShouldBeFalse();
         _api.SessionChanges.ShouldHaveSingleItem().Command.WeighInFrom.ShouldBe(new TimeOnly(10, 30));
+    }
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData(ErrorCodes.PreparationSessionsOutOfOrder, 0)]
+    public async Task PublishesAfterTheTimeBeingSaved_OnlyWhenItIsAccepted(string? refusal, int published)
+    {
+        // Arrange
+        _api.Current = TwoGroupsInOneSession();
+        _api.SessionError = refusal;
+        _api.HoldChanges = new TaskCompletionSource();
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        await cut.WaitForAssertionAsync(() => ShownTime(cut).ShouldBe("09:00"));
+        await TimeInput(cut).ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "10:30:00" });
+
+        // Act: pressing the button takes the focus from the field.
+        Task left = TimeInput(cut).BlurAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs());
+        await cut.WaitForAssertionAsync(() => _api.SessionChanges.Count.ShouldBe(1));
+        AngleSharp.Dom.IElement publish = cut.FindAll(".prep-header button").Single(b => b.TextContent.Trim() == "Birta dagskrá");
+        bool disabled = publish.HasAttribute("disabled");
+        Task pressed = publish.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        int publishedWhileSaving = _api.Requests.Count(IsPublish);
+        _api.HoldChanges.SetResult();
+        await Task.WhenAll(left, pressed);
+
+        // Assert
+        disabled.ShouldBeFalse();
+        publishedWhileSaving.ShouldBe(0);
+        _api.Requests.Count(IsPublish).ShouldBe(published);
+        cut.FindAll(".prep-error").Count.ShouldBe(1 - published);
+
+        static bool IsPublish(string path) => path.EndsWith("/schedule/publish", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task KeepsAPanelOpenedWhileATimeIsSaved()
+    {
+        // Arrange
+        _api.Current = TwoSessions();
+        _api.HoldChanges = new TaskCompletionSource();
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        await cut.WaitForAssertionAsync(() => ShownTime(cut).ShouldBe("09:00"));
+        await TimeInput(cut).ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "10:30:00" });
+
+        // Act
+        Task left = TimeInput(cut).BlurAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs());
+        await MoveButton(cut, group: 2).ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        _api.HoldChanges.SetResult();
+        await left;
+
+        // Assert
+        cut.Find(".prep-move-title").TextContent.ShouldBe("Veldu mótshluta fyrir holl 2");
     }
 
     [Fact]

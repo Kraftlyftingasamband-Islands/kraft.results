@@ -147,9 +147,10 @@ else
     private int _barVersion;
     private string? _error;
 
-    // Changes sent or waiting to be sent, and the end of the last of them; they are sent one at a time.
+    // Changes that lock the page while they are sent or wait to be sent, and whether the last change was saved. Changes are
+    // sent one at a time.
     private int _pending;
-    private Task _lastChange = Task.CompletedTask;
+    private Task<bool> _lastChange = Task.FromResult(true);
     private ConfirmDialog? _proposeDialog;
 
     // What "Færa" or a selected name moves: one class, or one lifter whose lot number can also be corrected.
@@ -396,40 +397,50 @@ else
         SendAsync(() => HttpClient.DeleteAsync($"/meets/{Slug}/preparation/schedule/publish"));
 
     private Task ChangeDayAsync(int sessionId, DateOnly day) =>
-        ChangeSessionAsync(sessionId, session => new ChangeSessionCommand(day, session is { IsWeighInSuggested: false, WeighInFrom: DateTime typed } ? TimeOnly.FromDateTime(typed) : null));
+        ChangeSessionAsync(sessionId, session => new ChangeSessionCommand(day, session is { IsWeighInSuggested: false, WeighInFrom: DateTime typed } ? TimeOnly.FromDateTime(typed) : null), locksPage: true);
 
     private Task ChangeTimeAsync(int sessionId, TimeOnly? weighInFrom) =>
-        ChangeSessionAsync(sessionId, session => new ChangeSessionCommand(session.Day, weighInFrom));
+        ChangeSessionAsync(sessionId, session => new ChangeSessionCommand(session.Day, weighInFrom), locksPage: false);
 
     // The command is made once the change before it is saved, so a day chosen right after a typed time keeps that time.
-    private Task ChangeSessionAsync(int sessionId, Func<PreparationSession, ChangeSessionCommand> commandFor) =>
-        SendAsync(() => _preparation!.Sessions.FirstOrDefault(s => s.SessionId == sessionId) is PreparationSession session
+    private Task ChangeSessionAsync(int sessionId, Func<PreparationSession, ChangeSessionCommand> commandFor, bool locksPage) =>
+        SendAsync(
+            () => _preparation!.Sessions.FirstOrDefault(s => s.SessionId == sessionId) is PreparationSession session
             ? HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/sessions/{sessionId}", commandFor(session))
-            : Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)));
+            : Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)),
+            locksPage: locksPage);
 
-    // Every change reloads the page's state from the API, so what shows is what was saved. A press right after a typed time
-    // comes while that time is being saved, so changes wait for each other.
-    private async Task SendAsync(Func<Task<HttpResponseMessage>> send, Func<string?, string>? messageFor = null)
+    // Every change reloads the page's state from the API, so what shows is what was saved. A press that takes the focus from
+    // a typed time comes while that time is being saved: saving it must not disable the pressed button or close what the
+    // press opens, and a change pressed then waits, and is dropped when the time is refused, so the refusal is seen.
+    private async Task SendAsync(Func<Task<HttpResponseMessage>> send, Func<string?, string>? messageFor = null, bool locksPage = true)
     {
-        Task before = _lastChange;
-        TaskCompletionSource done = new();
+        Task<bool> before = _lastChange;
+        bool waits = !before.IsCompleted;
+        TaskCompletionSource<bool> done = new();
         _lastChange = done.Task;
-        _pending++;
-        await before;
-        _error = null;
+        _pending += locksPage ? 1 : 0;
+        bool isSaved = false;
 
         try
         {
-            using HttpResponseMessage response = await send();
+            if (!await before && waits && locksPage)
+            {
+                return;
+            }
 
-            if (response.IsSuccessStatusCode)
+            _error = null;
+            using HttpResponseMessage response = await send();
+            isSaved = response.IsSuccessStatusCode;
+
+            if (!isSaved)
+            {
+                _error = (messageFor ?? PreparationMessages.ForCode)(await PreparationMessages.ReadCodeAsync(response));
+            }
+            else if (locksPage)
             {
                 _moving = null;
                 _movingGroupId = null;
-            }
-            else
-            {
-                _error = (messageFor ?? PreparationMessages.ForCode)(await PreparationMessages.ReadCodeAsync(response));
             }
 
             await LoadAsync();
@@ -440,8 +451,8 @@ else
         }
         finally
         {
-            _pending--;
-            done.SetResult();
+            _pending -= locksPage ? 1 : 0;
+            done.SetResult(isSaved);
         }
     }
 
