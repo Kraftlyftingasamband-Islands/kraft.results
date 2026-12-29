@@ -19,6 +19,7 @@
     ("visual-review-registered", "meet-registered.json", "participations-empty.json", "registered-lifters.json"),
     ("visual-review-schedule", "meet-schedule.json", "participations-empty.json", "registered-lifters-schedule.json"),
     ("visual-review-masters", "meet-masters.json", "participations-masters.json", "participations-empty.json"),
+    ("visual-review-unpublished", "meet-unpublished.json", "participations.json", "participations-empty.json"),
 ];
 
 (string Slug, string Photos)[] galleries =
@@ -93,13 +94,36 @@ IResult RequestFixture(string name)
     return Results.Text(root.ToJsonString(), "application/json");
 }
 
+// "Unpublished": a finished domestic meet whose results are not published, so an admin sees "Birta úrslit" in the
+// notice. POST /meets/visual-review-unpublished/results/publish publishes it; POST /visual-review/meet-unpublished/reset
+// unpublishes it again.
+bool unpublishedPublished = false;
+
+IResult UnpublishedMeet()
+{
+    System.Text.Json.Nodes.JsonNode meet = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meet-unpublished.json")))!;
+    meet["publishedResults"] = unpublishedPublished;
+    return Results.Text(meet.ToJsonString(), "application/json");
+}
+
 foreach ((string slug, string fixture, string participations, string registeredLifters) in meets)
 {
-    app.MapGet($"/meets/{slug}", () => Fixture(fixture));
+    app.MapGet($"/meets/{slug}", () => slug == "visual-review-unpublished" ? UnpublishedMeet() : Fixture(fixture));
     app.MapGet($"/meets/{slug}/participations", () => Fixture(participations));
     app.MapGet($"/meets/{slug}/registered-lifters", () => Fixture(registeredLifters));
     app.MapGet($"/meets/{slug}/team-points", () => Results.Text("{\"women\":[],\"men\":[],\"combined\":[]}", "application/json"));
 }
+
+app.MapPost("/meets/visual-review-unpublished/results/publish", () =>
+{
+    unpublishedPublished = true;
+    return Results.NoContent();
+});
+app.MapPost("/visual-review/meet-unpublished/reset", () =>
+{
+    unpublishedPublished = false;
+    return Results.NoContent();
+});
 
 // "Live meet": an ongoing meet whose page keeps itself live over GET /meets/visual-review-live/stream.
 // POST /visual-review/meet-live/changed makes Birna Test's third squat good and sends "changed"; /reset undoes it.
