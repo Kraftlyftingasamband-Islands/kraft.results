@@ -20,7 +20,8 @@ public class CrashBannerTests(PlaywrightFixture fixture)
         await Expect(banner).ToBeAttachedAsync(new LocatorAssertionsToBeAttachedOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Act
-        await banner.EvaluateAsync("element => element.style.display = 'block'");
+        // A style rule in <head> outlasts the circuit replacing the prerendered layout, which an inline style on the banner does not.
+        await page.AddStyleTagAsync(new PageAddStyleTagOptions { Content = "#blazor-error-ui { display: block !important; }" });
 
         // Assert
         await Expect(banner).ToHaveAttributeAsync("role", "alert");

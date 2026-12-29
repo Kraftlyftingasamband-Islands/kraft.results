@@ -315,6 +315,20 @@ internal sealed class Meet : AggregateRoot
         return Result.Success();
     }
 
+    // Publishing a published meet must not move its audit stamp or recompute its results.
+    internal void PublishResults(User modifier)
+    {
+        if (PublishedResults)
+        {
+            return;
+        }
+
+        PublishedResults = true;
+        ModifiedOn = DateTime.UtcNow;
+        ModifiedBy = modifier.Username;
+        Raise(new MeetResultInputsChangedEvent(MeetId, CalcPlacesTurnedOff: false));
+    }
+
     internal void PublishSchedule(DateTime now)
     {
         SchedulePublishedAt = now;

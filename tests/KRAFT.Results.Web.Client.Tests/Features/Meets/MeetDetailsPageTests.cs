@@ -32,6 +32,7 @@ public sealed class MeetDetailsPageTests : IDisposable
 
     private readonly BunitContext _context = new();
     private MeetSwitchHandler? _meetSwitchHandler;
+    private PublishingHandler? _publishingHandler;
 
     [Fact]
     public void ShowsNewMeetWithParticipations_WhenSlugChanges()
@@ -1323,7 +1324,7 @@ public sealed class MeetDetailsPageTests : IDisposable
         IRenderedComponent<MeetDetailsPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForAssertion(() => cut.Find(".unpublished-notice").TextContent.Trim().ShouldBe("Úrslit eru ekki birt. Aðeins stjórnendur sjá þau."));
+        cut.WaitForAssertion(() => cut.Find(".unpublished-notice > span").TextContent.Trim().ShouldBe("Úrslit eru ekki birt. Aðeins stjórnendur sjá þau."));
         cut.Find("h2#urslit").ShouldNotBeNull();
         cut.Find("h2#lidakeppni").ShouldNotBeNull();
         cut.Find(".results-table").ShouldNotBeNull();
@@ -1344,6 +1345,135 @@ public sealed class MeetDetailsPageTests : IDisposable
         cut.Find(".meet-message").TextContent.Trim().ShouldBe("Engin úrslit hafa verið skráð.");
         cut.FindAll(SectionHeadings).Count.ShouldBe(0);
         cut.FindAll(".section-nav").Count.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShowsPublishButtonInNotice_WhenAdminAndMeetIsUnpublished(bool hasResults)
+    {
+        // Arrange
+        List<MeetParticipation> participations = hasResults ? [MakeParticipation()] : [];
+        RegisterHttpClient(participations: participations, publishedResults: false, isAdmin: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".unpublished-notice button").TextContent.Trim().ShouldBe("Birta úrslit"));
+        cut.Find(".unpublished-notice button").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ShowsNoPublishButton_WhenAdminAndMeetIsPublished()
+    {
+        // Arrange
+        RegisterHttpClient(participations: [MakeParticipation()], isAdmin: true);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("h2#urslit").ShouldNotBeNull());
+        PublishButtons(cut).Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowsNoPublishButton_WhenVisitorAndMeetIsUnpublished()
+    {
+        // Arrange
+        RegisterHttpClient(participations: [MakeParticipation()], publishedResults: false);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#meet-title").ShouldNotBeNull());
+        PublishButtons(cut).Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void RemovesNoticeAndKeepsView_WhenPublishingSucceeds()
+    {
+        // Arrange
+        RegisterPublishingClient();
+        PublishingHandler publishing = _publishingHandler!;
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage(view: "points");
+        cut.WaitForAssertion(() => cut.Find(".unpublished-notice button"));
+        string uri = _context.Services.GetRequiredService<NavigationManager>().Uri;
+
+        // Act
+        cut.Find(".unpublished-notice button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".unpublished-notice").Count.ShouldBe(0));
+        publishing.PublishRequests.ShouldBe(1);
+        cut.FindAll(".data-loader-status").Count.ShouldBe(0);
+        cut.Find("h2#urslit").ShouldNotBeNull();
+        _context.Services.GetRequiredService<NavigationManager>().Uri.ShouldBe(uri);
+    }
+
+    [Fact]
+    public void DisablesPublishButtonAndSendsOneRequest_WhilePublishingRuns()
+    {
+        // Arrange
+        RegisterPublishingClient();
+        PublishingHandler publishing = _publishingHandler!;
+        publishing.Hold();
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find(".unpublished-notice button"));
+
+        // Act
+        cut.Find(".unpublished-notice button").Click();
+        cut.WaitForAssertion(() => cut.Find(".unpublished-notice button").HasAttribute("disabled").ShouldBeTrue());
+        cut.Find(".unpublished-notice button").Click();
+
+        // Assert
+        publishing.PublishRequests.ShouldBe(1);
+        publishing.Release();
+        cut.WaitForAssertion(() => cut.FindAll(".unpublished-notice").Count.ShouldBe(0));
+        publishing.PublishRequests.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShowsErrorInNoticeAndEnablesButton_WhenPublishingFails(bool throws)
+    {
+        // Arrange
+        RegisterPublishingClient();
+        PublishingHandler publishing = _publishingHandler!;
+        publishing.Fail(throws);
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find(".unpublished-notice button"));
+
+        // Act
+        cut.Find(".unpublished-notice button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".unpublished-notice [role=alert]").TextContent.Trim().ShouldBe("Villa kom upp. Reyndu aftur síðar."));
+        cut.Find(".unpublished-notice button").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ClearsError_WhenPublishButtonIsPressedAgain()
+    {
+        // Arrange
+        RegisterPublishingClient();
+        PublishingHandler publishing = _publishingHandler!;
+        publishing.Fail(throws: false);
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find(".unpublished-notice button"));
+        cut.Find(".unpublished-notice button").Click();
+        cut.WaitForAssertion(() => cut.Find(".unpublished-notice [role=alert]"));
+        publishing.Hold();
+
+        // Act
+        cut.Find(".unpublished-notice button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".unpublished-notice [role=alert]").Count.ShouldBe(0));
+        publishing.Release();
     }
 
     [Fact]
@@ -1578,6 +1708,7 @@ public sealed class MeetDetailsPageTests : IDisposable
     public void Dispose()
     {
         _meetSwitchHandler?.Dispose();
+        _publishingHandler?.Dispose();
         _context.Dispose();
     }
 
@@ -1609,6 +1740,9 @@ public sealed class MeetDetailsPageTests : IDisposable
         MakeParticipation(participationId: 2, athlete: "Ásgeir Miðjuson", gender: "Karlar", weightCategory: "105", ipfPoints: 83m, pointsRank: 2, rank: 2, ageCategoryPlace: 2),
         MakeParticipation(participationId: 3, athlete: "Gunnar Ungi", gender: "Karlar", weightCategory: "105", ipfPoints: 78m, pointsRank: 3, rank: 3, ageCategoryPlace: 1, ageCategory: "Unglingaflokkur", ageCategorySlug: "junior"),
     ];
+
+    private static IReadOnlyList<IElement> PublishButtons(IRenderedComponent<MeetDetailsPage> cut) =>
+        [.. cut.FindAll("button").Where(b => b.TextContent.Trim() == "Birta úrslit")];
 
     private static List<string> TableNames(IRenderedComponent<MeetDetailsPage> cut) =>
         [.. cut.FindAll(".results-table .result-name").Select(a => a.TextContent)];
@@ -1766,6 +1900,19 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterPublishingClient()
+    {
+        PublishingHandler handler = new(new MeetDetailsPageMockHandler([MakeParticipation()], publishedResults: false));
+        _context.Services.AddSingleton(new HttpClient(handler) { BaseAddress = new Uri("http://localhost") });
+        _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        _context.Services.AddScoped<MyAthleteState>();
+        RegisterLiveMeetFeed();
+        _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        _publishingHandler = handler;
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterMeetSwitchClient()
     {
         MeetSwitchHandler handler = new();
@@ -1804,6 +1951,63 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     // A signed-in admin of Stjarnan with one lifter registered for the meet.
+    // Answers the publish request as the API does, and serves the meet as published once it succeeded.
+    private sealed class PublishingHandler(HttpMessageHandler meet) : DelegatingHandler(meet)
+    {
+        private TaskCompletionSource? _held;
+        private bool _fails;
+        private bool _throws;
+        private bool _published;
+        private int _publishRequests;
+
+        public int PublishRequests => Volatile.Read(ref _publishRequests);
+
+        public void Hold() => _held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Release() => _held?.TrySetResult();
+
+        public void Fail(bool throws)
+        {
+            _fails = true;
+            _throws = throws;
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string path = request.RequestUri?.AbsolutePath ?? string.Empty;
+
+            if (request.Method == HttpMethod.Post && path == "/meets/test-meet/results/publish")
+            {
+                Interlocked.Increment(ref _publishRequests);
+                if (_held is not null)
+                {
+                    await _held.Task.WaitAsync(cancellationToken);
+                }
+
+                if (_fails)
+                {
+                    _fails = false;
+                    return _throws
+                        ? throw new HttpRequestException("Unreachable")
+                        : new HttpResponseMessage(HttpStatusCode.InternalServerError);
+                }
+
+                _published = true;
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
+
+            if (_published && path == "/meets/test-meet")
+            {
+                MeetDetails? details = await response.Content.ReadFromJsonAsync<MeetDetails>(cancellationToken);
+                response.Content = JsonContent.Create(details! with { PublishedResults = true });
+            }
+
+            return response;
+        }
+    }
+
     private sealed class ClubAdminHandler(HttpMessageHandler meet) : DelegatingHandler(meet)
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
