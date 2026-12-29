@@ -635,16 +635,108 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
-    public async Task State_ListsNoOtherGroup_BeforeItHasAMark()
+    public async Task State_ListsAWaitingGroupWithTheFirstLift_BeforeItHasAMark()
     {
         // Arrange
-        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
 
         // Act
         PlatformState state = await ReadAsync(meet);
 
         // Assert
-        state.OtherGroups.ShouldBeEmpty();
+        PlatformOtherGroup waiting = state.OtherGroups.ShouldHaveSingleItem();
+        waiting.GroupNumber.ShouldBe(2);
+        waiting.Discipline.ShouldBe(Discipline.Squat);
+        PlatformTableRow row = waiting.Rows.ShouldHaveSingleItem();
+        row.ParticipationId.ShouldBe(lifters[1].ParticipationId);
+        row.Openers.ShouldBe([new PlatformOpener(Discipline.Squat, 80m), new PlatformOpener(Discipline.Bench, 50m), new PlatformOpener(Discipline.Deadlift, 100m)]);
+    }
+
+    [Fact]
+    public async Task State_GivesAMissingOpenerANullWeight_InTheOpeners()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m]], groups: 2);
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.OtherGroups.Single().Rows.Single().Openers.ShouldBe([new PlatformOpener(Discipline.Squat, 80m), new PlatformOpener(Discipline.Bench, 50m), new PlatformOpener(Discipline.Deadlift, null)]);
+    }
+
+    [Fact]
+    public async Task State_LeavesOutTheLiftBeingLifted_FromTheOpeners()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.Table.Single().Openers.ShouldBe([new PlatformOpener(Discipline.Bench, 60m), new PlatformOpener(Discipline.Deadlift, 120m)]);
+    }
+
+    [Fact]
+    public async Task State_LeavesOutAJudgedLift_FromTheOpeners_OnceTheSquatIsDone()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Bench, 1);
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.Table.Single().Openers.Select(o => o.Discipline).ShouldBe([Discipline.Deadlift]);
+    }
+
+    [Fact]
+    public async Task State_LeavesOutASkippedFirstRound_FromTheOpeners()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 65m, 130m]], groups: 1);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+        await MarkUntilAsync(meet, Discipline.Bench, 1);
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.Table.Single(r => r.ParticipationId == lifters[0].ParticipationId).Openers.Select(o => o.Discipline).ShouldBe([Discipline.Deadlift]);
+    }
+
+    [Fact]
+    public async Task State_GivesAWithdrawnLifterNoOpeners()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
+        (await PostAsync(meet, "withdrawals", new ParticipantCommand(lifters[0].ParticipationId))).EnsureSuccessStatusCode();
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.OtherGroups.Single(g => g.GroupNumber == 1).Rows.Single().Openers.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesABenchOpenerDuringTheSquat_AndUndoRestoresIt()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+
+        // Act
+        HttpResponseMessage saved = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Bench, 1, 65m));
+        PlatformState after = await ReadAsync(meet);
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        PlatformState undone = await ReadAsync(meet);
+
+        // Assert
+        saved.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        after.Table.Single().Openers.ShouldContain(new PlatformOpener(Discipline.Bench, 65m));
+        undone.Table.Single().Openers.ShouldContain(new PlatformOpener(Discipline.Bench, 60m));
     }
 
     [Fact]

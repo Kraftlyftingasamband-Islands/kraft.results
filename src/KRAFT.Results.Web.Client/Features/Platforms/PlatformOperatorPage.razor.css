@@ -471,6 +471,14 @@ kbd {
     font-size: var(--text-md);
 }
 
+.op-dialog-opener {
+    grid-template-columns: minmax(7rem, 1fr) 6rem auto;
+}
+
+.op-dialog-keys {
+    margin: 0.35rem 0 0;
+}
+
 .op-select {
     border: 1px solid #8b929e;
     border-radius: var(--radius-xs);
@@ -589,5 +597,13 @@ kbd {
 @media (max-width: 40rem) {
     .op-dialog-attempt {
         grid-template-columns: 1fr 6rem;
+    }
+
+    .op-dialog-opener {
+        grid-template-columns: 1fr 6rem auto;
+    }
+
+    .op-dialog-keys {
+        display: none;
     }
 }

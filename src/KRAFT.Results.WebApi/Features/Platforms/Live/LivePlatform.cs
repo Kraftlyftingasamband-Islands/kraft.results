@@ -177,7 +177,7 @@ internal sealed class LivePlatform
             [.. Order.NextRound.Select(e => new NextRoundWeight(e.Lifter.ParticipationId, e.Lifter.Name, e.Weight))],
             [.. Order.MissingOpeners.Select(l => new MissingOpener(l.ParticipationId, l.Name))],
             [.. Order.PendingWeights.Select(p => new PendingNextWeight(p.Lifter.ParticipationId, p.Lifter.Name, p.Discipline, p.Round, p.Last.Weight, p.Last.Good, p.GivenWeight, p.MarkedAt))],
-            position is null ? [] : Rows(position.Group.GroupId, position.Discipline),
+            position is null ? [] : Rows(position.Group.GroupId, position.Discipline, position),
             OtherGroups(position),
             Disciplines,
             now);
@@ -337,7 +337,7 @@ internal sealed class LivePlatform
     private PlatformLifter ToLifter(RoundEntry entry) =>
         new(entry.Lifter.ParticipationId, entry.Lifter.Name, Lot(entry.Lifter.LotNo), entry.Weight, entry.IsGiven, SettingsOf(_participations[entry.Lifter.ParticipationId]));
 
-    private List<PlatformTableRow> Rows(int groupId, Discipline discipline) =>
+    private List<PlatformTableRow> Rows(int groupId, Discipline discipline, OrderPosition? position) =>
         _participations.Values
             .Where(p => p.LiftingGroupId == groupId)
             .OrderBy(p => p.LotNo > 0 ? 0 : 1)
@@ -350,21 +350,41 @@ internal sealed class LivePlatform
                 Cells(p, discipline),
                 SettingsOf(p),
                 IsWithdrawn(p.ParticipationId),
-                [.. p.Attempts.OrderBy(a => a.Discipline).ThenBy(a => a.Round).Select(a => new PlatformMarkedAttempt(a.Discipline, a.Round, a.Weight, a.Good))]))
+                [.. p.Attempts.OrderBy(a => a.Discipline).ThenBy(a => a.Round).Select(a => new PlatformMarkedAttempt(a.Discipline, a.Round, a.Weight, a.Good))],
+                OpenersOf(p, position)))
             .ToList();
 
-    // Attempts of a group that has moved on, or waits for a later lift, stay correctable ("Breyta").
+    // The lifts in which the lifter's opener can still be changed in "Breyta": those with no judged or skipped round 1,
+    // except the lift the lifter's group is lifting now, whose weights are changed in the table.
+    private List<PlatformOpener> OpenersOf(Participation p, OrderPosition? position)
+    {
+        if (position is null || IsWithdrawn(p.ParticipationId))
+        {
+            return [];
+        }
+
+        return
+        [
+            .. Disciplines.Order()
+                .Where(d => !(p.LiftingGroupId == position.Group.GroupId && d == position.Discipline))
+                .Where(d => AttemptAt(p.ParticipationId, d, LiftingOrder.FirstRound) is null && !IsSkipped(p.ParticipationId, d, LiftingOrder.FirstRound))
+                .Select(d => new PlatformOpener(d, p.RequestedWeights.FirstOrDefault(r => r.Discipline == d && r.Round == LiftingOrder.FirstRound)?.Weight)),
+        ];
+    }
+
+    // Every other group with a lifter, so its openers can be changed and its attempts corrected ("Breyta"). A group
+    // without a judged attempt waits for the meet's first lift.
     private List<PlatformOtherGroup> OtherGroups(OrderPosition? position) =>
         _groups
             .Where(g => g.LiftingGroupId != position?.Group.GroupId)
             .OrderBy(g => g.DayPart)
             .ThenBy(g => g.Number)
-            .Select(g => (Group: g, Marked: _participations.Values.Where(p => p.LiftingGroupId == g.LiftingGroupId).SelectMany(p => p.Attempts).ToList()))
-            .Where(g => g.Marked.Count > 0)
+            .Where(g => _participations.Values.Any(p => p.LiftingGroupId == g.LiftingGroupId))
             .Select(g =>
             {
-                Discipline latest = g.Marked.Max(a => a.Discipline);
-                return new PlatformOtherGroup(g.Group.Number, g.Group.DayPart, latest, Rows(g.Group.LiftingGroupId, latest));
+                List<Attempt> marked = _participations.Values.Where(p => p.LiftingGroupId == g.LiftingGroupId).SelectMany(p => p.Attempts).ToList();
+                Discipline lift = marked.Count > 0 ? marked.Max(a => a.Discipline) : Disciplines.Order().First();
+                return new PlatformOtherGroup(g.Number, g.DayPart, lift, Rows(g.LiftingGroupId, lift, position));
             })
             .ToList();
 

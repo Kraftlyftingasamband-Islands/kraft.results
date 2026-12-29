@@ -1,5 +1,6 @@
 namespace KRAFT.Results.Contracts.Platforms;
 
-// A group of the platform other than the one lifting, once it has a marked attempt, so its lifters can still be
-// corrected. The rows' attempt cells are for Discipline, the latest lift the group has marked.
+// A group of the platform other than the one lifting that has a lifter, so its openers can be changed and its lifters
+// corrected. The rows' attempt cells are for Discipline, the latest lift the group has marked, or the meet's first lift
+// while it has none.
 public sealed record class PlatformOtherGroup(int GroupNumber, DayPart DayPart, Discipline Discipline, IReadOnlyList<PlatformTableRow> Rows);

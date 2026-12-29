@@ -29,7 +29,7 @@ public sealed partial class PlatformOperatorPage
     private Discipline? _rackLift;
     private PlatformTableRow? _editing;
 
-    // The key of the lifting group's table cell whose weight is open as a field; one at a time.
+    // The key of the weight open as a field in the lifting group's table or a waiting group's; one at a time.
     private string? _tableEdit;
     private string? _focusCellKey;
     private string? _focusFieldKey;
@@ -111,6 +111,29 @@ public sealed partial class PlatformOperatorPage
     {
         ArgumentNullException.ThrowIfNull(key);
         return SaveWeightAsync(key, value);
+    }
+
+    // Called by the keyboard module on Enter in a weight field of the correction dialog: what its "Vista" or "Skrá" does.
+    [JSInvokable]
+    public async Task SaveDialogWeightAsync(string key, string value)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        if (_editing is not PlatformTableRow row || Offline || _busy)
+        {
+            return;
+        }
+
+        _corrections[key] = value;
+
+        if (row.Marked.FirstOrDefault(m => WeightKey(row.ParticipationId, m.Discipline, m.Round) == key) is PlatformMarkedAttempt marked)
+        {
+            await CorrectAttemptAsync(row, marked);
+        }
+        else if (row.Openers.FirstOrDefault(o => WeightKey(row.ParticipationId, o.Discipline, 1) == key) is PlatformOpener opener)
+        {
+            await SaveOpenerAsync(row, opener);
+        }
     }
 
     // Called by the keyboard module on Escape in the table field.
@@ -202,7 +225,11 @@ public sealed partial class PlatformOperatorPage
     private static bool IsChangeable(PlatformTableRow row, PlatformAttemptCell cell) =>
         !row.Withdrawn && !cell.Skipped && cell.Weight is not null && cell.Good is null;
 
+    private static string SavedText(decimal? saved) => saved is decimal weight ? DisplayFormat.AttemptWeight(weight) : string.Empty;
+
     private static int EditedParticipation(string key) => int.Parse(key.Split(':')[0], CultureInfo.InvariantCulture);
+
+    private static int EditedDiscipline(string key) => int.Parse(key.Split(':')[1], CultureInfo.InvariantCulture);
 
     private static int EditedRound(string key) => int.Parse(key.Split(':')[2], CultureInfo.InvariantCulture);
 
@@ -227,7 +254,10 @@ public sealed partial class PlatformOperatorPage
     }
 
     private string CorrectionText(string key, decimal weight) =>
-        _corrections.TryGetValue(key, out string? typed) ? typed : DisplayFormat.Weight(weight);
+        _corrections.TryGetValue(key, out string? typed) ? typed : DisplayFormat.AttemptWeight(weight);
+
+    private string OpenerText(string key, decimal? saved) =>
+        _corrections.TryGetValue(key, out string? typed) ? typed : SavedText(saved);
 
     private bool CorrectionGood(string key, bool good) => _correctedGood.TryGetValue(key, out bool chosen) ? chosen : good;
 
@@ -244,9 +274,6 @@ public sealed partial class PlatformOperatorPage
     }
 
     private TimeSpan NextWeightRemaining(PendingNextWeight pending) => pending.MarkedAt + Minute - ServerNow;
-
-    private string TableText(string key, decimal saved) =>
-        _typed.TryGetValue(key, out string? typed) ? typed : DisplayFormat.AttemptWeight(saved);
 
     private void OpenTableWeight(string key)
     {
@@ -278,34 +305,51 @@ public sealed partial class PlatformOperatorPage
         _warnings.Remove(key);
     }
 
-    // The saved weight of a cell of the lifting group's table that can still be changed, or null when it cannot.
-    private decimal? ChangeableWeight(string key)
+    // Whether the table's weight of a key can still be changed, and the weight saved there (null for a missing opener).
+    // The lifting group's cells are changeable while not judged or skipped; a waiting group's opener, while the lift is
+    // among the lifter's Openers.
+    private bool TryChangeable(string key, out decimal? saved)
     {
+        saved = null;
         string[] parts = key.Split(':');
         int id = int.Parse(parts[0], CultureInfo.InvariantCulture);
+        int discipline = int.Parse(parts[1], CultureInfo.InvariantCulture);
         int round = int.Parse(parts[2], CultureInfo.InvariantCulture);
 
-        if (_state?.Position is not PlatformPosition position
-            || (int)position.Discipline != int.Parse(parts[1], CultureInfo.InvariantCulture)
-            || _state.Table.FirstOrDefault(r => r.ParticipationId == id) is not PlatformTableRow row
-            || round < 1 || round > row.Attempts.Count)
+        if (_state is null)
         {
-            return null;
+            return false;
         }
 
-        PlatformAttemptCell cell = row.Attempts[round - 1];
-        return IsChangeable(row, cell) ? cell.Weight : null;
-    }
-
-    private string WeightText(string key, decimal? given)
-    {
-        if (_typed.TryGetValue(key, out string? typed))
+        if (_state.Position is PlatformPosition position
+            && (int)position.Discipline == discipline
+            && _state.Table.FirstOrDefault(r => r.ParticipationId == id) is PlatformTableRow row)
         {
-            return typed;
+            if (round < 1 || round > row.Attempts.Count)
+            {
+                return false;
+            }
+
+            PlatformAttemptCell cell = row.Attempts[round - 1];
+            saved = cell.Weight;
+            return IsChangeable(row, cell);
         }
 
-        return given is decimal weight ? DisplayFormat.AttemptWeight(weight) : string.Empty;
+        PlatformTableRow? waiting = round == 1
+            ? _state.OtherGroups.Where(g => (int)g.Discipline == discipline).SelectMany(g => g.Rows).FirstOrDefault(r => r.ParticipationId == id)
+            : null;
+
+        if (waiting is null || waiting.Withdrawn || waiting.Openers.FirstOrDefault(o => (int)o.Discipline == discipline) is not PlatformOpener opener)
+        {
+            return false;
+        }
+
+        saved = opener.Weight;
+        return true;
     }
+
+    private string WeightText(string key, decimal? saved) =>
+        _typed.TryGetValue(key, out string? typed) ? typed : SavedText(saved);
 
     private async Task TickAsync(PeriodicTimer ticker)
     {
@@ -378,12 +422,25 @@ public sealed partial class PlatformOperatorPage
         StateHasChanged();
     });
 
-    // A typed weight is dropped once its field is gone, so a field that opens again starts from the given weight.
+    // A typed weight and its warning are dropped once their field is gone, so a field that opens again starts from the
+    // given weight.
     private void ForgetSaved(PlatformState state)
     {
-        if (_tableEdit is string edited && ChangeableWeight(edited) is null)
+        if (_tableEdit is string edited && !TryChangeable(edited, out _))
         {
-            DropTableEdit(edited);
+            // A waiting group that starts lifting turns its missing opener into the "vantar opnun" card of the same key,
+            // which keeps what was typed.
+            bool becameCard = state.Position is PlatformPosition lifting
+                && state.MissingOpeners.Any(m => WeightKey(m.ParticipationId, lifting.Discipline, 1) == edited);
+
+            if (becameCard)
+            {
+                _tableEdit = null;
+            }
+            else
+            {
+                DropTableEdit(edited);
+            }
         }
 
         HashSet<string> open = [.. state.PendingWeights.Select(p => WeightKey(p.ParticipationId, p.Discipline, p.Round))];
@@ -458,7 +515,7 @@ public sealed partial class PlatformOperatorPage
             return;
         }
 
-        if (key == _tableEdit && ChangeableWeight(key) == weight)
+        if (key == _tableEdit && TryChangeable(key, out decimal? saved) && saved == weight)
         {
             CloseTableWeight(key);
             return;
@@ -506,6 +563,11 @@ public sealed partial class PlatformOperatorPage
 
     private async Task OpenCorrectionAsync(PlatformTableRow row)
     {
+        if (_tableEdit is string open)
+        {
+            DropTableEdit(open);
+        }
+
         _editing = row;
         _dialogError = null;
         _corrections.Clear();
@@ -523,6 +585,12 @@ public sealed partial class PlatformOperatorPage
     {
         _editing = null;
         _dialogError = null;
+
+        if (_state is PlatformState state)
+        {
+            ForgetSaved(state);
+        }
+
         await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", "op-correct");
     }
 
@@ -533,6 +601,7 @@ public sealed partial class PlatformOperatorPage
         if (!DisplayFormat.TryParseWeight(CorrectionText(key, marked.Weight), out decimal weight) || weight <= 0)
         {
             _dialogError = OperatorText.ForCode(ErrorCodes.PlatformsWeightMustBePositive);
+            StateHasChanged();
             return;
         }
 
@@ -542,6 +611,38 @@ public sealed partial class PlatformOperatorPage
         {
             _corrections.Remove(key);
             _correctedGood.Remove(key);
+        }
+    }
+
+    private async Task SaveOpenerAsync(PlatformTableRow row, PlatformOpener opener)
+    {
+        string key = WeightKey(row.ParticipationId, opener.Discipline, 1);
+        string text = OpenerText(key, opener.Weight);
+        _dialogError = null;
+        StateHasChanged();
+
+        if (opener.Weight is null && string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        if (!DisplayFormat.TryParseWeight(text, out decimal weight) || weight <= 0)
+        {
+            _dialogError = OperatorText.ForCode(ErrorCodes.PlatformsWeightMustBePositive);
+            StateHasChanged();
+            return;
+        }
+
+        if (weight == opener.Weight)
+        {
+            return;
+        }
+
+        RequestWeightCommand command = new(row.ParticipationId, opener.Discipline, 1, weight, _warnings.ContainsKey(key));
+
+        if (await SendAsync("requested-weights", command, key))
+        {
+            _corrections.Remove(key);
         }
     }
 
@@ -585,7 +686,7 @@ public sealed partial class PlatformOperatorPage
     private string WeightTextFor(string key)
     {
         PendingNextWeight? pending = _state?.PendingWeights.FirstOrDefault(p => WeightKey(p.ParticipationId, p.Discipline, p.Round) == key);
-        return WeightText(key, pending?.GivenWeight ?? (key == _tableEdit ? ChangeableWeight(key) : null));
+        return WeightText(key, pending?.GivenWeight ?? (key == _tableEdit && TryChangeable(key, out decimal? saved) ? saved : null));
     }
 
     private LiftCommand CurrentSlot() =>
