@@ -194,7 +194,6 @@ public sealed class GlobalSearchTests : IDisposable
 
         // Act
         await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
-        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
         await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
 
         // Assert
@@ -219,16 +218,318 @@ public sealed class GlobalSearchTests : IDisposable
 
         // Act
         await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        string afterFirstDown = ActiveHref(cut);
         await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
-        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        string afterSecondDown = ActiveHref(cut);
+        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
         await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
 
         // Assert
         string activeId = cut.Find("input").GetAttribute("aria-activedescendant").ShouldNotBeNull();
         IElement active = cut.Find($"#{activeId}");
-        active.ShouldSatisfyAllConditions(
+        cut.ShouldSatisfyAllConditions(
+            () => afterFirstDown.ShouldBe("/meets/jolamot-2023"),
+            () => afterSecondDown.ShouldBe("/meets/jolamot-2023"),
             () => active.GetAttribute("data-href").ShouldBe("/athletes/jon-jonsson"),
             () => active.GetAttribute("aria-selected").ShouldBe("true"));
+    }
+
+    [Fact]
+    public async Task ArrivingMatches_HighlightFirstMatch()
+    {
+        // Arrange
+        _handler.Athletes["Jó"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        _handler.Meets["Jó"] = [Meet("jolamot-2023", "Jólamót", new DateOnly(2023, 12, 9))];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+
+        // Act
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[role='option']").Count.ShouldBe(2), WaitTimeout);
+        IElement first = cut.FindAll("[role='option']")[0];
+        cut.ShouldSatisfyAllConditions(
+            () => ActiveHref(cut).ShouldBe("/athletes/jon-jonsson"),
+            () => first.GetAttribute("aria-selected").ShouldBe("true"),
+            () => first.ClassList.ShouldContain("is-active"));
+    }
+
+    [Fact]
+    public async Task Enter_OpensFirstLifter()
+    {
+        // Arrange
+        _handler.Athletes["Jó"] = [Athlete("jon-jonsson", "Jón Jónsson", null), Athlete("jona-jons", "Jóna Jóns", null)];
+        _handler.Meets["Jó"] = [Meet("jolamot-2023", "Jólamót", new DateOnly(2023, 12, 9))];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[role='option']").Count.ShouldBe(3), WaitTimeout);
+
+        // Act
+        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        CurrentUri().ShouldBe("http://localhost/athletes/jon-jonsson");
+    }
+
+    [Fact]
+    public async Task Enter_OpensFirstMeet_WhenNoLifterMatches()
+    {
+        // Arrange
+        _handler.Meets["Jó"] = [Meet("jolamot-2023", "Jólamót", new DateOnly(2023, 12, 9)), Meet("jolamot-2022", "Jólamót", new DateOnly(2022, 12, 10))];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[role='option']").Count.ShouldBe(2), WaitTimeout);
+
+        // Act
+        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        CurrentUri().ShouldBe("http://localhost/meets/jolamot-2023");
+    }
+
+    [Fact]
+    public async Task Enter_WhenNothingFound_DoesNotNavigate()
+    {
+        // Arrange
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "zzz" });
+        await cut.WaitForAssertionAsync(() => cut.Find(".global-search-empty").TextContent.ShouldBe("Ekkert fannst"), WaitTimeout);
+
+        // Act
+        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => CurrentUri().ShouldBe("http://localhost/"),
+            () => cut.Find("input").GetAttribute("value").ShouldBe("zzz"));
+    }
+
+    [Fact]
+    public async Task EnterBeforeAnswerArrives_OpensFirstMatchWhenItArrives()
+    {
+        // Arrange
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.Gates["Jó"] = release.Task;
+        _handler.Athletes["Jó"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        _handler.Meets["Jó"] = [Meet("jolamot-2023", "Jólamót", new DateOnly(2023, 12, 9))];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        Task search = cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await _handler.GatedRequestReceived.Task.WaitAsync(WaitTimeout, Xunit.TestContext.Current.CancellationToken);
+
+        // Act
+        try
+        {
+            await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        await search;
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => CurrentUri().ShouldBe("http://localhost/athletes/jon-jonsson"),
+            () => cut.Find("input").GetAttribute("value").ShouldBeNullOrEmpty());
+    }
+
+    [Fact]
+    public async Task EnterBeforeAnswerArrives_WithOlderListShowing_OpensFirstMatchOfNewAnswer()
+    {
+        // Arrange
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.Athletes["Jó"] = [Athlete("jona-jons", "Jóna Jóns", null)];
+        _handler.Gates["Jón"] = release.Task;
+        _handler.Athletes["Jón"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[role='option']").Count.ShouldBe(1), WaitTimeout);
+        Task search = cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jón" });
+        await _handler.GatedRequestReceived.Task.WaitAsync(WaitTimeout, Xunit.TestContext.Current.CancellationToken);
+
+        // Act
+        string uriBeforeAnswer;
+        try
+        {
+            await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+            uriBeforeAnswer = CurrentUri();
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        await search;
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => uriBeforeAnswer.ShouldBe("http://localhost/"),
+            () => CurrentUri().ShouldBe("http://localhost/athletes/jon-jonsson"));
+    }
+
+    [Fact]
+    public async Task EnterBeforeAnswerArrives_ThenTypingOn_DoesNotOpenAnyMatch()
+    {
+        // Arrange
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.Gates["Jó"] = release.Task;
+        _handler.Athletes["Jó"] = [Athlete("jona-jons", "Jóna Jóns", null)];
+        _handler.Athletes["Jón"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        Task staleSearch = cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await _handler.GatedRequestReceived.Task.WaitAsync(WaitTimeout, Xunit.TestContext.Current.CancellationToken);
+
+        // Act
+        try
+        {
+            await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+            await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jón" });
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        await staleSearch;
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => CurrentUri().ShouldBe("http://localhost/"),
+            () => cut.FindAll("[role='option']").Select(x => x.GetAttribute("data-href")).ShouldBe(["/athletes/jon-jonsson"]));
+    }
+
+    [Fact]
+    public async Task EnterBeforeAnswerArrives_ThenEscape_DoesNotOpenAnyMatch()
+    {
+        // Arrange
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.Gates["Jó"] = release.Task;
+        _handler.Athletes["Jó"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        Task search = cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await _handler.GatedRequestReceived.Task.WaitAsync(WaitTimeout, Xunit.TestContext.Current.CancellationToken);
+
+        // Act
+        try
+        {
+            await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+            await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        await search;
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => CurrentUri().ShouldBe("http://localhost/"),
+            () => cut.Find("input").GetAttribute("value").ShouldBe("Jó"));
+    }
+
+    [Fact]
+    public async Task EnterBeforeAnswerArrives_ThenLeavingTheBox_DoesNotOpenAnyMatch()
+    {
+        // Arrange
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.Gates["Jó"] = release.Task;
+        _handler.Athletes["Jó"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        Task search = cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await _handler.GatedRequestReceived.Task.WaitAsync(WaitTimeout, Xunit.TestContext.Current.CancellationToken);
+
+        // Act
+        try
+        {
+            await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+            await cut.Find("input").BlurAsync(new FocusEventArgs());
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        await search;
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => CurrentUri().ShouldBe("http://localhost/"),
+            () => cut.Find("input").GetAttribute("value").ShouldBe("Jó"));
+    }
+
+    [Fact]
+    public async Task EnterBeforeAnswerArrives_WhenSearchFails_DoesNotNavigateAndKeepsInputUsable()
+    {
+        // Arrange
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.Gates["Jó"] = release.Task;
+        _handler.FailingQueries.Add("Jó");
+        _handler.Athletes["Jón"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        Task search = cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await _handler.GatedRequestReceived.Task.WaitAsync(WaitTimeout, Xunit.TestContext.Current.CancellationToken);
+
+        // Act
+        try
+        {
+            await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        await search;
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jón" });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[role='option']").Count.ShouldBe(1), WaitTimeout);
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => CurrentUri().ShouldBe("http://localhost/"),
+            () => cut.Find("input").GetAttribute("value").ShouldBe("Jón"));
+    }
+
+    [Fact]
+    public async Task ArrowDownAfterEscape_ReopensWithFirstMatchHighlighted()
+    {
+        // Arrange
+        _handler.Athletes["Jó"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        _handler.Meets["Jó"] = [Meet("jolamot-2023", "Jólamót", new DateOnly(2023, 12, 9))];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[role='option']").Count.ShouldBe(2), WaitTimeout);
+        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+
+        // Act
+        await cut.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => cut.Find("input").GetAttribute("aria-expanded").ShouldBe("true"),
+            () => ActiveHref(cut).ShouldBe("/athletes/jon-jonsson"));
+    }
+
+    [Fact]
+    public async Task ReturningToTheBox_ReopensWithFirstMatchHighlighted()
+    {
+        // Arrange
+        _handler.Athletes["Jó"] = [Athlete("jon-jonsson", "Jón Jónsson", null)];
+        _handler.Meets["Jó"] = [Meet("jolamot-2023", "Jólamót", new DateOnly(2023, 12, 9))];
+        IRenderedComponent<GlobalSearch> cut = _context.Render<GlobalSearch>();
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[role='option']").Count.ShouldBe(2), WaitTimeout);
+        await cut.Find("input").BlurAsync(new FocusEventArgs());
+
+        // Act
+        await cut.Find("input").FocusAsync(new FocusEventArgs());
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => cut.Find("input").GetAttribute("aria-expanded").ShouldBe("true"),
+            () => ActiveHref(cut).ShouldBe("/athletes/jon-jonsson"));
     }
 
     [Fact]
@@ -337,11 +638,19 @@ public sealed class GlobalSearchTests : IDisposable
         _handler.Dispose();
     }
 
+    private static string ActiveHref(IRenderedComponent<GlobalSearch> cut)
+    {
+        string activeId = cut.Find("input").GetAttribute("aria-activedescendant").ShouldNotBeNull();
+        return cut.Find($"#{activeId}").GetAttribute("data-href").ShouldNotBeNull();
+    }
+
     private static AthleteSummary Athlete(string? slug, string name, string? club) =>
         new(slug, name, 1990, "m", ["open"], 1, club, false);
 
     private static MeetSummary Meet(string slug, string title, DateOnly startDate) =>
         new(slug, title, "Reykjavík", startDate, null, "Kraftlyftingar", "Kraftlyftingar", false, false, false, false, 10, MeetAgeGroups.None, false, false);
+
+    private string CurrentUri() => _context.Services.GetRequiredService<NavigationManager>().Uri;
 
     private sealed class SearchHttpMessageHandler : HttpMessageHandler
     {
