@@ -3,6 +3,7 @@
 @using KRAFT.Results.Contracts.Meets
 
 @inject HttpClient HttpClient
+@inject IJSRuntime JS
 
 <div class="add-participant-form @(_isOpen ? "is-open" : "")">
     <button type="button"
@@ -38,15 +39,26 @@
                             @for (int i = 0; i < _filteredAthletes.Count; i++)
                             {
                                 int index = i;
+                                AthleteSummary option = _filteredAthletes[index];
                                 <li id="athlete-option-@index"
                                     role="option"
                                     aria-selected="@((index == _highlightedAthleteIndex).ToString().ToLowerInvariant())"
                                     class="@(index == _highlightedAthleteIndex ? "highlighted" : "")"
-                                    @onmousedown="() => SelectAthlete(_filteredAthletes[index])">
-                                    @_filteredAthletes[index].Name
-                                    @if (_filteredAthletes[index].YearOfBirth is not null)
+                                    @onmousedown="() => PickAthlete(option)">
+                                    @option.Name
+                                    @if (IsInMeet(option))
                                     {
-                                        <span class="typeahead-year">@_filteredAthletes[index].YearOfBirth</span>
+                                        <span class="typeahead-meta">
+                                            <span class="claim-pill typeahead-in-meet">Í mótinu</span>
+                                            @if (option.YearOfBirth is not null)
+                                            {
+                                                <span class="typeahead-year">@option.YearOfBirth</span>
+                                            }
+                                        </span>
+                                    }
+                                    else if (option.YearOfBirth is not null)
+                                    {
+                                        <span class="typeahead-year">@option.YearOfBirth</span>
                                     }
                                 </li>
                             }
@@ -141,7 +153,7 @@
                       MeetTitle="@MeetTitle"
                       MeetStartDate="MeetStartDate"
                       MeetSlug="@MeetSlug"
-                      OnCreated="SelectAthlete"
+                      OnCreated="PickAthlete"
                       OnCancel="HandleNewAthleteCancel" />
 </div>
 
@@ -154,6 +166,10 @@
     private bool _isSubmitting;
     private bool _suppressNextSubmit;
     private bool _focusBodyWeightAfterRender;
+    private bool _selectAthleteAfterRender;
+
+    // Set while the box holds text whose answer has not arrived; the list on show answers older text.
+    private bool _searchPending;
     private ElementReference _bodyWeightInput;
     private List<AthleteSummary> _filteredAthletes = [];
     private string _searchText = string.Empty;
@@ -193,8 +209,9 @@
     [Parameter]
     public bool IsInternational { get; set; }
 
+    // The participation of each lifter already in the meet, by athlete slug.
     [Parameter]
-    public IReadOnlyCollection<string> RegisteredAthletes { get; set; } = [];
+    public IReadOnlyDictionary<string, int> RegisteredAthletes { get; set; } = new Dictionary<string, int>();
 
     // The registered weight class of each lifter waiting for the weigh-in, by athlete slug.
     [Parameter]
@@ -202,6 +219,10 @@
 
     [Parameter]
     public EventCallback<int> OnParticipantAdded { get; set; }
+
+    // A lifter already in the meet was picked in the search; carries the participation id.
+    [Parameter]
+    public EventCallback<int> OnParticipantPicked { get; set; }
 
     private bool ShowsList =>
         _showDropdown && _searchText.Length >= MinSearchLength && string.IsNullOrEmpty(_selectedAthleteSlug);
@@ -278,6 +299,40 @@
             _focusBodyWeightAfterRender = false;
             await _bodyWeightInput.FocusAsync();
         }
+
+        // Selected, so typing starts a new search.
+        if (_selectAthleteAfterRender)
+        {
+            _selectAthleteAfterRender = false;
+            await _athleteInput.FocusAsync();
+            await JS.InvokeVoidAsync("Kraftresults.selectInput", "athlete-input");
+        }
+    }
+
+    private bool IsInMeet(AthleteSummary athlete) => TryGetParticipation(athlete, out _);
+
+    private bool TryGetParticipation(AthleteSummary athlete, out int participationId)
+    {
+        participationId = 0;
+
+        if (athlete.Slug is null)
+        {
+            return false;
+        }
+
+        // The page's slugs and the search's may differ in case.
+        KeyValuePair<string, int>? registered = RegisteredAthletes
+            .Where(r => string.Equals(r.Key, athlete.Slug, StringComparison.OrdinalIgnoreCase))
+            .Select(r => (KeyValuePair<string, int>?)r)
+            .FirstOrDefault();
+
+        if (registered is null)
+        {
+            return false;
+        }
+
+        participationId = registered.Value.Value;
+        return true;
     }
 
     private void ToggleOpen()
@@ -297,34 +352,68 @@
         {
             _filteredAthletes = [];
             _showDropdown = false;
+            _searchPending = false;
             return;
         }
 
-        await SearchAthletes(_searchText);
-        _showDropdown = true;
+        _searchPending = true;
+
+        if (await SearchAthletes(_searchText))
+        {
+            _showDropdown = true;
+        }
     }
 
-    private async Task SearchAthletes(string search)
+    // Answers can arrive out of order, so only the answer to the text now in the box is kept.
+    private async Task<bool> SearchAthletes(string search)
     {
+        List<AthleteSummary> results;
+
         try
         {
-            List<AthleteSummary> results = await HttpClient
-                .GetFromJsonAsync<List<AthleteSummary>>($"/athletes?search={Uri.EscapeDataString(search)}&meetDate={MeetStartDate:yyyy-MM-dd}&meet={Uri.EscapeDataString(MeetSlug)}") ?? [];
-
-            _filteredAthletes = results
-                .Where(a => !RegisteredAthletes.Contains(a.Slug ?? string.Empty, StringComparer.OrdinalIgnoreCase))
+            results = (await HttpClient
+                .GetFromJsonAsync<List<AthleteSummary>>($"/athletes?search={Uri.EscapeDataString(search)}&meetDate={MeetStartDate:yyyy-MM-dd}&meet={Uri.EscapeDataString(MeetSlug)}") ?? [])
                 .Take(10)
                 .ToList();
         }
         catch (HttpRequestException)
         {
-            _filteredAthletes = [];
+            results = [];
         }
+
+        if (!string.Equals(search, _searchText, StringComparison.Ordinal) || !string.IsNullOrEmpty(_selectedAthleteSlug))
+        {
+            return false;
+        }
+
+        _filteredAthletes = results;
+        _highlightedAthleteIndex = 0;
+        _searchPending = false;
+        return true;
+    }
+
+    private async Task PickAthlete(AthleteSummary athlete)
+    {
+        if (TryGetParticipation(athlete, out int participationId))
+        {
+            ResetForm();
+            _showDropdown = false;
+            _filteredAthletes = [];
+            _searchPending = false;
+
+            // Folds the form on a phone, so it does not cover the attempts.
+            _isOpen = false;
+            await OnParticipantPicked.InvokeAsync(participationId);
+            return;
+        }
+
+        SelectAthlete(athlete);
     }
 
     private void SelectAthlete(AthleteSummary athlete)
     {
         _errorMessage = null;
+        _searchPending = false;
         _selectedAthleteSlug = athlete.Slug ?? string.Empty;
         _searchText = athlete.Name;
         _showDropdown = false;
@@ -333,7 +422,10 @@
         _selectedAthleteYearOfBirth = athlete.YearOfBirth;
         _eligibleAgeCategorySlugs = athlete.EligibleAgeCategorySlugs;
         _selectedAgeCategorySlug = athlete.EligibleAgeCategorySlugs.Count > 0 ? athlete.EligibleAgeCategorySlugs[0] : string.Empty;
-        _focusBodyWeightAfterRender = true;
+
+        // Nothing useful can be typed in the body weight of a lifter the meet has no category for.
+        _focusBodyWeightAfterRender = athlete.EligibleAgeCategorySlugs.Count > 0;
+        _selectAthleteAfterRender = athlete.EligibleAgeCategorySlugs.Count == 0;
         _selectedClub = athlete.Club;
     }
 
@@ -356,8 +448,11 @@
             return;
         }
 
-        SelectAthlete(_filteredAthletes[_highlightedAthleteIndex]);
+        await PickAthlete(_filteredAthletes[_highlightedAthleteIndex]);
     }
+
+    // The list on show answers older text until the current answer arrives, so the keys wait for it; a click picks what it hits.
+    private bool CanChooseWithKey => ShowsList && !_searchPending;
 
     private async Task HandleAthleteKeyDown(KeyboardEventArgs e)
     {
@@ -373,7 +468,7 @@
         }
         else if (e.Key == "Enter")
         {
-            if (ShowsList)
+            if (CanChooseWithKey)
             {
                 _suppressNextSubmit = IsSubmitEnabled;
                 _preventDefaultOnAthleteInput = false;
@@ -388,7 +483,7 @@
         {
             _preventDefaultOnAthleteInput = false;
 
-            if (ShowsList)
+            if (CanChooseWithKey)
             {
                 await ChooseHighlightedOption();
             }
@@ -469,7 +564,9 @@
             }
 
             ResetForm();
-            _focusAthleteAfterRender = true;
+
+            // Folds the form on a phone, so it does not cover the new lifter's attempts; the page moves the cursor there.
+            _isOpen = false;
             await OnParticipantAdded.InvokeAsync(result.ParticipationId);
         }
         catch (HttpRequestException)

@@ -292,11 +292,13 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         ApiProxy.HeldRequest older = _fixture.ApiProxy.Hold(pathAndQuery =>
             pathAndQuery.StartsWith($"/athletes?search={TestDataSeeder.OutsiderFirstName}&", StringComparison.Ordinal));
         await search.ClickAsync();
-        await search.PressSequentiallyAsync(TestDataSeeder.OutsiderFirstName);
+
+        // Filled in one go, so each search is sent once; key by key, a slow render can put back older text.
+        await search.FillAsync(TestDataSeeder.OutsiderFirstName);
         await older.Arrived.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
 
         // Act
-        await search.PressSequentiallyAsync($" {TestDataSeeder.SecondOutsiderLastName[0]}");
+        await search.FillAsync($"{TestDataSeeder.OutsiderFirstName} {TestDataSeeder.SecondOutsiderLastName[0]}");
         await Expect(page.Locator("#athlete-listbox [role='option']").First).ToHaveTextAsync(new Regex(SecondOutsiderName));
         older.Release();
         await older.Answered.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
@@ -307,6 +309,118 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
 
         // Assert
         await Expect(search).ToHaveValueAsync(SecondOutsiderName);
+    }
+
+    [Fact]
+    public async Task EmptiesTheSearchAndMovesToTheFirstEmptyAttempt_WhenALifterInTheMeetIsPicked()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await OpenPageAsync(page);
+        ILocator search = page.Locator("#athlete-input");
+        await search.ClickAsync();
+        await search.FillAsync(TestSeedConstants.Athlete.FirstName);
+        await Expect(page.Locator("#athlete-listbox [role='option']").First).ToContainTextAsync("Í mótinu");
+
+        // Act
+        await search.PressAsync("Enter");
+
+        // Assert
+        ILocator firstEmpty = page.GetByLabel($"{AthleteName}, Hnébeygja, 2. tilraun");
+        await Expect(firstEmpty).ToBeFocusedAsync();
+        await Expect(firstEmpty).ToBeInViewportAsync();
+        await Expect(search).ToHaveValueAsync(string.Empty);
+    }
+
+    [Fact]
+    public async Task ReturnsToTheSearch_WhenEnterIsPressedInTheLastFieldOfALifterReachedFromTheSearch()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await OpenPageAsync(page);
+        ILocator search = page.Locator("#athlete-input");
+        await search.ClickAsync();
+        await search.FillAsync(TestSeedConstants.Athlete.FirstName);
+        await Expect(page.Locator("#athlete-listbox [role='option']").First).ToContainTextAsync("Í mótinu");
+        await search.PressAsync("Enter");
+        await Expect(page.GetByLabel($"{AthleteName}, Hnébeygja, 2. tilraun")).ToBeFocusedAsync();
+        ILocator last = page.GetByLabel($"{AthleteName}, Réttstöðulyfta, 3. tilraun");
+        await last.FocusAsync();
+
+        // Act
+        await last.PressAsync("Enter");
+
+        // Assert
+        await Expect(search).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task MovesToTheNextLifter_WhenEnterIsPressedInTheLastFieldOfALifterNotReachedFromTheSearch()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator last = await OpenFieldAsync(page, AthleteName, "Réttstöðulyfta", 3);
+        await last.FocusAsync();
+
+        // Act
+        await last.PressAsync("Enter");
+
+        // Assert
+        await Expect(page.GetByLabel($"{SecondLifterName}, Hnébeygja, 1. tilraun")).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task PutsBackTheValueSavesNothingAndReturnsToTheSearch_WhenEscapeIsPressedAfterAChange()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator field = await OpenFieldAsync(page, AthleteName, "Hnébeygja", 1);
+        await field.FocusAsync();
+        await field.FillAsync("210");
+        await field.PressAsync("-");
+
+        // Act
+        await field.PressAsync("Escape");
+
+        // Assert
+        await Expect(page.Locator("#athlete-input")).ToBeFocusedAsync();
+        await Expect(field).ToHaveValueAsync("200,0");
+        await Expect(field).ToHaveAttributeAsync("data-good", "true");
+        await page.ReloadAsync();
+        await WaitForKeyboardHandlingAsync(page);
+        await Expect(field).ToHaveValueAsync("200,0");
+    }
+
+    [Fact]
+    public async Task FoldsTheAddFormOnAPhone_WhenALifterInTheMeetIsPicked_AndOpensItAgain_WhenReturningToTheSearch()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.SetViewportSizeAsync(PhoneWidth, 844);
+        await OpenPageAsync(page);
+        ILocator toggle = page.Locator(".add-toggle");
+        ILocator search = page.Locator("#athlete-input");
+        await toggle.ClickAsync();
+        await Expect(search).ToBeFocusedAsync();
+        await search.FillAsync(TestSeedConstants.Athlete.FirstName);
+        await Expect(page.Locator("#athlete-listbox [role='option']").First).ToContainTextAsync("Í mótinu");
+
+        // Act
+        await search.PressAsync("Enter");
+        ILocator firstEmpty = page.GetByLabel($"{AthleteName}, Hnébeygja, 2. tilraun");
+        await Expect(firstEmpty).ToBeFocusedAsync();
+        await Expect(toggle).ToHaveAttributeAsync("aria-expanded", "false");
+        await Expect(search).ToBeHiddenAsync();
+        await firstEmpty.PressAsync("Escape");
+
+        // Assert
+        await Expect(toggle).ToHaveAttributeAsync("aria-expanded", "true");
+        await Expect(search).ToBeFocusedAsync();
     }
 
     // The keyboard handling is set up once the table has rendered and the circuit is live.

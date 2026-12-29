@@ -3,6 +3,7 @@
 @using KRAFT.Results.Contracts.Nominations
 
 @inject HttpClient HttpClient
+@inject IJSRuntime JS
 
 @if (Lifters.Count > 0)
 {
@@ -56,6 +57,9 @@
 @code {
     private readonly Dictionary<string, RowState> _rows = new(StringComparer.Ordinal);
 
+    // After a weigh-in the cursor goes on to the lifter who was next in the list; null for no move.
+    private NextFocus? _focusAfterRender;
+
     [Parameter, EditorRequired]
     public int MeetId { get; set; }
 
@@ -107,6 +111,7 @@
             {
                 AddParticipantResponse? added = await response.Content.ReadFromJsonAsync<AddParticipantResponse>();
                 _rows.Remove(lifter.AthleteSlug);
+                _focusAfterRender = new NextFocus(lifter.AthleteSlug, NextInList(lifter));
                 await OnWeighedIn.InvokeAsync(added?.ParticipationId ?? 0);
                 return;
             }
@@ -122,6 +127,44 @@
             row.IsSaving = false;
         }
     }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAfterRender is not NextFocus next)
+        {
+            return;
+        }
+
+        _focusAfterRender = null;
+
+        // The list is read again after the weigh-in, so the next lifter may have left it too.
+        AwaitingWeighInLifter? target = Lifters.FirstOrDefault(l => l.AthleteSlug == next.AthleteSlug)
+            ?? Lifters.FirstOrDefault(l => l.AthleteSlug != next.Weighed);
+
+        if (target is null)
+        {
+            await JS.InvokeVoidAsync("Kraftresults.focusSearch");
+            return;
+        }
+
+        await JS.InvokeVoidAsync("Kraftresults.focusField", $"weigh-in-{target.AthleteSlug}");
+    }
+
+    // The lifter after the one weighed, in the order shown, or the first when the last was weighed.
+    private string? NextInList(AwaitingWeighInLifter weighed)
+    {
+        List<AwaitingWeighInLifter> others = [.. Lifters.Where(l => l.AthleteSlug != weighed.AthleteSlug)];
+        int index = Lifters.ToList().FindIndex(l => l.AthleteSlug == weighed.AthleteSlug);
+
+        if (others.Count == 0)
+        {
+            return null;
+        }
+
+        return index >= 0 && index < others.Count ? others[index].AthleteSlug : others[0].AthleteSlug;
+    }
+
+    private sealed record NextFocus(string Weighed, string? AthleteSlug);
 
     private sealed class RowState
     {

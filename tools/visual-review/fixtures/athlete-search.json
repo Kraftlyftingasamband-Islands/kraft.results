@@ -1,4 +1,5 @@
 [
+  {"slug":"birna-test","name":"Birna Test","yearOfBirth":1995,"gender":"f","eligibleAgeCategorySlugs":["open"],"participationCount":3,"club":"Test Club","isActive":true},
   {"slug":"gudrun-helgadottir","name":"Guðrún Helgadóttir","yearOfBirth":1995,"gender":"f","eligibleAgeCategorySlugs":["open"],"participationCount":4,"club":"Stjarnan","isActive":true},
   {"slug":"jon-jonsson","name":"Jón Jónsson","yearOfBirth":1998,"gender":"f","eligibleAgeCategorySlugs":["open"],"participationCount":1,"club":null,"isActive":true}
 ]
