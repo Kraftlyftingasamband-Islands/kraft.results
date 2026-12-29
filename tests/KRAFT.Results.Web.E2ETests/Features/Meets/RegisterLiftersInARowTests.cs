@@ -162,7 +162,11 @@ public sealed class RegisterLiftersInARowTests(PlaywrightFixture fixture) : IAsy
     private static async Task RegisterAsync(IPage page, string name)
     {
         ILocator search = page.Locator("#register-lifter-dialog-search");
-        await search.PressSequentiallyAsync(name);
+        await Expect(search).ToBeFocusedAsync();
+
+        // Inserted at once, not typed: the dialog ignores Enter until the answer to the text in the box has arrived,
+        // and an answer to part of the name already shows the lifter as highlighted.
+        await page.Keyboard.InsertTextAsync(name);
         await Expect(page.Locator("[role=option][aria-selected=true]")).ToContainTextAsync(name, new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await page.Keyboard.PressAsync("Enter");
         await Expect(page.Locator("#register-lifter-dialog-weight")).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = PageConstants.DefaultTimeoutMs });
