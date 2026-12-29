@@ -53,6 +53,31 @@ internal static class AttemptChecks
         return null;
     }
 
+    // The server's order rule run on the rounds as it holds them, so a round is sent only once the server will take it.
+    // Failed rounds count; an emptied round is a delete, which the order never refuses.
+    internal static bool FitsSavedOrder(IReadOnlyList<AttemptValue?> saved, int index, AttemptValue? value)
+    {
+        if (value is not { Weight: var weight })
+        {
+            return true;
+        }
+
+        for (int other = 0; other < saved.Count; other++)
+        {
+            if (other == index || saved[other] is not { Weight: > 0 } otherRound)
+            {
+                continue;
+            }
+
+            if ((other < index && otherRound.Weight > weight) || (other > index && otherRound.Weight < weight))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     // A jump says more than an odd plate, so it wins when both apply.
     internal static string? Warning(decimal weight, decimal? previousRound)
     {
