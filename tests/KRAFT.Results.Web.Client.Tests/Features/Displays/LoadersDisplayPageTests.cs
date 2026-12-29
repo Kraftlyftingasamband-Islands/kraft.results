@@ -35,7 +35,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
     {
         { RackSettings.None with { SquatRackHeight = 12, SquatRackPosition = SquatRackPosition.LeftIn, SquatNote = "Kalla" }, Discipline.Squat, "Statíf 12, vinstri inn" },
         { RackSettings.None, Discipline.Squat, "Statíf –" },
-        { RackSettings.None with { BenchRackHeight = 6, BenchSafetyHeight = 3, BenchBlocksCm = 5, BenchNote = "Kalla" }, Discipline.Bench, "Statíf 6, öryggi 3, kubbar 5\u00a0cm" },
+        { RackSettings.None with { BenchRackHeight = 6, BenchSafetyHeight = 3, BenchBlocksCm = 5, BenchNote = "Kalla" }, Discipline.Bench, "Statíf 6, öryggi 3, blokkir 5\u00a0cm" },
         { RackSettings.None, Discipline.Bench, "Statíf –, öryggi –" },
         { new RackSettings(14, SquatRackPosition.In, "a", 7, 3, 10, "b"), Discipline.Deadlift, string.Empty },
     };
@@ -92,7 +92,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
         _api.Push(State(Lifter("Fannar Gíslason", 132.5m, Discipline.Bench, settings)));
 
         // Assert
-        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "7"), ("Öryggi", "3"), ("Kubbar", "10\u00a0cm")]), Patience);
+        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "7"), ("Öryggi", "3"), ("Blokkir", "10\u00a0cm")]), Patience);
         cut.Find(".ld-note").TextContent.ShouldBe("Þarf aðstoð við að lyfta úr statífi");
     }
 
@@ -108,6 +108,74 @@ public sealed class LoadersDisplayPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "–"), ("Öryggi", "–")]), Patience);
         cut.FindAll(".ld-note").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsALargePictureBesideThePosition_ForTheCurrentSquatLifter()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 16, SquatRackPosition = SquatRackPosition.LeftIn };
+
+        // Act
+        _api.Push(State(Lifter("Máni Mátulegur", 212.5m, Discipline.Squat, settings)));
+
+        // Assert
+        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "16"), ("Staða", "Vinstri inn")]), Patience);
+        cut.FindAll(".ld-set svg").Count.ShouldBe(1);
+        cut.FindAll(".ld-set svg text").Select(t => t.TextContent).ShouldBe(["V", "H"]);
+    }
+
+    [Fact]
+    public void ShowsBein_ForAHeightWithoutAPosition()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(Lifter("Máni Mátulegur", 212.5m, Discipline.Squat, RackSettings.None with { SquatRackHeight = 9 })));
+
+        // Assert
+        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "9"), ("Staða", "Bein")]), Patience);
+        cut.FindAll(".ld-set svg").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ShowsNoPicture_WithoutSettings_OrForTheBenchPress()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(Lifter("Embla Sýnisdóttir", 130m, Discipline.Squat, RackSettings.None)));
+
+        // Assert
+        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "–"), ("Staða", "–")]), Patience);
+        cut.FindAll("svg").ShouldBeEmpty();
+
+        // Act
+        _api.Push(State(Lifter("Embla Sýnisdóttir", 130m, Discipline.Bench, RackSettings.None with { BenchRackHeight = 5 }), []));
+
+        // Assert
+        cut.WaitForAssertion(() => Settings(cut).Count.ShouldBe(2), Patience);
+        cut.FindAll("svg").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsASmallPictureForUpcomingSquatLiftersWithAPosition_AndNoneForTheBenchPress()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+        DisplayUpcomingLifter first = new(5, "Lóa Tilbúna", "f", 105m, Discipline.Squat, RackSettings.None with { SquatRackHeight = 9 });
+        DisplayUpcomingLifter second = new(8, "Dagur Dæmason", "m", 187.5m, Discipline.Bench, RackSettings.None with { BenchRackHeight = 14 });
+
+        // Act
+        _api.Push(State(Lifter("Fannar Gíslason", 132.5m, Discipline.Bench, RackSettings.None), [first, second]));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".ld-up").Count.ShouldBe(2), Patience);
+        cut.FindAll(".ld-up").Select(u => u.QuerySelectorAll("svg").Length).ShouldBe([1, 0]);
+        cut.FindAll(".ld-up-set")[0].TextContent.ShouldBe("Statíf 9, bein");
     }
 
     [Fact]

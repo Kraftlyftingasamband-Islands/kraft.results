@@ -17,6 +17,7 @@
 }
 
 .ld-s {
+    --rack-in: #ffc933;
     --fg: var(--color-white);
     --soft: rgba(255, 255, 255, 0.74);
     --line: rgba(255, 255, 255, 0.2);
@@ -221,4 +222,35 @@
 
 .ld-root[data-circuit-off] .ld-lost {
     display: block;
+}
+
+.ld-pos {
+    display: flex;
+    gap: 2em;
+    align-items: center;
+    min-width: 0;
+}
+
+.ld-pos b {
+    white-space: normal;
+    font-size: 0.82em;
+}
+
+::deep .ld-rack {
+    width: 18em;
+    flex: none;
+}
+
+.ld-up--pic {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+::deep .ld-up-rack {
+    width: 10em;
+    grid-row: 1 / 3;
+    align-self: center;
+}
+
+.ld-up--pic .ld-up-kg {
+    grid-column: 3;
 }

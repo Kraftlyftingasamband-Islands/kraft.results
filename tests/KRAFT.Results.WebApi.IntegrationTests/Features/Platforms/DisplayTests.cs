@@ -220,7 +220,7 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         string key = await KeyAsync(meet);
         await using DisplayStream stream = await DisplayStream.OpenAsync(_anonymous, key);
         (await stream.NextAsync()).ShouldNotBeNull();
-        RackSettings settings = RackSettings.None with { SquatRackHeight = 16, SquatRackPosition = SquatRackPosition.Out };
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 16, SquatRackPosition = SquatRackPosition.Straight };
 
         // Act
         (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings))).EnsureSuccessStatusCode();

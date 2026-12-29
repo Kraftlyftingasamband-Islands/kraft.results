@@ -10,7 +10,7 @@ internal sealed class WeighInForm
 {
     internal const string BodyWeightMissing = "Sláðu inn líkamsþyngd.";
     internal const string InvalidWeight = "Þyngd verður að vera tala yfir núlli.";
-    internal const string InvalidSetting = "Statíf, öryggi og kubbar eru heilar tölur frá 1 til 99.";
+    internal const string InvalidSetting = "Statíf, öryggi og blokkir eru heilar tölur frá 1 til 99.";
 
     private WeighInForm(string athleteSlug, string? registeredClass)
     {
@@ -47,7 +47,7 @@ internal sealed class WeighInForm
         {
             BodyWeight = lifter.BodyWeight is decimal bodyWeight ? DisplayFormat.BodyWeight(bodyWeight) : string.Empty,
             SquatRackHeight = Text(settings.SquatRackHeight),
-            SquatRackPosition = settings.SquatRackPosition?.ToString() ?? string.Empty,
+            SquatRackPosition = (settings.SquatRackPosition ?? Contracts.Platforms.SquatRackPosition.Straight).ToString(),
             SquatNote = settings.SquatNote ?? string.Empty,
             BenchRackHeight = Text(settings.BenchRackHeight),
             BenchSafetyHeight = Text(settings.BenchSafetyHeight),

@@ -13,7 +13,7 @@ internal static class LoadersText
     private const string None = "–";
     private const string Rack = "Statíf";
     private const string Safety = "Öryggi";
-    private const string Blocks = "Kubbar";
+    private const string Blocks = "Blokkir";
     private const string Position = "Staða";
 
     private static readonly CultureInfo Icelandic = CultureInfo.GetCultureInfo("is-IS");
@@ -28,7 +28,7 @@ internal static class LoadersText
         if (discipline == Discipline.Squat)
         {
             items.Add((Rack, Number(settings.SquatRackHeight)));
-            items.Add((Position, OperatorText.Position(settings.SquatRackPosition)));
+            items.Add((Position, OperatorText.Position(settings.ShownSquatRackPosition)));
         }
         else if (discipline == Discipline.Bench)
         {
@@ -70,9 +70,9 @@ internal static class LoadersText
         {
             parts.Add($"{Rack} {Number(settings.SquatRackHeight)}");
 
-            if (settings.SquatRackPosition is not null)
+            if (settings.ShownSquatRackPosition is not null)
             {
-                parts.Add(OperatorText.Position(settings.SquatRackPosition).ToLower(Icelandic));
+                parts.Add(OperatorText.Position(settings.ShownSquatRackPosition).ToLower(Icelandic));
             }
         }
         else if (discipline == Discipline.Bench)

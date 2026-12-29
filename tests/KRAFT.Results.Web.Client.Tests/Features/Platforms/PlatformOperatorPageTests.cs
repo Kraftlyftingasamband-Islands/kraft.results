@@ -61,6 +61,24 @@ public sealed class PlatformOperatorPageTests : IDisposable
     }
 
     [Fact]
+    public void OffersTheFourPositionsInOrder_StartingOnBein_InTheRackDialog()
+    {
+        // Arrange
+        _api.Current = State(position: new PlatformPosition(2, DayPart.First, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-others .op-link").HasAttribute("disabled").ShouldBeFalse(), Patience);
+
+        // Act
+        cut.Find(".op-others .op-link").Click();
+
+        // Assert
+        cut.FindAll(".op-dialog-heading").Select(h => h.TextContent).ShouldContain("Hnébeygjustatíf");
+        AngleSharp.Dom.IElement select = cut.Find(".op-dialog-rack > label:not(.op-dialog-rack-lift) select");
+        select.QuerySelectorAll("option").Select(o => o.TextContent).ShouldBe(["Bein", "Inn", "Vinstri inn", "Hægri inn"]);
+        select.QuerySelectorAll("option").Single(o => o.HasAttribute("selected")).TextContent.ShouldBe("Bein");
+    }
+
+    [Fact]
     public void SavesACorrectionOfAFinishedGroupsAttempt_ForThatLifter()
     {
         // Arrange

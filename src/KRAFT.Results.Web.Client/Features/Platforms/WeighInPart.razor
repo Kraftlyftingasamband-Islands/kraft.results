@@ -126,44 +126,43 @@ else
                 }
                 @if (_weighIn.Disciplines.Contains(Discipline.Squat))
                 {
-                    <h4>Hnébeygja</h4>
+                    <h4>Hnébeygjustatíf</h4>
                     <label>
-                        Statíf
-                        <input class="wi-input" inputmode="numeric" aria-label="Hnébeygja, statíf" @bind="form.SquatRackHeight" />
+                        Hæð
+                        <input class="wi-input" inputmode="numeric" aria-label="Hnébeygjustatíf, hæð" @bind="form.SquatRackHeight" />
                     </label>
                     <label>
                         Staða
-                        <select class="wi-input" aria-label="Hnébeygja, staða" @bind="form.SquatRackPosition">
-                            <option value="">–</option>
-                            <option value="@nameof(SquatRackPosition.In)">Inn</option>
-                            <option value="@nameof(SquatRackPosition.Out)">Út</option>
-                            <option value="@nameof(SquatRackPosition.LeftIn)">Vinstri inn</option>
-                            <option value="@nameof(SquatRackPosition.RightIn)">Hægri inn</option>
+                        <select class="wi-input" aria-label="Hnébeygjustatíf, staða" @bind="form.SquatRackPosition">
+                            @foreach (SquatRackPosition option in OperatorText.Positions)
+                            {
+                                <option value="@option">@OperatorText.Position(option)</option>
+                            }
                         </select>
                     </label>
                     <label class="wi-wide">
                         Athugasemd
-                        <input class="wi-input" maxlength="100" aria-label="Hnébeygja, athugasemd" @bind="form.SquatNote" />
+                        <input class="wi-input" maxlength="100" aria-label="Hnébeygjustatíf, athugasemd" @bind="form.SquatNote" />
                     </label>
                 }
                 @if (_weighIn.Disciplines.Contains(Discipline.Bench))
                 {
-                    <h4>Bekkpressa</h4>
+                    <h4>Bekkpressustatíf</h4>
                     <label>
-                        Statíf
-                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressa, statíf" @bind="form.BenchRackHeight" />
+                        Hæð
+                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressustatíf, hæð" @bind="form.BenchRackHeight" />
                     </label>
                     <label>
                         Öryggi
-                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressa, öryggi" @bind="form.BenchSafetyHeight" />
+                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressustatíf, öryggi" @bind="form.BenchSafetyHeight" />
                     </label>
                     <label>
-                        Kubbar, cm
-                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressa, kubbar" @bind="form.BenchBlocksCm" />
+                        Blokkir, cm
+                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressustatíf, blokkir" @bind="form.BenchBlocksCm" />
                     </label>
                     <label>
                         Athugasemd
-                        <input class="wi-input" maxlength="100" aria-label="Bekkpressa, athugasemd" @bind="form.BenchNote" />
+                        <input class="wi-input" maxlength="100" aria-label="Bekkpressustatíf, athugasemd" @bind="form.BenchNote" />
                     </label>
                 }
             </div>

@@ -4,7 +4,9 @@
 
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 
+@using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Components
 
 @implements IDisposable
 
@@ -50,7 +52,17 @@
                             <div class="ld-set">
                                 @foreach ((string label, string value) in settings)
                                 {
-                                    <div><span>@label</span><b>@value</b></div>
+                                    @if (current.Discipline == Discipline.Squat && label == "Staða" && current.Settings.ShownSquatRackPosition is SquatRackPosition shown)
+                                    {
+                                        <div class="ld-pos">
+                                            <RackPositionPicture Position="shown" ShowSides="true" Class="ld-rack" />
+                                            <div><span>@label</span><b>@value</b></div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div><span>@label</span><b>@value</b></div>
+                                    }
                                 }
                             </div>
                         }
@@ -63,7 +75,11 @@
                 <div class="ld-next">
                     @foreach (DisplayUpcomingLifter upcoming in _state.Upcoming)
                     {
-                        <div class="ld-up">
+                        <div class="ld-up @(upcoming.Discipline == Discipline.Squat && upcoming.Settings.ShownSquatRackPosition is not null ? "ld-up--pic" : null)">
+                            @if (upcoming.Discipline == Discipline.Squat && upcoming.Settings.ShownSquatRackPosition is SquatRackPosition upShown)
+                            {
+                                <RackPositionPicture Position="upShown" ShowSides="true" Class="ld-up-rack" />
+                            }
                             <div class="ld-up-name">@upcoming.Name</div>
                             <div class="ld-up-kg">@DisplayFormat.Weight(upcoming.Weight)</div>
                             <div class="ld-up-set">@LoadersText.Line(upcoming.Settings, upcoming.Discipline)</div>

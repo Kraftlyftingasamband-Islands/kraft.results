@@ -273,7 +273,7 @@
 
                 @if (_rackLift is Discipline rackLift)
                 {
-                    <h3 class="op-dialog-heading">Statíf, @OperatorText.LiftName(rackLift).ToLower(CultureInfo.GetCultureInfo("is-IS"))</h3>
+                    <h3 class="op-dialog-heading">@(rackLift == Discipline.Squat ? "Hnébeygjustatíf" : "Bekkpressustatíf")</h3>
                     <div class="op-dialog-rack">
                         @if (RackLifts() is { Count: > 1 } rackLifts)
                         {
@@ -291,8 +291,7 @@
                         {
                             <label>Staða
                                 <select class="op-select" @onchange="e => _rack.Position = e.Value?.ToString()">
-                                    <option value="" selected="@string.IsNullOrEmpty(_rack.Position)">–</option>
-                                    @foreach (SquatRackPosition option in Enum.GetValues<SquatRackPosition>())
+                                    @foreach (SquatRackPosition option in OperatorText.Positions)
                                     {
                                         <option value="@option" selected="@(_rack.Position == option.ToString())">@OperatorText.Position(option)</option>
                                     }
@@ -302,7 +301,7 @@
                         else
                         {
                             <label>Öryggi<input class="op-input" inputmode="numeric" value="@_rack.Safety" @oninput="e => _rack.Safety = e.Value?.ToString()" /></label>
-                            <label>Kubbar<input class="op-input" inputmode="numeric" value="@_rack.Blocks" @oninput="e => _rack.Blocks = e.Value?.ToString()" /></label>
+                            <label>Blokkir<input class="op-input" inputmode="numeric" value="@_rack.Blocks" @oninput="e => _rack.Blocks = e.Value?.ToString()" /></label>
                         }
                         <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => CorrectRackAsync(editing)">Vista statíf</button>
                     </div>

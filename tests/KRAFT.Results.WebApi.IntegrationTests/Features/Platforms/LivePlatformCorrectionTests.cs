@@ -556,7 +556,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     {
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
-        RackSettings settings = RackSettings.None with { SquatRackHeight = 12, SquatRackPosition = SquatRackPosition.Out };
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 12, SquatRackPosition = SquatRackPosition.Straight };
 
         // Act
         HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings));
