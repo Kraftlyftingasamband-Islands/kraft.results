@@ -61,6 +61,7 @@ internal sealed class CreateNominationHandler(
             NominationErrors.AlreadyRegistered,
             async () =>
             {
+                await NominationWriteLock.AcquireAsync(dbContext, cancellationToken);
                 DateOnly today = DateOnly.FromDateTime(now);
                 Result<Registration> checkResult = await CheckAsync(access, meet, athlete, command, today, cancellationToken);
 

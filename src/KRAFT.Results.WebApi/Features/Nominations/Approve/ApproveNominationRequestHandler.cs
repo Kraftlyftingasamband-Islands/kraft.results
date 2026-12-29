@@ -45,6 +45,7 @@ internal sealed class ApproveNominationRequestHandler(
         ApproveNominationRequestCommand command,
         CancellationToken cancellationToken)
     {
+        await NominationWriteLock.AcquireAsync(dbContext, cancellationToken);
         Result<AnsweredRequest> requestResult = await NominationRequestAnswer.FindAsync(dbContext, access, meetSlug, nominationId, timeProvider, cancellationToken);
 
         if (requestResult.IsFailure)
