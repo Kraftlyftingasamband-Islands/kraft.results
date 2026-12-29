@@ -124,6 +124,8 @@
                 {
                     case ErrorCodes.MeetsRegistrationOpensAfterDeadline:
                         return SaveResult.FailedOn(RegistrationOpening.FieldId, RegistrationOpening.AfterDeadlineMessage(values.StartDate));
+                    case ErrorCodes.MeetsEndDateBeforeStartDate:
+                        return SaveResult.FailedOn(EndDateField.FieldId, EndDateField.BeforeStartMessage);
                     case ErrorCodes.MeetsAgeGroupsRequired:
                         return SaveResult.FailedOn(AgeGroupsField.FieldId, AgeGroupsField.RequiredMessage);
                 }

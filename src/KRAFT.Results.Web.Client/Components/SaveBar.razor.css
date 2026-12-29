@@ -68,6 +68,16 @@
     font-size: var(--text-base);
 }
 
+/* Three buttons and the status do not fit one row of the form column; the status takes its own
+   row so the buttons stay together on the right. */
+.save-bar--two-rows .save-bar-status.is-dirty {
+    flex-basis: 100%;
+}
+
+.save-bar--two-rows {
+    justify-content: flex-end;
+}
+
 @media (max-width: 55.99rem) {
     .save-bar-status {
         inline-size: 100%;
@@ -82,5 +92,14 @@
     .save-bar ::deep .btn-primary {
         flex: 1 1 0;
         padding-inline: 0.5rem;
+    }
+
+    .save-bar--two-rows {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .save-bar--two-rows .save-bar-status.is-dirty {
+        grid-column: 1 / -1;
     }
 }

@@ -1,4 +1,4 @@
-<div class="save-bar">
+<div class="save-bar @(TwoRowsOnPhone ? "save-bar--two-rows" : null)">
     <span class="save-bar-status @(HasUnsavedChanges ? "is-dirty" : null)" role="status">
         @if (HasUnsavedChanges)
         {
@@ -8,6 +8,7 @@
     </span>
     @ChildContent
     <a href="@CancelUrl" class="save-bar-cancel">Hætta við</a>
+    @BeforeSubmit
     <SubmitButton Label="@SubmitLabel" IsLoading="@IsLoading" />
 </div>
 
@@ -21,10 +22,18 @@
     [Parameter, EditorRequired]
     public string SubmitLabel { get; set; } = string.Empty;
 
+    // Four buttons on a phone: two rows of two instead of one cramped row.
+    [Parameter]
+    public bool TwoRowsOnPhone { get; set; }
+
     [Parameter]
     public bool IsLoading { get; set; }
 
     // Extra buttons before "Hætta við"; give them the save-bar-button class to match.
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    // Extra buttons between "Hætta við" and the submit button.
+    [Parameter]
+    public RenderFragment? BeforeSubmit { get; set; }
 }

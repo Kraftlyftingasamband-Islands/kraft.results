@@ -8,6 +8,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -520,6 +521,79 @@ public sealed class EditMeetPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find("#age-groups-error").TextContent.Trim().ShouldBe("Veldu að minnsta kosti einn hóp."));
         cut.Find("#age-groups").GetAttribute("aria-describedby").ShouldBe("age-groups-error");
         cut.FindAll("#meet-form-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsEndDateMessage_WhenApiRefusesEndDate()
+    {
+        // Arrange
+        RegisterHttpClient(putStatus: HttpStatusCode.BadRequest, putErrorCode: ErrorCodes.MeetsEndDateBeforeStartDate);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#end-date-error[role='alert']").TextContent.Trim().ShouldBe("Lokadagsetning má ekki vera á undan dagsetningu."));
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsEndDateMessage_WhenEndDateBeforeStartDate()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#end-date").Change("2023-12-31");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.Find("#end-date-error[role='alert']").TextContent.Trim().ShouldBe("Lokadagsetning má ekki vera á undan dagsetningu.");
+        cut.Find("#end-date").GetAttribute("aria-describedby").ShouldBe("end-date-error");
+    }
+
+    [Fact]
+    public void FocusesEndDate_WhenEndDateBeforeStartDate()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#end-date").Change("2023-12-31");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        string endDateId = cut.FindComponents<InputDate<DateOnly?>>()
+            .Single(c => Equals(c.Instance.AdditionalAttributes?["id"], "end-date"))
+            .Instance.Element.ShouldNotBeNull().Id;
+        JSRuntimeInvocation lastFocus = _context.JSInterop.Invocations
+            .Last(i => i.Identifier == "Blazor._internal.domWrapper.focus");
+        lastFocus.Arguments[0].ShouldBeOfType<ElementReference>().Id.ShouldBe(endDateId);
+    }
+
+    [Fact]
+    public void OffersOnlyOneSaveButton()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Assert
+        cut.FindAll("#meet-save-and-another").ShouldBeEmpty();
+        cut.FindAll(".save-bar button[type='submit']").Count.ShouldBe(1);
     }
 
     [Fact]

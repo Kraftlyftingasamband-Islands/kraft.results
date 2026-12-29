@@ -77,10 +77,53 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
         await page.Locator("#meet-type").SelectOptionAsync(new SelectOptionValue { Label = "Kraftlyftingar" });
         await page.Locator("button[type='submit']").ClickAsync();
 
-        // Assert — should navigate back to /meets on success
+        // Assert — should open the new meet's page on success
         await Expect(page).ToHaveURLAsync(
-            new Regex("/meets$"),
+            new Regex("/meets/e2e-test-meet-[0-9a-f]{32}-2026$"),
             new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
+    [Fact]
+    public async Task SavesTwoMeetsInARow_WithSaveAndAnother()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+
+        await _fixture.LoginAsync(page);
+
+        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
+        await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        string firstTitle = $"E2E Series Meet {Guid.NewGuid():N}";
+        string secondTitle = $"E2E Series Meet {Guid.NewGuid():N}";
+
+        // Act
+        await page.Locator("#title").FillAsync(firstTitle);
+        await page.Locator("#start-date").FillAsync("2026-08-01");
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Vista og skrá annað" }).ClickAsync();
+
+        // Assert
+        await Expect(page.GetByRole(AriaRole.Status).Filter(new LocatorFilterOptions { HasText = "Mót vistað:" }))
+            .ToHaveTextAsync(
+                $"Mót vistað: {firstTitle}, 01.08.2026",
+                new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("#title")).ToBeFocusedAsync();
+        await Expect(page.Locator("#title")).ToHaveValueAsync(string.Empty);
+
+        // Act
+        await page.Locator("#title").FillAsync(secondTitle);
+        await page.Locator("#start-date").FillAsync("2026-08-02");
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Vista og skrá annað" }).ClickAsync();
+
+        // Assert
+        await Expect(page.GetByRole(AriaRole.Status).Filter(new LocatorFilterOptions { HasText = "Mót vistað:" }))
+            .ToHaveTextAsync(
+                $"Mót vistað: {secondTitle}, 02.08.2026",
+                new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("#title")).ToBeFocusedAsync();
+        await Expect(heading).ToBeVisibleAsync();
     }
 
     [Fact]
@@ -105,7 +148,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
         await page.Locator("button[type='submit']").ClickAsync();
 
         await Expect(page).ToHaveURLAsync(
-            new Regex("/meets$"),
+            new Regex("/meets/e2e-duplicate-meet-[0-9a-f]{32}-2026$"),
             new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Act — try to create the same meet again

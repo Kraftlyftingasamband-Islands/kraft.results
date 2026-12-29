@@ -19,7 +19,8 @@
           ErrorMessage="@_errorMessage"
           SubmitLabel="Vista"
           BackUrl="/meets"
-          SuggestsDefaults="true" />
+          SuggestsDefaults="true"
+          OffersSaveAndAnother="true" />
 
 @code {
     private IReadOnlyList<MeetTypeSummary> _meetTypes = [];
@@ -73,6 +74,8 @@
                 {
                     case ErrorCodes.MeetsRegistrationOpensAfterDeadline:
                         return SaveResult.FailedOn(RegistrationOpening.FieldId, RegistrationOpening.AfterDeadlineMessage(values.StartDate));
+                    case ErrorCodes.MeetsEndDateBeforeStartDate:
+                        return SaveResult.FailedOn(EndDateField.FieldId, EndDateField.BeforeStartMessage);
                     case ErrorCodes.MeetsAgeGroupsRequired:
                         return SaveResult.FailedOn(AgeGroupsField.FieldId, AgeGroupsField.RequiredMessage);
                 }
@@ -83,13 +86,31 @@
                 return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
             }
 
-            return SaveResult.Saved;
+            CreatedMeet? created = await ReadCreatedAsync(response);
+
+            return created is { Slug.Length: > 0 }
+                ? SaveResult.SavedAt(new Uri($"/meets/{created.Slug}", UriKind.Relative))
+                : SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
         }
         catch (HttpRequestException)
         {
             return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
         }
     }
+
+    private static async Task<CreatedMeet?> ReadCreatedAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<CreatedMeet>();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private sealed record CreatedMeet(string Slug);
 
     private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
     {
