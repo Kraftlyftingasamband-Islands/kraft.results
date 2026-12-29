@@ -1210,12 +1210,6 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<int>("DayPart")
                         .HasColumnType("int");
 
-                    b.Property<DateTime?>("EquipmentCheckFrom")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("EquipmentCheckTo")
-                        .HasColumnType("datetime2");
-
                     b.Property<int>("MeetId")
                         .HasColumnType("int");
 

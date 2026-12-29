@@ -51,7 +51,7 @@ internal static class PreparationErrors
 
     internal static readonly Error TimesReversed = new(
         ErrorCodes.PreparationTimesReversed,
-        "A weigh-in or equipment check must end after it starts.");
+        "A weigh-in must end after it starts.");
 
     internal static readonly Error ScheduleRegistrationOpen = new(
         ErrorCodes.PreparationRegistrationOpen,
@@ -59,7 +59,7 @@ internal static class PreparationErrors
 
     internal static readonly Error GroupWithoutTime = new(
         ErrorCodes.PreparationGroupWithoutTime,
-        "Every group with lifters needs its start, weigh-in and equipment check times before the schedule is published.");
+        "Every group with lifters needs its start and weigh-in times before the schedule is published.");
 
     internal static readonly Error ScheduleNotPublished = new(
         ErrorCodes.ScheduleNotPublished,

@@ -1,5 +1,6 @@
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Features.Platforms
 
 <section class="schedule" aria-labelledby="dagskra">
     <h2 id="dagskra">Dagskrá</h2>
@@ -7,6 +8,8 @@
     {
         <p class="schedule-updated">Síðast uppfært @DisplayFormat.Date(updatedAt) kl. @DisplayFormat.Time(updatedAt)</p>
     }
+
+    <p class="schedule-equipment-check">@PreparationMessages.EquipmentCheck</p>
 
     @if (_isSplit)
     {
@@ -67,13 +70,6 @@
                             <div>
                                 <dt>Vigtun</dt>
                                 <dd>@weighIn</dd>
-                            </div>
-                        }
-                        @if (Range(group.Times.EquipmentCheckFrom, group.Times.EquipmentCheckTo) is { } equipmentCheck)
-                        {
-                            <div>
-                                <dt>Búnaðarskoðun</dt>
-                                <dd>@equipmentCheck</dd>
                             </div>
                         }
                     </dl>

@@ -25,7 +25,7 @@ internal static class ChangeGroupTimesEndpoint
                 failure: PreparationErrorResults.ToHttpResult);
         })
         .WithName(Name)
-        .WithSummary("Changes a group's start, weigh-in and equipment check times.")
+        .WithSummary("Changes a group's start and weigh-in times.")
         .WithDescription("A changed start of the first group of a platform's part of the day moves the part's other times and suggests the empty ones. Open to an admin, and to a meet operator up to the meet's last day. An international meet answers 409.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)

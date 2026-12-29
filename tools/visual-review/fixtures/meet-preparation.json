@@ -74,9 +74,7 @@
       "times": {
         "startsAt": "2025-03-15T11:00:00",
         "weighInFrom": "2025-03-15T09:00:00",
-        "weighInTo": "2025-03-15T10:30:00",
-        "equipmentCheckFrom": "2025-03-15T09:15:00",
-        "equipmentCheckTo": "2025-03-15T10:30:00"
+        "weighInTo": "2025-03-15T10:30:00"
       }
     },
     {
@@ -160,9 +158,7 @@
       "times": {
         "startsAt": "2025-03-15T11:45:00",
         "weighInFrom": "2025-03-15T09:00:00",
-        "weighInTo": "2025-03-15T10:30:00",
-        "equipmentCheckFrom": "2025-03-15T09:15:00",
-        "equipmentCheckTo": "2025-03-15T10:30:00"
+        "weighInTo": "2025-03-15T10:30:00"
       }
     },
     {
@@ -239,9 +235,7 @@
       "times": {
         "startsAt": "2025-03-15T13:30:00",
         "weighInFrom": "2025-03-15T11:30:00",
-        "weighInTo": "2025-03-15T13:00:00",
-        "equipmentCheckFrom": "2025-03-15T11:45:00",
-        "equipmentCheckTo": "2025-03-15T13:00:00"
+        "weighInTo": "2025-03-15T13:00:00"
       }
     }
   ],

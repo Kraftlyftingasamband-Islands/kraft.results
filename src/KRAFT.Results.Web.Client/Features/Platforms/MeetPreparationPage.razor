@@ -71,6 +71,11 @@ else
         <p class="prep-error" role="alert">@_error</p>
     }
 
+    @if (_preparation.Groups.Count > 0)
+    {
+        <p class="prep-equipment-check">@PreparationMessages.EquipmentCheck</p>
+    }
+
     <div class="prep-groups">
         @foreach (PreparationGroup group in _preparation.Groups)
         {
@@ -110,12 +115,6 @@ else
                         <span class="prep-times-dash" aria-hidden="true">–</span>
                         <input type="time" class="prep-time" aria-label="Vigtun til" value="@TimeValue(group.Times.WeighInTo)" disabled="@_busy"
                                @onchange="e => ChangeTimeAsync(group, GroupTime.WeighInTo, e)" />
-                        <span class="prep-times-label">Búnaðarskoðun</span>
-                        <input type="time" class="prep-time" aria-label="Búnaðarskoðun frá" value="@TimeValue(group.Times.EquipmentCheckFrom)" disabled="@_busy"
-                               @onchange="e => ChangeTimeAsync(group, GroupTime.EquipmentCheckFrom, e)" />
-                        <span class="prep-times-dash" aria-hidden="true">–</span>
-                        <input type="time" class="prep-time" aria-label="Búnaðarskoðun til" value="@TimeValue(group.Times.EquipmentCheckTo)" disabled="@_busy"
-                               @onchange="e => ChangeTimeAsync(group, GroupTime.EquipmentCheckTo, e)" />
                     </div>
                 </div>
                 @if (group.Lifters.Count == 0)
@@ -357,9 +356,7 @@ else
         ChangeGroupTimesCommand command = new(
             field == GroupTime.StartsAt ? changed : times.StartsAt,
             field == GroupTime.WeighInFrom ? changed : times.WeighInFrom,
-            field == GroupTime.WeighInTo ? changed : times.WeighInTo,
-            field == GroupTime.EquipmentCheckFrom ? changed : times.EquipmentCheckFrom,
-            field == GroupTime.EquipmentCheckTo ? changed : times.EquipmentCheckTo);
+            field == GroupTime.WeighInTo ? changed : times.WeighInTo);
 
         return SendAsync(() => HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/groups/{group.GroupId}/times", command));
     }
@@ -368,9 +365,7 @@ else
     {
         GroupTime.StartsAt => times.StartsAt,
         GroupTime.WeighInFrom => times.WeighInFrom,
-        GroupTime.WeighInTo => times.WeighInTo,
-        GroupTime.EquipmentCheckFrom => times.EquipmentCheckFrom,
-        _ => times.EquipmentCheckTo,
+        _ => times.WeighInTo,
     };
 
     private static string TimeValue(DateTime? time) => time is DateTime value ? DisplayFormat.Time(value) : string.Empty;
@@ -415,8 +410,6 @@ else
         StartsAt,
         WeighInFrom,
         WeighInTo,
-        EquipmentCheckFrom,
-        EquipmentCheckTo,
     }
 
     private sealed record class Moving(string Label, IReadOnlyList<string> AthleteSlugs, PreparationLifter? Lifter);

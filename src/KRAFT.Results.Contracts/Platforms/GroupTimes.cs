@@ -4,6 +4,4 @@ namespace KRAFT.Results.Contracts.Platforms;
 public sealed record class GroupTimes(
     DateTime? StartsAt,
     DateTime? WeighInFrom,
-    DateTime? WeighInTo,
-    DateTime? EquipmentCheckFrom,
-    DateTime? EquipmentCheckTo);
+    DateTime? WeighInTo);

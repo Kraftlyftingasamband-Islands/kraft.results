@@ -9,6 +9,9 @@ internal static class PreparationMessages
 {
     internal const string SaveFailed = "Ekki tókst að vista. Reyndu aftur.";
 
+    // Shown on "Holl og tímar" and in "Dagskrá" on the meet page: the check has no time of its own (DOMAIN.md § Schedule).
+    internal const string EquipmentCheck = "Búnaðarskoðun fyrir eða á meðan á vigtun stendur";
+
     // Publishing the schedule answers with its own messages; RegistrationOpen means something else there.
     internal const string GroupWithoutTimeCode = ErrorCodes.PreparationGroupWithoutTime;
 
