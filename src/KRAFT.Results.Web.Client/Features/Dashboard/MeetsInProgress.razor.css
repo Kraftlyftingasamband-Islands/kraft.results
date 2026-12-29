@@ -20,3 +20,8 @@
         padding-inline: 0.5rem;
     }
 }
+
+/* First on the front page, so the heading takes no space above it. */
+.meets-in-progress .claims-heading {
+    margin-block-start: 0;
+}

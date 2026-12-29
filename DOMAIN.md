@@ -567,7 +567,7 @@ Who sees what:
 | Admin | international | M U B | M U B | M U B |
 
 - An opening date counts whether it is past or still ahead. A registration is an active one (`ActiveNominations`): withdrawn and removed ones and unanswered requests do not count. A club's own are those whose lifter's history gives the club on the meet's start date, as in "Næstu mót" (§ Registration). A club admin's club comes from the `ClubAdmin` record, never from the token (`docs/adr/0007-club-admin-rights-from-database.md`), and the answer says nothing about other clubs' registrations.
-- A meet with no platform that has a group shows no "Pallur" link; with one platform the label is still "Pallur 1". The platforms are those of the "Skjáir" card (§ Displays), one query. Outside the meet days the operator screen answers 409 `Platforms.MeetNotOngoing`, so the links are hidden then.
+- A meet with no platform that has a group shows no "Pallur" link; with one platform the label is still "Pallur 1". The platforms are those of the "Skjáir" card (§ Displays), one query, and the rule that shows them only on the meet days is shared with "Mót í vinnslu" (§ Meets in progress). Outside the meet days the operator screen answers 409 `Platforms.MeetNotOngoing`, so the links are hidden then.
 - The meet's category makes no difference: a deadlift-only or bench-only meet has the same links.
 - Someone with several roles sees every link any of them gives, in the order above; an admin who administers a club sees the admin's. The days are those of `MeetDays` (§ Ongoing meet), against the server's UTC date.
 - `GET /meets/{slug}/management` (`MeetManagement`: `ShowsRegistrations`, `ShowsPreparation` for both "Holl og tímar" and "Vigtun", `Platforms`, `ShowsResultsEntry`, `ShowsEdit`) answers any signed-in user; one who may open none of the pages gets every value false and no platforms. Without a sign-in it answers 401, and an unknown meet 404 `Meets.NotFound`. It cannot be part of the anonymous `MeetDetails`, because who is registered is not public while registration is open. The rules live on the server; the client compares no dates or roles.
@@ -596,6 +596,38 @@ The dashboard's recent-meets list shows only past meets (`StartDate <= today`) t
 The meets page's **"Nýjustu úrslit"** uses the same published-and-has-actual-results rule and order, with its own date filter: the meet's last day is before today (§ Ongoing meet). So the dashboard can already show a multi-day meet's results while `/meets` still marks it "Í gangi".
 
 The same rule selects the **spotlight meet** (the newest eligible meet) and the **previous meets** (the next three). Eligible meets are ordered by `StartDate` descending, then `MeetId` descending, so two meets on the same date have a stable order.
+
+### Meets in progress
+
+Admins and Mótsstjórar see **"Mót í vinnslu"** first on the front page, above the notices of waiting requests: each meet that needs work now, with its status as a pill and links straight to the job. The first matching row decides. "Lifters" are active registrations (`ActiveNominations`) or participations.
+
+| # | Meet | Status | Links | Admin | Mótsstjóri |
+|---|---|---|---|---|---|
+| 1 | Domestic, held today (first through last day) | "Í gangi" | "Vigtun" and one "Pallur {n}" per platform with a group | yes | yes |
+| 2 | International, held today | "Í gangi" | "Skrá úrslit" | yes | no |
+| 3 | Finished at most 30 days ago, has lifters, and has no participation or one without an attempt | "Úrslit vantar" | "Skrá úrslit" | yes | no |
+| 4 | Finished at most 30 days ago, every participation has an attempt, results not published | "Úrslit eru ekki birt" | "Skrá úrslit" | yes | no |
+| 5 | Domestic, not started, with an opening date, registration closed | "Skráningu lauk {date}" | "Holl og tímar" | yes | yes |
+| 6 | Domestic, open for registration | "Skráning opin til {date}" | "Skráningar" | yes | no |
+
+These meets match no row and are not listed:
+
+| Meet | Why |
+|---|---|
+| Not started, and its opening date is still ahead | nothing to do yet |
+| Domestic, not started, without an opening date, also when it has registrations or groups | it takes no registrations; it is listed on its first day |
+| International, not started | it takes no registrations and is not prepared here |
+| Finished, with no lifters | there is nothing to enter |
+| Finished, published, and every participation has an attempt | done |
+| Finished more than 30 days ago | an old meet must not stay in the list for good |
+
+- Rows 1, 2, 5 and 6 list the meet whether or not anyone is registered, and whatever its publishing switches say; "Birta í mótaskrá" never matters. Rows 3 and 4 hold for domestic and international meets. The 30 days count from the last day, the 30th included.
+- Row 3 wins over row 4: a meet with an attempt missing reads "Úrslit vantar" also when its results are not published. A participation has an attempt when it has at least one recorded attempt, so a lifter whose lifts all failed counts (§ Has actual results). A registered lifter without a participation does not keep a finished meet in the list once at least one lifter has a participation, since no-shows never get one. A meet left incomplete on purpose stays until its 30 days have passed.
+- A domestic meet held today without a platform that has a group has only "Vigtun". The "Pallur" numbers are those of the meet bar (§ Meet bar), the same code.
+- Registration opens and closes as in § Registration opening and championships; `{date}` is the day it closes (`RegistrationDeadlines`). Days are the server's UTC date, with `MeetDays` for the first and last day (§ Ongoing meet). Someone who is both admin and Mótsstjóri sees the admin's list.
+- **Order:** meets held today, then finished ones, then those not started; within each, by start date and then meet id.
+- `GET /meets/in-progress` answers 200 with a list of `MeetInProgress` (`Slug`, `Title`, `StartDate`, `EndDate` null for a one-day meet, `IsInternational`, `Status` as `MeetProgress`, and `Platforms`, numbers only for row 1), empty when there is none. It is open to the roles `Admin` and `MeetOperator`; others get 403, and 401 without a sign-in. It cannot be part of the anonymous `GET /dashboard`, which is the same for everyone.
+- Each row has the title linked to the meet page, the date as `dd.MM.yyyy` ("09.03.2027 - 14.03.2027" for several days), the status ("Í gangi" in the primary colour, "Úrslit vantar" and "Úrslit eru ekki birt" in the waiting colour, the other two neutral) and the links as buttons, in the same tab. With an empty list, while it loads or when the request fails, the front page shows no heading and no message. Visitors and users without either role see nothing and send no request. The list is read when the page opens.
 
 ### Season year
 
@@ -816,6 +848,7 @@ A **meet operator** ("Mótsstjóri", role `MeetOperator`) is a person at the sco
 
 - **Meet access** — for a meet, an admin always passes. A meet operator passes while the server's UTC date is on or before the meet's last day (the end date, or the start date when the end date is unset, as in § Ongoing meet); after that day they get 403 `MeetOperators.MeetEnded`. Anyone else gets 403 `MeetOperators.Forbidden`. An admin who is also a meet operator keeps every admin right after the meet ends.
 - **What a meet operator may do** — prepare a domestic meet on `/meets/{slug}/prepare` (§ Groups and platforms) and weigh its lifters in on `/meets/{slug}/weigh-in` (§ Weigh-in), read the lifters awaiting weigh-in (`GET /meets/{slug}/nominations/awaiting-weigh-in`), for any meet, and weigh in a lifter (`POST /meets/{meetId}/participants`), only one with an active registration in a domestic meet; any other lifter, or any lifter of an international meet, answers 403 `MeetOperators.Forbidden`. Every other admin endpoint, such as changing a meet (`PUT /meets/{slug}`) and the results entry page, stays admin only.
+- **"Mót í vinnslu"** — on the front page a meet operator sees rows 1 and 5 of § Meets in progress only: domestic meets held today, with "Vigtun" and "Pallur {n}", and domestic meets whose registration has closed, with "Holl og tímar". Never "Skráningar" or "Skrá úrslit".
 - **Removal** — roles live in the login token, so removing the role takes effect when the token is renewed or runs out, at most 60 minutes later (§ Login renewal).
 
 ### Login attempt limits

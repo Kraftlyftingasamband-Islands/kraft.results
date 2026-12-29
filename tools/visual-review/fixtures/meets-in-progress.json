@@ -1,0 +1,47 @@
+[
+  {
+    "slug": "visual-review-live",
+    "title": "Byrjendamót",
+    "startDate": "2026-12-29",
+    "endDate": null,
+    "isInternational": false,
+    "status": 0,
+    "platforms": [1, 2]
+  },
+  {
+    "slug": "visual-review-meet",
+    "title": "Bikarmót í bekkpressu",
+    "startDate": "2026-12-19",
+    "endDate": null,
+    "isInternational": false,
+    "status": 1,
+    "platforms": []
+  },
+  {
+    "slug": "visual-review-international",
+    "title": "Íslandsmeistaramót í bekkpressu",
+    "startDate": "2026-12-12",
+    "endDate": "2026-12-13",
+    "isInternational": false,
+    "status": 2,
+    "platforms": []
+  },
+  {
+    "slug": "visual-review-registered",
+    "title": "Bikarmeistaramót í klassískum kraftlyftingum",
+    "startDate": "2027-01-16",
+    "endDate": null,
+    "isInternational": false,
+    "status": 3,
+    "platforms": []
+  },
+  {
+    "slug": "visual-review-upcoming",
+    "title": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum",
+    "startDate": "2027-02-06",
+    "endDate": null,
+    "isInternational": false,
+    "status": 4,
+    "platforms": []
+  }
+]
