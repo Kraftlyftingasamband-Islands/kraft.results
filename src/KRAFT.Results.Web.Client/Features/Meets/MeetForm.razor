@@ -8,7 +8,7 @@
 
 <UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
 
-<EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmit" FormName="meet-form" class="meet-form">
+<EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="HandleInvalidSubmit" FormName="meet-form" class="meet-form">
     <DataAnnotationsValidator />
 
     @if (_savedMessage is not null)
@@ -320,7 +320,8 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<MeetTypeSummary> MeetTypes { get; set; } = [];
 
-    // Once the meet is saved the form leaves for BackUrl, without a leave warning.
+    // Once the meet is saved the form leaves, without a leave warning, for SaveResult.OpenUrl when
+    // set and otherwise BackUrl; after "Vista og skrá annað" it stays on the page.
     [Parameter, EditorRequired]
     public Func<MeetFormValues, Task<SaveResult>> OnSubmit { get; set; } = _ => Task.FromResult(SaveResult.Saved);
 
@@ -695,6 +696,10 @@
     };
 
     private Task HandleValidSubmit() => Submit(saveAndAnother: false);
+
+    // EditForm re-renders only itself on an invalid submit, so OnAfterRenderAsync would not
+    // move focus to the refused field until the form's next render.
+    private void HandleInvalidSubmit() => StateHasChanged();
 
     private async Task HandleSaveAndAnother()
     {

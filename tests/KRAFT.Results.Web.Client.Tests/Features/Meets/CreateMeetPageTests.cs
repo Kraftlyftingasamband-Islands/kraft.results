@@ -8,9 +8,11 @@ using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Web.Client.Components;
 using KRAFT.Results.Web.Client.Features.Meets;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -505,6 +507,47 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("#end-date").GetAttribute("aria-describedby").ShouldBe("end-date-error");
         cut.Find("#end-date").GetAttribute("aria-invalid").ShouldBe("true");
         _sentCommand.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FocusesEndDate_WhenEndDateBeforeStartDate(bool saveAndAnother)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        cut.Find("#end-date").Change("2025-06-14");
+
+        // Act
+        if (saveAndAnother)
+        {
+            cut.Find("#meet-save-and-another").Click();
+        }
+        else
+        {
+            cut.Find("form").Submit();
+        }
+
+        // Assert
+        LastFocusedElementId().ShouldBe(EndDateElementId(cut));
+    }
+
+    [Fact]
+    public void FocusesTitle_AfterSaveAndAnother()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+
+        // Act
+        cut.Find("#meet-save-and-another").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("p[role='status']"));
+        LastFocusedElementId().ShouldBe(TitleElementId(cut));
     }
 
     [Theory]
@@ -1310,10 +1353,27 @@ public sealed class CreateMeetPageTests : IDisposable
     private static string[] EffectLines(IRenderedComponent<CreateMeetPage> cut) =>
         [.. cut.FindAll("#meet-preview .effects-list li").Select(l => l.TextContent.Trim())];
 
+    private static string TitleElementId(IRenderedComponent<CreateMeetPage> cut) =>
+        cut.FindComponent<LiveInputText>().Instance.Element.ShouldNotBeNull().Id;
+
+    private static string EndDateElementId(IRenderedComponent<CreateMeetPage> cut) =>
+        cut.FindComponents<InputDate<DateOnly?>>()
+            .Single(c => Equals(c.Instance.AdditionalAttributes?["id"], "end-date"))
+            .Instance.Element.ShouldNotBeNull().Id;
+
     private static void FillRequiredFields(IRenderedComponent<CreateMeetPage> cut)
     {
         cut.Find("#title").Input("Bikarmót");
         cut.Find("#start-date").Change("2025-06-15");
+    }
+
+    private string LastFocusedElementId()
+    {
+        IReadOnlyList<JSRuntimeInvocation> focusCalls = _context.JSInterop.Invocations
+            .Where(i => i.Identifier == "Blazor._internal.domWrapper.focus")
+            .ToList();
+        focusCalls.ShouldNotBeEmpty();
+        return focusCalls[^1].Arguments[0].ShouldBeOfType<ElementReference>().Id;
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
