@@ -9,6 +9,10 @@ internal static class OperatorText
 {
     internal const string ConnectionLost = "Samband rofið. Ekkert skráist fyrr en það kemst aftur á. Reyni aftur sjálfkrafa.";
 
+    // The order the positions are listed in, which is not the order of the enum numbers.
+    internal static IReadOnlyList<SquatRackPosition> Positions { get; } =
+        [SquatRackPosition.Straight, SquatRackPosition.In, SquatRackPosition.LeftIn, SquatRackPosition.RightIn];
+
     internal static string LiftName(Discipline discipline) => discipline switch
     {
         Discipline.Squat => "Hnébeygja",
@@ -21,7 +25,7 @@ internal static class OperatorText
     internal static string Position(SquatRackPosition? position) => position switch
     {
         SquatRackPosition.In => "Inn",
-        SquatRackPosition.Out => "Út",
+        SquatRackPosition.Straight => "Bein",
         SquatRackPosition.LeftIn => "Vinstri inn",
         SquatRackPosition.RightIn => "Hægri inn",
         _ => "–",
@@ -44,7 +48,7 @@ internal static class OperatorText
 
     internal static string SecondSetting(RackSettings settings, Discipline discipline) => discipline switch
     {
-        Discipline.Squat => Position(settings.SquatRackPosition),
+        Discipline.Squat => Position(settings.ShownSquatRackPosition),
         Discipline.Bench => Number(settings.BenchSafetyHeight),
         _ => string.Empty,
     };
@@ -57,9 +61,9 @@ internal static class OperatorText
         if (discipline == Discipline.Squat)
         {
             Add(parts, settings.SquatRackHeight, "Statíf");
-            if (settings.SquatRackPosition is not null)
+            if (settings.ShownSquatRackPosition is not null)
             {
-                parts.Add(Position(settings.SquatRackPosition).ToLower(CultureInfo.GetCultureInfo("is-IS")));
+                parts.Add(Position(settings.ShownSquatRackPosition).ToLower(CultureInfo.GetCultureInfo("is-IS")));
             }
 
             AddNote(parts, settings.SquatNote);
@@ -67,8 +71,13 @@ internal static class OperatorText
         else if (discipline == Discipline.Bench)
         {
             Add(parts, settings.BenchRackHeight, "Statíf");
-            Add(parts, settings.BenchSafetyHeight, "Öryggi");
-            Add(parts, settings.BenchBlocksCm, "Kubbar");
+            Add(parts, settings.BenchSafetyHeight, "öryggi");
+
+            if (settings.BenchBlocksCm is int blocks)
+            {
+                parts.Add($"blokkir {blocks.ToString(CultureInfo.InvariantCulture)}\u00a0cm");
+            }
+
             AddNote(parts, settings.BenchNote);
         }
 

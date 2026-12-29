@@ -61,6 +61,57 @@ public sealed class PlatformOperatorPageTests : IDisposable
     }
 
     [Fact]
+    public void OffersTheFourPositionsInOrder_StartingOnBein_InTheRackDialog()
+    {
+        // Arrange
+        _api.Current = State(position: new PlatformPosition(2, DayPart.First, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-others .op-link").HasAttribute("disabled").ShouldBeFalse(), Patience);
+
+        // Act
+        cut.Find(".op-others .op-link").Click();
+
+        // Assert
+        cut.FindAll(".op-dialog-heading").Select(h => h.TextContent).ShouldContain("Hnébeygjustatíf");
+        AngleSharp.Dom.IElement select = cut.Find(".op-dialog-rack > label:not(.op-dialog-rack-lift) select");
+        select.QuerySelectorAll("option").Select(o => o.TextContent).ShouldBe(["Bein", "Inn", "Vinstri inn", "Hægri inn"]);
+        select.QuerySelectorAll("option").Single(o => o.HasAttribute("selected")).TextContent.ShouldBe("Bein");
+    }
+
+    [Theory]
+    [InlineData(14, null, "Bein", "Statíf 14, bein")]
+    [InlineData(null, SquatRackPosition.Straight, "–", "")]
+    [InlineData(11, SquatRackPosition.LeftIn, "Vinstri inn", "Statíf 11, vinstri inn")]
+    public void ShowsTheShownPosition_InTheLineAndThePositionColumn(int? height, SquatRackPosition? position, string column, string line)
+    {
+        // Arrange
+        RackSettings settings = RackSettings.None with { SquatRackHeight = height, SquatRackPosition = position };
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), settings);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("tr.op-row--current td").Count.ShouldBe(8), Patience);
+        cut.FindAll("tr.op-row--current td")[6].TextContent.ShouldBe(column);
+        cut.Find(".op-current .op-muted").TextContent.ShouldBe(line);
+    }
+
+    [Fact]
+    public void WritesTheBenchSettingsInLowerCaseWithBlocksInCentimetres_UnderTheCurrentLifter()
+    {
+        // Arrange
+        RackSettings settings = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4, BenchBlocksCm = 5 };
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Bench, 1), settings);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-current .op-muted").TextContent.ShouldBe("Statíf 8, öryggi 4, blokkir 5 cm"), Patience);
+    }
+
+    [Fact]
     public void SavesACorrectionOfAFinishedGroupsAttempt_ForThatLifter()
     {
         // Arrange
@@ -97,8 +148,9 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.FindAll(".op-dialog-actions button").Select(b => b.TextContent).ShouldBe(["Loka"]);
     }
 
-    private static PlatformState State(PlatformPosition? position)
+    private static PlatformState State(PlatformPosition? position, RackSettings? lifterSettings = null)
     {
+        RackSettings settings = lifterSettings ?? RackSettings.None;
         PlatformTableRow finished = new(
             11,
             4,
@@ -107,14 +159,14 @@ public sealed class PlatformOperatorPageTests : IDisposable
             RackSettings.None,
             Withdrawn: false,
             [new PlatformMarkedAttempt(Discipline.Squat, 1, 100m, true), new PlatformMarkedAttempt(Discipline.Squat, 2, 105m, true), new PlatformMarkedAttempt(Discipline.Squat, 3, 107.5m, false)]);
-        PlatformTableRow lifting = new(12, 7, "Bergdís", [new PlatformAttemptCell(1, 80m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)], RackSettings.None, Withdrawn: false, []);
+        PlatformTableRow lifting = new(12, 7, "Bergdís", [new PlatformAttemptCell(1, 80m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)], settings, Withdrawn: false, []);
 
         return new PlatformState(
             Slug,
             "Running Meet",
             1,
             position,
-            position is null ? null : new PlatformLifter(12, "Bergdís", 7, 80m, IsWeightGiven: false, RackSettings.None),
+            position is null ? null : new PlatformLifter(12, "Bergdís", 7, 80m, IsWeightGiven: false, settings),
             null,
             [],
             [],

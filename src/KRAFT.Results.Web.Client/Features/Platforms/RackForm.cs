@@ -20,7 +20,7 @@ internal sealed class RackForm
     internal static RackForm From(RackSettings settings) => new()
     {
         Height = Text(settings.SquatRackHeight),
-        Position = settings.SquatRackPosition?.ToString(),
+        Position = (settings.SquatRackPosition ?? SquatRackPosition.Straight).ToString(),
         Safety = Text(settings.BenchSafetyHeight),
         Blocks = Text(settings.BenchBlocksCm),
     };

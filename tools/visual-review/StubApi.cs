@@ -364,7 +364,7 @@ static System.Text.Json.Nodes.JsonObject DisplayLifter(int id, string name, stri
     };
 }
 
-// Squat position: 0 Inn, 1 Út, 2 Vinstri inn, 3 Hægri inn. Discipline: 1 squat, 2 bench press, 3 deadlift.
+// Squat position: 0 Inn, 1 Bein, 2 Vinstri inn, 3 Hægri inn. Discipline: 1 squat, 2 bench press, 3 deadlift.
 static System.Text.Json.Nodes.JsonObject Rack(int? squat = null, int? position = null, string? squatNote = null, int? bench = null, int? safety = null, int? blocks = null, string? benchNote = null) =>
     new()
     {

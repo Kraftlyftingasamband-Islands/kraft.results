@@ -1,0 +1,45 @@
+@using KRAFT.Results.Contracts.Platforms
+
+@* A squat rack seen from behind the lifter: the lifter's left is the left of the picture. Leaning uprights take the
+   accent from --rack-in. The position's text always stands beside it, so the picture is hidden from screen readers. *@
+<svg class="@Class" viewBox="@(ShowSides ? "0 0 120 86" : "0 0 120 68")" aria-hidden="true" style="display:block;overflow:visible">
+    <g fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round">
+        <path opacity=".45" d="M4 22 H116" stroke-width="4" />
+        <path opacity=".45" d="M8 8 V36 M112 8 V36" stroke-width="7" />
+        <g class="rack-left" style="@LeftStyle"><path d="@LeftPath" /><path d="M19 62 H45" /></g>
+        <g class="rack-right" style="@RightStyle"><path d="@RightPath" /><path d="M75 62 H101" /></g>
+    </g>
+    @if (ShowSides)
+    {
+        @((MarkupString)Letters)
+    }
+</svg>
+
+@code {
+    private const string Letters =
+        "<text x=\"32\" y=\"84\" text-anchor=\"middle\" fill=\"currentColor\" font-size=\"21\" font-weight=\"700\">V</text>" +
+        "<text x=\"88\" y=\"84\" text-anchor=\"middle\" fill=\"currentColor\" font-size=\"21\" font-weight=\"700\">H</text>";
+
+    private const string Accent = "stroke:var(--rack-in, var(--color-primary))";
+
+    [Parameter, EditorRequired]
+    public SquatRackPosition Position { get; set; }
+
+    [Parameter]
+    public bool ShowSides { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    private bool LeftLeans => Position is SquatRackPosition.In or SquatRackPosition.LeftIn;
+
+    private bool RightLeans => Position is SquatRackPosition.In or SquatRackPosition.RightIn;
+
+    private string? LeftStyle => LeftLeans ? Accent : null;
+
+    private string? RightStyle => RightLeans ? Accent : null;
+
+    private string LeftPath => LeftLeans ? "M32 62 L50 12" : "M32 62 L32 12";
+
+    private string RightPath => RightLeans ? "M88 62 L70 12" : "M88 62 L88 12";
+}
