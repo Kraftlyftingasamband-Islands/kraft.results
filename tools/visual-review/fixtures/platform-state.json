@@ -97,7 +97,7 @@
       "participationId": 1009,
       "name": "Logi Sverrisson",
       "lotNo": 9,
-      "weight": 220,
+      "weight": 220.25,
       "isWeightGiven": false,
       "settings": {
         "squatRackHeight": null,
@@ -440,7 +440,7 @@
         },
         {
           "round": 2,
-          "weight": 220,
+          "weight": 220.25,
           "good": null
         },
         {

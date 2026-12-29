@@ -1,9 +1,20 @@
 // Keys of the operator screen: space for the first button, G for "Gild", O for "Ógild", Enter to save a weight. They
 // work while a weight field has focus and do nothing while another text field, a link or a dialog has it, or while the
-// connection is lost; on a link the browser's own keys run, so Enter follows it. Ctrl+Z (Cmd+Z) is "Afturkalla" only outside text fields and dialogs, where the browser's own
-// undo of the typing runs instead. A key held down acts once.
+// connection is lost; on a link the browser's own keys run, so Enter follows it. Escape closes the table's open weight
+// field. Ctrl+Z (Cmd+Z) is "Afturkalla" outside dialogs and text fields, and in a weight field nothing has been typed in
+// since it appeared; once typed in, the browser's own undo of the typing runs for as long as the field is there.
+// A key held down acts once.
 let page = null;
 let root = null;
+
+// The weight fields typed in since they appeared; a new field is a new element, so it starts untouched.
+const typedIn = new WeakSet();
+
+function onInput(event) {
+    if (event.target instanceof HTMLInputElement && event.target.hasAttribute("data-weight")) {
+        typedIn.add(event.target);
+    }
+}
 
 const actions = { " ": "primary", g: "good", o: "bad" };
 
@@ -16,7 +27,13 @@ function onKeyDown(event) {
     const target = document.activeElement;
 
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key === "z") {
-        if (target && (target.closest("dialog") || target.matches("input, textarea, select, [contenteditable=''], [contenteditable='true']"))) {
+        const untouchedWeight = target instanceof HTMLInputElement && target.hasAttribute("data-weight") && !typedIn.has(target);
+
+        if (target && !untouchedWeight && (target.closest("dialog") || target.matches("input, textarea, select, [contenteditable=''], [contenteditable='true']"))) {
+            return;
+        }
+
+        if (target && untouchedWeight && target.closest("dialog")) {
             return;
         }
 
@@ -38,6 +55,19 @@ function onKeyDown(event) {
     }
 
     if (!weightField && target && target.matches("input, textarea, select, [contenteditable=''], [contenteditable='true'], a[href]")) {
+        return;
+    }
+
+    if (key === "Enter" && event.repeat && target instanceof HTMLButtonElement && target.hasAttribute("data-weight-cell")) {
+        event.preventDefault();
+        return;
+    }
+
+    if (key === "Escape" && weightField && weightField.hasAttribute("data-table-weight")) {
+        event.preventDefault();
+        if (!isOffline()) {
+            page.invokeMethodAsync("CancelTableWeightAsync", weightField.dataset.weight);
+        }
         return;
     }
 
@@ -69,11 +99,15 @@ function isOffline() {
 export function attach(dotNetPage, element) {
     page = dotNetPage;
     root = element;
-    document.addEventListener("keydown", onKeyDown);
+    // Capture runs before the layout's document listeners, whose Escape moves focus to the user menu unless the key
+    // was already handled.
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("input", onInput, true);
 }
 
 export function detach() {
-    document.removeEventListener("keydown", onKeyDown);
+    document.removeEventListener("keydown", onKeyDown, true);
+    document.removeEventListener("input", onInput, true);
     page = null;
     root = null;
 }
@@ -83,6 +117,23 @@ export function leaveBar() {
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.closest("nav.meet-bar")) {
         active.blur();
+    }
+}
+
+// Focuses and selects the table's open weight field.
+export function focusField(key) {
+    const field = document.querySelector(`input[data-table-weight][data-weight="${key}"]`);
+    if (field) {
+        field.focus();
+        field.select();
+    }
+}
+
+// Focuses the table button of a weight, when it is still there.
+export function focusCell(key) {
+    const button = document.querySelector(`button[data-weight-cell="${key}"]`);
+    if (button) {
+        button.focus();
     }
 }
 

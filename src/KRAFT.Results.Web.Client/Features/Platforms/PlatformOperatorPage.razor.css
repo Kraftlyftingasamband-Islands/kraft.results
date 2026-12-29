@@ -271,6 +271,57 @@ kbd {
     color: var(--color-text-secondary);
 }
 
+.op-at-edit {
+    border: 0;
+    background: var(--color-white);
+    font: inherit;
+    font-weight: 600;
+    cursor: text;
+    box-shadow: inset 0 0 0 1px #8b929e;
+}
+
+.op-at-edit:hover {
+    color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.op-cell-input {
+    width: 4.6rem;
+    font-size: var(--text-md);
+    padding: 0.2rem 0.4rem;
+}
+
+.op-table .op-edit td {
+    background: #fffbeb;
+    border-top: 0;
+    padding: 0;
+    text-align: start;
+    white-space: normal;
+}
+
+.op-edit-body {
+    position: sticky;
+    left: 0;
+    box-sizing: border-box;
+    width: min(100%, calc(100cqi - 2px));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.35rem 1rem 0.75rem;
+}
+
+.op-edit-body .op-warn {
+    flex: 1 1 16rem;
+}
+
+.op-edit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
 /* Holds the hidden column labels, so they scroll with their table instead of widening the page. */
 .op-scroll {
     position: relative;
@@ -529,7 +580,8 @@ kbd {
     }
 
     .op-actions kbd,
-    .op-next kbd {
+    .op-next kbd,
+    .op-edit kbd {
         display: none;
     }
 }

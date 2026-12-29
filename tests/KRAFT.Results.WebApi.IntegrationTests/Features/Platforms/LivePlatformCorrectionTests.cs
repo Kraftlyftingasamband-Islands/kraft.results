@@ -373,7 +373,103 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Deadlift, 3, 137.5m));
 
         // Assert
-        await ShouldWarnAsync(response, "Ekki má breyta 3. tilraun aftur.");
+        await ShouldWarnAsync(response, "Ekki má breyta þyngd eftir að stöngin er tilbúin.");
+    }
+
+    [Fact]
+    public async Task RequestWeight_Warns_WhenTheWeightIsChangedOnceTheBarIsReadyInRound1()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "bar-ready", Slot(await ReadAsync(meet)))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m));
+
+        // Assert
+        await ShouldWarnAsync(response, "Ekki má breyta þyngd eftir að stöngin er tilbúin.");
+    }
+
+    [Fact]
+    public async Task RequestWeight_Warns_WhenTheWeightIsChangedOnceTheBarIsReadyInRound2()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 105m))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "bar-ready", Slot(await ReadAsync(meet)))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 107.5m));
+
+        // Assert
+        await ShouldWarnAsync(response, "Ekki má breyta þyngd eftir að stöngin er tilbúin.");
+    }
+
+    [Fact]
+    public async Task RequestWeight_Warns_WhenAGivenWeightIsChangedOnceTheBarIsReady()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "bar-ready", Slot(await ReadAsync(meet)))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 110m));
+
+        // Assert
+        await ShouldWarnAsync(response, "Ekki má breyta þyngd eftir að stöngin er tilbúin.");
+    }
+
+    [Fact]
+    public async Task RequestWeight_AddsTheWeightRules_ToTheBarReadyRule()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "bar-ready", Slot(await ReadAsync(meet)))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 101m));
+
+        // Assert
+        await ShouldWarnAsync(response, "101,0 er ekki margfeldi af 2,5 kg. Ekki má breyta þyngd eftir að stöngin er tilbúin.");
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesAChangeAfterTheBarIsReadyAndKeepsTheRule_WhenConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        int id = lifters[0].ParticipationId;
+        (await PostAsync(meet, "bar-ready", Slot(await ReadAsync(meet)))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Squat, 1, 102.5m, Confirmed: true));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        PlatformState state = await ReadAsync(meet);
+        state.Current!.ParticipationId.ShouldBe(id);
+        state.Current.Weight.ShouldBe(102.5m);
+        (await ActionsAsync(id))[^1].RulesBroken.ShouldBe("ChangedAfterBarReady");
+    }
+
+    [Fact]
+    public async Task RequestWeight_KeepsTheClockRunning_WhenAChangeAfterTheBarIsReadyIsConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        int id = lifters[0].ParticipationId;
+        (await PostAsync(meet, "bar-ready", Slot(await ReadAsync(meet)))).EnsureSuccessStatusCode();
+        DateTime startedAt = (await ReadAsync(meet)).Clock.ShouldNotBeNull().StartedAt;
+
+        // Act
+        (await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Squat, 1, 102.5m, Confirmed: true))).EnsureSuccessStatusCode();
+
+        // Assert
+        AttemptClock clock = (await ReadAsync(meet)).Clock.ShouldNotBeNull();
+        clock.StartedAt.ShouldBe(startedAt);
+        clock.StoppedAt.ShouldBeNull();
     }
 
     [Fact]
