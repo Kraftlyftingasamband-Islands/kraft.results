@@ -74,6 +74,7 @@ internal sealed class RequestNominationHandler(
             NominationErrors.AlreadyRegistered,
             async () =>
             {
+                await NominationWriteLock.AcquireAsync(dbContext, cancellationToken);
                 Result<int> checkResult = await CheckAsync(meet, athlete, command, today, cancellationToken);
 
                 if (checkResult.IsFailure)

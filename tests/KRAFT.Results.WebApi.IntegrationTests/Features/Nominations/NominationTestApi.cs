@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Nominations;
+using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
@@ -161,6 +163,33 @@ internal static class NominationTestApi
         response.EnsureSuccessStatusCode();
         CreatedNomination? created = await response.Content.ReadFromJsonAsync<CreatedNomination>(CancellationToken.None);
         return created!.NominationId;
+    }
+
+    internal static Task<HttpResponseMessage> PostRequestAsync(HttpClient lifterClient, string meetSlug, string ageCategorySlug, int weightCategoryId) =>
+        lifterClient.PostAsJsonAsync(
+            $"/meets/{meetSlug}/nominations/requests",
+            new RequestNominationCommand(ageCategorySlug, weightCategoryId),
+            CancellationToken.None);
+
+    // Approves the request in the open class it asked for, as the approving admin saw it.
+    internal static Task<HttpResponseMessage> ApproveAsync(HttpClient client, string meetSlug, int nominationId, int weightCategoryId) =>
+        client.PostAsJsonAsync(
+            $"/meets/{meetSlug}/nominations/{nominationId}/approval",
+            new ApproveNominationRequestCommand("open", weightCategoryId, "open", weightCategoryId),
+            CancellationToken.None);
+
+    // Every stored row of the meet, withdrawn ones included, with the lifter's slug.
+    internal static async Task<List<StoredNomination>> GetStoredNominationsAsync(CollectionFixture fixture, string meetSlug)
+    {
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+        return await (
+            from n in dbContext.Set<Nomination>().AsNoTracking()
+            join m in dbContext.Set<Meet>() on n.MeetId equals m.MeetId
+            join a in dbContext.Set<Athlete>() on n.AthleteId equals a.AthleteId
+            where m.Slug == meetSlug
+            select new StoredNomination(a.Slug, n))
+            .ToListAsync(CancellationToken.None);
     }
 
     internal static async Task<Nomination> GetNominationAsync(CollectionFixture fixture, int nominationId)
