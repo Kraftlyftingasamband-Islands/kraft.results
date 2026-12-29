@@ -109,6 +109,32 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
     }
 
     [Fact]
+    public Task FinishesASaveOnItsWay_WhenTheTabIsClosed() =>
+        FinishesASaveOnItsWayAsync(async page =>
+        {
+            TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            page.Close += (_, _) => closed.TrySetResult();
+
+            // Blazor adds its question to the browser a round trip after the save has started.
+            await page.WaitForFunctionAsync(
+                "() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))",
+                null,
+                new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+            // Without this the browser skips the page's unload events and never reports the page as left.
+            await page.CloseAsync(new PageCloseOptions { RunBeforeUnload = true });
+            await closed.Task.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+        });
+
+    [Fact]
+    public Task FinishesASaveOnItsWay_WhenAnInAppLinkIsFollowed() =>
+        FinishesASaveOnItsWayAsync(async page =>
+        {
+            await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Breyta móti" }).ClickAsync();
+            await page.WaitForURLAsync($"**/meets/{TestDataSeeder.SeededMeetSlug}/edit", new PageWaitForURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        });
+
+    [Fact]
     public async Task MovesToTheSameFieldOfTheNextLifter_WhenArrowDownIsPressed_AndBack_WhenArrowUpIsPressed()
     {
         // Arrange
@@ -438,7 +464,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             null,
             new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
-    // Call only once the save is known to be done: a reload cancels a save on its way and the value is not sent again.
+    // Call only once the save is known to have been sent: a value not yet sent is lost with the page.
     private static async Task ReloadUntilSavedAsync(IPage page, ILocator field, string expected)
     {
         DateTime deadline = DateTime.UtcNow.AddMilliseconds(PageConstants.DefaultTimeoutMs);
@@ -462,16 +488,68 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
     // answered, whatever the answer. The request is not held back.
     private async Task<Func<Task>> ExpectAnswerForAsync(ILocator field)
     {
+        ApiProxy.HeldRequest request = await HoldRequestForAsync(field);
+        request.Release();
+
+        return () => request.Answered.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+    }
+
+    // Holds the field's next save or delete until the test releases it.
+    private async Task<ApiProxy.HeldRequest> HoldRequestForAsync(ILocator field)
+    {
         string id = await field.GetAttributeAsync("id")
             ?? throw new InvalidOperationException("The field has no id.");
 
         // attempt-{participationId}-{discipline}-{round}
         string[] parts = id.Split('-');
         string path = $"/participants/{parts[1]}/attempts/{parts[2]}/{parts[3]}";
-        ApiProxy.HeldRequest request = _fixture.ApiProxy.Hold(pathAndQuery => pathAndQuery.EndsWith(path, StringComparison.Ordinal));
-        request.Release();
+        return _fixture.ApiProxy.Hold(pathAndQuery => pathAndQuery.EndsWith(path, StringComparison.Ordinal));
+    }
 
-        return () => request.Answered.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+    // Leaves the page while the save is held on its way to the API, and finds the value when the page is opened again.
+    private async Task FinishesASaveOnItsWayAsync(Func<IPage, Task> leaveAsync)
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        IPage reopened = await context.NewPageAsync();
+        await _fixture.LoginAsync(reopened);
+        ILocator field = await OpenFieldAsync(page, SecondLifterName, "Bekkpressa", 3);
+        TaskCompletionSource<string> asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        page.Dialog += async (_, dialog) =>
+        {
+            asked.TrySetResult(dialog.Type);
+            await dialog.AcceptAsync();
+        };
+        ApiProxy.HeldRequest save = await HoldRequestForAsync(field);
+
+        try
+        {
+            await field.FocusAsync();
+            await field.PressSequentiallyAsync("107.5");
+            await field.PressAsync("Enter");
+            await save.Arrived.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+
+            // Act
+            await leaveAsync(page);
+            await asked.Task.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+
+            // The web host ends the circuit a moment after the browser has left, and nothing the test sees tells when.
+            await Task.Delay(1000, TestContext.Current.CancellationToken);
+            save.Release();
+            await save.Answered.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+
+            // Assert
+            ILocator reopenedField = await GoToFieldAsync(reopened, SecondLifterName, "Bekkpressa", 3);
+            await Expect(reopenedField).ToHaveValueAsync("107,5");
+        }
+        finally
+        {
+            save.Release();
+            ILocator reopenedField = await GoToFieldAsync(reopened, SecondLifterName, "Bekkpressa", 3);
+            bool saved = !string.IsNullOrEmpty(await reopenedField.InputValueAsync());
+            await EmptyFieldAsync(reopenedField, saved);
+        }
     }
 
     // An unsaved field sends nothing when emptied, and waiting for it would hide the failure that left it unsaved.
@@ -498,6 +576,11 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
     private async Task<ILocator> OpenFieldAsync(IPage page, string athlete, string discipline, int round)
     {
         await _fixture.LoginAsync(page);
+        return await GoToFieldAsync(page, athlete, discipline, round);
+    }
+
+    private async Task<ILocator> GoToFieldAsync(IPage page, string athlete, string discipline, int round)
+    {
         await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
         ILocator field = page.GetByLabel($"{athlete}, {discipline}, {round}. tilraun");
         await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });

@@ -3,9 +3,10 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
 
-@implements IDisposable
+@implements IAsyncDisposable
 
 @inject HttpClient HttpClient
+@inject ILogger<EntryRow> Logger
 @inject TimeProvider TimeProvider
 
 <tr class="entry-row @(Highlighted ? "is-new" : "")">
@@ -110,6 +111,7 @@
     private string? _editErrorMessage;
     private bool _isSaving;
     private int _sending;
+    private Task _currentSave = Task.CompletedTask;
 
     [CascadingParameter]
     private EntrySaveTracker? SaveTracker { get; set; }
@@ -267,7 +269,7 @@
             if (!_queued.Contains((discipline, round)) && IsReadyToSave(discipline, round))
             {
                 _queued.Add((discipline, round));
-                saves.Add(_saves.EnqueueAsync(() => SaveAsync(discipline, round, SaveRetrySchedule.MaxRetries)));
+                saves.Add(EnqueueSave(discipline, round, SaveRetrySchedule.MaxRetries));
             }
         }
 
@@ -292,7 +294,7 @@
         {
             if (CanRetry(discipline, round) && _queued.Add((discipline, round)))
             {
-                saves.Add(_saves.EnqueueAsync(() => SaveAsync(discipline, round, retries: 0)));
+                saves.Add(EnqueueSave(discipline, round, retries: 0));
             }
         }
 
@@ -302,6 +304,9 @@
     // A value that no longer passes the checks waits for an edit, not for "Reyna aftur".
     private bool CanRetry(Discipline discipline, short round) =>
         _slots[(discipline, round)].UnsavedFailure is SaveFailure.RetriesUsedUp && IsReadyToSave(discipline, round);
+
+    private Task EnqueueSave(Discipline discipline, short round, int retries) =>
+        _saves.EnqueueAsync(() => _currentSave = SaveAsync(discipline, round, retries));
 
     // The retries wait inside the lifter's queue, so a later save of this lifter never overtakes a failed one.
     private async Task SaveAsync(Discipline discipline, short round, int retries)
@@ -320,22 +325,23 @@
             }
 
             slot.TryGetValue(out AttemptValue? value);
-            SaveFailure? failure = await SendAsync(discipline, round, value);
-
-            if (_disposeCts.IsCancellationRequested)
-            {
-                return;
-            }
+            (SaveFailure? failure, string? kind) = await SendAsync(discipline, round, value);
 
             if (failure is null)
             {
                 slot.Saved = value;
                 slot.Failure = null;
                 _participation = WithAttempt(_participation, discipline, round, value);
-                await RefreshAsync();
 
+                if (!_disposeCts.IsCancellationRequested)
+                {
+                    await RefreshAsync();
+                }
+
+                // The page still shows this lifter again when only a filter took the row away.
                 if (_disposeCts.IsCancellationRequested)
                 {
+                    await OnAttemptSaved.InvokeAsync(_participation);
                     return;
                 }
 
@@ -344,6 +350,18 @@
                 ReportSaves();
                 await OnAttemptSaved.InvokeAsync(_participation);
                 StateHasChanged();
+                return;
+            }
+
+            // Nobody sees the field any more, so the log is the only trace of the lost value.
+            if (_disposeCts.IsCancellationRequested)
+            {
+                Logger.LogWarning(
+                    "The save of attempt {Discipline} {Round} of participation {ParticipationId} failed after its row was removed: {Failure}",
+                    discipline,
+                    round,
+                    _participation.ParticipationId,
+                    kind);
                 return;
             }
 
@@ -375,13 +393,13 @@
         }
     }
 
-    // Null when the server saved the value. PUT and DELETE of one attempt give the same result when repeated,
-    // so a request that timed out after reaching the server is safe to send again.
-    private async Task<SaveFailure?> SendAsync(Discipline discipline, short round, AttemptValue? value)
+    // No failure when the server saved the value; otherwise Kind names what went wrong, for the log. PUT and DELETE of
+    // one attempt give the same result when repeated, so a request that timed out after reaching the server is safe to
+    // send again. The request is not cancelled with the row: a save that has been sent finishes.
+    private async Task<(SaveFailure? Failure, string? Kind)> SendAsync(Discipline discipline, short round, AttemptValue? value)
     {
         string path = $"/meets/{_participation.MeetId}/participants/{_participation.ParticipationId}/attempts/{(int)discipline}/{round}";
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token);
-        timeout.CancelAfter(RequestTimeout);
+        using CancellationTokenSource timeout = new(RequestTimeout);
         _sending++;
         ReportSaves();
 
@@ -391,23 +409,34 @@
                 ? await HttpClient.PutAsJsonAsync(path, new RecordAttemptCommand(attempt.Weight, attempt.Good), timeout.Token)
                 : await HttpClient.DeleteAsync(path, timeout.Token);
 
-            return response switch
+            if (response.IsSuccessStatusCode)
             {
-                { IsSuccessStatusCode: true } => null,
-                { StatusCode: >= HttpStatusCode.InternalServerError } => new SaveFailure.Retrying(),
+                return (null, null);
+            }
+
+            SaveFailure failure = response.StatusCode switch
+            {
+                >= HttpStatusCode.InternalServerError => new SaveFailure.Retrying(),
 
                 // The session-expired handler signs the user out and goes to the login page.
-                { StatusCode: HttpStatusCode.Unauthorized } => new SaveFailure.Rejected(null),
+                HttpStatusCode.Unauthorized => new SaveFailure.Rejected(null),
                 _ => new SaveFailure.Rejected(await RejectionMessageAsync(response, timeout.Token)),
             };
+
+            return (failure, ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
         catch (HttpRequestException)
         {
-            return new SaveFailure.Retrying();
+            return (new SaveFailure.Retrying(), "NetworkError");
         }
         catch (OperationCanceledException)
         {
-            return new SaveFailure.Retrying();
+            return (new SaveFailure.Retrying(), "Timeout");
+        }
+        catch (JSDisconnectedException)
+        {
+            // A 401 after the browser is gone: the session-expired handler cannot reach the browser to sign the user out.
+            return (new SaveFailure.Rejected(null), "SessionExpired");
         }
         finally
         {
@@ -437,11 +466,16 @@
                 RetriesUsedUp: _slots.Keys.Count(k => CanRetry(k.Item1, k.Item2))),
             RetryAsync);
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
-        _disposeCts.Cancel();
-        _disposeCts.Dispose();
+        Task cancelled = _disposeCts.CancelAsync();
         SaveTracker?.Remove(this);
+        await cancelled;
+
+        // Blazor waits for this before it disposes the circuit's HttpClient, which would cancel the request on its way.
+        // An exception from the save goes to the event that started it, so it is not thrown here as well.
+        await _currentSave.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        _disposeCts.Dispose();
     }
 
     // Place, total and points come from the server; the row stays where it is.
@@ -461,7 +495,7 @@
                 _participation = fresh;
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JSDisconnectedException)
         {
             // The saved attempt stands; place and total catch up on the next save.
         }
