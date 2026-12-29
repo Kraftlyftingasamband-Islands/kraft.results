@@ -1,10 +1,12 @@
 ﻿@using System.ComponentModel.DataAnnotations
+@using System.Globalization
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 
 @inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
 
 <UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
 
@@ -24,14 +26,46 @@
 
                     <div class="form-field">
                         <label class="form-label" for="title">Nafn</label>
-                        <LiveInputText id="title"
-                                   @ref="_titleInput"
-                                   class="form-input"
-                                   aria-required="true"
-                                   aria-describedby="@GetAriaDescribedBy("title-error")"
-                                   @bind-Value="_model.Title"
-                                   @bind-Value:after="OnTitleChanged"
-                                   disabled="@_isSaving" />
+                        <div class="meet-title-field">
+                            <LiveInputText id="@TitleFieldId"
+                                       @ref="_titleInput"
+                                       class="form-input"
+                                       aria-required="true"
+                                       aria-describedby="@GetAriaDescribedBy("title-error")"
+                                       role="@(OffersEarlierMeets ? "combobox" : null)"
+                                       autocomplete="@(OffersEarlierMeets ? "off" : null)"
+                                       aria-autocomplete="@(OffersEarlierMeets ? "list" : null)"
+                                       aria-expanded="@TitleAriaExpanded"
+                                       aria-controls="@(OffersEarlierMeets ? SuggestionsId : null)"
+                                       aria-activedescendant="@(_suggestionsOpen && _activeSuggestion >= 0 ? SuggestionId(_activeSuggestion) : null)"
+                                       @onkeydown="OnTitleKeyDown"
+                                       @onblur="CloseSuggestions"
+                                       @bind-Value="_model.Title"
+                                       @bind-Value:after="OnTitleChanged"
+                                       disabled="@_isSaving" />
+                            @if (OffersEarlierMeets)
+                            {
+                                <div id="@SuggestionsId" class="meet-suggestions" role="listbox" aria-label="Fyrri mót" hidden="@(!_suggestionsOpen)">
+                                    @if (_suggestionsOpen)
+                                    {
+                                        @for (int i = 0; i < _suggestions.Count; i++)
+                                        {
+                                            int index = i;
+                                            EarlierMeet suggestion = _suggestions[index];
+                                            <div id="@SuggestionId(index)"
+                                                 class="meet-suggestion @(index == _activeSuggestion ? "is-active" : null)"
+                                                 role="option"
+                                                 aria-selected="@(index == _activeSuggestion ? "true" : "false")"
+                                                 @onmousedown:preventDefault
+                                                 @onclick="() => PickEarlierMeet(suggestion)">
+                                                <span class="meet-suggestion-title">@suggestion.Title</span>
+                                                <span class="meet-suggestion-date">@DisplayFormat.Date(suggestion.StartDate)</span>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            }
+                        </div>
                         <div id="title-error">
                             <ValidationMessage For="@(() => _model.Title)" />
                         </div>
@@ -41,6 +75,7 @@
                         <div class="form-field">
                             <label class="form-label" for="start-date">Dagsetning</label>
                             <InputDate id="start-date"
+                                       @ref="_startDateInput"
                                        class="form-input"
                                        aria-required="true"
                                        aria-describedby="@GetAriaDescribedBy("start-date-error")"
@@ -300,11 +335,17 @@
     private ValidationMessageStore _ageGroupsMessages = null!;
     private ValidationMessageStore _endDateMessages = null!;
     private LiveInputText? _titleInput;
+    private InputDate<DateOnly?>? _startDateInput;
     private InputDate<DateOnly?>? _endDateInput;
     private string? _endDateError;
     private string? _savedMessage;
     private bool _focusTitle;
     private bool _focusEndDate;
+    private bool _focusStartDate;
+    private bool _comboboxReady;
+    private IReadOnlyList<EarlierMeet> _suggestions = [];
+    private bool _suggestionsOpen;
+    private int _activeSuggestion = -1;
     private bool _initialized;
     private FormSnapshot _savedSnapshot = null!;
     private bool _previewOpen;
@@ -342,9 +383,31 @@
     [Parameter]
     public MeetFormInitialValues? InitialValues { get; set; }
 
+    // The newest meet of each title, newest first. Typing a name then suggests them, and picking one copies its
+    // settings into the form. Null leaves "Nafn" a plain field, as on the edit form or when the list failed to load.
+    [Parameter]
+    public IReadOnlyList<EarlierMeet>? EarlierMeets { get; set; }
+
+    // Raised once "Vista og skrá annað" has saved and emptied the form, so the list can be read again with the meet just saved.
+    [Parameter]
+    public EventCallback OnClearedForNext { get; set; }
+
     // Only a new meet gets an opening date and championship mark worked out for it; an existing meet keeps what was saved.
     [Parameter]
     public bool SuggestsDefaults { get; set; }
+
+    private const string TitleFieldId = "title";
+    private const string SuggestionsId = "title-suggestions";
+    private const int MinSuggestionQueryLength = 2;
+    private const int MaxSuggestions = 10;
+
+    private static readonly CompareInfo IcelandicCompare = CultureInfo.GetCultureInfo("is-IS").CompareInfo;
+
+    private bool OffersEarlierMeets => EarlierMeets is not null;
+
+    private string? TitleAriaExpanded => OffersEarlierMeets ? _suggestionsOpen.ToString().ToLowerInvariant() : null;
+
+    private static string SuggestionId(int index) => $"title-suggestion-{index}";
 
     private string? Error => _saveError ?? (string.IsNullOrEmpty(ErrorMessage) ? null : ErrorMessage);
 
@@ -438,6 +501,82 @@
             _model.IsChampionship = RegistrationOpening.IsChampionshipTitle(_model.Title);
         }
 
+        SuggestAgeGroups();
+        UpdateSuggestions();
+    }
+
+    private void UpdateSuggestions()
+    {
+        _activeSuggestion = -1;
+        string typed = _model.Title.Trim();
+
+        if (EarlierMeets is null || typed.Length < MinSuggestionQueryLength)
+        {
+            _suggestions = [];
+            _suggestionsOpen = false;
+            return;
+        }
+
+        _suggestions = EarlierMeets
+            .Where(m => IcelandicCompare.IndexOf(m.Title, typed, CompareOptions.IgnoreCase) >= 0)
+            .Take(MaxSuggestions)
+            .ToList();
+        _suggestionsOpen = _suggestions.Count > 0;
+    }
+
+    // The keys' browser defaults are held back in Kraftresults.setupComboboxInput: Enter saves the form only while the list is closed.
+    private void OnTitleKeyDown(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" when _suggestionsOpen:
+                _activeSuggestion = Math.Min(_activeSuggestion + 1, _suggestions.Count - 1);
+                break;
+            case "ArrowDown" when _suggestions.Count > 0:
+                _suggestionsOpen = true;
+                _activeSuggestion = 0;
+                break;
+            case "ArrowUp" when _suggestionsOpen && _activeSuggestion > 0:
+                _activeSuggestion--;
+                break;
+            case "Enter" when _suggestionsOpen && _activeSuggestion >= 0:
+                PickEarlierMeet(_suggestions[_activeSuggestion]);
+                break;
+            case "Enter" or "Escape":
+                CloseSuggestions();
+                break;
+        }
+    }
+
+    private void CloseSuggestions()
+    {
+        _suggestionsOpen = false;
+        _activeSuggestion = -1;
+    }
+
+    // The publishing switches stay as they are, so an old meet that was hidden does not hide the new one, and the
+    // age groups follow the name: those of old meets were guessed from their lifters.
+    private void PickEarlierMeet(EarlierMeet meet)
+    {
+        _model.Title = meet.Title;
+        _model.MeetTypeId = meet.MeetTypeId;
+        _model.ResultModeId = meet.ResultModeId;
+        _model.IsRaw = meet.IsRaw;
+        _model.CalcPlaces = meet.CalcPlaces;
+        _model.RecordsPossible = meet.RecordsPossible;
+        _model.IsInTeamCompetition = meet.IsInTeamCompetition;
+        _model.ShowTeamPoints = meet.ShowTeamPoints;
+        _model.IsChampionship = meet.IsChampionship;
+        _championshipEdited = true;
+        OnInternationalChanged(meet.IsInternational);
+        SuggestAgeGroups();
+        _suggestions = [];
+        CloseSuggestions();
+        _focusStartDate = true;
+    }
+
+    private void SuggestAgeGroups()
+    {
         if (SuggestsDefaults && !_ageGroupsEdited)
         {
             MeetAgeGroups suggested = AgeGroupsField.SuggestedFor(_model.Title);
@@ -610,6 +749,18 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (OffersEarlierMeets && !_comboboxReady)
+        {
+            _comboboxReady = true;
+            await JSRuntime.InvokeVoidAsync("Kraftresults.setupComboboxInput", TitleFieldId);
+        }
+
+        if (_focusStartDate && _startDateInput?.Element is ElementReference startDate)
+        {
+            _focusStartDate = false;
+            await startDate.FocusAsync();
+        }
+
         if (_focusEndDate && _endDateInput?.Element is ElementReference endDate)
         {
             _focusEndDate = false;
@@ -636,6 +787,8 @@
         _registrationOpensEdited = false;
         _championshipEdited = false;
         _ageGroupsEdited = false;
+        _suggestions = [];
+        CloseSuggestions();
     }
 
     private void SelectDefaultMeetType()
@@ -778,6 +931,7 @@
             ResetForm();
             _savedMessage = saved;
             _focusTitle = true;
+            await OnClearedForNext.InvokeAsync();
             return;
         }
 

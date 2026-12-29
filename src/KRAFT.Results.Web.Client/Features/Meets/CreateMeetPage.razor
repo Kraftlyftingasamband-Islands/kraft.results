@@ -20,11 +20,14 @@
           SubmitLabel="Vista"
           BackUrl="/meets"
           SuggestsDefaults="true"
-          OffersSaveAndAnother="true" />
+          OffersSaveAndAnother="true"
+          EarlierMeets="_earlierMeets"
+          OnClearedForNext="LoadEarlierMeetsAsync" />
 
 @code {
     private IReadOnlyList<MeetTypeSummary> _meetTypes = [];
     private string? _errorMessage;
+    private IReadOnlyList<EarlierMeet>? _earlierMeets;
 
     protected override async Task OnInitializedAsync()
     {
@@ -35,6 +38,20 @@
         catch (HttpRequestException)
         {
             _errorMessage = "Gat ekki sótt mótategundir. Reyndu að endurhlaða síðuna.";
+        }
+
+        await LoadEarlierMeetsAsync();
+    }
+
+    private async Task LoadEarlierMeetsAsync()
+    {
+        try
+        {
+            _earlierMeets = await HttpClient.GetFromJsonAsync<IReadOnlyList<EarlierMeet>>("/meets/earlier") ?? _earlierMeets;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or NotSupportedException)
+        {
+            // Suggestions only help, so a failed load leaves the form as it is, without an error.
         }
     }
 

@@ -7,3 +7,57 @@
     font-size: var(--text-base);
     font-weight: 600;
 }
+
+.meet-title-field {
+    position: relative;
+}
+
+.meet-suggestions {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: calc(100% + 0.375rem);
+    z-index: 5;
+    overflow: hidden;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
+}
+
+.meet-suggestions[hidden] {
+    display: none;
+}
+
+.meet-suggestion {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    font-size: var(--text-base);
+    line-height: 1.35;
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.meet-suggestion:hover,
+.meet-suggestion.is-active {
+    background: var(--color-primary-light);
+}
+
+.meet-suggestion.is-active {
+    border-inline-start: 3px solid var(--color-primary);
+    padding-inline-start: calc(0.75rem - 3px);
+}
+
+.meet-suggestion-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.meet-suggestion-date {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}
