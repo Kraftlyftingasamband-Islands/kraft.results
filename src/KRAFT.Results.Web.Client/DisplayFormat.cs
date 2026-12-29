@@ -58,19 +58,22 @@ public static class DisplayFormat
     public static string IsoDate(DateOnly value) =>
         value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    // Icelandic singular for numbers ending in 1, except those ending in 11; RegistrationCount follows the same rule.
+    // Icelandic singular for numbers ending in 1, except those ending in 11.
+    public static bool IsSingular(int count) =>
+        count % 10 == 1 && count % 100 != 11;
+
     public static string AthleteCount(int count) =>
-        count % 10 == 1 && count % 100 != 11 ? $"{count} keppandi" : $"{count} keppendur";
+        IsSingular(count) ? $"{count} keppandi" : $"{count} keppendur";
 
     // Whole counts group thousands with a dot, as Icelandic does (2.114).
     public static string Count(int count) =>
         count.ToString("N0", IcelandicCulture);
 
     public static string ActiveAthleteCount(int count) =>
-        count % 10 == 1 && count % 100 != 11 ? $"{count} virkur" : $"{count} virkir";
+        IsSingular(count) ? $"{count} virkur" : $"{count} virkir";
 
     public static string RegistrationCount(int count) =>
-        count % 10 == 1 && count % 100 != 11 ? $"{count} skráður" : $"{count} skráðir";
+        IsSingular(count) ? $"{count} skráður" : $"{count} skráðir";
 
     public static string DayOfMonth(DateOnly value) =>
         value.ToString("d'.'", IcelandicCulture);
