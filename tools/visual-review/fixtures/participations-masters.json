@@ -1,0 +1,105 @@
+[
+  {
+    "participationId": 1,
+    "meetId": 9,
+    "rank": 1,
+    "athlete": "Þórdís Prufudóttir",
+    "athleteSlug": "thordis-prufudottir",
+    "gender": "Konur",
+    "yearOfBirth": 1981,
+    "ageCategory": "Öldungaflokkur 1",
+    "ageCategorySlug": "masters1",
+    "weightCategory": "69 kg",
+    "club": "Kf. Hvönn",
+    "clubSlug": "kf-hvonn",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 67.45,
+    "total": 402.5,
+    "ipfPoints": 85.12,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 140,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 145,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 150,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 80,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 85,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 90,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 152.5,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 157.5,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 162.5,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "hasRecord": true,
+    "pointsRank": 1,
+    "eligibleAgeCategorySlugs": [
+      "masters1"
+    ]
+  }
+]

@@ -18,6 +18,7 @@
     ("visual-review-upcoming", "meet-upcoming.json", "participations-empty.json", "registered-lifters.json"),
     ("visual-review-registered", "meet-registered.json", "participations-empty.json", "registered-lifters.json"),
     ("visual-review-schedule", "meet-schedule.json", "participations-empty.json", "registered-lifters-schedule.json"),
+    ("visual-review-masters", "meet-masters.json", "participations-masters.json", "participations-empty.json"),
 ];
 
 (string Slug, string Photos)[] galleries =
@@ -807,12 +808,18 @@ app.MapGet("/rankings/map", (string? equipmentType, string? gender, string? year
 
 // A search for a meet date (the results-entry add bar) answers two lifters: one with a club on the meet date, one
 // without. A search without one (the meet page's "Viltu keppa?") answers visual-review-athlete and a lifter who
-// cannot be claimed.
-app.MapGet("/athletes", (string? search, string? meetDate) =>
+// cannot be claimed. A search for the masters-only meet answers a master with one category, an open lifter with none
+// and a lifter without a date of birth.
+app.MapGet("/athletes", (string? search, string? meetDate, string? meet) =>
 {
     if (string.IsNullOrEmpty(search))
     {
         return Results.Text("[]", "application/json");
+    }
+
+    if (meet == "visual-review-masters")
+    {
+        return Fixture("athlete-search-masters.json");
     }
 
     return Fixture(meetDate is null ? "athlete-search-claim.json" : "athlete-search.json");

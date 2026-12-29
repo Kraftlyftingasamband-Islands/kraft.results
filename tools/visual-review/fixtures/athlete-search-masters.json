@@ -1,0 +1,34 @@
+[
+  {
+    "slug": "aesa-daemisdottir",
+    "name": "Æsa Dæmisdóttir",
+    "yearOfBirth": 1979,
+    "gender": "f",
+    "eligibleAgeCategorySlugs": [
+      "masters1"
+    ],
+    "participationCount": 3,
+    "club": "Kf. Birki",
+    "isActive": true
+  },
+  {
+    "slug": "orn-synisson",
+    "name": "Örn Sýnisson",
+    "yearOfBirth": 1998,
+    "gender": "m",
+    "eligibleAgeCategorySlugs": [],
+    "participationCount": 2,
+    "club": "Kf. Hvönn",
+    "isActive": true
+  },
+  {
+    "slug": "disa-prufudottir",
+    "name": "Dísa Prufudóttir",
+    "yearOfBirth": null,
+    "gender": "f",
+    "eligibleAgeCategorySlugs": [],
+    "participationCount": 1,
+    "club": "Kf. Birki",
+    "isActive": true
+  }
+]
