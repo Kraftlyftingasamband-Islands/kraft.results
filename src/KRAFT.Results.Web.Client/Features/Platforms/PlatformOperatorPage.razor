@@ -149,7 +149,7 @@
                                             else if (cell.Weight is decimal weight && cellKey == _tableEdit)
                                             {
                                                 <input class="op-input op-cell-input" inputmode="decimal" autocomplete="off" data-weight="@cellKey" data-table-weight
-                                                       aria-label="@round. tilraun @row.Name" value="@TableText(cellKey, weight)"
+                                                       aria-label="@round. tilraun @row.Name" value="@WeightText(cellKey, weight)"
                                                        @oninput="e => Type(cellKey, e.Value)" disabled="@Offline" />
                                             }
                                             else if (cell.Weight is decimal changeable && IsChangeable(row, cell))
@@ -170,24 +170,7 @@
                                 </tr>
                                 @if (_tableEdit is string editKey && row.ParticipationId == EditedParticipation(editKey))
                                 {
-                                    <tr class="op-edit">
-                                        <td colspan="8">
-                                            <div class="op-edit-body">
-                                                @if (_warnings.TryGetValue(editKey, out string? editWarning))
-                                                {
-                                                    <p class="op-warn" role="alert">@editWarning</p>
-                                                }
-                                                else
-                                                {
-                                                    <span class="op-muted op-sm">@row.Name, @EditedRound(editKey). tilraun</span>
-                                                }
-                                                <span class="op-edit-actions">
-                                                    <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(editKey, null)">@SaveLabel(editKey) <kbd>Enter</kbd></button>
-                                                    <button type="button" class="op-btn op-btn--quiet" @onclick="() => CloseTableWeight(editKey)">Hætta við <kbd>Esc</kbd></button>
-                                                </span>
-                                            </div>
-                                        </td>
-                                    </tr>
+                                    @EditLine(editKey, row.Name, 8)
                                 }
                             }
                         </tbody>
@@ -263,7 +246,7 @@
                                         @if (opener is not null && openerKey == _tableEdit)
                                         {
                                             <input class="op-input op-cell-input" inputmode="decimal" autocomplete="off" data-weight="@openerKey" data-table-weight
-                                                   aria-label="Opnun @row.Name" value="@TableText(openerKey, opener.Weight)"
+                                                   aria-label="Opnun @row.Name" value="@WeightText(openerKey, opener.Weight)"
                                                    @oninput="e => Type(openerKey, e.Value)" disabled="@Offline" />
                                         }
                                         else if (opener is not null)
@@ -286,24 +269,7 @@
                             </tr>
                             @if (_tableEdit is string waitingKey && row.ParticipationId == EditedParticipation(waitingKey) && EditedDiscipline(waitingKey) == (int)group.Discipline)
                             {
-                                <tr class="op-edit">
-                                    <td colspan="6">
-                                        <div class="op-edit-body">
-                                            @if (_warnings.TryGetValue(waitingKey, out string? waitingWarning))
-                                            {
-                                                <p class="op-warn" role="alert">@waitingWarning</p>
-                                            }
-                                            else
-                                            {
-                                                <span class="op-muted op-sm">@row.Name, @EditedRound(waitingKey). tilraun</span>
-                                            }
-                                            <span class="op-edit-actions">
-                                                <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(waitingKey, null)">@SaveLabel(waitingKey) <kbd>Enter</kbd></button>
-                                                <button type="button" class="op-btn op-btn--quiet" @onclick="() => CloseTableWeight(waitingKey)">Hætta við <kbd>Esc</kbd></button>
-                                            </span>
-                                        </div>
-                                    </td>
-                                </tr>
+                                @EditLine(waitingKey, row.Name, 6)
                             }
                         }
                     </tbody>
@@ -454,3 +420,26 @@
         </section>
     }
 </div>
+
+@code {
+    // The line under a row whose weight is open as a field: the broken rule or which weight it is, and the field's buttons.
+    private RenderFragment EditLine(string key, string name, int columns) =>
+        @<tr class="op-edit">
+            <td colspan="@columns">
+                <div class="op-edit-body">
+                    @if (_warnings.TryGetValue(key, out string? warning))
+                    {
+                        <p class="op-warn" role="alert">@warning</p>
+                    }
+                    else
+                    {
+                        <span class="op-muted op-sm">@name, @EditedRound(key). tilraun</span>
+                    }
+                    <span class="op-edit-actions">
+                        <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(key, null)">@SaveLabel(key) <kbd>Enter</kbd></button>
+                        <button type="button" class="op-btn op-btn--quiet" @onclick="() => CloseTableWeight(key)">Hætta við <kbd>Esc</kbd></button>
+                    </span>
+                </div>
+            </td>
+        </tr>;
+}

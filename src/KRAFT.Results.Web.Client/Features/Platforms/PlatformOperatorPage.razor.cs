@@ -29,7 +29,7 @@ public sealed partial class PlatformOperatorPage
     private Discipline? _rackLift;
     private PlatformTableRow? _editing;
 
-    // The key of the lifting group's table cell whose weight is open as a field; one at a time.
+    // The key of the weight open as a field in the lifting group's table or a waiting group's; one at a time.
     private string? _tableEdit;
     private string? _focusCellKey;
     private string? _focusFieldKey;
@@ -275,9 +275,6 @@ public sealed partial class PlatformOperatorPage
 
     private TimeSpan NextWeightRemaining(PendingNextWeight pending) => pending.MarkedAt + Minute - ServerNow;
 
-    private string TableText(string key, decimal? saved) =>
-        _typed.TryGetValue(key, out string? typed) ? typed : SavedText(saved);
-
     private void OpenTableWeight(string key)
     {
         if (_tableEdit is string previous)
@@ -351,15 +348,8 @@ public sealed partial class PlatformOperatorPage
         return true;
     }
 
-    private string WeightText(string key, decimal? given)
-    {
-        if (_typed.TryGetValue(key, out string? typed))
-        {
-            return typed;
-        }
-
-        return given is decimal weight ? DisplayFormat.AttemptWeight(weight) : string.Empty;
-    }
+    private string WeightText(string key, decimal? saved) =>
+        _typed.TryGetValue(key, out string? typed) ? typed : SavedText(saved);
 
     private async Task TickAsync(PeriodicTimer ticker)
     {
@@ -432,7 +422,8 @@ public sealed partial class PlatformOperatorPage
         StateHasChanged();
     });
 
-    // A typed weight is dropped once its field is gone, so a field that opens again starts from the given weight.
+    // A typed weight and its warning are dropped once their field is gone, so a field that opens again starts from the
+    // given weight.
     private void ForgetSaved(PlatformState state)
     {
         if (_tableEdit is string edited && !TryChangeable(edited, out _))
@@ -594,6 +585,12 @@ public sealed partial class PlatformOperatorPage
     {
         _editing = null;
         _dialogError = null;
+
+        if (_state is PlatformState state)
+        {
+            ForgetSaved(state);
+        }
+
         await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", "op-correct");
     }
 
@@ -621,6 +618,8 @@ public sealed partial class PlatformOperatorPage
     {
         string key = WeightKey(row.ParticipationId, opener.Discipline, 1);
         string text = OpenerText(key, opener.Weight);
+        _dialogError = null;
+        StateHasChanged();
 
         if (opener.Weight is null && string.IsNullOrWhiteSpace(text))
         {

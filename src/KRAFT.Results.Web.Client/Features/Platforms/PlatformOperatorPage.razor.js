@@ -1,6 +1,7 @@
 // Keys of the operator screen: space for the first button, G for "Gild", O for "Ógild", Enter to save a weight. They
 // work while a weight field has focus and do nothing while another text field, a link or a dialog has it, or while the
-// connection is lost; on a link the browser's own keys run, so Enter follows it. Escape closes the table's open weight
+// connection is lost; on a link the browser's own keys run, so Enter follows it. In the correction dialog Enter alone
+// works, in its attempt and opener fields, and saves the field in focus. Escape closes the table's open weight
 // field. Ctrl+Z (Cmd+Z) is "Afturkalla" outside dialogs and text fields, and in a weight field nothing has been typed in
 // since it appeared; once typed in, the browser's own undo of the typing runs for as long as the field is there.
 // A key held down acts once.

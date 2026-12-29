@@ -614,6 +614,96 @@ public sealed class PlatformOperatorPageTests : IDisposable
         _api.Posts.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void ShowsTheReason_AndSendsNothing_WhenAStoredOpenerIsClearedInTheDialog()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheWaitingLiftersDialogOpen();
+        cut.Find("input[aria-label='Bekkpressa, opnun']").Input(string.Empty);
+
+        // Act
+        cut.Find("input[aria-label='Bekkpressa, opnun'] + button").Click();
+
+        // Assert
+        cut.Find("dialog .op-warn").TextContent.ShouldBe("Þyngdin verður að vera tala hærri en núll.");
+        _api.Posts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DropsTheReason_WhenEnterSavesTheStoredOpenerTypedAgain()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheWaitingLiftersDialogOpen();
+        string key = cut.Find("input[aria-label='Bekkpressa, opnun']").GetAttribute("data-dialog-weight")!;
+        await cut.InvokeAsync(() => cut.Instance.SaveDialogWeightAsync(key, string.Empty));
+        cut.FindAll("dialog .op-warn").Count.ShouldBe(1);
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.SaveDialogWeightAsync(key, "55"));
+
+        // Assert
+        cut.FindAll("dialog .op-warn").ShouldBeEmpty();
+        _api.Posts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DropsAnOpenersWarning_WhenTheDialogCloses()
+    {
+        // Arrange
+        _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsWeightBreaksRule));
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheWaitingLiftersDialogOpen();
+        cut.Find("input[aria-label='Hnébeygja, opnun']").Input("105");
+        cut.Find("input[aria-label='Hnébeygja, opnun'] + button").Click();
+        cut.WaitForAssertion(() => cut.Find(".op-dialog-opener .op-warn"), Patience);
+        cut.FindAll(".op-dialog-actions button").Single(b => b.TextContent == "Loka").Click();
+
+        // Act
+        cut.Find(".op-others button.op-at-edit").Click();
+
+        // Assert
+        cut.FindAll(".op-edit-body .op-warn").ShouldBeEmpty();
+        cut.Find(".op-edit-actions button").TextContent.ShouldBe("Skrá Enter");
+    }
+
+    [Fact]
+    public void ClosesAnOpenTableField_WhenTheDialogOpens()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
+        cut.Find(".op-others button.op-at-edit").Click();
+        cut.Find("input[data-table-weight]").Input("105");
+
+        // Act
+        cut.FindAll(".op-others .op-link")[1].Click();
+
+        // Assert
+        cut.FindAll("input[data-table-weight]").ShouldBeEmpty();
+        cut.Find("input[aria-label='Hnébeygja, opnun']").GetAttribute("value").ShouldBe("102,25");
+    }
+
+    [Fact]
+    public void MovesAMissingOpenersTypedText_ToItsCard_WhenTheWaitingGroupStartsLifting()
+    {
+        // Arrange
+        PlatformOtherGroup waiting = WaitingGroup(null);
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: waiting);
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
+        cut.Find(".op-others button.op-at-edit").Click();
+        cut.Find("input[data-table-weight]").Input("95");
+        PlatformState started = State(new PlatformPosition(2, DayPart.First, Discipline.Squat, 1), table: [.. waiting.Rows])
+            with { MissingOpeners = [new MissingOpener(31, "Hekla")] };
+
+        // Act
+        _api.Push(started);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-next input[aria-label='Opnun Hekla']").GetAttribute("value").ShouldBe("95"), Patience);
+        cut.FindAll("input[data-table-weight]").ShouldBeEmpty();
+    }
+
     private static PlatformOtherGroup WaitingGroup(decimal? opener) =>
         new(
             2,
@@ -685,6 +775,15 @@ public sealed class PlatformOperatorPageTests : IDisposable
         _context.Render<PlatformOperatorPage>(parameters => parameters
             .Add(p => p.Slug, Slug)
             .Add(p => p.Number, 1));
+
+    private IRenderedComponent<PlatformOperatorPage> RenderWithTheWaitingLiftersDialogOpen()
+    {
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
+        cut.FindAll(".op-others .op-link")[1].Click();
+        return cut;
+    }
 
     // Opens a platform's stream with one state and keeps it open; records every press. The meet bar's answer is a 404
     // unless a test gives one.
