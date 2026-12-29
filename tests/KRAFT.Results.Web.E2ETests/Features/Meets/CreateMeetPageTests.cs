@@ -123,7 +123,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
                 $"Mót vistað: {secondTitle}, 02.08.2026",
                 new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await Expect(page.Locator("#title")).ToBeFocusedAsync();
-        page.Url.ShouldEndWith("/meets/create");
+        await Expect(heading).ToBeVisibleAsync();
     }
 
     [Fact]
