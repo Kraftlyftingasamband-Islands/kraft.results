@@ -152,7 +152,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
         (await PostAsync(meet, "bar-ready", Slot(before))).EnsureSuccessStatusCode();
 
         // Act
-        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 120m))).EnsureSuccessStatusCode();
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 120m, Confirmed: true))).EnsureSuccessStatusCode();
         PlatformState locked = await ReadAsync(meet);
 
         // Assert
