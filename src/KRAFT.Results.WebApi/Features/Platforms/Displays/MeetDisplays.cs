@@ -27,11 +27,7 @@ internal sealed class MeetDisplays(ResultsDbContext dbContext, IHttpContextServi
             return new Result<IReadOnlyList<MeetDisplayLink>>([]);
         }
 
-        List<Platform> platforms = await dbContext.Set<Platform>()
-            .AsNoTracking()
-            .Where(p => p.MeetId == meetId && dbContext.Set<LiftingGroup>().Any(g => g.PlatformId == p.PlatformId))
-            .OrderBy(p => p.Number)
-            .ToListAsync(cancellationToken);
+        List<Platform> platforms = await dbContext.PlatformsWithGroup(meetId).ToListAsync(cancellationToken);
 
         return new Result<IReadOnlyList<MeetDisplayLink>>([.. platforms.Select(p => new MeetDisplayLink(p.Number, p.DisplayKey.Value))]);
     }

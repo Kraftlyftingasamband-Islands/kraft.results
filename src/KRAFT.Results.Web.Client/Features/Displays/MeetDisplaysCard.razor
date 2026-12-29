@@ -3,9 +3,8 @@
 
 @inject HttpClient HttpClient
 
-@* The "Skjáir" card (DOMAIN.md § Displays): links to each platform's operator screen, audience, warm-up, loaders' and
-   scoreboard displays, for those MeetOperatorAccess admits, on a domestic meet with groups until its last day has
-   passed. Its links come only from the operator-gated endpoint, which answers none once the meet has ended. *@
+@* The "Skjáir" card (DOMAIN.md § Displays): links to each platform's audience, warm-up, loaders' and scoreboard
+   displays, for those MeetOperatorAccess admits, on a domestic meet with groups until its last day has passed. Its links come only from the operator-gated endpoint, which answers none once the meet has ended. *@
 
 @if (_links.Count > 0)
 {
@@ -24,7 +23,6 @@
                     {
                         <strong class="displays-card-platform">Pallur @link.PlatformNumber</strong>
                     }
-                    <a class="displays-card-btn displays-card-btn--primary" href="/meets/@Meet.Slug/platforms/@link.PlatformNumber">Stjórnborð</a>
                     <a class="displays-card-btn" href="/displays/@link.Key/audience" target="_blank" rel="noopener noreferrer">Áhorfendur</a>
                     <a class="displays-card-btn" href="/displays/@link.Key/warmup" target="_blank" rel="noopener noreferrer">Upphitun</a>
                     <a class="displays-card-btn" href="/displays/@link.Key/loaders" target="_blank" rel="noopener noreferrer">Hleðsla</a>

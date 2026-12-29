@@ -101,7 +101,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
     [Theory]
     [InlineData(NominationWindow.Open, "Skráningu lýkur 16.01.2027")]
     [InlineData(NominationWindow.Closed, "Skráningu lauk 16.01.2027")]
-    public void GlobalAdmin_SeesEveryClubsCount_AtAnyDate(NominationWindow window, string meta)
+    public void GlobalAdmin_SeesEveryClubsCount_AtAnyDate_WithoutALink(NominationWindow window, string meta)
     {
         // Arrange
         Register(Stjarnan, Nominations(NominationWindow.Open, 2, canWithdraw: true), All(window, registered: 31));
@@ -112,9 +112,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".club-registration-bar .claim-row-title").TextContent.ShouldBe("Öll félög: 31 skráður"));
         cut.Find(".club-registration-bar .claim-row-meta").TextContent.ShouldBe(meta);
-        AngleSharp.Dom.IElement link = cut.Find(".club-registration-bar a");
-        link.TextContent.ShouldBe("Sýsla með skráningar");
-        link.GetAttribute("href").ShouldBe($"/meets/{MeetSlug}/registrations");
+        cut.FindAll(".club-registration-bar a").ShouldBeEmpty();
         _handler!.Requested.ShouldNotContain(r => r.Contains("?club=", StringComparison.Ordinal));
     }
 

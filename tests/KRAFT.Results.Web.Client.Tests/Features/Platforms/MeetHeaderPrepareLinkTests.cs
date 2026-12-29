@@ -10,12 +10,13 @@ using Shouldly;
 
 namespace KRAFT.Results.Web.Client.Tests.Features.Platforms;
 
+// The prepare link is in the meet bar (MeetBarTests); the header keeps only "Eyða", for an admin.
 public sealed class MeetHeaderPrepareLinkTests : IDisposable
 {
     private readonly BunitContext _context = new();
 
     [Fact]
-    public void ShowsOnlyThePrepareLink_ToMeetOperatorOnUpcomingDomesticMeet()
+    public void ShowsNoButtons_ToMeetOperatorOnUpcomingDomesticMeet()
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
@@ -24,13 +25,12 @@ public sealed class MeetHeaderPrepareLinkTests : IDisposable
         IRenderedComponent<MeetHeaderCard> cut = Render(Meet(isUpcoming: true));
 
         // Assert
-        IElement link = cut.FindAll(".admin-actions .btn-action").ShouldHaveSingleItem();
-        link.TextContent.ShouldBe("Undirbúa mót");
-        link.GetAttribute("href").ShouldBe("/meets/test-meet/prepare");
+        cut.FindAll(".admin-actions").ShouldBeEmpty();
+        cut.FindAll("a[href='/meets/test-meet/prepare']").ShouldBeEmpty();
     }
 
     [Fact]
-    public void ShowsThePrepareLinkBesideTheAdminButtons_ToAdminOnOngoingDomesticMeet()
+    public void ShowsOnlyTheDeleteButton_ToAdminOnOngoingDomesticMeet()
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
@@ -39,12 +39,13 @@ public sealed class MeetHeaderPrepareLinkTests : IDisposable
         IRenderedComponent<MeetHeaderCard> cut = Render(Meet(isOngoing: true));
 
         // Assert
-        cut.FindAll(".admin-actions .btn-action").Select(b => b.GetAttribute("aria-label"))
-            .ShouldBe(["Undirbúa mót", "Skrá úrslit", "Breyta móti", "Eyða móti"]);
+        IElement button = cut.FindAll(".admin-actions .btn-action").ShouldHaveSingleItem();
+        button.GetAttribute("aria-label").ShouldBe("Eyða móti");
+        button.TextContent.Trim().ShouldBe("Eyða");
     }
 
     [Fact]
-    public void HidesThePrepareLink_OnInternationalMeet()
+    public void ShowsNoButtons_ToMeetOperatorOnInternationalMeet()
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
@@ -53,11 +54,11 @@ public sealed class MeetHeaderPrepareLinkTests : IDisposable
         IRenderedComponent<MeetHeaderCard> cut = Render(Meet(isUpcoming: true, isInternational: true));
 
         // Assert
-        cut.FindAll(".admin-actions .btn-action").ShouldBeEmpty();
+        cut.FindAll(".admin-actions").ShouldBeEmpty();
     }
 
     [Fact]
-    public void HidesThePrepareLink_OnPastMeet()
+    public void ShowsNoButtons_ToMeetOperatorOnPastMeet()
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
@@ -66,11 +67,11 @@ public sealed class MeetHeaderPrepareLinkTests : IDisposable
         IRenderedComponent<MeetHeaderCard> cut = Render(Meet());
 
         // Assert
-        cut.FindAll(".admin-actions .btn-action").ShouldBeEmpty();
+        cut.FindAll(".admin-actions").ShouldBeEmpty();
     }
 
     [Fact]
-    public void HidesThePrepareLink_FromVisitor()
+    public void ShowsNoButtons_ToVisitor()
     {
         // Arrange
         _context.AddAuthorization();
