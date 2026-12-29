@@ -99,12 +99,14 @@ function isOffline() {
 export function attach(dotNetPage, element) {
     page = dotNetPage;
     root = element;
-    document.addEventListener("keydown", onKeyDown);
+    // Capture runs before the layout's document listeners, whose Escape moves focus to the user menu unless the key
+    // was already handled.
+    document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("input", onInput, true);
 }
 
 export function detach() {
-    document.removeEventListener("keydown", onKeyDown);
+    document.removeEventListener("keydown", onKeyDown, true);
     document.removeEventListener("input", onInput, true);
     page = null;
     root = null;
