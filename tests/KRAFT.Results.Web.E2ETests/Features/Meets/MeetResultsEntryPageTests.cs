@@ -27,6 +27,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         ILocator field = await OpenFieldAsync(page, AthleteName, "Réttstöðulyfta", 2);
+        bool saveConfirmed = false;
 
         try
         {
@@ -34,19 +35,22 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             await field.ClickAsync();
             await field.PressSequentiallyAsync("272.5");
             await field.PressAsync("-");
+            Func<Task> saveAnswered = await ExpectAnswerForAsync(field);
             await field.PressAsync("Enter");
 
             // Assert
             await Expect(field).ToHaveValueAsync("272,5", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
             await Expect(field).ToHaveClassAsync(new Regex("is-failed"));
-            await ReloadUntilSavedAsync(page, field, "272,5");
+            await saveAnswered();
+            await page.ReloadAsync();
+            await WaitForKeyboardHandlingAsync(page);
+            await Expect(field).ToHaveValueAsync("272,5");
+            saveConfirmed = true;
             await Expect(field).ToHaveAttributeAsync("data-good", "false");
         }
         finally
         {
-            await field.FillAsync(string.Empty);
-            await field.BlurAsync();
-            await Expect(field).ToHaveClassAsync(new Regex("is-empty"), new LocatorAssertionsToHaveClassOptions { Timeout = PageConstants.DefaultTimeoutMs });
+            await EmptyFieldAsync(field, saveConfirmed);
         }
     }
 
@@ -80,23 +84,27 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             ?? throw new InvalidOperationException("The last field has no id.");
         ILocator field = page.Locator($"#{lastId}");
         await field.FocusAsync();
+        bool saveConfirmed = false;
 
         try
         {
             // Act
             await field.PressSequentiallyAsync("252.5");
+            Func<Task> saveAnswered = await ExpectAnswerForAsync(field);
             await field.PressAsync("Enter");
 
             // Assert
             await Expect(field).ToHaveValueAsync("252,5");
             await Expect(field).ToBeFocusedAsync();
-            await ReloadUntilSavedAsync(page, field, "252,5");
+            await saveAnswered();
+            await page.ReloadAsync();
+            await WaitForKeyboardHandlingAsync(page);
+            await Expect(field).ToHaveValueAsync("252,5");
+            saveConfirmed = true;
         }
         finally
         {
-            await field.FillAsync(string.Empty);
-            await field.BlurAsync();
-            await Expect(field).ToHaveClassAsync(new Regex("is-empty"), new LocatorAssertionsToHaveClassOptions { Timeout = PageConstants.DefaultTimeoutMs });
+            await EmptyFieldAsync(field, saveConfirmed);
         }
     }
 
@@ -430,8 +438,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             null,
             new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
-    // The field turns failed in the browser before the circuit has saved it, and the page shows no sign
-    // of one save finishing, so the page is reloaded until the server answers the saved value.
+    // Call only once the save is known to be done: a reload cancels a save on its way and the value is not sent again.
     private static async Task ReloadUntilSavedAsync(IPage page, ILocator field, string expected)
     {
         DateTime deadline = DateTime.UtcNow.AddMilliseconds(PageConstants.DefaultTimeoutMs);
@@ -449,6 +456,36 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         }
 
         await Expect(field).ToHaveValueAsync(expected);
+    }
+
+    // Call before the action that saves or empties the field, then await the result: it completes when the API has
+    // answered, whatever the answer. The request is not held back.
+    private async Task<Func<Task>> ExpectAnswerForAsync(ILocator field)
+    {
+        string id = await field.GetAttributeAsync("id")
+            ?? throw new InvalidOperationException("The field has no id.");
+
+        // attempt-{participationId}-{discipline}-{round}
+        string[] parts = id.Split('-');
+        string path = $"/participants/{parts[1]}/attempts/{parts[2]}/{parts[3]}";
+        ApiProxy.HeldRequest request = _fixture.ApiProxy.Hold(pathAndQuery => pathAndQuery.EndsWith(path, StringComparison.Ordinal));
+        request.Release();
+
+        return () => request.Answered.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+    }
+
+    // An unsaved field sends nothing when emptied, and waiting for it would hide the failure that left it unsaved.
+    private async Task EmptyFieldAsync(ILocator field, bool saveConfirmed)
+    {
+        Func<Task>? deleteAnswered = saveConfirmed ? await ExpectAnswerForAsync(field) : null;
+        await field.FillAsync(string.Empty);
+        await field.BlurAsync();
+        await Expect(field).ToHaveClassAsync(new Regex("is-empty"), new LocatorAssertionsToHaveClassOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        if (deleteAnswered is not null)
+        {
+            await deleteAnswered();
+        }
     }
 
     private async Task OpenPageAsync(IPage page)
