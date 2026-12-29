@@ -25,6 +25,10 @@ public sealed class PlaywrightFixture : IAsyncLifetime
     [SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "BaseUrl is used for string concatenation in tests")]
     public string BaseUrl { get; private set; } = string.Empty;
 
+    // The API's address, for tests that make their own data through its endpoints.
+    [SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "Used as the base address of an HttpClient")]
+    public string ApiBaseUrl { get; private set; } = string.Empty;
+
     public async Task<(IBrowserContext Context, IPage Page)> NewPageAsync()
     {
         IBrowser browser = _browser ?? throw new InvalidOperationException("Browser not initialized.");
@@ -128,6 +132,7 @@ public sealed class PlaywrightFixture : IAsyncLifetime
         }
 
         BaseUrl = _app.GetEndpoint("web").ToString().TrimEnd('/');
+        ApiBaseUrl = _app.GetEndpoint("api").ToString().TrimEnd('/');
 
         using HttpClientHandler warmupHandler = new()
         {
