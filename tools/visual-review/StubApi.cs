@@ -1169,9 +1169,15 @@ app.MapPost("/meets/visual-review-meet/nominations", async () =>
 app.MapGet("/meets/visual-review-upcoming/nominations", () => Fixture("nominations.json"));
 
 // Every club's registrations for global admins (Admin role): late entries, an exemption, a lifter without a club
-// and one who is no longer eligible; the check of any lifter needs the board's exemption.
+// and one who is no longer eligible. The check of Guðrún Helgadóttir fills in the class of her latest result, that of
+// Jón Jónsson has no recent result, and that of anyone else needs the board's exemption.
 app.MapGet("/meets/{slug}/nominations/all", (string slug) => Fixture("nominations-all.json"));
-app.MapGet("/meets/{slug}/nominations/check", (string slug) => Fixture("nominations-check.json"));
+app.MapGet("/meets/{slug}/nominations/check", (string slug, string? athlete) => athlete switch
+{
+    "gudrun-helgadottir" => Fixture("nominations-check-suggested.json"),
+    "jon-jonsson" => Fixture("nominations-check-no-result.json"),
+    _ => Fixture("nominations-check.json"),
+});
 
 // "Mínar skráningar" on the user's own athlete (/visual-review/claim/2): removed by KRAFT, registered, no longer
 // eligible and withdrawn by the club; POST /visual-review/my-registrations/empty/{true|false} shows none.
