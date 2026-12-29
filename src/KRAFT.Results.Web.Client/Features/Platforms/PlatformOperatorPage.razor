@@ -8,6 +8,7 @@
 @using System.Net
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Components
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 
 @implements IAsyncDisposable
@@ -165,7 +166,19 @@
                                         </td>
                                     }
                                     <td>@OperatorText.RackHeight(row.Settings, position.Discipline)</td>
-                                    <td>@OperatorText.SecondSetting(row.Settings, position.Discipline)</td>
+                                    <td>
+                                        @if (position.Discipline == Discipline.Squat && row.Settings.ShownSquatRackPosition is SquatRackPosition shownPosition)
+                                        {
+                                            <span class="op-pos">
+                                                <RackPositionPicture Position="shownPosition" Class="op-pos-picture" />
+                                                @OperatorText.Position(shownPosition)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            @OperatorText.SecondSetting(row.Settings, position.Discipline)
+                                        }
+                                    </td>
                                     <td><button type="button" class="op-link" disabled="@Offline" @onclick="() => OpenCorrectionAsync(row)">Breyta</button></td>
                                 </tr>
                                 @if (_tableEdit is string editKey && row.ParticipationId == EditedParticipation(editKey))
@@ -349,14 +362,10 @@
                         <label>Hæð<input class="op-input" inputmode="numeric" value="@_rack.Height" @oninput="e => _rack.Height = e.Value?.ToString()" /></label>
                         @if (rackLift == Discipline.Squat)
                         {
-                            <label>Staða
-                                <select class="op-select" @onchange="e => _rack.Position = e.Value?.ToString()">
-                                    @foreach (SquatRackPosition option in OperatorText.Positions)
-                                    {
-                                        <option value="@option" selected="@(_rack.Position == option.ToString())">@OperatorText.Position(option)</option>
-                                    }
-                                </select>
-                            </label>
+                            <div class="op-dialog-pos">
+                                <span>Staða</span>
+                                <RackPositionChoice Label="Hnébeygja, staða" @bind-Position="_rack.Position" />
+                            </div>
                         }
                         else
                         {

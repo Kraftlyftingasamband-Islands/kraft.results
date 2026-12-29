@@ -1,0 +1,92 @@
+@using System.Globalization
+@using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Components
+
+@implements IAsyncDisposable
+
+@inject IJSRuntime JSRuntime
+
+@* The squat rack position, chosen by picture. Its keys run in RackPositionChoice.razor.js. *@
+<div class="rack-choice" role="radiogroup" aria-label="@Label" @ref="_group">
+    @for (int index = 0; index < OperatorText.Positions.Count; index++)
+    {
+        SquatRackPosition option = OperatorText.Positions[index];
+        string key = (index + 1).ToString(CultureInfo.InvariantCulture);
+        bool chosen = option == Position;
+        <button type="button" role="radio" aria-checked="@(chosen ? "true" : "false")" tabindex="@(chosen ? "0" : "-1")"
+                aria-keyshortcuts="@key" @onclick="() => PositionChanged.InvokeAsync(option)">
+            <RackPositionPicture Position="option" Class="rack-choice-picture" />
+            <span>@OperatorText.Position(option)</span>
+            <kbd aria-hidden="true">@key</kbd>
+        </button>
+    }
+</div>
+
+@code {
+    private ElementReference _group;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _keys;
+    private bool _disposed;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public SquatRackPosition Position { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<SquatRackPosition> PositionChanged { get; set; }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await ReleaseAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./Features/Platforms/RackPositionChoice.razor.js");
+
+        if (!_disposed)
+        {
+            _keys = await _module.InvokeAsync<IJSObjectReference>("attach", _group);
+        }
+
+        // Disposed while the script was still loading.
+        if (_disposed)
+        {
+            await ReleaseAsync();
+        }
+    }
+
+    private async Task ReleaseAsync()
+    {
+        IJSObjectReference? keys = _keys;
+        IJSObjectReference? module = _module;
+        _keys = null;
+        _module = null;
+
+        try
+        {
+            if (keys is not null)
+            {
+                await keys.InvokeVoidAsync("dispose");
+                await keys.DisposeAsync();
+            }
+
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, and the page with it.
+        }
+    }
+}

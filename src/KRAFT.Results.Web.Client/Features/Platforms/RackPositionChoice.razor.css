@@ -1,0 +1,64 @@
+.rack-choice {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.3rem;
+}
+
+button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.35rem 0.1rem 0.3rem;
+    border: 1px solid #8b929e;
+    border-radius: var(--radius-xs);
+    background: var(--color-white);
+    color: var(--color-text);
+    font: 600 var(--text-sm) / 1.2 var(--font-body);
+    cursor: pointer;
+}
+
+button[aria-checked="true"] {
+    --rack-in: #ffb3bf;
+    background: var(--color-text);
+    border-color: var(--color-text);
+    color: var(--color-white);
+}
+
+button:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+button ::deep .rack-choice-picture {
+    width: 3.25rem;
+}
+
+kbd {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.25rem;
+    font: 600 0.625rem/1 var(--font-body);
+    color: var(--color-text-muted);
+}
+
+button[aria-checked="true"] kbd {
+    color: var(--color-white);
+}
+
+@media (max-width: 40rem) {
+    button {
+        min-height: 44px;
+        font-size: var(--text-xs);
+    }
+
+    button ::deep .rack-choice-picture {
+        width: 2.9rem;
+    }
+
+    kbd {
+        display: none;
+    }
+}

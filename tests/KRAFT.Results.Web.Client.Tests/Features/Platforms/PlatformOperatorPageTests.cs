@@ -75,16 +75,17 @@ public sealed class PlatformOperatorPageTests : IDisposable
 
         // Assert
         cut.FindAll(".op-dialog-heading").Select(h => h.TextContent).ShouldContain("Hnébeygjustatíf");
-        AngleSharp.Dom.IElement select = cut.Find(".op-dialog-rack > label:not(.op-dialog-rack-lift) select");
-        select.QuerySelectorAll("option").Select(o => o.TextContent).ShouldBe(["Bein", "Inn", "Vinstri inn", "Hægri inn"]);
-        select.QuerySelectorAll("option").Single(o => o.HasAttribute("selected")).TextContent.ShouldBe("Bein");
+        cut.Find(".op-dialog-pos > span").TextContent.ShouldBe("Staða");
+        cut.Find("[role=radiogroup]").GetAttribute("aria-label").ShouldBe("Hnébeygja, staða");
+        cut.FindAll("[role=radio] span").Select(s => s.TextContent).ShouldBe(["Bein", "Inn", "Vinstri inn", "Hægri inn"]);
+        cut.Find("[role=radio][aria-checked=true] span").TextContent.ShouldBe("Bein");
     }
 
     [Theory]
     [InlineData(14, null, "Bein", "Statíf 14, bein")]
-    [InlineData(null, SquatRackPosition.Straight, "–", "")]
     [InlineData(11, SquatRackPosition.LeftIn, "Vinstri inn", "Statíf 11, vinstri inn")]
-    public void ShowsTheShownPosition_InTheLineAndThePositionColumn(int? height, SquatRackPosition? position, string column, string line)
+    [InlineData(null, SquatRackPosition.In, "Inn", "inn")]
+    public void ShowsThePictureWithItsName_InThePositionColumn_AndTextInTheLine(int? height, SquatRackPosition? position, string column, string line)
     {
         // Arrange
         RackSettings settings = RackSettings.None with { SquatRackHeight = height, SquatRackPosition = position };
@@ -95,8 +96,113 @@ public sealed class PlatformOperatorPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.FindAll("tr.op-row--current td").Count.ShouldBe(8), Patience);
-        cut.FindAll("tr.op-row--current td")[6].TextContent.ShouldBe(column);
+        IElement cell = cut.FindAll("tr.op-row--current td")[6];
+        cell.QuerySelectorAll("svg").Length.ShouldBe(1);
+        cell.QuerySelectorAll("svg text").ShouldBeEmpty();
+        cell.TextContent.Trim().ShouldBe(column);
         cut.Find(".op-current .op-muted").TextContent.ShouldBe(line);
+        cut.Find(".op-current").QuerySelectorAll("svg").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(SquatRackPosition.Straight)]
+    public void ShowsADashAndNoPicture_WhenNoPositionIsShown(SquatRackPosition? position)
+    {
+        // Arrange
+        RackSettings settings = RackSettings.None with { SquatRackPosition = position };
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), settings);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("tr.op-row--current td").Count.ShouldBe(8), Patience);
+        IElement cell = cut.FindAll("tr.op-row--current td")[6];
+        cell.QuerySelectorAll("svg").ShouldBeEmpty();
+        cell.TextContent.ShouldBe("–");
+    }
+
+    [Theory]
+    [InlineData(Discipline.Bench, "Öryggi", "4")]
+    [InlineData(Discipline.Deadlift, "", "")]
+    public void ShowsNoPicture_OutsideTheSquat(Discipline lift, string heading, string column)
+    {
+        // Arrange
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 14, SquatRackPosition = SquatRackPosition.In, BenchSafetyHeight = 4 };
+        _api.Current = State(new PlatformPosition(1, DayPart.First, lift, 1), settings);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("tr.op-row--current td").Count.ShouldBe(8), Patience);
+        cut.FindAll(".op-main .op-table th")[6].TextContent.ShouldBe(heading);
+        cut.FindAll("tr.op-row--current td")[6].TextContent.ShouldBe(column);
+        cut.FindAll(".op-table svg").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepsThePositionColumnOfThePrintedOrderAsText()
+    {
+        // Arrange
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 14, SquatRackPosition = SquatRackPosition.In };
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), settings);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".op-print tbody td")[4].TextContent.ShouldBe("Inn"), Patience);
+        cut.FindAll(".op-print svg").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SendsTheChosenPosition_OnlyWhenTheRackIsSaved()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheWaitingLiftersDialogOpen();
+        cut.FindAll("[role=radio]")[2].Click();
+        _api.Posts.ShouldBeEmpty();
+
+        // Act
+        cut.FindAll(".op-dialog-rack button").Single(b => b.TextContent == "Vista statíf").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        (string action, string body) = _api.Posts.Single();
+        action.ShouldBe($"/meets/{Slug}/platforms/1/corrections/rack");
+        JsonSerializer.Deserialize<CorrectRackCommand>(body, JsonSerializerOptions.Web)!.Settings.SquatRackPosition.ShouldBe(SquatRackPosition.LeftIn);
+    }
+
+    [Fact]
+    public void KeepsAChosenPosition_WhenAStateArrivesWhileTheDialogIsOpen()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheWaitingLiftersDialogOpen();
+        cut.FindAll("[role=radio]")[3].Click();
+
+        // Act
+        _api.Push(State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(13, "Nýr", [new PlatformAttemptCell(1, 90m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])], waiting: WaitingGroup(102.25m)));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".op-main .op-table tbody b").Select(b => b.TextContent).ShouldBe(["Nýr"]), Patience);
+        cut.Find("[role=radio][aria-checked=true] span").TextContent.ShouldBe("Hægri inn");
+    }
+
+    [Fact]
+    public void ShowsTheBenchFieldsWithoutPictures_WhenTheLiftIsChangedToBenchPress()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheWaitingLiftersDialogOpen();
+
+        // Act
+        cut.Find(".op-dialog-rack-lift select").Change(nameof(Discipline.Bench));
+
+        // Assert
+        cut.FindAll("[role=radiogroup]").ShouldBeEmpty();
+        cut.FindAll(".op-dialog-rack svg").ShouldBeEmpty();
+        cut.FindAll(".op-dialog-rack label").Select(l => l.TextContent).ShouldContain("Öryggi");
     }
 
     [Fact]
