@@ -68,6 +68,37 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
     }
 
     [Fact]
+    public async Task SavesTheLastFieldOnThePageAndKeepsFocusInIt_WhenEnterIsPressed()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await OpenFieldAsync(page, SecondLifterName, "Réttstöðulyfta", 3);
+        string lastId = await page.Locator(".attempt-input").Last.GetAttributeAsync("id")
+            ?? throw new InvalidOperationException("The last field has no id.");
+        ILocator field = page.Locator($"#{lastId}");
+        await field.FocusAsync();
+
+        try
+        {
+            // Act
+            await field.PressSequentiallyAsync("252.5");
+            await field.PressAsync("Enter");
+
+            // Assert
+            await Expect(field).ToHaveValueAsync("252,5");
+            await Expect(field).ToBeFocusedAsync();
+            await ReloadUntilSavedAsync(page, field, "252,5");
+        }
+        finally
+        {
+            await field.FillAsync(string.Empty);
+            await field.BlurAsync();
+            await Expect(field).ToHaveClassAsync(new Regex("is-empty"), new LocatorAssertionsToHaveClassOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        }
+    }
+
+    [Fact]
     public async Task MovesToTheSameFieldOfTheNextLifter_WhenArrowDownIsPressed_AndBack_WhenArrowUpIsPressed()
     {
         // Arrange

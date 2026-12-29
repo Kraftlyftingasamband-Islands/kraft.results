@@ -600,6 +600,111 @@ public sealed class EntryTableTests : IDisposable
     }
 
     [Fact]
+    public async Task SavesTheLaterRoundFirst_WhenTwoRaisedRoundsWouldBeOutOfOrderAgainstTheSavedOnes()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: SavedSquats(200m, 210m))]);
+        await CommitAsync(cut, Discipline.Squat, 1, "215", good: true);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 2, "220", good: true);
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        [
+            "PUT /meets/1/participants/1/attempts/1/2 220 True",
+            "PUT /meets/1/participants/1/attempts/1/1 215 True",
+        ]));
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".attempt-input.is-unsaved").ShouldBeEmpty());
+        cut.FindAll(".entry-message").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeletesTheEmptiedRoundFirst_WhenAnEarlierRoundIsRaisedAboveItsSavedWeight()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: SavedSquats(200m, 210m))]);
+        await CommitAsync(cut, Discipline.Squat, 1, "215", good: true);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 2, string.Empty, good: true);
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        [
+            "DELETE /meets/1/participants/1/attempts/1/2",
+            "PUT /meets/1/participants/1/attempts/1/1 215 True",
+        ]));
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".attempt-input.is-unsaved").ShouldBeEmpty());
+        cut.FindAll(".entry-message").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SendsNothingAndNamesOnlyTheTypedOrderError_WhenTheWaitingRoundsCannotBeReached()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: SavedSquats(200m, 210m, 220m))]);
+        await CommitAsync(cut, Discipline.Squat, 1, "215", good: true);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 2, "225", good: true);
+
+        // Assert
+        _http.Writes.ShouldBeEmpty();
+        cut.Find(".entry-message").TextContent.ShouldBe("Hærra en 3. tilraun (220,0)");
+        IElement first = Field(cut, Discipline.Squat, 1);
+        first.HasAttribute("aria-invalid").ShouldBeFalse();
+        first.HasAttribute("aria-describedby").ShouldBeFalse();
+        Field(cut, Discipline.Squat, 2).GetAttribute("aria-invalid").ShouldBe("true");
+    }
+
+    [Fact]
+    public async Task SavesEveryWaitingRoundFromTheHighest_WhenTheLastRoundIsRaisedAboveThem()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: SavedSquats(200m, 210m, 220m))]);
+        await CommitAsync(cut, Discipline.Squat, 1, "215", good: true);
+        await CommitAsync(cut, Discipline.Squat, 2, "225", good: true);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 3, "230", good: true);
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        [
+            "PUT /meets/1/participants/1/attempts/1/3 230 True",
+            "PUT /meets/1/participants/1/attempts/1/2 225 True",
+            "PUT /meets/1/participants/1/attempts/1/1 215 True",
+        ]));
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".attempt-input.is-unsaved").ShouldBeEmpty());
+        cut.FindAll(".entry-message").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SendsNothingForTheWaitingRound_WhenTheRoundBeforeItUsesUpItsRetries()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: SavedSquats(200m, 210m))]);
+        await CommitAsync(cut, Discipline.Squat, 1, "215", good: true);
+        _http.WriteStatus = HttpStatusCode.InternalServerError;
+
+        // Act
+        _ = CommitAsync(cut, Discipline.Squat, 2, "220", good: true);
+        for (int retry = 0; retry < 3; retry++)
+        {
+            await WaitForRetryTimerAsync(cut);
+            _time.Advance(TimeSpan.FromSeconds(5));
+        }
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _http.Writes.Count.ShouldBe(4));
+        await cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(0));
+        _http.Writes.ShouldAllBe(w => w == "PUT /meets/1/participants/1/attempts/1/2 220 True");
+        Field(cut, Discipline.Squat, 1).ClassList.ShouldNotContain("is-unsaved");
+        Field(cut, Discipline.Squat, 2).ClassList.ShouldContain("is-unsaved");
+    }
+
+    [Fact]
     public void MarksSavedWeight_WhenItIsNotAMultipleOfTwoAndAHalfKilos()
     {
         // Act
@@ -809,6 +914,9 @@ public sealed class EntryTableTests : IDisposable
     private static Task CommitAsync(IRenderedComponent<EntryTable> cut, Discipline discipline, int round, string value, bool good, int participationId = 1) =>
         cut.InvokeAsync(() => Field(cut, discipline, round, participationId)
             .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value, Good = good }));
+
+    private static IEnumerable<MeetAttempt> SavedSquats(params decimal[] weights) =>
+        weights.Select((w, i) => new MeetAttempt(Discipline.Squat, (short)(i + 1), w, true));
 
     private static MeetParticipation Lifter(
         int participationId,

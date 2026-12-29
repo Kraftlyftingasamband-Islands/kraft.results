@@ -30,6 +30,12 @@ public sealed class MeetResultsEntryPageTests : IDisposable
 {
     private const string ConfirmIdentifier = "confirm";
 
+    private static readonly MeetAttempt[] RaisedSquats =
+    [
+        new(Discipline.Squat, 1, 200m, true),
+        new(Discipline.Squat, 2, 210m, true),
+    ];
+
     private readonly BunitContext _context = new();
     private readonly ManualTimeProvider _time = new();
     private readonly AttemptWrites _writes = new();
@@ -518,6 +524,49 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         // Assert
         await cut.WaitForAssertionAsync(() => cut.FindAll(".entry-save-retry").ShouldBeEmpty());
         StatusText(cut).ShouldBe("2 óvistaðar");
+    }
+
+    [Fact]
+    public async Task SendsTheWaitingRoundAfterTheFailedOne_WhenRetryIsPressed()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson", attempts: RaisedSquats)]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        await CommitAsync(cut, 1, Discipline.Squat, 1, "215");
+        _writes.Status = HttpStatusCode.InternalServerError;
+        _ = CommitAsync(cut, 1, Discipline.Squat, 2, "220");
+        await UseUpRetriesAsync(cut);
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
+        _writes.Status = HttpStatusCode.NoContent;
+        _writes.Sent.Clear();
+
+        // Act
+        await cut.Find(".entry-save-retry").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("Allt vistað"));
+        _writes.Sent.ShouldBe(
+        [
+            "PUT /meets/1/participants/1/attempts/1/2",
+            "PUT /meets/1/participants/1/attempts/1/1",
+        ]);
+    }
+
+    [Fact]
+    public async Task CountsARoundWaitingForAnotherAsUnsaved()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson", attempts: [.. RaisedSquats, new MeetAttempt(Discipline.Squat, 3, 220m, true)])]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        await CommitAsync(cut, 1, Discipline.Squat, 1, "215");
+
+        // Act
+        await CommitAsync(cut, 1, Discipline.Squat, 2, "225");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("2 óvistaðar"));
+        _writes.Sent.ShouldBeEmpty();
+        cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeTrue();
     }
 
     [Fact]

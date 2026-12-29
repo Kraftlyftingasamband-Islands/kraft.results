@@ -19,7 +19,8 @@ window.Kraftresults = {
         if (el) { el.select(); }
     },
     // The results entry page: typing, the minus toggle, the Gilt/Ógilt switch and moving between fields
-    // stay in the browser. Blazor hears of a field through the attemptcommit event when it is left changed.
+    // stay in the browser. Blazor hears of a field through the attemptcommit event when it is left changed,
+    // or when a key with no field to move to saves it.
     setupAttemptEntry: function (root) {
         if (!root || root._attemptEntry) { return; }
         root._attemptEntry = true;
@@ -87,12 +88,28 @@ window.Kraftresults = {
             paint(input);
         };
 
+        // Blazor renders the same value as before when only the format changed, so the field is formatted here.
+        // The value sent becomes the committed one, so leaving the field unchanged afterwards sends nothing.
+        const commit = function (input) {
+            const formatted = formatWeight(input.value);
+            if (formatted !== null) { input.value = formatted; }
+            // A minus on a field left empty saves nothing, so a number typed on a later visit starts good.
+            if (input.value.trim() === '') { setGood(input, true); }
+            if (state(input) !== input._committed) {
+                input.dispatchEvent(new Event('attemptcommit', { bubbles: true }));
+            }
+            input._committed = state(input);
+        };
+
+        // With no field to move to, the key saves the field and the cursor stays in it.
         const move = function (e, input, target) {
             e.preventDefault();
-            if (target) {
-                target.focus();
-                target.scrollIntoView({ block: 'nearest' });
+            if (!target) {
+                commit(input);
+                return;
             }
+            target.focus();
+            target.scrollIntoView({ block: 'nearest' });
         };
 
         root.addEventListener('focusin', function (e) {
@@ -112,14 +129,7 @@ window.Kraftresults = {
             const input = e.target;
             if (!isField(input)) { return; }
             if (pop.parentElement) { pop.parentElement.removeChild(pop); }
-            // Blazor renders the same value as before when only the format changed, so the field is formatted here.
-            const formatted = formatWeight(input.value);
-            if (formatted !== null) { input.value = formatted; }
-            // A minus on a field left empty saves nothing, so a number typed on a later visit starts good.
-            if (input.value.trim() === '') { setGood(input, true); }
-            if (state(input) !== input._committed) {
-                input.dispatchEvent(new Event('attemptcommit', { bubbles: true }));
-            }
+            commit(input);
         });
 
         // Keyboards without a minus key in keydown (some phones) still put it in the value.

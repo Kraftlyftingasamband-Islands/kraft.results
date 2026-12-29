@@ -251,26 +251,37 @@
             slot.Failure = null;
         }
 
-        // A change can make another round of the discipline valid again, so each of its rounds is looked at.
-        List<Task> saves = [];
-        for (short r = 1; r <= 3; r++)
-        {
-            short other = r;
-            if (!_queued.Contains((discipline, other)) && IsReadyToSave(discipline, other))
-            {
-                _queued.Add((discipline, other));
-                saves.Add(_saves.EnqueueAsync(() => SaveAsync(discipline, other, SaveRetrySchedule.MaxRetries)));
-            }
-        }
-
+        List<Task> saves = EnqueueReadySaves(discipline);
         ReportSaves();
         await Task.WhenAll(saves);
     }
 
+    // A change, or a round the server now holds, can let another round of the discipline through, so each of its
+    // rounds is looked at.
+    private List<Task> EnqueueReadySaves(Discipline discipline)
+    {
+        List<Task> saves = [];
+        for (short r = 1; r <= 3; r++)
+        {
+            short round = r;
+            if (!_queued.Contains((discipline, round)) && IsReadyToSave(discipline, round))
+            {
+                _queued.Add((discipline, round));
+                saves.Add(_saves.EnqueueAsync(() => SaveAsync(discipline, round, SaveRetrySchedule.MaxRetries)));
+            }
+        }
+
+        return saves;
+    }
+
+    // A round the server would refuse against the rounds it holds waits, without a message, until they are saved.
     private bool IsReadyToSave(Discipline discipline, short round)
     {
         EntrySlot slot = _slots[(discipline, round)];
-        return !slot.IsSaved && slot.TryGetValue(out _) && Error(discipline, round) is null;
+        return !slot.IsSaved
+            && slot.TryGetValue(out AttemptValue? value)
+            && Error(discipline, round) is null
+            && AttemptChecks.FitsSavedOrder([.. Enumerable.Range(1, 3).Select(r => _slots[(discipline, (short)r)].Saved)], round - 1, value);
     }
 
     // "Reyna aftur": one more save for each field whose automatic retries are used up, without new retries.
@@ -322,14 +333,17 @@
                 slot.Failure = null;
                 _participation = WithAttempt(_participation, discipline, round, value);
                 await RefreshAsync();
-                ReportSaves();
 
-                if (!_disposeCts.IsCancellationRequested)
+                if (_disposeCts.IsCancellationRequested)
                 {
-                    await OnAttemptSaved.InvokeAsync(_participation);
-                    StateHasChanged();
+                    return;
                 }
 
+                // Runs after this save in the lifter's queue, so it is not awaited here.
+                _ = EnqueueReadySaves(discipline);
+                ReportSaves();
+                await OnAttemptSaved.InvokeAsync(_participation);
+                StateHasChanged();
                 return;
             }
 
