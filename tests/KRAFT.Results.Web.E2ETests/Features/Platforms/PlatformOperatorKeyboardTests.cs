@@ -202,7 +202,6 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await Expect(cards).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 
-    // Fails with the API's answer, so a broken setup says which step and why.
     [Fact]
     public async Task Enter_InAnAttemptFieldOfTheDialog_SavesThatFieldOnly()
     {
@@ -225,7 +224,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         // Assert
         await Expect(page.Locator("dialog[open]")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
         PlatformTableRow row = await WaitForRowAsync(r => r.Marked.Any(m => m.Weight == 102.5m));
-        row.Openers.Single(o => o.Discipline == Discipline.Bench).Weight.ShouldBeNull();
+        row.Openers.Single(o => o.Discipline == Discipline.Bench).Weight.ShouldBe(70m);
     }
 
     [Fact]
@@ -259,6 +258,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await OpenPlatformAsync(page);
         await page.Locator(".op-table .op-link").First.ClickAsync();
         ILocator benchOpener = page.Locator("input[aria-label='Bekkpressa, opnun']");
+        await benchOpener.FillAsync(string.Empty);
 
         // Act
         await benchOpener.PressAsync("g");
@@ -268,6 +268,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         (await ReadPlatformAsync()).Table.Single().Attempts[0].Good.ShouldBeNull();
     }
 
+    // Fails with the API's answer, so a broken setup says which step and why.
     private static async Task EnsureAsync(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)

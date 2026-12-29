@@ -595,6 +595,25 @@ public sealed class PlatformOperatorPageTests : IDisposable
         JsonSerializer.Deserialize<CorrectAttemptCommand>(_api.Posts.Single().Body, JsonSerializerOptions.Web)!.Weight.ShouldBe(102.25m);
     }
 
+    [Fact]
+    public async Task ShowsTheReason_WhenEnterSavesAnAttemptWeightOfZeroInTheDialog()
+    {
+        // Arrange
+        PlatformTableRow row = new(41, 5, "Þóra", [new PlatformAttemptCell(1, 100m, true), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)], RackSettings.None, Withdrawn: false, [new PlatformMarkedAttempt(Discipline.Squat, 1, 100m, true)], []);
+        _api.Current = State(new PlatformPosition(2, DayPart.First, Discipline.Squat, 1), waiting: new PlatformOtherGroup(2, DayPart.First, Discipline.Squat, [row]));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".op-others .op-link").Count.ShouldBe(2), Patience);
+        await cut.FindAll(".op-others .op-link")[1].ClickAsync();
+        string key = cut.Find("input[aria-label='Þyngd 1. tilraunar']").GetAttribute("data-dialog-weight")!;
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.SaveDialogWeightAsync(key, "0"));
+
+        // Assert
+        cut.Find("dialog .op-warn").TextContent.ShouldBe("Þyngdin verður að vera tala hærri en núll.");
+        _api.Posts.ShouldBeEmpty();
+    }
+
     private static PlatformOtherGroup WaitingGroup(decimal? opener) =>
         new(
             2,

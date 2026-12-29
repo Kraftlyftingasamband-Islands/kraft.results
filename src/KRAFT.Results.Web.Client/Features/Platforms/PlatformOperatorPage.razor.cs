@@ -604,6 +604,7 @@ public sealed partial class PlatformOperatorPage
         if (!DisplayFormat.TryParseWeight(CorrectionText(key, marked.Weight), out decimal weight) || weight <= 0)
         {
             _dialogError = OperatorText.ForCode(ErrorCodes.PlatformsWeightMustBePositive);
+            StateHasChanged();
             return;
         }
 
