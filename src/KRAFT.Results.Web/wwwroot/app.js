@@ -55,6 +55,10 @@ window.Kraftresults = {
         const toggle = document.querySelector('.add-toggle');
         if (toggle) { toggle.focus(); }
     },
+    focusElement: function (id) {
+        const el = document.getElementById(id);
+        if (el) { el.focus(); }
+    },
     // The results entry page: typing, the minus toggle, the Gilt/Ógilt switch and moving between fields
     // stay in the browser. Blazor hears of a field through the attemptcommit event when it is left changed,
     // or when a key with no field to move to saves it.
@@ -249,11 +253,12 @@ window.Kraftresults = {
         const el = document.getElementById(id);
         if (!el) { return; }
         // Arrow keys would move the caret. While the listbox is open, Escape only closes it:
-        // default prevented keeps a type="search" input from clearing its text and tells the
-        // document-level Escape listeners of the enclosing menu or drawer to ignore it.
+        // default prevented keeps a type="search" input from clearing its text, keeps an enclosing
+        // dialog open and tells the document-level Escape listeners of the enclosing menu or drawer
+        // to ignore it. Enter then picks an option instead of submitting an enclosing form.
         el.addEventListener('keydown', function (e) {
             const isOpen = el.getAttribute('aria-expanded') === 'true';
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.key === 'Escape' && isOpen)) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || ((e.key === 'Escape' || e.key === 'Enter') && isOpen)) {
                 e.preventDefault();
             }
         });
