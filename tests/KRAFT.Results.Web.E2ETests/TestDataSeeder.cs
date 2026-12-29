@@ -32,6 +32,11 @@ internal static class TestDataSeeder
     public const string SecondLifterFirstName = "Valur";
     public const string SecondLifterLastName = "Varason";
 
+    // Two lifters outside every meet whose names share the first word, for a search that is typed on.
+    public const string OutsiderFirstName = "Seinsvar";
+    public const string FirstOutsiderLastName = "Annar";
+    public const string SecondOutsiderLastName = "Fyrsti";
+
     private const string SecondLifterSlug = "valur-varason";
 
     private const string SeededMeetTitle = TestSeedConstants.Meet.Title;
@@ -104,6 +109,9 @@ internal static class TestDataSeeder
             SecondLifterFirstName,
             SecondLifterLastName,
             cancellationToken);
+
+        await CreateAthleteAsync(httpClient, clubId, OutsiderFirstName, FirstOutsiderLastName, cancellationToken);
+        await CreateAthleteAsync(httpClient, clubId, OutsiderFirstName, SecondOutsiderLastName, cancellationToken);
 
         string meetSlug = await CreateMeetAsync(
             httpClient,

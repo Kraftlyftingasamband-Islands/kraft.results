@@ -14,7 +14,9 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
 {
     private const string AthleteName = $"{TestSeedConstants.Athlete.FirstName} {TestSeedConstants.Athlete.LastName}";
     private const string SecondLifterName = $"{TestDataSeeder.SecondLifterFirstName} {TestDataSeeder.SecondLifterLastName}";
+    private const string SecondOutsiderName = $"{TestDataSeeder.OutsiderFirstName} {TestDataSeeder.SecondOutsiderLastName}";
     private const int PhoneWidth = 390;
+    private static readonly TimeSpan HoldTimeout = TimeSpan.FromMilliseconds(PageConstants.DefaultTimeoutMs);
 
     private readonly PlaywrightFixture _fixture = fixture;
 
@@ -279,6 +281,34 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         await Expect(field).ToHaveValueAsync("130,0");
     }
 
+    [Fact]
+    public async Task PicksTheFirstMatchForTheTextInTheBox_WhenTheAnswerToAnOlderSearchArrivesLast()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await OpenPageAsync(page);
+        ILocator search = page.Locator("#athlete-input");
+        ApiProxy.HeldRequest older = _fixture.ApiProxy.Hold(pathAndQuery =>
+            pathAndQuery.StartsWith($"/athletes?search={TestDataSeeder.OutsiderFirstName}&", StringComparison.Ordinal));
+        await search.ClickAsync();
+        await search.PressSequentiallyAsync(TestDataSeeder.OutsiderFirstName);
+        await older.Arrived.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+
+        // Act
+        await search.PressSequentiallyAsync($" {TestDataSeeder.SecondOutsiderLastName[0]}");
+        await Expect(page.Locator("#athlete-listbox [role='option']").First).ToHaveTextAsync(new Regex(SecondOutsiderName));
+        older.Release();
+        await older.Answered.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+
+        // The circuit takes the passed-on answer in a moment; a dropped one leaves no sign to wait for.
+        await Task.Delay(1000, TestContext.Current.CancellationToken);
+        await search.PressAsync("Enter");
+
+        // Assert
+        await Expect(search).ToHaveValueAsync(SecondOutsiderName);
+    }
+
     // The keyboard handling is set up once the table has rendered and the circuit is live.
     private static Task<IJSHandle> WaitForKeyboardHandlingAsync(IPage page) =>
         page.WaitForFunctionAsync(
@@ -305,6 +335,13 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         }
 
         await Expect(field).ToHaveValueAsync(expected);
+    }
+
+    private async Task OpenPageAsync(IPage page)
+    {
+        await _fixture.LoginAsync(page);
+        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
+        await WaitForKeyboardHandlingAsync(page);
     }
 
     private async Task<ILocator> OpenFieldAsync(IPage page, string athlete, string discipline, int round)
