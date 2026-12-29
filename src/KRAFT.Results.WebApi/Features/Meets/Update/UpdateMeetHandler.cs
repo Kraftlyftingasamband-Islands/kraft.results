@@ -37,54 +37,91 @@ internal sealed class UpdateMeetHandler
         }
 
         User modifier = modifierResult.FromResult();
+
+        MeetAgeGroups? storedGroups = await _dbContext.Set<Meet>()
+            .Where(x => x.Slug == slug)
+            .Select(x => (MeetAgeGroups?)x.AgeGroups)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (storedGroups is null)
+        {
+            _logger.LogWarning("Meet with slug '{Slug}' was not found", slug);
+            return (Result.Failure(MeetErrors.MeetNotFound), []);
+        }
+
         IReadOnlyList<AgeGroupInUse> groupsInUse = [];
+
+        if ((storedGroups.Value & ~command.AgeGroups) == MeetAgeGroups.None)
+        {
+            // Nothing is removed, so there is no check to guard. A serializable transaction here would range-lock
+            // every meet scanned for duplicates and block other requests until the save commits.
+            Result unguarded = await UpdateAsync(slug, modifier, command, groupsMayBeRemoved: false, inUse => groupsInUse = inUse, cancellationToken);
+            return (unguarded, groupsInUse);
+        }
 
         // Serializable so no lifter can be saved into a removed group between the check and the save.
         Result result = await SerializableTransaction.RunAsync(
             _dbContext,
             MeetErrors.LiftersChanged,
-            async () =>
-            {
-                Meet? meet = await _dbContext.Set<Meet>()
-                    .Where(x => x.Slug == slug)
-                    .FirstOrDefaultAsync(cancellationToken);
-
-                if (meet is null)
-                {
-                    _logger.LogWarning("Meet with slug '{Slug}' was not found", slug);
-                    return Result.Failure(MeetErrors.MeetNotFound);
-                }
-
-                MeetAgeGroups previousGroups = meet.AgeGroups;
-                DateTime previousStartDate = meet.StartDate;
-                Result applied = await ApplyAsync(meet, modifier, command, cancellationToken);
-
-                if (applied.IsFailure)
-                {
-                    return applied;
-                }
-
-                groupsInUse = await AgeGroupsInUse.FindAsync(_dbContext, meet.MeetId, previousGroups & ~meet.AgeGroups, cancellationToken);
-
-                if (groupsInUse.Count > 0)
-                {
-                    _logger.LogWarning("Meet '{Slug}' kept its age groups: lifters are in {Groups}", slug, string.Join(", ", groupsInUse.Select(g => g.Group)));
-                    return Result.Failure(MeetErrors.AgeGroupInUse);
-                }
-
-                if (meet.StartDate != previousStartDate)
-                {
-                    await _resultClubSync.SyncMeetAsync(meet, cancellationToken);
-                    await MoveScheduleAsync(meet, meet.StartDate - previousStartDate, cancellationToken);
-                }
-
-                await _dbContext.SaveChangesAsync(cancellationToken);
-
-                return Result.Success();
-            },
+            () => UpdateAsync(slug, modifier, command, groupsMayBeRemoved: true, inUse => groupsInUse = inUse, cancellationToken),
             cancellationToken);
 
         return (result, groupsInUse);
+    }
+
+    private async Task<Result> UpdateAsync(
+        string slug,
+        User modifier,
+        UpdateMeetCommand command,
+        bool groupsMayBeRemoved,
+        Action<IReadOnlyList<AgeGroupInUse>> reportGroupsInUse,
+        CancellationToken cancellationToken)
+    {
+        Meet? meet = await _dbContext.Set<Meet>()
+            .Where(x => x.Slug == slug)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (meet is null)
+        {
+            _logger.LogWarning("Meet with slug '{Slug}' was not found", slug);
+            return Result.Failure(MeetErrors.MeetNotFound);
+        }
+
+        MeetAgeGroups previousGroups = meet.AgeGroups;
+        DateTime previousStartDate = meet.StartDate;
+        Result applied = await ApplyAsync(meet, modifier, command, cancellationToken);
+
+        if (applied.IsFailure)
+        {
+            return applied;
+        }
+
+        MeetAgeGroups removed = previousGroups & ~meet.AgeGroups;
+
+        if (removed != MeetAgeGroups.None && !groupsMayBeRemoved)
+        {
+            _logger.LogWarning("Meet '{Slug}' gained age groups while it was being saved", slug);
+            return Result.Failure(MeetErrors.LiftersChanged);
+        }
+
+        IReadOnlyList<AgeGroupInUse> groupsInUse = await AgeGroupsInUse.FindAsync(_dbContext, meet.MeetId, removed, cancellationToken);
+        reportGroupsInUse(groupsInUse);
+
+        if (groupsInUse.Count > 0)
+        {
+            _logger.LogWarning("Meet '{Slug}' kept its age groups: lifters are in {Groups}", slug, string.Join(", ", groupsInUse.Select(g => g.Group)));
+            return Result.Failure(MeetErrors.AgeGroupInUse);
+        }
+
+        if (meet.StartDate != previousStartDate)
+        {
+            await _resultClubSync.SyncMeetAsync(meet, cancellationToken);
+            await MoveScheduleAsync(meet, meet.StartDate - previousStartDate, cancellationToken);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
     }
 
     // Checks the command and applies it to the tracked meet; nothing is saved here.
