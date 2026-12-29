@@ -66,10 +66,12 @@
     private readonly string _id = $"global-search-{Guid.NewGuid():N}";
     private string _query = string.Empty;
     private IReadOnlyList<SearchResult> _results = [];
+    private string? _resultsQuery;
     private int _athleteCount;
     private bool _hasResults;
     private bool _isOpen;
     private int _activeIndex = -1;
+    private bool _enterPending;
     private CancellationTokenSource? _searchCts;
 
     [Parameter]
@@ -110,6 +112,7 @@
     private async Task SearchAsync()
     {
         CancelPendingSearch();
+        _enterPending = false;
         _activeIndex = -1;
 
         string query = _query.Trim();
@@ -150,9 +153,20 @@
                 .Select(x => new SearchResult($"/meets/{x.Slug}", x.Title, DisplayFormat.Date(x.StartDate)));
 
             _results = [.. athletes, .. meets];
+            _resultsQuery = query;
             _athleteCount = athletes.Count;
             _hasResults = true;
             _isOpen = true;
+            _activeIndex = _results.Count > 0 ? 0 : -1;
+
+            if (_enterPending)
+            {
+                _enterPending = false;
+                if (_results.Count > 0)
+                {
+                    await NavigateAsync(_results[0]);
+                }
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -162,21 +176,32 @@
         {
             ClearResults();
         }
+        finally
+        {
+            // Only a search still in flight may hold Enter for its answer.
+            if (ReferenceEquals(_searchCts, cts))
+            {
+                _searchCts = null;
+                cts.Dispose();
+            }
+        }
     }
 
     private async Task OnKeyDownAsync(KeyboardEventArgs e)
     {
         switch (e.Key)
         {
+            case "ArrowDown" when _hasResults && !_isOpen:
+                Reopen();
+                break;
             case "ArrowDown" when _hasResults:
-                _isOpen = true;
                 _activeIndex = Math.Min(_activeIndex + 1, _results.Count - 1);
                 break;
             case "ArrowUp" when _isOpen && _results.Count > 0:
                 _activeIndex = Math.Max(_activeIndex - 1, 0);
                 break;
-            case "Enter" when _isOpen && _activeIndex >= 0:
-                await NavigateAsync(_results[_activeIndex]);
+            case "Enter":
+                await OnEnterAsync();
                 break;
             case "Escape":
                 Close();
@@ -184,15 +209,33 @@
         }
     }
 
+    private async Task OnEnterAsync()
+    {
+        bool listAnswersQuery = _isOpen && _resultsQuery == _query.Trim();
+        if (listAnswersQuery && _activeIndex >= 0)
+        {
+            await NavigateAsync(_results[_activeIndex]);
+            return;
+        }
+
+        // The list on screen may answer an earlier text; the answer for this text opens its first match on arrival.
+        if (_searchCts is not null)
+        {
+            _enterPending = true;
+        }
+    }
+
     private void Reopen()
     {
         _isOpen = _hasResults;
+        _activeIndex = _isOpen && _results.Count > 0 ? 0 : -1;
     }
 
     private void Close()
     {
         _isOpen = false;
         _activeIndex = -1;
+        _enterPending = false;
     }
 
     private async Task NavigateAsync(SearchResult result)
@@ -207,6 +250,7 @@
     private void ClearResults()
     {
         _results = [];
+        _resultsQuery = null;
         _athleteCount = 0;
         _hasResults = false;
         Close();
