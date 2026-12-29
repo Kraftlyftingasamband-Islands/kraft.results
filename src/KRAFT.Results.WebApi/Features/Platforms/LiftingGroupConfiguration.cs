@@ -26,5 +26,11 @@ internal sealed class LiftingGroupConfiguration : IEntityTypeConfiguration<Lifti
             .HasForeignKey(e => e.PlatformId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_LiftingGroups_Platforms");
+
+        builder.HasOne(e => e.Session)
+            .WithMany()
+            .HasForeignKey(e => e.LiftingSessionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_LiftingGroups_LiftingSessions");
     }
 }

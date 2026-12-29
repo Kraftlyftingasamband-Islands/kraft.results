@@ -49,7 +49,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void ListsAFinishedGroup_AndOpensItsLifterInTheCorrectionDialog()
     {
         // Arrange
-        _api.Current = State(position: new PlatformPosition(2, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(position: new PlatformPosition(2, 1, Discipline.Squat, 1));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others h3").TextContent.ShouldBe("Holl 1, hnébeygja"), Patience);
 
@@ -66,7 +66,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void OffersTheFourPositionsInOrder_StartingOnBein_InTheRackDialog()
     {
         // Arrange
-        _api.Current = State(position: new PlatformPosition(2, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(position: new PlatformPosition(2, 1, Discipline.Squat, 1));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others .op-link").HasAttribute("disabled").ShouldBeFalse(), Patience);
 
@@ -89,7 +89,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         RackSettings settings = RackSettings.None with { SquatRackHeight = height, SquatRackPosition = position };
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), settings);
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), settings);
 
         // Act
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -210,7 +210,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         RackSettings settings = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4, BenchBlocksCm = 5 };
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Bench, 1), settings);
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Bench, 1), settings);
 
         // Act
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -223,7 +223,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void SavesACorrectionOfAFinishedGroupsAttempt_ForThatLifter()
     {
         // Arrange
-        _api.Current = State(position: new PlatformPosition(2, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(position: new PlatformPosition(2, 1, Discipline.Squat, 1));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others .op-link").HasAttribute("disabled").ShouldBeFalse(), Patience);
         cut.Find(".op-others .op-link").Click();
@@ -294,7 +294,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         _api.Management = new MeetManagement(false, true, [1, 2], false, false);
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         _api.Second = SecondPlatformState();
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Bergdís"), Patience);
@@ -319,7 +319,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         BunitJSModuleInterop keys = _context.JSInterop.SetupModule("./Features/Platforms/PlatformOperatorPage.razor.js");
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         _api.Second = SecondPlatformState();
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => keys.VerifyInvoke("attach"), Patience);
@@ -337,7 +337,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void DropsPlatform1sError_WhenSwitchingToPlatform2()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         _api.Second = SecondPlatformState();
         _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsNotCurrent));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -357,7 +357,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void IgnoresALateStateOfPlatform1_AfterSwitchingToPlatform2()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         _api.Second = SecondPlatformState();
         TaskCompletionSource late = _api.HoldStream(1);
         TaskCompletionSource second = _api.HoldStream(2);
@@ -380,7 +380,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void IgnoresALateAnswerOfPlatform1_AfterSwitchingToPlatform2()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         _api.Second = SecondPlatformState();
         TaskCompletionSource<HttpResponseMessage> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _api.PostAnswer = () => answer.Task;
@@ -408,7 +408,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         PlatformTableRow judged = LiftingRow(13, "Dóra", [new PlatformAttemptCell(1, 90m, true), new PlatformAttemptCell(2, 95m, null), new PlatformAttemptCell(3, null, null)]);
         PlatformTableRow skipped = LiftingRow(14, "Edda", [new PlatformAttemptCell(1, 90m, true), new PlatformAttemptCell(2, null, null, Skipped: true), new PlatformAttemptCell(3, null, null)]);
         PlatformTableRow withdrawn = LiftingRow(15, "Fríða", [new PlatformAttemptCell(1, 70m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)], withdrawn: true);
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 80m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)]), judged, skipped, withdrawn]);
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 80m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)]), judged, skipped, withdrawn]);
 
         // Act
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -422,7 +422,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void OpensTheWeightAsAField_AndClosesItWithoutSending_OnCancel()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
 
@@ -444,7 +444,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void SendsTheTypedWeight_AndClosesTheField_OnSave()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
         cut.Find("button.op-at-edit").Click();
@@ -465,7 +465,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void SendsNothing_WhenTheSavedWeightIsSavedUnchanged()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
         cut.Find("button.op-at-edit").Click();
@@ -482,7 +482,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void ShowsTwoDecimalsInTheField_AndOneOnTheButton_AndSendsNothingWhenSavedUntouched()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 102.25m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]);
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 102.25m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]);
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find("button.op-at-edit").TextContent.ShouldBe("102,3"), Patience);
         cut.Find("button.op-at-edit").GetAttribute("aria-label").ShouldBe("Breyta 1. tilraun Bergdís, 102,3");
@@ -502,7 +502,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void TreatsAWeightTypedAsTheRoundedText_AsAChange()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 102.25m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]);
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 102.25m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]);
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
         cut.Find("button.op-at-edit").Click();
@@ -520,7 +520,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void ShowsTheRuleSentence_ThenSendsConfirmed_OnTheSecondSave()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsWeightBreaksRule));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
@@ -543,7 +543,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void KeepsTheTypedTextAndTheWarning_WhenAStateArrives()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsWeightBreaksRule));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
@@ -553,7 +553,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".op-edit-body .op-warn"), Patience);
 
         // Act
-        _api.Push(State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 80m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)]), LiftingRow(13, "Nýr", [new PlatformAttemptCell(1, 90m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]));
+        _api.Push(State(new PlatformPosition(1, 1, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 80m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)]), LiftingRow(13, "Nýr", [new PlatformAttemptCell(1, 90m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]));
 
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".op-table tbody b").Select(b => b.TextContent).ShouldContain("Nýr"), Patience);
@@ -565,14 +565,14 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void ClosesTheField_WhenTheRoundIsJudged()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
         cut.Find("button.op-at-edit").Click();
         cut.Find("input[data-table-weight]").Input("81");
 
         // Act
-        _api.Push(State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 80m, true), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]));
+        _api.Push(State(new PlatformPosition(1, 1, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 80m, true), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]));
 
         // Assert
         cut.WaitForAssertion(() => cut.FindAll("input[data-table-weight]").ShouldBeEmpty(), Patience);
@@ -583,7 +583,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void ShowsAWaitingGroupsOpeners_AsButtons_WithADashForAMissingOne()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: WaitingGroup(null));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), waiting: WaitingGroup(null));
 
         // Act
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -600,7 +600,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void OpensAWaitingGroupsOpenerInPlace_ShowingEveryDecimal_AndSendsRoundOne()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
         cut.Find(".op-others button.op-at-edit").TextContent.ShouldBe("102,3");
@@ -624,7 +624,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void ListsTheOpenersInTheDialog_ForALifterInAWaitingGroup_AndSendsTheLaterLift()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
         cut.FindAll(".op-others .op-link")[1].Click();
@@ -645,7 +645,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void SendsNothing_ForAnUnchangedOpener_OrAnEmptyOneWithNoStoredOpener()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: WaitingGroup(null));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), waiting: WaitingGroup(null));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
         cut.FindAll(".op-others .op-link")[1].Click();
@@ -664,7 +664,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void WarnsInTheDialog_ThenConfirmsAnOpener()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
         _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsWeightBreaksRule));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
@@ -687,7 +687,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         PlatformTableRow row = new(41, 5, "Þóra", [new PlatformAttemptCell(1, 102.25m, true), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)], RackSettings.None, Withdrawn: false, [new PlatformMarkedAttempt(Discipline.Squat, 1, 102.25m, true)], []);
-        _api.Current = State(new PlatformPosition(2, DayPart.First, Discipline.Squat, 1), waiting: new PlatformOtherGroup(2, DayPart.First, Discipline.Squat, [row]));
+        _api.Current = State(new PlatformPosition(2, 1, Discipline.Squat, 1), waiting: new PlatformOtherGroup(2, 1, Discipline.Squat, [row]));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.FindAll(".op-others .op-link").Count.ShouldBe(2), Patience);
         cut.FindAll(".op-others .op-link")[1].Click();
@@ -706,7 +706,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         PlatformTableRow row = new(41, 5, "Þóra", [new PlatformAttemptCell(1, 100m, true), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)], RackSettings.None, Withdrawn: false, [new PlatformMarkedAttempt(Discipline.Squat, 1, 100m, true)], []);
-        _api.Current = State(new PlatformPosition(2, DayPart.First, Discipline.Squat, 1), waiting: new PlatformOtherGroup(2, DayPart.First, Discipline.Squat, [row]));
+        _api.Current = State(new PlatformPosition(2, 1, Discipline.Squat, 1), waiting: new PlatformOtherGroup(2, 1, Discipline.Squat, [row]));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         await cut.WaitForAssertionAsync(() => cut.FindAll(".op-others .op-link").Count.ShouldBe(2), Patience);
         await cut.FindAll(".op-others .op-link")[1].ClickAsync();
@@ -775,7 +775,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void ClosesAnOpenTableField_WhenTheDialogOpens()
     {
         // Arrange
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
         cut.Find(".op-others button.op-at-edit").Click();
@@ -794,12 +794,12 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         PlatformOtherGroup waiting = WaitingGroup(null);
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: waiting);
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), waiting: waiting);
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
         cut.Find(".op-others button.op-at-edit").Click();
         cut.Find("input[data-table-weight]").Input("95");
-        PlatformState started = State(new PlatformPosition(2, DayPart.First, Discipline.Squat, 1), table: [.. waiting.Rows])
+        PlatformState started = State(new PlatformPosition(2, 1, Discipline.Squat, 1), table: [.. waiting.Rows])
             with { MissingOpeners = [new MissingOpener(31, "Hekla")] };
 
         // Act
@@ -813,7 +813,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     private static PlatformOtherGroup WaitingGroup(decimal? opener) =>
         new(
             2,
-            DayPart.First,
+            1,
             Discipline.Squat,
             [
                 new PlatformTableRow(31, 9, "Hekla", [new PlatformAttemptCell(1, opener, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)], RackSettings.None, Withdrawn: false, [], [new PlatformOpener(Discipline.Squat, opener), new PlatformOpener(Discipline.Bench, 55m)]),
@@ -833,7 +833,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
             Slug,
             "Running Meet",
             2,
-            new PlatformPosition(3, DayPart.First, Discipline.Bench, 1),
+            new PlatformPosition(3, 1, Discipline.Bench, 1),
             new PlatformLifter(22, "Dagný", 3, 60m, IsWeightGiven: false, RackSettings.None),
             null,
             [],
@@ -872,7 +872,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
             [],
             [],
             position is null ? [] : table ?? [lifting],
-            waiting is null ? [new PlatformOtherGroup(1, DayPart.First, Discipline.Squat, [finished])] : [new PlatformOtherGroup(1, DayPart.First, Discipline.Squat, [finished]), waiting],
+            waiting is null ? [new PlatformOtherGroup(1, 1, Discipline.Squat, [finished])] : [new PlatformOtherGroup(1, 1, Discipline.Squat, [finished]), waiting],
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
     }
@@ -884,7 +884,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
 
     private IRenderedComponent<PlatformOperatorPage> RenderWithTheWaitingLiftersDialogOpen()
     {
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), waiting: WaitingGroup(102.25m));
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-others button.op-at-edit"), Patience);
         cut.FindAll(".op-others .op-link")[1].Click();

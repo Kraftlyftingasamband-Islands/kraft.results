@@ -1,5 +1,4 @@
 using KRAFT.Results.Contracts;
-using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Features.Platforms.Live;
 
 using Shouldly;
@@ -9,8 +8,8 @@ namespace KRAFT.Results.WebApi.UnitTests.Features.Platforms;
 public sealed class LiftingOrderTests
 {
     private static readonly Discipline[] Powerlifting = [Discipline.Squat, Discipline.Bench, Discipline.Deadlift];
-    private static readonly OrderGroup GroupOne = new(10, DayPart.First, 1);
-    private static readonly OrderGroup GroupTwo = new(20, DayPart.First, 2);
+    private static readonly OrderGroup GroupOne = new(10, 1, 1);
+    private static readonly OrderGroup GroupTwo = new(20, 1, 2);
     private static readonly DateTime Noon = new(2027, 4, 24, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
@@ -72,15 +71,15 @@ public sealed class LiftingOrderTests
     }
 
     [Fact]
-    public void FinishesTheFirstPartOfTheDay_BeforeTheSecond()
+    public void FinishesTheFirstSession_BeforeTheSecond()
     {
         // Arrange
-        OrderGroup secondPart = new(30, DayPart.Second, 1);
+        OrderGroup secondSession = new(30, 2, 1);
         OrderLifter[] lifters = [new(1, 30, 1, "A"), new(2, 20, 2, "B")];
         OrderRequest[] requests = [Opener(1, 50m), Opener(2, 100m)];
 
         // Act
-        PlatformOrder order = LiftingOrder.Build([secondPart, GroupTwo], [Discipline.Bench, Discipline.Squat], lifters, [], requests, locked: null);
+        PlatformOrder order = LiftingOrder.Build([secondSession, GroupTwo], [Discipline.Bench, Discipline.Squat], lifters, [], requests, locked: null);
 
         // Assert
         order.Position!.Group.ShouldBe(GroupTwo);

@@ -53,10 +53,12 @@ public static class ErrorCodes
     public const string PreparationPlatformNotFound = "Preparation.PlatformNotFound";
     public const string PreparationGroupNotEmpty = "Preparation.GroupNotEmpty";
     public const string PreparationPlatformNotEmpty = "Preparation.PlatformNotEmpty";
-    public const string PreparationDayPartUnknown = "Preparation.DayPartUnknown";
     public const string PreparationChanged = "Preparation.Changed";
-    public const string PreparationTimesReversed = "Preparation.TimesReversed";
-    public const string PreparationGroupWithoutTime = "Preparation.GroupWithoutTime";
+    public const string PreparationSessionWithoutWeighIn = "Preparation.SessionWithoutWeighIn";
+    public const string PreparationSessionFull = "Preparation.SessionFull";
+    public const string PreparationSessionNotFound = "Preparation.SessionNotFound";
+    public const string PreparationDayOutsideMeet = "Preparation.DayOutsideMeet";
+    public const string PreparationSessionsOutOfOrder = "Preparation.SessionsOutOfOrder";
     public const string WeighInLiftNotContested = "WeighIn.LiftNotContested";
     public const string WeighInOpenerMustBePositive = "WeighIn.OpenerMustBePositive";
     public const string WeighInRackSettingOutOfRange = "WeighIn.RackSettingOutOfRange";

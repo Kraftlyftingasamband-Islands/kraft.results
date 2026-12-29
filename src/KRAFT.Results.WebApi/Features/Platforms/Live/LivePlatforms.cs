@@ -40,6 +40,18 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
         return new LivePlatformKey(meet, id);
     }
 
+    // When the lifter's session starts, typed or suggested; a suggested start needs the groups of every platform.
+    internal async Task<DateTime?> SessionStartAsync(LivePlatformKey key, Participation participation, CancellationToken cancellationToken)
+    {
+        int sessionId = await dbContext.Set<LiftingGroup>()
+            .Where(g => g.LiftingGroupId == participation.LiftingGroupId)
+            .Select(g => g.LiftingSessionId)
+            .FirstAsync(cancellationToken);
+        MeetTimetable timetable = await MeetTimetable.LoadAsync(dbContext, key.Meet.MeetId, key.Meet.Category.GetDisciplines().Count, cancellationToken);
+
+        return timetable.For(sessionId)?.StartsAt;
+    }
+
     // Tracked for a command, so the participation and platform it changes are saved with it.
     internal async Task<LivePlatform> LoadAsync(LivePlatformKey key, bool track, CancellationToken cancellationToken)
     {
@@ -64,6 +76,9 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
         List<LiftingGroup> platformGroups = await groups
             .Where(g => g.PlatformId == key.PlatformId)
             .ToListAsync(cancellationToken);
+        Dictionary<int, int> sessionNumbers = await dbContext.Set<LiftingSession>()
+            .Where(s => s.MeetId == key.Meet.MeetId)
+            .ToDictionaryAsync(s => s.LiftingSessionId, s => s.Number, cancellationToken);
         List<int> groupIds = [.. platformGroups.Select(g => g.LiftingGroupId)];
         List<Participation> lifters = await participations
             .Where(p => p.MeetId == key.Meet.MeetId && p.LiftingGroupId != null && groupIds.Contains(p.LiftingGroupId.Value))
@@ -72,6 +87,6 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
         IQueryable<PlatformAction> actions = dbContext.Set<PlatformAction>().Where(a => a.PlatformId == key.PlatformId);
         List<PlatformAction> platformActions = await (track ? actions : actions.AsNoTracking()).ToListAsync(cancellationToken);
 
-        return new LivePlatform(key, platform, platformGroups, lifters, platformActions);
+        return new LivePlatform(key, platform, platformGroups, sessionNumbers, lifters, platformActions);
     }
 }

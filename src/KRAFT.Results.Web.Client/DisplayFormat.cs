@@ -45,9 +45,18 @@ public static class DisplayFormat
     public static string Time(DateTime value) =>
         value.ToString("HH:mm", IcelandicCulture);
 
-    // A time input's value is "HH:mm" or "HH:mm:ss" whatever the page's culture.
-    public static bool TryParseTime(string? input, out TimeOnly value) =>
-        TimeOnly.TryParse(input, CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
+    // A length of time in whole minutes: "5 klst. og 50 mín.", "5 klst." or "50 mín.".
+    public static string HoursAndMinutes(TimeSpan length)
+    {
+        int hours = (int)length.TotalHours;
+
+        return (hours, length.Minutes) switch
+        {
+            (0, int minutes) => $"{minutes} mín.",
+            (_, 0) => $"{hours} klst.",
+            (_, int minutes) => $"{hours} klst. og {minutes} mín.",
+        };
+    }
 
     public static string MonthYear(DateOnly value) =>
         value.ToString("MMM yyyy", IcelandicCulture);
@@ -80,6 +89,9 @@ public static class DisplayFormat
 
     public static string WeekdayShort(DateOnly value) =>
         value.ToString("ddd", IcelandicCulture);
+
+    public static string WeekdayAndDate(DateOnly value) =>
+        $"{WeekdayShort(value)} {Date(value)}";
 
     public static string DayMonthShort(DateOnly value) =>
         value.ToString("d. MMM", IcelandicCulture);

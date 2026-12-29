@@ -13,12 +13,10 @@ internal static class PreparationMessages
     internal const string EquipmentCheck = "Búnaðarskoðun fyrir eða á meðan á vigtun stendur";
 
     // Publishing the schedule answers with its own messages; RegistrationOpen means something else there.
-    internal const string GroupWithoutTimeCode = ErrorCodes.PreparationGroupWithoutTime;
-
     internal static string ForPublishCode(string? code) => code switch
     {
         ErrorCodes.PreparationRegistrationOpen => "Dagskráin er birt þegar skráningu lýkur.",
-        GroupWithoutTimeCode => "Öll holl með keppendum þurfa tíma áður en dagskráin er birt.",
+        ErrorCodes.PreparationSessionWithoutWeighIn => "Sláðu inn hvenær vigtun hefst áður en dagskráin er birt.",
         _ => ForCode(code),
     };
 
@@ -52,6 +50,9 @@ internal static class PreparationMessages
         ErrorCodes.PreparationLotNumberMustBePositive => "Rásnúmer verður að vera 1 eða hærra.",
         ErrorCodes.PreparationGroupNotEmpty => "Aðeins er hægt að fjarlægja tómt holl.",
         ErrorCodes.PreparationPlatformNotEmpty => "Aðeins er hægt að fjarlægja pall án holla.",
+        ErrorCodes.PreparationSessionFull => "Þrjú holl eru þegar á pallinum í mótshlutanum.",
+        ErrorCodes.PreparationSessionsOutOfOrder => "Vigtun verður að hefjast á eftir vigtun mótshlutans á undan og á undan vigtun þess næsta.",
+        ErrorCodes.PreparationDayOutsideMeet => "Dagurinn er ekki á mótinu.",
         ErrorCodes.PreparationInternationalMeet => "Alþjóðleg mót eru ekki undirbúin hér.",
         ErrorCodes.PreparationChanged => "Einhver annar breytti undirbúningnum á sama tíma. Reyndu aftur.",
         _ => SaveFailed,

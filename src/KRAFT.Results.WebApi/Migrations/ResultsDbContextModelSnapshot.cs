@@ -1207,7 +1207,7 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LiftingGroupId"));
 
-                    b.Property<int>("DayPart")
+                    b.Property<int>("LiftingSessionId")
                         .HasColumnType("int");
 
                     b.Property<int>("MeetId")
@@ -1219,22 +1219,43 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<int>("PlatformId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime?>("StartsAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("WeighInFrom")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("WeighInTo")
-                        .HasColumnType("datetime2");
-
                     b.HasKey("LiftingGroupId");
+
+                    b.HasIndex("LiftingSessionId");
 
                     b.HasIndex("PlatformId");
 
                     b.HasIndex(new[] { "MeetId" }, "IX_LiftingGroups_MeetId");
 
                     b.ToTable("LiftingGroups", "dbo");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Platforms.LiftingSession", b =>
+                {
+                    b.Property<int>("LiftingSessionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LiftingSessionId"));
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MeetId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly?>("WeighInFrom")
+                        .HasPrecision(0)
+                        .HasColumnType("time(0)");
+
+                    b.HasKey("LiftingSessionId");
+
+                    b.HasIndex(new[] { "MeetId" }, "IX_LiftingSessions_MeetId");
+
+                    b.ToTable("LiftingSessions", "dbo");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Platforms.Live.PlatformAction", b =>
@@ -1893,6 +1914,13 @@ namespace KRAFT.Results.WebApi.Migrations
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Platforms.LiftingGroup", b =>
                 {
+                    b.HasOne("KRAFT.Results.WebApi.Features.Platforms.LiftingSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("LiftingSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_LiftingGroups_LiftingSessions");
+
                     b.HasOne("KRAFT.Results.WebApi.Features.Meets.Meet", null)
                         .WithMany()
                         .HasForeignKey("MeetId")
@@ -1906,6 +1934,18 @@ namespace KRAFT.Results.WebApi.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_LiftingGroups_Platforms");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("KRAFT.Results.WebApi.Features.Platforms.LiftingSession", b =>
+                {
+                    b.HasOne("KRAFT.Results.WebApi.Features.Meets.Meet", null)
+                        .WithMany()
+                        .HasForeignKey("MeetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_LiftingSessions_Meets");
                 });
 
             modelBuilder.Entity("KRAFT.Results.WebApi.Features.Platforms.Live.PlatformAction", b =>

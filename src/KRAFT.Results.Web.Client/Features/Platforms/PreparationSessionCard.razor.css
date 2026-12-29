@@ -1,0 +1,118 @@
+.session {
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-white);
+}
+
+.session h3 {
+    margin: 0 0 0.35rem;
+    font-family: var(--font-heading);
+    font-size: 1.375rem;
+}
+
+.session-line,
+.session-fields,
+.session dl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 2.5rem;
+}
+
+.session-line--days {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.session-field {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-weight: 700;
+}
+
+.session-field select,
+.session-time {
+    border-radius: var(--radius-xs);
+    background: var(--color-white);
+    font-family: var(--font-body);
+    font-size: var(--text-md);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.session-field select {
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #8b929e;
+    color: var(--color-text);
+}
+
+/* Wide enough for a 12-hour clock ("10:30 AM") on a phone set to English. */
+.session-time {
+    min-width: 6.25rem;
+    padding: 0.45rem 0.6rem;
+    border: 2px solid var(--color-primary);
+    color: var(--color-primary);
+    text-align: center;
+}
+
+/* The typed time is the point; the picker icon would crowd it out of the narrow field. */
+.session-time::-webkit-calendar-picker-indicator {
+    display: none;
+}
+
+.session dl {
+    gap: 0.25rem 2rem;
+    margin: 0;
+}
+
+.session dl div {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.session dt,
+.session-hint {
+    color: var(--color-text-secondary);
+}
+
+.session dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.session-hint,
+.session-warning {
+    margin: 0.6rem 0 0;
+}
+
+.session-hint {
+    font-size: var(--text-base);
+}
+
+.session-warning {
+    color: var(--color-danger-dark);
+    font-weight: 600;
+}
+
+@media (max-width: 44rem) {
+    .session-line,
+    .session-fields,
+    .session dl {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 0.6rem;
+    }
+
+    .session dl {
+        gap: 0.2rem;
+    }
+
+    .session-field,
+    .session dl div {
+        justify-content: space-between;
+    }
+}

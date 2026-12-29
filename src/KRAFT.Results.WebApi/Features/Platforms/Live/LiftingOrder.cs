@@ -1,10 +1,9 @@
 using KRAFT.Results.Contracts;
-using KRAFT.Results.Contracts.Platforms;
 
 namespace KRAFT.Results.WebApi.Features.Platforms.Live;
 
 // The lifting order of a platform (DOMAIN.md § Lifting order), worked out from its groups, lifters, judged attempts and
-// requested weights alone, so every rule is reachable without a database. Parts run in order; within a part each lift
+// requested weights alone, so every rule is reachable without a database. Sessions run in order; within a session each lift
 // is done by one group after another, and each group does its three rounds before the next group starts
 // (docs/ipf-technical-rules-2026.md § 6.1 (d), (p)).
 internal static class LiftingOrder
@@ -40,11 +39,11 @@ internal static class LiftingOrder
 
         LiftingRecords records = new(attemptBySlot, requestBySlot, skipBySlot, actions.Withdrawn);
 
-        foreach (IGrouping<DayPart, OrderGroup> part in groups.OrderBy(g => g.DayPart).ThenBy(g => g.Number).GroupBy(g => g.DayPart))
+        foreach (IGrouping<int, OrderGroup> session in groups.OrderBy(g => g.SessionNumber).ThenBy(g => g.Number).GroupBy(g => g.SessionNumber))
         {
             foreach (Discipline discipline in disciplines.Order())
             {
-                foreach (OrderGroup group in part)
+                foreach (OrderGroup group in session)
                 {
                     if (!byGroup.TryGetValue(group.GroupId, out List<OrderLifter>? members))
                     {

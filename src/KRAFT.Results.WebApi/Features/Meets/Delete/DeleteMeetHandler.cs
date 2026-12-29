@@ -75,6 +75,10 @@ internal sealed partial class DeleteMeetHandler
                 .Where(g => g.MeetId == meetId)
                 .ExecuteDeleteAsync(cancellationToken);
 
+            await _dbContext.Set<LiftingSession>()
+                .Where(s => s.MeetId == meetId)
+                .ExecuteDeleteAsync(cancellationToken);
+
             await _dbContext.Set<Platform>()
                 .Where(p => p.MeetId == meetId)
                 .ExecuteDeleteAsync(cancellationToken);

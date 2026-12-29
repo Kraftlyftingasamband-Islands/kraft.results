@@ -1,0 +1,159 @@
+@using KRAFT.Results.Contracts.Platforms
+
+@* One session on "Holl og tímar": its day and weigh-in start, and the times that follow from them. *@
+<section class="session" aria-label="@(ShowHeading ? $"Mótshluti {Session.Number}" : "Tímar")">
+    @if (ShowHeading)
+    {
+        <h3>Mótshluti @Session.Number</h3>
+    }
+
+    <div class="session-line @(Days.Count > 1 ? "session-line--days" : null)">
+        <div class="session-fields">
+            @if (Days.Count > 1)
+            {
+                <label class="session-field">
+                    <span>Dagur</span>
+                    <select disabled="@Busy" @bind:get="DisplayFormat.IsoDate(Session.Day)" @bind:set="ChangeDayAsync">
+                        @foreach (DateOnly day in Days)
+                        {
+                            <option value="@DisplayFormat.IsoDate(day)">@DisplayFormat.WeekdayAndDate(day)</option>
+                        }
+                    </select>
+                </label>
+            }
+
+            @* The browser fires change while the time is still being typed, so change only keeps it. *@
+            <form @onsubmit="SaveTimeAsync" @onsubmit:preventDefault>
+                <label class="session-field">
+                    <span>Vigtun hefst</span>
+                    <input type="time" class="session-time" @bind="_time" @onblur="SaveTimeAsync" />
+                </label>
+            </form>
+        </div>
+
+        @if (Session is { WeighInTo: DateTime weighInTo, StartsAt: DateTime startsAt, ExpectedEnd: DateTime expectedEnd })
+        {
+            <dl>
+                <div><dt>Vigtun lýkur</dt><dd>@DisplayFormat.Time(weighInTo)</dd></div>
+                <div><dt>Keppni hefst</dt><dd>@DisplayFormat.Time(startsAt)</dd></div>
+                <div><dt>Áætluð lok</dt><dd>@DisplayFormat.Time(expectedEnd)</dd></div>
+            </dl>
+        }
+    </div>
+
+    @if (Session.WeighInFrom is null)
+    {
+        <p class="session-hint">Sláðu inn hvenær vigtun hefst.</p>
+    }
+    else if (Session.IsWeighInSuggested)
+    {
+        <p class="session-hint">Tillaga sem fylgir áætluðum lokum mótshluta @(Session.Number - 1) þar til tími er sleginn inn.</p>
+    }
+
+    @if (Warning is string warning)
+    {
+        <p class="session-warning">@warning</p>
+    }
+</section>
+
+@code {
+    // The number of groups on one platform from which the session is long enough to warn about.
+    private const int LongSessionGroups = 3;
+
+    // What the field holds, and what the API last gave for it.
+    private TimeOnly? _time;
+    private TimeOnly? _shown;
+
+    // The time being saved: Enter saves it, and leaving the field meanwhile must not save it again.
+    private TimeOnly? _sent;
+    private bool _isSaving;
+
+    [Parameter, EditorRequired]
+    public required PreparationSession Session { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<DateOnly> Days { get; set; }
+
+    [Parameter]
+    public bool ShowHeading { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly> OnDayChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<TimeOnly?> OnTimeChanged { get; set; }
+
+    private string? Warning
+    {
+        get
+        {
+            int groups = Session.Groups.Where(g => g.Lifters.Count > 0).CountBy(g => g.PlatformId).Select(p => p.Value).DefaultIfEmpty().Max();
+
+            if (groups < LongSessionGroups)
+            {
+                return null;
+            }
+
+            string count = groups == LongSessionGroups ? "Þrjú holl eru í mótshlutanum." : $"{groups} holl eru í mótshlutanum.";
+
+            return Session is { StartsAt: DateTime start, ExpectedEnd: DateTime end }
+                ? $"{count} Keppnin stendur þá í um {DisplayFormat.HoursAndMinutes(end - start)}, til {DisplayFormat.Time(end)}."
+                : count;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        TimeOnly? current = Session.WeighInFrom is DateTime from ? TimeOnly.FromDateTime(from) : null;
+
+        // A time still being typed or saved stays when another change on the page brings new times.
+        if (_time == _shown && !_isSaving)
+        {
+            _time = current;
+        }
+
+        _shown = current;
+    }
+
+    private Task ChangeDayAsync(string? value) =>
+        Days.Where(d => DisplayFormat.IsoDate(d) == value).Cast<DateOnly?>().FirstOrDefault() is DateOnly day && day != Session.Day
+            ? OnDayChanged.InvokeAsync(day)
+            : Task.CompletedTask;
+
+    private async Task SaveTimeAsync()
+    {
+        TimeOnly? typed = _time;
+
+        if (typed == (_isSaving ? _sent : _shown))
+        {
+            return;
+        }
+
+        if (typed is null && Session.IsWeighInSuggested)
+        {
+            _time = _shown;
+            return;
+        }
+
+        _isSaving = true;
+        _sent = typed;
+        await OnTimeChanged.InvokeAsync(typed);
+
+        // Another time may have been typed and sent while this one was saved.
+        if (_sent != typed)
+        {
+            return;
+        }
+
+        _isSaving = false;
+
+        // The field shows what the API holds now, which for a refused time is the one before it.
+        if (_time == typed)
+        {
+            _time = _shown;
+        }
+    }
+}

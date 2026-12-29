@@ -15,6 +15,7 @@ internal sealed class LivePlatform
 
     private readonly Dictionary<int, Participation> _participations;
     private readonly IReadOnlyList<LiftingGroup> _groups;
+    private readonly IReadOnlyDictionary<int, int> _sessionNumbers;
     private readonly List<OrderGroup> _orderGroups;
     private readonly List<OrderLifter> _orderLifters;
     private readonly List<OrderAttempt> _orderAttempts;
@@ -24,12 +25,14 @@ internal sealed class LivePlatform
         LivePlatformKey key,
         Platform platform,
         IReadOnlyList<LiftingGroup> groups,
+        IReadOnlyDictionary<int, int> sessionNumbers,
         IReadOnlyList<Participation> participations,
         IReadOnlyList<PlatformAction> actions)
     {
         Key = key;
         Platform = platform;
-        _groups = groups;
+        _groups = [.. groups.OrderBy(g => g.Number)];
+        _sessionNumbers = sessionNumbers;
         _participations = participations.ToDictionary(p => p.ParticipationId);
         Actions = [.. actions.Where(a => !a.IsUndone).OrderBy(a => a.CreatedAt).ThenBy(a => a.PlatformActionId)];
         List<OrderSkip> skips = Actions
@@ -48,7 +51,7 @@ internal sealed class LivePlatform
                 .Where(g => g.Last().Kind == PlatformActionKind.Withdraw)
                 .Select(g => g.Key)
                 .ToHashSet());
-        _orderGroups = [.. groups.Select(g => new OrderGroup(g.LiftingGroupId, g.DayPart, g.Number))];
+        _orderGroups = [.. groups.Select(g => new OrderGroup(g.LiftingGroupId, sessionNumbers[g.LiftingSessionId], g.Number))];
         _orderLifters = [.. participations.Select(p => new OrderLifter(p.ParticipationId, p.LiftingGroupId!.Value, p.LotNo, NameOf(p)))];
         _orderAttempts = [.. participations.SelectMany(p => p.Attempts).Select(a => new OrderAttempt(a.ParticipationId, a.Discipline, a.Round, a.Weight, a.Good, a.JudgedAt))];
         _orderRequests = [.. participations.SelectMany(p => p.RequestedWeights.Select(r => new OrderRequest(p.ParticipationId, r.Discipline, r.Round, r.Weight)))];
@@ -110,44 +113,45 @@ internal sealed class LivePlatform
             && a.Old<WeightValue>().Weight is decimal old
             && old != a.New<WeightValue>().Weight);
 
-    // An opener may be changed until three minutes before a part's first group starts its first lift; for its later
-    // lifts, until three minutes before the break after the previous lift ends; for any other group, until the group
-    // before it has three lifts or fewer left in that lift (docs/ipf-technical-rules-2026.md § 6.1 (j), DOMAIN.md § Rule
-    // warnings).
-    internal bool IsOpenerLate(Participation participation, Discipline discipline, DateTime now)
+    // An opener may be changed until three minutes before the session starts for its first group's first lift; for that
+    // group's later lifts, until three minutes before the break after the previous lift ends; for any other group, until
+    // the group before it has three lifts or fewer left in that lift (docs/ipf-technical-rules-2026.md § 6.1 (j),
+    // DOMAIN.md § Rule warnings). A group with no lifter still competing is passed over. A session without a start sets
+    // no deadline.
+    internal bool IsOpenerLate(Participation participation, Discipline discipline, DateTime? sessionStart, DateTime now)
     {
         LiftingGroup group = _groups.First(g => g.LiftingGroupId == participation.LiftingGroupId);
-        List<LiftingGroup> part = [.. _groups.Where(g => g.DayPart == group.DayPart).OrderBy(g => g.Number)];
+        List<LiftingGroup> session = [.. _groups.Where(g => g.LiftingSessionId == group.LiftingSessionId)];
+        List<LiftingGroup> lifting = [.. session.Where(g => g == group || IsCompeting(g))];
         List<Discipline> lifts = [.. Disciplines.Order()];
-        int index = part.IndexOf(group);
+        int index = lifting.IndexOf(group);
         int liftIndex = lifts.IndexOf(discipline);
         TimeSpan threeMinutes = TimeSpan.FromMinutes(3);
 
         if (index > 0)
         {
-            return LiftsLeft(part[index - 1].LiftingGroupId, discipline) <= OpenerLockLifts;
+            return LiftsLeft(lifting[index - 1].LiftingGroupId, discipline) <= OpenerLockLifts;
         }
 
         if (liftIndex <= 0)
         {
-            return group.StartsAt is DateTime startsAt && now > startsAt - threeMinutes;
+            return now > sessionStart - threeMinutes;
         }
 
         Discipline previous = lifts[liftIndex - 1];
 
-        if (part.Any(g => LiftsLeft(g.LiftingGroupId, previous) > 0))
+        if (lifting.Any(g => LiftsLeft(g.LiftingGroupId, previous) > 0))
         {
             return false;
         }
 
         DateTime? lastMark = _participations.Values
-            .Where(p => part.Any(g => g.LiftingGroupId == p.LiftingGroupId))
+            .Where(p => session.Any(g => g.LiftingGroupId == p.LiftingGroupId))
             .SelectMany(p => p.Attempts)
             .Where(a => a.Discipline == previous)
             .Max(a => a.JudgedAt);
-        TimeSpan pause = TimeSpan.FromMinutes(part.Count == 1 ? 20 : 10);
 
-        return lastMark is DateTime last && now > last + pause - threeMinutes;
+        return now > lastMark + SessionTimeline.BreakBetweenLifts(lifting.Count) - threeMinutes;
     }
 
     // The press must name the current lifter, lift and round, so two screens cannot act on the same lift twice.
@@ -170,7 +174,7 @@ internal sealed class LivePlatform
             Key.Meet.Slug,
             Key.Meet.Title,
             Platform.Number,
-            position is null ? null : new PlatformPosition(position.Group.Number, position.Group.DayPart, position.Discipline, position.Round),
+            position is null ? null : new PlatformPosition(position.Group.Number, position.Group.SessionNumber, position.Discipline, position.Round),
             Order.Current is RoundEntry current ? ToLifter(current) : null,
             clock,
             [.. Order.Round.Skip(1).Select(ToLifter)],
@@ -377,16 +381,19 @@ internal sealed class LivePlatform
     private List<PlatformOtherGroup> OtherGroups(OrderPosition? position) =>
         _groups
             .Where(g => g.LiftingGroupId != position?.Group.GroupId)
-            .OrderBy(g => g.DayPart)
+            .OrderBy(g => _sessionNumbers[g.LiftingSessionId])
             .ThenBy(g => g.Number)
             .Where(g => _participations.Values.Any(p => p.LiftingGroupId == g.LiftingGroupId))
             .Select(g =>
             {
                 List<Attempt> marked = _participations.Values.Where(p => p.LiftingGroupId == g.LiftingGroupId).SelectMany(p => p.Attempts).ToList();
                 Discipline lift = marked.Count > 0 ? marked.Max(a => a.Discipline) : Disciplines.Order().First();
-                return new PlatformOtherGroup(g.Number, g.DayPart, lift, Rows(g.LiftingGroupId, lift, position));
+                return new PlatformOtherGroup(g.Number, _sessionNumbers[g.LiftingSessionId], lift, Rows(g.LiftingGroupId, lift, position));
             })
             .ToList();
+
+    private bool IsCompeting(LiftingGroup group) =>
+        _participations.Values.Any(p => p.LiftingGroupId == group.LiftingGroupId && !IsWithdrawn(p.ParticipationId));
 
     private int LiftsLeft(int groupId, Discipline discipline) =>
         GroupProgress.LiftsLeft(groupId, discipline, _orderLifters, _orderAttempts, OrderActions);
@@ -399,12 +406,12 @@ internal sealed class LivePlatform
         OrderPosition? nextGroup = GroupProgress.NextGroup(_orderGroups, Disciplines, _orderLifters, position);
         Discipline? nextLift = lifts.SkipWhile(l => l != position.Discipline).Skip(1).Cast<Discipline?>().FirstOrDefault();
 
-        // A later group of the same part and lift may change openers until the group before it has three lifts or fewer
-        // left (docs/ipf-technical-rules-2026.md § 6.1 (j)); the first group of a part or lift has a deadline in time.
+        // A later group of the same session and lift may change openers until the group before it has three lifts or fewer
+        // left (docs/ipf-technical-rules-2026.md § 6.1 (j)); the first group of a session or lift has a deadline in time.
         int untilLock = liftsLeft - OpenerLockLifts;
         bool locksByLifts = nextGroup is not null
             && nextGroup.Discipline == position.Discipline
-            && nextGroup.Group.DayPart == position.Group.DayPart;
+            && nextGroup.Group.SessionNumber == position.Group.SessionNumber;
 
         List<WarmupLifter> leftInRound = [.. Order.Round.Skip(1).Select((e, i) => new WarmupLifter(e.Lifter.Name, e.Weight, i + 1))];
         List<WarmupWeight> nextRound = [.. Order.NextRound.Select(e => new WarmupWeight(e.Lifter.Name, e.Weight, e.Weight is null ? OwedSince(e.Lifter) : null))];

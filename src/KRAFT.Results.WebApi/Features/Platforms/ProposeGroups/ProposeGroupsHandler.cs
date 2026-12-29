@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Platforms.ProposeGroups;
 
-// "Stinga upp á hollum": replaces the meet's groups with the proposal, all on the first platform in the first part of
-// the day (DOMAIN.md § Groups and platforms). Platforms stay.
+// "Stinga upp á hollum": replaces the meet's sessions and groups with the proposal, two groups to a session, all on the
+// first platform on the meet's first day (DOMAIN.md § Groups and platforms). Platforms stay.
 internal sealed class ProposeGroupsHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
     public async Task<Result> Handle(string slug, CancellationToken cancellationToken)
@@ -65,6 +65,10 @@ internal sealed class ProposeGroupsHandler(ResultsDbContext dbContext, IHttpCont
             .Where(g => g.MeetId == meet.MeetId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        await dbContext.Set<LiftingSession>()
+            .Where(s => s.MeetId == meet.MeetId)
+            .ExecuteDeleteAsync(cancellationToken);
+
         Platform? platform = await dbContext.Set<Platform>()
             .Where(p => p.MeetId == meet.MeetId)
             .OrderBy(p => p.Number)
@@ -77,7 +81,8 @@ internal sealed class ProposeGroupsHandler(ResultsDbContext dbContext, IHttpCont
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        List<LiftingGroup> groups = [.. proposal.Select((_, i) => LiftingGroup.Create(meet.MeetId, platform.PlatformId, i + 1))];
+        List<LiftingSession> sessions = [.. proposal.Chunk(MeetSessions.ProposedGroupsPerSession).Select((_, i) => LiftingSession.Create(meet.MeetId, i + 1, meet.Meet.Days.StartDate))];
+        List<LiftingGroup> groups = [.. proposal.Select((_, i) => LiftingGroup.Create(platform.PlatformId, sessions[i / MeetSessions.ProposedGroupsPerSession], i + 1))];
         dbContext.Set<LiftingGroup>().AddRange(groups);
         await dbContext.SaveChangesAsync(cancellationToken);
 

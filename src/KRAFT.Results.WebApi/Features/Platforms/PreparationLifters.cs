@@ -57,6 +57,25 @@ internal static class PreparationLifters
         }).ToList();
     }
 
+    // How many of the same lifters each group has, by group id; a group without lifters is left out.
+    internal static async Task<Dictionary<int, int>> CountByGroupAsync(ResultsDbContext dbContext, int meetId, CancellationToken cancellationToken)
+    {
+        IQueryable<int?> withParticipation = dbContext.Set<Participation>()
+            .Where(p => p.MeetId == meetId)
+            .Select(p => p.LiftingGroupId);
+
+        List<int?> registeredOnly = await dbContext.ActiveNominations()
+            .Where(n => n.MeetId == meetId && !dbContext.Set<Participation>().Any(p => p.MeetId == meetId && p.AthleteId == n.AthleteId))
+            .Select(n => n.LiftingGroupId)
+            .ToListAsync(cancellationToken);
+
+        return registeredOnly
+            .Concat(await withParticipation.ToListAsync(cancellationToken))
+            .OfType<int>()
+            .CountBy(id => id)
+            .ToDictionary();
+    }
+
     private sealed record class ClassRow(
         int AthleteId,
         string? AgeCategorySlug,

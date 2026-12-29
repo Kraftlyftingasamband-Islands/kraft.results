@@ -19,9 +19,9 @@ internal static class GroupProgress
             .Sum(l => Enumerable.Range(LiftingOrder.FirstRound, LiftingOrder.LastRound).Count(r => !done.Contains((l.ParticipationId, (short)r))));
     }
 
-    // The group the lifting order reaches once the current group finishes the current lift: the next group of the part
-    // in the same lift, else the part's first group in the next lift, else the next part's first group in its first lift.
-    // Groups without lifters are passed over, as the order does.
+    // The group the lifting order reaches once the current group finishes the current lift: the next group of the
+    // session in the same lift, else the session's first group in the next lift, else the next session's first group in its
+    // first lift. Groups without lifters are passed over, as the order does.
     internal static OrderPosition? NextGroup(IReadOnlyList<OrderGroup> groups, IReadOnlyList<Discipline> disciplines, IReadOnlyList<OrderLifter> lifters, OrderPosition position)
     {
         HashSet<int> withLifters = [.. lifters.Select(l => l.GroupId)];
@@ -29,10 +29,10 @@ internal static class GroupProgress
         List<(OrderGroup Group, Discipline Discipline)> sequence = [
             .. groups
                 .Where(g => withLifters.Contains(g.GroupId))
-                .OrderBy(g => g.DayPart)
+                .OrderBy(g => g.SessionNumber)
                 .ThenBy(g => g.Number)
-                .GroupBy(g => g.DayPart)
-                .SelectMany(part => lifts.SelectMany(lift => part.Select(g => (g, lift)))),
+                .GroupBy(g => g.SessionNumber)
+                .SelectMany(session => lifts.SelectMany(lift => session.Select(g => (g, lift)))),
         ];
         int index = sequence.IndexOf((position.Group, position.Discipline));
 

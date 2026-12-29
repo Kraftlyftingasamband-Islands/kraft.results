@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Platforms.AddGroup;
 
-// "Bæta við holli": an empty group after the meet's last one, in the first part of the day.
+// "Bæta við holli": an empty group after the meet's last one, in the last session or a new one (DOMAIN.md § Groups and
+// platforms).
 internal sealed class AddGroupHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
     public async Task<Result<int>> Handle(string slug, AddGroupCommand command, CancellationToken cancellationToken)
@@ -32,12 +33,8 @@ internal sealed class AddGroupHandler(ResultsDbContext dbContext, IHttpContextSe
                     return PreparationErrors.PlatformNotFound;
                 }
 
-                int last = await dbContext.Set<LiftingGroup>()
-                    .Where(g => g.MeetId == meet.MeetId)
-                    .MaxAsync(g => (int?)g.Number, cancellationToken) ?? 0;
-
-                created = LiftingGroup.Create(meet.MeetId, command.PlatformId, last + 1);
-                dbContext.Set<LiftingGroup>().Add(created);
+                MeetSessions sessions = await MeetSessions.LoadAsync(dbContext, meet.MeetId, cancellationToken);
+                created = sessions.AddGroup(command.PlatformId, meet.Meet.Days.StartDate);
                 await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();

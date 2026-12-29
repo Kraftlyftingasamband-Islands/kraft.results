@@ -1,14 +1,16 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Platforms;
-using KRAFT.Results.Contracts.Users;
-using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
 
@@ -23,18 +25,9 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
     private readonly HttpClient _operator = fixture.Factory!.CreateClient();
     private readonly HttpClient _visitor = fixture.Factory!.CreateClient();
 
-    private static DateTime MeetDay => NominationTestApi.Today.AddDays(StartsInDays).ToDateTime(TimeOnly.MinValue);
+    private static DateOnly MeetDate => NominationTestApi.Today.AddDays(StartsInDays);
 
-    public async ValueTask InitializeAsync()
-    {
-        HttpResponseMessage login = await _operator.PostAsJsonAsync(
-            "/users/login",
-            new LoginCommand(TestSeedConstants.MeetOperatorUser.Username, TestSeedConstants.MeetOperatorUser.Password),
-            CancellationToken.None);
-        login.EnsureSuccessStatusCode();
-        AuthenticatedResponse? token = await login.Content.ReadFromJsonAsync<AuthenticatedResponse>(CancellationToken.None);
-        _operator.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token!.AccessToken);
-    }
+    public async ValueTask InitializeAsync() => await PreparationTestApi.SignInAsOperatorAsync(_operator);
 
     public ValueTask DisposeAsync()
     {
@@ -45,139 +38,309 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task ChangeTimes_SuggestsTheLaterGroupsStartAndThePartsWeighIn_WhenTheFirstGroupGetsAStart()
+    public async Task ChangeSession_GivesTheSessionsTimesAndTheLaterGroupsEstimatedStart()
     {
         // Arrange
         string meet = await MeetWithTwoGroupsAsync();
-        MeetPreparation before = await ReadPreparationAsync(meet);
+        PreparationSession before = (await ReadPreparationAsync(meet)).Sessions.ShouldHaveSingleItem();
 
         // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), null, null));
+        HttpResponseMessage response = await ChangeSessionAsync(meet, before, new TimeOnly(9, 0));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetPreparation after = await ReadPreparationAsync(meet);
 
         // One lifter takes 10 minutes a lift, so the second group starts at 11:10 and the third lift ends 12:20.
-        after.Groups[1].Times.StartsAt.ShouldBe(At(11, 10));
-        after.Groups.ShouldAllBe(g => g.Times.WeighInFrom == At(9, 0) && g.Times.WeighInTo == At(10, 30));
+        PreparationSession session = after.Sessions.ShouldHaveSingleItem();
+        (session.WeighInFrom, session.IsWeighInSuggested, session.WeighInTo, session.StartsAt, session.ExpectedEnd)
+            .ShouldBe((At(9, 0), false, At(10, 30), At(11, 0), At(12, 20)));
+        session.Groups.Select(g => g.EstimatedStart).ShouldBe([null, At(11, 10)]);
         after.ExpectedEnd.ShouldBe(At(12, 20));
     }
 
     [Fact]
-    public async Task ChangeTimes_MovesThePartsOtherTimes_WhenTheFirstStartChanges()
-    {
-        // Arrange
-        string meet = await MeetWithTwoGroupsAsync();
-        int first = (await ReadPreparationAsync(meet)).Groups[0].GroupId;
-        (await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), null, null))).EnsureSuccessStatusCode();
-        GroupTimes suggested = (await ReadPreparationAsync(meet)).Groups[0].Times;
-
-        // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, first, suggested with { StartsAt = At(12, 0) });
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        MeetPreparation after = await ReadPreparationAsync(meet);
-        after.Groups[1].Times.StartsAt.ShouldBe(At(12, 10));
-        after.Groups[0].Times.WeighInFrom.ShouldBe(At(10, 0));
-        after.Groups[1].Times.WeighInTo.ShouldBe(At(11, 30));
-    }
-
-    [Fact]
-    public async Task ChangeTimes_ChangesOnlyItself_WhenALaterGroupsStartChanges()
-    {
-        // Arrange
-        string meet = await MeetWithTwoGroupsAsync();
-        MeetPreparation before = await ReadPreparationAsync(meet);
-        (await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), null, null))).EnsureSuccessStatusCode();
-        GroupTimes second = (await ReadPreparationAsync(meet)).Groups[1].Times;
-
-        // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, before.Groups[1].GroupId, second with { StartsAt = At(13, 0) });
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        MeetPreparation after = await ReadPreparationAsync(meet);
-        after.Groups[0].Times.StartsAt.ShouldBe(At(11, 0));
-        after.Groups[1].Times.ShouldBe(second with { StartsAt = At(13, 0) });
-    }
-
-    [Fact]
-    public async Task ChangeTimes_SuggestsTheSecondPartsStartAndWeighIn_WhenTheFirstPartGetsAStart()
-    {
-        // Arrange
-        string meet = await MeetWithTwoGroupsAsync();
-        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/day-split", new SplitDayCommand(true), CancellationToken.None)).EnsureSuccessStatusCode();
-        int first = (await ReadPreparationAsync(meet)).Groups[0].GroupId;
-
-        // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), null, null));
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        MeetPreparation after = await ReadPreparationAsync(meet);
-
-        // A group alone in its part lifts 10 minutes a lift with 20-minute breaks, so the first part ends 12:10.
-        after.Groups[1].Times.ShouldBe(new GroupTimes(At(12, 40), At(10, 40), At(12, 10)));
-        after.Groups[0].Times.WeighInFrom.ShouldBe(At(9, 0));
-        after.ExpectedEnd.ShouldBe(At(13, 50));
-    }
-
-    [Fact]
-    public async Task SplitDay_SuggestsTheSecondPartsTimes_WhenTheGroupsAlreadyHaveTimes()
+    public async Task ChangeSession_MovesEveryTime_WhenTheWeighInChanges()
     {
         // Arrange
         string meet = await TimedMeetAsync();
+        PreparationSession before = (await ReadPreparationAsync(meet)).Sessions[0];
 
         // Act
-        HttpResponseMessage response = await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/day-split", new SplitDayCommand(true), CancellationToken.None);
+        HttpResponseMessage response = await ChangeSessionAsync(meet, before, new TimeOnly(10, 0));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        MeetPreparation after = await ReadPreparationAsync(meet);
-        after.Groups[1].Times.ShouldBe(new GroupTimes(At(12, 40), At(10, 40), At(12, 10)));
+        PreparationSession after = (await ReadPreparationAsync(meet)).Sessions[0];
+        after.WeighInTo.ShouldBe(At(11, 30));
+        after.StartsAt.ShouldBe(At(12, 0));
+        after.Groups[1].EstimatedStart.ShouldBe(At(12, 10));
     }
 
     [Fact]
-    public async Task ChangeTimes_GivesEveryGroupOfThePartTheWeighInBeforeItsEarliestStart_AcrossPlatforms()
+    public async Task ASessionWithoutATypedTime_FollowsTheExpectedEndOfTheOneBefore()
     {
         // Arrange
-        string meet = await MeetWithTwoGroupsAsync();
+        string meet = await MeetWithTwoSessionsAsync();
+
+        // Act
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[0], new TimeOnly(9, 0));
+
+        // Assert: a group alone in its session lifts 10 minutes a lift with 20-minute breaks, so session 1 ends 12:10.
+        MeetPreparation after = await ReadPreparationAsync(meet);
+        PreparationSession second = after.Sessions[1];
+        (second.WeighInFrom, second.IsWeighInSuggested, second.WeighInTo, second.StartsAt).ShouldBe((At(10, 40), true, At(12, 10), At(12, 40)));
+        after.ExpectedEnd.ShouldBe(At(13, 50));
+
+        await ChangeSessionAsync(meet, after.Sessions[0], new TimeOnly(10, 0));
+        (await ReadPreparationAsync(meet)).Sessions[1].WeighInFrom.ShouldBe(At(11, 40));
+    }
+
+    [Fact]
+    public async Task ASuggestedTime_FollowsLiftersWhoLeaveTheSessionBefore()
+    {
+        // Arrange
+        string meet = await MeetWithTwoSessionsAsync();
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[0], new TimeOnly(9, 0));
+        string lifter = (await ReadPreparationAsync(meet)).Sessions[0].Groups[0].Lifters[0].AthleteSlug;
+
+        // Act
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifter], null), CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Assert
+        MeetPreparation after = await ReadPreparationAsync(meet);
+        after.Sessions[0].ExpectedEnd.ShouldBe(At(11, 0));
+        after.Sessions[1].WeighInFrom.ShouldBe(At(9, 30));
+    }
+
+    [Fact]
+    public async Task ATypedTime_StaysWhenTheSessionBeforeChanges_AndFollowsAgainOnceCleared()
+    {
+        // Arrange
+        string meet = await MeetWithTwoSessionsAsync();
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[0], new TimeOnly(9, 0));
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[1], new TimeOnly(14, 0));
+
+        // Act
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[0], new TimeOnly(10, 0));
+
+        // Assert
+        PreparationSession typed = (await ReadPreparationAsync(meet)).Sessions[1];
+        (typed.WeighInFrom, typed.IsWeighInSuggested).ShouldBe((At(14, 0), false));
+
+        (await ChangeSessionAsync(meet, typed, null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        PreparationSession cleared = (await ReadPreparationAsync(meet)).Sessions[1];
+        (cleared.WeighInFrom, cleared.IsWeighInSuggested).ShouldBe((At(11, 40), true));
+    }
+
+    [Fact]
+    public async Task ASessionStartsTogetherOnEveryPlatform_AndEndsWithTheLastOfThem()
+    {
+        // Arrange
+        string meet = await TimedMeetAsync();
+        PreparationSession before = (await ReadPreparationAsync(meet)).Sessions[0];
+        int secondPlatform = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+
+        // Act
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, before.Groups[1].GroupId, secondPlatform, before.SessionId)).EnsureSuccessStatusCode();
+
+        // Assert
+        PreparationSession after = (await ReadPreparationAsync(meet)).Sessions.ShouldHaveSingleItem();
+        after.StartsAt.ShouldBe(At(11, 0));
+        after.Groups.ShouldAllBe(g => g.EstimatedStart == null);
+        after.ExpectedEnd.ShouldBe(At(12, 10));
+    }
+
+    [Fact]
+    public async Task AnEmptyGroup_TakesNoTime_AndLeavesTheBreakAtTwentyMinutes()
+    {
+        // Arrange
+        string meet = await TimedMeetAsync();
+        string lifter = (await ReadPreparationAsync(meet)).Sessions[0].Groups[0].Lifters[0].AthleteSlug;
+
+        // Act
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifter], null), CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Assert
+        PreparationSession after = (await ReadPreparationAsync(meet)).Sessions[0];
+        after.Groups.ShouldAllBe(g => g.EstimatedStart == null);
+        after.ExpectedEnd.ShouldBe(At(12, 10));
+    }
+
+    [Fact]
+    public async Task ChangeSession_GivesNoSuggestion_ToTheFirstSessionOfAnotherDay()
+    {
+        // Arrange
+        string meet = await TwoDayMeetWithTwoSessionsAsync();
         MeetPreparation before = await ReadPreparationAsync(meet);
-        HttpResponseMessage platform = await _operator.PostAsync($"/meets/{meet}/preparation/platforms", null, CancellationToken.None);
-        platform.EnsureSuccessStatusCode();
-        int secondPlatform = await platform.Content.ReadFromJsonAsync<int>(CancellationToken.None);
-        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/groups/{before.Groups[1].GroupId}", new ChangeGroupCommand(secondPlatform, DayPart.First), CancellationToken.None))
-            .EnsureSuccessStatusCode();
-        (await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), null, null))).EnsureSuccessStatusCode();
+        await ChangeSessionAsync(meet, before.Sessions[0], new TimeOnly(9, 0));
 
         // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, before.Groups[1].GroupId, new GroupTimes(At(10, 30), At(9, 0), At(10, 30)));
+        HttpResponseMessage response = await PreparationTestApi.ChangeSessionAsync(_operator, meet, before.Sessions[1].SessionId, MeetDate.AddDays(1), null);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetPreparation after = await ReadPreparationAsync(meet);
-        after.Groups.Select(g => g.Times.StartsAt).ShouldBe([At(11, 0), At(10, 30)]);
-        after.Groups.ShouldAllBe(g => g.Times.WeighInFrom == At(8, 30) && g.Times.WeighInTo == At(10, 0));
+        after.Days.ShouldBe([MeetDate, MeetDate.AddDays(1)]);
+        after.Sessions[1].Day.ShouldBe(MeetDate.AddDays(1));
+        after.Sessions[1].WeighInFrom.ShouldBeNull();
+        after.Sessions[1].StartsAt.ShouldBeNull();
+        after.Sessions[1].ExpectedEnd.ShouldBeNull();
     }
 
     [Fact]
-    public async Task ChangeTimes_ReturnsBadRequest_WhenTheWeighInEndsBeforeItStarts()
+    public async Task ChangeSession_NumbersSessionsAndGroupsByDay_WhenTheFirstMovesToTheSecondDay()
+    {
+        // Arrange
+        string meet = await TwoDayMeetWithTwoSessionsAsync();
+        MeetPreparation before = await ReadPreparationAsync(meet);
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeSessionAsync(_operator, meet, before.Sessions[0].SessionId, MeetDate.AddDays(1), new TimeOnly(9, 0));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetPreparation after = await ReadPreparationAsync(meet);
+        PreparationTestApi.ShouldBeLayout(after, [before.Sessions[1].Groups[0].GroupId], [before.Sessions[0].Groups[0].GroupId]);
+        after.Sessions[1].WeighInFrom.ShouldBe(At(9, 0).AddDays(1));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public async Task ChangeSession_ReturnsBadRequest_ForADayOutsideTheMeet(int days)
     {
         // Arrange
         string meet = await MeetWithTwoGroupsAsync();
-        int first = (await ReadPreparationAsync(meet)).Groups[0].GroupId;
+        int sessionId = (await ReadPreparationAsync(meet)).Sessions[0].SessionId;
 
         // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), At(10, 0), At(9, 0)));
+        HttpResponseMessage response = await PreparationTestApi.ChangeSessionAsync(_operator, meet, sessionId, MeetDate.AddDays(days), null);
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.BadRequest, "Preparation.DayOutsideMeet");
+    }
+
+    [Theory]
+    [InlineData(1, 9, 0)]
+    [InlineData(1, 8, 0)]
+    [InlineData(0, 14, 0)]
+    [InlineData(0, 15, 0)]
+    public async Task ChangeSession_ReturnsBadRequest_ForATimeOutOfOrderWithTheSessionNextToIt(int session, int hour, int minute)
+    {
+        // Arrange
+        string meet = await MeetWithTwoSessionsAsync();
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[0], new TimeOnly(9, 0));
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[1], new TimeOnly(14, 0));
+
+        // Act
+        HttpResponseMessage response = await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[session], new TimeOnly(hour, minute));
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.BadRequest, "Preparation.SessionsOutOfOrder");
+        (await ReadPreparationAsync(meet)).Sessions.Select(s => s.WeighInFrom).ShouldBe([At(9, 0), At(14, 0)]);
     }
 
     [Fact]
-    public async Task Publish_ReturnsConflict_WhileAGroupWithLiftersLacksATime()
+    public async Task ChangeSession_ReturnsBadRequest_ForATimeNotAfterTheSuggestedOneBefore()
+    {
+        // Arrange: session 1 is typed, session 2 suggested at 10:40 and session 3 typed.
+        string meet = await MeetWithTwoSessionsAsync();
+        MeetPreparation before = await ReadPreparationAsync(meet);
+        await PreparationTestApi.AddGroupsAsync(_operator, meet, before.Platforms[0].PlatformId, 2);
+        await ChangeSessionAsync(meet, before.Sessions[0], new TimeOnly(9, 0));
+
+        // Act
+        HttpResponseMessage response = await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[2], new TimeOnly(10, 40));
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.BadRequest, "Preparation.SessionsOutOfOrder");
+    }
+
+    [Fact]
+    public async Task ChangeSession_SavesATimeThatStartsLiftingBeforeTheSessionBeforeEnds()
+    {
+        // Arrange
+        string meet = await MeetWithTwoSessionsAsync();
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[0], new TimeOnly(9, 0));
+
+        // Act
+        HttpResponseMessage response = await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[1], new TimeOnly(9, 30));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadPreparationAsync(meet)).Sessions[1].StartsAt.ShouldBe(At(11, 30));
+    }
+
+    [Fact]
+    public async Task ChangeSession_ReturnsNotFound_ForASessionOfAnotherMeet()
+    {
+        // Arrange
+        string meet = await MeetWithTwoGroupsAsync();
+        PreparationSession other = (await ReadPreparationAsync(await MeetWithTwoGroupsAsync())).Sessions[0];
+
+        // Act
+        HttpResponseMessage response = await ChangeSessionAsync(meet, other, new TimeOnly(9, 0));
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.NotFound, "Preparation.SessionNotFound");
+    }
+
+    [Fact]
+    public async Task ChangeSession_ReturnsConflict_ForAnInternationalMeet()
+    {
+        // Arrange
+        string meet = await NominationTestApi.CreateMeetAsync(_admin, opensInDays: null, isInternational: true);
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeSessionAsync(_admin, meet, 1, NominationTestApi.Today.AddDays(30), null);
+
+        // Assert
+        await ShouldBeConflictAsync(response, "Preparation.InternationalMeet");
+    }
+
+    [Fact]
+    public async Task ChangeSession_ReturnsUnauthorized_ToAVisitor_AndForbidden_ToAUserWithoutTheRole()
+    {
+        // Arrange
+        string meet = await MeetWithTwoGroupsAsync();
+        PreparationSession session = (await ReadPreparationAsync(meet)).Sessions[0];
+        using HttpClient user = fixture.CreateNonAdminAuthorizedHttpClient();
+
+        // Act
+        HttpResponseMessage visitor = await PreparationTestApi.ChangeSessionAsync(_visitor, meet, session.SessionId, session.Day, null);
+        HttpResponseMessage withoutRole = await PreparationTestApi.ChangeSessionAsync(user, meet, session.SessionId, session.Day, null);
+
+        // Assert
+        visitor.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        withoutRole.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task ChangeSession_ReturnsConflict_WhenSomeoneElseChangesTheSessionsAtTheSameTime()
+    {
+        // Arrange: another change holds the groups, so the request waits for it with the sessions read.
+        string meet = await MeetWithTwoGroupsAsync();
+        PreparationSession session = (await ReadPreparationAsync(meet)).Sessions[0];
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        DatabaseFacade database = scope.ServiceProvider.GetRequiredService<ResultsDbContext>().Database;
+        await using IDbContextTransaction other = await database.BeginTransactionAsync(CancellationToken.None);
+        await database.ExecuteSqlAsync($"SET DEADLOCK_PRIORITY HIGH; UPDATE dbo.LiftingGroups SET Number = Number WHERE LiftingSessionId = {session.SessionId}", CancellationToken.None);
+
+        // Act
+        Task<HttpResponseMessage> request = ChangeSessionAsync(meet, session, new TimeOnly(9, 0));
+        await database.ExecuteSqlAsync(
+            $"WHILE NOT EXISTS (SELECT 1 FROM sys.dm_exec_requests WHERE blocking_session_id = @@SPID) WAITFOR DELAY '00:00:00.050'",
+            CancellationToken.None);
+        await database.ExecuteSqlAsync($"UPDATE dbo.LiftingSessions SET Number = Number WHERE LiftingSessionId = {session.SessionId}", CancellationToken.None);
+        await other.CommitAsync(CancellationToken.None);
+
+        // Assert
+        await ShouldBeConflictAsync(await request, "Preparation.Changed");
+    }
+
+    [Fact]
+    public async Task Publish_ReturnsConflict_WhileASessionWithLiftersHasNoWeighInStart()
     {
         // Arrange
         string meet = await MeetWithTwoGroupsAsync();
@@ -186,17 +349,15 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         HttpResponseMessage response = await _operator.PostAsync($"/meets/{meet}/preparation/schedule/publish", null, CancellationToken.None);
 
         // Assert
-        await ShouldBeConflictAsync(response, "Preparation.GroupWithoutTime");
+        await ShouldBeConflictAsync(response, "Preparation.SessionWithoutWeighIn");
     }
 
     [Fact]
-    public async Task Publish_PublishesTheSchedule_WhenEveryGroupHasAStartAndAWeighIn()
+    public async Task Publish_PublishesTheSchedule_WhenEverySessionHasATypedOrSuggestedWeighIn()
     {
         // Arrange
-        string meet = await MeetWithTwoGroupsAsync();
-        MeetPreparation before = await ReadPreparationAsync(meet);
-        (await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), At(9, 0), At(10, 30)))).EnsureSuccessStatusCode();
-        (await ChangeTimesAsync(meet, before.Groups[1].GroupId, new GroupTimes(At(11, 30), At(9, 0), At(10, 30)))).EnsureSuccessStatusCode();
+        string meet = await MeetWithTwoSessionsAsync();
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[0], new TimeOnly(9, 0));
 
         // Act
         HttpResponseMessage response = await _operator.PostAsync($"/meets/{meet}/preparation/schedule/publish", null, CancellationToken.None);
@@ -204,6 +365,26 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await ReadScheduleAsync(_visitor, meet)).PublishedAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Publish_NeedsNoTime_ForASessionOfEmptyGroups()
+    {
+        // Arrange
+        string meet = await TwoDayMeetWithTwoSessionsAsync();
+        MeetPreparation before = await ReadPreparationAsync(meet);
+        await ChangeSessionAsync(meet, before.Sessions[0], new TimeOnly(9, 0));
+        await PreparationTestApi.ChangeSessionAsync(_operator, meet, before.Sessions[1].SessionId, MeetDate.AddDays(1), null);
+        string lifter = before.Sessions[1].Groups[0].Lifters[0].AthleteSlug;
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifter], null), CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await _operator.PostAsync($"/meets/{meet}/preparation/schedule/publish", null, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetScheduleSession shown = (await ReadScheduleAsync(_visitor, meet)).Sessions.ShouldHaveSingleItem();
+        shown.Number.ShouldBe(1);
     }
 
     [Fact]
@@ -243,11 +424,11 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
 
         // Assert
         schedule.PublishedAt.ShouldBeNull();
-        schedule.Groups.Count.ShouldBe(2);
+        schedule.Sessions.ShouldHaveSingleItem().Groups.Count.ShouldBe(2);
     }
 
     [Fact]
-    public async Task GetSchedule_ShowsEachGroupsTimesAndLifters_ToAVisitorOncePublished()
+    public async Task GetSchedule_ShowsEachSessionsTimesAndItsGroupsLifters_ToAVisitorOncePublished()
     {
         // Arrange
         string meet = await TimedMeetAsync();
@@ -261,9 +442,13 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         schedule.PublishedAt.ShouldNotBeNull();
         schedule.UpdatedAt.ShouldBe(schedule.PublishedAt);
         schedule.PlatformCount.ShouldBe(1);
-        schedule.Groups.Select(g => g.Times.StartsAt).ShouldBe([At(11, 0), At(11, 10)]);
-        schedule.Groups.ShouldAllBe(g => g.Lifters.Count == 1);
-        schedule.Groups[0].Description.ShouldNotBeEmpty();
+        schedule.Days.ShouldBe([MeetDate]);
+        MeetScheduleSession session = schedule.Sessions.ShouldHaveSingleItem();
+        (session.Number, session.Day, session.WeighInFrom, session.IsWeighInSuggested, session.WeighInTo, session.StartsAt, session.ExpectedEnd)
+            .ShouldBe((1, MeetDate, At(9, 0), false, At(10, 30), At(11, 0), At(12, 20)));
+        session.Groups.Select(g => g.EstimatedStart).ShouldBe([null, At(11, 10)]);
+        session.Groups.ShouldAllBe(g => g.Lifters.Count == 1);
+        session.Groups[0].Description.ShouldNotBeEmpty();
     }
 
     [Fact]
@@ -282,7 +467,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task ChangeTimes_MovesTheLastUpdatedStamp_OfAPublishedSchedule()
+    public async Task ChangeSession_MovesTheLastUpdatedStamp_OfAPublishedSchedule()
     {
         // Arrange
         string meet = await TimedMeetAsync();
@@ -290,37 +475,56 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         MeetPreparation published = await ReadPreparationAsync(meet);
 
         // Act
-        await ChangeTimesAsync(meet, published.Groups[1].GroupId, published.Groups[1].Times with { StartsAt = At(13, 0) });
+        await ChangeSessionAsync(meet, published.Sessions[0], new TimeOnly(10, 0));
 
         // Assert
         MeetSchedule schedule = await ReadScheduleAsync(_visitor, meet);
         schedule.UpdatedAt.ShouldNotBeNull();
         schedule.UpdatedAt.Value.ShouldBeGreaterThan(published.ScheduleUpdatedAt!.Value);
-        schedule.Groups[1].Times.StartsAt.ShouldBe(At(13, 0));
+        schedule.Sessions[0].StartsAt.ShouldBe(At(12, 0));
     }
 
     [Fact]
-    public async Task UpdateMeet_MovesTheTimes_ByTheDaysTheStartDateMoves()
+    public async Task UpdateMeet_MovesEverySession_ByTheDaysTheStartDateMoves()
     {
         // Arrange
-        string meet = await TimedMeetAsync();
+        string meet = await TwoDayMeetWithTwoSessionsAsync();
+        MeetPreparation before = await ReadPreparationAsync(meet);
+        await ChangeSessionAsync(meet, before.Sessions[0], new TimeOnly(9, 0));
+        await PreparationTestApi.ChangeSessionAsync(_operator, meet, before.Sessions[1].SessionId, MeetDate.AddDays(1), new TimeOnly(10, 0));
 
         // Act
-        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: StartsInDays + 2);
+        await PreparationTestApi.MoveMeetAsync(_admin, meet, MeetDate.AddDays(2), MeetDate.AddDays(3));
 
         // Assert
-        MeetPreparation after = await ReadPreparationAsync(meet);
-        after.Groups[0].Times.StartsAt.ShouldBe(At(11, 0).AddDays(2));
-        after.Groups[1].Times.WeighInFrom.ShouldBe(At(9, 0).AddDays(2));
+        (await ReadPreparationAsync(meet)).Sessions.Select(s => s.WeighInFrom).ShouldBe([At(9, 0).AddDays(2), At(10, 0).AddDays(3)]);
     }
 
-    private static DateTime At(int hour, int minute) => MeetDay.AddHours(hour).AddMinutes(minute);
-
-    private static async Task ShouldBeConflictAsync(HttpResponseMessage response, string code)
+    [Fact]
+    public async Task UpdateMeet_PutsASessionOnTheNearestDay_AndMovesTheStamp_WhenOnlyTheEndDateChanges()
     {
-        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await response.Content.ReadAsStringAsync(CancellationToken.None)).ShouldContain(code);
+        // Arrange
+        string meet = await TwoDayMeetWithTwoSessionsAsync();
+        MeetPreparation before = await ReadPreparationAsync(meet);
+        await ChangeSessionAsync(meet, before.Sessions[0], new TimeOnly(9, 0));
+        await PreparationTestApi.ChangeSessionAsync(_operator, meet, before.Sessions[1].SessionId, MeetDate.AddDays(1), new TimeOnly(9, 0));
+        (await _operator.PostAsync($"/meets/{meet}/preparation/schedule/publish", null, CancellationToken.None)).EnsureSuccessStatusCode();
+        DateTime publishedAt = (await ReadPreparationAsync(meet)).ScheduleUpdatedAt!.Value;
+
+        // Act
+        await PreparationTestApi.MoveMeetAsync(_admin, meet, MeetDate, MeetDate);
+
+        // Assert: the clashing typed times are kept for the operator to correct.
+        MeetPreparation after = await ReadPreparationAsync(meet);
+        after.Sessions.Select(s => s.SessionId).ShouldBe(before.Sessions.Select(s => s.SessionId));
+        after.Sessions.Select(s => s.WeighInFrom).ShouldBe([At(9, 0), At(9, 0)]);
+        after.ScheduleUpdatedAt!.Value.ShouldBeGreaterThan(publishedAt);
     }
+
+    private static DateTime At(int hour, int minute) => MeetDate.ToDateTime(new TimeOnly(hour, minute));
+
+    private static Task ShouldBeConflictAsync(HttpResponseMessage response, string code) =>
+        PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, code);
 
     private static async Task<MeetSchedule> ReadScheduleAsync(HttpClient client, string meet)
     {
@@ -329,24 +533,32 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         return (await response.Content.ReadFromJsonAsync<MeetSchedule>(CancellationToken.None))!;
     }
 
-    private async Task<MeetPreparation> ReadPreparationAsync(string meet)
-    {
-        HttpResponseMessage response = await _operator.GetAsync($"/meets/{meet}/preparation", CancellationToken.None);
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<MeetPreparation>(CancellationToken.None))!;
-    }
+    private Task<MeetPreparation> ReadPreparationAsync(string meet) => PreparationTestApi.ReadAsync(_operator, meet);
 
-    private Task<HttpResponseMessage> ChangeTimesAsync(string meet, int groupId, GroupTimes times) =>
-        _operator.PutAsJsonAsync(
-            $"/meets/{meet}/preparation/groups/{groupId}/times",
-            new ChangeGroupTimesCommand(times.StartsAt, times.WeighInFrom, times.WeighInTo),
-            CancellationToken.None);
+    private Task<HttpResponseMessage> ChangeSessionAsync(string meet, PreparationSession session, TimeOnly? weighInFrom) =>
+        PreparationTestApi.ChangeSessionAsync(_operator, meet, session.SessionId, session.Day, weighInFrom);
 
+    // Two groups in one session with its weigh-in from 9:00.
     private async Task<string> TimedMeetAsync()
     {
         string meet = await MeetWithTwoGroupsAsync();
-        int first = (await ReadPreparationAsync(meet)).Groups[0].GroupId;
-        (await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), null, null))).EnsureSuccessStatusCode();
+        (await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[0], new TimeOnly(9, 0))).EnsureSuccessStatusCode();
+        return meet;
+    }
+
+    // Two groups, each in a session of its own.
+    private async Task<string> MeetWithTwoSessionsAsync()
+    {
+        string meet = await MeetWithTwoGroupsAsync();
+        PreparationGroup second = (await ReadPreparationAsync(meet)).Sessions[0].Groups[1];
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, second.GroupId, second.PlatformId, sessionId: null)).EnsureSuccessStatusCode();
+        return meet;
+    }
+
+    private async Task<string> TwoDayMeetWithTwoSessionsAsync()
+    {
+        string meet = await MeetWithTwoSessionsAsync();
+        await PreparationTestApi.MoveMeetAsync(_admin, meet, MeetDate, MeetDate.AddDays(1));
         return meet;
     }
 
@@ -369,9 +581,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         (await _operator.PostAsync($"/meets/{meet}/preparation/groups/proposal", null, CancellationToken.None)).EnsureSuccessStatusCode();
         MeetPreparation proposed = await ReadPreparationAsync(meet);
 
-        HttpResponseMessage added = await _operator.PostAsJsonAsync($"/meets/{meet}/preparation/groups", new AddGroupCommand(proposed.Platforms[0].PlatformId), CancellationToken.None);
-        added.EnsureSuccessStatusCode();
-        int secondGroup = await added.Content.ReadFromJsonAsync<int>(CancellationToken.None);
+        int secondGroup = await PreparationTestApi.AddGroupAsync(_operator, meet, proposed.Platforms[0].PlatformId);
 
         (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[1]], secondGroup), CancellationToken.None))
             .EnsureSuccessStatusCode();

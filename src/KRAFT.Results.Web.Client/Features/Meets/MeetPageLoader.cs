@@ -175,7 +175,7 @@ internal static class MeetPageLoader
         {
             MeetSchedule? schedule = await response.Content.ReadFromJsonAsync<MeetSchedule>();
 
-            return schedule is { PublishedAt: not null, Groups.Count: > 0 } ? schedule : null;
+            return schedule is { PublishedAt: not null, Sessions.Count: > 0 } ? schedule : null;
         }
         catch (System.Text.Json.JsonException)
         {

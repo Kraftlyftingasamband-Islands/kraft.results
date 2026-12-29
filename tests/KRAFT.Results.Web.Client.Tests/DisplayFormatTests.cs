@@ -380,4 +380,27 @@ public sealed class DisplayFormatTests
         // Assert
         result.ShouldBe(expected);
     }
+
+    [Fact]
+    public void WhenWeekdayAndDateFormatted_ReturnsTheAbbreviatedWeekdayAndTheFullDate()
+    {
+        // Act
+        string result = DisplayFormat.WeekdayAndDate(new DateOnly(2027, 4, 24));
+
+        // Assert
+        result.ShouldBe("lau. 24.04.2027");
+    }
+
+    [Theory]
+    [InlineData(350, "5 klst. og 50 mín.")]
+    [InlineData(300, "5 klst.")]
+    [InlineData(50, "50 mín.")]
+    public void WhenHoursAndMinutesFormatted_LeavesOutTheZeroPart(int minutes, string expected)
+    {
+        // Act
+        string result = DisplayFormat.HoursAndMinutes(TimeSpan.FromMinutes(minutes));
+
+        // Assert
+        result.ShouldBe(expected);
+    }
 }

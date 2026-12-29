@@ -1,9 +1,7 @@
-using KRAFT.Results.Contracts.Platforms;
-
 namespace KRAFT.Results.WebApi.Features.Platforms;
 
 // A group ("holl") of a meet's lifters who lift together on one platform (DOMAIN.md § Groups and platforms). Shown as
-// "Holl {Number}"; the number is the group's order in the meet.
+// "Holl {Number}"; the number is the group's order in the meet, session by session.
 internal sealed class LiftingGroup
 {
     // For EF Core
@@ -17,67 +15,21 @@ internal sealed class LiftingGroup
 
     public int PlatformId { get; private set; }
 
+    public int LiftingSessionId { get; private set; }
+
+    // Loaded only with the meet's sessions (MeetSessions); reads go by LiftingSessionId.
+    public LiftingSession Session { get; private set; } = null!;
+
     public int Number { get; private set; }
 
-    public DayPart DayPart { get; private set; }
-
-    // Icelandic time, which is UTC all year.
-    public DateTime? StartsAt { get; private set; }
-
-    public DateTime? WeighInFrom { get; private set; }
-
-    public DateTime? WeighInTo { get; private set; }
-
-    internal GroupTimes Times => new(StartsAt, WeighInFrom, WeighInTo);
-
-    // A group with lifters is ready for a public schedule once all its times are set.
-    internal bool HasAllTimes => StartsAt is not null && WeighInFrom is not null && WeighInTo is not null;
-
-    internal static LiftingGroup Create(int meetId, int platformId, int number) =>
-        new() { MeetId = meetId, PlatformId = platformId, Number = number, DayPart = DayPart.First };
+    internal static LiftingGroup Create(int platformId, LiftingSession session, int number) =>
+        new() { MeetId = session.MeetId, PlatformId = platformId, Session = session, Number = number };
 
     internal void Renumber(int number) => Number = number;
 
-    // Its times were set for the platform's part it leaves, so it gets new suggestions where it goes.
-    internal void MoveTo(int platformId, DayPart dayPart)
+    internal void MoveTo(int platformId, LiftingSession session)
     {
-        if (PlatformId == platformId && DayPart == dayPart)
-        {
-            return;
-        }
-
         PlatformId = platformId;
-        DayPart = dayPart;
-        StartsAt = null;
-        WeighIn(null, null);
-    }
-
-    internal void StartAt(DateTime? startsAt) => StartsAt = startsAt;
-
-    internal void WeighIn(DateTime? from, DateTime? to)
-    {
-        WeighInFrom = from;
-        WeighInTo = to;
-    }
-
-    // Fills only the weigh-in times not set yet, so a time changed by hand stays.
-    internal void SuggestPreparation(PreparationTimes times)
-    {
-        WeighInFrom ??= times.WeighInFrom;
-        WeighInTo ??= times.WeighInTo;
-    }
-
-    internal void ShiftBy(TimeSpan delta)
-    {
-        ShiftStartBy(delta);
-        ShiftPreparationBy(delta);
-    }
-
-    internal void ShiftStartBy(TimeSpan delta) => StartsAt += delta;
-
-    internal void ShiftPreparationBy(TimeSpan delta)
-    {
-        WeighInFrom += delta;
-        WeighInTo += delta;
+        Session = session;
     }
 }

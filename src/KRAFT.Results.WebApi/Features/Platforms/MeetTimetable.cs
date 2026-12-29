@@ -1,113 +1,82 @@
-using KRAFT.Results.Contracts.Platforms;
+using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Platforms;
 
-// The times of a meet's groups (DOMAIN.md § Schedule): suggestions from the first start of each platform's part of the
-// day, and the expected end. Each platform's part runs on its own; the weigh-in is shared by the whole part.
-internal sealed class MeetTimetable(IReadOnlyList<LiftingGroup> groups, IReadOnlyDictionary<int, int> liftersByGroup, int lifts)
+// The times of a meet's sessions (DOMAIN.md § Schedule), the only place that works them out. Only the typed weigh-in
+// starts are stored; a session without one follows the expected end of the session before it on the same day.
+internal sealed class MeetTimetable
 {
-    private static readonly DayPart[] Parts = [DayPart.First, DayPart.Second];
+    private static readonly TimeSpan WeighInLength = TimeSpan.FromMinutes(90);
+    private static readonly TimeSpan FromWeighInToStart = TimeSpan.FromHours(2);
+    private static readonly TimeSpan FromSuggestedWeighInToEndBefore = TimeSpan.FromMinutes(90);
 
-    // The latest expected end across platforms and parts, from the stored starts.
-    internal DateTime? ExpectedEnd =>
-        Parts
-            .SelectMany(OfPart)
-            .Select(Timeline)
-            .Where(t => t is not null)
-            .Select(t => (DateTime?)t!.End)
-            .Max();
+    private readonly Dictionary<int, SessionTimes> _times = [];
 
-    internal bool IsFirstOfItsPart(LiftingGroup group) =>
-        OnPlatform(group.PlatformId, group.DayPart)[0].LiftingGroupId == group.LiftingGroupId;
-
-    // The first group of a platform's part starts at a new time: the platform's part moves by the same amount, the
-    // part's weigh-in follows its earliest start across platforms, and the times not set yet are suggested.
-    internal void MoveFirstStart(LiftingGroup first, DateTime startsAt)
+    internal MeetTimetable(IEnumerable<LiftingSession> sessions, IReadOnlyList<LiftingGroup> groups, IReadOnlyDictionary<int, int> liftersByGroup, int lifts)
     {
-        DateTime? partStartBefore = PartStart(first.DayPart);
+        ILookup<int, LiftingGroup> groupsBySession = groups.ToLookup(g => g.LiftingSessionId);
+        LiftingSession? before = null;
 
-        if (first.StartsAt is DateTime previous)
+        foreach (LiftingSession session in sessions.OrderBy(s => s.Number))
         {
-            foreach (LiftingGroup group in OnPlatform(first.PlatformId, first.DayPart).Where(g => g != first))
+            DateTime? endBefore = before is not null && before.Day == session.Day ? For(before)?.ExpectedEnd : null;
+            DateTime? weighInFrom = session.TypedWeighInFrom ?? endBefore - FromSuggestedWeighInToEndBefore;
+            before = session;
+
+            if (weighInFrom is DateTime from)
             {
-                group.ShiftStartBy(startsAt - previous);
-            }
-        }
-
-        first.StartAt(startsAt);
-
-        if (partStartBefore is DateTime before && PartStart(first.DayPart) is DateTime after && after != before)
-        {
-            foreach (LiftingGroup group in groups.Where(g => g.DayPart == first.DayPart))
-            {
-                group.ShiftPreparationBy(after - before);
-            }
-        }
-
-        SuggestMissing();
-    }
-
-    // Fills every time not set yet from the first starts of the platforms' parts (DOMAIN.md § Schedule).
-    internal void SuggestMissing()
-    {
-        DateTime? firstPartEnd = null;
-
-        foreach (DayPart part in Parts)
-        {
-            DateTime? partEnd = null;
-
-            foreach (IReadOnlyList<LiftingGroup> onPlatform in OfPart(part))
-            {
-                if (part == DayPart.Second && onPlatform[0].StartsAt is null && firstPartEnd is DateTime end)
-                {
-                    onPlatform[0].StartAt(end + PartTimeline.BetweenParts);
-                }
-
-                if (Timeline(onPlatform) is not PartTimeline timeline)
-                {
-                    continue;
-                }
-
-                for (int i = 0; i < onPlatform.Count; i++)
-                {
-                    if (onPlatform[i].StartsAt is null)
-                    {
-                        onPlatform[i].StartAt(timeline.Starts[i]);
-                    }
-                }
-
-                partEnd = partEnd is DateTime latest && latest > timeline.End ? latest : timeline.End;
-            }
-
-            if (PartStart(part) is DateTime partStart)
-            {
-                PreparationTimes preparation = PreparationTimes.Before(partStart);
-
-                foreach (LiftingGroup group in groups.Where(g => g.DayPart == part))
-                {
-                    group.SuggestPreparation(preparation);
-                }
-            }
-
-            if (part == DayPart.First)
-            {
-                firstPartEnd = partEnd;
+                _times[session.LiftingSessionId] = Times(from, session.TypedWeighInFrom is null, groupsBySession[session.LiftingSessionId], liftersByGroup, lifts);
             }
         }
     }
 
-    private DateTime? PartStart(DayPart part) =>
-        groups.Where(g => g.DayPart == part).Select(g => g.StartsAt).Min();
+    internal DateTime? ExpectedEnd => _times.Values.Max(t => (DateTime?)t.ExpectedEnd);
 
-    private PartTimeline? Timeline(IReadOnlyList<LiftingGroup> onPlatform) =>
-        PartTimeline.Simulate([.. onPlatform.Select(g => new TimelineGroup(g.StartsAt, liftersByGroup.GetValueOrDefault(g.LiftingGroupId)))], lifts);
+    // The timetable as stored, with the lifters the preparation counts.
+    internal static async Task<MeetTimetable> LoadAsync(ResultsDbContext dbContext, int meetId, int lifts, CancellationToken cancellationToken)
+    {
+        List<LiftingSession> sessions = await dbContext.Set<LiftingSession>()
+            .AsNoTracking()
+            .Where(s => s.MeetId == meetId)
+            .ToListAsync(cancellationToken);
 
-    private IEnumerable<IReadOnlyList<LiftingGroup>> OfPart(DayPart part) =>
-        groups
-            .Where(g => g.DayPart == part)
-            .GroupBy(g => g.PlatformId)
-            .Select(p => (IReadOnlyList<LiftingGroup>)[.. p.OrderBy(g => g.Number)]);
+        List<LiftingGroup> groups = await dbContext.Set<LiftingGroup>()
+            .AsNoTracking()
+            .Where(g => g.MeetId == meetId)
+            .ToListAsync(cancellationToken);
 
-    private List<LiftingGroup> OnPlatform(int platformId, DayPart part) =>
-        [.. groups.Where(g => g.PlatformId == platformId && g.DayPart == part).OrderBy(g => g.Number)];
+        return new MeetTimetable(sessions, groups, await PreparationLifters.CountByGroupAsync(dbContext, meetId, cancellationToken), lifts);
+    }
+
+    // Null while the session has no weigh-in start, typed or suggested.
+    internal SessionTimes? For(LiftingSession session) => For(session.LiftingSessionId);
+
+    internal SessionTimes? For(int liftingSessionId) => _times.GetValueOrDefault(liftingSessionId);
+
+    private static SessionTimes Times(
+        DateTime weighInFrom,
+        bool isSuggested,
+        IEnumerable<LiftingGroup> groups,
+        IReadOnlyDictionary<int, int> liftersByGroup,
+        int lifts)
+    {
+        DateTime start = weighInFrom + FromWeighInToStart;
+        DateTime end = start;
+        Dictionary<int, DateTime> estimatedStarts = [];
+
+        foreach (IGrouping<int, LiftingGroup> onPlatform in groups.Where(g => liftersByGroup.GetValueOrDefault(g.LiftingGroupId) > 0).GroupBy(g => g.PlatformId))
+        {
+            List<LiftingGroup> inOrder = [.. onPlatform.OrderBy(g => g.Number)];
+            SessionTimeline timeline = SessionTimeline.Simulate(start, [.. inOrder.Select(g => liftersByGroup[g.LiftingGroupId])], lifts);
+
+            for (int i = 1; i < inOrder.Count; i++)
+            {
+                estimatedStarts[inOrder[i].LiftingGroupId] = timeline.Starts[i];
+            }
+
+            end = timeline.End > end ? timeline.End : end;
+        }
+
+        return new SessionTimes(weighInFrom, isSuggested, weighInFrom + WeighInLength, start, end, estimatedStarts);
+    }
 }

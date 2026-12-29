@@ -18,36 +18,41 @@
     color: var(--color-text-secondary);
 }
 
-.schedule-part {
+.schedule-session {
     margin-block: 1.25rem 0.5rem;
 }
 
 .schedule-card {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
     background: var(--color-white);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
 }
 
+.schedule-card--untimed {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.schedule-times {
+    padding: 1.1rem 0 1.1rem 1.5rem;
+}
+
+.schedule-groups {
+    min-width: 0;
+}
+
 .schedule-group {
-    display: grid;
-    grid-template-columns: 9.5rem minmax(0, 1fr) auto;
-    grid-template-areas:
-        "start main prep"
-        "start lifters lifters";
-    gap: 0.25rem 1.5rem;
     padding: 1.1rem 1.5rem;
+}
+
+.schedule-group + .schedule-group {
     border-block-start: 1px solid var(--color-border);
 }
 
-.schedule-group:first-child {
-    border-block-start: 0;
-}
-
 .schedule-start {
-    grid-area: start;
     display: flex;
     flex-direction: column;
-    align-self: start;
 }
 
 .schedule-start-label {
@@ -65,17 +70,12 @@
     font-variant-numeric: tabular-nums;
 }
 
-.schedule-main {
-    grid-area: main;
-    min-width: 0;
-}
-
 .schedule-title {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    margin: 0.75rem 0 0.15rem;
+    margin: 0 0 0.15rem;
     font-family: var(--font-heading);
     font-size: var(--text-lg);
 }
@@ -90,23 +90,23 @@
     font-weight: 600;
 }
 
-.schedule-description {
+.schedule-description,
+.schedule-after {
     margin: 0;
     color: var(--color-text-secondary);
 }
 
+.schedule-after {
+    margin-block-start: 0.15rem;
+}
+
 .schedule-prep {
-    grid-area: prep;
-    display: grid;
-    gap: 0.2rem;
-    align-self: start;
-    margin: 0.75rem 0 0;
+    margin: 0.9rem 0 0;
 }
 
 .schedule-prep div {
     display: flex;
-    justify-content: space-between;
-    gap: 1rem;
+    gap: 0.6rem;
 }
 
 .schedule-prep dt {
@@ -117,11 +117,6 @@
     margin: 0;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-}
-
-.schedule-lifters {
-    grid-area: lifters;
-    min-width: 0;
 }
 
 .schedule-lifters summary {
@@ -158,31 +153,33 @@
 }
 
 @container (max-width: 40rem) {
-    .schedule-group {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            "main start"
-            "prep prep"
-            "lifters lifters";
-        gap: 0.25rem 1rem;
-        padding: 1rem 1.1rem;
+    .schedule-card {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    .schedule-start {
+    .schedule-times {
+        display: flex;
+        justify-content: space-between;
         align-items: flex-end;
+        gap: 1rem;
+        padding: 1rem 1.1rem;
+        border-block-end: 1px solid var(--color-border);
     }
 
     .schedule-start-time {
         font-size: 2.25rem;
     }
 
-    .schedule-title {
-        margin-block-start: 0;
+    .schedule-prep {
+        margin: 0;
+        text-align: end;
     }
 
-    .schedule-prep {
-        margin-block-start: 0.6rem;
-        padding-block-start: 0.6rem;
-        border-block-start: 1px solid var(--color-border);
+    .schedule-prep div {
+        display: block;
+    }
+
+    .schedule-group {
+        padding: 1rem 1.1rem;
     }
 }
