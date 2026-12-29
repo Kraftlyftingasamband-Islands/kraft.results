@@ -1,8 +1,20 @@
 .unpublished-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
     background: var(--pill-tint-record);
     color: var(--pill-text-record);
     border-radius: var(--radius-sm);
     padding: 0.6rem 0.9rem;
     font-size: var(--text-base);
     margin-block: 0 0.75rem;
+}
+
+.unpublished-notice-error {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--color-danger-dark);
+    font-weight: 600;
 }

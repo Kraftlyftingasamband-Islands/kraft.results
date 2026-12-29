@@ -1,1 +1,56 @@
-<p class="unpublished-notice" role="note">Úrslit eru ekki birt. Aðeins stjórnendur sjá þau.</p>
+@inject HttpClient HttpClient
+
+<div class="unpublished-notice" role="note">
+    <span>Úrslit eru ekki birt. Aðeins stjórnendur sjá þau.</span>
+    <button type="button" class="claim-btn claim-btn--primary" disabled="@_isPublishing" @onclick="PublishAsync">Birta úrslit</button>
+    @if (_errorMessage is not null)
+    {
+        <p class="unpublished-notice-error" role="alert">@_errorMessage</p>
+    }
+</div>
+
+@code {
+    private const string ErrorText = "Villa kom upp. Reyndu aftur síðar.";
+
+    private bool _isPublishing;
+    private string? _errorMessage;
+
+    [Parameter, EditorRequired]
+    public required string Slug { get; set; }
+
+    [Parameter]
+    public EventCallback OnPublished { get; set; }
+
+    private async Task PublishAsync()
+    {
+        if (_isPublishing)
+        {
+            return;
+        }
+
+        _isPublishing = true;
+        _errorMessage = null;
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.PostAsync($"/meets/{Slug}/results/publish", content: null);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _errorMessage = ErrorText;
+                return;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = ErrorText;
+            return;
+        }
+        finally
+        {
+            _isPublishing = false;
+        }
+
+        await OnPublished.InvokeAsync();
+    }
+}
