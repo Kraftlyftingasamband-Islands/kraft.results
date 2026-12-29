@@ -36,6 +36,13 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         new(Discipline.Squat, 2, 210m, true),
     ];
 
+    private static readonly MeetAttempt[] EveryAttempt =
+    [
+        .. from discipline in new[] { Discipline.Squat, Discipline.Bench, Discipline.Deadlift }
+           from round in new short[] { 1, 2, 3 }
+           select new MeetAttempt(discipline, round, 200m + (10 * round), true),
+    ];
+
     private readonly BunitContext _context = new();
     private readonly ManualTimeProvider _time = new();
     private readonly AttemptWrites _writes = new();
@@ -628,6 +635,47 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public async Task ShowsTheSavedValueAgain_WhenTheFilterHidTheLifterWhileTheSaveWasOnItsWay()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson", attempts: EveryAttempt), MakeParticipation(2, "Gunnar Gunnarsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _writes.Hold = answer.Task;
+        Task commit = CommitAsync(cut, 1, Discipline.Deadlift, 3, "255");
+        await ToggleFilterAsync(cut);
+        cut.FindAll("#attempt-1-3-3").ShouldBeEmpty();
+
+        // Act
+        answer.SetResult();
+        await commit;
+        await ToggleFilterAsync(cut);
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.Find("#attempt-1-3-3").GetAttribute("value").ShouldBe("255,0"));
+    }
+
+    [Fact]
+    public async Task DoesNotCountTheHiddenLiftersValue_WhenItsSaveFailsAfterTheFilterHidTheLifter()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson", attempts: EveryAttempt), MakeParticipation(2, "Gunnar Gunnarsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _writes.Hold = answer.Task;
+        _writes.Status = HttpStatusCode.BadRequest;
+        Task commit = CommitAsync(cut, 1, Discipline.Deadlift, 3, "255");
+        await ToggleFilterAsync(cut);
+
+        // Act
+        answer.SetResult();
+        await commit;
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("Allt vistað"));
+    }
+
+    [Fact]
     public async Task GoesToLoginWithoutAsking_WhenTheSessionExpiresWithUnsavedValues()
     {
         // Arrange
@@ -703,6 +751,9 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     private static Task CommitAsync(IRenderedComponent<MeetResultsEntryPage> cut, int participationId, Discipline discipline, int round, string value) =>
         cut.InvokeAsync(() => cut.Find($"#attempt-{participationId}-{(int)discipline}-{round}")
             .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value, Good = true }));
+
+    private static Task ToggleFilterAsync(IRenderedComponent<MeetResultsEntryPage> cut) =>
+        cut.FindAll("button").Single(b => b.TextContent.StartsWith("Með auða reiti", StringComparison.Ordinal)).ClickAsync(new MouseEventArgs());
 
     private async Task<IRenderedComponent<MeetResultsEntryPage>> RenderLoadedPageAsync()
     {
@@ -834,7 +885,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
             if (writes.Hold is { } hold)
             {
                 writes.Hold = null;
-                await hold;
+                await hold.WaitAsync(cancellationToken);
             }
 
             return new HttpResponseMessage(writes.Status);
