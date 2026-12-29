@@ -51,6 +51,7 @@ public sealed class RegistrationDialogsEnterTests(PlaywrightFixture fixture) : I
     private readonly DateOnly _born = new(MeetDate.Year - 21, 1, 15);
     private string _meetSlug = string.Empty;
     private string _lifterSlug = string.Empty;
+    private string? _username;
     private int _clubId;
 
     private string LifterName => $"{_firstName} {_lastName}";
@@ -83,13 +84,27 @@ public sealed class RegistrationDialogsEnterTests(PlaywrightFixture fixture) : I
         {
             AllMeetNominations nominations = await NominationsAsync();
 
-            foreach (int id in nominations.Registered.Select(l => l.NominationId).Concat(nominations.Requests.Select(r => r.NominationId)))
+            foreach (AdminRegisteredLifter lifter in nominations.Registered)
             {
-                await _api.DeleteAsync(new Uri($"/meets/{_meetSlug}/nominations/{id}", UriKind.Relative));
+                await EnsureAsync(_api.DeleteAsync(new Uri($"/meets/{_meetSlug}/nominations/{lifter.NominationId}", UriKind.Relative)));
             }
 
-            await _api.DeleteAsync(new Uri($"/meets/{_meetSlug}", UriKind.Relative));
-            await _api.DeleteAsync(new Uri($"/athletes/{_lifterSlug}", UriKind.Relative));
+            foreach (NominationRequest request in nominations.Requests)
+            {
+                await EnsureAsync(_api.PostAsJsonAsync($"/meets/{_meetSlug}/nominations/{request.NominationId}/decline", new DeclineNominationRequestCommand("Próf")));
+            }
+
+            await EnsureAsync(_api.DeleteAsync(new Uri($"/meets/{_meetSlug}", UriKind.Relative)));
+
+            // Deleting the user ends their claim, and an athlete with an active claim cannot be deleted.
+            if (_username is not null)
+            {
+                List<UserSummary> users = (await _api.GetFromJsonAsync<List<UserSummary>>("/users"))!;
+                UserSummary user = users.Single(u => u.Email == EmailOf(_username));
+                await EnsureAsync(_api.DeleteAsync(new Uri($"/users/{user.UserId}", UriKind.Relative)));
+            }
+
+            await EnsureAsync(_api.DeleteAsync(new Uri($"/athletes/{_lifterSlug}", UriKind.Relative)));
         }
         finally
         {
@@ -142,10 +157,14 @@ public sealed class RegistrationDialogsEnterTests(PlaywrightFixture fixture) : I
         // Act
         await page.Keyboard.PressAsync("Alt+ArrowDown");
         await page.WaitForFunctionAsync("id => document.getElementById(id).matches(':open')", "register-lifter-dialog-weight");
+
+        // Chromium keeps the open list's keys from the page; a browser that passes them on must still get its own Enter.
+        bool keepsDefault = await weight.EvaluateAsync<bool>("select => select.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))");
         await page.Keyboard.PressAsync("ArrowDown");
         await page.Keyboard.PressAsync("Enter");
 
         // Assert
+        keepsDefault.ShouldBeTrue();
         await page.WaitForFunctionAsync("id => !document.getElementById(id).matches(':open')", "register-lifter-dialog-weight");
         string picked = await weight.InputValueAsync();
         picked.ShouldNotBe(first);
@@ -298,6 +317,8 @@ public sealed class RegistrationDialogsEnterTests(PlaywrightFixture fixture) : I
         changed.WeightCategoryId.ToString(CultureInfo.InvariantCulture).ShouldBe(OtherOpenClass);
     }
 
+    private static string EmailOf(string username) => $"{username}@example.com";
+
     private static string Letters(int count) =>
         new([.. Enumerable.Range(0, count).Select(_ => (char)('a' + RandomNumberGenerator.GetInt32(0, 26)))]);
 
@@ -331,7 +352,8 @@ public sealed class RegistrationDialogsEnterTests(PlaywrightFixture fixture) : I
     private async Task<string> RegisterUserAsTheLifterAsync()
     {
         string username = $"enter{Letters(8)}";
-        HttpResponseMessage registered = await EnsureAsync(_api.PostAsJsonAsync("/users/register", new RegisterUserCommand(username, _firstName, _lastName, $"{username}@example.com", username)));
+        HttpResponseMessage registered = await EnsureAsync(_api.PostAsJsonAsync("/users/register", new RegisterUserCommand(username, _firstName, _lastName, EmailOf(username), username)));
+        _username = username;
         AuthenticatedResponse user = (await registered.Content.ReadFromJsonAsync<AuthenticatedResponse>())!;
 
         using HttpRequestMessage claiming = new(HttpMethod.Post, $"/athletes/{_lifterSlug}/claims");
