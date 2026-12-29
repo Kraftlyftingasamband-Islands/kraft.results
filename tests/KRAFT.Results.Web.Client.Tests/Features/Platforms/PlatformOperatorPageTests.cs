@@ -294,6 +294,187 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-name").TextContent.ShouldBe("Dagný");
     }
 
+    [Fact]
+    public void ShowsOnlyAnUnjudgedWeightOfAnActiveLifterAsAButton_InTheLiftingTable()
+    {
+        // Arrange
+        PlatformTableRow judged = LiftingRow(13, "Dóra", [new PlatformAttemptCell(1, 90m, true), new PlatformAttemptCell(2, 95m, null), new PlatformAttemptCell(3, null, null)]);
+        PlatformTableRow skipped = LiftingRow(14, "Edda", [new PlatformAttemptCell(1, 90m, true), new PlatformAttemptCell(2, null, null, Skipped: true), new PlatformAttemptCell(3, null, null)]);
+        PlatformTableRow withdrawn = LiftingRow(15, "Fríða", [new PlatformAttemptCell(1, 70m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)], withdrawn: true);
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 80m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)]), judged, skipped, withdrawn]);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("button.op-at-edit").Select(b => b.GetAttribute("aria-label")).ShouldBe(["Breyta 1. tilraun Bergdís, 80,0", "Breyta 2. tilraun Dóra, 95,0"]), Patience);
+        cut.FindAll(".op-others button.op-at-edit").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void OpensTheWeightAsAField_AndClosesItWithoutSending_OnCancel()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
+
+        // Act
+        cut.Find("button.op-at-edit").Click();
+
+        // Assert
+        cut.Find("input[data-table-weight]").GetAttribute("aria-label").ShouldBe("1. tilraun Bergdís");
+        cut.Find("input[data-table-weight]").GetAttribute("value").ShouldBe("80,0");
+        cut.Find(".op-edit-body .op-muted").TextContent.ShouldBe("Bergdís, 1. tilraun");
+        cut.FindAll(".op-edit-actions button").Select(b => b.TextContent).ShouldBe(["Skrá Enter", "Hætta við Esc"]);
+        cut.FindAll(".op-edit-actions button")[1].Click();
+        cut.FindAll("input[data-table-weight]").ShouldBeEmpty();
+        cut.Find("button.op-at-edit");
+        _api.Posts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SendsTheTypedWeight_AndClosesTheField_OnSave()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
+        cut.Find("button.op-at-edit").Click();
+        cut.Find("input[data-table-weight]").Input("82,5");
+
+        // Act
+        cut.Find(".op-edit-actions button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        (string action, string body) = _api.Posts.Single();
+        action.ShouldBe($"/meets/{Slug}/platforms/1/requested-weights");
+        JsonSerializer.Deserialize<RequestWeightCommand>(body, JsonSerializerOptions.Web).ShouldBe(new RequestWeightCommand(12, Discipline.Squat, 1, 82.5m));
+        cut.WaitForAssertion(() => cut.FindAll("input[data-table-weight]").ShouldBeEmpty(), Patience);
+    }
+
+    [Fact]
+    public void SendsNothing_WhenTheSavedWeightIsSavedUnchanged()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
+        cut.Find("button.op-at-edit").Click();
+
+        // Act
+        cut.Find(".op-edit-actions button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("input[data-table-weight]").ShouldBeEmpty(), Patience);
+        _api.Posts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsTwoDecimalsInTheField_AndOneOnTheButton_AndSendsNothingWhenSavedUntouched()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 102.25m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]);
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("button.op-at-edit").TextContent.ShouldBe("102,3"), Patience);
+        cut.Find("button.op-at-edit").GetAttribute("aria-label").ShouldBe("Breyta 1. tilraun Bergdís, 102,3");
+
+        // Act
+        cut.Find("button.op-at-edit").Click();
+        string shown = cut.Find("input[data-table-weight]").GetAttribute("value")!;
+        cut.Find(".op-edit-actions button").Click();
+
+        // Assert
+        shown.ShouldBe("102,25");
+        cut.WaitForAssertion(() => cut.FindAll("input[data-table-weight]").ShouldBeEmpty(), Patience);
+        _api.Posts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TreatsAWeightTypedAsTheRoundedText_AsAChange()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 102.25m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]);
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
+        cut.Find("button.op-at-edit").Click();
+        cut.Find("input[data-table-weight]").Input("102,3");
+
+        // Act
+        cut.Find(".op-edit-actions button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        JsonSerializer.Deserialize<RequestWeightCommand>(_api.Posts.Single().Body, JsonSerializerOptions.Web)!.Weight.ShouldBe(102.3m);
+    }
+
+    [Fact]
+    public void ShowsTheRuleSentence_ThenSendsConfirmed_OnTheSecondSave()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsWeightBreaksRule));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
+        cut.Find("button.op-at-edit").Click();
+        cut.Find("input[data-table-weight]").Input("81");
+        cut.Find(".op-edit-actions button").Click();
+        cut.WaitForAssertion(() => cut.Find(".op-edit-body .op-warn").TextContent.ShouldBe(ErrorCodes.PlatformsWeightBreaksRule), Patience);
+        cut.Find(".op-edit-actions button").TextContent.ShouldBe("Skrá samt Enter");
+        _api.PostAnswer = null;
+
+        // Act
+        cut.Find(".op-edit-actions button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Posts.Count.ShouldBe(2), Patience);
+        JsonSerializer.Deserialize<RequestWeightCommand>(_api.Posts.Last().Body, JsonSerializerOptions.Web).ShouldBe(new RequestWeightCommand(12, Discipline.Squat, 1, 81m, Confirmed: true));
+    }
+
+    [Fact]
+    public void KeepsTheTypedTextAndTheWarning_WhenAStateArrives()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsWeightBreaksRule));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
+        cut.Find("button.op-at-edit").Click();
+        cut.Find("input[data-table-weight]").Input("81");
+        cut.Find(".op-edit-actions button").Click();
+        cut.WaitForAssertion(() => cut.Find(".op-edit-body .op-warn"), Patience);
+
+        // Act
+        _api.Push(State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 80m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)]), LiftingRow(13, "Nýr", [new PlatformAttemptCell(1, 90m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".op-table tbody b").Select(b => b.TextContent).ShouldContain("Nýr"), Patience);
+        cut.Find("input[data-table-weight]").GetAttribute("value").ShouldBe("81");
+        cut.Find(".op-edit-body .op-warn").TextContent.ShouldBe(ErrorCodes.PlatformsWeightBreaksRule);
+    }
+
+    [Fact]
+    public void ClosesTheField_WhenTheRoundIsJudged()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("button.op-at-edit"), Patience);
+        cut.Find("button.op-at-edit").Click();
+        cut.Find("input[data-table-weight]").Input("81");
+
+        // Act
+        _api.Push(State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(12, "Bergdís", [new PlatformAttemptCell(1, 80m, true), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])]));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("input[data-table-weight]").ShouldBeEmpty(), Patience);
+        cut.FindAll(".op-edit").ShouldBeEmpty();
+    }
+
+    private static PlatformTableRow LiftingRow(int id, string name, List<PlatformAttemptCell> attempts, bool withdrawn = false) =>
+        new(id, id, name, attempts, RackSettings.None, withdrawn, []);
+
     private static HttpResponseMessage Conflict(string code) =>
         new(HttpStatusCode.Conflict) { Content = new StringContent(JsonSerializer.Serialize(new ErrorResponse(code, code), JsonSerializerOptions.Web), System.Text.Encoding.UTF8, "application/json") };
 
@@ -317,7 +498,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
     }
 
-    private static PlatformState State(PlatformPosition? position, RackSettings? lifterSettings = null)
+    private static PlatformState State(PlatformPosition? position, RackSettings? lifterSettings = null, PlatformTableRow[]? table = null)
     {
         RackSettings settings = lifterSettings ?? RackSettings.None;
         PlatformTableRow finished = new(
@@ -341,7 +522,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
             [],
             [],
             [],
-            position is null ? [] : [lifting],
+            position is null ? [] : table ?? [lifting],
             [new PlatformOtherGroup(1, DayPart.First, Discipline.Squat, [finished])],
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
@@ -376,6 +557,15 @@ public sealed class PlatformOperatorPageTests : IDisposable
         internal ConcurrentQueue<(string Action, string Body)> Posts { get; } = new();
 
         internal ConcurrentQueue<int> StreamRequests { get; } = new();
+
+        // Sends a state down every stream that is open.
+        internal void Push(PlatformState state)
+        {
+            foreach (PushStream stream in _streams)
+            {
+                stream.Push($"event: state\ndata: {JsonSerializer.Serialize(state, JsonSerializerOptions.Web)}\n\n");
+            }
+        }
 
         // Holds the stream's answer until the test releases it, also after the page has stopped waiting for it, as an
         // answer still on its way does.

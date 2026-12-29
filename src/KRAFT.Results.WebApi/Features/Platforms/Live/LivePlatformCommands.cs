@@ -148,6 +148,13 @@ internal sealed class LivePlatformCommands(
     private static Attempt? EarliestAfter(Participation participation, Discipline discipline, short round) =>
         participation.Attempts.Where(a => a.Discipline == discipline && a.Round > round).MinBy(a => a.Round);
 
+    // Once the bar is ready, any weight other than the one the lifter is lifting breaks the rule, handed in or given.
+    private static bool ChangesBarWeight(LivePlatform live, LiftSlot slot, decimal weight) =>
+        live.Platform.Locked == slot
+        && live.Order.CurrentSlot == slot
+        && live.Order.Current is RoundEntry current
+        && current.Weight != weight;
+
     // The rules on changing a weight already handed in (docs/ipf-technical-rules-2026.md § 6.1 (j), (l), (m), (n)).
     private static List<BrokenRule> ChangeRules(LivePlatform live, Participation participation, LiftSlot slot, DateTime now)
     {
@@ -172,7 +179,7 @@ internal sealed class LivePlatformCommands(
 
         if (IsThirdWithTwoChanges(live, slot))
         {
-            return changes >= 2 || live.Platform.Locked == slot ? [WeightRules.ThirdChangedAgain] : [];
+            return changes >= 2 ? [WeightRules.ThirdChangedAgain] : [];
         }
 
         return [WeightRules.SavedAttemptChanged(slot.Round)];
@@ -257,7 +264,11 @@ internal sealed class LivePlatformCommands(
         decimal? existing = participation.RequestedWeights.FirstOrDefault(r => r.Discipline == command.Discipline && r.Round == command.Round)?.Weight;
         List<BrokenRule> rules = await WeightRulesAsync(live, participation, slot, command.Weight, cancellationToken);
 
-        if (existing is decimal saved && saved != command.Weight)
+        if (ChangesBarWeight(live, slot, command.Weight))
+        {
+            rules.Add(WeightRules.ChangedAfterBarReady);
+        }
+        else if (existing is decimal saved && saved != command.Weight)
         {
             rules.AddRange(ChangeRules(live, participation, slot, now));
         }

@@ -136,16 +136,31 @@
                                         {
                                             <span class="op-withdrawn">hætt</span>
                                         }</td>
-                                    @foreach (PlatformAttemptCell cell in row.Attempts)
+                                    @for (int index = 0; index < row.Attempts.Count; index++)
                                     {
+                                        PlatformAttemptCell cell = row.Attempts[index];
+                                        short round = (short)(index + 1);
+                                        string cellKey = WeightKey(row.ParticipationId, position.Discipline, round);
                                         <td>
                                             @if (cell.Skipped)
                                             {
                                                 <span class="op-at op-at--skipped" title="Sleppt">–</span>
                                             }
-                                            else if (cell.Weight is decimal weight)
+                                            else if (cell.Weight is decimal weight && cellKey == _tableEdit)
                                             {
-                                                <span class="op-at @(cell.Good switch { true => "op-at--good", false => "op-at--bad", null => "op-at--pending" })">@DisplayFormat.Weight(weight)</span>
+                                                <input class="op-input op-cell-input" inputmode="decimal" autocomplete="off" data-weight="@cellKey" data-table-weight
+                                                       aria-label="@round. tilraun @row.Name" value="@TableText(cellKey, weight)"
+                                                       @oninput="e => Type(cellKey, e.Value)" disabled="@Offline" />
+                                            }
+                                            else if (cell.Weight is decimal changeable && IsChangeable(row, cell))
+                                            {
+                                                <button type="button" class="op-at op-at--pending op-at-edit" data-weight-cell="@cellKey" disabled="@Offline"
+                                                        aria-label="Breyta @round. tilraun @row.Name, @DisplayFormat.Weight(changeable)"
+                                                        @onclick="() => OpenTableWeight(cellKey)">@DisplayFormat.Weight(changeable)</button>
+                                            }
+                                            else if (cell.Weight is decimal shown)
+                                            {
+                                                <span class="op-at @(cell.Good switch { true => "op-at--good", false => "op-at--bad", null => "op-at--pending" })">@DisplayFormat.Weight(shown)</span>
                                             }
                                         </td>
                                     }
@@ -153,6 +168,27 @@
                                     <td>@OperatorText.SecondSetting(row.Settings, position.Discipline)</td>
                                     <td><button type="button" class="op-link" disabled="@Offline" @onclick="() => OpenCorrectionAsync(row)">Breyta</button></td>
                                 </tr>
+                                @if (_tableEdit is string editKey && row.ParticipationId == EditedParticipation(editKey))
+                                {
+                                    <tr class="op-edit">
+                                        <td colspan="8">
+                                            <div class="op-edit-body">
+                                                @if (_warnings.TryGetValue(editKey, out string? editWarning))
+                                                {
+                                                    <p class="op-warn" role="alert">@editWarning</p>
+                                                }
+                                                else
+                                                {
+                                                    <span class="op-muted op-sm">@row.Name, @EditedRound(editKey). tilraun</span>
+                                                }
+                                                <span class="op-edit-actions">
+                                                    <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(editKey, null)">@SaveLabel(editKey) <kbd>Enter</kbd></button>
+                                                    <button type="button" class="op-btn op-btn--quiet" @onclick="() => CloseTableWeight(editKey)">Hætta við <kbd>Esc</kbd></button>
+                                                </span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
                             }
                         </tbody>
                     </table>

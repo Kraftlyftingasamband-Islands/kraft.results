@@ -1,0 +1,277 @@
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+
+using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
+using KRAFT.Results.Contracts.Platforms;
+using KRAFT.Results.Contracts.Users;
+using KRAFT.Results.Tests.Shared;
+
+using Microsoft.Playwright;
+
+using Shouldly;
+
+using static Microsoft.Playwright.Assertions;
+
+namespace KRAFT.Results.Web.E2ETests.Features.Platforms;
+
+// The operator screen's keys in a meet held today with one platform and one weighed-in lifter.
+public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : IAsyncLifetime
+{
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+#pragma warning disable CA5400 // Cert revocation check not needed in E2E tests
+    private readonly HttpClient _api = new(new HttpClientHandler
+    {
+        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
+    })
+    {
+        Timeout = TimeSpan.FromSeconds(30),
+    };
+#pragma warning restore CA5400
+
+    private readonly List<string> _athleteSlugs = [];
+    private string? _meetSlug;
+
+    public async ValueTask InitializeAsync()
+    {
+        _api.BaseAddress = new Uri(fixture.ApiBaseUrl);
+        HttpResponseMessage login = await _api.PostAsJsonAsync("/users/login", new LoginCommand(TestSeedConstants.User.Username, TestSeedConstants.User.Password));
+        await EnsureAsync(login);
+        AuthenticatedResponse auth = (await login.Content.ReadFromJsonAsync<AuthenticatedResponse>())!;
+        _api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        _meetSlug = await TodayMeetAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_meetSlug is not null)
+            {
+                MeetDetails meet = (await _api.GetFromJsonAsync<MeetDetails>($"/meets/{_meetSlug}"))!;
+                List<MeetParticipation> participations = await _api.GetFromJsonAsync<List<MeetParticipation>>($"/meets/{_meetSlug}/participations") ?? [];
+
+                foreach (MeetParticipation participation in participations)
+                {
+                    await _api.DeleteAsync(new Uri($"/meets/{meet.MeetId}/participants/{participation.ParticipationId}", UriKind.Relative));
+                }
+
+                await _api.DeleteAsync(new Uri($"/meets/{_meetSlug}", UriKind.Relative));
+            }
+
+            foreach (string slug in _athleteSlugs)
+            {
+                await _api.DeleteAsync(new Uri($"/athletes/{slug}", UriKind.Relative));
+            }
+        }
+        finally
+        {
+            _api.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Enter_SavesTheWeight_AndClosesTheField()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        ILocator field = await OpenFieldAsync(page);
+        await field.FillAsync("102,5");
+
+        // Act
+        await page.Keyboard.PressAsync("Enter");
+
+        // Assert
+        await Expect(page.Locator("input[data-table-weight]")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        (await ReadPlatformAsync()).Table.Single().Attempts[0].Weight.ShouldBe(102.5m);
+        await Expect(page.Locator("button.op-at-edit").First).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task Escape_ClosesTheField_AndSavesNothing()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        ILocator field = await OpenFieldAsync(page);
+        await field.FillAsync("102,5");
+
+        // Act
+        await page.Keyboard.PressAsync("Escape");
+
+        // Assert
+        await Expect(page.Locator("input[data-table-weight]")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("button.op-at-edit").First).ToBeFocusedAsync();
+        (await ReadPlatformAsync()).Table.Single().Attempts[0].Weight.ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task G_InAnOpenField_MarksTheLift()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        await OpenFieldAsync(page);
+
+        // Act
+        await page.Keyboard.PressAsync("g");
+
+        // Assert
+        await Expect(page.Locator("input[data-table-weight]")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        (await ReadPlatformAsync()).Table.Single().Attempts[0].Good.ShouldBe(true);
+    }
+
+    [Fact]
+    public async Task CtrlZ_TakesBackTheLastAction_InAnUntouchedField()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        await page.Locator(".op-start").ClickAsync();
+        await Expect(page.Locator(".op-start")).ToContainTextAsync("Lyfta hafin", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await OpenFieldAsync(page);
+
+        // Act
+        await page.Keyboard.PressAsync("Control+z");
+
+        // Assert
+        await Expect(page.Locator(".op-start")).ToContainTextAsync("Stöng tilbúin", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        (await ReadPlatformAsync()).Clock.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task CtrlZ_DoesNotTakeBackTheLastAction_AfterTyping()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        await page.Locator(".op-start").ClickAsync();
+        await Expect(page.Locator(".op-start")).ToContainTextAsync("Lyfta hafin", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        ILocator field = await OpenFieldAsync(page);
+        await page.Keyboard.TypeAsync("1");
+
+        // Act
+        await page.Keyboard.PressAsync("Control+z");
+        await page.WaitForTimeoutAsync(1500);
+
+        // Assert
+        await Expect(page.Locator(".op-start")).ToContainTextAsync("Lyfta hafin");
+        (await ReadPlatformAsync()).Clock.ShouldNotBeNull();
+        await Expect(field).ToBeVisibleAsync();
+    }
+
+    // Fails with the API's answer, so a broken setup says which step and why.
+    private static async Task EnsureAsync(HttpResponseMessage response)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            string body = await response.Content.ReadAsStringAsync();
+            throw new InvalidOperationException($"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri?.AbsolutePath} answered {(int)response.StatusCode}: {body}");
+        }
+    }
+
+    private static string KennitalaFor(DateOnly dateOfBirth)
+    {
+        string middle = RandomNumberGenerator.GetInt32(0, 1000).ToString("D3", CultureInfo.InvariantCulture);
+        return $"{dateOfBirth.Day:D2}{dateOfBirth.Month:D2}{dateOfBirth.Year % 100:D2}{middle}9";
+    }
+
+    private static string Letters(int count) =>
+        new([.. Enumerable.Range(0, count).Select(_ => (char)('a' + RandomNumberGenerator.GetInt32(0, 26)))]);
+
+    private static async Task<ILocator> OpenFieldAsync(IPage page)
+    {
+        await page.Locator("button.op-at-edit").First.ClickAsync();
+        ILocator field = page.Locator("input[data-table-weight]");
+        await Expect(field).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        return field;
+    }
+
+    private async Task OpenPlatformAsync(IPage page)
+    {
+        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meetSlug}/platforms/1");
+        await Expect(page.Locator(".op-start")).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
+    private async Task<PlatformState> ReadPlatformAsync() =>
+        (await _api.GetFromJsonAsync<PlatformState>($"/meets/{_meetSlug}/platforms/1"))!;
+
+    // Registers a lifter while registration is open, closes it, draws lots, proposes groups and platforms, then moves the
+    // meet to today and weighs the lifter in with a squat opener of 100.
+    private async Task<string> TodayMeetAsync()
+    {
+        HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
+        await EnsureAsync(club);
+        int clubId = int.Parse(club.Headers.Location!.ToString().TrimStart('/'), CultureInfo.InvariantCulture);
+
+        HttpResponseMessage created = await _api.PostAsJsonAsync("/meets", new CreateMeetCommand(
+            $"Pallmót {Letters(8)}",
+            Today.AddDays(30),
+            MeetTypeId: 1,
+            EndDate: Today.AddDays(30),
+            RegistrationOpensOn: Today.AddDays(-1),
+            AgeGroups: MeetAgeGroups.Open));
+        await EnsureAsync(created);
+        string meet = created.Headers.Location!.ToString().TrimStart('/');
+
+        string slug = await CreateLifterAsync(clubId);
+        NominationCandidateCheck check = (await _api.GetFromJsonAsync<NominationCandidateCheck>($"/meets/{meet}/nominations/check?athlete={slug}"))!;
+        NominationWeightCategoryOption weightCategory = check.Options.Single(o => o.Slug == "open").WeightCategories[0];
+        await EnsureAsync(await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId)));
+        decimal limit = decimal.Parse(weightCategory.Title, CultureInfo.InvariantCulture);
+
+        await MoveMeetAsync(meet, startsInDays: 10);
+        await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/lots", UriKind.Relative), null));
+        await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/groups/proposal", UriKind.Relative), null));
+        await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/platforms", UriKind.Relative), null));
+        await MoveMeetAsync(meet, startsInDays: 0);
+
+        WeighInCommand weighIn = new(limit - 1m, [new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m), new Opener(Discipline.Deadlift, 120m)], RackSettings.None);
+        await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", weighIn));
+        return meet;
+    }
+
+    private async Task MoveMeetAsync(string meet, int startsInDays)
+    {
+        MeetDetails details = (await _api.GetFromJsonAsync<MeetDetails>($"/meets/{meet}"))!;
+        UpdateMeetCommand command = new(
+            details.Title,
+            Today.AddDays(startsInDays),
+            details.MeetTypeId,
+            EndDate: Today.AddDays(startsInDays),
+            RegistrationOpensOn: Today.AddDays(startsInDays - 30),
+            AgeGroups: details.AgeGroups);
+        await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}", command));
+    }
+
+    // An adult lifter of the club for two years, with a kennitala that matches the date of birth.
+    private async Task<string> CreateLifterAsync(int clubId)
+    {
+        DateOnly born = new DateOnly(1970, 1, 1).AddDays(RandomNumberGenerator.GetInt32(0, 25 * 365));
+        string firstName = $"Pall{Letters(6)}";
+        string lastName = $"Lyftari{Letters(6)}";
+        CreateAthleteCommand command = new(firstName, lastName, TestSeedConstants.Country.Code, clubId, born, "m", Today.AddYears(-2));
+        await EnsureAsync(await _api.PostAsJsonAsync("/athletes", command));
+        List<AthleteSummary> athletes = (await _api.GetFromJsonAsync<List<AthleteSummary>>("/athletes"))!;
+        string slug = athletes.First(a => a.Name == $"{firstName} {lastName}").Slug!;
+        _athleteSlugs.Add(slug);
+        await EnsureAsync(await _api.PutAsJsonAsync($"/athletes/{slug}/kennitala", new SetAthleteKennitalaCommand(KennitalaFor(born))));
+        return slug;
+    }
+}

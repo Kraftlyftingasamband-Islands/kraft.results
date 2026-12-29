@@ -302,7 +302,8 @@ app.MapGet("/meets/visual-review-meet/platforms/{number:int:range(1,2)}/stream",
     platformOffline ? Results.StatusCode(503) : TypedResults.ServerSentEvents(PlatformEvents(number, cancellationToken)));
 
 // A weight of 187,5 for Dagur breaks the rule against going lighter than a failed lift until confirmed, as does a
-// corrected weight that is not a multiple of 2.5 kg.
+// corrected weight that is not a multiple of 2.5 kg. Birkir (1002), whose clock runs, may not have his weight changed
+// until confirmed.
 app.MapPost("/meets/visual-review-meet/platforms/{number:int:range(1,2)}/{**action}", async (string action, HttpRequest request) =>
 {
     if (action is "requested-weights" or "corrections/attempts")
@@ -310,6 +311,11 @@ app.MapPost("/meets/visual-review-meet/platforms/{number:int:range(1,2)}/{**acti
         using System.Text.Json.JsonDocument body = await System.Text.Json.JsonDocument.ParseAsync(request.Body);
         decimal weight = body.RootElement.GetProperty("weight").GetDecimal();
         bool confirmed = body.RootElement.TryGetProperty("confirmed", out System.Text.Json.JsonElement c) && c.GetBoolean();
+
+        if (!confirmed && action == "requested-weights" && body.RootElement.GetProperty("participationId").GetInt32() == 1002 && weight != 200m)
+        {
+            return Results.Text("{\"code\":\"Platforms.WeightBreaksRule\",\"description\":\"Ekki má breyta þyngd eftir að stöngin er tilbúin.\"}", "application/json", statusCode: 409);
+        }
 
         if (!confirmed && action == "requested-weights" && weight == 187.5m)
         {
