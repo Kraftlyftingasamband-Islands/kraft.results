@@ -38,6 +38,19 @@ public sealed class NominationRequestRowTests : IDisposable
         age.ClassList.ShouldNotContain("select-locked");
     }
 
+    [Fact]
+    public void DisablesBothSelectsAndBothButtons_WhileBusy()
+    {
+        // Act
+        IRenderedComponent<NominationRequestRow> cut = _context.Render<NominationRequestRow>(p => p
+            .Add(r => r.Request, new NominationRequestItem(5, "meet", "Tinna Þórsdóttir", "1996", "junior", 3, [Junior(), new("open", "Opinn flokkur", [new(3, "63")])]))
+            .Add(r => r.IsBusy, true));
+
+        // Assert
+        cut.FindAll("select, button").Count.ShouldBe(4);
+        cut.FindAll("select, button").ShouldAllBe(c => c.HasAttribute("disabled"));
+    }
+
     public void Dispose() => _context.Dispose();
 
     private static NominationAgeCategoryOption Junior() => new("junior", "Unglingaflokkur", [new(3, "63")]);

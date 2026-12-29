@@ -466,6 +466,45 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.Find("#register-lifter-dialog button[type=submit]").HasAttribute("disabled").ShouldBeTrue();
     }
 
+    [Fact]
+    public void ShowsTheNewestReload_WhenAnOlderOneArrivesAfterIt()
+    {
+        // Arrange
+        NominationRequest[] requests = [LiftersRequest(12, "Jón Jónsson"), LiftersRequest(13, "Anna Sigurðardóttir")];
+        Register(Page(requests: requests));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        ApproveBothWithReloadsHeld(cut);
+        _handler!.AnswerLoad(1, Page(registered: [Katrin(), Emma()], requests: requests));
+        cut.WaitForAssertion(() => IsFree(cut.FindAll(".nomination-request")[1]).ShouldBeTrue());
+
+        // Act
+        _handler.AnswerLoad(0, Page(registered: [Katrin()], requests: requests));
+
+        // Assert
+        cut.WaitForAssertion(() => IsFree(cut.FindAll(".nomination-request")[0]).ShouldBeTrue());
+        cut.FindAll(".all-registered-lifter").Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void KeepsTheNewestReload_WhenAnOlderOneFailsAfterIt()
+    {
+        // Arrange
+        NominationRequest[] requests = [LiftersRequest(12, "Jón Jónsson"), LiftersRequest(13, "Anna Sigurðardóttir")];
+        Register(Page(requests: requests));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        ApproveBothWithReloadsHeld(cut);
+        _handler!.AnswerLoad(1, Page(registered: [Katrin(), Emma()], requests: requests));
+        cut.WaitForAssertion(() => IsFree(cut.FindAll(".nomination-request")[1]).ShouldBeTrue());
+
+        // Act
+        _handler.FailLoad(0);
+
+        // Assert
+        cut.WaitForAssertion(() => (cut.FindAll(".error-state").Count > 0 || IsFree(cut.FindAll(".nomination-request")[0])).ShouldBeTrue());
+        cut.FindAll(".error-state").ShouldBeEmpty();
+        cut.FindAll(".all-registered-lifter").Count.ShouldBe(2);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -540,6 +579,19 @@ public sealed class AllRegistrationsViewTests : IDisposable
             registered ?? [],
             requests ?? []);
 
+    private static bool IsFree(IElement row) => !row.QuerySelector(".nomination-request-decline")!.HasAttribute("disabled");
+
+    // Approves both requests, the second while the first one's reload is still on its way; both reloads are held.
+    private void ApproveBothWithReloadsHeld(IRenderedComponent<ClubRegistrationsPage> cut)
+    {
+        cut.WaitForAssertion(() => cut.FindAll(".nomination-request").Count.ShouldBe(2));
+        _handler!.HoldLoads = true;
+        cut.FindAll(".nomination-request-approve")[0].Click();
+        Eventually.Assert(() => _handler.HeldLoads.ShouldBe(1));
+        cut.FindAll(".nomination-request-approve")[1].Click();
+        Eventually.Assert(() => _handler.HeldLoads.ShouldBe(2));
+    }
+
     private IRenderedComponent<ClubRegistrationsPage> Render() =>
         _context.Render<ClubRegistrationsPage>(parameters => parameters.Add(p => p.Slug, MeetSlug));
 
@@ -559,8 +611,23 @@ public sealed class AllRegistrationsViewTests : IDisposable
     {
         private readonly List<string> _sent = [];
         private readonly List<string> _requested = [];
+        private readonly List<TaskCompletionSource<AllMeetNominations?>> _heldLoads = [];
 
         internal NominationCandidateCheck? CheckAnswer { get; set; }
+
+        // Holds each reload of the page until a test answers it, so reloads can arrive out of order.
+        internal bool HoldLoads { get; set; }
+
+        internal int HeldLoads
+        {
+            get
+            {
+                lock (_sent)
+                {
+                    return _heldLoads.Count;
+                }
+            }
+        }
 
         // What the API answers next; a change made elsewhere shows in the waiting-requests revision too.
         internal AllMeetNominations Answer { get; set; } = page;
@@ -587,15 +654,33 @@ public sealed class AllRegistrationsViewTests : IDisposable
             }
         }
 
+        internal void AnswerLoad(int index, AllMeetNominations page) => HeldLoad(index).SetResult(page);
+
+        // A held reload answered with null fails.
+        internal void FailLoad(int index) => HeldLoad(index).SetResult(null);
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.PathAndQuery;
 
             if (request.Method == HttpMethod.Get)
             {
+                TaskCompletionSource<AllMeetNominations?>? held = null;
+
                 lock (_sent)
                 {
                     _requested.Add(path);
+
+                    if (HoldLoads && path == $"/meets/{MeetSlug}/nominations/all")
+                    {
+                        held = new TaskCompletionSource<AllMeetNominations?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                        _heldLoads.Add(held);
+                    }
+                }
+
+                if (held is not null)
+                {
+                    return await held.Task is AllMeetNominations heldPage ? Ok(heldPage) : new HttpResponseMessage(HttpStatusCode.InternalServerError);
                 }
 
                 if (path == "/users/me")
@@ -636,5 +721,13 @@ public sealed class AllRegistrationsViewTests : IDisposable
 
         private static HttpResponseMessage Ok<T>(T value) =>
             new(HttpStatusCode.OK) { Content = JsonContent.Create(value) };
+
+        private TaskCompletionSource<AllMeetNominations?> HeldLoad(int index)
+        {
+            lock (_sent)
+            {
+                return _heldLoads[index];
+            }
+        }
     }
 }

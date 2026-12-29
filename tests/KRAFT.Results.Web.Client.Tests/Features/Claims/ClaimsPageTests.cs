@@ -135,7 +135,7 @@ public sealed class ClaimsPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".claims-message[role=alert]").TextContent.ShouldBe(
-            "Skráningu er lokið, svo aðeins KRAFT getur skráð keppandann aftur."));
+            "Tinna Þórsdóttir: Skráningu er lokið, svo aðeins KRAFT getur skráð keppandann aftur."));
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class ClaimsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".nomination-request").ShouldBeEmpty());
         cut.Find(".claims-message[role=alert]").TextContent.ShouldBe(
-            "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður.");
+            "Tinna Þórsdóttir: Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður.");
         cut.Find("#bida-kraft-list").TextContent.ShouldContain("Engar beiðnir bíða");
     }
 
@@ -515,11 +515,46 @@ public sealed class ClaimsPageTests : IDisposable
         cut.FindAll(".claims-more").ShouldBeEmpty();
     }
 
+    [Fact]
+    public void ShowsTheNewestReload_WhenAnOlderOneArrivesAfterIt()
+    {
+        // Arrange
+        IRenderedComponent<ClaimsPage> cut = ApproveBothWithReloadsHeld();
+        _handler!.AnswerLoad(1, []);
+        cut.WaitForAssertion(() => IsFree(cut.FindAll(".nomination-request")[1]).ShouldBeTrue());
+
+        // Act
+        _handler.AnswerLoad(0, [Waiting(7, "Páll Þórsson", "pall@example.com", 1988, "Ármann", claimants: 1)]);
+
+        // Assert
+        cut.WaitForAssertion(() => IsFree(cut.FindAll(".nomination-request")[0]).ShouldBeTrue());
+        cut.FindAll(".waiting-claim").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepsTheNewestReload_WhenAnOlderOneFailsAfterIt()
+    {
+        // Arrange
+        IRenderedComponent<ClaimsPage> cut = ApproveBothWithReloadsHeld();
+        _handler!.AnswerLoad(1, []);
+        cut.WaitForAssertion(() => IsFree(cut.FindAll(".nomination-request")[1]).ShouldBeTrue());
+
+        // Act
+        _handler.FailLoad(0);
+
+        // Assert
+        cut.WaitForAssertion(() => (cut.FindAll(".error-state").Count > 0 || IsFree(cut.FindAll(".nomination-request")[0])).ShouldBeTrue());
+        cut.FindAll(".error-state").ShouldBeEmpty();
+        cut.FindAll(".nomination-request").Count.ShouldBe(2);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
         _handler?.Dispose();
     }
+
+    private static bool IsFree(IElement row) => !row.QuerySelector(".nomination-request-decline")!.HasAttribute("disabled");
 
     private static WaitingAthleteClaim Waiting(int id, string user, string email, int? year, string? club, int claimants, bool waitsOnClub = false, bool selfRegistered = false) =>
         new(id, user, email, "sigridur-jonsdottir", "Sigríður Jónsdóttir", year, club, RequestedOn, claimants, waitsOnClub, selfRegistered);
@@ -561,6 +596,21 @@ public sealed class ClaimsPageTests : IDisposable
         return cut;
     }
 
+    // Two meet requests whose approvals are refused, the second approved while the first one's reload is still on its
+    // way; both reloads are held.
+    private IRenderedComponent<ClaimsPage> ApproveBothWithReloadsHeld()
+    {
+        Register(meetRequests: [MeetRequest(5, "Ármann"), MeetRequest(6, "Ármann")], answerStatus: HttpStatusCode.Conflict, answerErrorCode: ErrorCodes.NominationsAthleteBanned);
+        IRenderedComponent<ClaimsPage> cut = _context.Render<ClaimsPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".nomination-request").Count.ShouldBe(2));
+        _handler!.HoldLoads = true;
+        cut.FindAll(".nomination-request-approve")[0].Click();
+        Eventually.Assert(() => _handler.HeldLoads.ShouldBe(1));
+        cut.FindAll(".nomination-request-approve")[1].Click();
+        Eventually.Assert(() => _handler.HeldLoads.ShouldBe(2));
+        return cut;
+    }
+
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void Register(
         List<WaitingAthleteClaim>? waiting = null,
@@ -594,6 +644,21 @@ public sealed class ClaimsPageTests : IDisposable
         private const int PageSize = 20;
         private readonly List<string> _posted = [];
         private readonly List<string> _requested = [];
+        private readonly List<TaskCompletionSource<List<WaitingAthleteClaim>?>> _heldLoads = [];
+
+        // Holds each read of the waiting claims until a test answers it, so reloads can arrive out of order.
+        internal bool HoldLoads { get; set; }
+
+        internal int HeldLoads
+        {
+            get
+            {
+                lock (_posted)
+                {
+                    return _heldLoads.Count;
+                }
+            }
+        }
 
         internal IReadOnlyList<string> Requested
         {
@@ -617,9 +682,27 @@ public sealed class ClaimsPageTests : IDisposable
             }
         }
 
+        internal void AnswerLoad(int index, List<WaitingAthleteClaim> claims) => HeldLoad(index).SetResult(claims);
+
+        // A held read answered with null fails.
+        internal void FailLoad(int index) => HeldLoad(index).SetResult(null);
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
+
+            if (request.Method == HttpMethod.Get && HoldLoads && path == "/claims/waiting")
+            {
+                TaskCompletionSource<List<WaitingAthleteClaim>?> held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+                lock (_posted)
+                {
+                    _requested.Add(path);
+                    _heldLoads.Add(held);
+                }
+
+                return AnswerHeldAsync(held.Task);
+            }
 
             if (request.Method == HttpMethod.Post)
             {
@@ -682,6 +765,19 @@ public sealed class ClaimsPageTests : IDisposable
                 [.. answered.Skip((page - 1) * PageSize).Take(PageSize)], page, PageSize, answered.Count);
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body) });
+        }
+
+        private static async Task<HttpResponseMessage> AnswerHeldAsync(Task<List<WaitingAthleteClaim>?> held) =>
+            await held is List<WaitingAthleteClaim> claims
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(claims) }
+                : new HttpResponseMessage(HttpStatusCode.InternalServerError);
+
+        private TaskCompletionSource<List<WaitingAthleteClaim>?> HeldLoad(int index)
+        {
+            lock (_posted)
+            {
+                return _heldLoads[index];
+            }
         }
 
         // Changes with the set of waiting items, as the API's revision does.

@@ -137,7 +137,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find(".nomination-request-approve").Click();
 
         // Assert
-        cut.WaitForAssertion(() => cut.Find(".claims-message").TextContent.ShouldBe("Keppandinn breytti beiðninni. Skoðaðu hana aftur."));
+        cut.WaitForAssertion(() => cut.Find(".claims-message").TextContent.ShouldBe("Guðrún Helgadóttir: Keppandinn breytti beiðninni. Skoðaðu hana aftur."));
         cut.WaitForAssertion(() => cut.Find(".nomination-request select[aria-label=Þyngdarflokkur]").GetAttribute("value").ShouldBe("5"));
     }
 
