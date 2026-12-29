@@ -111,7 +111,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         RackSettings settings = RackSettings.None with { SquatRackPosition = position };
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), settings);
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), settings);
 
         // Act
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -130,7 +130,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         RackSettings settings = RackSettings.None with { SquatRackHeight = 14, SquatRackPosition = SquatRackPosition.In, BenchSafetyHeight = 4 };
-        _api.Current = State(new PlatformPosition(1, DayPart.First, lift, 1), settings);
+        _api.Current = State(new PlatformPosition(1, 1, lift, 1), settings);
 
         // Act
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -147,7 +147,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         RackSettings settings = RackSettings.None with { SquatRackHeight = 14, SquatRackPosition = SquatRackPosition.In };
-        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), settings);
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1), settings);
 
         // Act
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -183,7 +183,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.FindAll("[role=radio]")[3].Click();
 
         // Act
-        _api.Push(State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1), table: [LiftingRow(13, "Nýr", [new PlatformAttemptCell(1, 90m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])], waiting: WaitingGroup(102.25m)));
+        _api.Push(State(new PlatformPosition(1, 1, Discipline.Squat, 1), table: [LiftingRow(13, "Nýr", [new PlatformAttemptCell(1, 90m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)])], waiting: WaitingGroup(102.25m)));
 
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".op-main .op-table tbody b").Select(b => b.TextContent).ShouldBe(["Nýr"]), Patience);
