@@ -1,5 +1,3 @@
-@using System.Net
-@using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Athletes
 
 @inject HttpClient HttpClient
@@ -43,12 +41,6 @@
 </dialog>
 
 @code {
-    internal const string TakenMessage = "Þessi kennitala er þegar skráð. Hafðu samband við KRAFT.";
-    internal const string MismatchMessage = "Kennitalan passar ekki við fæðingardaginn. Hafðu samband við KRAFT.";
-    internal const string InvalidMessage = "Þetta er ekki gild kennitala. Hún er tíu tölustafir og byrjar á fæðingardeginum.";
-    internal const string OnlyKraftChangesMessage = "Aðeins KRAFT getur breytt skráðri kennitölu.";
-    internal const string ErrorMessage = "Villa kom upp. Reyndu aftur síðar.";
-
     private const string DialogId = "kennitala-dialog";
 
     private string? _input;
@@ -109,42 +101,15 @@
                 return;
             }
 
-            _errorMessage = await ErrorMessageForAsync(response);
+            _errorMessage = await KennitalaText.ErrorMessageForAsync(response);
         }
         catch (HttpRequestException)
         {
-            _errorMessage = ErrorMessage;
+            _errorMessage = KennitalaText.Error;
         }
         finally
         {
             _isSaving = false;
         }
-    }
-
-    private static async Task<string> ErrorMessageForAsync(HttpResponseMessage response)
-    {
-        if (response.StatusCode == HttpStatusCode.Conflict)
-        {
-            return TakenMessage;
-        }
-
-        if (response.StatusCode == HttpStatusCode.Forbidden)
-        {
-            return OnlyKraftChangesMessage;
-        }
-
-        if (response.StatusCode != HttpStatusCode.BadRequest)
-        {
-            return ErrorMessage;
-        }
-
-        ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-
-        return error?.Code switch
-        {
-            ErrorCodes.KennitalaDateOfBirthMismatch => MismatchMessage,
-            ErrorCodes.KennitalaInvalid => InvalidMessage,
-            _ => ErrorMessage,
-        };
     }
 }

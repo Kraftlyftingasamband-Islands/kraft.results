@@ -1,5 +1,7 @@
 @using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Contracts.Nominations
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Kennitala
 
 @inject HttpClient HttpClient
 @inject IJSRuntime JSRuntime
@@ -13,7 +15,7 @@
             <p class="change-nomination-lifter">@_lifter.Name</p>
 
             <label class="form-label" for="@($"{DialogId}-age")">Aldursflokkur</label>
-            <select id="@($"{DialogId}-age")" class="change-nomination-select @(_lifter.Options.Count == 1 ? "select-locked" : null)" disabled="@(_lifter.Options.Count == 1)" aria-label="Aldursflokkur" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
+            <select id="@($"{DialogId}-age")" class="change-nomination-select @(AgeCategoryLocked ? "select-locked" : null)" disabled="@AgeCategoryLocked" aria-label="Aldursflokkur" aria-describedby="@LockedHintId" value="@_ageCategorySlug" @onchange="e => ChooseAgeCategory(e.Value?.ToString())">
                 @foreach (NominationAgeCategoryOption option in _lifter.Options)
                 {
                     <option value="@option.Slug">@option.Title</option>
@@ -21,13 +23,39 @@
             </select>
 
             <label class="form-label" for="@($"{DialogId}-weight")">Þyngdarflokkur</label>
-            <select id="@($"{DialogId}-weight")" class="change-nomination-select" aria-label="Þyngdarflokkur" value="@WeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
+            <select id="@($"{DialogId}-weight")" class="change-nomination-select @(_lifter.CanChangeClasses ? null : "select-locked")" disabled="@(!_lifter.CanChangeClasses)" aria-label="Þyngdarflokkur" aria-describedby="@LockedHintId" value="@WeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
                 <option value="">Þyngdarflokkur</option>
                 @foreach (NominationWeightCategoryOption option in ChosenAgeCategory?.WeightCategories ?? [])
                 {
                     <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
                 }
             </select>
+
+            @if (_lifter.LockedReason is string reason)
+            {
+                <span class="form-hint" id="@LockedId">@reason</span>
+            }
+
+            @if (_lifter.KennitalaMissing)
+            {
+                <label class="form-label" for="@KennitalaId">Kennitala</label>
+                <input id="@KennitalaId"
+                       class="form-input kennitala-input change-nomination-kennitala"
+                       type="text"
+                       inputmode="numeric"
+                       autocomplete="off"
+                       maxlength="11"
+                       placeholder="DDMMÁÁ-NNNN"
+                       aria-invalid="@(_kennitalaError is null ? "false" : "true")"
+                       aria-describedby="@(_kennitalaError is null ? null : KennitalaErrorId)"
+                       @bind="_kennitala"
+                       @bind:event="oninput" />
+
+                @if (_kennitalaError is not null)
+                {
+                    <p class="change-nomination-error" id="@KennitalaErrorId" role="alert">@_kennitalaError</p>
+                }
+            }
         }
 
         @if (_errorMessage is not null)
@@ -37,7 +65,7 @@
 
         <div class="change-nomination-actions">
             <button type="button" class="change-nomination-cancel" disabled="@_isSaving" @onclick="CloseAsync">Hætta við</button>
-            <button type="submit" class="btn-action" disabled="@(_isSaving || _weightCategoryId is null)" aria-busy="@_isSaving">Vista</button>
+            <button type="submit" class="btn-action" disabled="@(!CanSave)" aria-busy="@_isSaving">Vista</button>
         </div>
     </form>
 </dialog>
@@ -46,11 +74,16 @@
     internal const string HasParticipationMessage = "Keppandinn er þegar skráður í úrslit mótsins";
 
     private const string DialogId = "change-nomination-dialog";
+    private const string LockedId = $"{DialogId}-locked";
+    private const string KennitalaId = $"{DialogId}-kennitala";
+    private const string KennitalaErrorId = $"{DialogId}-kennitala-error";
     private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
 
     private Registration? _lifter;
     private string? _ageCategorySlug;
     private int? _weightCategoryId;
+    private string? _kennitala;
+    private string? _kennitalaError;
     private string? _errorMessage;
     private bool _isSaving;
 
@@ -66,14 +99,60 @@
     private NominationAgeCategoryOption? ChosenAgeCategory =>
         _lifter?.Options.FirstOrDefault(o => o.Slug == _ageCategorySlug);
 
+    private bool AgeCategoryLocked => _lifter is not null && (_lifter.Options.Count == 1 || !_lifter.CanChangeClasses);
+
+    private string? LockedHintId => _lifter?.LockedReason is null ? null : LockedId;
+
+    private string? TypedKennitala => _lifter?.KennitalaMissing == true && !string.IsNullOrWhiteSpace(_kennitala) ? _kennitala.Trim() : null;
+
+    private bool ClassesChosen => _lifter?.CanChangeClasses == true && _ageCategorySlug is not null && _weightCategoryId is not null;
+
+    private bool ClassesChanged => ClassesChosen && (_ageCategorySlug != _lifter!.AgeCategorySlug || _weightCategoryId != _lifter.WeightCategoryId);
+
+    private bool CanSave => !_isSaving && (TypedKennitala is not null || ClassesChosen);
+
     private string WeightValue =>
         _weightCategoryId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
-    public Task ShowAsync(RegisteredLifter lifter) =>
-        ShowAsync(new Registration(lifter.NominationId, lifter.Name, lifter.AgeCategorySlug, lifter.WeightCategoryId, lifter.Options));
+    // A missing kennitala keeps "Breyta" on the row after the classes can no longer change (DOMAIN.md § Registration).
+    internal static bool Offers(RegisteredLifter lifter) => lifter.CanChange || lifter.Marks.KennitalaMissing;
 
+    internal static bool Offers(AdminRegisteredLifter lifter) => lifter.CanChange || lifter.Marks.KennitalaMissing;
+
+    public Task ShowAsync(RegisteredLifter lifter) =>
+        ShowAsync(new Registration(
+            lifter.NominationId,
+            lifter.AthleteSlug,
+            lifter.Name,
+            lifter.AgeCategorySlug,
+            lifter.WeightCategoryId,
+            lifter.Options,
+            lifter.Marks.KennitalaMissing,
+            lifter.CanChange,
+            LockedReasonFor(lifter)));
+
+    // A global admin may change the classes until the lifter has a result.
     public Task ShowAsync(AdminRegisteredLifter lifter) =>
-        ShowAsync(new Registration(lifter.NominationId, lifter.Name, lifter.AgeCategorySlug, lifter.WeightCategoryId, lifter.Options));
+        ShowAsync(new Registration(
+            lifter.NominationId,
+            lifter.AthleteSlug,
+            lifter.Name,
+            lifter.AgeCategorySlug,
+            lifter.WeightCategoryId,
+            lifter.Options,
+            lifter.Marks.KennitalaMissing,
+            lifter.CanChange,
+            lifter.CanChange ? null : HasParticipationMessage));
+
+    private string? LockedReasonFor(RegisteredLifter lifter)
+    {
+        if (lifter.CanChange)
+        {
+            return null;
+        }
+
+        return lifter.HasParticipation ? HasParticipationMessage : NominationText.WeightClassChangesClosed(WeightClassChangesClose);
+    }
 
     private async Task ShowAsync(Registration lifter)
     {
@@ -85,6 +164,8 @@
         // The only offered category may lack the stored weight class, such as a juniors-only one; it is then cleared.
         bool chosenCategoryOffersStoredWeight = ChosenAgeCategory?.WeightCategories.Any(w => w.WeightCategoryId == lifter.WeightCategoryId) == true;
         _weightCategoryId = hasOneOption && !chosenCategoryOffersStoredWeight ? null : lifter.WeightCategoryId;
+        _kennitala = null;
+        _kennitalaError = null;
         _errorMessage = null;
         StateHasChanged();
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
@@ -111,30 +192,51 @@
             ? id
             : null;
 
+    // The kennitala goes first: it stands on its own, and sending it again is safe if the classes are then refused.
     private async Task SaveAsync()
     {
-        if (_lifter is null || _ageCategorySlug is null || _weightCategoryId is not int weightCategoryId)
+        if (_lifter is null || !CanSave)
         {
             return;
         }
 
+        string? kennitala = TypedKennitala;
+        bool sendsClasses = kennitala is null ? ClassesChosen : ClassesChanged;
+
         _isSaving = true;
+        _kennitalaError = null;
         _errorMessage = null;
 
         try
         {
-            HttpResponseMessage response = await HttpClient.PutAsJsonAsync(
-                $"/meets/{MeetSlug}/nominations/{_lifter.NominationId}",
-                new ChangeNominationCommand(_ageCategorySlug, weightCategoryId));
-
-            if (response.IsSuccessStatusCode)
+            if (kennitala is not null)
             {
-                await CloseAsync();
-                await OnSaved.InvokeAsync();
-                return;
+                HttpResponseMessage kennitalaResponse = await HttpClient.PutAsJsonAsync(
+                    $"/athletes/{_lifter.AthleteSlug}/kennitala",
+                    new SetAthleteKennitalaCommand(kennitala));
+
+                if (!kennitalaResponse.IsSuccessStatusCode)
+                {
+                    _kennitalaError = await KennitalaText.ErrorMessageForAsync(kennitalaResponse);
+                    return;
+                }
             }
 
-            _errorMessage = await ErrorMessageForAsync(response);
+            if (sendsClasses)
+            {
+                HttpResponseMessage response = await HttpClient.PutAsJsonAsync(
+                    $"/meets/{MeetSlug}/nominations/{_lifter.NominationId}",
+                    new ChangeNominationCommand(_ageCategorySlug!, _weightCategoryId!.Value));
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    _errorMessage = await ErrorMessageForAsync(response);
+                    return;
+                }
+            }
+
+            await CloseAsync();
+            await OnSaved.InvokeAsync();
         }
         catch (HttpRequestException)
         {
@@ -167,10 +269,15 @@
         };
     }
 
+    // LockedReason says why the classes cannot change; it is null while they can.
     private sealed record class Registration(
         int NominationId,
+        string AthleteSlug,
         string Name,
         string AgeCategorySlug,
         int WeightCategoryId,
-        IReadOnlyList<NominationAgeCategoryOption> Options);
+        IReadOnlyList<NominationAgeCategoryOption> Options,
+        bool KennitalaMissing,
+        bool CanChangeClasses,
+        string? LockedReason);
 }

@@ -281,10 +281,10 @@ else
                         <div class="claim-row-title">@lifter.Name</div>
                         <div class="claim-row-meta">@RegisteredMeta(lifter)<NominationMarksView Marks="lifter.Marks" AgeGroups="meet.AgeGroups" /></div>
                     </div>
-                    @if (lifter.CanChange || meet.CanWithdraw)
+                    @if (ChangeNominationDialog.Offers(lifter) || meet.CanWithdraw)
                     {
                         <div class="claim-actions">
-                            @if (lifter.CanChange)
+                            @if (ChangeNominationDialog.Offers(lifter))
                             {
                                 <button type="button" class="claim-btn registered-change" disabled="@busy" @onclick="() => ShowChangeDialog(lifter)">Breyta</button>
                             }

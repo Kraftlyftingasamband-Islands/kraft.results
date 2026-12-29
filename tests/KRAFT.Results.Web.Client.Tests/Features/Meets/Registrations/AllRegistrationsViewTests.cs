@@ -173,6 +173,72 @@ public sealed class AllRegistrationsViewTests : IDisposable
     }
 
     [Fact]
+    public void ShowsOnlyChange_WhenLifterHasResultButKennitalaIsMissing()
+    {
+        // Arrange
+        Register(Page(registered: [Emma() with { CanChange = false }]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+        cut.FindAll(".all-registered-lifter button").Select(b => b.TextContent).ShouldBe(["Breyta"]);
+    }
+
+    [Fact]
+    public void ChangeDialog_OffersKennitala_WhenItIsMissing()
+    {
+        // Arrange
+        Register(Page(registered: [Emma()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".all-registered-change").Click();
+
+        // Assert
+        cut.Find("#change-nomination-dialog-kennitala");
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ChangeDialog_HasNoKennitalaField_WhenLifterHasOne()
+    {
+        // Arrange
+        Register(Page(registered: [Katrin()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".all-registered-change").Click();
+
+        // Assert
+        cut.FindAll("#change-nomination-dialog-kennitala").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ChangeDialog_LocksClassesWithResultReason_AndSavesOnlyKennitala_WhenLifterHasResult()
+    {
+        // Arrange
+        Register(Page(registered: [Emma() with { CanChange = false }]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+        cut.Find(".all-registered-change").Click();
+
+        // Act
+        cut.Find("#change-nomination-dialog-kennitala").Input("0808082390");
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.Find("#change-nomination-dialog-locked").TextContent.ShouldBe("Keppandinn er þegar skráður í úrslit mótsins");
+        cut.Find("#change-nomination-dialog select[aria-label=Aldursflokkur]").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").HasAttribute("disabled").ShouldBeTrue();
+        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r == $"/meets/{MeetSlug}/nominations/all").ShouldBe(2));
+        _handler!.Sent.ShouldBe(["PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}"]);
+    }
+
+    [Fact]
     public void ShowsTitleSkraningar_ForGlobalAdmin()
     {
         Register(Page());
@@ -556,6 +622,11 @@ public sealed class AllRegistrationsViewTests : IDisposable
             lock (_sent)
             {
                 _sent.Add($"{request.Method} {path}{body}");
+            }
+
+            if (request.Method == HttpMethod.Put && path.EndsWith("/kennitala", StringComparison.Ordinal))
+            {
+                return Ok(new AthleteKennitala("080808-2390"));
             }
 
             return path.EndsWith("/removal", StringComparison.Ordinal)

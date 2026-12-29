@@ -563,6 +563,70 @@ public sealed class NominationTests(CollectionFixture fixture) : IAsyncDisposabl
     }
 
     [Fact]
+    public async Task Page_MarksParticipation_WhenLifterHasResultInMeet()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string lifter = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, lifter);
+        MeetDetails? details = await _admin.GetFromJsonAsync<MeetDetails>($"/meets/{meet}", CancellationToken.None);
+        (await _admin.PostAsJsonAsync(
+            $"/meets/{details!.MeetId}/participants",
+            new AddParticipantCommand(lifter, 80m, "open"),
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        MeetNominations page = await NominationTestApi.ReadAsync(clubAdmin.Client, meet);
+
+        // Assert
+        page.Registered.Single().HasParticipation.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Page_DoesNotMarkParticipation_WhenOnlyChangeDeadlineHasPassed()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string lifter = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        await NominationTestApi.RegisterAsync(clubAdmin.Client, meet, lifter);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, 13);
+
+        // Act
+        MeetNominations page = await NominationTestApi.ReadAsync(clubAdmin.Client, meet);
+
+        // Assert
+        RegisteredLifter registered = page.Registered.Single();
+        registered.CanChange.ShouldBeFalse();
+        registered.HasParticipation.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Page_ShowsKennitalaMissing_AfterChangeDeadline_AndNotAfterClubSavesIt()
+    {
+        // Arrange
+        (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        DateOnly born = NominationTestApi.AdultDateOfBirth();
+        string lifter = await NominationTestApi.CreateLifterAsync(_admin, clubId, born, withKennitala: false);
+        int weightCategoryId = await NominationTestApi.AdminOfferedWeightCategoryIdAsync(_admin, meet, lifter);
+        (await NominationTestApi.PostAsync(_admin, meet, lifter, "open", weightCategoryId)).EnsureSuccessStatusCode();
+        await NominationTestApi.MoveMeetAsync(_admin, meet, 13);
+        RegisteredLifter before = (await NominationTestApi.ReadAsync(clubAdmin.Client, meet)).Registered.Single();
+
+        // Act
+        HttpResponseMessage response = await KennitalaTestApi.PutAsync(clubAdmin.Client, lifter, KennitalaTestApi.KennitalaFor(born));
+
+        // Assert
+        before.Marks.KennitalaMissing.ShouldBeTrue();
+        before.CanChange.ShouldBeFalse();
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        RegisteredLifter after = (await NominationTestApi.ReadAsync(clubAdmin.Client, meet)).Registered.Single();
+        after.Marks.KennitalaMissing.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task ReturnsBadRequest_WhenChangedAgeCategoryIsNotOffered()
     {
         // Arrange

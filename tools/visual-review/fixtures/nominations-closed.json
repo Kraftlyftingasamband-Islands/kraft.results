@@ -24,6 +24,7 @@
       "weightCategoryId": 3,
       "weightCategory": "63",
       "canChange": true,
+      "hasParticipation": false,
       "options": [
         {
           "slug": "junior",
@@ -88,7 +89,8 @@
       "ageCategory": "Unglingaflokkur",
       "weightCategoryId": 7,
       "weightCategory": "76",
-      "canChange": true,
+      "canChange": false,
+      "hasParticipation": false,
       "options": [
         {
           "slug": "junior",
@@ -138,7 +140,7 @@
       "marks": {
         "registeredAfterDeadline": false,
         "hasBoardExemption": false,
-        "kennitalaMissing": false,
+        "kennitalaMissing": true,
         "ineligibility": [],
         "joinedOn": null,
         "memberRequiredFrom": "2027-01-06"

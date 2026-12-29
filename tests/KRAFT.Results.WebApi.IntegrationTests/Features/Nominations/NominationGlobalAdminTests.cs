@@ -384,6 +384,25 @@ public sealed class NominationGlobalAdminTests(CollectionFixture fixture) : IAsy
     }
 
     [Fact]
+    public async Task AllClubsPage_KeepsKennitalaMissing_AndRefusesChange_WhenLifterHasParticipation()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        string lifter = await NominationTestApi.CreateLifterAsync(_admin, clubId, withKennitala: false);
+        await RegisterAsAdminAsync(meet, lifter);
+        await AddParticipationAsync(meet, lifter);
+
+        // Act
+        AllMeetNominations page = await NominationTestApi.ReadAllAsync(_admin, meet);
+
+        // Assert
+        AdminRegisteredLifter registered = page.Registered.ShouldHaveSingleItem();
+        registered.Marks.KennitalaMissing.ShouldBeTrue();
+        registered.CanChange.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task GlobalAdmin_CannotChangeLifterWithParticipation()
     {
         // Arrange

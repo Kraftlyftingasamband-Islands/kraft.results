@@ -24,6 +24,7 @@
       "weightCategoryId": 7,
       "weightCategory": "76",
       "canChange": true,
+      "hasParticipation": false,
       "options": [
         {
           "slug": "junior",
@@ -73,7 +74,7 @@
       "marks": {
         "registeredAfterDeadline": false,
         "hasBoardExemption": false,
-        "kennitalaMissing": false,
+        "kennitalaMissing": true,
         "ineligibility": [],
         "joinedOn": null,
         "memberRequiredFrom": "2027-01-06"
@@ -89,6 +90,7 @@
       "weightCategoryId": 6,
       "weightCategory": "69",
       "canChange": true,
+      "hasParticipation": false,
       "options": [
         {
           "slug": "junior",
@@ -154,6 +156,7 @@
       "weightCategoryId": 3,
       "weightCategory": "63",
       "canChange": true,
+      "hasParticipation": false,
       "options": [
         {
           "slug": "junior",

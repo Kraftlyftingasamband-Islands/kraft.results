@@ -472,6 +472,293 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsChange_WhenClassesCannotChangeButKennitalaIsMissing()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin() with { CanChange = false, Marks = NoMarks with { KennitalaMissing = true } }]));
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.FindAll(".registered-lifter button").Select(b => b.TextContent).ShouldBe(["Breyta", "Afturkalla"]);
+    }
+
+    [Fact]
+    public void ShowsChangeOnly_WhenClassesCannotChangeButKennitalaIsMissing_AndWithdrawalIsClosed()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin() with { CanChange = false, Marks = NoMarks with { KennitalaMissing = true } }]) with { CanWithdraw = false });
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.FindAll(".registered-lifter button").Select(b => b.TextContent).ShouldBe(["Breyta"]);
+    }
+
+    [Fact]
+    public void ClubLifterRow_ShowsChange_WhenClassesCannotChangeButKennitalaIsMissing()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [PrefilledEva(), Embla()]));
+        _handler!.PageAfterPost = Page(
+            registered: [RegisteredEva() with { CanChange = false, Marks = NoMarks with { KennitalaMissing = true } }],
+            others: [Embla()]) with { CanWithdraw = false };
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".club-lifter .claim-btn--primary")[0].Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".club-lifter--registered"));
+        cut.Find(".club-lifter--registered").QuerySelectorAll("button").Select(b => b.TextContent).ShouldBe(["Breyta"]);
+    }
+
+    [Fact]
+    public void ClubLifterRow_HidesChange_WhenClassesCannotChangeAndKennitalaIsSaved()
+    {
+        // Arrange
+        Register(Stjarnan, Page(others: [PrefilledEva(), Embla()]));
+        _handler!.PageAfterPost = Page(registered: [RegisteredEva() with { CanChange = false }], others: [Embla()]) with { CanWithdraw = false };
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".club-lifter").Count.ShouldBe(2));
+
+        // Act
+        cut.FindAll(".club-lifter .claim-btn--primary")[0].Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".club-lifter--registered"));
+        cut.Find(".club-lifter--registered").QuerySelectorAll(".claim-actions").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ChangeDialog_HasNoKennitalaField_WhenLifterHasOne()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [Katrin()]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Assert
+        cut.FindAll("#change-nomination-dialog-kennitala").ShouldBeEmpty();
+        cut.FindAll("#change-nomination-dialog .form-hint").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ChangeDialog_OffersKennitala_WhileClassesCanChange_AndLeavesSaveOn()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [MissingKennitala(Katrin())]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Assert
+        cut.Find("label[for=change-nomination-dialog-kennitala]").TextContent.ShouldBe("Kennitala");
+        cut.Find("#change-nomination-dialog-kennitala").GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.Find("#change-nomination-dialog select[aria-label=Aldursflokkur]").HasAttribute("disabled").ShouldBeFalse();
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").HasAttribute("disabled").ShouldBeFalse();
+        cut.Find("#change-nomination-dialog button[type=submit]").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ChangeDialog_SavesOnlyClasses_WhenKennitalaIsLeftEmpty()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [MissingKennitala(Katrin())]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Act
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").Change("4");
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+            [$"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"junior\",\"weightCategoryId\":4}}"]));
+    }
+
+    [Fact]
+    public void ChangeDialog_SendsKennitalaFirst_ThenChangedClasses_AndReloads()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [MissingKennitala(Katrin())]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Act
+        cut.Find("#change-nomination-dialog-kennitala").Input(" 0505052390 ");
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").Change("4");
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        [
+            "PUT /athletes/katrin/kennitala {\"kennitala\":\"0505052390\"}",
+            $"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"junior\",\"weightCategoryId\":4}}",
+        ]));
+        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+    }
+
+    [Fact]
+    public void ChangeDialog_SendsOnlyKennitala_WhenClassesAreUnchanged()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [MissingKennitala(Katrin())]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Act
+        cut.Find("#change-nomination-dialog-kennitala").Input("0505052390");
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        _handler!.Sent.ShouldBe(["PUT /athletes/katrin/kennitala {\"kennitala\":\"0505052390\"}"]);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, ErrorCodes.KennitalaInvalid, "Þetta er ekki gild kennitala. Hún er tíu tölustafir og byrjar á fæðingardeginum.")]
+    [InlineData(HttpStatusCode.Conflict, ErrorCodes.KennitalaTaken, "Þessi kennitala er þegar skráð. Hafðu samband við KRAFT.")]
+    [InlineData(HttpStatusCode.BadRequest, ErrorCodes.KennitalaDateOfBirthMismatch, "Kennitalan passar ekki við fæðingardaginn. Hafðu samband við KRAFT.")]
+    [InlineData(HttpStatusCode.Forbidden, ErrorCodes.KennitalaForbidden, "Keppandinn er nú í öðru félagi. Aðeins KRAFT, keppandinn sjálfur og núverandi félag geta skráð kennitöluna.")]
+    [InlineData(HttpStatusCode.Forbidden, ErrorCodes.KennitalaOnlyGlobalAdminChanges, "Aðeins KRAFT getur breytt skráðri kennitölu.")]
+    public void ChangeDialog_ShowsRefusalAtKennitala_AndDoesNotSendClasses(HttpStatusCode status, string code, string message)
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [MissingKennitala(Katrin())]));
+        _handler!.KennitalaAnswer = status == HttpStatusCode.Forbidden
+            ? new HttpResponseMessage(status) { Content = Athletes.KennitalaProblem.Forbidden(code) }
+            : new HttpResponseMessage(status) { Content = JsonContent.Create(new ErrorResponse(code, "Refused.")) };
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Act
+        cut.Find("#change-nomination-dialog-kennitala").Input("1234567890");
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").Change("4");
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#change-nomination-dialog-kennitala-error").TextContent.ShouldBe(message));
+        IElement input = cut.Find("#change-nomination-dialog-kennitala");
+        input.GetAttribute("aria-invalid").ShouldBe("true");
+        input.GetAttribute("aria-describedby").ShouldBe("change-nomination-dialog-kennitala-error");
+        _handler.Sent.ShouldBe(["PUT /athletes/katrin/kennitala {\"kennitala\":\"1234567890\"}"]);
+        _handler.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(1);
+    }
+
+    [Fact]
+    public void ChangeDialog_StaysOpenWithReason_WhenClassesAreRefusedAfterKennitala_AndSavingAgainWorks()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [MissingKennitala(Katrin())]));
+        _handler!.ChangeAnswer = new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = JsonContent.Create(new ErrorResponse(ErrorCodes.NominationsWeightClassChangesClosed, "closed")),
+        };
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.Find(".registered-lifter .registered-change").Click();
+        cut.Find("#change-nomination-dialog-kennitala").Input("0505052390");
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").Change("4");
+
+        // Act
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#change-nomination-dialog .change-nomination-error:not(#change-nomination-dialog-kennitala-error)").TextContent
+            .ShouldBe("Þyngdarflokkum mátti breyta til 23.01.2027"));
+        cut.FindAll("#change-nomination-dialog-kennitala-error").ShouldBeEmpty();
+
+        // Act
+        _handler.ChangeAnswer = null;
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        _handler.Sent.Count(r => r.StartsWith("PUT /athletes/katrin/kennitala", StringComparison.Ordinal)).ShouldBe(2);
+        _handler.Sent.Count(r => r.StartsWith($"PUT /meets/{MeetSlug}/nominations/7", StringComparison.Ordinal)).ShouldBe(2);
+    }
+
+    [Fact]
+    public void ChangeDialog_LocksClassesWithDeadline_AndSavesOnlyKennitala_WhenClassesCannotChange()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [MissingKennitala(Katrin()) with { CanChange = false }]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Assert
+        foreach (string label in new[] { "Aldursflokkur", "Þyngdarflokkur" })
+        {
+            IElement select = cut.Find($"#change-nomination-dialog select[aria-label={label}]");
+            select.HasAttribute("disabled").ShouldBeTrue();
+            select.ClassList.ShouldContain("select-locked");
+            select.GetAttribute("aria-describedby").ShouldBe("change-nomination-dialog-locked");
+        }
+
+        cut.Find("#change-nomination-dialog-locked").TextContent.ShouldBe("Þyngdarflokkum mátti breyta til 23.01.2027");
+        cut.Find("#change-nomination-dialog button[type=submit]").HasAttribute("disabled").ShouldBeTrue();
+
+        // Act
+        cut.Find("#change-nomination-dialog-kennitala").Input("0505052390");
+        cut.Find("#change-nomination-dialog button[type=submit]").HasAttribute("disabled").ShouldBeFalse();
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        _handler!.Sent.ShouldBe(["PUT /athletes/katrin/kennitala {\"kennitala\":\"0505052390\"}"]);
+    }
+
+    [Fact]
+    public void ChangeDialog_SaysLifterHasResult_WhenParticipationLocksClasses()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [MissingKennitala(Katrin()) with { CanChange = false, HasParticipation = true }]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+
+        // Act
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Assert
+        cut.Find("#change-nomination-dialog-locked").TextContent.ShouldBe("Keppandinn er þegar skráður í úrslit mótsins");
+        cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ChangeDialog_KeepsSaveOff_WhenKennitalaIsOnlySpaces_AndClassesCannotChange()
+    {
+        // Arrange
+        Register(Stjarnan, Page(registered: [MissingKennitala(Katrin()) with { CanChange = false }]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".registered-lifter").Count.ShouldBe(1));
+        cut.Find(".registered-lifter .registered-change").Click();
+
+        // Act
+        cut.Find("#change-nomination-dialog-kennitala").Input("   ");
+
+        // Assert
+        cut.Find("#change-nomination-dialog button[type=submit]").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
     public void RegistersLifterWithChosenClasses()
     {
         // Arrange
@@ -1111,11 +1398,15 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         3,
         "63",
         CanChange: true,
+        HasParticipation: false,
         [
             new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69"), new(5, "47")]),
             new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")]),
         ],
         NoMarks);
+
+    private static RegisteredLifter MissingKennitala(RegisteredLifter lifter) =>
+        lifter with { Marks = lifter.Marks with { KennitalaMissing = true } };
 
     private static ClubLifter Eva() => Lifter("eva", "Eva Ármannsdóttir", 2007, ClubLifterStatus.Registrable, []) with
     {
@@ -1156,6 +1447,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         4,
         "69",
         CanChange: true,
+        HasParticipation: false,
         [new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(3, "63"), new(4, "69")])],
         NoMarks);
 
@@ -1240,6 +1532,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
 
         internal HttpResponseMessage? ChangeAnswer { get; set; }
 
+        internal HttpResponseMessage? KennitalaAnswer { get; set; }
+
         internal HttpResponseMessage? PostAnswer { get; set; }
 
         internal IReadOnlyList<string> Sent
@@ -1293,6 +1587,11 @@ public sealed class ClubRegistrationsPageTests : IDisposable
             if (request.Method == HttpMethod.Put && path.StartsWith("/meets/", StringComparison.Ordinal))
             {
                 return ChangeAnswer ?? new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            if (request.Method == HttpMethod.Put && KennitalaAnswer is not null)
+            {
+                return KennitalaAnswer;
             }
 
             if (request.Method == HttpMethod.Put)
