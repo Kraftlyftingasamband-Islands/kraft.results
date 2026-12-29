@@ -713,6 +713,37 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task State_ListsTheWaitingGroupsOfEverySession_InLiftingOrder()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetInTwoSessionsAsync();
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        (state.Position!.GroupNumber, state.Position.SessionNumber, state.Current!.ParticipationId).ShouldBe((1, 1, lifters[0].ParticipationId));
+        state.OtherGroups.Select(g => (g.GroupNumber, g.SessionNumber, g.Rows.Single().ParticipationId))
+            .ShouldBe([(2, 1, lifters[1].ParticipationId), (3, 2, lifters[2].ParticipationId)]);
+    }
+
+    [Fact]
+    public async Task State_GivesTheSecondSessionsNumber_OnceItsGroupLifts()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetInTwoSessionsAsync();
+        (await PostAsync(meet, "withdrawals", new ParticipantCommand(lifters[0].ParticipationId))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "withdrawals", new ParticipantCommand(lifters[1].ParticipationId))).EnsureSuccessStatusCode();
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        (state.Position!.GroupNumber, state.Position.SessionNumber, state.Current!.ParticipationId).ShouldBe((3, 2, lifters[2].ParticipationId));
+        state.OtherGroups.Select(g => (g.GroupNumber, g.SessionNumber)).ShouldBe([(1, 1), (2, 1)]);
+    }
+
+    [Fact]
     public async Task State_GivesAMissingOpenerANullWeight_InTheOpeners()
     {
         // Arrange
@@ -1309,6 +1340,21 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         }
 
         return (meet, lifters);
+    }
+
+    // Three groups of one lifter each, two in the first session and one in the second; the lifters are in lifting order.
+    // The oldest group lifts last, so the order in which the groups were made is not the lifting order.
+    private async Task<(string Meet, List<Lifter> Lifters)> RunningMeetInTwoSessionsAsync()
+    {
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m], [90m, 55m, 110m]], groups: 2);
+        PreparationSession first = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[0];
+        PreparationGroup oldest = first.Groups[0];
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, oldest.GroupId, oldest.PlatformId, sessionId: null)).EnsureSuccessStatusCode();
+        int added = await PreparationTestApi.AddGroupAsync(_operator, meet, oldest.PlatformId);
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, added, oldest.PlatformId, first.SessionId)).EnsureSuccessStatusCode();
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[2].Slug], added), CancellationToken.None)).EnsureSuccessStatusCode();
+
+        return (meet, [lifters[1], lifters[2], lifters[0]]);
     }
 
     private sealed record class Lifter(string Slug, int ParticipationId);

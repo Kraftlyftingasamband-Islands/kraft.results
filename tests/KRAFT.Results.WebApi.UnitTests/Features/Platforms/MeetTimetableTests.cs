@@ -41,5 +41,22 @@ public sealed class MeetTimetableTests
         timetable.ExpectedEnd.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public void LacksATime_OnlyWhenASessionWithoutAWeighInStartHasLifters(int lifters, bool expected)
+    {
+        // Arrange
+        LiftingSession session = LiftingSession.Create(meetId: 1, number: 1, Day);
+        LiftingGroup group = LiftingGroup.Create(platformId: 1, session, number: 1);
+        Dictionary<int, int> liftersByGroup = new() { [group.LiftingGroupId] = lifters };
+
+        // Act
+        MeetTimetable timetable = new([session], [group], liftersByGroup, lifts: 3);
+
+        // Assert
+        timetable.LacksATimeForLifters.ShouldBe(expected);
+    }
+
     private static DateTime At(int hour, int minute) => Day.ToDateTime(new TimeOnly(hour, minute));
 }

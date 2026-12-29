@@ -28,9 +28,14 @@ internal sealed class MeetTimetable
                 _times[session.LiftingSessionId] = Times(from, session.TypedWeighInFrom is null, groupsBySession[session.LiftingSessionId], liftersByGroup, lifts);
             }
         }
+
+        LacksATimeForLifters = groups.Any(g => liftersByGroup.GetValueOrDefault(g.LiftingGroupId) > 0 && For(g.LiftingSessionId) is null);
     }
 
     internal DateTime? ExpectedEnd => _times.Values.Max(t => (DateTime?)t.ExpectedEnd);
+
+    // Whether a session with lifters has no weigh-in start, typed or suggested.
+    internal bool LacksATimeForLifters { get; }
 
     // The timetable as stored, with the lifters the preparation counts.
     internal static async Task<MeetTimetable> LoadAsync(ResultsDbContext dbContext, int meetId, int lifts, CancellationToken cancellationToken)

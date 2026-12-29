@@ -33,15 +33,9 @@ internal sealed class PublishScheduleHandler(ResultsDbContext dbContext, IHttpCo
             PreparationErrors.Changed,
             async () =>
             {
-                List<LiftingGroup> groups = await dbContext.Set<LiftingGroup>()
-                    .AsNoTracking()
-                    .Where(g => g.MeetId == meet.MeetId)
-                    .ToListAsync(cancellationToken);
-
-                Dictionary<int, int> liftersByGroup = await PreparationLifters.CountByGroupAsync(dbContext, meet.MeetId, cancellationToken);
                 MeetTimetable timetable = await MeetTimetable.LoadAsync(dbContext, meet.MeetId, meet.Lifts, cancellationToken);
 
-                if (groups.Any(g => liftersByGroup.ContainsKey(g.LiftingGroupId) && timetable.For(g.LiftingSessionId) is null))
+                if (timetable.LacksATimeForLifters)
                 {
                     return PreparationErrors.SessionWithoutWeighIn;
                 }
