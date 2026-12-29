@@ -20,8 +20,8 @@
                 }
             </select>
 
-            <label class="form-label" for="@($"{DialogId}-weight")">Þyngdarflokkur</label>
-            <select id="@($"{DialogId}-weight")" class="nomination-dialog-select" aria-label="Þyngdarflokkur" value="@WeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
+            <label class="form-label" for="@WeightId">Þyngdarflokkur</label>
+            <select id="@WeightId" class="nomination-dialog-select" aria-label="Þyngdarflokkur" value="@WeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
                 <option value="">Þyngdarflokkur</option>
                 @foreach (NominationWeightCategoryOption option in ChosenAgeCategory?.WeightCategories ?? [])
                 {
@@ -36,8 +36,8 @@
 
             @if (NeedsKennitala)
             {
-                <label class="form-label" for="@($"{DialogId}-kennitala")">Kennitala</label>
-                <input id="@($"{DialogId}-kennitala")" class="nomination-dialog-input request-nomination-kennitala" placeholder="000000-0000" inputmode="numeric" autocomplete="off" value="@_kennitala" @oninput="e => _kennitala = e.Value?.ToString() ?? string.Empty" />
+                <label class="form-label" for="@KennitalaId">Kennitala</label>
+                <input id="@KennitalaId" class="nomination-dialog-input request-nomination-kennitala" placeholder="000000-0000" inputmode="numeric" autocomplete="off" value="@_kennitala" @oninput="e => _kennitala = e.Value?.ToString() ?? string.Empty" />
                 <p class="nomination-dialog-hint">@NominationRequestText.KennitalaHint</p>
             }
         }
@@ -56,6 +56,8 @@
 
 @code {
     private const string DialogId = "request-nomination-dialog";
+    private const string WeightId = $"{DialogId}-weight";
+    private const string KennitalaId = $"{DialogId}-kennitala";
 
     // Asking names the meet; changing names the waiting request instead.
     private RequestableMeet? _meet;
@@ -80,7 +82,9 @@
     // The kennitala is asked for only with the first request; a waiting request already passed that step.
     private bool NeedsKennitala => _meet is { HasKennitala: false };
 
-    private bool CanSend => _weightCategoryId is not null && (!NeedsKennitala || !string.IsNullOrWhiteSpace(_kennitala));
+    private bool LacksKennitala => NeedsKennitala && string.IsNullOrWhiteSpace(_kennitala);
+
+    private bool CanSend => _weightCategoryId is not null && !LacksKennitala;
 
     public async Task ShowAsync(RequestableMeet meet)
     {
@@ -107,6 +111,14 @@
         _prefilledWeightCategoryId = null;
         _weightCategoryId = Offers(ChosenAgeCategory, request.WeightCategoryId) ? request.WeightCategoryId : null;
         await OpenAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JSRuntime.InvokeVoidAsync("Kraftresults.setupEnterSubmit", DialogId);
+        }
     }
 
     private async Task OpenAsync()
@@ -136,15 +148,35 @@
 
     private async Task CloseAsync() => await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
 
+    private async Task FocusAsync(string id) => await JSRuntime.InvokeVoidAsync("Kraftresults.focusElement", id);
+
+    // Enter submits without the button, so its disabled state does not stop a second send.
     private async Task SendAsync()
     {
+        if (_isSaving)
+        {
+            return;
+        }
+
+        if (_weightCategoryId is null)
+        {
+            await FocusAsync(WeightId);
+            return;
+        }
+
+        if (LacksKennitala)
+        {
+            await FocusAsync(KennitalaId);
+            return;
+        }
+
         if (_request is not null)
         {
             await SendChangeAsync(_request);
             return;
         }
 
-        if (_meet is null || _ageCategorySlug is null || _weightCategoryId is not int weightCategoryId || !CanSend)
+        if (_meet is null || _ageCategorySlug is null || _weightCategoryId is not int weightCategoryId)
         {
             return;
         }
@@ -180,7 +212,7 @@
 
     private async Task SendChangeAsync(MyRegistration request)
     {
-        if (_ageCategorySlug is null || _weightCategoryId is not int weightCategoryId)
+        if (_isSaving || _ageCategorySlug is null || _weightCategoryId is not int weightCategoryId)
         {
             return;
         }

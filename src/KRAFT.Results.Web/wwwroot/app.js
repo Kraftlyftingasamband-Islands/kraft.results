@@ -263,6 +263,29 @@ window.Kraftresults = {
             }
         });
     },
+    // Enter in a dialog's class fields and in "Kennitala" submits its form, which browsers do not do from a select,
+    // nor from a text field while the submit button is disabled. The listener is on the dialog, since its fields may
+    // be drawn later. No button is passed to requestSubmit: the server may not have enabled it yet.
+    setupEnterSubmit: function (id) {
+        const dialog = document.getElementById(id);
+        if (!dialog) { return; }
+        const isListOpen = function (select) {
+            // Browsers without :open throw on the selector.
+            try { return select.matches(':open'); } catch { return false; }
+        };
+        dialog.addEventListener('keydown', function (e) {
+            const field = e.target;
+            if (e.key !== 'Enter' || !field.form) { return; }
+            if (field instanceof HTMLSelectElement) {
+                const lacksChoice = Array.from(field.form.querySelectorAll('select')).some(function (s) { return s.value === ''; });
+                if (lacksChoice || isListOpen(field)) { return; }
+            } else if (!field.matches('input[id$="-kennitala"]')) {
+                return;
+            }
+            e.preventDefault();
+            if (!e.repeat) { field.form.requestSubmit(); }
+        });
+    },
     // Scrolls only the list sideways so the page keeps its vertical position.
     scrollTimeline: function (list) {
         if (!list) { return; }
