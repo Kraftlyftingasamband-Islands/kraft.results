@@ -162,6 +162,38 @@ public sealed class LoadersDisplayPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsNoPositionOrPicture_ForStraightWithoutAHeight()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+        RackSettings settings = RackSettings.None with { SquatRackPosition = SquatRackPosition.Straight };
+        DisplayUpcomingLifter upcoming = new(5, "Lóa Tilbúna", "f", 105m, Discipline.Squat, settings);
+
+        // Act
+        _api.Push(State(Lifter("Embla Sýnisdóttir", 130m, Discipline.Squat, settings), [upcoming]));
+
+        // Assert
+        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "–"), ("Staða", "–")]), Patience);
+        cut.Find(".ld-up-set").TextContent.ShouldBe("Statíf –");
+        cut.FindAll("svg").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsThePositionAndItsPicture_ForAPositionOtherThanStraightWithoutAHeight()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+        RackSettings settings = RackSettings.None with { SquatRackPosition = SquatRackPosition.RightIn };
+
+        // Act
+        _api.Push(State(Lifter("Embla Sýnisdóttir", 130m, Discipline.Squat, settings)));
+
+        // Assert
+        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "–"), ("Staða", "Hægri inn")]), Patience);
+        cut.FindAll(".ld-set svg").Count.ShouldBe(1);
+    }
+
+    [Fact]
     public void ShowsASmallPictureForUpcomingSquatLiftersWithAPosition_AndNoneForTheBenchPress()
     {
         // Arrange

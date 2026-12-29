@@ -10,11 +10,13 @@ namespace KRAFT.Results.Web.Client.Features.Displays;
 // blocks are left out when not given; the deadlift has no settings.
 internal static class LoadersText
 {
+    // The page puts the position's picture beside the item with this label.
+    internal const string PositionLabel = "Staða";
+
     private const string None = "–";
     private const string Rack = "Statíf";
     private const string Safety = "Öryggi";
     private const string Blocks = "Blokkir";
-    private const string Position = "Staða";
 
     private static readonly CultureInfo Icelandic = CultureInfo.GetCultureInfo("is-IS");
 
@@ -28,7 +30,7 @@ internal static class LoadersText
         if (discipline == Discipline.Squat)
         {
             items.Add((Rack, Number(settings.SquatRackHeight)));
-            items.Add((Position, OperatorText.Position(settings.ShownSquatRackPosition)));
+            items.Add((PositionLabel, OperatorText.Position(settings.ShownSquatRackPosition)));
         }
         else if (discipline == Discipline.Bench)
         {

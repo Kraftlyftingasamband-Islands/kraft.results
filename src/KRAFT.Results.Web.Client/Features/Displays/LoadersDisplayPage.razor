@@ -52,7 +52,7 @@
                             <div class="ld-set">
                                 @foreach ((string label, string value) in settings)
                                 {
-                                    @if (current.Discipline == Discipline.Squat && label == "Staða" && current.Settings.ShownSquatRackPosition is SquatRackPosition shown)
+                                    @if (current.Discipline == Discipline.Squat && label == LoadersText.PositionLabel && current.Settings.ShownSquatRackPosition is SquatRackPosition shown)
                                     {
                                         <div class="ld-pos">
                                             <RackPositionPicture Position="shown" ShowSides="true" Class="ld-rack" />

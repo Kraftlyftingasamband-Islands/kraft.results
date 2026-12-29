@@ -172,6 +172,27 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Get_ReadsAStoredPositionOfOneAsStraight()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        int participationId = lifters[0].ParticipationId;
+
+        // A position stored as the number 1 before the enum value was renamed, as the database holds it.
+        await fixture.ExecuteSqlAsync(
+            $"UPDATE Participations SET SquatRackHeight = 12, SquatRackPosition = 1 WHERE ParticipationId = {participationId}");
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        RackSettings settings = state.Current.ShouldNotBeNull().Settings;
+        settings.SquatRackPosition.ShouldBe(SquatRackPosition.Straight);
+        settings.SquatRackHeight.ShouldBe(12);
+    }
+
+    [Fact]
     public async Task Get_ListsTheNextTwoLifters_IntoTheNextRound()
     {
         // Arrange
