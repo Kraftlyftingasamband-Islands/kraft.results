@@ -14,6 +14,8 @@ using KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 
 using Shouldly;
 
@@ -27,6 +29,8 @@ public sealed class EntryTableTests : IDisposable
     private readonly FakeHttpHandler _http = new();
     private readonly HttpClient _httpClient;
     private readonly ManualTimeProvider _time = new();
+    private readonly CapturingLogger _logger = new();
+    private readonly List<MeetParticipation> _savedLifters = [];
     private int _changes;
 
     public EntryTableTests()
@@ -34,12 +38,20 @@ public sealed class EntryTableTests : IDisposable
         _httpClient = new HttpClient(_http) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(_httpClient);
         _context.Services.AddSingleton<TimeProvider>(_time);
+        _context.Services.AddSingleton<ILogger<EntryRow>>(_logger);
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ImageBaseUrl"] = "https://images.example.com" })
             .Build());
         _context.AddAuthorization().SetRoles("Admin");
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
+
+    public static TheoryData<Exception, string> RequestFailures => new()
+    {
+        { new HttpRequestException("Connection refused"), "NetworkError" },
+        { new TaskCanceledException("The request timed out."), "Timeout" },
+        { new JSDisconnectedException("The circuit has disconnected."), "SessionExpired" },
+    };
 
     [Fact]
     public void HasColumnsForClassPlaceNameClubEachDisciplineTotalPointsAndEdit()
@@ -531,6 +543,176 @@ public sealed class EntryTableTests : IDisposable
         _http.Writes.Count.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task CompletesDisposalOnlyAfterTheAnswer_WhenTheTableIsRemovedWhileASaveIsOnItsWay()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        TaskCompletionSource answer = HoldNextWrite();
+        Task commit = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+
+        // Act
+        Task disposal = _context.DisposeComponentsAsync();
+        bool completedBeforeTheAnswer = disposal.IsCompleted;
+        answer.SetResult();
+        await disposal;
+        await commit;
+
+        // Assert
+        completedBeforeTheAnswer.ShouldBeFalse();
+        _logger.Entries.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ReportsTheSavedAttemptWithoutReloadingTheLifter_WhenTheTableIsRemovedWhileASaveIsOnItsWay()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        TaskCompletionSource answer = HoldNextWrite();
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+
+        // Act
+        Task disposal = _context.DisposeComponentsAsync();
+        answer.SetResult();
+        await disposal;
+
+        // Assert
+        _savedLifters.ShouldHaveSingleItem().Attempts.ShouldBe([new MeetAttempt(Discipline.Squat, 1, 205m, true)]);
+        _http.Reads.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ReportsTheSavedAttempt_WhenTheTableIsRemovedWhileTheLifterIsReloaded()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        TaskCompletionSource neverAnswered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _http.HoldNextRead = neverAnswered.Task;
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        await cut.WaitForAssertionAsync(() => _http.Reads.ShouldBe(1));
+
+        // Act
+        await _context.DisposeComponentsAsync();
+
+        // Assert
+        _savedLifters.ShouldHaveSingleItem().Attempts.ShouldBe([new MeetAttempt(Discipline.Squat, 1, 205m, true)]);
+        _logger.Entries.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ReportsTheSavedAttempt_WhenTheBrowserIsGoneWhileTheLifterIsReloaded()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.ReadException = new JSDisconnectedException("The circuit has disconnected.");
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+
+        // Assert
+        _savedLifters.ShouldHaveSingleItem().Attempts.ShouldBe([new MeetAttempt(Discipline.Squat, 1, 205m, true)]);
+    }
+
+    [Fact]
+    public async Task SendsNoWaitingRound_WhenTheTableIsRemovedWhileTheRoundBeforeItIsOnItsWay()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: SavedSquats(200m, 210m))]);
+        await CommitAsync(cut, Discipline.Squat, 1, "215", good: true);
+        TaskCompletionSource answer = HoldNextWrite();
+        Task commit = CommitAsync(cut, Discipline.Squat, 2, "220", good: true);
+
+        // Act
+        Task disposal = _context.DisposeComponentsAsync();
+        answer.SetResult();
+        await disposal;
+        await commit;
+
+        // Assert
+        _http.Writes.ShouldBe(["PUT /meets/1/participants/1/attempts/1/2 220 True"]);
+    }
+
+    [Fact]
+    public async Task SendsNoQueuedSave_WhenTheTableIsRemovedWhileAnEarlierSaveIsOnItsWay()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        TaskCompletionSource answer = HoldNextWrite();
+        Task commit = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        await CommitAsync(cut, Discipline.Bench, 1, "120", good: true);
+
+        // Act
+        Task disposal = _context.DisposeComponentsAsync();
+        answer.SetResult();
+        await disposal;
+        await commit;
+
+        // Assert
+        _http.Writes.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1 205 True"]);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "500")]
+    [InlineData(HttpStatusCode.BadRequest, "400")]
+    public async Task LogsTheFailureOnceAndDoesNotRetry_WhenTheTableIsRemovedBeforeTheServerRefusesTheSave(HttpStatusCode status, string failure)
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(7, "Jón Jónsson")]);
+        _http.WriteStatus = status;
+        TaskCompletionSource answer = HoldNextWrite();
+        Task commit = CommitAsync(cut, Discipline.Bench, 2, "205", good: true, participationId: 7);
+
+        // Act
+        Task disposal = _context.DisposeComponentsAsync();
+        answer.SetResult();
+        await disposal;
+        await commit;
+
+        // Assert
+        _http.Writes.Count.ShouldBe(1);
+        _time.ActiveTimerCount.ShouldBe(0);
+        _savedLifters.ShouldBeEmpty();
+        ShouldHaveLoggedOnce(participationId: 7, Discipline.Bench, round: 2, failure);
+    }
+
+    [Theory]
+    [MemberData(nameof(RequestFailures))]
+    public async Task LogsTheFailureOnceAndDisposesWithoutThrowing_WhenTheTableIsRemovedBeforeTheRequestThrows(Exception exception, string failure)
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteException = exception;
+        TaskCompletionSource answer = HoldNextWrite();
+        Task commit = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+
+        // Act
+        Task disposal = _context.DisposeComponentsAsync();
+        answer.SetResult();
+        await Should.NotThrowAsync(disposal);
+        await commit;
+
+        // Assert
+        _http.Writes.Count.ShouldBe(1);
+        ShouldHaveLoggedOnce(participationId: 1, Discipline.Squat, round: 1, failure);
+    }
+
+    [Fact]
+    public async Task NeitherRetriesNorShowsAMessageNorLogs_WhenTheBrowserIsGoneButTheTableIsNotYetRemoved()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteException = new JSDisconnectedException("The circuit has disconnected.");
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+
+        // Assert
+        _http.Writes.Count.ShouldBe(1);
+        _time.ActiveTimerCount.ShouldBe(0);
+        cut.FindAll(".entry-message").ShouldBeEmpty();
+        _logger.Entries.ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData("abc")]
     [InlineData("0")]
@@ -946,6 +1128,23 @@ public sealed class EntryTableTests : IDisposable
             Disqualified: disqualified,
             Attempts: attempts ?? []);
 
+    private TaskCompletionSource HoldNextWrite()
+    {
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _http.HoldNextWrite = answer.Task;
+        return answer;
+    }
+
+    private void ShouldHaveLoggedOnce(int participationId, Discipline discipline, short round, string failure)
+    {
+        (LogLevel level, Dictionary<string, object?> values) = _logger.Entries.ShouldHaveSingleItem();
+        level.ShouldBe(LogLevel.Warning);
+        values["ParticipationId"].ShouldBe(participationId);
+        values["Discipline"].ShouldBe(discipline);
+        values["Round"].ShouldBe(round);
+        values["Failure"].ShouldBe(failure);
+    }
+
     private Task WaitForRetryTimerAsync(IRenderedComponent<EntryTable> cut) =>
         cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(1));
 
@@ -957,7 +1156,8 @@ public sealed class EntryTableTests : IDisposable
             .Add(c => c.Participations, lifters)
             .Add(c => c.Disciplines, disciplines ?? Powerlifting)
             .Add(c => c.IsInternational, isInternational)
-            .Add(c => c.OnParticipantChanged, () => _changes++));
+            .Add(c => c.OnParticipantChanged, () => _changes++)
+            .Add(c => c.OnAttemptSaved, _savedLifters.Add));
 
     private sealed class FakeHttpHandler : HttpMessageHandler
     {
@@ -975,6 +1175,14 @@ public sealed class EntryTableTests : IDisposable
 
         public Task? HoldNextWrite { get; set; }
 
+        public Exception? WriteException { get; set; }
+
+        public Task? HoldNextRead { get; set; }
+
+        public Exception? ReadException { get; set; }
+
+        public int Reads { get; private set; }
+
         public MeetParticipation? Refreshed { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -988,6 +1196,19 @@ public sealed class EntryTableTests : IDisposable
 
             if (request.Method == HttpMethod.Get)
             {
+                Reads++;
+
+                if (HoldNextRead is { } holdRead)
+                {
+                    HoldNextRead = null;
+                    await holdRead.WaitAsync(cancellationToken);
+                }
+
+                if (ReadException is not null)
+                {
+                    throw ReadException;
+                }
+
                 return Refreshed is null
                     ? new HttpResponseMessage(HttpStatusCode.NotFound)
                     : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(Refreshed) };
@@ -1005,7 +1226,12 @@ public sealed class EntryTableTests : IDisposable
             if (HoldNextWrite is { } hold)
             {
                 HoldNextWrite = null;
-                await hold;
+                await hold.WaitAsync(cancellationToken);
+            }
+
+            if (WriteException is not null)
+            {
+                throw WriteException;
             }
 
             if (ThrowOnWrite)
@@ -1029,5 +1255,23 @@ public sealed class EntryTableTests : IDisposable
                 ? new HttpResponseMessage(WriteStatus)
                 : new HttpResponseMessage(WriteStatus) { Content = JsonContent.Create(WriteError) };
         }
+    }
+
+    private sealed class CapturingLogger : ILogger<EntryRow>
+    {
+        public List<(LogLevel Level, Dictionary<string, object?> Values)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            Entries.Add((logLevel, new Dictionary<string, object?>((IEnumerable<KeyValuePair<string, object?>>)state!)));
     }
 }
