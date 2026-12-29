@@ -68,6 +68,16 @@
     font-size: var(--text-base);
 }
 
+/* Three buttons and the status do not fit one row of the form column; the status takes its own
+   row so the buttons stay together on the right. */
+.save-bar--two-rows .save-bar-status.is-dirty {
+    flex-basis: 100%;
+}
+
+.save-bar--two-rows {
+    justify-content: flex-end;
+}
+
 @media (max-width: 55.99rem) {
     .save-bar-status {
         inline-size: 100%;
