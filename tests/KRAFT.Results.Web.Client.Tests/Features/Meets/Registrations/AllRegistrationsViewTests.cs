@@ -241,6 +241,145 @@ public sealed class AllRegistrationsViewTests : IDisposable
     }
 
     [Fact]
+    public void ChangeDialog_KeepsSaveOff_WithAKennitalaTyped_WhenTheAgeCategoryChangeClearedTheClass()
+    {
+        // Arrange
+        IRenderedComponent<ClubRegistrationsPage> cut = OpenChangeDialog(EmmaInJuniorsOnlyClass());
+
+        // Act
+        cut.Find("#change-nomination-dialog-kennitala").Input("0808082390");
+        cut.Find("#change-nomination-dialog-age").Change("open");
+
+        // Assert
+        cut.Find("#change-nomination-dialog-weight").GetAttribute("value").ShouldBe(string.Empty);
+        cut.Find("#change-nomination-dialog button[type=submit]").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ChangeDialog_MovesTheCursorToTheClass_AndSendsNothing_WhenTheAgeCategoryChangeClearedTheClass()
+    {
+        // Arrange
+        IRenderedComponent<ClubRegistrationsPage> cut = OpenChangeDialog(EmmaInJuniorsOnlyClass());
+        cut.Find("#change-nomination-dialog-kennitala").Input("0808082390");
+        cut.Find("#change-nomination-dialog-age").Change("open");
+
+        // Act
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        _context.JSInterop.VerifyInvoke("Kraftresults.focusElement").Arguments.ShouldBe(["change-nomination-dialog-weight"]);
+        _handler!.Sent.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ChangeDialog_SendsKennitalaAndThenClasses_WhenAClassIsChosenAfterItWasCleared()
+    {
+        // Arrange
+        IRenderedComponent<ClubRegistrationsPage> cut = OpenChangeDialog(EmmaInJuniorsOnlyClass());
+        cut.Find("#change-nomination-dialog-kennitala").Input("0808082390");
+        cut.Find("#change-nomination-dialog-age").Change("open");
+        cut.Find("#change-nomination-dialog-weight").Change("4");
+
+        // Act
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        [
+            "PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}",
+            $"PUT /meets/{MeetSlug}/nominations/8 {{\"ageCategorySlug\":\"open\",\"weightCategoryId\":4}}",
+        ]));
+    }
+
+    [Fact]
+    public void ChangeDialog_SavesAKennitalaAlone_WhenTheAgeCategoryIsUnchanged_AndNoClassIsChosen()
+    {
+        // Arrange
+        IRenderedComponent<ClubRegistrationsPage> cut = OpenChangeDialog(EmmaInJuniorsOnlyClass());
+        cut.Find("#change-nomination-dialog-weight").Change(string.Empty);
+        cut.Find("#change-nomination-dialog-kennitala").Input("0808082390");
+
+        // Act
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(["PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}"]));
+    }
+
+    [Fact]
+    public void ChangeDialog_SavesAKennitalaAlone_WhenTheOnlyOfferedAgeCategoryReplacedTheStoredOne()
+    {
+        // Arrange
+        IRenderedComponent<ClubRegistrationsPage> cut = OpenChangeDialog(Emma() with { AgeCategorySlug = "junior", WeightCategoryId = 5 });
+        cut.Find("#change-nomination-dialog-weight").GetAttribute("value").ShouldBe(string.Empty);
+        cut.Find("#change-nomination-dialog-kennitala").Input("0808082390");
+
+        // Act
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(["PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}"]));
+    }
+
+    [Fact]
+    public void ChangeDialog_MovesTheCursorToTheClass_WhenNothingIsTyped_AndNoClassIsChosen()
+    {
+        // Arrange
+        IRenderedComponent<ClubRegistrationsPage> cut = OpenChangeDialog(EmmaInJuniorsOnlyClass());
+        cut.Find("#change-nomination-dialog-weight").Change(string.Empty);
+
+        // Act
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        _context.JSInterop.VerifyInvoke("Kraftresults.focusElement").Arguments.ShouldBe(["change-nomination-dialog-weight"]);
+        _handler!.Sent.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ChangeDialog_LeavesTheCursor_WhenNothingIsTyped_AndTheClassesCannotChange()
+    {
+        // Arrange
+        IRenderedComponent<ClubRegistrationsPage> cut = OpenChangeDialog(Emma() with { CanChange = false, AgeCategorySlug = "junior", WeightCategoryId = 5 });
+
+        // Act
+        cut.Find("#change-nomination-dialog form").Submit();
+
+        // Assert
+        _context.JSInterop.VerifyNotInvoke("Kraftresults.focusElement");
+        _handler!.Sent.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ChangeDialog_SecondSubmitWhileSaving_SendsOnce()
+    {
+        // Arrange
+        IRenderedComponent<ClubRegistrationsPage> cut = OpenChangeDialog(Katrin());
+        TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler!.HoldChanges = hold;
+        cut.Find("#change-nomination-dialog-weight").Change("4");
+
+        // Act
+        cut.Find("#change-nomination-dialog form").Submit();
+        cut.Find("#change-nomination-dialog form").Submit();
+        hold.SetResult();
+
+        // Assert
+        cut.WaitForAssertion(() => _handler.Requested.Count(r => r == $"/meets/{MeetSlug}/nominations/all").ShouldBe(2));
+        _handler.Sent.ShouldBe([$"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"open\",\"weightCategoryId\":4}}"]);
+    }
+
+    [Fact]
+    public void ChangeDialog_SetsUpEnterInTheClassFields()
+    {
+        // Act
+        OpenChangeDialog(Katrin());
+
+        // Assert
+        _context.JSInterop.Invocations["Kraftresults.setupEnterSubmit"].Count(i => i.Arguments[0] is "change-nomination-dialog").ShouldBe(1);
+    }
+
+    [Fact]
     public void ShowsTitleSkraningar_ForGlobalAdmin()
     {
         Register(Page());
@@ -587,6 +726,20 @@ public sealed class AllRegistrationsViewTests : IDisposable
         [new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")])],
         NoMarks with { RegisteredAfterDeadline = true, HasBoardExemption = true, KennitalaMissing = true });
 
+    // Registered in a class only juniors have, so choosing the open class clears it.
+    private static AdminRegisteredLifter EmmaInJuniorsOnlyClass() => Emma() with
+    {
+        AgeCategorySlug = "junior",
+        AgeCategory = "Unglingaflokkur",
+        WeightCategoryId = 5,
+        WeightCategory = "47",
+        Options =
+        [
+            new NominationAgeCategoryOption("junior", "Unglingaflokkur", [new(5, "47"), new(3, "63"), new(4, "69")]),
+            new NominationAgeCategoryOption("open", "Opinn flokkur", [new(3, "63"), new(4, "69")]),
+        ],
+    };
+
     private static NominationCandidateCheck Check(IReadOnlyList<string> refusals, bool needsBoardExemption) => new(
         "rakel",
         "Rakel Óladóttir",
@@ -651,6 +804,15 @@ public sealed class AllRegistrationsViewTests : IDisposable
         Eventually.Assert(() => _handler.HeldLoads.ShouldBe(2));
     }
 
+    private IRenderedComponent<ClubRegistrationsPage> OpenChangeDialog(AdminRegisteredLifter lifter)
+    {
+        Register(Page(registered: [lifter]));
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+        cut.Find(".all-registered-change").Click();
+        return cut;
+    }
+
     private IRenderedComponent<ClubRegistrationsPage> Render() =>
         _context.Render<ClubRegistrationsPage>(parameters => parameters.Add(p => p.Slug, MeetSlug));
 
@@ -676,6 +838,8 @@ public sealed class AllRegistrationsViewTests : IDisposable
 
         // Holds each reload of the page until a test answers it, so reloads can arrive out of order.
         internal bool HoldLoads { get; set; }
+
+        internal TaskCompletionSource? HoldChanges { get; set; }
 
         internal int HeldLoads
         {
@@ -772,6 +936,11 @@ public sealed class AllRegistrationsViewTests : IDisposable
             lock (_sent)
             {
                 _sent.Add($"{request.Method} {path}{body}");
+            }
+
+            if (request.Method == HttpMethod.Put && HoldChanges is not null)
+            {
+                await HoldChanges.Task;
             }
 
             if (request.Method == HttpMethod.Put && path.EndsWith("/kennitala", StringComparison.Ordinal))

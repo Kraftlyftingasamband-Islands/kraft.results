@@ -185,6 +185,9 @@
         && _weightCategoryId is not null
         && (_check.Refusals.Count == 0 || (_check.NeedsBoardExemption && _hasBoardExemption));
 
+    private bool LacksOnlyBoardExemption =>
+        _check is { NeedsBoardExemption: true } && _weightCategoryId is not null && !_hasBoardExemption;
+
     public async Task ShowAsync()
     {
         ClearSearch();
@@ -198,6 +201,7 @@
         if (firstRender)
         {
             await JSRuntime.InvokeVoidAsync("Kraftresults.setupComboboxInput", SearchId);
+            await JSRuntime.InvokeVoidAsync("Kraftresults.setupEnterSubmit", DialogId);
         }
 
         string? focus = _focus switch
@@ -395,6 +399,17 @@
 
     private async Task RegisterAsync()
     {
+        if (_isSaving)
+        {
+            return;
+        }
+
+        if (LacksOnlyBoardExemption)
+        {
+            _focus = Focus.BoardExemption;
+            return;
+        }
+
         if (!CanRegister || _check is null || _ageCategorySlug is null || _weightCategoryId is not int weightCategoryId)
         {
             return;

@@ -22,8 +22,8 @@
                 }
             </select>
 
-            <label class="form-label" for="@($"{DialogId}-weight")">Þyngdarflokkur</label>
-            <select id="@($"{DialogId}-weight")" class="change-nomination-select @(_lifter.CanChangeClasses ? null : "select-locked")" disabled="@(!_lifter.CanChangeClasses)" aria-label="Þyngdarflokkur" aria-describedby="@LockedHintId" value="@WeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
+            <label class="form-label" for="@WeightId">Þyngdarflokkur</label>
+            <select id="@WeightId" class="change-nomination-select @(_lifter.CanChangeClasses ? null : "select-locked")" disabled="@(!_lifter.CanChangeClasses)" aria-label="Þyngdarflokkur" aria-describedby="@LockedHintId" value="@WeightValue" @onchange="e => ChooseWeightCategory(e.Value?.ToString())">
                 <option value="">Þyngdarflokkur</option>
                 @foreach (NominationWeightCategoryOption option in ChosenAgeCategory?.WeightCategories ?? [])
                 {
@@ -74,12 +74,14 @@
     internal const string HasParticipationMessage = "Keppandinn er þegar skráður í úrslit mótsins";
 
     private const string DialogId = "change-nomination-dialog";
+    private const string WeightId = $"{DialogId}-weight";
     private const string LockedId = $"{DialogId}-locked";
     private const string KennitalaId = $"{DialogId}-kennitala";
     private const string KennitalaErrorId = $"{DialogId}-kennitala-error";
     private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
 
     private Registration? _lifter;
+    private string? _openedAgeCategorySlug;
     private string? _ageCategorySlug;
     private int? _weightCategoryId;
     private string? _kennitala;
@@ -109,7 +111,12 @@
 
     private bool ClassesChanged => ClassesChosen && (_ageCategorySlug != _lifter!.AgeCategorySlug || _weightCategoryId != _lifter.WeightCategoryId);
 
-    private bool CanSave => !_isSaving && (TypedKennitala is not null || ClassesChosen);
+    private bool LacksClass => _lifter?.CanChangeClasses == true && _weightCategoryId is null;
+
+    // Saving a kennitala alone would drop the new age category without saying so.
+    private bool WaitsForClass => LacksClass && _ageCategorySlug != _openedAgeCategorySlug;
+
+    private bool CanSave => !_isSaving && !WaitsForClass && (TypedKennitala is not null || ClassesChosen);
 
     private string WeightValue =>
         _weightCategoryId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
@@ -144,6 +151,14 @@
             lifter.CanChange,
             lifter.CanChange ? null : HasParticipationMessage));
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JSRuntime.InvokeVoidAsync("Kraftresults.setupEnterSubmit", DialogId);
+        }
+    }
+
     private string? LockedReasonFor(RegisteredLifter lifter)
     {
         if (lifter.CanChange)
@@ -160,6 +175,7 @@
         bool hasOneOption = lifter.Options.Count == 1;
         bool storedCategoryIsOffered = lifter.Options.Any(o => o.Slug == lifter.AgeCategorySlug);
         _ageCategorySlug = hasOneOption && !storedCategoryIsOffered ? lifter.Options[0].Slug : lifter.AgeCategorySlug;
+        _openedAgeCategorySlug = _ageCategorySlug;
 
         // The only offered category may lack the stored weight class, such as a juniors-only one; it is then cleared.
         bool chosenCategoryOffersStoredWeight = ChosenAgeCategory?.WeightCategories.Any(w => w.WeightCategoryId == lifter.WeightCategoryId) == true;
@@ -195,8 +211,18 @@
     // The kennitala goes first: it stands on its own, and sending it again is safe if the classes are then refused.
     private async Task SaveAsync()
     {
-        if (_lifter is null || !CanSave)
+        if (_lifter is null || _isSaving)
         {
+            return;
+        }
+
+        if (!CanSave)
+        {
+            if (LacksClass)
+            {
+                await JSRuntime.InvokeVoidAsync("Kraftresults.focusElement", WeightId);
+            }
+
             return;
         }
 

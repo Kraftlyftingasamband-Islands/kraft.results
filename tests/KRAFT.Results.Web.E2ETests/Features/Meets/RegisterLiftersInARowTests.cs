@@ -158,7 +158,7 @@ public sealed class RegisterLiftersInARowTests(PlaywrightFixture fixture) : IAsy
         new([.. Enumerable.Range(0, count).Select(_ => (char)('a' + RandomNumberGenerator.GetInt32(0, 26)))]);
 
     // The lifter has no recent result, so the cursor goes to the weight class: Arrow down picks the first class,
-    // and Tab past "Loka" reaches "Skrá".
+    // and Enter at once registers in it, before "Skrá" is known to be enabled.
     private static async Task RegisterAsync(IPage page, string name)
     {
         ILocator search = page.Locator("#register-lifter-dialog-search");
@@ -171,10 +171,6 @@ public sealed class RegisterLiftersInARowTests(PlaywrightFixture fixture) : IAsy
         await page.Keyboard.PressAsync("Enter");
         await Expect(page.Locator("#register-lifter-dialog-weight")).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await page.Keyboard.PressAsync("ArrowDown");
-        await Expect(page.Locator("#register-lifter-dialog-register")).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        await page.Keyboard.PressAsync("Tab");
-        await page.Keyboard.PressAsync("Tab");
-        await Expect(page.Locator("#register-lifter-dialog-register")).ToBeFocusedAsync();
         await page.Keyboard.PressAsync("Enter");
     }
 

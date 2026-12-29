@@ -440,6 +440,68 @@ public sealed class RegisterLifterDialogTests : IDisposable
         _context.JSInterop.VerifyInvoke("Kraftresults.selectInput").Arguments.ShouldBe(["register-lifter-dialog-search"]);
     }
 
+    [Fact]
+    public async Task Submit_MovesTheCursorToTheExemption_AndSendsNothing_WhenOnlyTheExemptionIsMissing()
+    {
+        // Arrange
+        _httpHandler.NeedsBoardExemption = true;
+        IRenderedComponent<RegisterLifterDialog> cut = await ChooseLifterAsync();
+        await cut.Find("#register-lifter-dialog-weight").ChangeAsync(new ChangeEventArgs { Value = "5" });
+        FocusedId().ShouldBe("register-lifter-dialog-weight");
+
+        // Act
+        await cut.Find("form").SubmitAsync();
+
+        // Assert
+        FocusedId().ShouldBe("register-lifter-dialog-exemption");
+        cut.Find("#register-lifter-dialog-exemption").HasAttribute("checked").ShouldBeFalse();
+        _httpHandler.AllRegistered.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Submit_SendsNothing_AndLeavesTheCursor_WhenNoClassIsChosen()
+    {
+        // Arrange
+        _httpHandler.NeedsBoardExemption = true;
+        IRenderedComponent<RegisterLifterDialog> cut = await ChooseLifterAsync();
+
+        // Act
+        await cut.Find("form").SubmitAsync();
+
+        // Assert
+        FocusedId().ShouldBe("register-lifter-dialog-weight");
+        _httpHandler.AllRegistered.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SecondSubmit_WhileSaving_RegistersOnce()
+    {
+        // Arrange
+        _httpHandler.Suggested = 5;
+        IRenderedComponent<RegisterLifterDialog> cut = await ChooseLifterAsync();
+        _httpHandler.HoldRegistration = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Act
+        Task first = cut.Find("form").SubmitAsync();
+        Task second = cut.Find("form").SubmitAsync();
+        _httpHandler.HoldRegistration.SetResult();
+        await Task.WhenAll(first, second);
+
+        // Assert
+        _httpHandler.AllRegistered.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void SetsUpEnterInTheClassFields_Once()
+    {
+        // Act
+        IRenderedComponent<RegisterLifterDialog> cut = RenderDialog();
+        cut.Render();
+
+        // Assert
+        _context.JSInterop.VerifyInvoke("Kraftresults.setupEnterSubmit").Arguments.ShouldBe(["register-lifter-dialog"]);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -514,7 +576,7 @@ public sealed class RegisterLifterDialogTests : IDisposable
 
         public CreateNominationCommand? Registered => _registered.LastOrDefault();
 
-        public IReadOnlyList<CreateNominationCommand> AllRegistered => _registered;
+        public List<CreateNominationCommand> AllRegistered => _registered;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
