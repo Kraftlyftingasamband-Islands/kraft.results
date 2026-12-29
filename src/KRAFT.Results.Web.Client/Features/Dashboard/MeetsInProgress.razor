@@ -1,0 +1,119 @@
+@using KRAFT.Results.Contracts.Meets
+
+@inject HttpClient HttpClient
+
+@* "Mót í vinnslu" (DOMAIN.md § Meets in progress): the meets that need work now, as the server lists them for the
+   viewer's roles. Left out for other viewers, while it loads, when it fails and when the list is empty. *@
+
+@if (_meets.Count > 0)
+{
+    <section class="meets-in-progress" aria-labelledby="mot-i-vinnslu">
+        <div class="claims-heading">
+            <h2 id="mot-i-vinnslu">Mót í vinnslu</h2>
+        </div>
+        <div class="claim-card">
+            @foreach (MeetInProgress meet in _meets)
+            {
+                <div class="claim-row in-progress-meet" @key="meet.Slug">
+                    <div class="claim-row-text">
+                        <div class="claim-row-title"><a href="@($"/meets/{meet.Slug}")">@meet.Title</a></div>
+                        <div class="claim-row-meta in-progress-meta">
+                            <span class="in-progress-date">@Dates(meet)</span>
+                            <span class="claim-pill @PillClass(meet.Status)">@StatusText(meet)</span>
+                        </div>
+                    </div>
+                    <div class="claim-actions">
+                        @foreach ((string label, string href) in Links(meet))
+                        {
+                            <a class="claim-btn in-progress-link" href="@href">@label</a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<MeetInProgress> _meets = [];
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationState is null)
+        {
+            return;
+        }
+
+        System.Security.Claims.ClaimsPrincipal user = (await AuthenticationState).User;
+
+        if (!user.IsInRole("Admin") && !user.IsInRole("MeetOperator"))
+        {
+            return;
+        }
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.GetAsync(new Uri("/meets/in-progress", UriKind.Relative));
+
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<List<MeetInProgress>>() is List<MeetInProgress> meets)
+            {
+                _meets = meets;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            // The list stays out; the rest of the front page is unaffected.
+        }
+    }
+
+    internal static string Dates(MeetInProgress meet) =>
+        meet.EndDate is DateOnly end
+            ? $"{DisplayFormat.Date(meet.StartDate)} - {DisplayFormat.Date(end)}"
+            : DisplayFormat.Date(meet.StartDate);
+
+    internal static string StatusText(MeetInProgress meet) => meet.Status switch
+    {
+        MeetProgress.Ongoing => "Í gangi",
+        MeetProgress.ResultsMissing => "Úrslit vantar",
+        MeetProgress.ResultsUnpublished => "Úrslit eru ekki birt",
+        MeetProgress.RegistrationClosed => $"Skráningu lauk {DisplayFormat.Date(RegistrationDeadlines.For(meet.StartDate).RegistrationCloses)}",
+        _ => $"Skráning opin til {DisplayFormat.Date(RegistrationDeadlines.For(meet.StartDate).RegistrationCloses)}",
+    };
+
+    private static string? PillClass(MeetProgress status) => status switch
+    {
+        MeetProgress.Ongoing => "claim-pill--count",
+        MeetProgress.ResultsMissing or MeetProgress.ResultsUnpublished => "claim-pill--waiting",
+        _ => null,
+    };
+
+    private static IEnumerable<(string Label, string Href)> Links(MeetInProgress meet)
+    {
+        string root = $"/meets/{meet.Slug}";
+
+        switch (meet.Status)
+        {
+            case MeetProgress.Ongoing when !meet.IsInternational:
+                yield return ("Vigtun", $"{root}/weigh-in");
+
+                foreach (int platform in meet.Platforms)
+                {
+                    yield return ($"Pallur {platform}", $"{root}/platforms/{platform}");
+                }
+
+                break;
+            case MeetProgress.RegistrationClosed:
+                yield return ("Holl og tímar", $"{root}/prepare");
+                break;
+            case MeetProgress.RegistrationOpen:
+                yield return ("Skráningar", $"{root}/registrations");
+                break;
+            default:
+                yield return ("Skrá úrslit", $"{root}/results");
+                break;
+        }
+    }
+}

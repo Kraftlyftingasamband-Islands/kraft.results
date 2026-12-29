@@ -1,0 +1,27 @@
+.in-progress-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+}
+
+/* The row's gap spaces the pill here, so the shared margin before a meta pill is dropped. */
+.in-progress-meta .claim-pill {
+    margin-left: 0;
+}
+
+.in-progress-link {
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .in-progress-link {
+        padding-inline: 0.5rem;
+    }
+}
+
+/* First on the front page, so the heading takes no space above it. */
+.meets-in-progress .claims-heading {
+    margin-block-start: 0;
+}

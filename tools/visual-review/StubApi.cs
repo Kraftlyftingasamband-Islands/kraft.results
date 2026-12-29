@@ -1020,7 +1020,9 @@ app.MapPost("/users/me/answers-seen", () =>
 // The numbers in the menu and the notices on the front page: the club's while the user is a club admin,
 // KRAFT's for the Admin role unless the claims are emptied, and the athlete's unseen answers. The stub verifies no
 // token; it only looks for the Admin role in the caller's unsigned JWT.
-static bool IsAdmin(HttpRequest request)
+static bool IsAdmin(HttpRequest request) => HasRole(request, "Admin");
+
+static bool HasRole(HttpRequest request, string role)
 {
     string[] parts = request.Headers.Authorization.ToString().Replace("Bearer ", string.Empty, StringComparison.Ordinal).Split('.');
     if (parts.Length < 2)
@@ -1030,7 +1032,7 @@ static bool IsAdmin(HttpRequest request)
 
     string payload = parts[1].Replace('-', '+').Replace('_', '/');
     payload = payload.PadRight(payload.Length + ((4 - (payload.Length % 4)) % 4), '=');
-    return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload)).Contains("\"Admin\"", StringComparison.Ordinal);
+    return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload)).Contains($"\"{role}\"", StringComparison.Ordinal);
 }
 
 string WaitingRequests(bool isAdmin)
@@ -1073,6 +1075,25 @@ string Management(string slug, bool isAdmin)
 }
 
 app.MapGet("/meets/{slug}/management", (string slug, HttpRequest request) => Results.Text(Management(slug, IsAdmin(request)), "application/json"));
+
+// "Mót í vinnslu" (GET /meets/in-progress): fixtures/meets-in-progress.json, one meet of each status, for the Admin
+// role; a MeetOperator gets only the meet held today and the one whose registration closed; anyone else 403.
+app.MapGet("/meets/in-progress", (HttpRequest request) =>
+{
+    if (IsAdmin(request))
+    {
+        return Fixture("meets-in-progress.json");
+    }
+
+    if (!HasRole(request, "MeetOperator"))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    System.Text.Json.Nodes.JsonArray meets = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meets-in-progress.json")))!.AsArray();
+    System.Text.Json.Nodes.JsonArray shown = [.. meets.Where(m => (int)m!["status"]! is 0 or 3).Select(m => m!.DeepClone())];
+    return Results.Text(shown.ToJsonString(), "application/json");
+});
 
 app.MapGet("/users/me/waiting-requests", (HttpRequest request) => Results.Text(WaitingRequests(IsAdmin(request)), "application/json"));
 

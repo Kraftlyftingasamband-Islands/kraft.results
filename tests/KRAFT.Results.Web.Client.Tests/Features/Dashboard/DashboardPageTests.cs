@@ -6,6 +6,7 @@ using Bunit;
 using KRAFT.Results.Contracts.Dashboard;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.TeamCompetition;
+using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Web.Client.Features.Dashboard;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
 using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
@@ -198,6 +199,28 @@ public sealed class DashboardPageTests : IDisposable
         _context.Dispose();
     }
 
+    [Fact]
+    public void ShowsTheMeetsInProgressAboveTheWaitingRequests_ForAnAdmin()
+    {
+        // Arrange
+        MeetInProgress meet = new("byrjendamot", "Byrjendamót", new DateOnly(2027, 1, 23), null, false, MeetProgress.Ongoing, [1]);
+        WaitingRequestCounts counts = new(null, new WaitingRequestCount(2, null), string.Empty, []);
+        RegisterHttpClient(MakeSummary(), [meet], counts);
+        _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
+
+        // Act
+        IRenderedComponent<DashboardPage> cut = _context.Render<DashboardPage>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll(".meets-in-progress").Count.ShouldBe(1);
+            cut.FindAll(".waiting-notice").Count.ShouldBe(1);
+        });
+        string markup = cut.Markup;
+        markup.IndexOf("Mót í vinnslu", StringComparison.Ordinal).ShouldBeLessThan(markup.IndexOf("waiting-notice", StringComparison.Ordinal));
+    }
+
     private static MeetSummary MakeMeet(
         string slug,
         string title,
@@ -246,28 +269,45 @@ public sealed class DashboardPageTests : IDisposable
         return _context.Render<DashboardPage>();
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(DashboardSummary summary)
     {
-        DashboardPageMockHandler handler = new(summary);
+        RegisterHttpClient(summary, [], null);
+        _context.AddAuthorization();
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterHttpClient(DashboardSummary summary, IReadOnlyList<MeetInProgress> inProgress, WaitingRequestCounts? counts)
+    {
+        DashboardPageMockHandler handler = new(summary) { InProgress = inProgress, Counts = counts };
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.Services.AddScoped<MyAthleteState>();
         _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
         _context.Services.AddScoped<WaitingRequestsState>();
         _context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-        _context.AddAuthorization();
     }
 
     private sealed class DashboardPageMockHandler(DashboardSummary summary) : HttpMessageHandler
     {
+        internal IReadOnlyList<MeetInProgress> InProgress { get; init; } = [];
+
+        internal WaitingRequestCounts? Counts { get; init; }
+
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
+            HttpContent content = request.RequestUri!.AbsolutePath switch
+            {
+                "/meets/in-progress" => JsonContent.Create(InProgress),
+                "/users/me" => JsonContent.Create(new CurrentUser(null, null, null)),
+                "/users/me/waiting-requests" => JsonContent.Create(Counts),
+                _ => JsonContent.Create(summary),
+            };
+
             HttpResponseMessage response = new(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(summary),
+                Content = content,
             };
             return Task.FromResult(response);
         }
