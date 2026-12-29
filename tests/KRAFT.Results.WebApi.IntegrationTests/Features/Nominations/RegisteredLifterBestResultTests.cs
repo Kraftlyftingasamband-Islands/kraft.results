@@ -137,7 +137,7 @@ public sealed class RegisteredLifterBestResultTests(CollectionFixture fixture) :
     public async Task CountsResultSetInAnotherAgeClass()
     {
         // Arrange
-        string lifter = await CreateLifterAsync();
+        string lifter = await CreateLifterAsync(new DateOnly(MeetOn.Year - 21, 1, 1));
         await CompeteAsync(lifter, MeetOn.AddMonths(-2), ageCategorySlug: "junior");
         string meet = await CreateListedMeetAsync(lifter);
 
@@ -268,10 +268,10 @@ public sealed class RegisteredLifterBestResultTests(CollectionFixture fixture) :
         shown.BestResult.ShouldBeNull();
     }
 
-    private async Task<string> CreateLifterAsync()
+    private async Task<string> CreateLifterAsync(DateOnly? dateOfBirth = null)
     {
         int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
-        return await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        return await NominationTestApi.CreateLifterAsync(_admin, clubId, dateOfBirth);
     }
 
     // An upcoming meet that takes no registrations lists its participations; the lifter is weighed in to the listed class.
