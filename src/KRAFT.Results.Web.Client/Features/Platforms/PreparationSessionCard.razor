@@ -28,6 +28,8 @@
                     <span>Vigtun hefst</span>
                     <input type="time" class="session-time" @bind="_time" @onblur="SaveTimeAsync" />
                 </label>
+                @* Enter in a time field submits a form only when it has a submit button. *@
+                <button type="submit" hidden></button>
             </form>
         </div>
 

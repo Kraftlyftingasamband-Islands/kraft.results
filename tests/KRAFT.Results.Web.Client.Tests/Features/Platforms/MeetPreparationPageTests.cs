@@ -347,6 +347,19 @@ public sealed class MeetPreparationPageTests : IDisposable
     }
 
     [Fact]
+    public void LetsEnterSubmitTheTime()
+    {
+        // Arrange
+        _api.Current = TwoGroupsInOneSession();
+
+        // Act
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+
+        // Assert: browsers submit a form from a time field only when it has a submit button.
+        cut.WaitForAssertion(() => cut.Find(".session form").QuerySelectorAll("button[type=submit]").ShouldHaveSingleItem().HasAttribute("hidden").ShouldBeTrue());
+    }
+
+    [Fact]
     public void SendsNothing_WhenTheTimeIsUnchanged()
     {
         // Arrange

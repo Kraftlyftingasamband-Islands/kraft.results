@@ -13,230 +13,239 @@
       "hasGroups": true
     }
   ],
-  "groups": [
+  "sessions": [
     {
-      "groupId": 1,
+      "sessionId": 1,
       "number": 1,
-      "platformId": 1,
-      "platformNumber": 1,
-      "dayPart": 0,
-      "lifters": [
+      "day": "2025-03-15",
+      "weighInFrom": "2025-03-15T09:00:00",
+      "isWeighInSuggested": false,
+      "weighInTo": "2025-03-15T10:30:00",
+      "startsAt": "2025-03-15T11:00:00",
+      "expectedEnd": "2025-03-15T14:20:00",
+      "groups": [
         {
-          "athleteSlug": "alda-sif-geirsdóttir",
-          "name": "Alda Sif Geirsdóttir",
-          "lotNo": 8,
-          "classKey": "Konur 57 kg",
-          "classLabel": "Konur 57 kg"
+          "groupId": 1,
+          "number": 1,
+          "platformId": 1,
+          "platformNumber": 1,
+          "estimatedStart": null,
+          "lifters": [
+            {
+              "athleteSlug": "alda-sif-geirsdóttir",
+              "name": "Alda Sif Geirsdóttir",
+              "lotNo": 8,
+              "classKey": "Konur 57 kg",
+              "classLabel": "Konur 57 kg"
+            },
+            {
+              "athleteSlug": "bergdís-ólafsdóttir",
+              "name": "Bergdís Ólafsdóttir",
+              "lotNo": 21,
+              "classKey": "Konur 57 kg",
+              "classLabel": "Konur 57 kg"
+            },
+            {
+              "athleteSlug": "diljá-rós-hauksdóttir",
+              "name": "Diljá Rós Hauksdóttir",
+              "lotNo": 15,
+              "classKey": "Konur 63 kg",
+              "classLabel": "Konur 63 kg"
+            },
+            {
+              "athleteSlug": "edda-björk-jónsdóttir",
+              "name": "Edda Björk Jónsdóttir",
+              "lotNo": 3,
+              "classKey": "Konur 63 kg",
+              "classLabel": "Konur 63 kg"
+            },
+            {
+              "athleteSlug": "freyja-pálsdóttir",
+              "name": "Freyja Pálsdóttir",
+              "lotNo": 26,
+              "classKey": "Konur 69 kg",
+              "classLabel": "Konur 69 kg"
+            },
+            {
+              "athleteSlug": "gréta-snorradóttir",
+              "name": "Gréta Snorradóttir",
+              "lotNo": 10,
+              "classKey": "Konur 69 kg",
+              "classLabel": "Konur 69 kg"
+            },
+            {
+              "athleteSlug": "heiða-karlsdóttir",
+              "name": "Heiða Karlsdóttir",
+              "lotNo": 17,
+              "classKey": "Konur 76 kg",
+              "classLabel": "Konur 76 kg"
+            }
+          ]
         },
         {
-          "athleteSlug": "bergdís-ólafsdóttir",
-          "name": "Bergdís Ólafsdóttir",
-          "lotNo": 21,
-          "classKey": "Konur 57 kg",
-          "classLabel": "Konur 57 kg"
-        },
-        {
-          "athleteSlug": "diljá-rós-hauksdóttir",
-          "name": "Diljá Rós Hauksdóttir",
-          "lotNo": 15,
-          "classKey": "Konur 63 kg",
-          "classLabel": "Konur 63 kg"
-        },
-        {
-          "athleteSlug": "edda-björk-jónsdóttir",
-          "name": "Edda Björk Jónsdóttir",
-          "lotNo": 3,
-          "classKey": "Konur 63 kg",
-          "classLabel": "Konur 63 kg"
-        },
-        {
-          "athleteSlug": "freyja-pálsdóttir",
-          "name": "Freyja Pálsdóttir",
-          "lotNo": 26,
-          "classKey": "Konur 69 kg",
-          "classLabel": "Konur 69 kg"
-        },
-        {
-          "athleteSlug": "gréta-snorradóttir",
-          "name": "Gréta Snorradóttir",
-          "lotNo": 10,
-          "classKey": "Konur 69 kg",
-          "classLabel": "Konur 69 kg"
-        },
-        {
-          "athleteSlug": "heiða-karlsdóttir",
-          "name": "Heiða Karlsdóttir",
-          "lotNo": 17,
-          "classKey": "Konur 76 kg",
-          "classLabel": "Konur 76 kg"
+          "groupId": 2,
+          "number": 2,
+          "platformId": 1,
+          "platformNumber": 1,
+          "estimatedStart": "2025-03-15T11:25:00",
+          "lifters": [
+            {
+              "athleteSlug": "andri-steinarsson",
+              "name": "Andri Steinarsson",
+              "lotNo": 4,
+              "classKey": "Karlar 66 kg",
+              "classLabel": "Karlar 66 kg"
+            },
+            {
+              "athleteSlug": "birkir-hauksson",
+              "name": "Birkir Hauksson",
+              "lotNo": 2,
+              "classKey": "Karlar 66 kg",
+              "classLabel": "Karlar 66 kg"
+            },
+            {
+              "athleteSlug": "dagur-elíasson",
+              "name": "Dagur Elíasson",
+              "lotNo": 11,
+              "classKey": "Karlar 66 kg",
+              "classLabel": "Karlar 66 kg"
+            },
+            {
+              "athleteSlug": "hákon-leifsson",
+              "name": "Hákon Leifsson",
+              "lotNo": 1,
+              "classKey": "Karlar 74 kg",
+              "classLabel": "Karlar 74 kg"
+            },
+            {
+              "athleteSlug": "fannar-gíslason",
+              "name": "Fannar Gíslason",
+              "lotNo": 7,
+              "classKey": "Karlar 74 kg",
+              "classLabel": "Karlar 74 kg"
+            },
+            {
+              "athleteSlug": "jökull-pálsson",
+              "name": "Jökull Pálsson",
+              "lotNo": 13,
+              "classKey": "Karlar 74 kg",
+              "classLabel": "Karlar 74 kg"
+            },
+            {
+              "athleteSlug": "kjartan-orri-bjarkason",
+              "name": "Kjartan Orri Bjarkason",
+              "lotNo": 5,
+              "classKey": "Karlar 83 kg",
+              "classLabel": "Karlar 83 kg"
+            },
+            {
+              "athleteSlug": "logi-sverrisson",
+              "name": "Logi Sverrisson",
+              "lotNo": 9,
+              "classKey": "Karlar 83 kg",
+              "classLabel": "Karlar 83 kg"
+            },
+            {
+              "athleteSlug": "magni-þórarinsson",
+              "name": "Magni Þórarinsson",
+              "lotNo": 19,
+              "classKey": "Karlar 83 kg",
+              "classLabel": "Karlar 83 kg"
+            },
+            {
+              "athleteSlug": "nökkvi-rúnarsson",
+              "name": "Nökkvi Rúnarsson",
+              "lotNo": 24,
+              "classKey": "Karlar 83 kg",
+              "classLabel": "Karlar 83 kg"
+            }
+          ]
         }
-      ],
-      "times": {
-        "startsAt": "2025-03-15T11:00:00",
-        "weighInFrom": "2025-03-15T09:00:00",
-        "weighInTo": "2025-03-15T10:30:00"
-      }
+      ]
     },
     {
-      "groupId": 2,
+      "sessionId": 2,
       "number": 2,
-      "platformId": 1,
-      "platformNumber": 1,
-      "dayPart": 0,
-      "lifters": [
+      "day": "2025-03-15",
+      "weighInFrom": "2025-03-15T12:50:00",
+      "isWeighInSuggested": true,
+      "weighInTo": "2025-03-15T14:20:00",
+      "startsAt": "2025-03-15T14:50:00",
+      "expectedEnd": "2025-03-15T17:00:00",
+      "groups": [
         {
-          "athleteSlug": "andri-steinarsson",
-          "name": "Andri Steinarsson",
-          "lotNo": 4,
-          "classKey": "Karlar 66 kg",
-          "classLabel": "Karlar 66 kg"
-        },
-        {
-          "athleteSlug": "birkir-hauksson",
-          "name": "Birkir Hauksson",
-          "lotNo": 2,
-          "classKey": "Karlar 66 kg",
-          "classLabel": "Karlar 66 kg"
-        },
-        {
-          "athleteSlug": "dagur-elíasson",
-          "name": "Dagur Elíasson",
-          "lotNo": 11,
-          "classKey": "Karlar 66 kg",
-          "classLabel": "Karlar 66 kg"
-        },
-        {
-          "athleteSlug": "hákon-leifsson",
-          "name": "Hákon Leifsson",
-          "lotNo": 1,
-          "classKey": "Karlar 74 kg",
-          "classLabel": "Karlar 74 kg"
-        },
-        {
-          "athleteSlug": "fannar-gíslason",
-          "name": "Fannar Gíslason",
-          "lotNo": 7,
-          "classKey": "Karlar 74 kg",
-          "classLabel": "Karlar 74 kg"
-        },
-        {
-          "athleteSlug": "jökull-pálsson",
-          "name": "Jökull Pálsson",
-          "lotNo": 13,
-          "classKey": "Karlar 74 kg",
-          "classLabel": "Karlar 74 kg"
-        },
-        {
-          "athleteSlug": "kjartan-orri-bjarkason",
-          "name": "Kjartan Orri Bjarkason",
-          "lotNo": 5,
-          "classKey": "Karlar 83 kg",
-          "classLabel": "Karlar 83 kg"
-        },
-        {
-          "athleteSlug": "logi-sverrisson",
-          "name": "Logi Sverrisson",
-          "lotNo": 9,
-          "classKey": "Karlar 83 kg",
-          "classLabel": "Karlar 83 kg"
-        },
-        {
-          "athleteSlug": "magni-þórarinsson",
-          "name": "Magni Þórarinsson",
-          "lotNo": 19,
-          "classKey": "Karlar 83 kg",
-          "classLabel": "Karlar 83 kg"
-        },
-        {
-          "athleteSlug": "nökkvi-rúnarsson",
-          "name": "Nökkvi Rúnarsson",
-          "lotNo": 24,
-          "classKey": "Karlar 83 kg",
-          "classLabel": "Karlar 83 kg"
+          "groupId": 3,
+          "number": 3,
+          "platformId": 1,
+          "platformNumber": 1,
+          "estimatedStart": null,
+          "lifters": [
+            {
+              "athleteSlug": "ólafur-breki-jónasson",
+              "name": "Ólafur Breki Jónasson",
+              "lotNo": 6,
+              "classKey": "Karlar 93 kg",
+              "classLabel": "Karlar 93 kg"
+            },
+            {
+              "athleteSlug": "tómas-ingi-hilmarsson",
+              "name": "Tómas Ingi Hilmarsson",
+              "lotNo": 12,
+              "classKey": "Karlar 93 kg",
+              "classLabel": "Karlar 93 kg"
+            },
+            {
+              "athleteSlug": "úlfur-atlason",
+              "name": "Úlfur Atlason",
+              "lotNo": 16,
+              "classKey": "Karlar 93 kg",
+              "classLabel": "Karlar 93 kg"
+            },
+            {
+              "athleteSlug": "sindri-viðarsson",
+              "name": "Sindri Viðarsson",
+              "lotNo": 22,
+              "classKey": "Karlar 93 kg",
+              "classLabel": "Karlar 93 kg"
+            },
+            {
+              "athleteSlug": "ægir-máni-stefánsson",
+              "name": "Ægir Máni Stefánsson",
+              "lotNo": 14,
+              "classKey": "Karlar 105 kg",
+              "classLabel": "Karlar 105 kg"
+            },
+            {
+              "athleteSlug": "viktor-snær-ómarsson",
+              "name": "Viktor Snær Ómarsson",
+              "lotNo": 18,
+              "classKey": "Karlar 105 kg",
+              "classLabel": "Karlar 105 kg"
+            },
+            {
+              "athleteSlug": "þór-einarsson",
+              "name": "Þór Einarsson",
+              "lotNo": 25,
+              "classKey": "Karlar 105 kg",
+              "classLabel": "Karlar 105 kg"
+            },
+            {
+              "athleteSlug": "egill-örn-kristinsson",
+              "name": "Egill Örn Kristinsson",
+              "lotNo": 20,
+              "classKey": "Karlar 120 kg",
+              "classLabel": "Karlar 120 kg"
+            },
+            {
+              "athleteSlug": "ívar-darri-guðmundsson",
+              "name": "Ívar Darri Guðmundsson",
+              "lotNo": 23,
+              "classKey": "Karlar 120+ kg",
+              "classLabel": "Karlar 120+ kg"
+            }
+          ]
         }
-      ],
-      "times": {
-        "startsAt": "2025-03-15T11:45:00",
-        "weighInFrom": "2025-03-15T09:00:00",
-        "weighInTo": "2025-03-15T10:30:00"
-      }
-    },
-    {
-      "groupId": 3,
-      "number": 3,
-      "platformId": 1,
-      "platformNumber": 1,
-      "dayPart": 0,
-      "lifters": [
-        {
-          "athleteSlug": "ólafur-breki-jónasson",
-          "name": "Ólafur Breki Jónasson",
-          "lotNo": 6,
-          "classKey": "Karlar 93 kg",
-          "classLabel": "Karlar 93 kg"
-        },
-        {
-          "athleteSlug": "tómas-ingi-hilmarsson",
-          "name": "Tómas Ingi Hilmarsson",
-          "lotNo": 12,
-          "classKey": "Karlar 93 kg",
-          "classLabel": "Karlar 93 kg"
-        },
-        {
-          "athleteSlug": "úlfur-atlason",
-          "name": "Úlfur Atlason",
-          "lotNo": 16,
-          "classKey": "Karlar 93 kg",
-          "classLabel": "Karlar 93 kg"
-        },
-        {
-          "athleteSlug": "sindri-viðarsson",
-          "name": "Sindri Viðarsson",
-          "lotNo": 22,
-          "classKey": "Karlar 93 kg",
-          "classLabel": "Karlar 93 kg"
-        },
-        {
-          "athleteSlug": "ægir-máni-stefánsson",
-          "name": "Ægir Máni Stefánsson",
-          "lotNo": 14,
-          "classKey": "Karlar 105 kg",
-          "classLabel": "Karlar 105 kg"
-        },
-        {
-          "athleteSlug": "viktor-snær-ómarsson",
-          "name": "Viktor Snær Ómarsson",
-          "lotNo": 18,
-          "classKey": "Karlar 105 kg",
-          "classLabel": "Karlar 105 kg"
-        },
-        {
-          "athleteSlug": "þór-einarsson",
-          "name": "Þór Einarsson",
-          "lotNo": 25,
-          "classKey": "Karlar 105 kg",
-          "classLabel": "Karlar 105 kg"
-        },
-        {
-          "athleteSlug": "egill-örn-kristinsson",
-          "name": "Egill Örn Kristinsson",
-          "lotNo": 20,
-          "classKey": "Karlar 120 kg",
-          "classLabel": "Karlar 120 kg"
-        },
-        {
-          "athleteSlug": "ívar-darri-guðmundsson",
-          "name": "Ívar Darri Guðmundsson",
-          "lotNo": 23,
-          "classKey": "Karlar 120+ kg",
-          "classLabel": "Karlar 120+ kg"
-        }
-      ],
-      "times": {
-        "startsAt": "2025-03-15T13:30:00",
-        "weighInFrom": "2025-03-15T11:30:00",
-        "weighInTo": "2025-03-15T13:00:00"
-      }
+      ]
     }
   ],
   "unplaced": [
@@ -248,8 +257,10 @@
       "classLabel": "Karlar 83 kg"
     }
   ],
-  "startDate": "2025-03-15",
+  "days": [
+    "2025-03-15"
+  ],
   "schedulePublishedAt": null,
   "scheduleUpdatedAt": null,
-  "expectedEnd": "2025-03-15T15:50:00"
+  "expectedEnd": "2025-03-15T17:00:00"
 }

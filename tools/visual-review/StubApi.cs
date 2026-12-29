@@ -222,11 +222,20 @@ app.MapGet("/meets/earlier", () => Fixture("earlier-meets.json"));
 // "Vista" on /meets/create opens a meet the stub serves; the posted meet is not kept.
 app.MapPost("/meets", () => Results.Text("{\"slug\":\"visual-review-meet\"}", "application/json", statusCode: StatusCodes.Status201Created));
 
-// "Birta dagskrá" publishes the schedule until "Hætta við birtingu"; saved times answer 204 and are not kept.
+// "Birta dagskrá" publishes the schedule until "Hætta við birtingu"; saved times and
+// moved groups answer 204 and are not kept. POST /visual-review/sessions/{state} arranges the groups here and on "Dagskrá":
+// "fixture" (as in the files), "one", "two", "two-days" or "untimed".
 bool preparationSchedulePublished = false;
+string sessionState = "fixture";
+app.MapPost("/visual-review/sessions/{state}", (string state) =>
+{
+    sessionState = state;
+    return Results.NoContent();
+});
 app.MapGet("/meets/visual-review-meet/preparation", () =>
 {
     System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meet-preparation.json")))!;
+    SessionArrangement.Apply(root, sessionState);
     if (preparationSchedulePublished)
     {
         root["schedulePublishedAt"] = "2025-03-10T10:00:00";
@@ -245,7 +254,9 @@ app.MapDelete("/meets/visual-review-meet/preparation/schedule/publish", () =>
     preparationSchedulePublished = false;
     return Results.NoContent();
 });
-app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}/times", (int groupId) => Results.NoContent());
+app.MapPut("/meets/visual-review-meet/preparation/sessions/{sessionId:int}", (int sessionId) => Results.NoContent());
+app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}", (int groupId) => Results.NoContent());
+app.MapPost("/meets/visual-review-meet/preparation/groups/proposal", () => Results.NoContent());
 
 // "Pallur 1": the operator screen of a running platform (GET /meets/visual-review-meet/platforms/1 and its stream).
 // "Pallur 2" serves the same state under its own number, so the meet bar's switch between them can be tried.
@@ -793,7 +804,12 @@ app.MapPut("/meets/visual-review-meet", async (HttpRequest request) =>
 
 // Only visual-review-schedule has a published schedule; the other meets answer 404, as the API does for a visitor
 // before publishing.
-app.MapGet("/meets/visual-review-schedule/schedule", () => Fixture("schedule.json"));
+app.MapGet("/meets/visual-review-schedule/schedule", () =>
+{
+    System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "schedule.json")))!;
+    SessionArrangement.Apply(root, sessionState);
+    return Results.Text(root.ToJsonString(), "application/json");
+});
 
 // GET /rankings: a fictional ranking of 40 lifters, paged as the real API pages it. The year is the
 // one asked for, null for 'all', and 2026 standing in for the season year when none is given.
@@ -1396,3 +1412,76 @@ app.MapPost("/visual-review/kennitala/clear", () =>
 app.MapFallback(() => Results.NotFound());
 
 await app.RunAsync();
+
+// Arranges the groups of a preparation or schedule fixture in sessions, with the times the API works out for them in a
+// meet of three lifts (DOMAIN.md § Schedule). Every group has at least six lifters, so no group gets extra minutes.
+internal static class SessionArrangement
+{
+    internal static void Apply(System.Text.Json.Nodes.JsonNode root, string state)
+    {
+        if (state == "fixture")
+        {
+            return;
+        }
+
+        List<System.Text.Json.Nodes.JsonNode> groups = [.. root["sessions"]!.AsArray().SelectMany(s => s!["groups"]!.AsArray()).Select(g => g!.DeepClone())];
+        DateOnly day = DateOnly.Parse((string)root["days"]![0]!, System.Globalization.CultureInfo.InvariantCulture);
+        bool twoDays = state == "two-days";
+        int inFirst = state is "one" or "untimed" ? groups.Count : groups.Count - 1;
+        DateTime first = day.ToDateTime(new TimeOnly(9, 0));
+        System.Text.Json.Nodes.JsonObject firstSession = Session(1, first, false, groups[..inFirst]);
+        System.Text.Json.Nodes.JsonArray sessions = [firstSession];
+
+        if (inFirst < groups.Count)
+        {
+            DateTime second = twoDays ? first.AddDays(1) : ((DateTime)firstSession["expectedEnd"]!).AddMinutes(-90);
+            sessions.Add(Session(2, second, !twoDays, groups[inFirst..]));
+        }
+
+        if (state == "untimed")
+        {
+            foreach (string time in (string[])["weighInFrom", "weighInTo", "startsAt", "expectedEnd"])
+            {
+                firstSession[time] = null;
+            }
+
+            groups.ForEach(g => g["estimatedStart"] = null);
+        }
+
+        root["days"] = twoDays ? new System.Text.Json.Nodes.JsonArray(Iso(day), Iso(day.AddDays(1))) : new System.Text.Json.Nodes.JsonArray(Iso(day));
+
+        if (root["meetSlug"] is not null)
+        {
+            root["expectedEnd"] = sessions[^1]!["expectedEnd"]?.DeepClone();
+        }
+
+        root["sessions"] = sessions;
+    }
+
+    private static System.Text.Json.Nodes.JsonObject Session(int number, DateTime weighInFrom, bool isSuggested, List<System.Text.Json.Nodes.JsonNode> groups)
+    {
+        DateTime start = weighInFrom.AddHours(2);
+        DateTime next = start;
+
+        for (int i = 0; i < groups.Count; i++)
+        {
+            groups[i]["estimatedStart"] = i == 0 ? null : next;
+            next = next.AddMinutes(Math.Round(groups[i]["lifters"]!.AsArray().Count * 3 * 1.1 / 5, MidpointRounding.AwayFromZero) * 5);
+        }
+
+        return new System.Text.Json.Nodes.JsonObject
+        {
+            ["sessionId"] = number,
+            ["number"] = number,
+            ["day"] = Iso(DateOnly.FromDateTime(weighInFrom)),
+            ["weighInFrom"] = weighInFrom,
+            ["isWeighInSuggested"] = isSuggested,
+            ["weighInTo"] = weighInFrom.AddMinutes(90),
+            ["startsAt"] = start,
+            ["expectedEnd"] = start + (3 * (next - start)) + TimeSpan.FromMinutes(groups.Count == 1 ? 40 : 20),
+            ["groups"] = new System.Text.Json.Nodes.JsonArray([.. groups]),
+        };
+    }
+
+    private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+}
