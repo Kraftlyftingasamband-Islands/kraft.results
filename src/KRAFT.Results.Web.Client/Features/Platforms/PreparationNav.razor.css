@@ -15,6 +15,7 @@
     font-family: var(--font-body);
     font-size: var(--text-base);
     font-weight: 600;
+    line-height: normal;
     text-decoration: none;
 }
 
