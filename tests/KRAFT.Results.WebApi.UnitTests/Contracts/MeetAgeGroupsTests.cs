@@ -21,6 +21,26 @@ public sealed class MeetAgeGroupsTests
     }
 
     [Fact]
+    public void Each_GivesEachGroupInGroupOrder()
+    {
+        // Act
+        IReadOnlyList<MeetAgeGroups> each = (MeetAgeGroups.Masters | MeetAgeGroups.Juniors | MeetAgeGroups.Open).Each();
+
+        // Assert
+        each.ShouldBe([MeetAgeGroups.Juniors, MeetAgeGroups.Open, MeetAgeGroups.Masters]);
+    }
+
+    [Fact]
+    public void Each_GivesNothingForNone()
+    {
+        // Act
+        IReadOnlyList<MeetAgeGroups> each = MeetAgeGroups.None.Each();
+
+        // Assert
+        each.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Labels_WhenLimitedToTwoGroups_NamesBothInGroupOrder()
     {
         // Act

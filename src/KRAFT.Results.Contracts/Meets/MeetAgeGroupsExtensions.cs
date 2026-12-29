@@ -28,6 +28,10 @@ public static class MeetAgeGroupsExtensions
     public static IReadOnlyList<string> AgeCategorySlugs(this MeetAgeGroups groups) =>
         [.. Groups.Where(g => groups == MeetAgeGroups.None || groups.HasFlag(g.Group)).SelectMany(g => g.Slugs)];
 
+    // Each group set in the value, in the order juniors, open, masters.
+    public static IReadOnlyList<MeetAgeGroups> Each(this MeetAgeGroups groups) =>
+        [.. Groups.Where(g => groups.HasFlag(g.Group)).Select(g => g.Group)];
+
     public static bool IsValid(this MeetAgeGroups groups) =>
         groups != MeetAgeGroups.None && (groups & ~AllGroups) == 0;
 

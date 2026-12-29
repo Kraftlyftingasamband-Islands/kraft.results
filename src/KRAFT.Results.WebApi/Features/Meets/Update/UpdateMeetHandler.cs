@@ -1,5 +1,6 @@
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Users;
@@ -26,17 +27,56 @@ internal sealed class UpdateMeetHandler
         _httpContextService = httpContextService;
     }
 
-    public async Task<Result> Handle(string slug, UpdateMeetCommand command, CancellationToken cancellationToken)
+    public async Task<(Result Result, IReadOnlyList<AgeGroupInUse> GroupsInUse)> Handle(string slug, UpdateMeetCommand command, CancellationToken cancellationToken)
     {
         Result<User> modifierResult = await _dbContext.GetUserAsync(_httpContextService, cancellationToken);
 
         if (modifierResult.IsFailure)
         {
-            return Result.Failure(modifierResult.Error);
+            return (Result.Failure(modifierResult.Error), []);
         }
 
         User modifier = modifierResult.FromResult();
 
+        MeetAgeGroups? storedGroups = await _dbContext.Set<Meet>()
+            .Where(x => x.Slug == slug)
+            .Select(x => (MeetAgeGroups?)x.AgeGroups)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (storedGroups is null)
+        {
+            _logger.LogWarning("Meet with slug '{Slug}' was not found", slug);
+            return (Result.Failure(MeetErrors.MeetNotFound), []);
+        }
+
+        IReadOnlyList<AgeGroupInUse> groupsInUse = [];
+
+        if ((storedGroups.Value & ~command.AgeGroups) == MeetAgeGroups.None)
+        {
+            // Nothing is removed, so there is no check to guard. A serializable transaction here would range-lock
+            // every meet scanned for duplicates and block other requests until the save commits.
+            Result unguarded = await UpdateAsync(slug, modifier, command, groupsMayBeRemoved: false, inUse => groupsInUse = inUse, cancellationToken);
+            return (unguarded, groupsInUse);
+        }
+
+        // Serializable so no lifter can be saved into a removed group between the check and the save.
+        Result result = await SerializableTransaction.RunAsync(
+            _dbContext,
+            MeetErrors.LiftersChanged,
+            () => UpdateAsync(slug, modifier, command, groupsMayBeRemoved: true, inUse => groupsInUse = inUse, cancellationToken),
+            cancellationToken);
+
+        return (result, groupsInUse);
+    }
+
+    private async Task<Result> UpdateAsync(
+        string slug,
+        User modifier,
+        UpdateMeetCommand command,
+        bool groupsMayBeRemoved,
+        Action<IReadOnlyList<AgeGroupInUse>> reportGroupsInUse,
+        CancellationToken cancellationToken)
+    {
         Meet? meet = await _dbContext.Set<Meet>()
             .Where(x => x.Slug == slug)
             .FirstOrDefaultAsync(cancellationToken);
@@ -47,7 +87,47 @@ internal sealed class UpdateMeetHandler
             return Result.Failure(MeetErrors.MeetNotFound);
         }
 
-        if (await IsDuplicateAsync(slug, command.Title, command.StartDate, cancellationToken))
+        MeetAgeGroups previousGroups = meet.AgeGroups;
+        DateTime previousStartDate = meet.StartDate;
+        Result applied = await ApplyAsync(meet, modifier, command, cancellationToken);
+
+        if (applied.IsFailure)
+        {
+            return applied;
+        }
+
+        MeetAgeGroups removed = previousGroups & ~meet.AgeGroups;
+
+        if (removed != MeetAgeGroups.None && !groupsMayBeRemoved)
+        {
+            _logger.LogWarning("Meet '{Slug}' gained age groups while it was being saved", slug);
+            return Result.Failure(MeetErrors.LiftersChanged);
+        }
+
+        IReadOnlyList<AgeGroupInUse> groupsInUse = await AgeGroupsInUse.FindAsync(_dbContext, meet.MeetId, removed, cancellationToken);
+        reportGroupsInUse(groupsInUse);
+
+        if (groupsInUse.Count > 0)
+        {
+            _logger.LogWarning("Meet '{Slug}' kept its age groups: lifters are in {Groups}", slug, string.Join(", ", groupsInUse.Select(g => g.Group)));
+            return Result.Failure(MeetErrors.AgeGroupInUse);
+        }
+
+        if (meet.StartDate != previousStartDate)
+        {
+            await _resultClubSync.SyncMeetAsync(meet, cancellationToken);
+            await MoveScheduleAsync(meet, meet.StartDate - previousStartDate, cancellationToken);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+
+    // Checks the command and applies it to the tracked meet; nothing is saved here.
+    private async Task<Result> ApplyAsync(Meet meet, User modifier, UpdateMeetCommand command, CancellationToken cancellationToken)
+    {
+        if (await IsDuplicateAsync(meet.Slug, command.Title, command.StartDate, cancellationToken))
         {
             _logger.LogWarning("A meet with the title '{Title}' and start date '{StartDate}' already exists.", command.Title, command.StartDate);
             return Result.Failure(MeetErrors.MeetExists(command.Title, command.StartDate));
@@ -61,9 +141,7 @@ internal sealed class UpdateMeetHandler
             return Result.Failure(MeetErrors.MeetTypeNotFound);
         }
 
-        DateTime previousStartDate = meet.StartDate;
-
-        Result result = meet.Update(
+        return meet.Update(
             modifier,
             category,
             command.Title,
@@ -83,21 +161,6 @@ internal sealed class UpdateMeetHandler
             command.RegistrationOpensOn,
             command.IsChampionship,
             command.AgeGroups);
-
-        if (result.IsFailure)
-        {
-            return result;
-        }
-
-        if (meet.StartDate != previousStartDate)
-        {
-            await _resultClubSync.SyncMeetAsync(meet, cancellationToken);
-            await MoveScheduleAsync(meet, meet.StartDate - previousStartDate, cancellationToken);
-        }
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return Result.Success();
     }
 
     // The groups' times keep their place in the meet's day when the meet moves (DOMAIN.md § Schedule).

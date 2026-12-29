@@ -112,7 +112,7 @@
 
             if (response.StatusCode == HttpStatusCode.Conflict)
             {
-                return SaveResult.Failed("Mót með þessu nafni og dagsetningu er þegar til.");
+                return await ReadConflictAsync(response);
             }
 
             if (response.StatusCode == HttpStatusCode.BadRequest)
@@ -137,6 +137,29 @@
         {
             return SaveResult.Failed("Villa kom upp. Reyndu aftur síðar.");
         }
+    }
+
+    // The body is read once as JSON, since a 409 can be a duplicate meet, a refused age group or a lost race.
+    private static async Task<SaveResult> ReadConflictAsync(HttpResponseMessage response)
+    {
+        AgeGroupInUseResponse? conflict;
+
+        try
+        {
+            conflict = await response.Content.ReadFromJsonAsync<AgeGroupInUseResponse>();
+        }
+        catch (JsonException)
+        {
+            conflict = null;
+        }
+
+        return conflict?.Code switch
+        {
+            ErrorCodes.MeetsAlreadyExists => SaveResult.Failed("Mót með þessu nafni og dagsetningu er þegar til."),
+            ErrorCodes.MeetsAgeGroupInUse when conflict.Groups is { Count: > 0 } groups =>
+                SaveResult.FailedOn(AgeGroupsField.FieldId, AgeGroupsField.InUseMessage(groups)),
+            _ => SaveResult.Failed("Villa kom upp. Reyndu aftur síðar."),
+        };
     }
 
     private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)

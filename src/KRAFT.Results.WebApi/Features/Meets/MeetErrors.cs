@@ -9,7 +9,7 @@ internal static class MeetErrors
 {
     internal const string MeetNotFoundCode = "Meets.NotFound";
 
-    internal const string MeetExistsCode = "Meets.AlreadyExists";
+    internal const string MeetExistsCode = ErrorCodes.MeetsAlreadyExists;
 
     internal const string SlugExistsCode = "Meets.SlugExists";
 
@@ -141,6 +141,14 @@ internal static class MeetErrors
     internal static readonly Error AgeGroupsRequired = new(
         ErrorCodes.MeetsAgeGroupsRequired,
         "A meet must be for at least one age group: juniors, open or masters.");
+
+    internal static readonly Error AgeGroupInUse = new(
+        ErrorCodes.MeetsAgeGroupInUse,
+        "Lifters are in an age group the meet would no longer be for.");
+
+    internal static readonly Error LiftersChanged = new(
+        ErrorCodes.MeetsLiftersChanged,
+        "The meet's lifters changed while it was being saved.");
 
     internal static Error InvalidStartDate(DateOnly startDate) => new(
         "Meets.InvalidStartDate",

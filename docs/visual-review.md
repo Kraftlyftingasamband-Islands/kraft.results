@@ -119,6 +119,7 @@ Capture:
 | `GET /athletes?search=` | with `meetDate`, `fixtures/athlete-search.json` (`AthleteSummary[]`, one lifter with a club, one without); without it, `fixtures/athlete-search-claim.json` (`visual-review-athlete` and a lifter with no birth year); `[]` without a search |
 | `GET /athletes/visual-review-athlete/clubhistory/preview`, `.../{id}/preview`, `.../{id}/removal-preview` | `ClubHistoryChangePreview` with 1, 0 and 2 changed results |
 | `GET /meets/visual-review-meet/preparation` | `fixtures/meet-preparation.json` (`MeetPreparation`, every group timed, `expectedEnd` 15:50, unpublished); `schedulePublishedAt` and `scheduleUpdatedAt` set after `POST /meets/visual-review-meet/preparation/schedule/publish`, cleared by `DELETE` on it |
+| `PUT /meets/visual-review-meet` | 200, nothing kept; a save without "Unglinga" checked answers 409 `Meets.AgeGroupInUse` for five juniors, shown under "Mótið er fyrir" |
 | `PUT /meets/visual-review-meet/preparation/groups/{groupId}/times` | 204, nothing kept |
 | `GET /meets/visual-review-meet/preparation/weigh-in` | `fixtures/meet-weigh-in.json` (`MeetWeighIn`, with the meet's title, powerlifting, two groups and one lifter without a group) |
 | `PUT /meets/visual-review-meet/preparation/weigh-in/{athleteSlug}` | 204, nothing kept; a body weight above 200 answers 409 `Meets.OutsideRegisteredWeightClass` |

@@ -19,7 +19,7 @@ internal static class UpdateMeetEndpoint
             [FromServices] UpdateMeetHandler handler,
             CancellationToken cancellationToken) =>
         {
-            Result result = await handler.Handle(slug, command, cancellationToken);
+            (Result result, IReadOnlyList<AgeGroupInUse> groupsInUse) = await handler.Handle(slug, command, cancellationToken);
 
             return result.Match<IResult>(
                 success: () => TypedResults.Ok(),
@@ -27,6 +27,8 @@ internal static class UpdateMeetEndpoint
                 {
                     MeetErrors.MeetNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     MeetErrors.MeetExistsCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+                    ErrorCodes.MeetsAgeGroupInUse => TypedResults.Conflict(new AgeGroupInUseResponse(error.Code, error.Description, groupsInUse)),
+                    ErrorCodes.MeetsLiftersChanged => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     UserErrors.UserNameClaimMissingCode => TypedResults.Unauthorized(),
                     _ => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                 });

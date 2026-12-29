@@ -6,7 +6,6 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
-using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
@@ -345,19 +344,10 @@ public sealed class ParticipationAgeGroupTests(CollectionFixture fixture) : IAsy
         return (await response.Content.ReadFromJsonAsync<AddParticipantResponse>(CancellationToken.None))!.ParticipationId;
     }
 
-    private async Task SetAgeGroupsAsync(string meetSlug, MeetAgeGroups groups)
-    {
-        MeetDetails meet = (await _admin.GetFromJsonAsync<MeetDetails>($"/meets/{meetSlug}", CancellationToken.None))!;
-        UpdateMeetCommand command = new UpdateMeetCommandBuilder()
-            .WithTitle(meet.Title)
-            .WithStartDate(meet.StartDate)
-            .WithRegistrationOpensOn(meet.RegistrationOpensOn)
-            .WithAgeGroups(groups)
-            .Build();
-
-        HttpResponseMessage response = await _admin.PutAsJsonAsync($"/meets/{meetSlug}", command, CancellationToken.None);
-        response.EnsureSuccessStatusCode();
-    }
+    // PUT /meets/{slug} refuses to remove a group lifters are in, so a stored category outside the meet's groups is
+    // left only by a registration or participation saved in the moment the group was being removed.
+    private async Task SetAgeGroupsAsync(string meetSlug, MeetAgeGroups groups) =>
+        await fixture.ExecuteSqlAsync($"UPDATE Meets SET AgeGroups = {(int)groups} WHERE Slug = {meetSlug}");
 
     private async Task<List<MeetParticipation>> ReadParticipationsAsync(string meetSlug) =>
         (await _admin.GetFromJsonAsync<List<MeetParticipation>>($"/meets/{meetSlug}/participations", CancellationToken.None))!;

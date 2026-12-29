@@ -492,6 +492,123 @@ public sealed class EditMeetPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsDuplicateMessage_WhenApiRefusesDuplicateMeet()
+    {
+        // Arrange
+        RegisterHttpClient(putStatus: HttpStatusCode.Conflict, putErrorCode: ErrorCodes.MeetsAlreadyExists);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#meet-form-error").TextContent.Trim().ShouldBe("Mót með þessu nafni og dagsetningu er þegar til."));
+        cut.FindAll("#age-groups-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsGenericError_WhenApiAnswersAnotherConflict()
+    {
+        // Arrange
+        RegisterHttpClient(putStatus: HttpStatusCode.Conflict, putErrorCode: ErrorCodes.MeetsLiftersChanged);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#meet-form-error").TextContent.Trim().ShouldBe("Villa kom upp. Reyndu aftur síðar."));
+    }
+
+    [Fact]
+    public void ShowsGroupInUseUnderBoxesAndKeepsBoxes_WhenApiRefusesRemovingAGroup()
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Juniors | MeetAgeGroups.Open, putStatus: HttpStatusCode.Conflict, putBody: InUse(new AgeGroupInUse(MeetAgeGroups.Juniors, 5)));
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#age-group-juniors").Change(false);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#age-groups-error").TextContent.Trim()
+            .ShouldBe("5 keppendur eru skráðir sem unglingar. Færðu þá í annan flokk eða fjarlægðu þá fyrst."));
+        cut.Find("#age-groups").GetAttribute("aria-describedby").ShouldBe("age-groups-error");
+        cut.Find("#age-group-juniors").HasAttribute("checked").ShouldBeFalse();
+        cut.Find("#age-group-open").HasAttribute("checked").ShouldBeTrue();
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(MeetAgeGroups.Juniors, 1, "1 keppandi er skráður sem unglingur. Færðu keppandann í annan flokk eða fjarlægðu hann fyrst.")]
+    [InlineData(MeetAgeGroups.Open, 1, "1 keppandi er skráður í opnum flokki. Færðu keppandann í annan flokk eða fjarlægðu hann fyrst.")]
+    [InlineData(MeetAgeGroups.Masters, 1, "1 keppandi er skráður sem öldungur. Færðu keppandann í annan flokk eða fjarlægðu hann fyrst.")]
+    [InlineData(MeetAgeGroups.Open, 5, "5 keppendur eru skráðir í opnum flokki. Færðu þá í annan flokk eða fjarlægðu þá fyrst.")]
+    [InlineData(MeetAgeGroups.Masters, 5, "5 keppendur eru skráðir sem öldungar. Færðu þá í annan flokk eða fjarlægðu þá fyrst.")]
+    [InlineData(MeetAgeGroups.Juniors, 21, "21 keppandi er skráður sem unglingur. Færðu þá í annan flokk eða fjarlægðu þá fyrst.")]
+    [InlineData(MeetAgeGroups.Juniors, 11, "11 keppendur eru skráðir sem unglingar. Færðu þá í annan flokk eða fjarlægðu þá fyrst.")]
+    public void ShowsGroupInUseInSingularOrPlural_WhenApiRefusesRemovingAGroup(MeetAgeGroups group, int athleteCount, string expected)
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters, putStatus: HttpStatusCode.Conflict, putBody: InUse(new AgeGroupInUse(group, athleteCount)));
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#age-groups-error").TextContent.Trim().ShouldBe(expected));
+    }
+
+    [Fact]
+    public void ShowsOneSentencePerGroupInGroupOrder_WhenSeveralGroupsAreInUse()
+    {
+        // Arrange
+        RegisterHttpClient(
+            ageGroups: MeetAgeGroups.Juniors | MeetAgeGroups.Open | MeetAgeGroups.Masters,
+            putStatus: HttpStatusCode.Conflict,
+            putBody: InUse(new AgeGroupInUse(MeetAgeGroups.Masters, 2), new AgeGroupInUse(MeetAgeGroups.Juniors, 1)));
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#age-groups-error").TextContent.Trim()
+            .ShouldBe("1 keppandi er skráður sem unglingur. 2 keppendur eru skráðir sem öldungar. Færðu þá í annan flokk eða fjarlægðu þá fyrst."));
+    }
+
+    [Fact]
+    public void ClearsGroupInUseMessage_WhenABoxChanges()
+    {
+        // Arrange
+        RegisterHttpClient(ageGroups: MeetAgeGroups.Juniors | MeetAgeGroups.Open, putStatus: HttpStatusCode.Conflict, putBody: InUse(new AgeGroupInUse(MeetAgeGroups.Juniors, 5)));
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#age-group-juniors").Change(false);
+        cut.Find("form").Submit();
+        cut.WaitForElement("#age-groups-error");
+
+        // Act
+        cut.Find("#age-group-masters").Change(true);
+
+        // Assert
+        cut.FindAll("#age-groups-error").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void KeepsAgeGroups_WhenTitleChanges()
     {
         // Arrange
@@ -513,11 +630,15 @@ public sealed class EditMeetPageTests : IDisposable
         _context.Dispose();
     }
 
+    private static AgeGroupInUseResponse InUse(params AgeGroupInUse[] groups) =>
+        new(ErrorCodes.MeetsAgeGroupInUse, "Refused.", groups);
+
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null, MeetAgeGroups ageGroups = MeetAgeGroups.Open)
+    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null, MeetAgeGroups ageGroups = MeetAgeGroups.Open, object? putBody = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, registrationOpensOn, isChampionship, putErrorCode, ageGroups, command => _sentCommand = command);
+        object? body = putBody ?? (putErrorCode is null ? null : new ErrorResponse(putErrorCode, "Refused."));
+        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, registrationOpensOn, isChampionship, body, ageGroups, command => _sentCommand = command);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -548,7 +669,7 @@ public sealed class EditMeetPageTests : IDisposable
         HttpStatusCode putStatus,
         DateOnly? registrationOpensOn,
         bool isChampionship,
-        string? putErrorCode,
+        object? putBody,
         MeetAgeGroups ageGroups,
         Action<UpdateMeetCommand> onPut) : HttpMessageHandler
     {
@@ -599,9 +720,9 @@ public sealed class EditMeetPageTests : IDisposable
             if (request.Method == HttpMethod.Put)
             {
                 onPut((await request.Content!.ReadFromJsonAsync<UpdateMeetCommand>(cancellationToken))!);
-                return putErrorCode is null
+                return putBody is null
                     ? new HttpResponseMessage(putStatus)
-                    : new HttpResponseMessage(putStatus) { Content = JsonContent.Create(new ErrorResponse(putErrorCode, "Refused.")) };
+                    : new HttpResponseMessage(putStatus) { Content = JsonContent.Create(putBody, putBody.GetType()) };
             }
 
             if (path.StartsWith("/meets/types", StringComparison.OrdinalIgnoreCase))

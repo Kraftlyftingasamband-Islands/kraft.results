@@ -743,6 +743,15 @@ app.MapPut("/meets/visual-review-meet/preparation/weigh-in/{athleteSlug}", async
         : Results.NoContent();
 });
 
+// The meet form: a save that leaves out juniors answers the refusal for five lifters registered as juniors; any other saves.
+app.MapPut("/meets/visual-review-meet", async (HttpRequest request) =>
+{
+    using System.Text.Json.JsonDocument body = await System.Text.Json.JsonDocument.ParseAsync(request.Body);
+    return (body.RootElement.GetProperty("ageGroups").GetInt32() & 1) == 0
+        ? Results.Text("{\"code\":\"Meets.AgeGroupInUse\",\"description\":\"Lifters are in an age group the meet would no longer be for.\",\"groups\":[{\"group\":1,\"athleteCount\":5}]}", "application/json", statusCode: StatusCodes.Status409Conflict)
+        : Results.Ok();
+});
+
 // Only visual-review-schedule has a published schedule; the other meets answer 404, as the API does for a visitor
 // before publishing.
 app.MapGet("/meets/visual-review-schedule/schedule", () => Fixture("schedule.json"));
