@@ -41,7 +41,7 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
     {
         _api.BaseAddress = new Uri(fixture.ApiBaseUrl);
         HttpResponseMessage login = await _api.PostAsJsonAsync("/users/login", new LoginCommand(TestSeedConstants.User.Username, TestSeedConstants.User.Password));
-        login.EnsureSuccessStatusCode();
+        await EnsureAsync(login);
         AuthenticatedResponse auth = (await login.Content.ReadFromJsonAsync<AuthenticatedResponse>())!;
         _api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
         _meetSlug = await TodayMeetWithTwoPlatformsAsync();
@@ -122,6 +122,16 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
         (await ReadPlatformAsync(1)).Clock.ShouldBeNull();
     }
 
+    // Fails with the API's answer, so a broken setup says which step and why.
+    private static async Task EnsureAsync(HttpResponseMessage response)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            string body = await response.Content.ReadAsStringAsync();
+            throw new InvalidOperationException($"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri?.AbsolutePath} answered {(int)response.StatusCode}: {body}");
+        }
+    }
+
     private static string KennitalaFor(DateOnly dateOfBirth)
     {
         string middle = RandomNumberGenerator.GetInt32(0, 1000).ToString("D3", CultureInfo.InvariantCulture);
@@ -146,8 +156,8 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
     // in a group of a second platform, then moves the meet to today and weighs both in.
     private async Task<string> TodayMeetWithTwoPlatformsAsync()
     {
-        HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(4).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
-        club.EnsureSuccessStatusCode();
+        HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
+        await EnsureAsync(club);
         int clubId = int.Parse(club.Headers.Location!.ToString().TrimStart('/'), CultureInfo.InvariantCulture);
 
         HttpResponseMessage created = await _api.PostAsJsonAsync("/meets", new CreateMeetCommand(
@@ -157,7 +167,7 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
             EndDate: Today.AddDays(30),
             RegistrationOpensOn: Today.AddDays(-1),
             AgeGroups: MeetAgeGroups.Open));
-        created.EnsureSuccessStatusCode();
+        await EnsureAsync(created);
         string meet = created.Headers.Location!.ToString().TrimStart('/');
 
         List<(string Slug, decimal Limit)> lifters = [];
@@ -167,27 +177,27 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
             string slug = await CreateLifterAsync(clubId);
             NominationCandidateCheck check = (await _api.GetFromJsonAsync<NominationCandidateCheck>($"/meets/{meet}/nominations/check?athlete={slug}"))!;
             NominationWeightCategoryOption weightCategory = check.Options.Single(o => o.Slug == "open").WeightCategories[0];
-            (await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId))).EnsureSuccessStatusCode();
+            await EnsureAsync(await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId)));
             lifters.Add((slug, decimal.Parse(weightCategory.Title, CultureInfo.InvariantCulture)));
         }
 
         await MoveMeetAsync(meet, startsInDays: 10);
-        (await _api.PostAsync(new Uri($"/meets/{meet}/preparation/lots", UriKind.Relative), null)).EnsureSuccessStatusCode();
-        (await _api.PostAsync(new Uri($"/meets/{meet}/preparation/groups/proposal", UriKind.Relative), null)).EnsureSuccessStatusCode();
-        (await _api.PostAsync(new Uri($"/meets/{meet}/preparation/platforms", UriKind.Relative), null)).EnsureSuccessStatusCode();
+        await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/lots", UriKind.Relative), null));
+        await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/groups/proposal", UriKind.Relative), null));
+        await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/platforms", UriKind.Relative), null));
         MeetPreparation preparation = (await _api.GetFromJsonAsync<MeetPreparation>($"/meets/{meet}/preparation"))!;
         int secondPlatformId = preparation.Platforms.Single(p => p.Number == 2).PlatformId;
         HttpResponseMessage added = await _api.PostAsJsonAsync($"/meets/{meet}/preparation/groups", new AddGroupCommand(secondPlatformId));
-        added.EnsureSuccessStatusCode();
+        await EnsureAsync(added);
         int groupId = await added.Content.ReadFromJsonAsync<int>();
-        (await _api.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[1].Slug], groupId))).EnsureSuccessStatusCode();
+        await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[1].Slug], groupId)));
 
         await MoveMeetAsync(meet, startsInDays: 0);
 
         foreach ((string slug, decimal limit) in lifters)
         {
             WeighInCommand weighIn = new(limit - 1m, [new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m), new Opener(Discipline.Deadlift, 120m)], RackSettings.None);
-            (await _api.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", weighIn)).EnsureSuccessStatusCode();
+            await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", weighIn));
         }
 
         return meet;
@@ -203,7 +213,7 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
             EndDate: Today.AddDays(startsInDays),
             RegistrationOpensOn: Today.AddDays(startsInDays - 30),
             AgeGroups: details.AgeGroups);
-        (await _api.PutAsJsonAsync($"/meets/{meet}", command)).EnsureSuccessStatusCode();
+        await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}", command));
     }
 
     // An adult lifter of the club for two years, with a kennitala that matches the date of birth.
@@ -213,11 +223,11 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
         string firstName = $"Pall{Letters(6)}";
         string lastName = $"Lyftari{Letters(6)}";
         CreateAthleteCommand command = new(firstName, lastName, TestSeedConstants.Country.Code, clubId, born, "m", Today.AddYears(-2));
-        (await _api.PostAsJsonAsync("/athletes", command)).EnsureSuccessStatusCode();
+        await EnsureAsync(await _api.PostAsJsonAsync("/athletes", command));
         List<AthleteSummary> athletes = (await _api.GetFromJsonAsync<List<AthleteSummary>>("/athletes"))!;
         string slug = athletes.First(a => a.Name == $"{firstName} {lastName}").Slug!;
         _athleteSlugs.Add(slug);
-        (await _api.PutAsJsonAsync($"/athletes/{slug}/kennitala", new SetAthleteKennitalaCommand(KennitalaFor(born)))).EnsureSuccessStatusCode();
+        await EnsureAsync(await _api.PutAsJsonAsync($"/athletes/{slug}/kennitala", new SetAthleteKennitalaCommand(KennitalaFor(born))));
         return slug;
     }
 }
