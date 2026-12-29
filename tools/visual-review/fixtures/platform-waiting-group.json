@@ -1,0 +1,159 @@
+[
+  {
+    "groupNumber": 2,
+    "dayPart": 0,
+    "discipline": 1,
+    "rows": [
+      {
+        "participationId": 3001,
+        "lotNo": 21,
+        "name": "Hekla Skissudóttir",
+        "attempts": [
+          {
+            "round": 1,
+            "weight": 90,
+            "good": null,
+            "skipped": false
+          },
+          {
+            "round": 2,
+            "weight": null,
+            "good": null,
+            "skipped": false
+          },
+          {
+            "round": 3,
+            "weight": null,
+            "good": null,
+            "skipped": false
+          }
+        ],
+        "settings": {
+          "squatRackHeight": 10,
+          "squatRackPosition": 0,
+          "squatNote": null,
+          "benchRackHeight": null,
+          "benchSafetyHeight": null,
+          "benchBlocksCm": null,
+          "benchNote": null
+        },
+        "withdrawn": false,
+        "marked": [],
+        "openers": [
+          {
+            "discipline": 1,
+            "weight": 90
+          },
+          {
+            "discipline": 2,
+            "weight": 55
+          },
+          {
+            "discipline": 3,
+            "weight": 105
+          }
+        ]
+      },
+      {
+        "participationId": 3002,
+        "lotNo": 23,
+        "name": "Logi Mátason",
+        "attempts": [
+          {
+            "round": 1,
+            "weight": 165.25,
+            "good": null,
+            "skipped": false
+          },
+          {
+            "round": 2,
+            "weight": null,
+            "good": null,
+            "skipped": false
+          },
+          {
+            "round": 3,
+            "weight": null,
+            "good": null,
+            "skipped": false
+          }
+        ],
+        "settings": {
+          "squatRackHeight": 10,
+          "squatRackPosition": 0,
+          "squatNote": null,
+          "benchRackHeight": null,
+          "benchSafetyHeight": null,
+          "benchBlocksCm": null,
+          "benchNote": null
+        },
+        "withdrawn": false,
+        "marked": [],
+        "openers": [
+          {
+            "discipline": 1,
+            "weight": 165.25
+          },
+          {
+            "discipline": 2,
+            "weight": 110
+          },
+          {
+            "discipline": 3,
+            "weight": 190
+          }
+        ]
+      },
+      {
+        "participationId": 3003,
+        "lotNo": 26,
+        "name": "Sif Reyndar",
+        "attempts": [
+          {
+            "round": 1,
+            "weight": null,
+            "good": null,
+            "skipped": false
+          },
+          {
+            "round": 2,
+            "weight": null,
+            "good": null,
+            "skipped": false
+          },
+          {
+            "round": 3,
+            "weight": null,
+            "good": null,
+            "skipped": false
+          }
+        ],
+        "settings": {
+          "squatRackHeight": 10,
+          "squatRackPosition": 0,
+          "squatNote": null,
+          "benchRackHeight": null,
+          "benchSafetyHeight": null,
+          "benchBlocksCm": null,
+          "benchNote": null
+        },
+        "withdrawn": false,
+        "marked": [],
+        "openers": [
+          {
+            "discipline": 1,
+            "weight": null
+          },
+          {
+            "discipline": 2,
+            "weight": 60
+          },
+          {
+            "discipline": 3,
+            "weight": 110
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -252,7 +252,8 @@ app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}/times", (
 // The lifter's minute started 18 seconds ago and Dagur's next-weight minute 22 seconds ago. Presses answer 204 and change
 // nothing. POST /visual-review/platform/offline/true refuses the stream with 503, so the screen shows the connection lost.
 // POST /visual-review/platform/group/2 moves the platform on to holl 2, so holl 1's lifters are listed under the table
-// for correcting (platform-other-groups.json); /1 brings it back. A reload shows the change.
+// for correcting (platform-other-groups.json); /1 brings it back. With holl 1 lifting, holl 2 waits under the table
+// (platform-waiting-group.json), with Sif Reyndar's opener missing. A reload shows the change.
 bool platformOffline = false;
 int platformGroup = 1;
 
@@ -264,16 +265,12 @@ string PlatformState(int number = 1)
         .Replace("__BAR_READY__", now.AddSeconds(-18).ToString("O"), StringComparison.Ordinal)
         .Replace("__MARKED__", now.AddSeconds(-22).ToString("O"), StringComparison.Ordinal);
 
-    if (platformGroup == 1 && number == 1)
-    {
-        return state;
-    }
-
     System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(state)!;
     root["platformNumber"] = number;
 
     if (platformGroup == 1)
     {
+        root["otherGroups"] = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "platform-waiting-group.json")));
         return root.ToJsonString();
     }
 

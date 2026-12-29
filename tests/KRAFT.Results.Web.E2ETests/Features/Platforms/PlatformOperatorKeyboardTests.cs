@@ -203,6 +203,71 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     }
 
     // Fails with the API's answer, so a broken setup says which step and why.
+    [Fact]
+    public async Task Enter_InAnAttemptFieldOfTheDialog_SavesThatFieldOnly()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        await page.Keyboard.PressAsync("g");
+        await Expect(page.Locator("button.op-at-edit")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await page.Locator(".op-table .op-link").First.ClickAsync();
+        ILocator benchOpener = page.Locator("input[aria-label='Bekkpressa, opnun']");
+        await benchOpener.FillAsync("60");
+        ILocator attempt = page.Locator("input[aria-label='Þyngd 1. tilraunar']");
+        await attempt.FillAsync("102,5");
+
+        // Act
+        await attempt.PressAsync("Enter");
+
+        // Assert
+        await Expect(page.Locator("dialog[open]")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        PlatformTableRow row = await WaitForRowAsync(r => r.Marked.Any(m => m.Weight == 102.5m));
+        row.Openers.Single(o => o.Discipline == Discipline.Bench).Weight.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Enter_InAnOpenerFieldOfTheDialog_SavesThatFieldOnly()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        await page.Locator(".op-table .op-link").First.ClickAsync();
+        ILocator benchOpener = page.Locator("input[aria-label='Bekkpressa, opnun']");
+        await benchOpener.FillAsync("60");
+
+        // Act
+        await benchOpener.PressAsync("Enter");
+
+        // Assert
+        PlatformTableRow row = await WaitForRowAsync(r => r.Openers.Any(o => o.Discipline == Discipline.Bench && o.Weight == 60m));
+        row.Attempts[0].Weight.ShouldBe(100m);
+        await Expect(page.Locator("dialog[open]")).ToHaveCountAsync(1);
+    }
+
+    [Fact]
+    public async Task G_TypedInTheDialog_MarksNothing()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        await page.Locator(".op-table .op-link").First.ClickAsync();
+        ILocator benchOpener = page.Locator("input[aria-label='Bekkpressa, opnun']");
+
+        // Act
+        await benchOpener.PressAsync("g");
+
+        // Assert
+        await Expect(benchOpener).ToHaveValueAsync("g");
+        (await ReadPlatformAsync()).Table.Single().Attempts[0].Good.ShouldBeNull();
+    }
+
     private static async Task EnsureAsync(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)
@@ -234,6 +299,23 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         _meetSlug ??= await TodayMeetAsync(lifters: 1);
         await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meetSlug}/platforms/1");
         await Expect(page.Locator(".op-start")).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
+    private async Task<PlatformTableRow> WaitForRowAsync(Func<PlatformTableRow, bool> saved)
+    {
+        for (int i = 0; i < 50; i++)
+        {
+            PlatformTableRow row = (await ReadPlatformAsync()).Table.Single();
+
+            if (saved(row))
+            {
+                return row;
+            }
+
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException("The weight was not saved.");
     }
 
     private async Task<PlatformState> ReadPlatformAsync() =>

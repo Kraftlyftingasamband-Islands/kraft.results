@@ -51,6 +51,13 @@ function onKeyDown(event) {
     const weightField = target instanceof HTMLInputElement && target.hasAttribute("data-weight") ? target : null;
 
     if (target && target.closest("dialog")) {
+        // The dialog takes only Enter, in its attempt and opener fields.
+        if (key === "Enter" && target instanceof HTMLInputElement && target.hasAttribute("data-dialog-weight")) {
+            event.preventDefault();
+            if (!event.repeat && !isOffline()) {
+                page.invokeMethodAsync("SaveDialogWeightAsync", target.dataset.dialogWeight, target.value);
+            }
+        }
         return;
     }
 
