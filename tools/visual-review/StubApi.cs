@@ -1034,6 +1034,34 @@ string WaitingRequests(bool isAdmin)
     return $"{{\"club\":{club},\"kraft\":{kraft},\"revision\":\"{LiveRevision()}\",\"answers\":{Answers()}}}";
 }
 
+// The meet bar (GET /meets/{slug}/management) by the Admin role in the token, as the API would answer on 29.12.2026:
+// the past meets give an admin "Skrá úrslit" and "Breyta" (with "Skráningar" where lifters were registered), the
+// upcoming domestic ones also "Skráningar", "Holl og tímar" and "Vigtun", and the live meet "Pallur 1" and "Pallur 2".
+// Others get no links, except a club admin (/visual-review/club-admin/1) on a domestic meet with an opening date.
+(bool Registrations, bool Preparation, int[] Platforms) AdminManagement(string slug) => slug switch
+{
+    "visual-review-meet" => (true, false, []),
+    "visual-review-upcoming" or "visual-review-registered" or "visual-review-schedule" => (true, true, []),
+    "visual-review-live" => (false, true, [1, 2]),
+    _ => (false, false, []),
+};
+
+string Management(string slug, bool isAdmin)
+{
+    bool clubOwn = clubAdminState != 0 && slug is "visual-review-upcoming" or "visual-review-registered" or "visual-review-schedule";
+    (bool registrations, bool preparation, int[] platforms) = isAdmin ? AdminManagement(slug) : (clubOwn, false, []);
+    return new System.Text.Json.Nodes.JsonObject
+    {
+        ["showsRegistrations"] = registrations,
+        ["showsPreparation"] = preparation,
+        ["platforms"] = new System.Text.Json.Nodes.JsonArray([.. platforms.Select(n => (System.Text.Json.Nodes.JsonNode?)n)]),
+        ["showsResultsEntry"] = isAdmin,
+        ["showsEdit"] = isAdmin,
+    }.ToJsonString();
+}
+
+app.MapGet("/meets/{slug}/management", (string slug, HttpRequest request) => Results.Text(Management(slug, IsAdmin(request)), "application/json"));
+
 app.MapGet("/users/me/waiting-requests", (HttpRequest request) => Results.Text(WaitingRequests(IsAdmin(request)), "application/json"));
 
 // The live numbers: one event at once, then one each time /visual-review/live/{state} changes the revision.
