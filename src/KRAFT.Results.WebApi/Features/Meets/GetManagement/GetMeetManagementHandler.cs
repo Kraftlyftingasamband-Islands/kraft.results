@@ -38,8 +38,8 @@ internal sealed class GetMeetManagementHandler(ResultsDbContext dbContext, IHttp
         MeetDays days = meet.Days;
         bool operates = isAdmin || httpContextService.IsInRole(MeetOperatorAccess.MeetOperatorRole);
 
-        IReadOnlyList<int> platforms = operates && days.IsOngoingOn(today)
-            ? await dbContext.PlatformsWithGroup(meet.MeetId).Select(p => p.Number).ToListAsync(cancellationToken)
+        IReadOnlyList<int> platforms = operates
+            ? await dbContext.PlatformLinksAsync(meet.MeetId, days, today, cancellationToken)
             : [];
 
         return new MeetManagement(
