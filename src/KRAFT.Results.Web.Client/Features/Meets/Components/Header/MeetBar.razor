@@ -1,0 +1,65 @@
+@using KRAFT.Results.Contracts.Meets
+
+@inject HttpClient HttpClient
+
+@* The meet bar (DOMAIN.md § Meet bar): links to the meet's work pages the server says the viewer may open today.
+   The client compares no dates or roles. Left out while the answer loads, when it fails, and when "Mótssíða"
+   would be the only link. *@
+
+@if (_links.Count > 0)
+{
+    <nav class="meet-bar" aria-label="Mótið">
+        @foreach (MeetBarLink link in _links)
+        {
+            <a class="meet-bar-link" href="@link.Href" aria-current="@(link.IsCurrent(Current, CurrentPlatform) ? "page" : null)">@link.Label</a>
+        }
+    </nav>
+}
+
+@code {
+    private IReadOnlyList<MeetBarLink> _links = [];
+    private string? _loadedSlug;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Slug { get; set; }
+
+    [Parameter, EditorRequired]
+    public MeetBarPage Current { get; set; }
+
+    // The number of the platform whose page is current, with Current set to Platform.
+    [Parameter]
+    public int? CurrentPlatform { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedSlug == Slug)
+        {
+            return;
+        }
+
+        _loadedSlug = Slug;
+        _links = [];
+
+        if (AuthenticationState is null || (await AuthenticationState).User.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.GetAsync(new Uri($"/meets/{Uri.EscapeDataString(Slug)}/management", UriKind.Relative));
+
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<MeetManagement>() is MeetManagement management)
+            {
+                _links = MeetBarLink.For(Slug, management);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            // The bar stays out; the rest of the page is unaffected.
+        }
+    }
+}

@@ -27,7 +27,8 @@ internal sealed class MeetDetailsPageMockHandler(
     bool showsRegistrations = false,
     List<MeetRegisteredLifter>? registeredLifters = null,
     List<AwaitingWeighInLifter>? awaitingWeighIn = null,
-    MeetSchedule? schedule = null) : HttpMessageHandler
+    MeetSchedule? schedule = null,
+    MeetManagement? management = null) : HttpMessageHandler
 {
     private readonly MeetDetails _meet = new(
         MeetId: 1,
@@ -108,6 +109,13 @@ internal sealed class MeetDetailsPageMockHandler(
             return schedule is null
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(schedule) };
+        }
+
+        if (path.EndsWith("/management", StringComparison.OrdinalIgnoreCase))
+        {
+            return management is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(management) };
         }
 
         if (path.EndsWith("/team-points", StringComparison.OrdinalIgnoreCase))

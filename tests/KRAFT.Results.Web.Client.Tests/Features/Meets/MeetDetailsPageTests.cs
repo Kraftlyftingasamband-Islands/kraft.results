@@ -298,16 +298,16 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsAdminButtonsInHeaderCard_WhenAdmin()
+    public void ShowsOnlyTheDeleteButtonInHeaderCard_WhenAdmin()
     {
         // Arrange
-        RegisterHttpClient(isAdmin: true);
+        RegisterHttpClient(isAdmin: true, management: new MeetManagement(true, true, [], true, true));
 
         // Act
         IRenderedComponent<MeetDetailsPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll(".meet-header .admin-actions .btn-action").Count.ShouldBe(3));
+        cut.WaitForAssertion(() => cut.FindAll(".meet-header .admin-actions .btn-action").ShouldHaveSingleItem().GetAttribute("aria-label").ShouldBe("Eyða móti"));
     }
 
     [Fact]
@@ -970,8 +970,7 @@ public sealed class MeetDetailsPageTests : IDisposable
     public void ShowsResultsEntryLinkToEntryPage_WhenAdmin()
     {
         // Arrange
-        RegisterHttpClient();
-        _context.AddAuthorization().SetRoles("Admin");
+        RegisterHttpClient(isAdmin: true, management: new MeetManagement(false, false, [], true, true));
 
         // Act
         IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
@@ -980,10 +979,39 @@ public sealed class MeetDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() =>
         {
-            IElement link = cut.Find(".admin-actions a[aria-label='Skrá úrslit']");
-            link.TextContent.Trim().ShouldBe("Skrá úrslit");
+            IElement link = cut.FindAll("nav.meet-bar a").Single(a => a.TextContent == "Skrá úrslit");
             link.GetAttribute("href").ShouldBe("/meets/test-meet/results");
         });
+        cut.FindAll(".meet-header a[href='/meets/test-meet/results']").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsTheMeetBarFirst_WithTheMeetPageAsCurrent()
+    {
+        // Arrange
+        RegisterHttpClient(isAdmin: true, management: new MeetManagement(true, false, [], true, true));
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("nav.meet-bar a[aria-current='page']").TextContent.ShouldBe("Mótssíða"));
+        IElement bar = cut.Find("nav.meet-bar");
+        bar.NextElementSibling.ShouldNotBeNull().ClassList.ShouldContain("meet-header");
+    }
+
+    [Fact]
+    public void LeavesOutTheMeetBar_WhenTheMeetPageWouldBeItsOnlyLink()
+    {
+        // Arrange
+        RegisterHttpClient(isSignedIn: true, management: new MeetManagement(false, false, [], false, false));
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-header").ShouldNotBeNull());
+        cut.FindAll("nav.meet-bar").ShouldBeEmpty();
     }
 
     [Fact]
@@ -1687,7 +1715,8 @@ public sealed class MeetDetailsPageTests : IDisposable
         bool isRegistrationOpen = false,
         bool showsRegistrations = false,
         List<MeetRegisteredLifter>? registeredLifters = null,
-        bool isSignedIn = false)
+        bool isSignedIn = false,
+        MeetManagement? management = null)
     {
         MeetDetailsPageMockHandler handler = new(
             participations ?? [],
@@ -1706,7 +1735,8 @@ public sealed class MeetDetailsPageTests : IDisposable
             ageGroups,
             isRegistrationOpen: isRegistrationOpen,
             showsRegistrations: showsRegistrations,
-            registeredLifters: registeredLifters);
+            registeredLifters: registeredLifters,
+            management: management);
 
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);

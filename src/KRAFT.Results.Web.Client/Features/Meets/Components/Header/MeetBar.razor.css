@@ -1,0 +1,46 @@
+/* SectionNav's look without its sticky position. The links stay on one line and the bar scrolls sideways
+   when they do not fit, so the page itself never does. */
+.meet-bar {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding-block: 0.75rem;
+    margin-block-end: 1rem;
+    background-color: var(--color-bg);
+    border-block-end: 1px solid var(--color-border);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.meet-bar-link {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding-block: 0.25rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    text-decoration: none;
+    border-block-end: 2px solid transparent;
+}
+
+.meet-bar-link:hover {
+    color: var(--color-primary);
+}
+
+.meet-bar-link[aria-current="page"] {
+    color: var(--color-primary);
+    border-block-end-color: var(--color-primary);
+}
+
+@media (max-width: 600px) {
+    .meet-bar {
+        gap: 1rem;
+    }
+
+    .meet-bar-link {
+        letter-spacing: 0.02em;
+    }
+}
