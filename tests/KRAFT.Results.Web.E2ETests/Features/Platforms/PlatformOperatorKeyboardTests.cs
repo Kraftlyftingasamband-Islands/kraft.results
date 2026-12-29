@@ -210,8 +210,9 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await using IAsyncDisposable contextGuard = context;
         await fixture.LoginAsync(page);
         await OpenPlatformAsync(page);
+        await OpenFieldAsync(page);
         await page.Keyboard.PressAsync("g");
-        await Expect(page.Locator("button.op-at-edit")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("input[data-table-weight]")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await page.Locator(".op-table .op-link").First.ClickAsync();
         ILocator benchOpener = page.Locator("input[aria-label='Bekkpressa, opnun']");
         await benchOpener.FillAsync("60");
@@ -235,6 +236,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await using IAsyncDisposable contextGuard = context;
         await fixture.LoginAsync(page);
         await OpenPlatformAsync(page);
+        await OpenFieldAsync(page);
         await page.Locator(".op-table .op-link").First.ClickAsync();
         ILocator benchOpener = page.Locator("input[aria-label='Bekkpressa, opnun']");
         await benchOpener.FillAsync("60");
@@ -256,6 +258,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await using IAsyncDisposable contextGuard = context;
         await fixture.LoginAsync(page);
         await OpenPlatformAsync(page);
+        await OpenFieldAsync(page);
         await page.Locator(".op-table .op-link").First.ClickAsync();
         ILocator benchOpener = page.Locator("input[aria-label='Bekkpressa, opnun']");
         await benchOpener.FillAsync(string.Empty);
@@ -287,6 +290,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     private static string Letters(int count) =>
         new([.. Enumerable.Range(0, count).Select(_ => (char)('a' + RandomNumberGenerator.GetInt32(0, 26)))]);
 
+    // The key module focuses the field, so once it has focus the page's keys work; before that a pressed key is lost.
     private static async Task<ILocator> OpenFieldAsync(IPage page)
     {
         await page.Locator("button.op-at-edit").First.ClickAsync();
