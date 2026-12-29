@@ -271,6 +271,25 @@ public sealed class EditMeetPageTests : IDisposable
     }
 
     [Fact]
+    public void SuggestsNoEarlierMeets_WhileTheNameIsTyped()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("#title").Input("Test");
+
+        // Assert
+        cut.FindAll("[role='listbox']").ShouldBeEmpty();
+        cut.Find("#title").HasAttribute("role").ShouldBeFalse();
+        cut.Find("#title").HasAttribute("aria-expanded").ShouldBeFalse();
+        _context.JSInterop.VerifyNotInvoke("Kraftresults.setupComboboxInput");
+    }
+
+    [Fact]
     public void LeavesWithoutAsking_AfterSuccessfulSave()
     {
         // Arrange

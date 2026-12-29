@@ -217,6 +217,7 @@ app.MapGet("/images/{file}", async (string file, int width, int height, Cancella
 });
 
 app.MapGet("/meets/types", () => Fixture("meet-types.json"));
+app.MapGet("/meets/earlier", () => Fixture("earlier-meets.json"));
 
 // "Vista" on /meets/create opens a meet the stub serves; the posted meet is not kept.
 app.MapPost("/meets", () => Results.Text("{\"slug\":\"visual-review-meet\"}", "application/json", statusCode: StatusCodes.Status201Created));

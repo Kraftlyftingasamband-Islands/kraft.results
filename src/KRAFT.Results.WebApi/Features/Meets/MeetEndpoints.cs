@@ -4,6 +4,7 @@ using KRAFT.Results.WebApi.Features.Meets.Delete;
 using KRAFT.Results.WebApi.Features.Meets.DeleteAttempt;
 using KRAFT.Results.WebApi.Features.Meets.Get;
 using KRAFT.Results.WebApi.Features.Meets.GetDetails;
+using KRAFT.Results.WebApi.Features.Meets.GetEarlier;
 using KRAFT.Results.WebApi.Features.Meets.GetInProgress;
 using KRAFT.Results.WebApi.Features.Meets.GetManagement;
 using KRAFT.Results.WebApi.Features.Meets.GetMeetStream;
@@ -33,6 +34,7 @@ internal static class MeetEndpoints
         group.MapAddParticipantEndpoint();
         group.MapCreateMeetEndpoint();
         group.MapGetMeetTypesEndpoint();
+        group.MapGetEarlierMeetsEndpoint();
         group.MapGetMeetOverviewEndpoint();
         group.MapGetMeetsInProgressEndpoint();
         group.MapGetMeetYearsEndpoint();

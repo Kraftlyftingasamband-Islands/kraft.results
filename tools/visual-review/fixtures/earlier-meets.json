@@ -1,0 +1,7 @@
+[
+  { "title": "Íslandsmeistaramót í bekkpressu", "startDate": "2027-01-09", "meetTypeId": 2, "resultModeId": 1, "isRaw": false, "isInternational": false, "isChampionship": true, "calcPlaces": true, "recordsPossible": true, "isInTeamCompetition": true, "showTeamPoints": true },
+  { "title": "Íslandsmeistaramót í klassískum kraftlyftingum", "startDate": "2026-10-24", "meetTypeId": 1, "resultModeId": 1, "isRaw": true, "isInternational": false, "isChampionship": true, "calcPlaces": true, "recordsPossible": true, "isInTeamCompetition": true, "showTeamPoints": true },
+  { "title": "Norðurlandamót í kraftlyftingum", "startDate": "2026-09-19", "meetTypeId": 1, "resultModeId": 1, "isRaw": false, "isInternational": true, "isChampionship": false, "calcPlaces": true, "recordsPossible": true, "isInTeamCompetition": false, "showTeamPoints": false },
+  { "title": "Íslandsmeistaramót unglinga í klassískum kraftlyftingum", "startDate": "2026-03-07", "meetTypeId": 1, "resultModeId": 1, "isRaw": true, "isInternational": false, "isChampionship": true, "calcPlaces": true, "recordsPossible": true, "isInTeamCompetition": true, "showTeamPoints": true },
+  { "title": "Bikarmót í kraftlyftingum", "startDate": "2025-11-15", "meetTypeId": 1, "resultModeId": 1, "isRaw": false, "isInternational": false, "isChampionship": true, "calcPlaces": true, "recordsPossible": true, "isInTeamCompetition": true, "showTeamPoints": true }
+]

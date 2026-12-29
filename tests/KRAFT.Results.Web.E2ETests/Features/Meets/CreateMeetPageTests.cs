@@ -127,6 +127,63 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
     }
 
     [Fact]
+    public async Task PicksAnEarlierMeetWithoutSaving_WhenArrowDownAndEnterArePressed()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+
+        await _fixture.LoginAsync(page);
+
+        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
+        await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        string token = Guid.NewGuid().ToString("N");
+        string earlierTitle = $"E2E Earlier Meet {token}";
+        ILocator title = page.Locator("#title");
+        ILocator savedMessage = page.GetByRole(AriaRole.Status).Filter(new LocatorFilterOptions { HasText = "Mót vistað:" });
+        ILocator listbox = page.GetByRole(AriaRole.Listbox, new PageGetByRoleOptions { Name = "Fyrri mót", IncludeHidden = true });
+        ILocator option = listbox.GetByRole(AriaRole.Option);
+
+        await title.FillAsync(earlierTitle);
+        await page.Locator("#start-date").FillAsync("2026-09-05");
+        await page.GetByRole(AriaRole.Switch, new PageGetByRoleOptions { Name = "Án búnaðar" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Vista og skrá annað" }).ClickAsync();
+        await Expect(savedMessage).ToHaveTextAsync(
+            $"Mót vistað: {earlierTitle}, 05.09.2026",
+            new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // A date that a save would accept, so that an Enter that saved would leave the page.
+        await page.Locator("#start-date").FillAsync("2027-09-04");
+        await title.PressSequentiallyAsync(token);
+        await Expect(option).ToHaveTextAsync([new Regex(earlierTitle)], new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(listbox.Locator("[role='option'][aria-selected='true']")).ToHaveCountAsync(0);
+
+        // Act
+        await title.PressAsync("Enter");
+
+        // Assert
+        await Expect(title).ToHaveAttributeAsync("aria-expanded", "false", new LocatorAssertionsToHaveAttributeOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(title).ToHaveValueAsync(token);
+        await Expect(page.GetByRole(AriaRole.Switch, new PageGetByRoleOptions { Name = "Án búnaðar" })).ToHaveAttributeAsync("aria-checked", "false");
+
+        // Act
+        await title.PressSequentiallyAsync(" ");
+        await Expect(option).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await title.PressAsync("ArrowDown");
+        await Expect(listbox.Locator("[role='option'][aria-selected='true']")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await title.PressAsync("Enter");
+
+        // Assert
+        await Expect(title).ToHaveValueAsync(earlierTitle, new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("#start-date")).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.GetByRole(AriaRole.Switch, new PageGetByRoleOptions { Name = "Án búnaðar" })).ToHaveAttributeAsync("aria-checked", "true");
+        await Expect(savedMessage).ToHaveTextAsync($"Mót vistað: {earlierTitle}, 05.09.2026");
+        await Expect(heading).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task ShowsDuplicateError_WhenMeetAlreadyExists()
     {
         // Arrange — create a meet first, then try to create the same one

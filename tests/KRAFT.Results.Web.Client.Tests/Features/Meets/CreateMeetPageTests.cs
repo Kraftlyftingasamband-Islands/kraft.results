@@ -14,6 +14,7 @@ using KRAFT.Results.Web.Client.Features.Meets;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -28,8 +29,44 @@ public sealed class CreateMeetPageTests : IDisposable
 
     private static readonly string[] TeamSwitchSelectors = ["#is-in-team-competition", "#show-team-points"];
 
+    private static readonly EarlierMeet JuniorChampionship = new(
+        "Íslandsmeistaramót unglinga í klassískum kraftlyftingum",
+        new DateOnly(2026, 3, 7),
+        MeetTypeId: 2,
+        ResultModeId: 2,
+        IsRaw: true,
+        IsInternational: false,
+        IsChampionship: true,
+        CalcPlaces: true,
+        RecordsPossible: false,
+        IsInTeamCompetition: true,
+        ShowTeamPoints: false);
+
+    private static readonly EarlierMeet NordicChampionship = new(
+        "Norðurlandamót í kraftlyftingum",
+        new DateOnly(2025, 9, 20),
+        MeetTypeId: 1,
+        ResultModeId: 1,
+        IsRaw: false,
+        IsInternational: true,
+        IsChampionship: false,
+        CalcPlaces: false,
+        RecordsPossible: true,
+        IsInTeamCompetition: false,
+        ShowTeamPoints: true);
+
     private readonly BunitContext _context = new();
 
+    private readonly List<EarlierMeet> _earlierMeets =
+    [
+        new("Íslandsmeistaramót í bekkpressu", new DateOnly(2027, 1, 9), 2, 1, false, false, true, true, true, true, true),
+        new("Íslandsmeistaramót í klassískum kraftlyftingum", new DateOnly(2026, 10, 24), 1, 1, true, false, true, true, true, true, true),
+        JuniorChampionship,
+        NordicChampionship,
+        new("Bikarmót í kraftlyftingum", new DateOnly(2025, 11, 15), 1, 1, false, false, false, true, true, true, true),
+    ];
+
+    private HttpStatusCode _earlierMeetsStatus = HttpStatusCode.OK;
     private CreateMeetCommand? _sentCommand;
 
     [Fact]
@@ -1325,6 +1362,535 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.FindAll("#meet-form-error").ShouldBeEmpty();
     }
 
+    [Fact]
+    public void ListsEarlierMeetsContainingTheTypedText_NewestFirstWithDates()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input("ÍSLANDS");
+
+        // Assert
+        cut.WaitForAssertion(() => SuggestionLines(cut).ShouldBe(
+        [
+            "Íslandsmeistaramót í bekkpressu 09.01.2027",
+            "Íslandsmeistaramót í klassískum kraftlyftingum 24.10.2026",
+            "Íslandsmeistaramót unglinga í klassískum kraftlyftingum 07.03.2026",
+        ]));
+        cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("true");
+    }
+
+    [Fact]
+    public void MatchesTextInsideTheTitle()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input("kraftlyftingum");
+
+        // Assert
+        cut.WaitForAssertion(() => SuggestionLines(cut).Length.ShouldBe(4));
+    }
+
+    [Fact]
+    public void KeepsAccentsApart_WhenMatching()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input("Islands");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("false"));
+        cut.FindAll("[role='option']").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ListsNothing_BeforeTheSecondLetter()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input(" Í ");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("false"));
+        cut.FindAll("[role='option']").ShouldBeEmpty();
+        cut.Find("[role='listbox']").HasAttribute("hidden").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ShowsNoList_WhenNothingMatches()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input("Vormót");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("false"));
+        cut.FindAll("[role='option']").ShouldBeEmpty();
+        cut.Find("[role='listbox']").HasAttribute("hidden").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ShowsAtMostTenMatches()
+    {
+        // Arrange
+        _earlierMeets.Clear();
+        _earlierMeets.AddRange(Enumerable.Range(1, 12).Select(i => JuniorChampionship with { Title = $"Haustmót {i}" }));
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input("haust");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("[role='option'] .meet-suggestion-title")
+            .Select(o => o.TextContent)
+            .ShouldBe(Enumerable.Range(1, 10).Select(i => $"Haustmót {i}")));
+    }
+
+    [Fact]
+    public void MarksTheFieldAsACombobox()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input("Íslands");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("[role='option']").Count.ShouldBe(3));
+        IElement input = cut.Find("#title");
+        IElement listbox = cut.Find("[role='listbox']");
+        input.ShouldSatisfyAllConditions(
+            () => input.GetAttribute("role").ShouldBe("combobox"),
+            () => input.GetAttribute("autocomplete").ShouldBe("off"),
+            () => input.GetAttribute("aria-autocomplete").ShouldBe("list"),
+            () => input.GetAttribute("aria-controls").ShouldBe(listbox.Id),
+            () => input.HasAttribute("aria-activedescendant").ShouldBeFalse(),
+            () => listbox.GetAttribute("aria-label").ShouldBe("Fyrri mót"),
+            () => cut.FindAll("[role='option']").ShouldAllBe(o => o.GetAttribute("aria-selected") == "false"));
+        _context.JSInterop.VerifyInvoke("Kraftresults.setupComboboxInput").Arguments[0].ShouldBe("title");
+    }
+
+    [Fact]
+    public void MovesTheHighlight_WithTheArrowKeys()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslands");
+
+        // Act
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
+
+        // Assert
+        IElement highlighted = cut.Find("[role='option'][aria-selected='true']");
+        highlighted.QuerySelector(".meet-suggestion-title")!.TextContent.ShouldBe("Íslandsmeistaramót í klassískum kraftlyftingum");
+        cut.Find("#title").GetAttribute("aria-activedescendant").ShouldBe(highlighted.Id);
+    }
+
+    [Fact]
+    public void PicksTheHighlightedRowWithoutSaving_WhenEnterIsPressed()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("unglinga");
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        // Act
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        cut.Find("#title").GetAttribute("value").ShouldBe(JuniorChampionship.Title);
+        cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("false");
+        cut.FindAll("[role='option']").ShouldBeEmpty();
+        _sentCommand.ShouldBeNull();
+    }
+
+    [Fact]
+    public void PicksARow_WhenClicked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslands");
+
+        // Act
+        cut.FindAll("[role='option']")[2].Click();
+
+        // Assert
+        cut.Find("#title").GetAttribute("value").ShouldBe(JuniorChampionship.Title);
+        cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("false");
+        cut.Find("#is-raw").GetAttribute("aria-checked").ShouldBe("true");
+    }
+
+    [Fact]
+    public void OnlyClosesTheList_WhenEnterIsPressedWithNoHighlight()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslands");
+
+        // Act
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("false");
+        cut.Find("#title").GetAttribute("value").ShouldBe("Íslands");
+        cut.Find("#is-raw").GetAttribute("aria-checked").ShouldBe("false");
+        _sentCommand.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ClosesTheListAndKeepsTheText_WhenEscapeIsPressed()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslands");
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        // Act
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+
+        // Assert
+        cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("false");
+        cut.Find("#title").GetAttribute("value").ShouldBe("Íslands");
+        cut.Find("#is-raw").GetAttribute("aria-checked").ShouldBe("false");
+    }
+
+    [Fact]
+    public void ClosesTheListWithoutPicking_WhenFocusLeavesTheField()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslands");
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        // Act
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "Tab" });
+        cut.Find("#title").Blur();
+
+        // Assert
+        cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("false");
+        cut.Find("#title").GetAttribute("value").ShouldBe("Íslands");
+        cut.Find("#is-raw").GetAttribute("aria-checked").ShouldBe("false");
+    }
+
+    [Fact]
+    public void LeavesTheFormAsToday_WhenTypingOnWithoutPicking()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslandsmeistaramót unglinga");
+        cut.Find("#start-date").Change("2027-02-06");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _sentCommand.ShouldNotBeNull());
+        _sentCommand.ShouldSatisfyAllConditions(
+            () => _sentCommand!.Title.ShouldBe("Íslandsmeistaramót unglinga"),
+            () => _sentCommand!.MeetTypeId.ShouldBe(1),
+            () => _sentCommand!.ResultModeId.ShouldBe(1),
+            () => _sentCommand!.IsRaw.ShouldBeFalse(),
+            () => _sentCommand!.RecordsPossible.ShouldBeTrue(),
+            () => _sentCommand!.IsChampionship.ShouldBeTrue(),
+            () => _sentCommand!.AgeGroups.ShouldBe(MeetAgeGroups.Juniors));
+    }
+
+    [Fact]
+    public void WorksWithoutSuggestionsOrError_WhenEarlierMeetsFailToLoad()
+    {
+        // Arrange
+        _earlierMeetsStatus = HttpStatusCode.InternalServerError;
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#title").Input("Íslands");
+
+        // Assert
+        cut.FindAll("[role='listbox']").ShouldBeEmpty();
+        cut.Find("#title").HasAttribute("role").ShouldBeFalse();
+        cut.Find("#title").HasAttribute("aria-expanded").ShouldBeFalse();
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
+        cut.Find("#start-date").Change("2025-06-15");
+        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => _sentCommand.ShouldNotBeNull().Title.ShouldBe("Íslands"));
+    }
+
+    [Fact]
+    public void CopiesNameTypeResultModeAndSwitches_WhenAMeetIsPicked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        PickEarlierMeet(cut, "unglinga");
+        cut.Find("#start-date").Change("2027-03-06");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _sentCommand.ShouldNotBeNull());
+        _sentCommand.ShouldSatisfyAllConditions(
+            () => _sentCommand!.Title.ShouldBe(JuniorChampionship.Title),
+            () => _sentCommand!.MeetTypeId.ShouldBe(2),
+            () => _sentCommand!.ResultModeId.ShouldBe(2),
+            () => _sentCommand!.IsRaw.ShouldBeTrue(),
+            () => _sentCommand!.IsInternational.ShouldBeFalse(),
+            () => _sentCommand!.IsChampionship.ShouldBeTrue(),
+            () => _sentCommand!.CalcPlaces.ShouldBeTrue(),
+            () => _sentCommand!.RecordsPossible.ShouldBeFalse(),
+            () => _sentCommand!.IsInTeamCompetition.ShouldBeTrue(),
+            () => _sentCommand!.ShowTeamPoints.ShouldBeFalse());
+    }
+
+    [Fact]
+    public void ShowsTheCopiedValuesInTheForm_WhenAMeetIsPicked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        PickEarlierMeet(cut, "unglinga");
+
+        // Assert
+        cut.ShouldSatisfyAllConditions(
+            () => cut.Find("#title").GetAttribute("value").ShouldBe(JuniorChampionship.Title),
+            () => cut.Find("#meet-type").GetAttribute("value").ShouldBe("2"),
+            () => cut.Find("#result-mode").GetAttribute("value").ShouldBe("2"),
+            () => cut.Find("#is-raw").GetAttribute("aria-checked").ShouldBe("true"),
+            () => cut.Find("#is-international").GetAttribute("aria-checked").ShouldBe("false"),
+            () => cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("true"),
+            () => cut.Find("#calc-places").GetAttribute("aria-checked").ShouldBe("true"),
+            () => cut.Find("#records-possible").GetAttribute("aria-checked").ShouldBe("false"),
+            () => cut.Find("#is-in-team-competition").GetAttribute("aria-checked").ShouldBe("true"),
+            () => cut.Find("#show-team-points").GetAttribute("aria-checked").ShouldBe("false"));
+    }
+
+    [Fact]
+    public void LeavesThePublishingSwitchesAsTheyAre_WhenAMeetIsPicked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#published-results").Click();
+
+        // Act
+        PickEarlierMeet(cut, "unglinga");
+
+        // Assert
+        cut.Find("#published-results").GetAttribute("aria-checked").ShouldBe("false");
+        cut.Find("#published-in-calendar").GetAttribute("aria-checked").ShouldBe("true");
+    }
+
+    [Fact]
+    public void LeavesDatesLocationAndTextAndFocusesTheDate_WhenAMeetIsPicked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#location").Input("Akureyri");
+        cut.Find("#text").Input("Mæting kl. 9");
+
+        // Act
+        PickEarlierMeet(cut, "unglinga");
+
+        // Assert
+        cut.Find("#start-date").GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.Find("#end-date").GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.Find("#location").GetAttribute("value").ShouldBe("Akureyri");
+        cut.Find("#text").GetAttribute("value").ShouldBe("Mæting kl. 9");
+        cut.WaitForAssertion(() => LastFocusedElementId().ShouldBe(StartDateElementId(cut)));
+    }
+
+    [Fact]
+    public void SuggestsTheAgeGroupsFromTheName_WhenAMeetIsPicked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        PickEarlierMeet(cut, "unglinga");
+
+        // Assert
+        CheckedAgeGroups(cut).ShouldBe(["age-group-juniors"]);
+    }
+
+    [Fact]
+    public void KeepsAdminsAgeGroups_WhenAMeetIsPicked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#age-group-masters").Change(true);
+
+        // Act
+        PickEarlierMeet(cut, "unglinga");
+
+        // Assert
+        CheckedAgeGroups(cut).ShouldBe(["age-group-open", "age-group-masters"]);
+    }
+
+    [Fact]
+    public void SuggestsTheOpening_WhenADomesticMeetIsPickedAfterTheDate()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#is-international").Click();
+        cut.Find("#start-date").Change("2027-03-06");
+
+        // Act
+        PickEarlierMeet(cut, "unglinga");
+
+        // Assert
+        cut.Find("#registration-opens-on").GetAttribute("value").ShouldBe("2027-02-06");
+        cut.Find("#registration-opens-on").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void EmptiesAndLocksTheOpeningAndTeamSwitches_WhenAnInternationalMeetIsPicked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#start-date").Change("2027-03-06");
+
+        // Act
+        PickEarlierMeet(cut, "Norðurlanda");
+
+        // Assert
+        cut.Find("#is-international").GetAttribute("aria-checked").ShouldBe("true");
+        cut.Find("#registration-opens-on").GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.Find("#registration-opens-on").HasAttribute("disabled").ShouldBeTrue();
+        AssertLocked(cut, "#is-in-team-competition", InternationalReason);
+        AssertLocked(cut, "#show-team-points", InternationalReason);
+    }
+
+    [Fact]
+    public void KeepsTheCopiedChampionshipButFollowsTheNameWithAgeGroups_WhenTheNameChangesAfterPicking()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        PickEarlierMeet(cut, "unglinga");
+
+        // Act
+        cut.Find("#title").Input("Vormót öldunga");
+
+        // Assert
+        cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("true");
+        CheckedAgeGroups(cut).ShouldBe(["age-group-masters"]);
+    }
+
+    [Fact]
+    public void ReplacesEveryCopiedValue_WhenAnotherMeetIsPicked()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        PickEarlierMeet(cut, "unglinga");
+        cut.Find("#start-date").Change("2027-03-06");
+
+        // Act
+        PickEarlierMeet(cut, "Norðurlanda");
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _sentCommand.ShouldNotBeNull());
+        _sentCommand.ShouldSatisfyAllConditions(
+            () => _sentCommand!.Title.ShouldBe(NordicChampionship.Title),
+            () => _sentCommand!.MeetTypeId.ShouldBe(1),
+            () => _sentCommand!.ResultModeId.ShouldBe(1),
+            () => _sentCommand!.IsRaw.ShouldBeFalse(),
+            () => _sentCommand!.IsInternational.ShouldBeTrue(),
+            () => _sentCommand!.IsChampionship.ShouldBeFalse(),
+            () => _sentCommand!.CalcPlaces.ShouldBeFalse(),
+            () => _sentCommand!.RecordsPossible.ShouldBeTrue(),
+            () => _sentCommand!.RegistrationOpensOn.ShouldBeNull(),
+            () => _sentCommand!.AgeGroups.ShouldBe(MeetAgeGroups.Open));
+    }
+
+    [Fact]
+    public void SuggestsTheMeetJustSaved_AfterSaveAndAnother()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Vormót Gróttu");
+        cut.Find("#start-date").Change("2027-04-10");
+        cut.Find("#meet-save-and-another").Click();
+        cut.WaitForAssertion(() => cut.Find("p[role='status']"));
+
+        // Act
+        cut.Find("#title").Input("vormót");
+
+        // Assert
+        cut.WaitForAssertion(() => SuggestionLines(cut).ShouldBe(["Vormót Gróttu 10.04.2027"]));
+    }
+
+    [Fact]
+    public void SetsUpTheKeysOfTheNewNameField_AfterSaveAndAnother()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+
+        // Act
+        cut.Find("#meet-save-and-another").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("p[role='status']"));
+        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.setupComboboxInput", calledTimes: 2));
+    }
+
+    [Fact]
+    public void ClosesTheList_AfterSaveAndAnother()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        cut.Find("#title").Input("Íslands");
+        cut.Find("#start-date").Change("2027-04-10");
+
+        // Act
+        cut.Find("#meet-save-and-another").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("p[role='status']"));
+        cut.Find("#title").GetAttribute("aria-expanded").ShouldBe("false");
+        cut.FindAll("[role='option']").ShouldBeEmpty();
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -1349,6 +1915,21 @@ public sealed class CreateMeetPageTests : IDisposable
 
     private static string[] CheckedAgeGroups(IRenderedComponent<CreateMeetPage> cut) =>
         [.. cut.FindAll("#age-groups input[type='checkbox']").Where(c => c.HasAttribute("checked")).Select(c => c.Id ?? string.Empty)];
+
+    private static string[] SuggestionLines(IRenderedComponent<CreateMeetPage> cut) =>
+        [.. cut.FindAll("[role='option']").Select(o => string.Join(' ', o.Children.Select(c => c.TextContent.Trim())))];
+
+    private static void PickEarlierMeet(IRenderedComponent<CreateMeetPage> cut, string typed)
+    {
+        cut.Find("#title").Input(typed);
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        cut.Find("#title").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+    }
+
+    private static string StartDateElementId(IRenderedComponent<CreateMeetPage> cut) =>
+        cut.FindComponents<InputDate<DateOnly?>>()
+            .Single(c => Equals(c.Instance.AdditionalAttributes?["id"], "start-date"))
+            .Instance.Element.ShouldNotBeNull().Id;
 
     private static string[] EffectLines(IRenderedComponent<CreateMeetPage> cut) =>
         [.. cut.FindAll("#meet-preview .effects-list li").Select(l => l.TextContent.Trim())];
@@ -1380,17 +1961,40 @@ public sealed class CreateMeetPageTests : IDisposable
     private BunitAuthorizationContext RegisterHttpClient(HttpStatusCode postStatus = HttpStatusCode.Created, string? postErrorCode = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        CreateMeetPageMockHandler handler = new(postStatus, postErrorCode, command => _sentCommand = command);
+        CreateMeetPageMockHandler handler = new(postStatus, postErrorCode, OnPost, () => _earlierMeetsStatus, () => _earlierMeets);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         return _context.AddAuthorization();
     }
 
-    private sealed class CreateMeetPageMockHandler(HttpStatusCode postStatus, string? postErrorCode, Action<CreateMeetCommand> onPost) : HttpMessageHandler
+    private void OnPost(CreateMeetCommand command)
+    {
+        _sentCommand = command;
+        _earlierMeets.Insert(0, new EarlierMeet(
+            command.Title,
+            command.StartDate,
+            command.MeetTypeId ?? 1,
+            command.ResultModeId,
+            command.IsRaw,
+            command.IsInternational,
+            command.IsChampionship,
+            command.CalcPlaces,
+            command.RecordsPossible,
+            command.IsInTeamCompetition,
+            command.ShowTeamPoints));
+    }
+
+    private sealed class CreateMeetPageMockHandler(
+        HttpStatusCode postStatus,
+        string? postErrorCode,
+        Action<CreateMeetCommand> onPost,
+        Func<HttpStatusCode> earlierMeetsStatus,
+        Func<IReadOnlyList<EarlierMeet>> earlierMeets) : HttpMessageHandler
     {
         private readonly List<MeetTypeSummary> _meetTypes =
         [
             new(1, "Powerlifting", "Styrktarþraut", ["Squat", "Bench", "Deadlift"]),
+            new(2, "Benchpress", "Bekkpressa", ["Bench"]),
         ];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -1401,6 +2005,13 @@ public sealed class CreateMeetPageTests : IDisposable
                 return postErrorCode is null
                     ? new HttpResponseMessage(postStatus) { Content = JsonContent.Create(new { Slug = "bikarmot-2025" }) }
                     : new HttpResponseMessage(postStatus) { Content = JsonContent.Create(new ErrorResponse(postErrorCode, "Refused.")) };
+            }
+
+            if (request.RequestUri!.AbsolutePath == "/meets/earlier")
+            {
+                return earlierMeetsStatus() == HttpStatusCode.OK
+                    ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(earlierMeets().ToList()) }
+                    : new HttpResponseMessage(earlierMeetsStatus());
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)
