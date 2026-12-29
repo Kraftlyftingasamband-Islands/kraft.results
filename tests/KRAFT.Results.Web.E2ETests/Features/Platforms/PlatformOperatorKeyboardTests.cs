@@ -19,7 +19,8 @@ using static Microsoft.Playwright.Assertions;
 
 namespace KRAFT.Results.Web.E2ETests.Features.Platforms;
 
-// The operator screen's keys in a meet held today with one platform and one weighed-in lifter.
+// The operator screen's keys in a meet held today with one platform and one weighed-in lifter, or two where a test
+// needs them.
 public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : IAsyncLifetime
 {
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -44,7 +45,6 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await EnsureAsync(login);
         AuthenticatedResponse auth = (await login.Content.ReadFromJsonAsync<AuthenticatedResponse>())!;
         _api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
-        _meetSlug = await TodayMeetAsync();
     }
 
     public async ValueTask DisposeAsync()
@@ -176,6 +176,32 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await Expect(field).ToBeVisibleAsync();
     }
 
+    [Fact]
+    public async Task CtrlZ_TakesBackTheLastAction_InTheNextLiftersUntouchedField_AfterATypedFieldWasSaved()
+    {
+        // Arrange
+        _meetSlug = await TodayMeetAsync(lifters: 2);
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        ILocator cards = page.Locator("section[aria-label='Næsta þyngd'] input[data-weight]");
+        await page.Locator(".op-good").ClickAsync();
+        await Expect(cards).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await page.Locator(".op-good").ClickAsync();
+        await Expect(cards).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await cards.First.FillAsync("105");
+        await cards.First.PressAsync("Enter");
+        await Expect(cards).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await cards.First.FocusAsync();
+
+        // Act
+        await page.Keyboard.PressAsync("Control+z");
+
+        // Assert
+        await Expect(cards).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
     // Fails with the API's answer, so a broken setup says which step and why.
     private static async Task EnsureAsync(HttpResponseMessage response)
     {
@@ -205,6 +231,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
 
     private async Task OpenPlatformAsync(IPage page)
     {
+        _meetSlug ??= await TodayMeetAsync(lifters: 1);
         await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meetSlug}/platforms/1");
         await Expect(page.Locator(".op-start")).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
@@ -212,9 +239,9 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     private async Task<PlatformState> ReadPlatformAsync() =>
         (await _api.GetFromJsonAsync<PlatformState>($"/meets/{_meetSlug}/platforms/1"))!;
 
-    // Registers a lifter while registration is open, closes it, draws lots, proposes groups and platforms, then moves the
-    // meet to today and weighs the lifter in with a squat opener of 100.
-    private async Task<string> TodayMeetAsync()
+    // Registers the lifters while registration is open, closes it, draws lots, proposes groups and platforms, then moves
+    // the meet to today and weighs the lifters in with squat openers of 100, 110 and so on.
+    private async Task<string> TodayMeetAsync(int lifters)
     {
         HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
         await EnsureAsync(club);
@@ -230,11 +257,15 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await EnsureAsync(created);
         string meet = created.Headers.Location!.ToString().TrimStart('/');
 
-        string slug = await CreateLifterAsync(clubId);
-        NominationCandidateCheck check = (await _api.GetFromJsonAsync<NominationCandidateCheck>($"/meets/{meet}/nominations/check?athlete={slug}"))!;
-        NominationWeightCategoryOption weightCategory = check.Options.Single(o => o.Slug == "open").WeightCategories[0];
-        await EnsureAsync(await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId)));
-        decimal limit = decimal.Parse(weightCategory.Title, CultureInfo.InvariantCulture);
+        List<(string Slug, decimal Limit)> registered = [];
+        for (int i = 0; i < lifters; i++)
+        {
+            string slug = await CreateLifterAsync(clubId);
+            NominationCandidateCheck check = (await _api.GetFromJsonAsync<NominationCandidateCheck>($"/meets/{meet}/nominations/check?athlete={slug}"))!;
+            NominationWeightCategoryOption weightCategory = check.Options.Single(o => o.Slug == "open").WeightCategories[0];
+            await EnsureAsync(await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId)));
+            registered.Add((slug, decimal.Parse(weightCategory.Title, CultureInfo.InvariantCulture)));
+        }
 
         await MoveMeetAsync(meet, startsInDays: 10);
         await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/lots", UriKind.Relative), null));
@@ -242,8 +273,13 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/platforms", UriKind.Relative), null));
         await MoveMeetAsync(meet, startsInDays: 0);
 
-        WeighInCommand weighIn = new(limit - 1m, [new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m), new Opener(Discipline.Deadlift, 120m)], RackSettings.None);
-        await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", weighIn));
+        for (int i = 0; i < registered.Count; i++)
+        {
+            (string slug, decimal limit) = registered[i];
+            WeighInCommand weighIn = new(limit - 1m, [new Opener(Discipline.Squat, 100m + (10m * i)), new Opener(Discipline.Bench, 70m), new Opener(Discipline.Deadlift, 120m)], RackSettings.None);
+            await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", weighIn));
+        }
+
         return meet;
     }
 

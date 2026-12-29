@@ -455,6 +455,24 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task RequestWeight_KeepsTheClockRunning_WhenAChangeAfterTheBarIsReadyIsConfirmed()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        int id = lifters[0].ParticipationId;
+        (await PostAsync(meet, "bar-ready", Slot(await ReadAsync(meet)))).EnsureSuccessStatusCode();
+        DateTime startedAt = (await ReadAsync(meet)).Clock.ShouldNotBeNull().StartedAt;
+
+        // Act
+        (await RequestWeightAsync(meet, new RequestWeightCommand(id, Discipline.Squat, 1, 102.5m, Confirmed: true))).EnsureSuccessStatusCode();
+
+        // Assert
+        AttemptClock clock = (await ReadAsync(meet)).Clock.ShouldNotBeNull();
+        clock.StartedAt.ShouldBe(startedAt);
+        clock.StoppedAt.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task RequestWeight_Warns_WhenLighterThanTheWeightLastOnTheBarInTheRound()
     {
         // Arrange

@@ -81,7 +81,7 @@
                 @foreach (PendingNextWeight pending in _state.PendingWeights)
                 {
                     string key = WeightKey(pending.ParticipationId, pending.Discipline, pending.Round);
-                    <section class="op-card op-next" aria-label="Næsta þyngd">
+                    <section @key="key" class="op-card op-next" aria-label="Næsta þyngd">
                         <div>
                             <b>@pending.Name</b>
                             <div class="op-muted op-sm">@pending.Round. tilraun, @DisplayFormat.Weight(pending.LastWeight) var @(pending.LastGood ? "gild" : "ógild")</div>
@@ -100,7 +100,7 @@
                 @foreach (MissingOpener missing in _state.MissingOpeners)
                 {
                     string key = WeightKey(missing.ParticipationId, position.Discipline, 1);
-                    <section class="op-card op-next" aria-label="Vantar opnun">
+                    <section @key="key" class="op-card op-next" aria-label="Vantar opnun">
                         <div><b>@missing.Name</b>: vantar opnun</div>
                         <span></span>
                         <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="Opnun @missing.Name"
