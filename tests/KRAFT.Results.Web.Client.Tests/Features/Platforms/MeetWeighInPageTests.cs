@@ -5,6 +5,7 @@ using System.Reflection;
 using Bunit;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.Web.Client.Features.Platforms;
 
@@ -26,6 +27,7 @@ public sealed class MeetWeighInPageTests : IDisposable
     public MeetWeighInPageTests()
     {
         _httpClient = new HttpClient(_api) { BaseAddress = new Uri("https://api.example.com") };
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
         _context.Services.AddSingleton(_httpClient);
     }
@@ -42,30 +44,30 @@ public sealed class MeetWeighInPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsTheMeetsTitle_AndALinkBackToTheMeetPage()
+    public void ShowsTheMeetsTitle_UnderTheMeetBar_WithoutALinkBack()
     {
         // Act
         IRenderedComponent<MeetWeighInPage> cut = Render();
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("h1").TextContent.ShouldBe("Íslandsmót"));
-        AngleSharp.Dom.IElement back = cut.Find("a.back-link");
-        back.TextContent.ShouldBe("Til baka á mótssíðu");
-        back.GetAttribute("href").ShouldBe("/meets/test-meet");
+        cut.Find("nav.meet-bar").NextElementSibling!.TagName.ShouldBe("H1");
+        cut.FindAll("a").ShouldNotContain(a => a.TextContent == "Til baka á mótssíðu");
     }
 
     [Fact]
-    public void LinksToBothPartsOfThePreparation_WithVigtunAsTheCurrentPage()
+    public void ShowsTheMeetBar_WithVigtunAsTheCurrentPage_AndNoLinksOfItsOwn()
     {
         // Act
         IRenderedComponent<MeetWeighInPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll("nav[aria-label='Hluti undirbúnings'] a").Count.ShouldBe(2));
-        IReadOnlyList<AngleSharp.Dom.IElement> links = cut.FindAll("nav[aria-label='Hluti undirbúnings'] a");
-        links.Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe([("Holl og tímar", "/meets/test-meet/prepare"), ("Vigtun", "/meets/test-meet/weigh-in")]);
-        links[0].HasAttribute("aria-current").ShouldBeFalse();
-        links[1].GetAttribute("aria-current").ShouldBe("page");
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(3));
+        IReadOnlyList<AngleSharp.Dom.IElement> links = cut.FindAll("nav.meet-bar a");
+        links.Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe(
+            [("Mótssíða", "/meets/test-meet"), ("Holl og tímar", "/meets/test-meet/prepare"), ("Vigtun", "/meets/test-meet/weigh-in")]);
+        cut.FindAll("nav.meet-bar a[aria-current='page']").ShouldHaveSingleItem().TextContent.ShouldBe("Vigtun");
+        cut.FindAll("nav").ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -89,6 +91,7 @@ public sealed class MeetWeighInPageTests : IDisposable
     {
         // Arrange
         _api.LoadError = (status, code);
+        _api.Management = new MeetManagement(false, false, [], false, false);
 
         // Act
         IRenderedComponent<MeetWeighInPage> cut = Render();
@@ -96,7 +99,8 @@ public sealed class MeetWeighInPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.ShouldBe(message));
         cut.FindAll("h1").ShouldBeEmpty();
-        cut.FindAll("nav").ShouldBeEmpty();
+        cut.WaitForAssertion(() => _api.ManagementRead.ShouldBeTrue());
+        cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða"]);
     }
 
     public void Dispose()
@@ -113,11 +117,23 @@ public sealed class MeetWeighInPageTests : IDisposable
     {
         internal (HttpStatusCode Status, string Code)? LoadError { get; set; }
 
+        internal MeetManagement Management { get; set; } = new(false, true, [], false, false);
+
+        internal bool ManagementRead { get; private set; }
+
+        // The page's own reads; the meet bar's is kept apart in ManagementRead.
         internal List<string> Requests { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
+
+            if (path == "/meets/test-meet/management")
+            {
+                ManagementRead = true;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(Management) });
+            }
+
             Requests.Add(path);
 
             if (request.Method == HttpMethod.Get && path == "/meets/test-meet/preparation/weigh-in")

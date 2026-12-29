@@ -8,6 +8,7 @@
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Contracts.Nominations
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Entry
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 
 @implements IDisposable
 
@@ -17,6 +18,8 @@
 <PageTitle>Skrá úrslit</PageTitle>
 
 <UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
+
+<MeetBar Slug="@Slug" Current="MeetBarPage.ResultsEntry" AlwaysShowMeetLink />
 
 <DataLoader T="EntryPageData" Loader="LoadAsync" Noun="mót">
     <ChildContent Context="pageData">
@@ -31,7 +34,6 @@
             }
         }
 
-        <a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
         <h1>@Meet?.Title</h1>
 
         @if (Meet is not null)

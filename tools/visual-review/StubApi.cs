@@ -220,6 +220,7 @@ app.MapDelete("/meets/visual-review-meet/preparation/schedule/publish", () =>
 app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}/times", (int groupId) => Results.NoContent());
 
 // "Pallur 1": the operator screen of a running platform (GET /meets/visual-review-meet/platforms/1 and its stream).
+// "Pallur 2" serves the same state under its own number, so the meet bar's switch between them can be tried.
 // The lifter's minute started 18 seconds ago and Dagur's next-weight minute 22 seconds ago. Presses answer 204 and change
 // nothing. POST /visual-review/platform/offline/true refuses the stream with 503, so the screen shows the connection lost.
 // POST /visual-review/platform/group/2 moves the platform on to holl 2, so holl 1's lifters are listed under the table
@@ -227,7 +228,7 @@ app.MapPut("/meets/visual-review-meet/preparation/groups/{groupId:int}/times", (
 bool platformOffline = false;
 int platformGroup = 1;
 
-string PlatformState()
+string PlatformState(int number = 1)
 {
     DateTime now = DateTime.UtcNow;
     string state = File.ReadAllText(Path.Combine(fixtures, "platform-state.json"))
@@ -235,20 +236,27 @@ string PlatformState()
         .Replace("__BAR_READY__", now.AddSeconds(-18).ToString("O"), StringComparison.Ordinal)
         .Replace("__MARKED__", now.AddSeconds(-22).ToString("O"), StringComparison.Ordinal);
 
-    if (platformGroup == 1)
+    if (platformGroup == 1 && number == 1)
     {
         return state;
     }
 
     System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(state)!;
+    root["platformNumber"] = number;
+
+    if (platformGroup == 1)
+    {
+        return root.ToJsonString();
+    }
+
     root["position"]!["groupNumber"] = platformGroup;
     root["otherGroups"] = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "platform-other-groups.json")));
     return root.ToJsonString();
 }
 
-async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> PlatformEvents([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> PlatformEvents(int number, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
 {
-    yield return new System.Net.ServerSentEvents.SseItem<string>(PlatformState(), "state");
+    yield return new System.Net.ServerSentEvents.SseItem<string>(PlatformState(number), "state");
 
     while (!cancellationToken.IsCancellationRequested && !platformOffline)
     {
@@ -265,13 +273,13 @@ async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> PlatformEven
     }
 }
 
-app.MapGet("/meets/visual-review-meet/platforms/1", () => Results.Text(PlatformState(), "application/json"));
-app.MapGet("/meets/visual-review-meet/platforms/1/stream", (CancellationToken cancellationToken) =>
-    platformOffline ? Results.StatusCode(503) : TypedResults.ServerSentEvents(PlatformEvents(cancellationToken)));
+app.MapGet("/meets/visual-review-meet/platforms/{number:int:range(1,2)}", (int number) => Results.Text(PlatformState(number), "application/json"));
+app.MapGet("/meets/visual-review-meet/platforms/{number:int:range(1,2)}/stream", (int number, CancellationToken cancellationToken) =>
+    platformOffline ? Results.StatusCode(503) : TypedResults.ServerSentEvents(PlatformEvents(number, cancellationToken)));
 
 // A weight of 187,5 for Dagur breaks the rule against going lighter than a failed lift until confirmed, as does a
 // corrected weight that is not a multiple of 2.5 kg.
-app.MapPost("/meets/visual-review-meet/platforms/1/{**action}", async (string action, HttpRequest request) =>
+app.MapPost("/meets/visual-review-meet/platforms/{number:int:range(1,2)}/{**action}", async (string action, HttpRequest request) =>
 {
     if (action is "requested-weights" or "corrections/attempts")
     {
@@ -1040,10 +1048,11 @@ string WaitingRequests(bool isAdmin)
 // The meet bar (GET /meets/{slug}/management) by the Admin role in the token, as the API would answer on 29.12.2026:
 // the past meets give an admin "Skrá úrslit" and "Breyta" (with "Skráningar" where lifters were registered), the
 // upcoming domestic ones also "Skráningar", "Holl og tímar" and "Vigtun", and the live meet "Pallur 1" and "Pallur 2".
+// visual-review-meet, whose work pages the stub serves, answers as on its meet day: every link, with both platforms.
 // Others get no links, except a club admin (/visual-review/club-admin/1) on a domestic meet with an opening date.
 (bool Registrations, bool Preparation, int[] Platforms) AdminManagement(string slug) => slug switch
 {
-    "visual-review-meet" => (true, false, []),
+    "visual-review-meet" => (true, true, [1, 2]),
     "visual-review-upcoming" or "visual-review-registered" or "visual-review-schedule" => (true, true, []),
     "visual-review-live" => (false, true, [1, 2]),
     _ => (false, false, []),

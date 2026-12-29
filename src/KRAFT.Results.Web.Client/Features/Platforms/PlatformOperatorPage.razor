@@ -8,6 +8,7 @@
 @using System.Net
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 
 @implements IAsyncDisposable
 
@@ -17,12 +18,13 @@
 
 <PageTitle>Pallur @Number</PageTitle>
 
+<MeetBar Slug="@Slug" Current="MeetBarPage.Platform" CurrentPlatform="Number" AlwaysShowMeetLink />
+
 <div class="op-root @(Offline ? "op-root--off" : null)" data-reconnect="auto" @ref="_root">
     <div class="op-off" role="alert" hidden="@(!Offline)">@OperatorText.ConnectionLost</div>
 
     @if (_refusal is not null)
     {
-        <a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
         <p class="op-refused" role="alert">@_refusal</p>
     }
     else if (_state is null)

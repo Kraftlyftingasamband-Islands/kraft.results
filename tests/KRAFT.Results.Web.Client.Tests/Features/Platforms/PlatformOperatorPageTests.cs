@@ -5,6 +5,7 @@ using System.Text.Json;
 using Bunit;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.Web.Client.Features.Platforms;
 using KRAFT.Results.Web.Client.Tests.Features.Users.WaitingRequests;
@@ -148,6 +149,174 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.FindAll(".op-dialog-actions button").Select(b => b.TextContent).ShouldBe(["Loka"]);
     }
 
+    [Fact]
+    public void ShowsTheMeetBar_WithTheCurrentPlatformMarked_WhileConnecting()
+    {
+        // Arrange
+        _api.Management = new MeetManagement(false, true, [1, 2], false, false);
+        _api.HoldStream(1);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Pallur 1", "Pallur 2"]), Patience);
+        cut.Find("nav.meet-bar a[aria-current='page']").TextContent.ShouldBe("Pallur 1");
+        cut.Find(".op-muted").TextContent.ShouldBe("Tengist palli...");
+    }
+
+    [Fact]
+    public void ShowsTheMeetBarWithOnlyTheMeetPage_AndNoLinkBack_OnARefusal()
+    {
+        // Arrange
+        _api.Refusal = (HttpStatusCode.Conflict, ErrorCodes.PlatformsMeetNotOngoing);
+        _api.Management = new MeetManagement(false, false, [], false, false);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-refused"), Patience);
+        cut.WaitForAssertion(() => _api.ManagementReads.ShouldBe(1), Patience);
+        cut.FindAll("nav.meet-bar a").Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe([("Mótssíða", $"/meets/{Slug}")]);
+        cut.FindAll("a").ShouldNotContain(a => a.TextContent == "Til baka á mótssíðu");
+    }
+
+    [Fact]
+    public void FollowsPlatform2sStream_AndSendsPressesThere_AfterSwitchingToIt()
+    {
+        // Arrange
+        _api.Management = new MeetManagement(false, true, [1, 2], false, false);
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Second = SecondPlatformState();
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Bergdís"), Patience);
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Number, 2));
+        cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Dagný"), Patience);
+        cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find(".op-good").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        (string action, string body) = _api.Posts.Single();
+        action.ShouldBe($"/meets/{Slug}/platforms/2/marks");
+        JsonSerializer.Deserialize<MarkLiftCommand>(body, JsonSerializerOptions.Web).ShouldBe(new MarkLiftCommand(22, Discipline.Bench, 1, Good: true));
+        cut.Find(".op-header .op-muted").TextContent.ShouldBe("Pallur 2, holl 3");
+        cut.Find("nav.meet-bar a[aria-current='page']").TextContent.ShouldBe("Pallur 2");
+    }
+
+    [Fact]
+    public void MovesFocusOffTheBar_AfterSwitchingPlatform()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = _context.JSInterop.SetupModule("./Features/Platforms/PlatformOperatorPage.razor.js");
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Second = SecondPlatformState();
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => keys.VerifyInvoke("attach"), Patience);
+        keys.Invocations.Select(i => i.Identifier).ShouldNotContain("leaveBar");
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Number, 2));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Dagný"), Patience);
+        cut.WaitForAssertion(() => keys.VerifyInvoke("leaveBar"), Patience);
+    }
+
+    [Fact]
+    public void DropsPlatform1sError_WhenSwitchingToPlatform2()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Second = SecondPlatformState();
+        _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsNotCurrent));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find(".op-good").Click();
+        cut.WaitForAssertion(() => cut.Find(".op-error"), Patience);
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Number, 2));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Dagný"), Patience);
+        cut.FindAll(".op-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void IgnoresALateStateOfPlatform1_AfterSwitchingToPlatform2()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Second = SecondPlatformState();
+        TaskCompletionSource late = _api.HoldStream(1);
+        TaskCompletionSource second = _api.HoldStream(2);
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => _api.StreamRequests.ShouldBe([1]), Patience);
+        cut.Render(parameters => parameters.Add(p => p.Number, 2));
+
+        // Act
+        late.SetResult();
+        cut.WaitForAssertion(() => _api.StreamRequests.ShouldBe([1, 2]), Patience);
+
+        // Assert
+        cut.FindAll(".op-name").ShouldBeEmpty();
+        cut.Find(".op-muted").TextContent.ShouldBe("Tengist palli...");
+        second.SetResult();
+        cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Dagný"), Patience);
+    }
+
+    [Fact]
+    public void IgnoresALateAnswerOfPlatform1_AfterSwitchingToPlatform2()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, DayPart.First, Discipline.Squat, 1));
+        _api.Second = SecondPlatformState();
+        TaskCompletionSource<HttpResponseMessage> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _api.PostAnswer = () => answer.Task;
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find(".op-good").Click();
+        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        cut.Render(parameters => parameters.Add(p => p.Number, 2));
+        cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Dagný"), Patience);
+
+        // Act
+        using HttpResponseMessage refused = Conflict(ErrorCodes.PlatformsNotCurrent);
+        answer.SetResult(refused);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.FindAll(".op-error").ShouldBeEmpty();
+        cut.Find(".op-name").TextContent.ShouldBe("Dagný");
+    }
+
+    private static HttpResponseMessage Conflict(string code) =>
+        new(HttpStatusCode.Conflict) { Content = new StringContent(JsonSerializer.Serialize(new ErrorResponse(code, code), JsonSerializerOptions.Web), System.Text.Encoding.UTF8, "application/json") };
+
+    private static PlatformState SecondPlatformState()
+    {
+        PlatformTableRow lifting = new(22, 3, "Dagný", [new PlatformAttemptCell(1, 60m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)], RackSettings.None, Withdrawn: false, []);
+        return new PlatformState(
+            Slug,
+            "Running Meet",
+            2,
+            new PlatformPosition(3, DayPart.First, Discipline.Bench, 1),
+            new PlatformLifter(22, "Dagný", 3, 60m, IsWeightGiven: false, RackSettings.None),
+            null,
+            [],
+            [],
+            [],
+            [],
+            [lifting],
+            [],
+            [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
+            new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+    }
+
     private static PlatformState State(PlatformPosition? position, RackSettings? lifterSettings = null)
     {
         RackSettings settings = lifterSettings ?? RackSettings.None;
@@ -183,24 +352,66 @@ public sealed class PlatformOperatorPageTests : IDisposable
             .Add(p => p.Slug, Slug)
             .Add(p => p.Number, 1));
 
-    // Opens the platform's stream with one state and keeps it open; records every press.
+    // Opens a platform's stream with one state and keeps it open; records every press. The meet bar's answer is a 404
+    // unless a test gives one.
     private sealed class PlatformApi : HttpMessageHandler
     {
         private readonly ConcurrentQueue<PushStream> _streams = new();
+        private readonly ConcurrentDictionary<int, TaskCompletionSource> _heldStreams = new();
+        private int _managementReads;
 
         internal PlatformState? Current { get; set; }
 
+        // The state of platform 2.
+        internal PlatformState? Second { get; set; }
+
+        internal (HttpStatusCode Status, string Code)? Refusal { get; set; }
+
+        internal MeetManagement? Management { get; set; }
+
+        internal Func<Task<HttpResponseMessage>>? PostAnswer { get; set; }
+
+        internal int ManagementReads => _managementReads;
+
         internal ConcurrentQueue<(string Action, string Body)> Posts { get; } = new();
+
+        internal ConcurrentQueue<int> StreamRequests { get; } = new();
+
+        // Holds the stream's answer until the test releases it, also after the page has stopped waiting for it, as an
+        // answer still on its way does.
+        internal TaskCompletionSource HoldStream(int number) =>
+            _heldStreams.GetOrAdd(number, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
 
-            if (path == $"/meets/{Slug}/platforms/1/stream")
+            if (path == $"/meets/{Slug}/management")
             {
+                Interlocked.Increment(ref _managementReads);
+                return Management is null
+                    ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(Management, JsonSerializerOptions.Web), System.Text.Encoding.UTF8, "application/json") };
+            }
+
+            if (path.StartsWith($"/meets/{Slug}/platforms/", StringComparison.Ordinal) && path.EndsWith("/stream", StringComparison.Ordinal))
+            {
+                int number = int.Parse(path.Split('/')[4], System.Globalization.CultureInfo.InvariantCulture);
+                StreamRequests.Enqueue(number);
+
+                if (_heldStreams.TryGetValue(number, out TaskCompletionSource? held))
+                {
+                    await held.Task;
+                }
+
+                if (Refusal is (HttpStatusCode status, string code))
+                {
+                    return status == HttpStatusCode.Conflict ? Conflict(code) : new HttpResponseMessage(status);
+                }
+
                 PushStream stream = new();
                 _streams.Enqueue(stream);
-                stream.Push($"event: state\ndata: {JsonSerializer.Serialize(Current, JsonSerializerOptions.Web)}\n\n");
+                stream.Push($"event: state\ndata: {JsonSerializer.Serialize(number == 2 ? Second : Current, JsonSerializerOptions.Web)}\n\n");
                 StreamContent content = new(stream);
                 content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
@@ -209,6 +420,11 @@ public sealed class PlatformOperatorPageTests : IDisposable
             if (request.Method == HttpMethod.Post)
             {
                 Posts.Enqueue((path, await request.Content!.ReadAsStringAsync(cancellationToken)));
+                if (PostAnswer is not null)
+                {
+                    return await PostAnswer();
+                }
+
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             }
 

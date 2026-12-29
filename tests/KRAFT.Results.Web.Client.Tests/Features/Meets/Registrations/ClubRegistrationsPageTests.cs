@@ -46,6 +46,38 @@ public sealed class ClubRegistrationsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheMeetBarWithOnlyTheMeetPage_AboveTheMessage_WhenUserAdministersNoClub()
+    {
+        // Arrange
+        Register(administeredClub: null, Page());
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".registrations-only"));
+        cut.FindAll("nav.meet-bar a").Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe([("Mótssíða", "/meets/islandsmot-2027")]);
+    }
+
+    [Fact]
+    public void ShowsTheMeetBarWithSkraningarCurrent_AndTheLinkBackToMyClub_ForAClubAdmin()
+    {
+        // Arrange
+        Register(Stjarnan, Page());
+
+        // Act
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Skráningar"]));
+        cut.Find("nav.meet-bar a[aria-current='page']").TextContent.ShouldBe("Skráningar");
+        AngleSharp.Dom.IElement back = cut.Find(".registrations-back");
+        back.TextContent.ShouldBe("Til baka á Mitt félag");
+        back.GetAttribute("href").ShouldBe("/my-club");
+        cut.FindAll("a").ShouldNotContain(a => a.TextContent == "Til baka á mótssíðu");
+    }
+
+    [Fact]
     public void ShowsMeetAndBothDeadlines()
     {
         // Arrange
@@ -1561,6 +1593,13 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.PathAndQuery;
+
+            // The meet bar's answer: "Skráningar" for a club admin, nothing for anyone else. It is kept out of Requested,
+            // which lists the page's own reads.
+            if (request.Method == HttpMethod.Get && path.EndsWith("/management", StringComparison.Ordinal))
+            {
+                return Ok(new Contracts.Meets.MeetManagement(administeredClub is not null, false, [], false, false));
+            }
 
             if (request.Method == HttpMethod.Get)
             {

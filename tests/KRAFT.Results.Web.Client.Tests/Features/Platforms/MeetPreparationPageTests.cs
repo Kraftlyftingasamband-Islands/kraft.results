@@ -5,6 +5,7 @@ using System.Reflection;
 using Bunit;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.Web.Client.Features.Platforms;
 
@@ -27,6 +28,7 @@ public sealed class MeetPreparationPageTests : IDisposable
     public MeetPreparationPageTests()
     {
         _httpClient = new HttpClient(_api) { BaseAddress = new Uri("https://api.example.com") };
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
         _context.Services.AddSingleton(_httpClient);
     }
@@ -59,7 +61,7 @@ public sealed class MeetPreparationPageTests : IDisposable
     }
 
     [Fact]
-    public void LinksToBothPartsOfThePreparation_WithHollOgTimarAsTheCurrentPage()
+    public void ShowsTheMeetBar_WithHollOgTimarAsTheCurrentPage_AndNoLinksOfItsOwn()
     {
         // Arrange
         _api.Current = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))]);
@@ -68,13 +70,55 @@ public sealed class MeetPreparationPageTests : IDisposable
         IRenderedComponent<MeetPreparationPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll("nav[aria-label='Hluti undirbúnings'] a").Count.ShouldBe(2));
-        IReadOnlyList<AngleSharp.Dom.IElement> links = cut.FindAll("nav[aria-label='Hluti undirbúnings'] a");
-        links.Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe([("Holl og tímar", "/meets/test-meet/prepare"), ("Vigtun", "/meets/test-meet/weigh-in")]);
-        links[0].GetAttribute("aria-current").ShouldBe("page");
-        links[1].HasAttribute("aria-current").ShouldBeFalse();
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(4));
+        IReadOnlyList<AngleSharp.Dom.IElement> links = cut.FindAll("nav.meet-bar a");
+        links.Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe(
+            [("Mótssíða", "/meets/test-meet"), ("Holl og tímar", "/meets/test-meet/prepare"), ("Vigtun", "/meets/test-meet/weigh-in"), ("Pallur 1", "/meets/test-meet/platforms/1")]);
+        cut.FindAll("nav.meet-bar a[aria-current='page']").ShouldHaveSingleItem().TextContent.ShouldBe("Holl og tímar");
+        cut.FindAll("nav").ShouldHaveSingleItem();
+        cut.FindAll("a").ShouldNotContain(a => a.TextContent == "Til baka á mótssíðu");
         cut.FindComponents<WeighInPart>().ShouldBeEmpty();
         _api.Requests.ShouldBe(["/meets/test-meet/preparation"]);
+    }
+
+    [Fact]
+    public void ReadsTheMeetBarAgain_WhenASavedChangeGivesAnotherPlatformAGroup()
+    {
+        // Arrange
+        MeetPreparation onePlatform = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))]);
+        _api.Current = onePlatform;
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldContain("Pallur 1"));
+        _api.AfterChange = onePlatform with
+        {
+            Platforms = [new PreparationPlatform(1, 1, true), new PreparationPlatform(2, 2, true)],
+            Groups = [Group(1, Lifter("a", "A", 1, "Karlar 83 kg")), new PreparationGroup(2, 2, 2, 2, DayPart.First, [], NoTimes)],
+        };
+
+        // Act
+        cut.FindAll(".prep-header-actions button")[0].Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Pallur 1", "Pallur 2"]));
+        _api.ManagementReads.ShouldBe(2);
+    }
+
+    [Fact]
+    public void LeavesTheMeetBarAlone_WhenASavedChangeKeepsThePlatformsWithGroups()
+    {
+        // Arrange
+        MeetPreparation preparation = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))]);
+        _api.Current = preparation;
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+        cut.WaitForAssertion(() => _api.ManagementReads.ShouldBe(1));
+        _api.AfterChange = preparation with { HasDrawnLots = false };
+
+        // Act
+        cut.FindAll(".prep-header-actions button")[0].Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".prep-header-actions button")[0].TextContent.Trim().ShouldBe("Draga rásnúmer"));
+        _api.ManagementReads.ShouldBe(1);
     }
 
     [Fact]
@@ -377,12 +421,33 @@ public sealed class MeetPreparationPageTests : IDisposable
 
         internal string? PublishError { get; set; }
 
+        // What the page reads after its next change.
+        internal MeetPreparation? AfterChange { get; set; }
+
+        internal int ManagementReads { get; private set; }
+
+        // The page's own requests; the meet bar's are counted apart in ManagementReads.
         internal List<string> Requests { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
+
+            // A Mótsstjóri's bar on a meet day: "Pallur" for each platform with a group.
+            if (path == "/meets/test-meet/management")
+            {
+                ManagementReads++;
+                int[] platforms = [.. (Current?.Platforms ?? []).Where(p => p.HasGroups).Select(p => p.Number)];
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new MeetManagement(false, true, platforms, false, false)) };
+            }
+
             Requests.Add(path);
+
+            if (request.Method != HttpMethod.Get && AfterChange is not null)
+            {
+                Current = AfterChange;
+                AfterChange = null;
+            }
 
             if (request.Method == HttpMethod.Get && path == "/meets/test-meet/preparation")
             {

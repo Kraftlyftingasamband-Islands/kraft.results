@@ -13,6 +13,7 @@
 @using KRAFT.Results.Web.Client.Features.Clubs.MyClub
 @using KRAFT.Results.Web.Client.Features.Users.MyAthlete
 @using KRAFT.Results.Web.Client.Features.Users.WaitingRequests
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 
 @implements IDisposable
 
@@ -20,11 +21,9 @@
 @inject MyAthleteState MyAthleteState
 @inject WaitingRequestsState WaitingRequestsState
 
-@if (_isGlobalAdmin)
-{
-    <a href="@($"/meets/{Slug}")" class="registrations-back">Til baka á mótssíðu</a>
-}
-else
+<MeetBar Slug="@Slug" Current="MeetBarPage.Registrations" AlwaysShowMeetLink />
+
+@if (_meLoaded && !_isGlobalAdmin)
 {
     <a href="/my-club" class="registrations-back">Til baka á Mitt félag</a>
 }
