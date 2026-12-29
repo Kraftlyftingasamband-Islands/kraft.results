@@ -52,7 +52,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         MeetPreparation before = await ReadPreparationAsync(meet);
 
         // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), null, null, null, null));
+        HttpResponseMessage response = await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), null, null));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -61,7 +61,6 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         // One lifter takes 10 minutes a lift, so the second group starts at 11:10 and the third lift ends 12:20.
         after.Groups[1].Times.StartsAt.ShouldBe(At(11, 10));
         after.Groups.ShouldAllBe(g => g.Times.WeighInFrom == At(9, 0) && g.Times.WeighInTo == At(10, 30));
-        after.Groups.ShouldAllBe(g => g.Times.EquipmentCheckFrom == At(9, 15) && g.Times.EquipmentCheckTo == At(10, 30));
         after.ExpectedEnd.ShouldBe(At(12, 20));
     }
 
@@ -71,7 +70,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         // Arrange
         string meet = await MeetWithTwoGroupsAsync();
         int first = (await ReadPreparationAsync(meet)).Groups[0].GroupId;
-        (await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), null, null, null, null))).EnsureSuccessStatusCode();
+        (await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), null, null))).EnsureSuccessStatusCode();
         GroupTimes suggested = (await ReadPreparationAsync(meet)).Groups[0].Times;
 
         // Act
@@ -82,7 +81,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         MeetPreparation after = await ReadPreparationAsync(meet);
         after.Groups[1].Times.StartsAt.ShouldBe(At(12, 10));
         after.Groups[0].Times.WeighInFrom.ShouldBe(At(10, 0));
-        after.Groups[1].Times.EquipmentCheckTo.ShouldBe(At(11, 30));
+        after.Groups[1].Times.WeighInTo.ShouldBe(At(11, 30));
     }
 
     [Fact]
@@ -91,7 +90,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         // Arrange
         string meet = await MeetWithTwoGroupsAsync();
         MeetPreparation before = await ReadPreparationAsync(meet);
-        (await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), null, null, null, null))).EnsureSuccessStatusCode();
+        (await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), null, null))).EnsureSuccessStatusCode();
         GroupTimes second = (await ReadPreparationAsync(meet)).Groups[1].Times;
 
         // Act
@@ -113,14 +112,14 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         int first = (await ReadPreparationAsync(meet)).Groups[0].GroupId;
 
         // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), null, null, null, null));
+        HttpResponseMessage response = await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), null, null));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetPreparation after = await ReadPreparationAsync(meet);
 
         // A group alone in its part lifts 10 minutes a lift with 20-minute breaks, so the first part ends 12:10.
-        after.Groups[1].Times.ShouldBe(new GroupTimes(At(12, 40), At(10, 40), At(12, 10), At(10, 55), At(12, 10)));
+        after.Groups[1].Times.ShouldBe(new GroupTimes(At(12, 40), At(10, 40), At(12, 10)));
         after.Groups[0].Times.WeighInFrom.ShouldBe(At(9, 0));
         after.ExpectedEnd.ShouldBe(At(13, 50));
     }
@@ -137,7 +136,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetPreparation after = await ReadPreparationAsync(meet);
-        after.Groups[1].Times.ShouldBe(new GroupTimes(At(12, 40), At(10, 40), At(12, 10), At(10, 55), At(12, 10)));
+        after.Groups[1].Times.ShouldBe(new GroupTimes(At(12, 40), At(10, 40), At(12, 10)));
     }
 
     [Fact]
@@ -151,17 +150,16 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         int secondPlatform = await platform.Content.ReadFromJsonAsync<int>(CancellationToken.None);
         (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/groups/{before.Groups[1].GroupId}", new ChangeGroupCommand(secondPlatform, DayPart.First), CancellationToken.None))
             .EnsureSuccessStatusCode();
-        (await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), null, null, null, null))).EnsureSuccessStatusCode();
+        (await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), null, null))).EnsureSuccessStatusCode();
 
         // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, before.Groups[1].GroupId, new GroupTimes(At(10, 30), At(9, 0), At(10, 30), At(9, 15), At(10, 30)));
+        HttpResponseMessage response = await ChangeTimesAsync(meet, before.Groups[1].GroupId, new GroupTimes(At(10, 30), At(9, 0), At(10, 30)));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetPreparation after = await ReadPreparationAsync(meet);
         after.Groups.Select(g => g.Times.StartsAt).ShouldBe([At(11, 0), At(10, 30)]);
         after.Groups.ShouldAllBe(g => g.Times.WeighInFrom == At(8, 30) && g.Times.WeighInTo == At(10, 0));
-        after.Groups.ShouldAllBe(g => g.Times.EquipmentCheckFrom == At(8, 45) && g.Times.EquipmentCheckTo == At(10, 0));
     }
 
     [Fact]
@@ -172,7 +170,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         int first = (await ReadPreparationAsync(meet)).Groups[0].GroupId;
 
         // Act
-        HttpResponseMessage response = await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), At(10, 0), At(9, 0), null, null));
+        HttpResponseMessage response = await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), At(10, 0), At(9, 0)));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -189,6 +187,23 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
 
         // Assert
         await ShouldBeConflictAsync(response, "Preparation.GroupWithoutTime");
+    }
+
+    [Fact]
+    public async Task Publish_PublishesTheSchedule_WhenEveryGroupHasAStartAndAWeighIn()
+    {
+        // Arrange
+        string meet = await MeetWithTwoGroupsAsync();
+        MeetPreparation before = await ReadPreparationAsync(meet);
+        (await ChangeTimesAsync(meet, before.Groups[0].GroupId, new GroupTimes(At(11, 0), At(9, 0), At(10, 30)))).EnsureSuccessStatusCode();
+        (await ChangeTimesAsync(meet, before.Groups[1].GroupId, new GroupTimes(At(11, 30), At(9, 0), At(10, 30)))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await _operator.PostAsync($"/meets/{meet}/preparation/schedule/publish", null, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadScheduleAsync(_visitor, meet)).PublishedAt.ShouldNotBeNull();
     }
 
     [Fact]
@@ -324,14 +339,14 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
     private Task<HttpResponseMessage> ChangeTimesAsync(string meet, int groupId, GroupTimes times) =>
         _operator.PutAsJsonAsync(
             $"/meets/{meet}/preparation/groups/{groupId}/times",
-            new ChangeGroupTimesCommand(times.StartsAt, times.WeighInFrom, times.WeighInTo, times.EquipmentCheckFrom, times.EquipmentCheckTo),
+            new ChangeGroupTimesCommand(times.StartsAt, times.WeighInFrom, times.WeighInTo),
             CancellationToken.None);
 
     private async Task<string> TimedMeetAsync()
     {
         string meet = await MeetWithTwoGroupsAsync();
         int first = (await ReadPreparationAsync(meet)).Groups[0].GroupId;
-        (await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), null, null, null, null))).EnsureSuccessStatusCode();
+        (await ChangeTimesAsync(meet, first, new GroupTimes(At(11, 0), null, null))).EnsureSuccessStatusCode();
         return meet;
     }
 

@@ -19,7 +19,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Platforms;
 public sealed class MeetPreparationPageTests : IDisposable
 {
     private static readonly DateOnly MeetDay = new(2027, 4, 24);
-    private static readonly GroupTimes NoTimes = new(null, null, null, null, null);
+    private static readonly GroupTimes NoTimes = new(null, null, null);
 
     private readonly BunitContext _context = new();
     private readonly PreparationApi _api = new();
@@ -213,7 +213,7 @@ public sealed class MeetPreparationPageTests : IDisposable
     public void ShowsEachGroupsTimes_AndTheExpectedEnd()
     {
         // Arrange
-        GroupTimes times = new(At(11, 0), At(9, 0), At(10, 30), At(9, 15), At(10, 30));
+        GroupTimes times = new(At(11, 0), At(9, 0), At(10, 30));
         _api.Current = Preparation(groups: [TimedGroup(1, times, Lifter("a", "A", 1, "Karlar 83 kg"))], expectedEnd: At(15, 50));
 
         // Act
@@ -225,8 +225,39 @@ public sealed class MeetPreparationPageTests : IDisposable
         TimeInput(cut, "Keppni hefst").GetAttribute("value").ShouldBe("11:00");
         TimeInput(cut, "Vigtun frá").GetAttribute("value").ShouldBe("09:00");
         TimeInput(cut, "Vigtun til").GetAttribute("value").ShouldBe("10:30");
-        TimeInput(cut, "Búnaðarskoðun frá").GetAttribute("value").ShouldBe("09:15");
-        TimeInput(cut, "Búnaðarskoðun til").GetAttribute("value").ShouldBe("10:30");
+        cut.FindAll("input[type=time]").Count.ShouldBe(3);
+        cut.Markup.ShouldNotContain("Búnaðarskoðun frá");
+        cut.Markup.ShouldNotContain("Búnaðarskoðun til");
+    }
+
+    [Fact]
+    public void SaysOnceAboveTheGroups_ThatTheEquipmentIsCheckedBeforeOrDuringTheWeighIn()
+    {
+        // Arrange
+        _api.Current = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg")), Group(2, Lifter("b", "B", 2, "Karlar 93 kg"))]);
+
+        // Act
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".prep-card").Count.ShouldBe(2));
+        AngleSharp.Dom.IElement sentence = cut.FindAll(".prep-equipment-check").ShouldHaveSingleItem();
+        sentence.TextContent.ShouldBe("Búnaðarskoðun fyrir eða á meðan á vigtun stendur");
+        sentence.NextElementSibling!.ClassList.ShouldContain("prep-groups");
+    }
+
+    [Fact]
+    public void SaysNothingAboutTheEquipmentCheck_WhenTheMeetHasNoGroup()
+    {
+        // Arrange
+        _api.Current = Preparation(unplaced: [Lifter("a", "A", 1, "Karlar 83 kg")]);
+
+        // Act
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".prep-header h2").TextContent.ShouldBe("Holl og tímar"));
+        cut.FindAll(".prep-equipment-check").ShouldBeEmpty();
     }
 
     [Fact]
@@ -248,7 +279,7 @@ public sealed class MeetPreparationPageTests : IDisposable
     {
         // Arrange
         DateTime secondDay = new(2027, 4, 25, 9, 0, 0, DateTimeKind.Utc);
-        GroupTimes times = new(new DateTime(2027, 4, 25, 11, 0, 0, DateTimeKind.Utc), secondDay, null, null, null);
+        GroupTimes times = new(new DateTime(2027, 4, 25, 11, 0, 0, DateTimeKind.Utc), secondDay, null);
         _api.Current = Preparation(groups: [TimedGroup(7, times, Lifter("a", "A", 1, "Karlar 83 kg"))]);
         IRenderedComponent<MeetPreparationPage> cut = Render();
         cut.WaitForAssertion(() => TimeInput(cut, "Keppni hefst").GetAttribute("value").ShouldBe("11:00"));
@@ -258,7 +289,7 @@ public sealed class MeetPreparationPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => _api.TimeChanges.ShouldHaveSingleItem().ShouldBe(
-            (7, new ChangeGroupTimesCommand(new DateTime(2027, 4, 25, 12, 30, 0, DateTimeKind.Utc), secondDay, null, null, null))));
+            (7, new ChangeGroupTimesCommand(new DateTime(2027, 4, 25, 12, 30, 0, DateTimeKind.Utc), secondDay, null))));
     }
 
     [Fact]
@@ -267,21 +298,21 @@ public sealed class MeetPreparationPageTests : IDisposable
         // Arrange
         _api.Current = Preparation(groups: [Group(3, Lifter("a", "A", 1, "Karlar 83 kg"))]);
         IRenderedComponent<MeetPreparationPage> cut = Render();
-        cut.WaitForAssertion(() => cut.FindAll("input[type=time]").Count.ShouldBe(5));
+        cut.WaitForAssertion(() => cut.FindAll("input[type=time]").Count.ShouldBe(3));
 
         // Act
         TimeInput(cut, "Vigtun til").Change("10:30");
 
         // Assert
         cut.WaitForAssertion(() => _api.TimeChanges.ShouldHaveSingleItem().ShouldBe(
-            (3, new ChangeGroupTimesCommand(null, null, MeetDay.ToDateTime(new TimeOnly(10, 30)), null, null))));
+            (3, new ChangeGroupTimesCommand(null, null, MeetDay.ToDateTime(new TimeOnly(10, 30))))));
     }
 
     [Fact]
     public void ClearsATime_WhenItsFieldIsEmptied()
     {
         // Arrange
-        GroupTimes times = new(At(11, 0), At(9, 0), At(10, 30), null, null);
+        GroupTimes times = new(At(11, 0), At(9, 0), At(10, 30));
         _api.Current = Preparation(groups: [TimedGroup(1, times, Lifter("a", "A", 1, "Karlar 83 kg"))]);
         IRenderedComponent<MeetPreparationPage> cut = Render();
         cut.WaitForAssertion(() => TimeInput(cut, "Vigtun frá").GetAttribute("value").ShouldBe("09:00"));
@@ -291,7 +322,7 @@ public sealed class MeetPreparationPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => _api.TimeChanges.ShouldHaveSingleItem().Command.ShouldBe(
-            new ChangeGroupTimesCommand(At(11, 0), null, At(10, 30), null, null)));
+            new ChangeGroupTimesCommand(At(11, 0), null, At(10, 30))));
     }
 
     [Fact]

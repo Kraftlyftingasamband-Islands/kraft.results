@@ -21,7 +21,7 @@ internal sealed class MeetTimetable(IReadOnlyList<LiftingGroup> groups, IReadOnl
         OnPlatform(group.PlatformId, group.DayPart)[0].LiftingGroupId == group.LiftingGroupId;
 
     // The first group of a platform's part starts at a new time: the platform's part moves by the same amount, the
-    // part's weigh-in and check follow its earliest start across platforms, and the times not set yet are suggested.
+    // part's weigh-in follows its earliest start across platforms, and the times not set yet are suggested.
     internal void MoveFirstStart(LiftingGroup first, DateTime startsAt)
     {
         DateTime? partStartBefore = PartStart(first.DayPart);

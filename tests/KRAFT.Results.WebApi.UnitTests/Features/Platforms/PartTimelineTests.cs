@@ -63,13 +63,13 @@ public sealed class PartTimelineTests
     }
 
     [Fact]
-    public void RunsWeighInFromTwoHoursToHalfAnHourBeforeTheStart_AndTheCheckFrom15MinutesAfter()
+    public void RunsWeighInFromTwoHoursToHalfAnHourBeforeTheStart()
     {
         // Act
         PreparationTimes times = PreparationTimes.Before(At(11, 0));
 
         // Assert
-        times.ShouldBe(new PreparationTimes(At(9, 0), At(10, 30), At(9, 15), At(10, 30)));
+        times.ShouldBe(new PreparationTimes(At(9, 0), At(10, 30)));
     }
 
     private static DateTime At(int hour, int minute) => Day.AddHours(hour).AddMinutes(minute);

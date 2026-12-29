@@ -349,7 +349,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         DateTime startsAt = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc).AddMinutes(2);
         (await _operator.PutAsJsonAsync(
             $"/meets/{meet}/preparation/groups/{preparation.Groups[0].GroupId}/times",
-            new ChangeGroupTimesCommand(startsAt, null, null, null, null),
+            new ChangeGroupTimesCommand(startsAt, null, null),
             CancellationToken.None)).EnsureSuccessStatusCode();
 
         // Act

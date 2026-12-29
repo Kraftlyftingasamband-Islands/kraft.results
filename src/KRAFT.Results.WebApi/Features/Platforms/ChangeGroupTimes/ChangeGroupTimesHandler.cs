@@ -13,7 +13,7 @@ internal sealed class ChangeGroupTimesHandler(ResultsDbContext dbContext, IHttpC
 {
     public async Task<Result> Handle(string slug, int groupId, ChangeGroupTimesCommand command, CancellationToken cancellationToken)
     {
-        if (command.WeighInFrom > command.WeighInTo || command.EquipmentCheckFrom > command.EquipmentCheckTo)
+        if (command.WeighInFrom > command.WeighInTo)
         {
             return PreparationErrors.TimesReversed;
         }
@@ -66,11 +66,6 @@ internal sealed class ChangeGroupTimesHandler(ResultsDbContext dbContext, IHttpC
         if (command.WeighInFrom != stored.WeighInFrom || command.WeighInTo != stored.WeighInTo)
         {
             group.WeighIn(command.WeighInFrom, command.WeighInTo);
-        }
-
-        if (command.EquipmentCheckFrom != stored.EquipmentCheckFrom || command.EquipmentCheckTo != stored.EquipmentCheckTo)
-        {
-            group.CheckEquipment(command.EquipmentCheckFrom, command.EquipmentCheckTo);
         }
 
         await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);

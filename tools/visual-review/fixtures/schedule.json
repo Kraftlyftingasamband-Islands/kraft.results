@@ -11,9 +11,7 @@
       "times": {
         "startsAt": "2027-04-24T11:00:00",
         "weighInFrom": "2027-04-24T09:00:00",
-        "weighInTo": "2027-04-24T10:30:00",
-        "equipmentCheckFrom": "2027-04-24T09:15:00",
-        "equipmentCheckTo": "2027-04-24T10:30:00"
+        "weighInTo": "2027-04-24T10:30:00"
       },
       "lifters": [
         {
@@ -299,9 +297,7 @@
       "times": {
         "startsAt": "2027-04-24T11:45:00",
         "weighInFrom": "2027-04-24T09:00:00",
-        "weighInTo": "2027-04-24T10:30:00",
-        "equipmentCheckFrom": "2027-04-24T09:15:00",
-        "equipmentCheckTo": "2027-04-24T10:30:00"
+        "weighInTo": "2027-04-24T10:30:00"
       },
       "lifters": [
         {
