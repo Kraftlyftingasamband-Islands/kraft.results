@@ -11,7 +11,7 @@ internal sealed class RackForm
 {
     internal string? Height { get; set; }
 
-    internal string? Position { get; set; }
+    internal SquatRackPosition Position { get; set; } = SquatRackPosition.Straight;
 
     internal string? Safety { get; set; }
 
@@ -20,7 +20,7 @@ internal sealed class RackForm
     internal static RackForm From(RackSettings settings) => new()
     {
         Height = Text(settings.SquatRackHeight),
-        Position = (settings.SquatRackPosition ?? SquatRackPosition.Straight).ToString(),
+        Position = settings.SquatRackPosition ?? SquatRackPosition.Straight,
         Safety = Text(settings.BenchSafetyHeight),
         Blocks = Text(settings.BenchBlocksCm),
     };
@@ -41,11 +41,9 @@ internal sealed class RackForm
             return false;
         }
 
-        SquatRackPosition? position = Enum.TryParse(Position, out SquatRackPosition parsed) ? parsed : null;
-
         settings = discipline == Discipline.Bench
             ? original with { BenchRackHeight = height, BenchSafetyHeight = safety, BenchBlocksCm = blocks }
-            : original with { SquatRackHeight = height, SquatRackPosition = position };
+            : original with { SquatRackHeight = height, SquatRackPosition = Position };
         return true;
     }
 

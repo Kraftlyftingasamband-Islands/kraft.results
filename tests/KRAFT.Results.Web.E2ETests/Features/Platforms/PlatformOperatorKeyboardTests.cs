@@ -271,6 +271,137 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         (await ReadPlatformAsync()).Table.Single().Attempts[0].Good.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task ThreeAndTheArrows_ChooseAPosition_AndFocusFollows()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        ILocator positions = await OpenPositionChoiceAsync(page);
+
+        // Act
+        await page.Keyboard.PressAsync("3");
+        await ExpectChosenAsync(positions, 2);
+        await page.Keyboard.PressAsync("ArrowRight");
+        await ExpectChosenAsync(positions, 3);
+        await page.Keyboard.PressAsync("ArrowRight");
+
+        // Assert
+        await ExpectChosenAsync(positions, 0);
+        await page.Keyboard.PressAsync("ArrowLeft");
+        await ExpectChosenAsync(positions, 3);
+    }
+
+    [Fact]
+    public async Task Enter_OnAPositionPicture_SavesNothing_AndKeepsTheDialogOpen()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        ILocator positions = await OpenPositionChoiceAsync(page);
+        await page.Keyboard.PressAsync("3");
+        await ExpectChosenAsync(positions, 2);
+
+        // Act
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.PressAsync("ArrowUp");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await page.WaitForTimeoutAsync(1500);
+
+        // Assert
+        await ExpectChosenAsync(positions, 2);
+        await Expect(page.Locator("dialog[open]")).ToHaveCountAsync(1);
+        (await ReadPlatformAsync()).Table.Single().Settings.SquatRackPosition.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task OneToFour_InTheHeightField_OnlyType()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        ILocator positions = await OpenPositionChoiceAsync(page);
+        ILocator height = page.Locator(".op-dialog-rack input");
+        await height.ClickAsync();
+
+        // Act
+        await height.PressSequentiallyAsync("4321");
+        await page.WaitForTimeoutAsync(1500);
+
+        // Assert
+        await Expect(height).ToHaveValueAsync("4321");
+        await Expect(positions.First).ToHaveAttributeAsync("aria-checked", "true");
+    }
+
+    [Fact]
+    public async Task PositionKeys_DoNothing_WhileThePagesConnectionIsDown()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        ILocator positions = await OpenPositionChoiceAsync(page);
+        await page.EvaluateAsync("() => document.querySelector('.op-root').setAttribute('data-circuit-off', '')");
+
+        // Act
+        await page.Keyboard.PressAsync("3");
+        await page.WaitForTimeoutAsync(1500);
+
+        // Assert
+        await Expect(positions.First).ToBeFocusedAsync();
+        await Expect(positions.First).ToHaveAttributeAsync("aria-checked", "true");
+    }
+
+    [Fact]
+    public async Task PositionButtons_StayOnOneRowWithoutKeyNumbers_OnAPhone()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await page.SetViewportSizeAsync(360, 800);
+        await OpenPlatformAsync(page);
+
+        // Act
+        ILocator positions = await OpenPositionChoiceAsync(page);
+
+        // Assert
+        List<LocatorBoundingBoxResult> boxes = [];
+        foreach (ILocator button in await positions.AllAsync())
+        {
+            boxes.Add((await button.BoundingBoxAsync())!);
+        }
+
+        boxes.Select(b => b.Y).Distinct().Count().ShouldBe(1);
+        boxes.ShouldAllBe(b => b.Height >= 44);
+        await Expect(page.Locator("[role=radio] kbd").First).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task TheGroupsTable_FitsBesideTheLists_AtALaptopsWidth()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await page.SetViewportSizeAsync(1280, 800);
+
+        // Act
+        await OpenPlatformAsync(page);
+
+        // Assert
+        LocatorBoundingBoxResult table = (await page.Locator(".op-main .op-table").BoundingBoxAsync())!;
+        LocatorBoundingBoxResult lists = (await page.Locator(".op-aside").BoundingBoxAsync())!;
+        (table.X + table.Width).ShouldBeLessThanOrEqualTo(lists.X);
+    }
+
     // Fails with the API's answer, so a broken setup says which step and why.
     private static async Task EnsureAsync(HttpResponseMessage response)
     {
@@ -289,6 +420,36 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
 
     private static string Letters(int count) =>
         new([.. Enumerable.Range(0, count).Select(_ => (char)('a' + RandomNumberGenerator.GetInt32(0, 26)))]);
+
+    private static Task ExpectChosenAsync(ILocator positions, int index) =>
+        Task.WhenAll(
+            Expect(positions.Nth(index)).ToHaveAttributeAsync("aria-checked", "true", new LocatorAssertionsToHaveAttributeOptions { Timeout = PageConstants.DefaultTimeoutMs }),
+            Expect(positions.Nth(index)).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = PageConstants.DefaultTimeoutMs }));
+
+    // Opens the lifter's "Breyta" dialog with focus on "Bein". The keys act once the choice's script has loaded, which
+    // shows when the right arrow moves focus; the left arrow then returns to "Bein".
+    private static async Task<ILocator> OpenPositionChoiceAsync(IPage page)
+    {
+        await page.Locator(".op-table .op-link").First.ClickAsync();
+        ILocator positions = page.Locator("[role=radiogroup] [role=radio]");
+        await positions.First.FocusAsync();
+
+        for (int i = 0; i < 50; i++)
+        {
+            await page.Keyboard.PressAsync("ArrowRight");
+
+            if (await positions.Nth(1).EvaluateAsync<bool>("button => button === document.activeElement"))
+            {
+                await page.Keyboard.PressAsync("ArrowLeft");
+                await ExpectChosenAsync(positions, 0);
+                return positions;
+            }
+
+            await page.WaitForTimeoutAsync(100);
+        }
+
+        throw new TimeoutException("The position keys did not start.");
+    }
 
     // The key module focuses the field, so once it has focus the page's keys work; before that a pressed key is lost.
     private static async Task<ILocator> OpenFieldAsync(IPage page)
