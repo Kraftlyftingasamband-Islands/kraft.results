@@ -113,6 +113,7 @@ else
     private LiveList<WaitingAthleteClaim>? _clubClaims;
     private LiveList<WaitingNominationRequest>? _meetRequests;
     private int _fetches;
+    private int _loads;
     private List<AnsweredAthleteClaim>? _answered;
     private int _answeredTotal;
     private int _answeredPage;
@@ -308,7 +309,8 @@ else
 
     private async Task LoadAsync()
     {
-        _loadFailed = false;
+        // Each answer reloads after it, and approvals of meet requests may overlap; only the latest reload is shown.
+        int load = ++_loads;
         ++_fetches;
 
         try
@@ -321,6 +323,13 @@ else
 
             PagedResponse<AnsweredAthleteClaim>? answered = await answeredTask;
             List<WaitingAthleteClaim> waiting = await waitingTask ?? [];
+
+            if (load != _loads)
+            {
+                return;
+            }
+
+            _loadFailed = false;
             _kraftClaims = Refreshed(_kraftClaims, waiting.Where(c => !c.WaitsOnClub), c => c.ClaimId);
             _clubClaims = Refreshed(_clubClaims, waiting.Where(c => c.WaitsOnClub), c => c.ClaimId);
             _answered = [.. answered?.Items ?? []];
@@ -329,22 +338,34 @@ else
         }
         catch (HttpRequestException)
         {
+            if (load != _loads)
+            {
+                return;
+            }
+
             _loadFailed = true;
         }
-        await LoadMeetRequestsAsync();
+        await LoadMeetRequestsAsync(load);
     }
 
     // Meet requests waiting on KRAFT; without them the page still lists the claims.
-    private async Task LoadMeetRequestsAsync()
+    private async Task LoadMeetRequestsAsync(int load)
     {
         try
         {
             List<WaitingNominationRequest> requests = await HttpClient.GetFromJsonAsync<List<WaitingNominationRequest>>("/nomination-requests/waiting-on-kraft") ?? [];
-            _meetRequests = Refreshed(_meetRequests, requests, r => r.NominationId);
+
+            if (load == _loads)
+            {
+                _meetRequests = Refreshed(_meetRequests, requests, r => r.NominationId);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or NotSupportedException)
         {
-            _meetRequests ??= LiveRows.Load<WaitingNominationRequest>([], r => r.NominationId);
+            if (load == _loads)
+            {
+                _meetRequests ??= LiveRows.Load<WaitingNominationRequest>([], r => r.NominationId);
+            }
         }
     }
 

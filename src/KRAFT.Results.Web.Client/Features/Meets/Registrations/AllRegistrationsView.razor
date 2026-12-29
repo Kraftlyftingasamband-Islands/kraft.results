@@ -106,6 +106,7 @@ else
     private AllMeetNominations? _page;
     private LiveList<NominationRequest>? _requests;
     private int _fetches;
+    private int _loads;
     private bool _loadFailed;
     private ChangeNominationDialog? _changeDialog;
     private RemoveNominationDialog? _removeDialog;
@@ -225,23 +226,35 @@ else
 
     private async Task LoadAsync()
     {
-        _loadFailed = false;
+        // Each approval and dialog reloads after its answer, and those reloads may overlap; only the latest is shown.
+        int load = ++_loads;
         ++_fetches;
 
         try
         {
             HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Slug}/nominations/all");
             response.EnsureSuccessStatusCode();
-            _page = await response.Content.ReadFromJsonAsync<AllMeetNominations>();
+            AllMeetNominations? page = await response.Content.ReadFromJsonAsync<AllMeetNominations>();
 
-            if (_page is not null)
+            if (load != _loads)
             {
-                _requests = _requests is null ? LiveRows.Load(_page.Requests, r => r.NominationId) : _requests.Reload(_page.Requests);
+                return;
+            }
+
+            _loadFailed = false;
+            _page = page;
+
+            if (page is not null)
+            {
+                _requests = _requests is null ? LiveRows.Load(page.Requests, r => r.NominationId) : _requests.Reload(page.Requests);
             }
         }
         catch (HttpRequestException)
         {
-            _loadFailed = true;
+            if (load == _loads)
+            {
+                _loadFailed = true;
+            }
         }
     }
 

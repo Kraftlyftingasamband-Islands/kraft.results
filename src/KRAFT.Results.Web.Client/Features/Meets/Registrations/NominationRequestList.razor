@@ -5,9 +5,9 @@
 @inject HttpClient HttpClient
 @inject WaitingRequestsState WaitingRequestsState
 
-@if (_message is not null)
+@foreach (string message in _messages)
 {
-    <p class="claims-message" role="alert">@_message</p>
+    <p class="claims-message" role="alert">@message</p>
 }
 
 @if (Requests.Count > 0)
@@ -15,7 +15,7 @@
     <div class="claim-card nomination-requests">
         @foreach (LiveRow<NominationRequestItem> row in Requests)
         {
-            <NominationRequestRow @key="row.Item.NominationId" Request="row.Item" State="row.State" IsBusy="_isBusy" OnApprove="ApproveAsync" OnDecline="ShowDeclineAsync" />
+            <NominationRequestRow @key="row.Item.NominationId" Request="row.Item" State="row.State" IsBusy="_approving.Contains(row.Item.NominationId)" OnApprove="ApproveAsync" OnDecline="ShowDeclineAsync" />
         }
     </div>
 
@@ -23,9 +23,13 @@
 }
 
 @code {
+    // Approving reads the meet's highest lot number and writes a registration in one serializable transaction, so two
+    // approvals sent at once can deadlock; they are sent one after another instead, each row locked on its own.
+    private readonly SerialWorkQueue _approvals = new();
+    private readonly HashSet<int> _approving = [];
+    private readonly List<string> _messages = [];
     private DeclineNominationRequestDialog? _declineDialog;
-    private bool _isBusy;
-    private string? _message;
+    private int _unanswered;
 
     // Waiting requests, answered here with the same endpoints wherever the list is shown, beside rows answered elsewhere
     // since the page was opened.
@@ -41,11 +45,51 @@
     // The page's list and the numbers in the menu both lose the answered request.
     private Task AnsweredAsync() => Task.WhenAll(OnChanged.InvokeAsync(), WaitingRequestsState.RefreshAsync());
 
+    // The row stays locked from the press until its answer has come and the page has reloaded; the next approval is
+    // sent as soon as this one's answer has come.
     private async Task ApproveAsync(NominationRequestApproval approval)
     {
-        _isBusy = true;
-        _message = null;
+        int nominationId = approval.Request.NominationId;
 
+        if (_approving.Contains(nominationId))
+        {
+            return;
+        }
+
+        if (_unanswered == 0)
+        {
+            _messages.Clear();
+        }
+
+        _approving.Add(nominationId);
+        _unanswered++;
+        TaskCompletionSource<string?> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _approvals.EnqueueAsync(async () =>
+        {
+            string? message = await SendAsync(approval);
+            _unanswered--;
+            answer.SetResult(message);
+        });
+
+        try
+        {
+            if (await answer.Task is string message)
+            {
+                _messages.Add($"{approval.Request.Name}: {message}");
+            }
+
+            // A request answered or lapsed elsewhere leaves the list too.
+            await AnsweredAsync();
+        }
+        finally
+        {
+            _approving.Remove(nominationId);
+        }
+    }
+
+    // The refusal's text, or null when approved. It never throws, so the approvals waiting behind it are still sent.
+    private async Task<string?> SendAsync(NominationRequestApproval approval)
+    {
         try
         {
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
@@ -56,22 +100,14 @@
                     approval.Request.AgeCategorySlug,
                     approval.Request.WeightCategoryId));
 
-            if (!response.IsSuccessStatusCode)
-            {
-                _message = await ErrorMessageForAsync(response);
-            }
-
-            // A request answered or lapsed elsewhere leaves the list too.
-            await AnsweredAsync();
+            return response.IsSuccessStatusCode ? null : await ErrorMessageForAsync(response);
         }
-        catch (HttpRequestException)
+#pragma warning disable CA1031 // Any failure is this approval's alone and must not stop the approvals queued after it.
+        catch (Exception)
         {
-            _message = NominationRequestText.Failed;
+            return NominationRequestText.Failed;
         }
-        finally
-        {
-            _isBusy = false;
-        }
+#pragma warning restore CA1031
     }
 
     private static async Task<string> ErrorMessageForAsync(HttpResponseMessage response)

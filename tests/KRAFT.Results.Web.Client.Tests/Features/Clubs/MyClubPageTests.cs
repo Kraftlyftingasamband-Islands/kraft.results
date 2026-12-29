@@ -153,7 +153,7 @@ public sealed class MyClubPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".claims-message[role=alert]").TextContent.ShouldBe(
-            "Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður."));
+            "Guðrún Helgadóttir: Beiðninni hefur þegar verið svarað. Listinn hefur verið uppfærður."));
         _handler!.Requested.Count(r => r == "/teams/stjarnan/admin-panel").ShouldBe(2);
     }
 
@@ -650,6 +650,42 @@ public sealed class MyClubPageTests : IDisposable
         cut.WaitForAssertion(() => _handler.Sent.ShouldBe(["POST /claims/40/undo"]));
     }
 
+    [Fact]
+    public void ShowsTheNewestReload_WhenAnOlderOneArrivesAfterIt()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(requests: [Named(5, "Guðrún Helgadóttir"), Named(6, "Arna Kristjánsdóttir")]), requestAnswerError: ErrorCodes.NominationsAthleteBanned);
+        IRenderedComponent<MyClubPage> cut = ApproveBothWithReloadsHeld();
+        _handler!.AnswerLoad(1, Panel(requests: [Named(5, "Guðrún Helgadóttir"), Named(6, "Arna Kristjánsdóttir")]));
+        cut.WaitForAssertion(() => IsFree(cut.FindAll(".nomination-request")[1]).ShouldBeTrue());
+
+        // Act
+        _handler.AnswerLoad(0, Panel(
+            admins: [Admin(1, "Anna Prófdóttir", isCaller: true), Admin(2, "Gunnar Gunnarsson", isCaller: false)],
+            requests: [Named(5, "Guðrún Helgadóttir"), Named(6, "Arna Kristjánsdóttir")]));
+
+        // Assert
+        cut.WaitForAssertion(() => IsFree(cut.FindAll(".nomination-request")[0]).ShouldBeTrue());
+        cut.FindAll(".my-club-admin .claim-row-title").Select(t => t.TextContent).ShouldBe(["Anna Prófdóttir (þú)"]);
+    }
+
+    [Fact]
+    public void KeepsTheNewestReload_WhenAnOlderOneFailsAfterIt()
+    {
+        // Arrange
+        Register(Stjarnan, Panel(requests: [Named(5, "Guðrún Helgadóttir"), Named(6, "Arna Kristjánsdóttir")]), requestAnswerError: ErrorCodes.NominationsAthleteBanned);
+        IRenderedComponent<MyClubPage> cut = ApproveBothWithReloadsHeld();
+        _handler!.AnswerLoad(1, Panel(requests: [Named(5, "Guðrún Helgadóttir"), Named(6, "Arna Kristjánsdóttir")]));
+        cut.WaitForAssertion(() => IsFree(cut.FindAll(".nomination-request")[1]).ShouldBeTrue());
+
+        // Act
+        _handler.FailLoad(0);
+
+        // Assert
+        cut.WaitForAssertion(() => (cut.FindAll(".error-state").Count > 0 || IsFree(cut.FindAll(".nomination-request")[0])).ShouldBeTrue());
+        cut.FindAll(".error-state").ShouldBeEmpty();
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -722,6 +758,21 @@ public sealed class MyClubPageTests : IDisposable
     private static ClubLinkedUser Linked(int userId, int claimId) =>
         new(userId, claimId, "Katrín Jónsdóttir", "katrin@example.com", "katrin-jonsdottir", "Katrín Jónsdóttir", 2005);
 
+    private static bool IsFree(IElement row) => !row.QuerySelector(".nomination-request-decline")!.HasAttribute("disabled");
+
+    // Approves both requests, the second while the first one's reload is still on its way; both reloads are held.
+    private IRenderedComponent<MyClubPage> ApproveBothWithReloadsHeld()
+    {
+        IRenderedComponent<MyClubPage> cut = _context.Render<MyClubPage>();
+        cut.WaitForAssertion(() => cut.FindAll(".nomination-request").Count.ShouldBe(2));
+        _handler!.HoldLoads = true;
+        cut.FindAll(".nomination-request-approve")[0].Click();
+        Eventually.Assert(() => _handler.HeldLoads.ShouldBe(1));
+        cut.FindAll(".nomination-request-approve")[1].Click();
+        Eventually.Assert(() => _handler.HeldLoads.ShouldBe(2));
+        return cut;
+    }
+
     // The page as opened, after the menu has read what waits on the club once.
     private async Task<IRenderedComponent<MyClubPage>> RenderLiveAsync()
     {
@@ -756,9 +807,24 @@ public sealed class MyClubPageTests : IDisposable
     {
         private readonly List<string> _sent = [];
         private readonly List<string> _requested = [];
+        private readonly List<TaskCompletionSource<ClubAdminPanel?>> _heldLoads = [];
         private CurrentUserClub? _club = administeredClub;
         private ClubAdminPanel _panel = panel;
         private int _revision = 1;
+
+        // Holds each read of the panel until a test answers it, so reloads can arrive out of order.
+        internal bool HoldLoads { get; set; }
+
+        internal int HeldLoads
+        {
+            get
+            {
+                lock (_sent)
+                {
+                    return _heldLoads.Count;
+                }
+            }
+        }
 
         internal IReadOnlyList<string> Sent
         {
@@ -782,6 +848,11 @@ public sealed class MyClubPageTests : IDisposable
             }
         }
 
+        internal void AnswerLoad(int index, ClubAdminPanel panel) => HeldLoad(index).SetResult(panel);
+
+        // A held read answered with null fails.
+        internal void FailLoad(int index) => HeldLoad(index).SetResult(null);
+
         internal void ChangeElsewhere(Func<ClubAdminPanel, ClubAdminPanel> change)
         {
             _panel = change(_panel);
@@ -794,9 +865,22 @@ public sealed class MyClubPageTests : IDisposable
 
             if (request.Method == HttpMethod.Get)
             {
+                TaskCompletionSource<ClubAdminPanel?>? held = null;
+
                 lock (_sent)
                 {
                     _requested.Add(path);
+
+                    if (HoldLoads && path == "/teams/stjarnan/admin-panel")
+                    {
+                        held = new TaskCompletionSource<ClubAdminPanel?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                        _heldLoads.Add(held);
+                    }
+                }
+
+                if (held is not null)
+                {
+                    return await held.Task is ClubAdminPanel heldPanel ? Ok(heldPanel) : new HttpResponseMessage(HttpStatusCode.InternalServerError);
                 }
 
                 return path switch
@@ -849,5 +933,13 @@ public sealed class MyClubPageTests : IDisposable
 
         private static HttpResponseMessage Ok<T>(T value) =>
             new(HttpStatusCode.OK) { Content = JsonContent.Create(value) };
+
+        private TaskCompletionSource<ClubAdminPanel?> HeldLoad(int index)
+        {
+            lock (_sent)
+            {
+                return _heldLoads[index];
+            }
+        }
     }
 }

@@ -218,6 +218,7 @@ else
     private LiveList<WaitingNominationRequest>? _requests;
     private LiveList<WaitingAthleteClaim>? _claims;
     private int _fetches;
+    private int _loads;
     private bool _loadFailed;
     private bool _isBusy;
     private string? _message;
@@ -340,7 +341,8 @@ else
 
     private async Task ReloadPanelAsync(string slug)
     {
-        _loadFailed = false;
+        // Each approval reloads after its answer, and those reloads may overlap; only the latest is shown.
+        int load = ++_loads;
 
         try
         {
@@ -355,6 +357,13 @@ else
 
             response.EnsureSuccessStatusCode();
             ClubAdminPanel? panel = await response.Content.ReadFromJsonAsync<ClubAdminPanel>();
+
+            if (load != _loads)
+            {
+                return;
+            }
+
+            _loadFailed = false;
             ++_fetches;
             bool sameClub = _loadedSlug == slug && _requests is not null && _claims is not null;
             _panel = panel;
@@ -368,7 +377,10 @@ else
         }
         catch (HttpRequestException)
         {
-            _loadFailed = true;
+            if (load == _loads)
+            {
+                _loadFailed = true;
+            }
         }
     }
 

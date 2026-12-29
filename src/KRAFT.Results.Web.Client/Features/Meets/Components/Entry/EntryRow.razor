@@ -102,7 +102,7 @@
 
     private readonly Dictionary<(Discipline, short), EntrySlot> _slots = [];
     private readonly HashSet<(Discipline, short)> _queued = [];
-    private readonly AttemptSaveQueue _saves = new();
+    private readonly SerialWorkQueue _saves = new();
     private readonly CancellationTokenSource _disposeCts = new();
     private MeetParticipation _participation = null!;
     private MeetParticipation? _lastParameter;
