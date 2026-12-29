@@ -32,28 +32,20 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
         CancellationToken cancellationToken)
     {
         DateOnly meetDate = DateOnly.FromDateTime(meet.StartDate);
-        string ageSlug = AgeCategory.ResolveSlug(athlete.DateOfBirth, meetDate);
 
-        if (!string.IsNullOrEmpty(ageCategorySlug))
+        Result<AgeCategory> ageCategoryResult = await ResolveAgeCategoryAsync(meet, athlete, nomination, ageCategorySlug, cancellationToken);
+
+        if (ageCategoryResult.IsFailure)
         {
-            IReadOnlyList<string> eligibleSlugs = AgeCategory.ResolveEligibleSlugs(athlete.DateOfBirth, meetDate);
-            if (eligibleSlugs.Contains(ageCategorySlug))
-            {
-                ageSlug = ageCategorySlug;
-            }
+            return ageCategoryResult.Error;
         }
-        else if (nomination is not null)
-        {
-            ageSlug = await _dbContext.Set<AgeCategory>()
-                .Where(ac => ac.AgeCategoryId == nomination.AgeCategoryId)
-                .Select(ac => ac.Slug ?? ageSlug)
-                .FirstAsync(cancellationToken);
-        }
+
+        AgeCategory ageCategory = ageCategoryResult.FromResult();
 
         WeightCategory? weightCategory = await _weightCategoryResolver.ResolveAsync(
             meet.StartDate,
             athlete.Gender,
-            ageSlug,
+            ageCategory.Slug ?? string.Empty,
             bodyWeight,
             cancellationToken);
 
@@ -69,21 +61,12 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
             return MeetErrors.OutsideRegisteredWeightClass;
         }
 
-        AgeCategory? ageCategory = await _dbContext.Set<AgeCategory>()
-            .FirstOrDefaultAsync(ac => ac.Slug == ageSlug, cancellationToken);
-
-        if (ageCategory is null)
-        {
-            ageCategory = await _dbContext.Set<AgeCategory>()
-                .FirstOrDefaultAsync(ac => ac.Slug == "open", cancellationToken);
-        }
-
         Result<Participation> participationResult = Participation.Create(
             creator,
             athlete.AthleteId,
             meet.MeetId,
             weightCategory.WeightCategoryId,
-            ageCategory!.AgeCategoryId,
+            ageCategory.AgeCategoryId,
             bodyWeight,
             ClubTimeline.Of(athlete.ClubHistory).ClubIdOn(meetDate));
 
@@ -162,5 +145,53 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
             await transaction.CommitAsync(cancellationToken);
             return true;
         });
+    }
+
+    // A given category is kept when it is the registration's or one the meet's age groups allow. Without one, the
+    // registration's is used, or else the most specific allowed one (DOMAIN.md § Meet age groups).
+    private async Task<Result<AgeCategory>> ResolveAgeCategoryAsync(
+        Meet meet,
+        Athlete athlete,
+        Nomination? nomination,
+        string? ageCategorySlug,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(ageCategorySlug) && nomination is not null)
+        {
+            return await _dbContext.Set<AgeCategory>()
+                .FirstAsync(ac => ac.AgeCategoryId == nomination.AgeCategoryId, cancellationToken);
+        }
+
+        IReadOnlyList<string> allowedSlugs = AgeCategory.ResolveAllowedSlugs(
+            athlete.DateOfBirth,
+            DateOnly.FromDateTime(meet.StartDate),
+            meet.AgeGroups);
+
+        if (string.IsNullOrEmpty(ageCategorySlug))
+        {
+            if (allowedSlugs.Count == 0)
+            {
+                _logger.LogWarning("Athlete {AthleteId} has no age category that meet {MeetId} is for", athlete.AthleteId, meet.MeetId);
+                return athlete.DateOfBirth is null ? MeetErrors.DateOfBirthMissing : MeetErrors.AgeGroupNotOffered;
+            }
+
+            ageCategorySlug = allowedSlugs[0];
+        }
+
+        AgeCategory? ageCategory = await _dbContext.Set<AgeCategory>()
+            .FirstOrDefaultAsync(ac => ac.Slug == ageCategorySlug, cancellationToken);
+
+        if (ageCategory is null)
+        {
+            return MeetErrors.AgeCategoryNotFound;
+        }
+
+        if (ageCategory.AgeCategoryId != nomination?.AgeCategoryId && !allowedSlugs.Contains(ageCategorySlug))
+        {
+            _logger.LogWarning("Athlete {AthleteId} may not enter age category {AgeCategorySlug} at meet {MeetId}", athlete.AthleteId, ageCategorySlug, meet.MeetId);
+            return MeetErrors.AgeCategoryNotEligible;
+        }
+
+        return ageCategory;
     }
 }

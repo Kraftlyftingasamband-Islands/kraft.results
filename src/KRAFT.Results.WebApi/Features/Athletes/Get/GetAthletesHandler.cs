@@ -1,8 +1,11 @@
 using System.Globalization;
 
 using KRAFT.Results.Contracts.Athletes;
+using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
+using KRAFT.Results.WebApi.Features.Meets;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -20,8 +23,26 @@ internal sealed class GetAthletesHandler
         _dbContext = dbContext;
     }
 
-    public async Task<List<AthleteSummary>> Handle(string? search, DateOnly? meetDate, string? letter, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<AthleteSummary>>> Handle(string? search, DateOnly? meetDate, string? meetSlug, string? letter, CancellationToken cancellationToken)
     {
+        MeetAgeGroups? ageGroups = null;
+
+        if (meetSlug is not null)
+        {
+            MeetRow? meet = await _dbContext.Set<Meet>()
+                .Where(m => m.Slug == meetSlug)
+                .Select(m => new MeetRow(m.StartDate, m.AgeGroups))
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (meet is null)
+            {
+                return new Result<IReadOnlyList<AthleteSummary>>(MeetErrors.MeetNotFound);
+            }
+
+            meetDate = DateOnly.FromDateTime(meet.StartDate);
+            ageGroups = meet.AgeGroups;
+        }
+
         DateTime today = DateTime.UtcNow.Date;
         DateOnly day = DateOnly.FromDateTime(today);
 
@@ -65,7 +86,7 @@ internal sealed class GetAthletesHandler
             matching = matching.Where(x => AthleteNameSearch.Initial(x.Name) == initial);
         }
 
-        return matching
+        List<AthleteSummary> athletes = matching
             .OrderBy(x => x.Name, NameComparer)
             .ThenBy(x => x.DateOfBirth)
             .ThenBy(x => x.Slug ?? string.Empty, StringComparer.Ordinal)
@@ -74,19 +95,28 @@ internal sealed class GetAthletesHandler
                 x.Name,
                 x.YearOfBirth,
                 x.Gender,
-                ResolveEligibleSlugs(x.DateOfBirth, meetDate),
+                ResolveEligibleSlugs(x.DateOfBirth, meetDate, ageGroups),
                 x.ParticipationCount,
                 x.Club,
                 activeIds.Contains(x.AthleteId)))
             .ToList();
+
+        return new Result<IReadOnlyList<AthleteSummary>>(athletes);
     }
 
-    private static IReadOnlyList<string> ResolveEligibleSlugs(DateOnly? dateOfBirth, DateOnly? meetDate)
+    private static IReadOnlyList<string> ResolveEligibleSlugs(DateOnly? dateOfBirth, DateOnly? meetDate, MeetAgeGroups? ageGroups)
     {
-        return meetDate.HasValue
-            ? AgeCategory.ResolveEligibleSlugs(dateOfBirth, meetDate.Value)
-            : ["open"];
+        if (!meetDate.HasValue)
+        {
+            return ["open"];
+        }
+
+        return ageGroups.HasValue
+            ? AgeCategory.ResolveAllowedSlugs(dateOfBirth, meetDate.Value, ageGroups.Value)
+            : AgeCategory.ResolveEligibleSlugs(dateOfBirth, meetDate.Value);
     }
+
+    private sealed record MeetRow(DateTime StartDate, MeetAgeGroups AgeGroups);
 
     private sealed record AthleteRow(int AthleteId, string? Slug, string Name, int? YearOfBirth, DateOnly? DateOfBirth, string Gender, int ParticipationCount, string? Club);
 }

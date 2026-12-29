@@ -163,7 +163,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     ClubId = r.ClubId,
                     BannedOnMeetDate = r.BannedOnMeetDate,
                     RegisteredWeightCategory = r.RegisteredWeightCategory,
-                    EligibleAgeCategorySlugs = AgeCategory.ResolveEligibleSlugs(r.AthleteDoB, meetDate),
+                    EligibleAgeCategorySlugs = AgeCategory.ResolveAllowedSlugs(r.AthleteDoB, meetDate, meet.AgeGroups),
                 };
             })
             .ToList();

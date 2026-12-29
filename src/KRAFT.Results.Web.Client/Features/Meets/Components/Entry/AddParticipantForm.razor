@@ -115,7 +115,8 @@
                         class="btn-action submit-btn @(IsSubmitEnabled ? "btn-ready" : "")"
                         disabled="@(!IsSubmitEnabled)"
                         aria-busy="@_isSubmitting.ToString().ToLowerInvariant()"
-                        title="@(IsFormValid ? "" : SubmitHint)">
+                        aria-describedby="@(ShownError is not null ? ErrorId : null)"
+                        title="@(Refusal ?? (IsFormValid ? "" : SubmitHint))">
                     @if (_isSubmitting)
                     {
                         <span class="btn-spinner" aria-hidden="true"></span>
@@ -129,9 +130,9 @@
             </div>
         </div>
 
-        @if (_errorMessage is not null)
+        @if (ShownError is not null)
         {
-            <div class="form-error" role="alert">@_errorMessage</div>
+            <div class="form-error" id="@ErrorId" role="alert">@ShownError</div>
         }
     </form>
 
@@ -139,6 +140,7 @@
                       Id="new-athlete"
                       MeetTitle="@MeetTitle"
                       MeetStartDate="MeetStartDate"
+                      MeetSlug="@MeetSlug"
                       OnCreated="SelectAthlete"
                       OnCancel="HandleNewAthleteCancel" />
 </div>
@@ -147,6 +149,7 @@
     private const int MinSearchLength = 2;
     private const string CreateOptionId = "create-option";
     private const string NoMatchingWeightCategoryCode = "Meets.NoMatchingWeightCategory";
+    private const string ErrorId = "add-participant-error";
 
     private bool _isSubmitting;
     private bool _suppressNextSubmit;
@@ -166,6 +169,7 @@
     private NewAthleteDialog _newAthleteDialog = null!;
 
     private string? _selectedAthleteGender;
+    private int? _selectedAthleteYearOfBirth;
     private IReadOnlyList<string> _eligibleAgeCategorySlugs = [];
     private string _selectedAgeCategorySlug = string.Empty;
 
@@ -179,6 +183,12 @@
 
     [Parameter, EditorRequired]
     public string MeetTitle { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string MeetSlug { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public MeetAgeGroups AgeGroups { get; set; }
 
     [Parameter]
     public bool IsInternational { get; set; }
@@ -203,8 +213,26 @@
 
     private string HighlightedOptionId => IsCreateHighlighted ? CreateOptionId : $"athlete-option-{_highlightedAthleteIndex}";
 
+    // The search offers only the categories the meet's age groups allow, so a picked lifter with none cannot be added.
+    private string? Refusal
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(_selectedAthleteSlug) || _eligibleAgeCategorySlugs.Count > 0)
+            {
+                return null;
+            }
+
+            string code = _selectedAthleteYearOfBirth is null ? ErrorCodes.MeetsDateOfBirthMissing : ErrorCodes.MeetsAgeGroupNotOffered;
+            return EntryText.AgeGroupRefusal(code, AgeGroups);
+        }
+    }
+
+    private string? ShownError => _errorMessage ?? Refusal;
+
     private bool IsFormValid =>
         !string.IsNullOrEmpty(_selectedAthleteSlug)
+        && Refusal is null
         && DisplayFormat.TryParseWeight(_bodyWeightText, out decimal _bw)
         && _bw > 0;
 
@@ -281,7 +309,7 @@
         try
         {
             List<AthleteSummary> results = await HttpClient
-                .GetFromJsonAsync<List<AthleteSummary>>($"/athletes?search={Uri.EscapeDataString(search)}&meetDate={MeetStartDate:yyyy-MM-dd}") ?? [];
+                .GetFromJsonAsync<List<AthleteSummary>>($"/athletes?search={Uri.EscapeDataString(search)}&meetDate={MeetStartDate:yyyy-MM-dd}&meet={Uri.EscapeDataString(MeetSlug)}") ?? [];
 
             _filteredAthletes = results
                 .Where(a => !RegisteredAthletes.Contains(a.Slug ?? string.Empty, StringComparer.OrdinalIgnoreCase))
@@ -302,6 +330,7 @@
         _showDropdown = false;
         _filteredAthletes = [];
         _selectedAthleteGender = athlete.Gender;
+        _selectedAthleteYearOfBirth = athlete.YearOfBirth;
         _eligibleAgeCategorySlugs = athlete.EligibleAgeCategorySlugs;
         _selectedAgeCategorySlug = athlete.EligibleAgeCategorySlugs.Count > 0 ? athlete.EligibleAgeCategorySlugs[0] : string.Empty;
         _focusBodyWeightAfterRender = true;
@@ -413,7 +442,7 @@
                 string? code = await EntryText.ReadErrorCodeAsync(response);
                 _errorMessage = code == ErrorCodes.MeetsOutsideRegisteredWeightClass
                     ? EntryText.AddParticipantError(code, parsedBodyWeight, RegisteredClasses.GetValueOrDefault(_selectedAthleteSlug))
-                    : EntryText.AlreadyAdded;
+                    : EntryText.AgeGroupRefusal(code, AgeGroups) ?? EntryText.AlreadyAdded;
                 return;
             }
 
@@ -461,6 +490,7 @@
         _errorMessage = null;
         _selectedClub = null;
         _selectedAthleteGender = null;
+        _selectedAthleteYearOfBirth = null;
         _eligibleAgeCategorySlugs = [];
         _selectedAgeCategorySlug = string.Empty;
     }

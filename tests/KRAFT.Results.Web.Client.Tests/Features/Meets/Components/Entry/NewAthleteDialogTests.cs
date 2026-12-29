@@ -121,7 +121,7 @@ public sealed class NewAthleteDialogTests : IDisposable
     }
 
     [Fact]
-    public async Task ReportsTheCreatedAthleteOnTheMeetDateAndCloses_WhenCreated()
+    public async Task ReportsTheCreatedAthleteForTheMeetAndCloses_WhenCreated()
     {
         // Arrange
         IRenderedComponent<NewAthleteDialog> cut = await OpenAsync("Guðrún Helgadóttir");
@@ -132,7 +132,7 @@ public sealed class NewAthleteDialogTests : IDisposable
 
         // Assert
         _created.ShouldHaveSingleItem().Slug.ShouldBe("gudrun-helgadottir-2");
-        _httpHandler.Requests.ShouldContain("/athletes?search=Gu%C3%B0r%C3%BAn%20Helgad%C3%B3ttir&meetDate=2024-03-15");
+        _httpHandler.Requests.ShouldContain("/athletes?search=Gu%C3%B0r%C3%BAn%20Helgad%C3%B3ttir&meetDate=2024-03-15&meet=test-meet");
         Closed().ShouldBeTrue();
     }
 
@@ -232,6 +232,7 @@ public sealed class NewAthleteDialogTests : IDisposable
             .Add(c => c.Id, "na")
             .Add(c => c.MeetTitle, "Test Meet")
             .Add(c => c.MeetStartDate, new DateOnly(2024, 3, 15))
+            .Add(c => c.MeetSlug, "test-meet")
             .Add(c => c.OnCreated, EventCallback.Factory.Create<AthleteSummary>(this, a => _created.Add(a)))
             .Add(c => c.OnCancel, EventCallback.Factory.Create(this, () => _cancelCount++)));
 

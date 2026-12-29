@@ -70,8 +70,7 @@ internal static class NominationRules
             return [];
         }
 
-        IReadOnlyList<string> offered = meet.AgeGroups.AgeCategorySlugs();
-        return [.. AgeCategory.ResolveEligibleSlugs(dateOfBirth, meet.StartDate).Where(offered.Contains)];
+        return AgeCategory.ResolveAllowedSlugs(dateOfBirth, meet.StartDate, meet.AgeGroups);
     }
 
     // The start of the latest unbroken run of Icelandic clubs on or before the day. A switch between Icelandic

@@ -31,6 +31,8 @@ internal static class AddParticipantEndpoint
                     AthleteErrors.AthleteNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     MeetErrors.AthleteAlreadyRegisteredCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
                     MeetErrors.OutsideRegisteredWeightClassCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+                    MeetErrors.AgeGroupNotOfferedCode or MeetErrors.DateOfBirthMissingCode => TypedResults.Conflict(new ErrorResponse(error.Code, error.Description)),
+                    MeetErrors.AgeCategoryNotFoundCode => TypedResults.NotFound(new ErrorResponse(error.Code, error.Description)),
                     MeetErrors.NoMatchingWeightCategoryCode => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
                     MeetOperatorErrors.ForbiddenCode or MeetOperatorErrors.MeetEndedCode => TypedResults.Problem(
                         statusCode: StatusCodes.Status403Forbidden,
@@ -42,7 +44,7 @@ internal static class AddParticipantEndpoint
         })
         .WithName(Name)
         .WithSummary("Adds a participant to a meet.")
-        .WithDescription("Weighs an athlete in at a meet. An athlete registered for the meet keeps the registered weight class, and the registration is attached to the participation. A meet operator may, up to the meet's last day, only weigh in an athlete with an active registration in a domestic meet.")
+        .WithDescription("Weighs an athlete in at a meet. An athlete registered for the meet keeps the registered weight class and age category, and the registration is attached to the participation. Anyone else is entered in an age category the meet's age groups cover. A meet operator may, up to the meet's last day, only weigh in an athlete with an active registration in a domestic meet.")
         .Produces<AddParticipantResponse>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status403Forbidden)

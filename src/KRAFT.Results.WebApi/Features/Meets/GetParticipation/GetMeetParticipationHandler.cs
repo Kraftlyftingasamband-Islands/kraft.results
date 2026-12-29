@@ -31,6 +31,7 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
                     p.Athlete.Gender,
                     AthleteDoB = p.Athlete.DateOfBirth,
                     MeetStartDate = meet.StartDate,
+                    MeetAgeGroups = meet.AgeGroups,
                     YearOfBirth = p.Athlete.DateOfBirth != null ? p.Athlete.DateOfBirth.Value.Year : 0,
                     HasAgeCategory = p.AgeCategory != null && p.AgeCategory.TitleShort != null,
                     AgeCategorySlug = p.AgeCategory != null && p.AgeCategory.TitleShort != null ? p.AgeCategory.Slug : null,
@@ -120,7 +121,7 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
             ClubId = row.ClubId,
             BannedOnMeetDate = row.BannedOnMeetDate,
             RegisteredWeightCategory = row.RegisteredWeightCategory,
-            EligibleAgeCategorySlugs = AgeCategory.ResolveEligibleSlugs(row.AthleteDoB, DateOnly.FromDateTime(row.MeetStartDate)),
+            EligibleAgeCategorySlugs = AgeCategory.ResolveAllowedSlugs(row.AthleteDoB, DateOnly.FromDateTime(row.MeetStartDate), row.MeetAgeGroups),
         };
     }
 
