@@ -73,6 +73,7 @@ Capture:
 - <http://localhost:5100/displays/visual-review-display/scoreboard> — the scoreboard of the same platform at 1920×1080: Birkir Hauksson on top and a group of 14 in two classes of a full meet below, Birkir's row and second deadlift highlighted and Nökkvi Rúnarsson's row marked "Næstur". The same `curl` states apply: `record` adds "★ Reynir við Íslandsmet, nú 260,0 kg" and "Fer í 1. sæti", `good` and `bad` turn the top white with "Gild lyfta" or red with "Ógild lyfta" for 5 seconds (load the page first, then post the state), `board20` shows 20 women in a bench-only meet with the columns Flokkur, 1.–3. tilraun and Besta.
 - <http://localhost:5100/meets/visual-review-schedule> signed in as Admin (as above) — the "Skjáir" card with "Pallur 1" and "Pallur 2", each with "Áhorfendur", "Upphitun", "Hleðsla", "Stigatafla" and "Endurnýja tengla" (opens the confirmation); `curl -X POST localhost:5199/visual-review/displays/platforms/1` shows one platform without its label
 - <http://localhost:5100/meets/visual-review-schedule> — a domestic meet whose registration has closed, with a published schedule: "24.04.2027 kl. 11:00, Digranes, Kópavogi" and "27 skráðir" in the header, "Dagskrá" instead of "Skráðir keppendur" with "Síðast uppfært 20.04.2027 kl. 14:05", "Holl 1" (11:00, "Allar konur og karlar 66–74 kg") and "Holl 2" (11:45, "Karlar 83–120+ kg") with "Vigtun 09:00–10:30" and "Búnaðarskoðun 09:15–10:30"; "13 keppendur" opens the group's lifters, and one lifter is under "Án holls". On a phone the start sits right of the group's name with the times below
+- <http://localhost:5100/> — the site search with its list open: press "/" (the cursor moves to the search in the top bar; on a phone open the menu first) and type "si". The list shows "Keppendur" with Sigríður Jónsdóttir and Sigríður Pálsdóttir and "Mót" with Visual review meet, the first lifter highlighted; Enter opens her page, Arrow down highlights the next match
 - <http://localhost:5100/rankings> — rankings with 40 fictional lifters (`?discipline=squat&equipmentType=all&year=all` for the squat labels, equipped marks and all years; the strength map shows under the podium, and below rank 10 on a phone)
 
 ## Why these settings
@@ -139,7 +140,8 @@ Capture:
 | `POST /users/{id}/password-reset-link` | 200 with the token `visual-review-token`, expiring 27.12.2026 14:05 UTC |
 | `POST /users/password-reset/check`, `POST /users/password-reset` | 200 for the token `visual-review-token`, otherwise 400 `Users.PasswordResetLinkDead` |
 | `PUT /users/{id}/club-admin` | 409 `ClubAdmins.LastClubAdmin` unless `confirmed` is true, then 200 |
-| `GET /athletes`, `GET /meets` | `[]` (layout `GlobalSearch`) |
+| `GET /meets?search=` | `fixtures/meet-search.json` (`MeetSummary[]`, `visual-review-meet`) for any search, the site search's meet match; `[]` without a search |
+| `GET /athletes`, `GET /meets` | `[]` without a search (layout `GlobalSearch`) |
 | anything else | 404 |
 
 The fixture has two genders, two age categories, `hasRecord` lifters for the "Met" filter, record-setting attempts (rendered with `pill-record`, `AttemptPill.razor.css`) and record totals (rendered with `total-record`, `MeetResultTotal.razor.css`). Property names follow the `Contracts` records in camelCase.

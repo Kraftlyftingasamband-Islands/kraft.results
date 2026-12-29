@@ -859,7 +859,10 @@ app.MapGet("/athletes/visual-review-athlete/participations", () => Fixture("athl
 app.MapGet("/athletes/visual-review-athlete/clubhistory", () => Fixture("athlete-club-history.json"));
 app.MapGet("/athletes/visual-review-athlete/clubhistory/entries", () => Fixture("athlete-club-history-entries.json"));
 app.MapGet("/teams/visual-review-club", () => Fixture("club.json"));
-app.MapGet("/meets", () => Results.Text("[]", "application/json"));
+// The layout's site search lists visual-review-meet for any search; the meet list itself stays empty.
+app.MapGet("/meets", (string? search) => string.IsNullOrEmpty(search)
+    ? Results.Text("[]", "application/json")
+    : Fixture("meet-search.json"));
 app.MapGet("/users/1/edit", () => Fixture("user-edit.json"));
 app.MapGet("/users/2/edit", () => Fixture("user-edit-linked.json"));
 app.MapGet("/users/3/edit", () => Fixture("user-edit-future-switch.json"));
