@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 
 using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,7 @@ namespace KRAFT.Results.Web.E2ETests;
 public sealed class PlaywrightFixture : IAsyncLifetime
 {
     private DistributedApplication? _app;
+    private ApiProxy? _apiProxy;
     private IPlaywright? _playwright;
     private IBrowser? _browser;
 
@@ -28,6 +30,9 @@ public sealed class PlaywrightFixture : IAsyncLifetime
     // The API's address, for tests that make their own data through its endpoints.
     [SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "Used as the base address of an HttpClient")]
     public string ApiBaseUrl { get; private set; } = string.Empty;
+
+    // Between the web host and the API, for tests that hold back an answer.
+    public ApiProxy ApiProxy => _apiProxy ?? throw new InvalidOperationException("The API proxy is not started.");
 
     public async Task<(IBrowserContext Context, IPage Page)> NewPageAsync()
     {
@@ -99,6 +104,14 @@ public sealed class PlaywrightFixture : IAsyncLifetime
 
         IDistributedApplicationTestingBuilder builder =
             await DistributedApplicationTestingBuilder.CreateAsync<Projects.KRAFT_Results_AppHost>(args);
+
+        _apiProxy = await ApiProxy.StartAsync();
+        EndpointReference apiEndpoint = builder.CreateResourceBuilder<IResourceWithEndpoints>("api").GetEndpoint("http");
+        builder.CreateResourceBuilder<IResourceWithEnvironment>("web").WithEnvironment(context =>
+        {
+            _apiProxy.SetTarget(new Uri(apiEndpoint.Url));
+            context.EnvironmentVariables["API__BaseAddress"] = _apiProxy.BaseAddress.ToString();
+        });
 
         _app = await builder.BuildAsync();
 
@@ -185,6 +198,11 @@ public sealed class PlaywrightFixture : IAsyncLifetime
         if (_app is not null)
         {
             await _app.DisposeAsync();
+        }
+
+        if (_apiProxy is not null)
+        {
+            await _apiProxy.DisposeAsync();
         }
     }
 }

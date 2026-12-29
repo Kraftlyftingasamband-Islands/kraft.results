@@ -79,6 +79,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.5rem;
 }
 
 .typeahead-dropdown li:hover {
@@ -118,6 +119,19 @@
 .typeahead-year {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
+}
+
+.typeahead-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+/* Outlined, so the mark stays apart from the highlighted row's tint. */
+.typeahead-in-meet {
+    background: var(--color-white);
+    box-shadow: inset 0 0 0 1px var(--color-text-muted);
 }
 
 ::deep .btn-action:disabled {

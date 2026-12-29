@@ -221,20 +221,216 @@ public sealed class MeetResultsEntryBarTests : IDisposable
     }
 
     [Fact]
-    public void DoesNotOfferAthleteAlreadyInTheMeet()
+    public void OffersAthleteAlreadyInTheMeetMarkedInTheMeetBeforeTheBirthYear()
     {
         // Arrange
-        _participations.Add(MakeParticipation(1, "Jón Jónsson", "jon-jonsson"));
+        _participations.Add(MakeParticipation(1, "Jón Jónsson", "JON-JONSSON"));
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
 
         // Act
         cut.WaitForAssertion(() => cut.Find("#athlete-input"));
-        cut.Find("#athlete-input").Input("Jó");
+        cut.Find("#athlete-input").Input("Jón");
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.ShouldContain(r => r.Contains("/athletes?search=", StringComparison.Ordinal)));
-        cut.FindAll(AthleteOptionSelector).ShouldBeEmpty();
-        cut.FindAll("#athlete-listbox li").Select(li => li.TextContent.Trim()).ShouldBe(["Enginn keppandi fannst", "Stofna nýjan keppanda"]);
+        cut.WaitForAssertion(() => cut.FindAll(AthleteOptionSelector).Count.ShouldBe(1));
+        cut.Find(AthleteOptionSelector).QuerySelectorAll(".typeahead-meta > span").Select(span => span.TextContent).ShouldBe(["Í mótinu", "2005"]);
+        cut.FindAll("#athlete-listbox li").Select(li => li.TextContent.Trim()).Last().ShouldBe("Stofna nýjan keppanda");
+    }
+
+    [Fact]
+    public void ListsLiftersInAndOutOfTheMeetInTheSearchOrder_AtMostTen()
+    {
+        // Arrange
+        _api.ManyAthletes = 12;
+        _participations.Add(MakeParticipation(1, "Keppandi 03", "keppandi-03"));
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Act
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        cut.Find("#athlete-input").Input("Keppandi");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(AthleteOptionSelector).Count.ShouldBe(10));
+        OptionNames(cut).ShouldBe(Enumerable.Range(1, 10).Select(i => $"Keppandi {i:00}"));
+        cut.FindAll(AthleteOptionSelector)[2].QuerySelector(".typeahead-in-meet").ShouldNotBeNull();
+        cut.FindAll(".typeahead-in-meet").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void EmptiesSearchAndMovesToTheLiftersAttemptsWithoutSending_WhenAthleteInTheMeetIsPicked()
+    {
+        // Arrange
+        _participations.Add(MakeParticipation(5, "Jón Jónsson", "jon-jonsson"));
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Act
+        ChooseAthlete(cut, "Jón");
+
+        // Assert
+        cut.WaitForAssertion(() => FocusedAttempts().ShouldBe([5]));
+        cut.Find("#athlete-input").GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeTrue();
+        cut.FindAll("#athlete-listbox").ShouldBeEmpty();
+        _api.PostedBodies.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void MovesToTheLiftersAttemptsWithoutAReason_WhenAthleteInTheMeetWithoutAllowedCategoryIsPicked()
+    {
+        // Arrange
+        _participations.Add(MakeParticipation(5, "Örn Sýnisson", "orn-synisson"));
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage(MeetAgeGroups.Masters);
+
+        // Act
+        ChooseAthlete(cut, "Örn");
+
+        // Assert
+        cut.WaitForAssertion(() => FocusedAttempts().ShouldBe([5]));
+        cut.FindAll(".add-participant-form .form-error").ShouldBeEmpty();
+        _api.PostedBodies.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsPickedLifterHiddenByTheFilterAndKeepsTheFilterOn_WhenAthleteInTheMeetIsPicked()
+    {
+        // Arrange
+        _participations.Add(MakeParticipation(1, "Jón Jónsson", "jon-jonsson", complete: true));
+        _participations.Add(MakeParticipation(2, "Gunnar Gunnarsson", "gunnar"));
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.FindAll(".entry-athlete").Count.ShouldBe(2));
+        cut.Find(".entry-filter-chip").Click();
+        cut.FindAll(".entry-athlete").Select(a => a.TextContent).ShouldBe(["Gunnar Gunnarsson"]);
+
+        // Act
+        ChooseAthlete(cut, "Jón");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".entry-athlete").Select(a => a.TextContent).ShouldBe(["Jón Jónsson", "Gunnar Gunnarsson"], ignoreOrder: true));
+        cut.Find(".entry-filter-chip").GetAttribute("aria-pressed").ShouldBe("true");
+        FocusedAttempts().ShouldBe([1]);
+    }
+
+    [Fact]
+    public void FoldsTheAddForm_WhenAthleteInTheMeetIsPicked()
+    {
+        // Arrange
+        _participations.Add(MakeParticipation(5, "Jón Jónsson", "jon-jonsson"));
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find(".add-toggle"));
+        cut.Find(".add-toggle").Click();
+
+        // Act
+        ChooseAthlete(cut, "Jón");
+
+        // Assert
+        cut.WaitForAssertion(() => FocusedAttempts().ShouldBe([5]));
+        cut.Find(".add-participant-form").ClassList.ShouldNotContain("is-open");
+        cut.Find(".add-toggle").GetAttribute("aria-expanded").ShouldBe("false");
+    }
+
+    [Fact]
+    public void KeepsTheCursorInTheSearchWithTheNameSelected_WhenLifterWithoutAllowedCategoryIsPicked()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage(MeetAgeGroups.Masters);
+        cut.WaitForAssertion(() => cut.Find(".add-toggle"));
+        cut.Find(".add-toggle").Click();
+        string athleteInputId = FocusedIds().ShouldHaveSingleItem();
+
+        // Act
+        ChooseAthlete(cut, "Örn");
+
+        // Assert
+        cut.WaitForAssertion(() => _context.JSInterop.Invocations.ShouldContain(i => i.Identifier == "Kraftresults.selectInput" && (string?)i.Arguments[0] == "athlete-input"));
+        FocusedIds().ShouldAllBe(id => id == athleteInputId);
+        cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Örn Sýnisson");
+        cut.Find(".add-participant-form .form-error").TextContent.ShouldBe("Mótið er aðeins fyrir öldunga.");
+        cut.Find(".add-participant-form .submit-btn").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void DropsTheAnswerToAnOlderSearch_WhenItArrivesAfterTheAnswerToTheTextInTheBox()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        TaskCompletionSource older = _api.HoldSearch("Gunnar");
+        cut.Find("#athlete-input").Input("Gunnar");
+        cut.Find("#athlete-input").Input("Jón");
+        cut.WaitForAssertion(() => OptionNames(cut).ShouldBe(["Jón Jónsson"]));
+
+        // Act
+        older.SetResult();
+        cut.WaitForAssertion(() => _api.AnsweredSearches.ShouldContain(q => q.Contains("search=Gunnar", StringComparison.Ordinal)));
+        cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Jón Jónsson"));
+    }
+
+    [Fact]
+    public void KeepsThePreviousListAndPicksNobodyWithEnterOrTab_WhileTheAnswerToTheTextInTheBoxIsOnItsWay()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        cut.Find("#athlete-input").Input("Jón");
+        cut.WaitForAssertion(() => cut.FindAll(AthleteOptionSelector).Count.ShouldBe(1));
+        _api.HoldSearch("Gunnar");
+
+        // Act
+        cut.Find("#athlete-input").Input("Gunnar");
+        cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "Tab" });
+
+        // Assert
+        OptionNames(cut).ShouldBe(["Jón Jónsson"]);
+        cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Gunnar");
+    }
+
+    [Fact]
+    public void PicksTheClickedRowOfThePreviousList_WhileTheAnswerToTheTextInTheBoxIsOnItsWay()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        cut.Find("#athlete-input").Input("Jón");
+        cut.WaitForAssertion(() => cut.FindAll(AthleteOptionSelector).Count.ShouldBe(1));
+        TaskCompletionSource current = _api.HoldSearch("Gunnar");
+        cut.Find("#athlete-input").Input("Gunnar");
+
+        // Act
+        cut.Find(AthleteOptionSelector).MouseDown();
+        current.SetResult();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Jón Jónsson"));
+        cut.WaitForAssertion(() => _api.AnsweredSearches.ShouldContain(q => q.Contains("search=Gunnar", StringComparison.Ordinal)));
+        cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Jón Jónsson");
+        cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void HighlightsTheFirstRow_WhenTheAnswerArrives()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        cut.WaitForAssertion(() => cut.Find("#athlete-input"));
+        cut.Find("#athlete-input").Input("Jón");
+        cut.WaitForAssertion(() => cut.FindAll(AthleteOptionSelector).Count.ShouldBe(1));
+        TaskCompletionSource current = _api.HoldSearch("Gunnar");
+        cut.Find("#athlete-input").Input("Gunnar");
+        cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        cut.Find("#create-option").GetAttribute("aria-selected").ShouldBe("true");
+
+        // Act
+        current.SetResult();
+
+        // Assert
+        cut.WaitForAssertion(() => OptionNames(cut).ShouldBe(["Gunnar Gunnarsson"]));
+        cut.Find(AthleteOptionSelector).GetAttribute("aria-selected").ShouldBe("true");
+        cut.Find("#create-option").GetAttribute("aria-selected").ShouldBe("false");
     }
 
     [Fact]
@@ -407,16 +603,15 @@ public sealed class MeetResultsEntryBarTests : IDisposable
     }
 
     [Fact]
-    public void AddsLifterHighlightsRowAndFocusesAthleteSearch_WhenBodyWeightIsSubmitted()
+    public void AddsLifterHighlightsRowAndMovesToTheirFirstAttempt_WhenBodyWeightIsSubmitted()
     {
         // Arrange
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
         cut.WaitForAssertion(() => cut.Find(".add-toggle"));
         cut.Find(".add-toggle").Click();
-        string athleteInputId = FocusedIds().ShouldHaveSingleItem();
         ChooseAthlete(cut, "Jón");
         cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
-        string bodyWeightInputId = FocusedIds()[^1];
+        int focusesBeforeAdding = FocusedIds().Count;
 
         // Act
         cut.Find("#bodyweight-input").Input("82,5");
@@ -430,8 +625,29 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             cut.Find("#athlete-input").GetAttribute("value").ShouldBeNullOrEmpty();
         });
         _api.PostedBodyWeights.ShouldBe([82.5m]);
-        bodyWeightInputId.ShouldNotBe(athleteInputId);
-        FocusedIds()[^1].ShouldBe(athleteInputId);
+        cut.WaitForAssertion(() => FocusedAttempts().ShouldBe([1]));
+        FocusedIds().Count.ShouldBe(focusesBeforeAdding);
+        cut.Find(".add-participant-form").ClassList.ShouldNotContain("is-open");
+        _context.JSInterop.Invocations.ShouldNotContain(i => i.Identifier == "Kraftresults.returnToSearch");
+    }
+
+    [Fact]
+    public void ReturnsToTheSearch_WhenTheTableCannotBeReloadedAfterAdding()
+    {
+        // Arrange
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        ChooseAthlete(cut, "Jón");
+        cut.WaitForAssertion(() => cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse());
+        _api.ParticipationsFail = true;
+
+        // Act
+        cut.Find("#bodyweight-input").Input("82,5");
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.returnToSearch"));
+        FocusedAttempts().ShouldBeEmpty();
+        _api.PostedBodyWeights.ShouldBe([82.5m]);
     }
 
     [Fact]
@@ -716,6 +932,12 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         cut.InvokeAsync(() => cut.Find($"#attempt-{participationId}-{(int)discipline}-{round}")
             .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value, Good = true }));
 
+    // The names in the list, without the mark and the birth year.
+    private static List<string> OptionNames(IRenderedComponent<MeetResultsEntryPage> cut) =>
+        cut.FindAll(AthleteOptionSelector)
+            .Select(li => string.Concat(li.ChildNodes.Where(n => n.NodeType == NodeType.Text).Select(n => n.TextContent)).Trim())
+            .ToList();
+
     private void OpenNewAthleteDialog(IRenderedComponent<MeetResultsEntryPage> cut, string search)
     {
         cut.WaitForAssertion(() => cut.Find("#athlete-input"));
@@ -728,6 +950,12 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
     private bool DialogShown() =>
         _context.JSInterop.Invocations.Any(i => i.Identifier == "Kraftresults.showDialog" && (string?)i.Arguments[0] == "new-athlete");
+
+    private List<int> FocusedAttempts() =>
+        _context.JSInterop.Invocations
+            .Where(i => i.Identifier == "Kraftresults.focusAttempt")
+            .Select(i => (int)i.Arguments[0]!)
+            .ToList();
 
     private List<string> FocusedIds() =>
         _context.JSInterop.Invocations
@@ -782,6 +1010,24 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
         public List<string> AttemptWrites { get; } = [];
 
+        public List<string> AnsweredSearches { get; } = [];
+
+        // The reload of the table after an add fails.
+        public bool ParticipationsFail { get; set; }
+
+        // When set, the search answers this many lifters named "Keppandi 01" and on.
+        public int ManyAthletes { get; set; }
+
+        private Dictionary<string, TaskCompletionSource> SearchHolds { get; } = [];
+
+        // The search for this text waits until the test lets it answer.
+        public TaskCompletionSource HoldSearch(string search)
+        {
+            TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            SearchHolds[$"search={Uri.EscapeDataString(search)}&"] = hold;
+            return hold;
+        }
+
         public void UseInner(HttpMessageHandler inner) => InnerHandler = inner;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -804,6 +1050,22 @@ public sealed class MeetResultsEntryBarTests : IDisposable
                 }
 
                 string search = request.RequestUri!.Query;
+
+                foreach (KeyValuePair<string, TaskCompletionSource> hold in SearchHolds.ToList())
+                {
+                    if (search.Contains(hold.Key, StringComparison.Ordinal))
+                    {
+                        await hold.Value.Task;
+                    }
+                }
+
+                AnsweredSearches.Add(search);
+
+                if (ManyAthletes > 0)
+                {
+                    return Json(Enumerable.Range(1, ManyAthletes).Select(i => new AthleteSummary($"keppandi-{i:00}", $"Keppandi {i:00}", 1990, "M", ["open"], 0, null, true)));
+                }
+
                 IEnumerable<AthleteSummary> created = CreatedAthletes.Select(c => new AthleteSummary(
                     "gudrun-helgadottir", $"{c.FirstName} {c.LastName}", c.DateOfBirth.Year, c.Gender, ["junior", "open"], 0, Clubs.First(o => o.Id == c.ClubId).Title, false));
                 return Json(Athletes.Concat(created).Where(a => search.Contains(Uri.EscapeDataString(a.Name[..3]), StringComparison.OrdinalIgnoreCase)));
@@ -822,6 +1084,11 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             if (path.EndsWith("/nominations/awaiting-weigh-in", StringComparison.Ordinal))
             {
                 return Json(Awaiting);
+            }
+
+            if (ParticipationsFail && request.Method == HttpMethod.Get && path.EndsWith("/participations", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
             }
 
             if (path.Contains("/attempts/", StringComparison.Ordinal))

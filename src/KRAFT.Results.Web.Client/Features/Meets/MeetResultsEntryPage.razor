@@ -14,6 +14,7 @@
 
 @inject HttpClient HttpClient
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IJSRuntime JS
 
 <PageTitle>Skrá úrslit</PageTitle>
 
@@ -53,9 +54,10 @@
                                     MeetSlug="@Meet.Slug"
                                     AgeGroups="Meet.AgeGroups"
                                     IsInternational="Meet.IsInternational"
-                                    RegisteredAthletes="@Participations.Select(p => p.AthleteSlug).ToHashSet()"
+                                    RegisteredAthletes="@Participations.DistinctBy(p => p.AthleteSlug, StringComparer.OrdinalIgnoreCase).ToDictionary(p => p.AthleteSlug, p => p.ParticipationId, StringComparer.OrdinalIgnoreCase)"
                                     RegisteredClasses="@AwaitingLifters.ToDictionary(l => l.AthleteSlug, l => l.WeightCategory)"
-                                    OnParticipantAdded="OnParticipantAdded" />
+                                    OnParticipantAdded="OnParticipantAdded"
+                                    OnParticipantPicked="OnParticipantPicked" />
 
                 <div class="entry-status-row">
                     <EntryProgress Complete="CompleteCount"
@@ -72,7 +74,7 @@
             <AwaitingWeighIn MeetId="Meet.MeetId"
                              MeetSlug="@Slug"
                              Lifters="AwaitingLifters"
-                             OnWeighedIn="OnParticipantAdded" />
+                             OnWeighedIn="OnWeighedIn" />
         }
 
         <CascadingValue Value="_saves" IsFixed="true">
@@ -118,6 +120,10 @@
     private HashSet<int>? _blankSnapshot;
     private int? _highlightedId;
 
+    // Where the cursor goes once the page has rendered: a lifter's attempts, or back to the search.
+    private int? _focusAttemptsOf;
+    private bool _focusSearch;
+
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
@@ -147,8 +153,47 @@
 
     private async Task OnParticipantAdded(int participationId)
     {
+        bool reloaded = await LoadParticipationsAsync(highlightedId: participationId);
+        _blankSnapshot?.Add(participationId);
+
+        // Without the reload the new lifter has no fields to go to.
+        if (reloaded)
+        {
+            _focusAttemptsOf = participationId;
+        }
+        else
+        {
+            _focusSearch = true;
+        }
+    }
+
+    // The lifter is in the meet already: nothing is sent, the cursor goes to their attempts, shown even under the filter.
+    private void OnParticipantPicked(int participationId)
+    {
+        _blankSnapshot?.Add(participationId);
+        _focusAttemptsOf = participationId;
+    }
+
+    // "Bíða vigtunar" moves the cursor itself, to the next lifter waiting.
+    private async Task OnWeighedIn(int participationId)
+    {
         await LoadParticipationsAsync(highlightedId: participationId);
         _blankSnapshot?.Add(participationId);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAttemptsOf is int participationId)
+        {
+            _focusAttemptsOf = null;
+            await JS.InvokeVoidAsync("Kraftresults.focusAttempt", participationId);
+        }
+
+        if (_focusSearch)
+        {
+            _focusSearch = false;
+            await JS.InvokeVoidAsync("Kraftresults.returnToSearch");
+        }
     }
 
     private void OnAttemptSaved(MeetParticipation saved) =>
@@ -209,18 +254,20 @@
 
     private Task ReloadParticipations() => LoadParticipationsAsync(highlightedId: null);
 
-    // The highlight marks the lifter just added and goes with the next reload.
-    private async Task LoadParticipationsAsync(int? highlightedId)
+    // The highlight marks the lifter just added and goes with the next reload. False when the table could not be
+    // reloaded and keeps what it showed.
+    private async Task<bool> LoadParticipationsAsync(int? highlightedId)
     {
         try
         {
             Participations = await HttpClient.GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{Slug}/participations") ?? [];
             _highlightedId = highlightedId;
             AwaitingLifters = await LoadAwaitingAsync();
+            return true;
         }
         catch (HttpRequestException)
         {
-            // Keep existing data if reload fails
+            return false;
         }
     }
 }

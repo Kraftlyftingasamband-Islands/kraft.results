@@ -26,6 +26,7 @@ public sealed class AwaitingWeighInTests : IDisposable
     {
         _httpClient = new HttpClient(_httpHandler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(_httpClient);
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     [Fact]
@@ -124,6 +125,43 @@ public sealed class AwaitingWeighInTests : IDisposable
     }
 
     [Theory]
+    [InlineData("gudrun", "weigh-in-oskar")]
+    [InlineData("oskar", "weigh-in-gudrun")]
+    public async Task FocusesBodyWeightOfTheLifterNextInTheList_WhenWeighedIn(string weighed, string expectedFocus)
+    {
+        // Arrange
+        _httpHandler.Response = () => new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(new AddParticipantResponse(42)) };
+        IRenderedComponent<AwaitingWeighIn> cut = RenderReloading([Gudrun(), Oskar()]);
+
+        // Act
+        await cut.Find($"#weigh-in-{weighed}").InputAsync(new ChangeEventArgs { Value = "70" });
+        await cut.Find($"#weigh-in-{weighed}").Closest("form")!.SubmitAsync();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _context.JSInterop.Invocations
+            .Where(i => i.Identifier == "Kraftresults.focusField")
+            .Select(i => i.Arguments[0])
+            .ShouldBe([expectedFocus]));
+        cut.FindAll("form").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ReturnsToTheSearch_WhenTheLastWaitingLifterIsWeighedIn()
+    {
+        // Arrange
+        _httpHandler.Response = () => new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(new AddParticipantResponse(42)) };
+        IRenderedComponent<AwaitingWeighIn> cut = RenderReloading([Oskar()]);
+
+        // Act
+        await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "73" });
+        await cut.Find("form").SubmitAsync();
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _context.JSInterop.VerifyInvoke("Kraftresults.focusSearch"));
+        _context.JSInterop.Invocations.ShouldNotContain(i => i.Identifier == "Kraftresults.focusField");
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("abc")]
     [InlineData("0")]
@@ -161,6 +199,27 @@ public sealed class AwaitingWeighInTests : IDisposable
             .Add(c => c.Lifters, lifters)
             .Add(c => c.OnWeighedIn, (int id) => _weighedIn.Add(id)));
 
+    // Reads the list again after each weigh-in, as the page does, so the weighed lifter leaves it.
+    private IRenderedComponent<AwaitingWeighIn> RenderReloading(IReadOnlyList<AwaitingWeighInLifter> lifters)
+    {
+        IRenderedComponent<AwaitingWeighIn>? cut = null;
+        List<AwaitingWeighInLifter> waiting = [.. lifters];
+        string? submitted = null;
+
+        cut = _context.Render<AwaitingWeighIn>(p => p
+            .Add(c => c.MeetId, 7)
+            .Add(c => c.MeetSlug, "test-meet")
+            .Add(c => c.Lifters, waiting)
+            .Add(c => c.OnWeighedIn, (int _) =>
+            {
+                waiting.RemoveAll(l => l.AthleteSlug == submitted);
+                cut!.Render(p => p.Add(c => c.Lifters, [.. waiting]));
+            }));
+
+        _httpHandler.OnSent = command => submitted = command.AthleteSlug;
+        return cut;
+    }
+
     private sealed class FakeHttpHandler : HttpMessageHandler
     {
         public Func<HttpResponseMessage> Response { get; set; } = () => new HttpResponseMessage(HttpStatusCode.InternalServerError);
@@ -169,10 +228,14 @@ public sealed class AwaitingWeighInTests : IDisposable
 
         public string? Path { get; private set; }
 
+        public Action<AddParticipantCommand>? OnSent { get; set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Path = request.RequestUri?.AbsolutePath;
-            Sent.Add((await request.Content!.ReadFromJsonAsync<AddParticipantCommand>(cancellationToken))!);
+            AddParticipantCommand command = (await request.Content!.ReadFromJsonAsync<AddParticipantCommand>(cancellationToken))!;
+            Sent.Add(command);
+            OnSent?.Invoke(command);
             return Response();
         }
     }

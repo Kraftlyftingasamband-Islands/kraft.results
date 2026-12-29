@@ -18,6 +18,43 @@ window.Kraftresults = {
         const el = document.getElementById(id);
         if (el) { el.select(); }
     },
+    // Centred, so the sticky bar at the top of the results page does not cover the field.
+    focusField: function (id) {
+        const el = document.getElementById(id);
+        if (!el) { return; }
+        el.focus({ preventScroll: true });
+        el.scrollIntoView({ block: 'center' });
+    },
+    // The results page: the cursor goes to the lifter's first empty attempt, in page order, or to the first attempt
+    // when none is empty. The lifter is remembered as reached from the search, so Enter in their last field returns there.
+    focusAttempt: function (participationId) {
+        const own = Array.from(document.querySelectorAll('.attempt-input[id^="attempt-' + participationId + '-"]'));
+        if (own.length === 0) { return; }
+        const target = own.find(function (f) { return f.value.trim() === ''; }) || own[0];
+        window.Kraftresults.focusField(target.id);
+        const root = target.closest('.entry-results');
+        if (root) { root._fromSearch = participationId; }
+    },
+    // Back to "Keppandi"; on a phone the folded add form is opened, which focuses the search itself.
+    returnToSearch: function () {
+        const toggle = document.querySelector('.add-toggle');
+        if (toggle && toggle.getAttribute('aria-expanded') === 'false' && toggle.offsetParent !== null) {
+            toggle.click();
+            return;
+        }
+        const search = document.getElementById('athlete-input');
+        if (search) { search.focus(); }
+    },
+    // "Keppandi" when it shows; on a phone with the add form folded, the button that opens it.
+    focusSearch: function () {
+        const search = document.getElementById('athlete-input');
+        if (search && search.offsetParent !== null) {
+            search.focus();
+            return;
+        }
+        const toggle = document.querySelector('.add-toggle');
+        if (toggle) { toggle.focus(); }
+    },
     // The results entry page: typing, the minus toggle, the Gilt/Ógilt switch and moving between fields
     // stay in the browser. Blazor hears of a field through the attemptcommit event when it is left changed,
     // or when a key with no field to move to saves it.
@@ -37,6 +74,20 @@ window.Kraftresults = {
         const isField = function (el) { return el && el.classList && el.classList.contains('attempt-input'); };
         const fields = function () { return Array.from(root.querySelectorAll('.attempt-input')); };
         const state = function (input) { return input.value + '|' + input.dataset.good; };
+        const lifterOf = function (input) {
+            const match = /^attempt-(\d+)-/.exec(input.id);
+            return match ? Number(match[1]) : null;
+        };
+        // Puts back the value and mark the field held when it got focus or was last saved.
+        const restore = function (input) {
+            const saved = input._committed;
+            if (saved === undefined) { return; }
+            const bar = saved.lastIndexOf('|');
+            const good = saved.slice(bar + 1);
+            input.value = saved.slice(0, bar);
+            if (good === 'undefined') { delete input.dataset.good; } else { input.dataset.good = good; }
+            paint(input);
+        };
         // Writes a readable weight as DisplayFormat.AttemptWeight does: hundredths rounded half away from zero,
         // a comma and one or two decimals. Rounded on the digits, since binary floats would round 102.345 down.
         const formatWeight = function (text) {
@@ -115,6 +166,7 @@ window.Kraftresults = {
         root.addEventListener('focusin', function (e) {
             const input = e.target;
             if (!isField(input)) { return; }
+            if (root._fromSearch !== undefined && lifterOf(input) !== root._fromSearch) { root._fromSearch = undefined; }
             input._committed = state(input);
             input.select();
             const text = [input.dataset.warning, input.dataset.unsaved].filter(Boolean).join(' ');
@@ -155,9 +207,26 @@ window.Kraftresults = {
                 setGood(input, input.value.trim() === '' ? false : input.dataset.good === 'false');
                 return;
             }
+            // Handled, so the menus' own Escape listeners pass it by.
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                restore(input);
+                root._fromSearch = undefined;
+                window.Kraftresults.returnToSearch();
+                return;
+            }
             if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') { return; }
             const all = fields();
             const index = all.indexOf(input);
+            const lifter = lifterOf(input);
+            const own = all.filter(function (f) { return lifterOf(f) === lifter; });
+            if (e.key === 'Enter' && !e.shiftKey && lifter === root._fromSearch && own[own.length - 1] === input) {
+                e.preventDefault();
+                commit(input);
+                root._fromSearch = undefined;
+                window.Kraftresults.returnToSearch();
+                return;
+            }
             if (e.key === 'Enter') {
                 move(e, input, all[index + (e.shiftKey ? -1 : 1)]);
                 return;
