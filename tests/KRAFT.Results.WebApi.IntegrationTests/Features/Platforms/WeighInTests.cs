@@ -317,6 +317,26 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetWeighIn_AnswersTheMeetsTitle()
+    {
+        // Arrange
+        string title = $"Vigtunarmót {Guid.NewGuid():N}";
+        CreateMeetCommand command = new CreateMeetCommandBuilder()
+            .WithTitle(title)
+            .WithStartDate(NominationTestApi.Today.AddDays(10))
+            .Build();
+        HttpResponseMessage created = await _admin.PostAsJsonAsync("/meets", command, CancellationToken.None);
+        created.EnsureSuccessStatusCode();
+        string meet = created.Headers.Location!.ToString().TrimStart('/');
+
+        // Act
+        MeetWeighIn weighIn = await ReadAsync(_operator, meet);
+
+        // Assert
+        weighIn.MeetTitle.ShouldBe(title);
+    }
+
+    [Fact]
     public async Task WeighIn_RecordsNoAttempt_AndLeavesResultsUnchanged()
     {
         // Arrange

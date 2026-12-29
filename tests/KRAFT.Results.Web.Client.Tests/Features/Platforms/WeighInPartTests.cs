@@ -32,6 +32,7 @@ public sealed class WeighInPartTests : IDisposable
     {
         // Arrange
         _api.Current = new MeetWeighIn(
+            "Íslandsmót",
             Powerlifting,
             [
                 new WeighInGroup(11, 1, [Weighed("hakon", "Hákon Leifsson", 1, "Karlar 74 kg", 73.4m, new Opener(Discipline.Squat, 197.5m), new Opener(Discipline.Bench, 120m)), Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")]),
@@ -56,7 +57,7 @@ public sealed class WeighInPartTests : IDisposable
     public void ListsLiftersWithoutAGroupUnderAnHolls()
     {
         // Arrange
-        _api.Current = new MeetWeighIn(Powerlifting, [new WeighInGroup(11, 1, [])], [Waiting("seinn", "Seinn", null, "Karlar 93 kg", "93")]);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [])], [Waiting("seinn", "Seinn", null, "Karlar 93 kg", "93")]);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.FindAll(".wi-groups button").Count.ShouldBe(2));
 
@@ -73,7 +74,7 @@ public sealed class WeighInPartTests : IDisposable
     public void SavesBodyWeightOpenersAndSettings_InOneRequest()
     {
         // Arrange
-        _api.Current = new MeetWeighIn(Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")])], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Vigta"));
         cut.Find(".wi-row > button").Click();
@@ -101,7 +102,7 @@ public sealed class WeighInPartTests : IDisposable
     {
         // Arrange
         WeighInLifter weighed = Weighed("hakon", "Hákon", 1, "Karlar 74 kg", 73.4m, new Opener(Discipline.Bench, 120m)) with { Settings = RackSettings.None with { BenchRackHeight = 5 } };
-        _api.Current = new MeetWeighIn(Powerlifting, [new WeighInGroup(11, 1, [weighed])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [weighed])], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Breyta"));
 
@@ -119,7 +120,7 @@ public sealed class WeighInPartTests : IDisposable
     public void ShowsOnlyTheSettingsOfLiftsTheMeetContests()
     {
         // Arrange
-        _api.Current = new MeetWeighIn([Discipline.Bench], [new WeighInGroup(11, 1, [Waiting("a", "Ari", 1, "Karlar 83 kg", "83")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", [Discipline.Bench], [new WeighInGroup(11, 1, [Waiting("a", "Ari", 1, "Karlar 83 kg", "83")])], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Vigta"));
 
@@ -136,7 +137,7 @@ public sealed class WeighInPartTests : IDisposable
     public void KeepsWhatWasTyped_AndShowsTheResultsPageMessage_WhenBodyWeightIsOutsideTheRegisteredClass()
     {
         // Arrange
-        _api.Current = new MeetWeighIn(Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda", 3, "Konur 63 kg", "63")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda", 3, "Konur 63 kg", "63")])], []);
         _api.SaveError = ErrorCodes.MeetsOutsideRegisteredWeightClass;
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Vigta"));
@@ -157,7 +158,7 @@ public sealed class WeighInPartTests : IDisposable
     public void SendsNothing_WithoutABodyWeight()
     {
         // Arrange
-        _api.Current = new MeetWeighIn(Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda", 3, "Konur 63 kg", "63")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda", 3, "Konur 63 kg", "63")])], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Vigta"));
         cut.Find(".wi-row > button").Click();

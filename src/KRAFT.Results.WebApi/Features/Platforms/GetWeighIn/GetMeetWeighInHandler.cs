@@ -69,6 +69,7 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
                 .ToList();
 
         return new MeetWeighIn(
+            meet.Meet.Title,
             contested,
             [.. groups.Select(g => new WeighInGroup(g.LiftingGroupId, g.Number, InOrder(lifters.Where(l => l.LiftingGroupId == g.LiftingGroupId))))],
             InOrder(lifters.Where(l => l.LiftingGroupId is not int id || !groupIds.Contains(id))));

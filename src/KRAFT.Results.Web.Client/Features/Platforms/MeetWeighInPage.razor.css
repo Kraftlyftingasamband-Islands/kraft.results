@@ -1,0 +1,5 @@
+.back-link {
+    display: inline-block;
+    font-size: var(--text-base);
+    color: var(--color-primary);
+}

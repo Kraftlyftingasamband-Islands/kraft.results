@@ -68,6 +68,8 @@ else
 }
 
 @code {
+    private const string LoadFailed = "Ekki tókst að sækja vigtunina.";
+
     private MeetWeighIn? _weighIn;
     private string? _loadError;
     private int? _selectedGroupId;
@@ -78,6 +80,9 @@ else
     [Parameter]
     [EditorRequired]
     public string Slug { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<MeetWeighIn> OnLoaded { get; set; }
 
     private string Heading => _selectedGroupId is int id && _weighIn!.Groups.FirstOrDefault(g => g.GroupId == id) is WeighInGroup group
         ? $"Vigtun, holl {group.Number}"
@@ -220,14 +225,15 @@ else
             {
                 _weighIn = await response.Content.ReadFromJsonAsync<MeetWeighIn>();
                 _loadError = null;
+                await OnLoaded.InvokeAsync(_weighIn!);
                 return;
             }
 
-            _loadError = "Ekki tókst að sækja vigtunina.";
+            _loadError = PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed);
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
-            _loadError = "Ekki tókst að sækja vigtunina.";
+            _loadError = LoadFailed;
         }
     }
 
