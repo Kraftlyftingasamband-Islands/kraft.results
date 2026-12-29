@@ -15,6 +15,7 @@ using KRAFT.Results.WebApi.Features.Meets.GetParticipationWeightCategory;
 using KRAFT.Results.WebApi.Features.Meets.GetPhotos;
 using KRAFT.Results.WebApi.Features.Meets.GetTeamPoints;
 using KRAFT.Results.WebApi.Features.Meets.GetYears;
+using KRAFT.Results.WebApi.Features.Meets.PublishResults;
 using KRAFT.Results.WebApi.Features.Meets.RecordAttempt;
 using KRAFT.Results.WebApi.Features.Meets.RemoveParticipant;
 using KRAFT.Results.WebApi.Features.Meets.Update;
@@ -48,6 +49,7 @@ internal static class MeetServices
         services.AddScoped<RecordAttemptHandler>();
         services.AddScoped<ParticipationDetailsRules>();
         services.AddScoped<ParticipantAdmission>();
+        services.AddScoped<PublishResultsHandler>();
         services.AddScoped<RemoveParticipantHandler>();
         services.AddScoped<UpdateMeetHandler>();
         services.AddScoped<UpdateParticipationHandler>();
