@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.Tests.Shared;
 
@@ -66,7 +67,15 @@ public sealed class RegisterLiftersInARowTests(PlaywrightFixture fixture) : IAsy
         {
             if (_meetSlug is not null)
             {
-                await _api.DeleteAsync(new Uri($"/meets/{_meetSlug}", UriKind.Relative));
+                // A meet with active registrations cannot be deleted, so the registrations are withdrawn first.
+                AllMeetNominations nominations = (await _api.GetFromJsonAsync<AllMeetNominations>($"/meets/{_meetSlug}/nominations/all"))!;
+
+                foreach (AdminRegisteredLifter lifter in nominations.Registered)
+                {
+                    await EnsureAsync(await _api.DeleteAsync(new Uri($"/meets/{_meetSlug}/nominations/{lifter.NominationId}", UriKind.Relative)));
+                }
+
+                await EnsureAsync(await _api.DeleteAsync(new Uri($"/meets/{_meetSlug}", UriKind.Relative)));
             }
 
             foreach ((string slug, _) in _lifters)

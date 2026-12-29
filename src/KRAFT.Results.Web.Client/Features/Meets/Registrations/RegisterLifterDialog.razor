@@ -26,8 +26,9 @@
                aria-controls="@ListboxId"
                aria-expanded="@(ShowsList ? "true" : "false")"
                aria-activedescendant="@(ShowsList ? OptionId(_highlighted) : "")"
-               value="@_query"
-               @oninput="SearchAsync"
+               @bind="_query"
+               @bind:event="oninput"
+               @bind:after="SearchAsync"
                @onkeydown="OnSearchKeyDownAsync" />
 
         @if (ShowsList)
@@ -263,10 +264,9 @@
 
     private void OnCancel() => _savedName = null;
 
-    private async Task SearchAsync(ChangeEventArgs e)
+    private async Task SearchAsync()
     {
-        string query = e.Value?.ToString() ?? string.Empty;
-        _query = query;
+        string query = _query;
         _listClosed = false;
         Reset();
         int choice = _choices;
