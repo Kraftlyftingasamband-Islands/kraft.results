@@ -26,6 +26,7 @@ public sealed class MeetBarTests : IDisposable
     {
         _client = new HttpClient(_api, disposeHandler: false) { BaseAddress = new Uri("https://api.example.com") };
         _context.Services.AddSingleton(_client);
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     public void Dispose()
@@ -169,6 +170,108 @@ public sealed class MeetBarTests : IDisposable
         cut.FindAll("nav").ShouldBeEmpty();
         _api.Requests.ShouldBeEmpty();
     }
+
+    [Fact]
+    public void ShowsTheMeetPageOnly_OnAWorkPage_WhileTheAnswerLoads()
+    {
+        // Arrange
+        _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
+        _api.Management = new MeetManagement(true, true, [], true, true);
+        _api.Hold = true;
+
+        // Act
+        IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        cut.FindAll("nav.meet-bar a").Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe([("Mótssíða", $"/meets/{Slug}")]);
+    }
+
+    [Fact]
+    public void ShowsTheMeetPageOnly_OnAWorkPage_WhenTheRequestFails()
+    {
+        // Arrange
+        _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
+        _api.Status = HttpStatusCode.InternalServerError;
+
+        // Act
+        IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða"]);
+    }
+
+    [Fact]
+    public void ShowsTheMeetPageOnly_OnAWorkPage_WhenTheViewerHasNoOtherLink()
+    {
+        // Arrange
+        _context.AddAuthorization().SetAuthorized("anna");
+        _api.Management = new MeetManagement(false, false, [], false, false);
+
+        // Act
+        IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða"]);
+        cut.FindAll("nav.meet-bar a[aria-current]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void MarksNoLink_OnAWorkPageWhoseLinkTheAnswerLeavesOut()
+    {
+        // Arrange
+        _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
+        _api.Management = new MeetManagement(true, false, [], true, true);
+
+        // Act
+        IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(4));
+        cut.FindAll("nav.meet-bar a[aria-current]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ReadsTheAnswerAgain_WhenTheVersionChanges()
+    {
+        // Arrange
+        _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
+        _api.Management = new MeetManagement(false, true, [1], false, false);
+        IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(4));
+        _api.Management = new MeetManagement(false, true, [1, 2], false, false);
+
+        // Act
+        cut.Render(p => p.Add(c => c.Version, 1));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Pallur 1", "Pallur 2"]));
+        _api.Requests.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void ScrollsTheCurrentLinkIntoView_OnceTheLinksAreShown()
+    {
+        // Arrange
+        _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
+        _api.Management = new MeetManagement(true, true, [1], true, true);
+
+        BunitJSModuleInterop module = _context.JSInterop.SetupModule("./Features/Meets/Components/Header/MeetBar.razor.js");
+
+        // Act
+        IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
+
+        // Assert
+        cut.WaitForAssertion(() => module.VerifyInvoke("scrollToCurrent"));
+    }
+
+    private IRenderedComponent<MeetBar> RenderOnWorkPage() =>
+        _context.Render<MeetBar>(p => p
+            .Add(c => c.Slug, Slug)
+            .Add(c => c.Current, MeetBarPage.Preparation)
+            .Add(c => c.AlwaysShowMeetLink, true));
 
     private IRenderedComponent<MeetBar> Render() =>
         _context.Render<MeetBar>(p => p.Add(c => c.Slug, Slug).Add(c => c.Current, MeetBarPage.Meet));

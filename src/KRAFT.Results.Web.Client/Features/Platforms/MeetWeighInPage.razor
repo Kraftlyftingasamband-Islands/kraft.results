@@ -5,16 +5,15 @@
 @attribute [Authorize(Roles = "Admin,MeetOperator")]
 
 @using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 
 <PageTitle>Vigtun</PageTitle>
 
-<a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
+<MeetBar Slug="@Slug" Current="MeetBarPage.WeighIn" AlwaysShowMeetLink />
 
 @if (_meetTitle is not null)
 {
     <h1>@_meetTitle</h1>
-
-    <PreparationNav Slug="@Slug" Current="PreparationNav.Part.WeighIn" />
 }
 
 <WeighInPart Slug="@Slug" OnLoaded="Loaded" />

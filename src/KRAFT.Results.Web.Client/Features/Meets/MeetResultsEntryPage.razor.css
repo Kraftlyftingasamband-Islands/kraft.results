@@ -1,13 +1,3 @@
-.back-link {
-    display: inline-block;
-    font-size: var(--text-base);
-    color: var(--color-primary);
-}
-
-.back-link:hover {
-    color: var(--color-primary-dark);
-}
-
 .meet-line {
     display: flex;
     flex-wrap: wrap;

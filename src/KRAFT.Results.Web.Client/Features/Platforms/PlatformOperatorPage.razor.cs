@@ -42,6 +42,11 @@ public sealed partial class PlatformOperatorPage
     private DotNetObjectReference<PlatformOperatorPage>? _self;
     private PeriodicTimer? _ticker;
 
+    // The platform the feed follows. The router reuses the page when only the number changes, so a switch restarts
+    // the feed, and an event or an answer that arrives for an earlier platform is ignored by its generation.
+    private (string Slug, int Number)? _platform;
+    private int _generation;
+
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
@@ -59,6 +64,8 @@ public sealed partial class PlatformOperatorPage
 
     public async ValueTask DisposeAsync()
     {
+        // A switch still waiting for the previous feed to stop then starts no new one.
+        _generation++;
         _ticker?.Dispose();
 
         if (_feed is not null)
@@ -103,10 +110,48 @@ public sealed partial class PlatformOperatorPage
 
     protected override void OnInitialized()
     {
-        _feed = new PlatformFeed(HttpClient, Slug, Number, TimeProvider, OnFeedAsync);
-        _feed.Start();
         _ticker = new PeriodicTimer(TimeSpan.FromMilliseconds(250), TimeProvider);
         _ = TickAsync(_ticker);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_platform == (Slug, Number))
+        {
+            return;
+        }
+
+        bool switched = _platform is not null;
+        bool dialogOpen = _editing is not null;
+        _platform = (Slug, Number);
+        int generation = ++_generation;
+        PlatformFeed? previous = _feed;
+        _feed = null;
+        Forget();
+
+        if (previous is not null)
+        {
+            await previous.DisposeAsync();
+        }
+
+        if (generation != _generation)
+        {
+            return;
+        }
+
+        _feed = new PlatformFeed(HttpClient, Slug, Number, TimeProvider, feedEvent => OnFeedAsync(generation, feedEvent));
+        _feed.Start();
+
+        if (dialogOpen)
+        {
+            await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", "op-correct");
+        }
+
+        // The bar's link keeps focus after it opened this platform, by mouse or by Enter; the keys act once it leaves.
+        if (switched && _keys is not null)
+        {
+            await _keys.InvokeVoidAsync("leaveBar");
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -196,8 +241,33 @@ public sealed partial class PlatformOperatorPage
         }
     }
 
-    private Task OnFeedAsync(PlatformFeedEvent feedEvent) => InvokeAsync(() =>
+    // Drops everything shown or typed for the platform left, so nothing of it reaches the next one. The buttons stay
+    // off until the new platform's first state arrives.
+    private void Forget()
     {
+        _state = null;
+        _typed.Clear();
+        _warnings.Clear();
+        _corrections.Clear();
+        _correctedGood.Clear();
+        _editing = null;
+        _rackLift = null;
+        _rack = new RackForm();
+        _dialogError = null;
+        _error = null;
+        _refusal = null;
+        _connected = false;
+        _busy = false;
+        _focusParticipationId = null;
+    }
+
+    private Task OnFeedAsync(int generation, PlatformFeedEvent feedEvent) => InvokeAsync(() =>
+    {
+        if (generation != _generation)
+        {
+            return;
+        }
+
         if (feedEvent.State is PlatformState state)
         {
             _state = state;
@@ -417,6 +487,7 @@ public sealed partial class PlatformOperatorPage
     // A warning goes under the field it is for; other errors under the dialog when it is open, else under the header.
     private async Task<bool> SendAsync<TCommand>(string action, TCommand command, string? field = null)
     {
+        int generation = _generation;
         _busy = true;
         _error = null;
         _dialogError = null;
@@ -425,6 +496,11 @@ public sealed partial class PlatformOperatorPage
         try
         {
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync($"/meets/{Uri.EscapeDataString(Slug)}/platforms/{Number}/{action}", command);
+
+            if (generation != _generation)
+            {
+                return false;
+            }
 
             if (response.IsSuccessStatusCode)
             {
@@ -437,6 +513,11 @@ public sealed partial class PlatformOperatorPage
             }
 
             ErrorResponse? error = await ReadErrorAsync(response);
+
+            if (generation != _generation)
+            {
+                return false;
+            }
 
             if (error?.Code == ErrorCodes.PlatformsWeightBreaksRule && field is not null)
             {
@@ -455,13 +536,20 @@ public sealed partial class PlatformOperatorPage
         }
         catch (HttpRequestException)
         {
-            _error = OperatorText.ForCode(null);
+            if (generation == _generation)
+            {
+                _error = OperatorText.ForCode(null);
+            }
+
             return false;
         }
         finally
         {
-            _busy = false;
-            StateHasChanged();
+            if (generation == _generation)
+            {
+                _busy = false;
+                StateHasChanged();
+            }
         }
     }
 }

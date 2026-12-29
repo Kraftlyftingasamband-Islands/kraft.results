@@ -42,7 +42,9 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(2));
         _handler!.Requested.ShouldContain($"/meets/{MeetSlug}/nominations/all");
         _handler.Requested.ShouldNotContain(p => p.Contains("?club=", StringComparison.Ordinal));
-        cut.Find(".registrations-back").GetAttribute("href").ShouldBe($"/meets/{MeetSlug}");
+        cut.WaitForAssertion(() => cut.Find("nav.meet-bar a[aria-current='page']").TextContent.ShouldBe("Skráningar"));
+        cut.FindAll("nav.meet-bar a")[0].GetAttribute("href").ShouldBe($"/meets/{MeetSlug}");
+        cut.FindAll(".registrations-back").ShouldBeEmpty();
     }
 
     [Fact]
@@ -662,6 +664,12 @@ public sealed class AllRegistrationsViewTests : IDisposable
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.PathAndQuery;
+
+            // The meet bar's answer: an admin's links. It is kept out of Requested, which lists the page's own reads.
+            if (request.Method == HttpMethod.Get && path.EndsWith("/management", StringComparison.Ordinal))
+            {
+                return Ok(new Contracts.Meets.MeetManagement(true, true, [], true, true));
+            }
 
             if (request.Method == HttpMethod.Get)
             {

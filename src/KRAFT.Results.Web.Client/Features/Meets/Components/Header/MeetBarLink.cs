@@ -34,8 +34,10 @@ internal sealed record class MeetBarLink(MeetBarPage Page, string Label, string 
             links.Add(new(MeetBarPage.Edit, "Breyta", $"{meet}/edit"));
         }
 
-        return links.Count == 0 ? [] : [new(MeetBarPage.Meet, "Mótssíða", meet), .. links];
+        return links.Count == 0 ? [] : [MeetPage(slug), .. links];
     }
+
+    internal static MeetBarLink MeetPage(string slug) => new(MeetBarPage.Meet, "Mótssíða", $"/meets/{Uri.EscapeDataString(slug)}");
 
     internal bool IsCurrent(MeetBarPage page, int? platform) => Page == page && Platform == platform;
 }

@@ -6,12 +6,13 @@
 
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 
 @inject HttpClient HttpClient
 
 <PageTitle>Undirbúa mót</PageTitle>
 
-<a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
+<MeetBar Slug="@Slug" Current="MeetBarPage.Preparation" AlwaysShowMeetLink Version="_barVersion" />
 
 @if (_loadError is not null)
 {
@@ -24,8 +25,6 @@ else if (_preparation is null)
 else
 {
     <h1>@_preparation.MeetTitle</h1>
-
-    <PreparationNav Slug="@Slug" Current="PreparationNav.Part.Groups" />
 
     <div class="prep-header">
         <h2>Holl og tímar</h2>
@@ -178,6 +177,9 @@ else
 
     private MeetPreparation? _preparation;
     private string? _loadError;
+
+    // Raised when a reload changes which platforms have a group, so the meet bar reads its "Pallur" links again.
+    private int _barVersion;
     private string? _error;
     private bool _busy;
 
@@ -248,6 +250,9 @@ else
         _error = null;
     }
 
+    private static HashSet<int> PlatformsWithGroups(MeetPreparation preparation) =>
+        [.. preparation.Platforms.Where(p => p.HasGroups).Select(p => p.Number)];
+
     private async Task LoadAsync()
     {
         try
@@ -256,8 +261,15 @@ else
 
             if (response.IsSuccessStatusCode)
             {
+                MeetPreparation? previous = _preparation;
                 _preparation = await response.Content.ReadFromJsonAsync<MeetPreparation>();
                 _loadError = null;
+
+                if (previous is not null && _preparation is not null && !PlatformsWithGroups(previous).SetEquals(PlatformsWithGroups(_preparation)))
+                {
+                    _barVersion++;
+                }
+
                 return;
             }
 

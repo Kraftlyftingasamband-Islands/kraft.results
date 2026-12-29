@@ -9,10 +9,13 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Header
 
 @inject HttpClient HttpClient
 
 <PageTitle>Breyta móti</PageTitle>
+
+<MeetBar Slug="@Slug" Current="MeetBarPage.Edit" AlwaysShowMeetLink />
 <h1>Breyta móti</h1>
 
 <DataLoader T="EditMeetData" Loader="LoadAsync" Noun="gögn">

@@ -37,6 +37,37 @@ public sealed class EditMeetPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheMeetBarWithBreytaCurrent_AboveTheTitle_AndKeepsHaettaVid()
+    {
+        // Arrange
+        RegisterHttpClient();
+        _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Skrá úrslit", "Breyta"]));
+        cut.Find("nav.meet-bar a[aria-current='page']").TextContent.ShouldBe("Breyta");
+        cut.Find("nav.meet-bar").NextElementSibling!.TextContent.ShouldBe("Breyta móti");
+        cut.WaitForAssertion(() => cut.FindAll("a").ShouldContain(a => a.TextContent.Contains("Hætta við", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void ShowsTheMeetBarWithOnlyTheMeetPage_WhenTheMeetCannotBeLoaded()
+    {
+        // Arrange
+        RegisterFailingHttpClient();
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']"));
+        cut.FindAll("nav.meet-bar a").Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe([("Mótssíða", "/meets/test-meet")]);
+    }
+
+    [Fact]
     public void ShowsNotFoundMessage_WhenMeetReturnsNull()
     {
         // Arrange
@@ -730,6 +761,15 @@ public sealed class EditMeetPageTests : IDisposable
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = JsonContent.Create(_meetTypes),
+                };
+            }
+
+            // An admin's meet bar after the meet.
+            if (path.EndsWith("/management", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new MeetManagement(false, false, [], true, true)),
                 };
             }
 

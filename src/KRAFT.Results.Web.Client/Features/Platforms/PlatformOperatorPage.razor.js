@@ -1,6 +1,6 @@
 // Keys of the operator screen: space for the first button, G for "Gild", O for "Ógild", Enter to save a weight. They
-// work while a weight field has focus and do nothing while another text field or a dialog has it, or while the
-// connection is lost. Ctrl+Z (Cmd+Z) is "Afturkalla" only outside text fields and dialogs, where the browser's own
+// work while a weight field has focus and do nothing while another text field, a link or a dialog has it, or while the
+// connection is lost; on a link the browser's own keys run, so Enter follows it. Ctrl+Z (Cmd+Z) is "Afturkalla" only outside text fields and dialogs, where the browser's own
 // undo of the typing runs instead. A key held down acts once.
 let page = null;
 let root = null;
@@ -37,7 +37,7 @@ function onKeyDown(event) {
         return;
     }
 
-    if (!weightField && target && target.matches("input, textarea, select, [contenteditable=''], [contenteditable='true']")) {
+    if (!weightField && target && target.matches("input, textarea, select, [contenteditable=''], [contenteditable='true'], a[href]")) {
         return;
     }
 
@@ -76,6 +76,14 @@ export function detach() {
     document.removeEventListener("keydown", onKeyDown);
     page = null;
     root = null;
+}
+
+// After the meet bar opened another platform, by mouse or by Enter, focus leaves the bar so the keys act at once.
+export function leaveBar() {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest("nav.meet-bar")) {
+        active.blur();
+    }
 }
 
 // Focuses the first next-weight field of a lifter, whose key starts with the participation id.

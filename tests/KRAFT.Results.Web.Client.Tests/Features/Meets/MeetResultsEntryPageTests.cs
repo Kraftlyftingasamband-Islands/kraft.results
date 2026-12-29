@@ -133,21 +133,21 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
-    public void ShowsBackLinkToMeetPage()
+    public void ShowsTheMeetBarWithSkraUrslitCurrent_InPlaceOfTheLinkBack()
     {
         // Arrange
-        RegisterAdmin([]);
+        RegisterAdmin([], management: new MeetManagement(true, false, [], true, true));
 
         // Act
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForAssertion(() =>
-        {
-            IElement link = cut.Find("a.back-link");
-            link.TextContent.ShouldBe("Til baka á mótssíðu");
-            link.GetAttribute("href").ShouldBe("/meets/test-meet");
-        });
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(4));
+        cut.FindAll("nav.meet-bar a").Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe(
+            [("Mótssíða", "/meets/test-meet"), ("Skráningar", "/meets/test-meet/registrations"), ("Skrá úrslit", "/meets/test-meet/results"), ("Breyta", "/meets/test-meet/edit")]);
+        cut.Find("nav.meet-bar a[aria-current='page']").TextContent.ShouldBe("Skrá úrslit");
+        cut.FindAll("a").ShouldNotContain(a => a.TextContent == "Til baka á mótssíðu");
+        cut.Find(".meet-line a").TextContent.ShouldBe("Breyta móti");
     }
 
     [Fact]
@@ -761,10 +761,11 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         bool showBodyWeight = true,
         string resultMode = "Standard",
         TimeSpan responseDelay = default,
-        List<AwaitingWeighInLifter>? awaitingWeighIn = null)
+        List<AwaitingWeighInLifter>? awaitingWeighIn = null,
+        MeetManagement? management = null)
     {
         List<string> requestedPaths = [];
-        MeetDetailsPageMockHandler mock = new(participations, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode, awaitingWeighIn: awaitingWeighIn);
+        MeetDetailsPageMockHandler mock = new(participations, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode, awaitingWeighIn: awaitingWeighIn, management: management);
         RecordingHandler handler = new(new DelayingHandler(new AttemptWriteHandler(mock, _writes), responseDelay), requestedPaths);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
