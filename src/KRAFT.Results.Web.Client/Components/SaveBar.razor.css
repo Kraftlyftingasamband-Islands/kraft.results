@@ -83,4 +83,13 @@
         flex: 1 1 0;
         padding-inline: 0.5rem;
     }
+
+    .save-bar--two-rows {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .save-bar--two-rows .save-bar-status.is-dirty {
+        grid-column: 1 / -1;
+    }
 }

@@ -11,6 +11,11 @@
 <EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmit" FormName="meet-form" class="meet-form">
     <DataAnnotationsValidator />
 
+    @if (_savedMessage is not null)
+    {
+        <p class="form-saved-message" role="status">@_savedMessage</p>
+    }
+
     <div class="form-layout">
         <div class="form-layout-main">
             <div class="form-panel">
@@ -20,6 +25,7 @@
                     <div class="form-field">
                         <label class="form-label" for="title">Nafn</label>
                         <LiveInputText id="title"
+                                   @ref="_titleInput"
                                    class="form-input"
                                    aria-required="true"
                                    aria-describedby="@GetAriaDescribedBy("title-error")"
@@ -48,10 +54,18 @@
 
                         <div class="form-field">
                             <label class="form-label" for="end-date">Lokadagsetning</label>
-                            <InputDate @bind-Value="_model.EndDate"
+                            <InputDate @ref="_endDateInput"
+                                       @bind-Value="_model.EndDate"
+                                       @bind-Value:after="OnEndDateChanged"
                                        class="form-input"
-                                       id="end-date"
+                                       id="@EndDateField.FieldId"
+                                       aria-invalid="@(_endDateError is null ? null : "true")"
+                                       aria-describedby="@(_endDateError is null ? null : EndDateField.ErrorId)"
                                        disabled="@_isSaving" />
+                            @if (_endDateError is string endDateError)
+                            {
+                                <span class="form-hint form-hint--error" id="@EndDateField.ErrorId" role="alert">@endDateError</span>
+                            }
                         </div>
                     </div>
 
@@ -232,7 +246,9 @@
             <SaveBar HasUnsavedChanges="@HasUnsavedChanges()"
                      CancelUrl="@BackUrl"
                      SubmitLabel="@SubmitLabel"
+                     TwoRowsOnPhone="OffersSaveAndAnother"
                      IsLoading="@_isSaving">
+            <ChildContent>
                 <button type="button"
                         id="meet-preview-toggle"
                         class="save-bar-button form-preview-toggle"
@@ -241,6 +257,19 @@
                         @onclick="TogglePreview">
                     Forskoðun
                 </button>
+            </ChildContent>
+            <BeforeSubmit>
+                @if (OffersSaveAndAnother)
+                {
+                    <button type="button"
+                            id="meet-save-and-another"
+                            class="save-bar-button"
+                            disabled="@_isSaving"
+                            @onclick="HandleSaveAndAnother">
+                        Vista og skrá annað
+                    </button>
+                }
+            </BeforeSubmit>
             </SaveBar>
         </div>
 
@@ -265,10 +294,17 @@
 </EditForm>
 
 @code {
-    private readonly MeetFormModel _model = new();
+    private MeetFormModel _model = new();
     private EditContext _editContext = null!;
     private ValidationMessageStore _registrationOpensMessages = null!;
     private ValidationMessageStore _ageGroupsMessages = null!;
+    private ValidationMessageStore _endDateMessages = null!;
+    private LiveInputText? _titleInput;
+    private InputDate<DateOnly?>? _endDateInput;
+    private string? _endDateError;
+    private string? _savedMessage;
+    private bool _focusTitle;
+    private bool _focusEndDate;
     private bool _initialized;
     private FormSnapshot _savedSnapshot = null!;
     private bool _previewOpen;
@@ -297,6 +333,10 @@
 
     [Parameter, EditorRequired]
     public string BackUrl { get; set; } = string.Empty;
+
+    // Adds "Vista og skrá annað", which saves and gives an empty form for the next meet.
+    [Parameter]
+    public bool OffersSaveAndAnother { get; set; }
 
     [Parameter]
     public MeetFormInitialValues? InitialValues { get; set; }
@@ -433,8 +473,41 @@
         _editContext.NotifyValidationStateChanged();
     }
 
+    private void OnEndDateChanged() => ClearEndDateError();
+
+    private void ClearEndDateError()
+    {
+        if (_endDateError is null)
+        {
+            return;
+        }
+
+        _endDateError = null;
+        _endDateMessages.Clear();
+        _editContext.NotifyValidationStateChanged();
+    }
+
+    // Checked on save only: a date field passes through years such as 0002 while the year is typed.
+    private void ValidateEndDate()
+    {
+        if (_model is { StartDate: DateOnly startDate, EndDate: DateOnly endDate } && endDate < startDate)
+        {
+            ShowEndDateError(EndDateField.BeforeStartMessage);
+        }
+    }
+
+    private void ShowEndDateError(string error)
+    {
+        _endDateError = error;
+        _focusEndDate = true;
+        _endDateMessages.Clear();
+        _endDateMessages.Add(_editContext.Field(nameof(MeetFormModel.EndDate)), error);
+        _editContext.NotifyValidationStateChanged();
+    }
+
     private void OnStartDateChanged()
     {
+        ClearEndDateError();
         _registrationOpensSaveError = null;
         SuggestRegistrationOpening();
         ValidateRegistrationOpening();
@@ -516,11 +589,62 @@
 
     protected override void OnInitialized()
     {
+        CreateEditContext();
+        _savedSnapshot = FormSnapshot.Of(_model);
+    }
+
+    private void CreateEditContext()
+    {
         _editContext = new EditContext(_model);
         _registrationOpensMessages = new ValidationMessageStore(_editContext);
         _ageGroupsMessages = new ValidationMessageStore(_editContext);
-        _editContext.OnValidationRequested += (_, _) => ValidateAgeGroups();
+        _endDateMessages = new ValidationMessageStore(_editContext);
+        _editContext.OnValidationRequested += (_, _) =>
+        {
+            _savedMessage = null;
+            ValidateAgeGroups();
+            ValidateEndDate();
+        };
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusEndDate && _endDateInput?.Element is ElementReference endDate)
+        {
+            _focusEndDate = false;
+            _focusTitle = false;
+            await endDate.FocusAsync();
+        }
+        else if (_focusTitle && _titleInput?.Element is ElementReference title)
+        {
+            _focusTitle = false;
+            await title.FocusAsync();
+        }
+    }
+
+    private void ResetForm()
+    {
+        _model = new MeetFormModel();
+        SelectDefaultMeetType();
+        CreateEditContext();
         _savedSnapshot = FormSnapshot.Of(_model);
+        _saveError = null;
+        _registrationOpensSaveError = null;
+        _ageGroupsError = null;
+        _endDateError = null;
+        _registrationOpensEdited = false;
+        _championshipEdited = false;
+        _ageGroupsEdited = false;
+    }
+
+    private void SelectDefaultMeetType()
+    {
+        MeetTypeSummary? powerlifting = MeetTypes.FirstOrDefault(x => x.Title == "Powerlifting");
+
+        if (powerlifting is not null)
+        {
+            _model.MeetTypeId = powerlifting.Id;
+        }
     }
 
     protected override void OnParametersSet()
@@ -554,14 +678,8 @@
 
         if (!_initialized && _model.MeetTypeId == 0 && MeetTypes.Count > 0)
         {
-            MeetTypeSummary? powerlifting = MeetTypes.FirstOrDefault(x => x.Title == "Powerlifting");
-
-            if (powerlifting is not null)
-            {
-                _model.MeetTypeId = powerlifting.Id;
-                _savedSnapshot = _savedSnapshot with { MeetTypeId = powerlifting.Id };
-            }
-
+            SelectDefaultMeetType();
+            _savedSnapshot = FormSnapshot.Of(_model);
             _initialized = true;
         }
     }
@@ -576,7 +694,19 @@
         _ => title,
     };
 
-    private async Task HandleValidSubmit()
+    private Task HandleValidSubmit() => Submit(saveAndAnother: false);
+
+    private async Task HandleSaveAndAnother()
+    {
+        if (_isSaving || !_editContext.Validate())
+        {
+            return;
+        }
+
+        await Submit(saveAndAnother: true);
+    }
+
+    private async Task Submit(bool saveAndAnother)
     {
         MeetFormValues values = new(
             _model.Title,
@@ -618,6 +748,12 @@
             return;
         }
 
+        if (!result.IsSaved && result.FieldId == EndDateField.FieldId)
+        {
+            ShowEndDateError(result.Error!);
+            return;
+        }
+
         if (!result.IsSaved && result.FieldId == RegistrationOpening.FieldId)
         {
             _registrationOpensSaveError = result.Error;
@@ -631,8 +767,17 @@
             return;
         }
 
+        if (saveAndAnother)
+        {
+            string saved = $"Mót vistað: {values.Title}, {DisplayFormat.Date(values.StartDate)}";
+            ResetForm();
+            _savedMessage = saved;
+            _focusTitle = true;
+            return;
+        }
+
         _savedSnapshot = FormSnapshot.Of(_model);
-        NavigationManager.NavigateTo(BackUrl);
+        NavigationManager.NavigateTo(result.OpenUrl?.ToString() ?? BackUrl);
     }
 
     private sealed record FormSnapshot(

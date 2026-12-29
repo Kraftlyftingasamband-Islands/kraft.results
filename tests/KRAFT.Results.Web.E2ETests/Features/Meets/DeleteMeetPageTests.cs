@@ -178,11 +178,9 @@ public class DeleteMeetPageTests(PlaywrightFixture fixture)
         await page.Locator("button[type='submit']").ClickAsync();
 
         await Expect(page).ToHaveURLAsync(
-            new Regex("/meets$"),
+            new Regex("/meets/e2e-delete-meet-[0-9a-f]{32}-2026$"),
             new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
-        // Derive slug from title - the API creates slug from "{title} {year}"
-        string normalizedTitle = meetTitle.ToLowerInvariant().Replace(" ", "-", StringComparison.Ordinal);
-        return $"{normalizedTitle}-2026";
+        return new Uri(page.Url).Segments[^1];
     }
 }

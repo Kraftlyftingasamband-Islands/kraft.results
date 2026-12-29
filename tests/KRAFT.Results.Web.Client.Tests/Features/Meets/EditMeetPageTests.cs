@@ -523,6 +523,57 @@ public sealed class EditMeetPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsEndDateMessage_WhenApiRefusesEndDate()
+    {
+        // Arrange
+        RegisterHttpClient(putStatus: HttpStatusCode.BadRequest, putErrorCode: ErrorCodes.MeetsEndDateBeforeStartDate);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#end-date-error[role='alert']").TextContent.Trim().ShouldBe("Lokadagsetning má ekki vera á undan dagsetningu."));
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsEndDateMessage_WhenEndDateBeforeStartDate()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+        cut.Find("#end-date").Change("2023-12-31");
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.Find("#end-date-error[role='alert']").TextContent.Trim().ShouldBe("Lokadagsetning má ekki vera á undan dagsetningu.");
+        cut.Find("#end-date").GetAttribute("aria-describedby").ShouldBe("end-date-error");
+    }
+
+    [Fact]
+    public void OffersOnlyOneSaveButton()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Assert
+        cut.FindAll("#meet-save-and-another").ShouldBeEmpty();
+        cut.FindAll(".save-bar button[type='submit']").Count.ShouldBe(1);
+    }
+
+    [Fact]
     public void ShowsDuplicateMessage_WhenApiRefusesDuplicateMeet()
     {
         // Arrange

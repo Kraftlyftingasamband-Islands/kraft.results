@@ -269,9 +269,10 @@ public sealed class CreateMeetPageTests : IDisposable
         IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
 
         // Assert
-        IElement[] actions = [.. cut.Find(".save-bar").QuerySelectorAll("a, button[type='submit']")];
-        actions.Select(a => a.TextContent.Trim()).ShouldBe(["Hætta við", "Vista"]);
-        actions[0].GetAttribute("href").ShouldBe("/meets");
+        IElement[] actions = [.. cut.Find(".save-bar").QuerySelectorAll("a, button")];
+        actions.Select(a => a.TextContent.Trim()).ShouldBe(["Forskoðun", "Hætta við", "Vista og skrá annað", "Vista"]);
+        actions[1].GetAttribute("href").ShouldBe("/meets");
+        actions[2].GetAttribute("type").ShouldBe("button");
     }
 
     [Fact]
@@ -393,8 +394,152 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/meets"));
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/meets/bikarmot-2025"));
         _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
+    }
+
+    [Fact]
+    public void ShowsSavedMessageAndEmptyForm_AfterSaveAndAnother()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        cut.Find("#age-group-juniors").Change(true);
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        cut.Find("#meet-save-and-another").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("p[role='status']").TextContent.Trim().ShouldBe("Mót vistað: Bikarmót, 15.06.2025"));
+        navigation.Uri.ShouldBe("http://localhost/");
+        cut.Find("#title").GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.Find("#start-date").GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.Find("#meet-type").GetAttribute("value").ShouldBe("1");
+        CheckedAgeGroups(cut).ShouldBe(["age-group-open"]);
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
+        _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
+    }
+
+    [Fact]
+    public void FollowsNameAndDateAgain_AfterSaveAndAnother()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        cut.Find("#age-group-masters").Change(true);
+        cut.Find("#is-championship").Click();
+        cut.Find("#registration-opens-on").Change("2025-05-01");
+        cut.Find("#meet-save-and-another").Click();
+        cut.WaitForAssertion(() => cut.Find("p[role='status']"));
+
+        // Act
+        cut.Find("#title").Input("Íslandsmeistaramót unglinga");
+        cut.Find("#start-date").Change("2026-03-06");
+
+        // Assert
+        cut.Find("#is-championship").GetAttribute("aria-checked").ShouldBe("true");
+        CheckedAgeGroups(cut).ShouldBe(["age-group-juniors"]);
+        cut.Find("#registration-opens-on").GetAttribute("value").ShouldNotBeNullOrEmpty();
+        cut.Find("#registration-opens-on").GetAttribute("value").ShouldNotBe("2025-05-01");
+    }
+
+    [Fact]
+    public void KeepsValuesAndShowsError_WhenSaveAndAnotherFails()
+    {
+        // Arrange
+        RegisterHttpClient(HttpStatusCode.InternalServerError);
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+
+        // Act
+        cut.Find("#meet-save-and-another").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#meet-form-error").TextContent.Trim().ShouldBe("Villa kom upp. Reyndu aftur síðar."));
+        cut.Find("#title").GetAttribute("value").ShouldBe("Bikarmót");
+        cut.FindAll("p[role='status']").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SendsNothing_WhenSaveAndAnotherPressedWithoutRequiredFields()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#meet-save-and-another").Click();
+
+        // Assert
+        cut.Find("#title-error").TextContent.ShouldContain("Nafn er skylda");
+        _sentCommand.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShowsEndDateMessage_WhenEndDateBeforeStartDate(bool saveAndAnother)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        cut.Find("#end-date").Change("2025-06-14");
+
+        // Act
+        if (saveAndAnother)
+        {
+            cut.Find("#meet-save-and-another").Click();
+        }
+        else
+        {
+            cut.Find("form").Submit();
+        }
+
+        // Assert
+        cut.Find("#end-date-error[role='alert']").TextContent.Trim().ShouldBe("Lokadagsetning má ekki vera á undan dagsetningu.");
+        cut.Find("#end-date").GetAttribute("aria-describedby").ShouldBe("end-date-error");
+        cut.Find("#end-date").GetAttribute("aria-invalid").ShouldBe("true");
+        _sentCommand.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("#end-date", "2025-06-16")]
+    [InlineData("#start-date", "2025-06-10")]
+    public void ClearsEndDateMessage_WhenEitherDateChanges(string selector, string value)
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+        cut.Find("#end-date").Change("2025-06-14");
+        cut.Find("form").Submit();
+
+        // Act
+        cut.Find(selector).Change(value);
+
+        // Assert
+        cut.FindAll("#end-date-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsEndDateMessage_WhenServerRefusesEndDate()
+    {
+        // Arrange
+        RegisterHttpClient(HttpStatusCode.BadRequest, ErrorCodes.MeetsEndDateBeforeStartDate);
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+
+        // Act
+        cut.Find("form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("#end-date-error[role='alert']").TextContent.Trim().ShouldBe("Lokadagsetning má ekki vera á undan dagsetningu."));
+        cut.FindAll("#meet-form-error").ShouldBeEmpty();
     }
 
     [Fact]
@@ -1194,7 +1339,7 @@ public sealed class CreateMeetPageTests : IDisposable
             {
                 onPost((await request.Content!.ReadFromJsonAsync<CreateMeetCommand>(cancellationToken))!);
                 return postErrorCode is null
-                    ? new HttpResponseMessage(postStatus)
+                    ? new HttpResponseMessage(postStatus) { Content = JsonContent.Create(new { Slug = "bikarmot-2025" }) }
                     : new HttpResponseMessage(postStatus) { Content = JsonContent.Create(new ErrorResponse(postErrorCode, "Refused.")) };
             }
 
