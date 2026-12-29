@@ -107,7 +107,7 @@ internal static class MeetErrors
         "Attempt weight must not decrease from a previous round or increase beyond a later round.");
 
     internal static readonly Error EndDateBeforeStartDate = new(
-        "Meets.EndDateBeforeStartDate",
+        ErrorCodes.MeetsEndDateBeforeStartDate,
         "End date cannot be before start date.");
 
     internal static readonly Error InvalidResultMode = new(

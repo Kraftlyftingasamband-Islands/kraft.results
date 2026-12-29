@@ -1,0 +1,9 @@
+.form-saved-message {
+    margin: 0 0 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--attempt-good-bg);
+    color: var(--attempt-good-fg);
+    font-size: var(--text-base);
+    font-weight: 600;
+}
