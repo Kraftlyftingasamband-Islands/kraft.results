@@ -1858,6 +1858,22 @@ public sealed class CreateMeetPageTests : IDisposable
     }
 
     [Fact]
+    public void SetsUpTheKeysOfTheNewNameField_AfterSaveAndAnother()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+        FillRequiredFields(cut);
+
+        // Act
+        cut.Find("#meet-save-and-another").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("p[role='status']"));
+        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.setupComboboxInput", calledTimes: 2));
+    }
+
+    [Fact]
     public void ClosesTheList_AfterSaveAndAnother()
     {
         // Arrange

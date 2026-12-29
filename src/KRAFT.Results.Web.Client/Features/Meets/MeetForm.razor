@@ -789,6 +789,9 @@
         _ageGroupsEdited = false;
         _suggestions = [];
         CloseSuggestions();
+
+        // EditForm rebuilds its fields for a new EditContext, so the new "Nafn" field needs its key handling again.
+        _comboboxReady = false;
     }
 
     private void SelectDefaultMeetType()
