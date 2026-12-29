@@ -1,0 +1,34 @@
+{
+  "athleteSlug": "jon-jonsson",
+  "name": "Jón Jónsson",
+  "clubTitle": null,
+  "refusals": [],
+  "needsBoardExemption": false,
+  "joinedOn": null,
+  "memberRequiredFrom": "2026-11-06",
+  "options": [
+    {
+      "slug": "open",
+      "title": "Opinn flokkur",
+      "weightCategories": [
+        {
+          "weightCategoryId": 3,
+          "title": "63"
+        },
+        {
+          "weightCategoryId": 6,
+          "title": "69"
+        },
+        {
+          "weightCategoryId": 7,
+          "title": "76"
+        },
+        {
+          "weightCategoryId": 8,
+          "title": "84"
+        }
+      ]
+    }
+  ],
+  "suggestedWeightCategoryId": null
+}

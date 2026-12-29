@@ -408,19 +408,19 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.Find(".all-registrations-register").Click();
 
         // Act
-        cut.Find("#register-lifter-dialog input[type=search]").Input("Rak");
+        cut.Find("#register-lifter-dialog-search").Input("Rak");
         cut.WaitForAssertion(() => cut.FindAll("#register-lifter-dialog .nomination-dialog-result").Count.ShouldBe(1));
         cut.Find("#register-lifter-dialog .nomination-dialog-result").Click();
         cut.WaitForAssertion(() => cut.FindAll("#register-lifter-dialog .nomination-dialog-exemption").Count.ShouldBe(1));
         cut.Find("#register-lifter-dialog select[id$=weight]").Change("3");
         cut.Find("#register-lifter-dialog button[type=submit]").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find("#register-lifter-dialog .nomination-dialog-why").TextContent.ShouldBe(
+            "Byrjaði í félagi 01.12.2026. Þarf að hafa verið í félagi frá 06.01.2027.");
         cut.Find("#register-lifter-dialog .nomination-dialog-exemption input").Change(true);
         cut.Find("#register-lifter-dialog form").Submit();
 
         // Assert
         cut.Find("#register-lifter-dialog-title").TextContent.ShouldBe("Skrá keppanda eftir frest");
-        cut.Find("#register-lifter-dialog .nomination-dialog-why").TextContent.ShouldBe(
-            "Byrjaði í félagi 01.12.2026. Þarf að hafa verið í félagi frá 06.01.2027.");
         cut.WaitForAssertion(() => _handler.Sent.ShouldBe(
             [$"POST /meets/{MeetSlug}/nominations {{\"athleteSlug\":\"rakel\",\"ageCategorySlug\":\"open\",\"weightCategoryId\":3,\"hasBoardExemption\":true}}"]));
     }
@@ -434,7 +434,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         IRenderedComponent<ClubRegistrationsPage> cut = Render();
         cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register").Count.ShouldBe(1));
         cut.Find(".all-registrations-register").Click();
-        cut.Find("#register-lifter-dialog input[type=search]").Input("Rak");
+        cut.Find("#register-lifter-dialog-search").Input("Rak");
         cut.WaitForAssertion(() => cut.FindAll("#register-lifter-dialog .nomination-dialog-result").Count.ShouldBe(1));
 
         // Act
@@ -456,7 +456,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         IRenderedComponent<ClubRegistrationsPage> cut = Render();
         cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register").Count.ShouldBe(1));
         cut.Find(".all-registrations-register").Click();
-        cut.Find("#register-lifter-dialog input[type=search]").Input("Rak");
+        cut.Find("#register-lifter-dialog-search").Input("Rak");
         cut.WaitForAssertion(() => cut.FindAll("#register-lifter-dialog .nomination-dialog-result").Count.ShouldBe(1));
 
         // Act
@@ -466,6 +466,52 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.WaitForAssertion(() => cut.Find("#register-lifter-dialog .nomination-dialog-why").TextContent.ShouldBe("Í keppnisbanni á mótsdegi."));
         cut.FindAll("#register-lifter-dialog .nomination-dialog-exemption").ShouldBeEmpty();
         cut.Find("#register-lifter-dialog button[type=submit]").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RegisterDialog_StaysOpen_AndTheListBehindItIsUpdated_AfterTwoRegistrationsInARow()
+    {
+        // Arrange
+        Register(Page());
+        _handler!.CheckAnswer = Check(refusals: [], needsBoardExemption: false);
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register").Count.ShouldBe(1));
+        cut.Find(".all-registrations-register").Click();
+        _handler.Answer = Page(registered: [Katrin()]);
+        RegisterRakel(cut);
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(1));
+        _handler.Answer = Page(registered: [Katrin(), Emma()]);
+
+        // Act
+        RegisterRakel(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".all-registered-lifter").Count.ShouldBe(2));
+        _handler.Sent.Count.ShouldBe(2);
+        cut.Find("#register-lifter-dialog .nomination-dialog-saved").TextContent.ShouldBe("Skráning vistuð: Rakel Óladóttir");
+        _context.JSInterop.VerifyNotInvoke("Kraftresults.closeDialog");
+    }
+
+    [Fact]
+    public void RegisterDialog_StaysOpen_WhenTheListBehindItCannotBeReloaded()
+    {
+        // Arrange
+        Register(Page());
+        _handler!.CheckAnswer = Check(refusals: [], needsBoardExemption: false);
+        IRenderedComponent<ClubRegistrationsPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".all-registrations-register").Count.ShouldBe(1));
+        cut.Find(".all-registrations-register").Click();
+        _handler.HoldLoads = true;
+        RegisterRakel(cut);
+        Eventually.Assert(() => _handler.HeldLoads.ShouldBe(1));
+
+        // Act
+        _handler.FailLoad(0);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".error-state").Count.ShouldBe(1));
+        cut.Find("#register-lifter-dialog .nomination-dialog-saved").TextContent.ShouldBe("Skráning vistuð: Rakel Óladóttir");
+        cut.Find("#register-lifter-dialog-search").ShouldNotBeNull();
     }
 
     [Fact]
@@ -582,6 +628,17 @@ public sealed class AllRegistrationsViewTests : IDisposable
             requests ?? []);
 
     private static bool IsFree(IElement row) => !row.QuerySelector(".nomination-request-decline")!.HasAttribute("disabled");
+
+    private static void RegisterRakel(IRenderedComponent<ClubRegistrationsPage> cut)
+    {
+        cut.Find("#register-lifter-dialog-search").Input("Rak");
+        cut.WaitForAssertion(() => cut.FindAll("#register-lifter-dialog .nomination-dialog-result").Count.ShouldBe(1));
+        cut.Find("#register-lifter-dialog .nomination-dialog-result").Click();
+        cut.WaitForAssertion(() => cut.FindAll("#register-lifter-dialog select").Count.ShouldBe(2));
+        cut.Find("#register-lifter-dialog select[id$=weight]").Change("3");
+        cut.Find("#register-lifter-dialog form").Submit();
+        cut.WaitForAssertion(() => cut.FindAll("#register-lifter-dialog select").ShouldBeEmpty());
+    }
 
     // Approves both requests, the second while the first one's reload is still on its way; both reloads are held.
     private void ApproveBothWithReloadsHeld(IRenderedComponent<ClubRegistrationsPage> cut)

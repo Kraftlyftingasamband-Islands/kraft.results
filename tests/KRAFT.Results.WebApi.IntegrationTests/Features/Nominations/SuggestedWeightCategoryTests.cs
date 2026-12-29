@@ -220,6 +220,95 @@ public sealed class SuggestedWeightCategoryTests(CollectionFixture fixture) : IA
         row.SuggestedFromMeetOn.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task Check_SuggestsTheClassOfTheLatestRecentResult()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string lifter = await CreateLongStandingLifterAsync(clubId);
+        await CompeteAsync(lifter, StartOfPreviousYear, bodyWeight: 90m);
+        int latest = await CompeteAsync(lifter, Today, bodyWeight: 80m);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+
+        // Act
+        NominationCandidateCheck check = await NominationTestApi.CheckAsync(_admin, meet, lifter);
+
+        // Assert
+        check.SuggestedWeightCategoryId.ShouldBe(await WeightCategoryIdAsync(latest));
+    }
+
+    [Fact]
+    public async Task Check_SuggestsTheLatestResultsClass_EvenWhenTheMeetDoesNotOfferIt()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string lifter = await CreateLongStandingLifterAsync(clubId);
+        int latest = await CompeteAsync(lifter, StartOfPreviousYear, bodyWeight: 70m, ageCategorySlug: "junior");
+        string meet = await NominationTestApi.CreateMeetAsync(_admin, ageGroups: MeetAgeGroups.Open);
+
+        // Act
+        NominationCandidateCheck check = await NominationTestApi.CheckAsync(_admin, meet, lifter);
+
+        // Assert
+        int suggested = await WeightCategoryIdAsync(latest);
+        check.SuggestedWeightCategoryId.ShouldBe(suggested);
+        check.Options.SelectMany(o => o.WeightCategories).Select(w => w.WeightCategoryId).ShouldNotContain(suggested);
+    }
+
+    [Fact]
+    public async Task Check_SuggestsNothing_WhenTheLifterHasNoRecentResult()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string lifter = await CreateLongStandingLifterAsync(clubId);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+
+        // Act
+        NominationCandidateCheck check = await NominationTestApi.CheckAsync(_admin, meet, lifter);
+
+        // Assert
+        check.Options.ShouldNotBeEmpty();
+        check.SuggestedWeightCategoryId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Check_SuggestsNothing_WhenTheLifterIsRefused()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string lifter = await CreateLongStandingLifterAsync(clubId);
+        await CompeteAsync(lifter, Today, bodyWeight: 80m);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin, ageGroups: MeetAgeGroups.Masters);
+
+        // Act
+        NominationCandidateCheck check = await NominationTestApi.CheckAsync(_admin, meet, lifter);
+
+        // Assert
+        check.Options.ShouldBeEmpty();
+        check.SuggestedWeightCategoryId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Check_SuggestsTheClass_ToALifterWhoNeedsTheBoardsExemption()
+    {
+        // Arrange
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string lifter = await NominationTestApi.CreateLifterAsync(
+            _admin,
+            clubId,
+            dateOfBirth: new DateOnly(Today.Year - 22, 1, 1).AddDays(RandomNumberGenerator.GetInt32(0, 365)),
+            clubStartDate: Today.AddDays(-5));
+        int latest = await CompeteAsync(lifter, Today, bodyWeight: 80m);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin, isChampionship: true);
+
+        // Act
+        NominationCandidateCheck check = await NominationTestApi.CheckAsync(_admin, meet, lifter);
+
+        // Assert
+        check.NeedsBoardExemption.ShouldBeTrue();
+        check.SuggestedWeightCategoryId.ShouldBe(await WeightCategoryIdAsync(latest));
+    }
+
     private static async Task<IReadOnlyList<RequestableMeet>> ReadRequestableAsync(HttpClient client) =>
         (await client.GetFromJsonAsync<List<RequestableMeet>>("/users/me/nominations/requestable", CancellationToken.None))!;
 

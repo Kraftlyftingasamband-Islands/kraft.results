@@ -1,0 +1,34 @@
+{
+  "athleteSlug": "gudrun-helgadottir",
+  "name": "Guðrún Helgadóttir",
+  "clubTitle": "Stjarnan",
+  "refusals": [],
+  "needsBoardExemption": false,
+  "joinedOn": "2020-01-01",
+  "memberRequiredFrom": "2026-11-06",
+  "options": [
+    {
+      "slug": "open",
+      "title": "Opinn flokkur",
+      "weightCategories": [
+        {
+          "weightCategoryId": 3,
+          "title": "63"
+        },
+        {
+          "weightCategoryId": 6,
+          "title": "69"
+        },
+        {
+          "weightCategoryId": 7,
+          "title": "76"
+        },
+        {
+          "weightCategoryId": 8,
+          "title": "84"
+        }
+      ]
+    }
+  ],
+  "suggestedWeightCategoryId": 6
+}

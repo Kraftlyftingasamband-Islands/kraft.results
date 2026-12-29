@@ -6,23 +6,47 @@
 @inject HttpClient HttpClient
 @inject IJSRuntime JSRuntime
 
-<dialog id="@DialogId" class="nomination-dialog-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
+<dialog id="@DialogId" class="nomination-dialog-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="OnCancel">
     <form class="nomination-dialog-content" @onsubmit="RegisterAsync">
         <h2 id="@($"{DialogId}-title")" class="nomination-dialog-title">@NominationText.RegisterLabel(Window)</h2>
 
-        <label class="form-label" for="@($"{DialogId}-search")">Keppandi</label>
-        <input id="@($"{DialogId}-search")" class="nomination-dialog-input" type="search" autocomplete="off" placeholder="Leita að nafni" value="@_query" @oninput="SearchAsync" />
-
-        @if (_check is null && _results.Count > 0)
+        @if (_savedName is not null)
         {
-            <ul class="nomination-dialog-results">
-                @foreach (AthleteSummary athlete in _results)
+            <p class="nomination-dialog-saved" role="status">Skráning vistuð: @_savedName</p>
+        }
+
+        <label class="form-label" for="@SearchId">Keppandi</label>
+        <input id="@SearchId"
+               class="nomination-dialog-input"
+               type="text"
+               autocomplete="off"
+               placeholder="Leita að nafni"
+               role="combobox"
+               aria-autocomplete="list"
+               aria-controls="@ListboxId"
+               aria-expanded="@(ShowsList ? "true" : "false")"
+               aria-activedescendant="@(ShowsList ? OptionId(_highlighted) : "")"
+               @bind="_query"
+               @bind:event="oninput"
+               @bind:after="SearchAsync"
+               @onkeydown="OnSearchKeyDownAsync" />
+
+        @if (ShowsList)
+        {
+            <ul id="@ListboxId" class="nomination-dialog-results" role="listbox" aria-label="Keppendur">
+                @for (int i = 0; i < _results.Count; i++)
                 {
-                    <li @key="athlete.Slug">
-                        <button type="button" class="nomination-dialog-result" @onclick="() => ChooseAsync(athlete)">
-                            @athlete.Name
-                            <small>@ResultMeta(athlete)</small>
-                        </button>
+                    int index = i;
+                    AthleteSummary athlete = _results[index];
+                    <li @key="athlete.Slug"
+                        id="@OptionId(index)"
+                        data-slug="@athlete.Slug"
+                        role="option"
+                        aria-selected="@(index == _highlighted ? "true" : "false")"
+                        class="nomination-dialog-result @(index == _highlighted ? "is-active" : null)"
+                        @onclick="() => ChooseAsync(athlete)">
+                        @athlete.Name
+                        <small>@ResultMeta(athlete)</small>
                     </li>
                 }
             </ul>
@@ -50,6 +74,10 @@
                         <option value="@option.WeightCategoryId">@NominationText.WeightClass(option.Title)</option>
                     }
                 </select>
+                @if (ClassHint is string hint)
+                {
+                    <span class="form-hint">@hint</span>
+                }
             }
 
             @if (_check.Refusals.Count > 0)
@@ -60,7 +88,7 @@
             @if (_check.NeedsBoardExemption)
             {
                 <label class="nomination-dialog-exemption">
-                    <input type="checkbox" checked="@_hasBoardExemption" @onchange="e => _hasBoardExemption = e.Value is true" />
+                    <input id="@($"{DialogId}-exemption")" type="checkbox" checked="@_hasBoardExemption" @onchange="e => _hasBoardExemption = e.Value is true" />
                     @NominationText.BoardExemption
                 </label>
             }
@@ -72,25 +100,43 @@
         }
 
         <div class="nomination-dialog-actions">
-            <button type="button" class="nomination-dialog-cancel" disabled="@_isSaving" @onclick="CloseAsync">Hætta við</button>
-            <button type="submit" class="btn-action" disabled="@(!CanRegister)" aria-busy="@_isSaving">Skrá</button>
+            <button type="button" class="nomination-dialog-cancel" disabled="@_isSaving" @onclick="CloseAsync">Loka</button>
+            <button id="@($"{DialogId}-register")" type="submit" class="btn-action" disabled="@(!CanRegister)" aria-busy="@(_isSaving ? "true" : "false")">Skrá</button>
         </div>
     </form>
 </dialog>
 
 @code {
     private const string DialogId = "register-lifter-dialog";
+    private const string SearchId = DialogId + "-search";
+    private const string ListboxId = DialogId + "-results";
     private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
     private const int MinimumQueryLength = 2;
 
+    private enum Focus
+    {
+        None,
+        Search,
+        SearchSelected,
+        WeightCategory,
+        BoardExemption,
+        Register,
+    }
+
     private string _query = string.Empty;
     private IReadOnlyList<AthleteSummary> _results = [];
+    private string? _resultsQuery;
+    private int _highlighted;
+    private bool _listClosed;
+    private int _choices;
     private NominationCandidateCheck? _check;
     private string? _ageCategorySlug;
     private int? _weightCategoryId;
     private bool _hasBoardExemption;
     private string? _errorMessage;
+    private string? _savedName;
     private bool _isSaving;
+    private Focus _focus;
 
     [Parameter, EditorRequired]
     public string MeetSlug { get; set; } = string.Empty;
@@ -107,11 +153,30 @@
     [Parameter]
     public EventCallback OnRegistered { get; set; }
 
+    private bool ShowsList => _check is null && !_listClosed && _results.Count > 0;
+
+    // Enter picks only from the answer to the text now in the box.
+    private bool ResultsAreCurrent => ShowsList && _resultsQuery == _query;
+
     private NominationAgeCategoryOption? ChosenAgeCategory =>
         _check?.Options.FirstOrDefault(o => o.Slug == _ageCategorySlug);
 
     private string WeightValue =>
         _weightCategoryId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+    // As on the club's registration page: the hint says whether there was a recent result to go by.
+    private string? ClassHint
+    {
+        get
+        {
+            if (_check is null || _check.Options.Count == 0 || _weightCategoryId is not null)
+            {
+                return null;
+            }
+
+            return _check.SuggestedWeightCategoryId is null ? NominationText.NoRecentResult : NominationText.ChooseWeightClass;
+        }
+    }
 
     // Every refusal must be one the board's exemption covers, and the box must then be ticked.
     private bool CanRegister =>
@@ -122,11 +187,38 @@
 
     public async Task ShowAsync()
     {
-        _query = string.Empty;
-        _results = [];
-        Reset();
+        ClearSearch();
+        _savedName = null;
         StateHasChanged();
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JSRuntime.InvokeVoidAsync("Kraftresults.setupComboboxInput", SearchId);
+        }
+
+        string? focus = _focus switch
+        {
+            Focus.Search => SearchId,
+            Focus.WeightCategory => $"{DialogId}-weight",
+            Focus.BoardExemption => $"{DialogId}-exemption",
+            Focus.Register => $"{DialogId}-register",
+            _ => null,
+        };
+        bool selectSearch = _focus == Focus.SearchSelected;
+        _focus = Focus.None;
+
+        if (selectSearch)
+        {
+            await JSRuntime.InvokeVoidAsync("Kraftresults.selectInput", SearchId);
+        }
+        else if (focus is not null)
+        {
+            await JSRuntime.InvokeVoidAsync("Kraftresults.focusElement", focus);
+        }
     }
 
     private static string ResultMeta(AthleteSummary athlete)
@@ -142,8 +234,21 @@
         return string.Join(" · ", parts);
     }
 
+    private static string OptionId(int index) => $"{DialogId}-option-{index}";
+
+    private void ClearSearch()
+    {
+        _query = string.Empty;
+        _results = [];
+        _resultsQuery = null;
+        _listClosed = false;
+        Reset();
+    }
+
+    // A new choice makes every answer still on its way for an earlier one stale.
     private void Reset()
     {
+        _choices++;
         _check = null;
         _ageCategorySlug = null;
         _weightCategoryId = null;
@@ -151,17 +256,25 @@
         _errorMessage = null;
     }
 
-    private async Task CloseAsync() => await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
-
-    private async Task SearchAsync(ChangeEventArgs e)
+    private async Task CloseAsync()
     {
-        string query = e.Value?.ToString() ?? string.Empty;
-        _query = query;
+        _savedName = null;
+        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
+    }
+
+    private void OnCancel() => _savedName = null;
+
+    private async Task SearchAsync()
+    {
+        string query = _query;
+        _listClosed = false;
         Reset();
+        int choice = _choices;
 
         if (query.Trim().Length < MinimumQueryLength)
         {
             _results = [];
+            _resultsQuery = null;
             return;
         }
 
@@ -170,10 +283,12 @@
             List<AthleteSummary> results = await HttpClient.GetFromJsonAsync<List<AthleteSummary>>(
                 $"/athletes?search={Uri.EscapeDataString(query.Trim())}&meetDate={DisplayFormat.IsoDate(StartDate)}") ?? [];
 
-            // An answer to an older query is dropped.
-            if (query == _query)
+            // An answer to an older query, or one that arrives after a lifter was picked, is dropped.
+            if (query == _query && choice == _choices)
             {
                 _results = results.Where(a => a.Slug is not null).ToList();
+                _resultsQuery = query;
+                _highlighted = 0;
             }
         }
         catch (HttpRequestException)
@@ -182,21 +297,84 @@
         }
     }
 
+    private async Task OnSearchKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (!ShowsList)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                _highlighted = Math.Min(_highlighted + 1, _results.Count - 1);
+                break;
+            case "ArrowUp":
+                _highlighted = Math.Max(_highlighted - 1, 0);
+                break;
+            case "Escape":
+                _listClosed = true;
+                break;
+            case "Enter" when ResultsAreCurrent:
+                await ChooseAsync(_results[Math.Clamp(_highlighted, 0, _results.Count - 1)]);
+                break;
+        }
+    }
+
     private async Task ChooseAsync(AthleteSummary athlete)
     {
         Reset();
+        int choice = _choices;
         _query = athlete.Name;
+        _results = [];
+        _resultsQuery = null;
+
+        NominationCandidateCheck? check;
 
         try
         {
-            _check = await HttpClient.GetFromJsonAsync<NominationCandidateCheck>(
+            check = await HttpClient.GetFromJsonAsync<NominationCandidateCheck>(
                 $"/meets/{MeetSlug}/nominations/check?athlete={Uri.EscapeDataString(athlete.Slug!)}");
-            _ageCategorySlug = _check?.Options.FirstOrDefault()?.Slug;
         }
         catch (HttpRequestException)
         {
-            _errorMessage = FailedMessage;
+            if (choice == _choices)
+            {
+                _errorMessage = FailedMessage;
+                _focus = Focus.SearchSelected;
+            }
+
+            return;
         }
+
+        // The answer is for a lifter who is no longer the chosen one.
+        if (choice != _choices || check is null)
+        {
+            return;
+        }
+
+        _check = check;
+        NominationAgeCategoryOption? first = check.Options.FirstOrDefault();
+        _ageCategorySlug = first?.Slug;
+        _weightCategoryId = first?.WeightCategories.Any(w => w.WeightCategoryId == check.SuggestedWeightCategoryId) == true
+            ? check.SuggestedWeightCategoryId
+            : null;
+        _focus = FocusAfterCheck(check);
+    }
+
+    private Focus FocusAfterCheck(NominationCandidateCheck check)
+    {
+        if (check.Options.Count == 0)
+        {
+            return Focus.SearchSelected;
+        }
+
+        if (_weightCategoryId is null)
+        {
+            return Focus.WeightCategory;
+        }
+
+        return check.NeedsBoardExemption ? Focus.BoardExemption : Focus.Register;
     }
 
     private void ChooseAgeCategory(string? slug)
@@ -222,32 +400,39 @@
             return;
         }
 
+        NominationCandidateCheck check = _check;
         _isSaving = true;
         _errorMessage = null;
+        _savedName = null;
 
         try
         {
             HttpResponseMessage response = await HttpClient.PostAsJsonAsync(
                 $"/meets/{MeetSlug}/nominations",
-                new CreateNominationCommand(_check.AthleteSlug, _ageCategorySlug, weightCategoryId, _check.NeedsBoardExemption && _hasBoardExemption));
+                new CreateNominationCommand(check.AthleteSlug, _ageCategorySlug, weightCategoryId, check.NeedsBoardExemption && _hasBoardExemption));
 
-            if (response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode)
             {
-                await CloseAsync();
-                await OnRegistered.InvokeAsync();
+                _errorMessage = await ErrorMessageForAsync(response);
                 return;
             }
-
-            _errorMessage = await ErrorMessageForAsync(response);
         }
         catch (HttpRequestException)
         {
             _errorMessage = FailedMessage;
+            return;
         }
         finally
         {
             _isSaving = false;
         }
+
+        // The dialog stays open for the next lifter while the list behind it reloads.
+        ClearSearch();
+        _savedName = check.Name;
+        _focus = Focus.Search;
+        StateHasChanged();
+        await OnRegistered.InvokeAsync();
     }
 
     private async Task<string> ErrorMessageForAsync(HttpResponseMessage response)

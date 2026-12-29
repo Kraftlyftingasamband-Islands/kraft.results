@@ -99,6 +99,11 @@ else
 
     <ChangeNominationDialog @ref="_changeDialog" MeetSlug="@Slug" WeightClassChangesClose="_page.Deadlines.WeightClassChangesClose" OnSaved="LoadAsync" />
     <RemoveNominationDialog @ref="_removeDialog" MeetSlug="@Slug" OnRemoved="LoadAsync" />
+}
+
+@* The dialog stays open for the next lifter while the list reloads, so a failed reload leaves it in place. *@
+@if (_page is not null)
+{
     <RegisterLifterDialog @ref="_registerDialog" MeetSlug="@Slug" StartDate="_page.StartDate" Window="_page.Window" AgeGroups="_page.AgeGroups" OnRegistered="LoadAsync" />
 }
 
