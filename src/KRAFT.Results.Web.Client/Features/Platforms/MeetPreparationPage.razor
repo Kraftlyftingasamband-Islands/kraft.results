@@ -4,7 +4,6 @@
 
 @attribute [Authorize(Roles = "Admin,MeetOperator")]
 
-@using System.Net
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Platforms
 
@@ -26,17 +25,7 @@ else
 {
     <h1>@_preparation.MeetTitle</h1>
 
-    <div class="prep-parts" role="group" aria-label="Hluti undirbúnings">
-        <button type="button" aria-pressed="@(_part == PreparationPart.Groups ? "true" : "false")" @onclick="() => _part = PreparationPart.Groups">Holl og tímar</button>
-        <button type="button" aria-pressed="@(_part == PreparationPart.WeighIn ? "true" : "false")" @onclick="() => _part = PreparationPart.WeighIn">Vigtun</button>
-    </div>
-
-    @if (_part == PreparationPart.WeighIn)
-    {
-        <WeighInPart Slug="@Slug" />
-    }
-    else
-    {
+    <PreparationNav Slug="@Slug" Current="PreparationNav.Part.Groups" />
 
     <div class="prep-header">
         <h2>Holl og tímar</h2>
@@ -182,12 +171,12 @@ else
             }
         </ul>
     }
-    }
 }
 
 @code {
+    private const string LoadFailed = "Ekki tókst að sækja mótið.";
+
     private MeetPreparation? _preparation;
-    private PreparationPart _part;
     private string? _loadError;
     private string? _error;
     private bool _busy;
@@ -272,17 +261,11 @@ else
                 return;
             }
 
-            _loadError = response.StatusCode switch
-            {
-                HttpStatusCode.NotFound => "Mótið fannst ekki.",
-                HttpStatusCode.Forbidden => "Þú hefur ekki aðgang að undirbúningi þessa móts.",
-                HttpStatusCode.Conflict => PreparationMessages.ForCode(await ReadCodeAsync(response)),
-                _ => "Ekki tókst að sækja mótið.",
-            };
+            _loadError = PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed);
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
-            _loadError = "Ekki tókst að sækja mótið.";
+            _loadError = LoadFailed;
         }
     }
 
@@ -399,7 +382,7 @@ else
             }
             else
             {
-                _error = (messageFor ?? PreparationMessages.ForCode)(await ReadCodeAsync(response));
+                _error = (messageFor ?? PreparationMessages.ForCode)(await PreparationMessages.ReadCodeAsync(response));
             }
 
             await LoadAsync();
@@ -414,24 +397,6 @@ else
         }
     }
 
-    private static async Task<string?> ReadCodeAsync(HttpResponseMessage response)
-    {
-        try
-        {
-            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-            return error?.Code;
-        }
-        catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException)
-        {
-            return null;
-        }
-    }
-
-    private enum PreparationPart
-    {
-        Groups,
-        WeighIn,
-    }
 
     private enum GroupTime
     {

@@ -59,20 +59,22 @@ public sealed class MeetPreparationPageTests : IDisposable
     }
 
     [Fact]
-    public void OpensTheWeighInPart()
+    public void LinksToBothPartsOfThePreparation_WithHollOgTimarAsTheCurrentPage()
     {
         // Arrange
         _api.Current = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))]);
-        IRenderedComponent<MeetPreparationPage> cut = Render();
-        cut.WaitForAssertion(() => cut.FindAll(".prep-parts button").Count.ShouldBe(2));
 
         // Act
-        cut.FindAll(".prep-parts button").Single(b => b.TextContent == "Vigtun").Click();
+        IRenderedComponent<MeetPreparationPage> cut = Render();
 
         // Assert
-        cut.FindComponents<WeighInPart>().ShouldHaveSingleItem();
-        cut.FindAll(".prep-card").ShouldBeEmpty();
-        cut.FindAll(".prep-parts button").Single(b => b.TextContent == "Vigtun").GetAttribute("aria-pressed").ShouldBe("true");
+        cut.WaitForAssertion(() => cut.FindAll("nav[aria-label='Hluti undirbúnings'] a").Count.ShouldBe(2));
+        IReadOnlyList<AngleSharp.Dom.IElement> links = cut.FindAll("nav[aria-label='Hluti undirbúnings'] a");
+        links.Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe([("Holl og tímar", "/meets/test-meet/prepare"), ("Vigtun", "/meets/test-meet/weigh-in")]);
+        links[0].GetAttribute("aria-current").ShouldBe("page");
+        links[1].HasAttribute("aria-current").ShouldBeFalse();
+        cut.FindComponents<WeighInPart>().ShouldBeEmpty();
+        _api.Requests.ShouldBe(["/meets/test-meet/preparation"]);
     }
 
     [Fact]
@@ -375,9 +377,12 @@ public sealed class MeetPreparationPageTests : IDisposable
 
         internal string? PublishError { get; set; }
 
+        internal List<string> Requests { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
+            Requests.Add(path);
 
             if (request.Method == HttpMethod.Get && path == "/meets/test-meet/preparation")
             {

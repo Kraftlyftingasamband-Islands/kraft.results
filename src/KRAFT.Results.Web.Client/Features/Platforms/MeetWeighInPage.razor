@@ -1,0 +1,29 @@
+@page "/meets/{slug}/weigh-in"
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@attribute [Authorize(Roles = "Admin,MeetOperator")]
+
+@using KRAFT.Results.Contracts.Platforms
+
+<PageTitle>Vigtun</PageTitle>
+
+<a href="/meets/@Slug" class="back-link">Til baka á mótssíðu</a>
+
+@if (_meetTitle is not null)
+{
+    <h1>@_meetTitle</h1>
+
+    <PreparationNav Slug="@Slug" Current="PreparationNav.Part.WeighIn" />
+}
+
+<WeighInPart Slug="@Slug" OnLoaded="Loaded" />
+
+@code {
+    private string? _meetTitle;
+
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private void Loaded(MeetWeighIn weighIn) => _meetTitle = weighIn.MeetTitle;
+}
