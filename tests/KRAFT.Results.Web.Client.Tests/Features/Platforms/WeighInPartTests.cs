@@ -103,7 +103,7 @@ public sealed class WeighInPartTests : IDisposable
     public void OffersTheFourPositionsInOrder_StartingOnBein()
     {
         // Arrange
-        _api.Current = new MeetWeighIn(Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")])], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Vigta"));
 
