@@ -20,6 +20,35 @@ internal static class OperatorText
         _ => "Réttstöðulyfta",
     };
 
+    // The wait while it lasts; from its end on, a screen shows what it shows without one.
+    internal static PlatformWait? Ongoing(PlatformWait? wait, DateTime now) => wait is not null && now < wait.Until ? wait : null;
+
+    internal static string WaitHeading(PlatformWait wait) => wait switch
+    {
+        { Kind: PlatformWaitKind.Break } => $"Hlé, {LiftName(wait.Lift).ToLower(CultureInfo.GetCultureInfo("is-IS"))} hefst eftir",
+        { SessionNumber: int session } => $"Mótshluti {session}, keppni hefst kl.",
+        _ => "Keppni hefst kl.",
+    };
+
+    // A break counts down; a session is announced by its start time.
+    internal static string WaitTime(PlatformWait wait, DateTime now) =>
+        wait.Kind == PlatformWaitKind.Break ? DisplayFormat.Countdown(wait.Until - now) : DisplayFormat.Time(wait.Until);
+
+    // Openers lock after the time shown, as a later change is warned about (DOMAIN.md § Rule warnings).
+    internal static string OpenerDeadline(PlatformWait wait, DateTime now, int? groupNumber)
+    {
+        string openers = groupNumber is int number ? $"Opnunarþyngdir holls {number}" : "Opnunarþyngdir";
+
+        if (now > wait.OpenersLockAt)
+        {
+            return $"{openers} eru læstar";
+        }
+
+        return wait.Kind == PlatformWaitKind.Break
+            ? $"{openers} læsast eftir {DisplayFormat.Countdown(wait.OpenersLockAt - now)}"
+            : $"{openers} læsast kl. {DisplayFormat.Time(wait.OpenersLockAt)}";
+    }
+
     internal static string Lot(int? lotNo) => lotNo?.ToString(CultureInfo.InvariantCulture) ?? "–";
 
     internal static string LiftOff(bool liftOff) => liftOff ? "Já" : "Nei";

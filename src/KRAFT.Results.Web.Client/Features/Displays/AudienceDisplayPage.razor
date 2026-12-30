@@ -5,6 +5,7 @@
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 
 @using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Features.Platforms
 
 @implements IDisposable
 
@@ -28,6 +29,16 @@
         else if (Verdict is DisplayMark mark)
         {
             @Screen(mark.Lifter, mark.Good ? "aud-s--good" : "aud-s--bad", mark.Good ? DisplayText.Good : DisplayText.Failed, _verdictRecord, _state.Current)
+        }
+        else if (OperatorText.Ongoing(_state.Wait, ServerNow) is PlatformWait wait)
+        {
+            <div class="aud-s">
+                <div class="aud-wait">
+                    <p class="aud-wait-what">@OperatorText.WaitHeading(wait)</p>
+                    <p class="aud-wait-time">@OperatorText.WaitTime(wait, ServerNow)</p>
+                </div>
+                @NextLine(After(_state.Current))
+            </div>
         }
         else if (_state.Current is DisplayLifter current)
         {
@@ -65,9 +76,11 @@
     // The white or red screen after a mark, for 5 seconds or until the bar is made ready for the next lift.
     private DisplayMark? Verdict => _verdict is not null && _state?.Clock is null && TimeProvider.GetUtcNow() < _verdictUntil ? _verdict : null;
 
+    private DateTime ServerNow => TimeProvider.GetUtcNow().UtcDateTime + _serverOffset;
+
     // The lifter's minute: 1:00 until "Stöng tilbúin", then counting down by the server's time, frozen at "Lyfta hafin".
     private TimeSpan Remaining =>
-        _state?.Clock is AttemptClock clock ? clock.StartedAt + Minute - (clock.StoppedAt ?? TimeProvider.GetUtcNow().UtcDateTime + _serverOffset) : Minute;
+        _state?.Clock is AttemptClock clock ? clock.StartedAt + Minute - (clock.StoppedAt ?? ServerNow) : Minute;
 
     public void Dispose()
     {
@@ -90,9 +103,24 @@
         _ => string.Empty,
     };
 
+    private static DisplayNextLifter? After(DisplayLifter? lifter) =>
+        lifter is null ? null : new DisplayNextLifter(lifter.ParticipationId, lifter.Name, lifter.Gender, lifter.Weight);
+
+    private static RenderFragment NextLine(DisplayNextLifter? next) => __builder =>
+    {
+        <div class="aud-next">
+            @if (next is not null)
+            {
+                <span>@DisplayText.Next(next.Gender)</span>
+                <strong>@next.Name</strong>
+                <strong class="aud-next-kg">@DisplayFormat.Weight(next.Weight)</strong>
+            }
+        </div>
+    };
+
     private RenderFragment Screen(DisplayLifter lifter, string? variant, string time, bool isRecord, DisplayLifter? after) => __builder =>
     {
-        DisplayNextLifter? next = after is null ? _state!.Next : new DisplayNextLifter(after.ParticipationId, after.Name, after.Gender, after.Weight);
+        DisplayNextLifter? next = after is null ? _state!.Next : After(after);
         IReadOnlyList<Disc> discs = DiscPlan.ForSide(lifter.Weight);
         <div class="aud-s @variant">
             <div class="aud-main">
@@ -127,14 +155,7 @@
                     </div>
                 </div>
             </div>
-            <div class="aud-next">
-                @if (next is not null)
-                {
-                    <span>@DisplayText.Next(next.Gender)</span>
-                    <strong>@next.Name</strong>
-                    <strong class="aud-next-kg">@DisplayFormat.Weight(next.Weight)</strong>
-                }
-            </div>
+            @NextLine(next)
         </div>
     };
 
@@ -190,7 +211,7 @@
         {
             while (await ticker.WaitForNextTickAsync())
             {
-                if (_state?.Clock is not null || _verdict is not null)
+                if (_state?.Clock is not null || _state?.Wait is not null || _verdict is not null)
                 {
                     if (_verdict is not null && Verdict is null)
                     {

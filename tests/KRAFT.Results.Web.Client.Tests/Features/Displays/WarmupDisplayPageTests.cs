@@ -260,6 +260,84 @@ public sealed class WarmupDisplayPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".wu-message").TextContent.ShouldBe("Þessi tengill virkar ekki lengur."), Patience);
     }
 
+    [Fact]
+    public void ShowsTheBreakInTheTop_AndTheWholeGroupWithItsDeadline()
+    {
+        // Arrange
+        IRenderedComponent<WarmupDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(Warmup(round: 1) with { Openers = GroupOpeners() }) with { Wait = Break() });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".wu-wait-what").TextContent.ShouldBe("Hlé, bekkpressa hefst eftir"), Patience);
+        cut.Find(".wu-time").TextContent.ShouldBe("9:42");
+        cut.FindAll(".wu-name, .wu-kg").ShouldBeEmpty();
+        cut.Find(".wu-left h3").TextContent.ShouldBe("Holl 1");
+        cut.Find(".wu-left .wu-sub").TextContent.ShouldBe("Opnunarþyngdir læsast eftir 6:42");
+        cut.FindAll(".wu-left li").Select(l => l.TextContent).ShouldBe(["1Birkir Hauksson110,0", "2Dagur Elíassonvantar"]);
+        cut.Find(".wu-group h3").TextContent.ShouldBe("Holl 2 eftir 14 lyftur");
+        cut.Find(".wu-middle h3").TextContent.ShouldBe("2. umferð");
+    }
+
+    [Theory]
+    [InlineData(2, "Mótshluti 2, keppni hefst kl.")]
+    [InlineData(null, "Keppni hefst kl.")]
+    public void ShowsTheStartAndTheTimeOpenersLock_BeforeASession(int? session, string heading)
+    {
+        // Arrange
+        IRenderedComponent<WarmupDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(Warmup(round: 1) with { Openers = GroupOpeners() }) with { Wait = BeforeSession(session) });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".wu-wait-what").TextContent.ShouldBe(heading), Patience);
+        cut.Find(".wu-time").TextContent.ShouldBe("16:00");
+        cut.Find(".wu-left .wu-sub").TextContent.ShouldBe("Opnunarþyngdir læsast kl. 15:57");
+    }
+
+    [Fact]
+    public void SaysTheOpenersAreLocked_OnceTheDeadlineHasPassed()
+    {
+        // Arrange
+        IRenderedComponent<WarmupDisplayPage> cut = Render();
+        _api.Push(State(Warmup(round: 1) with { Openers = GroupOpeners() }) with { Wait = Break() });
+        cut.WaitForAssertion(() => cut.Find(".wu-wait-what"), Patience);
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(403));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".wu-left .wu-sub").TextContent.ShouldBe("Opnunarþyngdir eru læstar"), Patience);
+    }
+
+    [Fact]
+    public void GoesBackToTheFirstLifterWithoutAClock_WhenTheWaitRunsOut()
+    {
+        // Arrange
+        IRenderedComponent<WarmupDisplayPage> cut = Render();
+        _api.Push(State(Warmup(round: 1) with { Openers = GroupOpeners() }) with { Wait = Break(), IsWaiting = true });
+        cut.WaitForAssertion(() => cut.Find(".wu-wait-what"), Patience);
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(582));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".wu-name").TextContent.ShouldBe("Birkir Hauksson"), Patience);
+        cut.Find(".wu-time").TextContent.ShouldBeEmpty();
+        cut.Find(".wu-left h3").TextContent.ShouldBe("Eftir í umferðinni");
+    }
+
+    private static WarmupOpeners GroupOpeners() =>
+        new(1, Discipline.Bench, [new("Birkir Hauksson", 110m, null), new("Dagur Elíasson", null, null)]);
+
+    private static PlatformWait Break(Discipline lift = Discipline.Bench) =>
+        new(PlatformWaitKind.Break, lift, null, Now.AddSeconds(582), Now.AddSeconds(402));
+
+    private static PlatformWait BeforeSession(int? session) =>
+        new(PlatformWaitKind.BeforeSession, Discipline.Squat, session, Now.AddHours(16), Now.AddHours(16).AddMinutes(-3));
+
     private static DisplayWarmup Warmup(short round) =>
         new(
             1,
@@ -271,7 +349,8 @@ public sealed class WarmupDisplayPageTests : IDisposable
             new WarmupOpeners(2, Discipline.Squat, [new("Magni Þórarinsson", 185m, null), new("Nökkvi Rúnarsson", null, null)]),
             14,
             null,
-            false);
+            false,
+            null);
 
     private static DisplayState State(DisplayWarmup? warmup) =>
         new(
@@ -287,7 +366,8 @@ public sealed class WarmupDisplayPageTests : IDisposable
             [],
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             true,
-            []);
+            [],
+            Wait: null);
 
     private IRenderedComponent<WarmupDisplayPage> Render() =>
         _context.Render<WarmupDisplayPage>(p => p.Add(c => c.Key, DisplayApi.Key));

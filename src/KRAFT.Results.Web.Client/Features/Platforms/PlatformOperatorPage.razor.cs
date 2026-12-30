@@ -361,7 +361,7 @@ public sealed partial class PlatformOperatorPage
         {
             while (await ticker.WaitForNextTickAsync())
             {
-                if (_state?.Clock is not null || _state?.PendingWeights.Count > 0)
+                if (_state?.Clock is not null || _state?.Wait is not null || _state?.PendingWeights.Count > 0)
                 {
                     await InvokeAsync(StateHasChanged);
                 }

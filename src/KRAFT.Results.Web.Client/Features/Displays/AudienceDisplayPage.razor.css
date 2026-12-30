@@ -67,6 +67,30 @@
     color: var(--soft);
 }
 
+/* The break or the wait before a session fills the screen above the next lifter. */
+.aud-wait {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 0 5em;
+    min-height: 0;
+    text-align: center;
+}
+
+.aud-wait-what {
+    margin: 0;
+    font: 700 5.4em/1.1 var(--font-heading);
+    letter-spacing: -0.02em;
+}
+
+.aud-wait-time {
+    margin: 0;
+    font: 700 27em/0.95 var(--font-heading);
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+}
+
 .aud-main {
     display: grid;
     grid-template-columns: 26.5em minmax(0, 1fr);

@@ -930,6 +930,66 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.FindAll("input[data-table-weight]").ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(PlatformWaitKind.Break, null, "Hlé, bekkpressa hefst eftir", "9:42", "Opnunarþyngdir holls 3 læsast eftir 6:42")]
+    [InlineData(PlatformWaitKind.BeforeSession, 2, "Mótshluti 2, keppni hefst kl.", "16:00", "Opnunarþyngdir holls 3 læsast kl. 15:57")]
+    [InlineData(PlatformWaitKind.BeforeSession, null, "Keppni hefst kl.", "16:00", "Opnunarþyngdir holls 3 læsast kl. 15:57")]
+    public void ShowsTheWaitAndTheOpenerDeadline_AboveTheCurrentLifter_WithTheButtonsEnabled(PlatformWaitKind kind, int? session, string heading, string time, string deadline)
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(3, 1, Discipline.Bench, 1)) with { Wait = Wait(kind, session) };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-wait-what").TextContent.ShouldBe(heading), Patience);
+        cut.Find(".op-wait-time").TextContent.ShouldBe(time);
+        cut.Find(".op-wait-lock").TextContent.ShouldBe(deadline);
+        cut.Find(".op-main > :first-child").ClassList.ShouldContain("op-wait");
+        cut.FindAll(".op-actions button").ShouldAllBe(b => !b.HasAttribute("disabled"));
+        cut.FindAll(".op-print .op-wait").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SaysTheOpenersAreLocked_OnceTheDeadlineHasPassed()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(3, 1, Discipline.Bench, 1)) with { Wait = Wait(PlatformWaitKind.Break, null) };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-wait-what"), Patience);
+
+        // Act
+        ((ManualTimeProvider)_context.Services.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromSeconds(403));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-wait-lock").TextContent.ShouldBe("Opnunarþyngdir holls 3 eru læstar"), Patience);
+    }
+
+    [Fact]
+    public void DropsTheWait_WhenTheTimeRunsOut()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(3, 1, Discipline.Bench, 1)) with { Wait = Wait(PlatformWaitKind.Break, null) };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-wait-what"), Patience);
+
+        // Act
+        ((ManualTimeProvider)_context.Services.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromSeconds(582));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".op-wait").ShouldBeEmpty(), Patience);
+        cut.Find(".op-current .op-name").TextContent.ShouldBe("Bergdís");
+    }
+
+    private static PlatformWait Wait(PlatformWaitKind kind, int? session)
+    {
+        DateTime now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        return kind == PlatformWaitKind.Break
+            ? new PlatformWait(kind, Discipline.Bench, session, now.AddSeconds(582), now.AddSeconds(402))
+            : new PlatformWait(kind, Discipline.Squat, session, now.AddHours(16), now.AddHours(16).AddMinutes(-3));
+    }
+
     private static PlatformOtherGroup WaitingGroup(decimal? opener) =>
         new(
             2,
@@ -963,7 +1023,8 @@ public sealed class PlatformOperatorPageTests : IDisposable
             [lifting],
             [],
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
-            new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            Wait: null);
     }
 
     private static void SaveRack(IRenderedComponent<PlatformOperatorPage> cut) =>
@@ -997,7 +1058,8 @@ public sealed class PlatformOperatorPageTests : IDisposable
             position is null ? [] : table ?? [lifting],
             waiting is null ? [new PlatformOtherGroup(1, 1, Discipline.Squat, [finished])] : [new PlatformOtherGroup(1, 1, Discipline.Squat, [finished]), waiting],
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
-            new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            Wait: null);
     }
 
     private IRenderedComponent<PlatformOperatorPage> Render() =>
