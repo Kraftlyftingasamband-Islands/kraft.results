@@ -265,6 +265,9 @@ app.MapPost("/meets/visual-review-meet/preparation/groups/proposal", () => Resul
 // POST /visual-review/platform/group/2 moves the platform on to holl 2, so holl 1's lifters are listed under the table
 // for correcting (platform-other-groups.json); /1 brings it back. With holl 1 lifting, holl 2 waits under the table
 // (platform-waiting-group.json), with Sif Reyndar's opener missing. A reload shows the change.
+// POST /visual-review/platform/wait/break shows the break before the bench press (9:42 left, openers locking in 6:42),
+// /wait/session the wait before session 2 (start 16:00, the server's clock at 15:00) and /wait/none the lift again.
+string platformWait = "none";
 bool platformOffline = false;
 int platformGroup = 1;
 
@@ -278,6 +281,11 @@ string PlatformState(int number = 1)
 
     System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(state)!;
     root["platformNumber"] = number;
+
+    if (platformWait != "none")
+    {
+        ApplyPlatformWait(root, platformWait, now);
+    }
 
     if (platformGroup == 1)
     {
@@ -343,6 +351,56 @@ app.MapPost("/meets/visual-review-meet/platforms/{number:int:range(1,2)}/{**acti
 
     return Results.NoContent();
 });
+// The wait before the first lift of a lift: nobody has lifted in it, and no clock runs.
+static System.Text.Json.Nodes.JsonObject Wait(string state, DateTime now)
+{
+    DateTime until = state == "break" ? now.AddSeconds(582) : now.Date.AddHours(16);
+
+    return new System.Text.Json.Nodes.JsonObject
+    {
+        ["kind"] = state == "break" ? 0 : 1,
+        ["lift"] = state == "break" ? 2 : 1,
+        ["sessionNumber"] = state == "break" ? null : 2,
+        ["until"] = until.ToString("O"),
+        ["openersLockAt"] = until.AddMinutes(-3).ToString("O"),
+    };
+}
+
+static DateTime WaitClock(string state, DateTime now) => state == "session" ? now.Date.AddHours(15) : now;
+
+static void ApplyPlatformWait(System.Text.Json.Nodes.JsonNode root, string state, DateTime now)
+{
+    DateTime serverNow = WaitClock(state, now);
+    root["serverNow"] = serverNow.ToString("O");
+    root["wait"] = Wait(state, serverNow);
+    root["position"]!["discipline"] = state == "break" ? 2 : 1;
+    root["position"]!["round"] = 1;
+    root["clock"] = null;
+    root["pendingWeights"] = new System.Text.Json.Nodes.JsonArray();
+    root["nextRound"] = new System.Text.Json.Nodes.JsonArray();
+
+    foreach (System.Text.Json.Nodes.JsonNode? row in root["table"]!.AsArray())
+    {
+        System.Text.Json.Nodes.JsonArray cells = row!["attempts"]!.AsArray();
+
+        for (int i = 0; i < cells.Count; i++)
+        {
+            cells[i]!["good"] = null;
+            cells[i]!["skipped"] = false;
+
+            if (i > 0)
+            {
+                cells[i]!["weight"] = null;
+            }
+        }
+    }
+}
+
+app.MapPost("/visual-review/platform/wait/{state}", (string state) =>
+{
+    platformWait = state;
+    return Results.NoContent();
+});
 app.MapPost("/visual-review/platform/offline/{offline}", (bool offline) =>
 {
     platformOffline = offline;
@@ -368,7 +426,8 @@ app.MapPost("/visual-review/platform/group/{group:int}", (int group) =>
 // lastlift, the platform's last lift with no group after it. /displays/{key}/loaders shows the same state to the loaders;
 // squat, bench, deadlift and missing are the loaders' mock states (a squat at 200,0; a bench press with blocks, a
 // note and no lift-off, which the first upcoming lifter does not want either; the heaviest deadlift; settings not filled in), heavy is 525 kg (ten 25 kg discs a side) and last has no one
-// after the current lifter.
+// after the current lifter. break and session show the wait before a lift: the break before the bench press and the
+// start of session 2 (the server's clock at 15:00), with group 1's openers on the warm-up display.
 int displayPlatforms = 2;
 string displayState = "lift";
 int displayVersion = 0;
@@ -613,6 +672,49 @@ static System.Text.Json.Nodes.JsonObject? Warmup(string state, DateTime now)
     }
 }
 
+// The group's openers for a lift, lightest first, as the board holds them.
+static (int Id, string Name, decimal Weight)[] Openers(System.Text.Json.Nodes.JsonArray rows, int discipline) =>
+    [.. rows
+        .Select(row => (
+            Id: row!["participationId"]!.GetValue<int>(),
+            Name: row["name"]!.GetValue<string>(),
+            Weight: row["attempts"]!.AsArray().Single(a => a!["discipline"]!.GetValue<int>() == discipline && a["round"]!.GetValue<int>() == 1)!["weight"]!.GetValue<decimal>()))
+        .OrderBy(l => l.Weight)
+        .ThenBy(l => l.Id)];
+
+// The warm-up part during a wait: group 1's openers in the first column, the next group's as they were.
+static System.Text.Json.Nodes.JsonObject WaitingWarmup(System.Text.Json.Nodes.JsonObject warmup, int discipline, (int Id, string Name, decimal Weight)[] openers)
+{
+    warmup["discipline"] = discipline;
+    warmup["round"] = 1;
+    warmup["nextRound"] = new System.Text.Json.Nodes.JsonArray();
+    warmup["liftsLeft"] = 3 * openers.Length;
+    warmup["openers"] = WarmupOpeners(1, discipline, openers.Select(l => WarmupWeight(l.Name, l.Weight, null)));
+    return warmup;
+}
+
+// The board during a wait: only openers are in, so no results, totals or places.
+static System.Text.Json.Nodes.JsonArray WaitingRows(System.Text.Json.Nodes.JsonArray rows)
+{
+    foreach (System.Text.Json.Nodes.JsonNode? row in rows)
+    {
+        row!["total"] = 0;
+        row["place"] = 0;
+
+        foreach (System.Text.Json.Nodes.JsonNode? attempt in row["attempts"]!.AsArray())
+        {
+            attempt!["good"] = null;
+
+            if (attempt["round"]!.GetValue<int>() > 1)
+            {
+                attempt["weight"] = null;
+            }
+        }
+    }
+
+    return rows;
+}
+
 string DisplayStateJson()
 {
     DateTime now = DateTime.UtcNow;
@@ -624,9 +726,23 @@ string DisplayStateJson()
     System.Text.Json.Nodes.JsonArray rows = FullMeetRows(null);
     int[] disciplines = [1, 2, 3];
     bool waiting = false;
+    DateTime serverNow = WaitClock(displayState, now);
+    System.Text.Json.Nodes.JsonObject? wait = null;
+    System.Text.Json.Nodes.JsonObject? warmup = Warmup(displayState, now);
 
     switch (displayState)
     {
+        case "break" or "session":
+            int lift = displayState == "break" ? 2 : 1;
+            wait = Wait(displayState, serverNow);
+            rows = WaitingRows(rows);
+            (int Id, string Name, decimal Weight)[] openers = Openers(rows, lift);
+            current = DisplayLifter(openers[0].Id, openers[0].Name, "m", "Ármann", "ÁRM", "93", lift, openers[0].Weight, [null, null, null], 1, true);
+            next = NextLifter(openers[1].Id, openers[1].Name, "m", openers[1].Weight);
+            clock = null;
+            waiting = true;
+            warmup = WaitingWarmup(warmup!, lift, openers);
+            break;
         case "good" or "bad":
             bool good = displayState == "good";
             mark = Mark(DisplayLifter(2, "Birkir Hauksson", "m", "Breiðablik", "BRE", "83", 3, 262.5m, [true, good, null], 2, false), good);
@@ -717,8 +833,9 @@ string DisplayStateJson()
         ["clock"] = clock,
         ["next"] = next,
         ["lastMark"] = mark,
-        ["warmup"] = Warmup(displayState, now),
-        ["serverNow"] = now.ToString("O"),
+        ["warmup"] = warmup,
+        ["wait"] = wait,
+        ["serverNow"] = serverNow.ToString("O"),
         ["upcoming"] = upcoming,
         ["disciplines"] = new System.Text.Json.Nodes.JsonArray([.. disciplines.Select(d => (System.Text.Json.Nodes.JsonNode)d)]),
         ["calcPlaces"] = true,
