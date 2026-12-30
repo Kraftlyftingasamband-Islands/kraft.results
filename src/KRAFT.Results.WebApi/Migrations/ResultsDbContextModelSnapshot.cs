@@ -1312,6 +1312,9 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("LiftingSessionId")
+                        .HasColumnType("int");
+
                     b.Property<string>("NewValue")
                         .HasColumnType("nvarchar(max)");
 

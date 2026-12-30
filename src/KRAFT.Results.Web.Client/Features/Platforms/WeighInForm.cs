@@ -10,6 +10,9 @@ internal sealed class WeighInForm
     internal const string InvalidWeight = "Þyngd verður að vera tala yfir núlli.";
 
     private readonly Dictionary<Discipline, string> _openers = [];
+
+    // The saved openers shown as text and left out of the request.
+    private Dictionary<Discipline, decimal> _locked = [];
     private string _bodyWeight = string.Empty;
 
     private WeighInForm(WeighInLifter lifter)
@@ -25,6 +28,9 @@ internal sealed class WeighInForm
 
     internal bool WasWeighed { get; }
 
+    // The platform whose screen changes the locked openers; null when there is nothing to send anyone there for.
+    internal int? OperatorPlatform { get; private set; }
+
     internal static WeighInForm From(WeighInLifter lifter)
     {
         WeighInForm form = new(lifter)
@@ -37,7 +43,24 @@ internal sealed class WeighInForm
             form._openers[opener.Discipline] = DisplayFormat.AttemptWeight(opener.Weight);
         }
 
+        form.Lock(lifter);
+
         return form;
+    }
+
+    internal decimal? LockedOpener(WeighInField field) =>
+        field.Lift is Discipline lift && _locked.TryGetValue(lift, out decimal weight) ? weight : null;
+
+    // Takes over what is locked for the lifter as just read, and keeps the rest as typed. An opener locked until now has
+    // had no field to type in, so it gets its saved value.
+    internal void Refresh(WeighInLifter lifter)
+    {
+        foreach (Discipline lift in _locked.Keys)
+        {
+            _openers[lift] = lifter.Openers.FirstOrDefault(o => o.Discipline == lift) is Opener saved ? DisplayFormat.AttemptWeight(saved.Weight) : string.Empty;
+        }
+
+        Lock(lifter);
     }
 
     internal string Text(WeighInField field) =>
@@ -70,7 +93,7 @@ internal sealed class WeighInForm
 
         List<Opener> openers = [];
 
-        foreach (Discipline discipline in contested)
+        foreach (Discipline discipline in contested.Where(d => !_locked.ContainsKey(d)))
         {
             string typed = Text(new WeighInField(discipline));
 
@@ -88,5 +111,11 @@ internal sealed class WeighInForm
         }
 
         return (new WeighInCommand(bodyWeight, openers), null);
+    }
+
+    private void Lock(WeighInLifter lifter)
+    {
+        _locked = lifter.Openers.Where(o => lifter.LockedOpeners.Contains(o.Discipline)).ToDictionary(o => o.Discipline, o => o.Weight);
+        OperatorPlatform = _locked.Count > 0 ? lifter.StartedPlatform : null;
     }
 }

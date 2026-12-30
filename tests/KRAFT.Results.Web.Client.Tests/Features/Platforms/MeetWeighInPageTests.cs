@@ -142,7 +142,7 @@ public sealed class MeetWeighInPageTests : IDisposable
                     "Íslandsmót",
                     Powerlifting,
                     [
-                        new WeighInGroup(11, 1, [new WeighInLifter("edda", "Edda", 3, "Konur 63 kg", "63", null, null, [])]),
+                        new WeighInGroup(11, 1, [new WeighInLifter("edda", "Edda", 3, "Konur 63 kg", "63", null, null, [], [], null)]),
                         new WeighInGroup(12, 2, []),
                     ],
                     []);

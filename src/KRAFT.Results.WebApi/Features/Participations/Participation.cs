@@ -183,14 +183,21 @@ internal sealed class Participation : AggregateRoot
         ModifiedBy = modifiedBy;
     }
 
-    // Openers are the requested weights of round 1; a lift left out has its opener withdrawn. Reads RequestedWeights:
-    // callers must have loaded them. No attempt, total or place changes (docs/adr/0009-requested-weights-stored-apart-from-attempts.md).
-    internal void RequestOpeners(OpeningWeights openers, string requestedBy)
+    // Openers are the requested weights of round 1; a lift left out has its opener withdrawn. A locked one is kept as it
+    // is when left out or unchanged, and refuses the whole change otherwise. Reads RequestedWeights: callers must have
+    // loaded them. No attempt, total or place changes (docs/adr/0009-requested-weights-stored-apart-from-attempts.md).
+    internal Result RequestOpeners(OpeningWeights openers, IReadOnlyCollection<Discipline> locked, string requestedBy)
     {
         const short OpeningRound = 1;
         DateTime now = DateTime.UtcNow;
+        List<RequestedWeight> saved = [.. RequestedWeights.Where(r => r.Round == OpeningRound)];
 
-        foreach (RequestedWeight withdrawn in RequestedWeights.Where(r => r.Round == OpeningRound && !openers.ByDiscipline.ContainsKey(r.Discipline)).ToList())
+        if (saved.Any(r => locked.Contains(r.Discipline) && openers.ByDiscipline.TryGetValue(r.Discipline, out decimal weight) && weight != r.Weight))
+        {
+            return WeighInErrors.OpenersLocked;
+        }
+
+        foreach (RequestedWeight withdrawn in saved.Where(r => !locked.Contains(r.Discipline) && !openers.ByDiscipline.ContainsKey(r.Discipline)))
         {
             RequestedWeights.Remove(withdrawn);
         }
@@ -199,6 +206,8 @@ internal sealed class Participation : AggregateRoot
         {
             RequestWeight(discipline, OpeningRound, weight, requestedBy, now);
         }
+
+        return Result.Success();
     }
 
     // A weight for round 2 or 3, or an opener typed at the table. Reads RequestedWeights: callers must have loaded them.

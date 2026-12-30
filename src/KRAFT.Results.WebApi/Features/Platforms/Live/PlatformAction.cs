@@ -22,6 +22,10 @@ internal sealed class PlatformAction
 
     public int? ParticipationId { get; private set; }
 
+    // The session the lifter was in when the action was made; a later move leaves it. It may name a session since
+    // deleted, and is null on older actions whose session is not known.
+    public int? LiftingSessionId { get; private set; }
+
     public Discipline? Discipline { get; private set; }
 
     public short? Round { get; private set; }
@@ -47,6 +51,7 @@ internal sealed class PlatformAction
         PlatformActionKind kind,
         LiftSlot? slot,
         int? participationId,
+        int liftingSessionId,
         object? oldValue,
         object? newValue,
         IReadOnlyCollection<BrokenRule> rulesBroken,
@@ -57,6 +62,7 @@ internal sealed class PlatformAction
             PlatformId = platformId,
             Kind = kind,
             ParticipationId = slot?.ParticipationId ?? participationId,
+            LiftingSessionId = liftingSessionId,
             Discipline = slot?.Discipline,
             Round = slot?.Round,
             OldValue = oldValue is null ? null : JsonSerializer.Serialize(oldValue, oldValue.GetType(), JsonSerializerOptions.Web),

@@ -81,6 +81,9 @@ internal sealed class LivePlatform
 
     internal Participation? Find(int participationId) => _participations.GetValueOrDefault(participationId);
 
+    internal int SessionOf(int participationId) =>
+        _groups.First(g => g.LiftingGroupId == _participations[participationId].LiftingGroupId).LiftingSessionId;
+
     internal Attempt? AttemptAt(int participationId, Discipline discipline, short round) =>
         Find(participationId)?.Attempts.FirstOrDefault(a => a.Discipline == discipline && a.Round == round);
 

@@ -3,6 +3,8 @@ using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
+using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Participations;
@@ -94,11 +96,42 @@ internal sealed class WeighInHandler(
         }
 
         Participation participation = participationResult.FromResult();
-        participation.RequestOpeners(openersResult.FromResult(), user.Username);
+        Platform? platform = null;
+        IReadOnlyList<Discipline> locked = [];
 
-        if (!await admission.SaveAsync(participation, registration, cancellationToken))
+        if (participationId is not null)
         {
-            return MeetErrors.AthleteAlreadyRegistered;
+            platform = await FindPlatformAsync(participation, cancellationToken);
+            locked = await LoadLockedOpenersAsync(meet, participation, cancellationToken);
+        }
+
+        Result requested = participation.RequestOpeners(openersResult.FromResult(), locked, user.Username);
+
+        if (requested.IsFailure)
+        {
+            return requested;
+        }
+
+        if (platform is not null && ChangesASavedOpener())
+        {
+            // Writes the row under its row version. Its number stays the same, so EF Core must be told to write it.
+            dbContext.Entry(platform).Property(p => p.Number).IsModified = true;
+        }
+
+        try
+        {
+            if (!await admission.SaveAsync(participation, registration, cancellationToken))
+            {
+                return MeetErrors.AthleteAlreadyRegistered;
+            }
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return PreparationErrors.Changed;
+        }
+        catch (Exception ex) when (SerializableTransaction.IsDeadlock(ex))
+        {
+            return PreparationErrors.Changed;
         }
 
         logger.LogInformation("Weighed in athlete {AthleteSlug} at meet {MeetId} with participation {ParticipationId}", athleteSlug, meet.MeetId, participation.ParticipationId);
@@ -108,11 +141,35 @@ internal sealed class WeighInHandler(
     private async Task<Result<Participation>> CorrectAsync(PreparationMeet meet, int participationId, BodyWeight bodyWeight, User user, CancellationToken cancellationToken)
     {
         Participation participation = (await rules.FindParticipationAsync(meet.MeetId, participationId, cancellationToken))!;
-        await dbContext.Entry(participation).Collection(p => p.RequestedWeights).LoadAsync(cancellationToken);
-
         AgeCategory ageCategory = participation.AgeCategory;
         Result changed = await rules.ChangeDetailsAsync(participation, bodyWeight, ageCategory, user.Username, cancellationToken);
 
         return changed.IsFailure ? changed.Error : participation;
     }
+
+    private async Task<Platform?> FindPlatformAsync(Participation participation, CancellationToken cancellationToken) =>
+        await dbContext.Set<Platform>()
+            .FirstOrDefaultAsync(
+                p => dbContext.Set<LiftingGroup>().Any(g => g.LiftingGroupId == participation.LiftingGroupId && g.PlatformId == p.PlatformId),
+                cancellationToken);
+
+    // Read after the platform: a press on the operator screen is then either seen here or changes the platform's row
+    // version, which refuses this save.
+    private async Task<IReadOnlyList<Discipline>> LoadLockedOpenersAsync(PreparationMeet meet, Participation participation, CancellationToken cancellationToken)
+    {
+        await dbContext.Entry(participation).Collection(p => p.RequestedWeights).LoadAsync(cancellationToken);
+        PlatformStart start = await PlatformStart.LoadAsync(dbContext, meet, cancellationToken);
+        List<Discipline> lifted = await dbContext.Set<Attempt>()
+            .Where(a => a.ParticipationId == participation.ParticipationId && a.Round == PlatformStart.OpeningRound)
+            .Select(a => a.Discipline)
+            .ToListAsync(cancellationToken);
+
+        return start.LockedOpeners(
+            participation.LiftingGroupId,
+            participation.RequestedWeights.Where(r => r.Round == PlatformStart.OpeningRound).Select(r => r.Discipline),
+            lifted);
+    }
+
+    private bool ChangesASavedOpener() =>
+        dbContext.ChangeTracker.Entries<RequestedWeight>().Any(e => e.State is EntityState.Modified or EntityState.Deleted);
 }

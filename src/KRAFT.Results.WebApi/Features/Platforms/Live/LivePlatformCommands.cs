@@ -174,7 +174,8 @@ internal sealed class LivePlatformCommands(
 
     private void Keep(LivePlatform live, PlatformActionKind kind, LiftSlot? slot, int? participationId, object? oldValue, object? newValue, IReadOnlyCollection<BrokenRule> rules, User user, DateTime now)
     {
-        dbContext.Set<PlatformAction>().Add(PlatformAction.Create(live.Platform.PlatformId, kind, slot, participationId, oldValue, newValue, rules, user.Username, now));
+        int sessionId = live.SessionOf((slot?.ParticipationId ?? participationId)!.Value);
+        dbContext.Set<PlatformAction>().Add(PlatformAction.Create(live.Platform.PlatformId, kind, slot, participationId, sessionId, oldValue, newValue, rules, user.Username, now));
         live.Platform.Touch(now);
     }
 

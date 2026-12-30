@@ -12,6 +12,7 @@ using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Nominations;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Platforms;
+using KRAFT.Results.WebApi.Features.Platforms.Live;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
@@ -403,6 +404,423 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
+    [Fact]
+    public async Task GetWeighIn_LocksNoOpener_BeforeAnyoneIsCalled()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+
+        // Act
+        WeighInLifter lifter = await LifterAsync(meet, lifters[0]);
+
+        // Assert
+        ShouldBeFree(lifter);
+    }
+
+    [Theory]
+    [InlineData("bar-ready")]
+    [InlineData("marks")]
+    [InlineData("skips")]
+    public async Task GetWeighIn_LocksTheSavedOpenersOfTheGroup_OnceALifterIsCalledMarkedOrSkipped(string press)
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+
+        // Act
+        await PressAsync(meet, press);
+
+        // Assert
+        ShouldBeLocked(await LifterAsync(meet, lifters[0]), platform: 1);
+        ShouldBeLocked(await LifterAsync(meet, lifters[1]), platform: 1);
+    }
+
+    [Fact]
+    public async Task GetWeighIn_LocksNoOpener_ForAWeightARackCorrectionOrAWithdrawal()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        int participationId = lifters[0].ParticipationId;
+
+        // Act
+        await PostAsync(meet, "requested-weights", new RequestWeightCommand(participationId, Discipline.Squat, 1, 102.5m));
+        await PostAsync(meet, "corrections/rack", new CorrectRackCommand(participationId, RackSettings.None with { SquatRackHeight = 12 }, [RackSetting.SquatRackHeight]));
+        await PostAsync(meet, "withdrawals", new ParticipantCommand(participationId));
+
+        // Assert
+        ShouldBeFree(await LifterAsync(meet, lifters[0]));
+        ShouldBeFree(await LifterAsync(meet, lifters[1]));
+    }
+
+    [Fact]
+    public async Task GetWeighIn_LocksTheOpenersOfALaterGroup_InTheSameSessionAndPlatform()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 2);
+
+        // Act
+        await PressAsync(meet, "bar-ready");
+
+        // Assert
+        ShouldBeLocked(await LifterAsync(meet, lifters[1]), platform: 1);
+    }
+
+    [Fact]
+    public async Task GetWeighIn_LeavesTheSecondSessionFree_WhileTheFirstLifts()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 2);
+        await MoveSecondGroupToItsOwnSessionAsync(meet);
+
+        // Act
+        await PressAsync(meet, "bar-ready");
+
+        // Assert
+        ShouldBeLocked(await LifterAsync(meet, lifters[0]), platform: 1);
+        ShouldBeFree(await LifterAsync(meet, lifters[1]));
+    }
+
+    [Fact]
+    public async Task GetWeighIn_LeavesAPlatformThatHasNotStartedFree_WhileAnotherLiftsInTheSameSession()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 2);
+        PreparationSession session = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions.Single();
+        await MoveGroupToANewPlatformAsync(meet, session.Groups[1].GroupId, session.SessionId);
+
+        // Act
+        await PressAsync(meet, "bar-ready");
+
+        // Assert
+        ShouldBeLocked(await LifterAsync(meet, lifters[0]), platform: 1);
+        ShouldBeFree(await LifterAsync(meet, lifters[1]));
+    }
+
+    [Fact]
+    public async Task GetWeighIn_FreesTheOpeners_WhenEveryPressIsUndone()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        await PressAsync(meet, "bar-ready");
+        await PressAsync(meet, "marks");
+
+        // Act
+        await UndoAsync(meet);
+        WeighInLifter afterOne = await LifterAsync(meet, lifters[0]);
+        await UndoAsync(meet);
+        WeighInLifter afterBoth = await LifterAsync(meet, lifters[0]);
+
+        // Assert
+        ShouldBeLocked(afterOne, platform: 1);
+        ShouldBeFree(afterBoth);
+    }
+
+    [Fact]
+    public async Task GetWeighIn_LocksOnlyTheLiftWithAFirstAttempt_WhenTheLifterIsMovedToASessionThatHasNotStarted()
+    {
+        // Arrange: the lifter marked takes the press along, and still starts nothing in the later session.
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 2);
+        int laterGroup = await MoveSecondGroupToItsOwnSessionAsync(meet);
+        await PressAsync(meet, "marks");
+
+        // Act
+        await MoveLifterAsync(meet, lifters[0], laterGroup);
+
+        // Assert
+        ShouldBeFree(await LifterAsync(meet, lifters[0]), Discipline.Squat);
+        ShouldBeFree(await LifterAsync(meet, lifters[1]));
+    }
+
+    [Theory]
+    [InlineData("bar-ready")]
+    [InlineData("skips")]
+    public async Task GetWeighIn_LeavesALaterSessionFree_WhenALifterCalledInTheFirstIsMovedToIt(string press)
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 2);
+        int laterGroup = await MoveSecondGroupToItsOwnSessionAsync(meet);
+        await PressAsync(meet, press);
+
+        // Act
+        await MoveLifterAsync(meet, lifters[0], laterGroup);
+
+        // Assert
+        ShouldBeFree(await LifterAsync(meet, lifters[0]));
+        ShouldBeFree(await LifterAsync(meet, lifters[1]));
+    }
+
+    [Fact]
+    public async Task GetWeighIn_LocksTheOpenersAtOnce_WhenTheLifterIsMovedIntoAStartedSession()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 2);
+        int firstGroup = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[0].Groups[0].GroupId;
+        await MoveSecondGroupToItsOwnSessionAsync(meet);
+        await PressAsync(meet, "bar-ready");
+
+        // Act
+        await MoveLifterAsync(meet, lifters[1], firstGroup);
+
+        // Assert
+        ShouldBeLocked(await LifterAsync(meet, lifters[1]), platform: 1);
+    }
+
+    [Fact]
+    public async Task GetWeighIn_FreesAGroupMovedToAnotherPlatform_UntilTheFirstPressThere()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        await PressAsync(meet, "marks");
+        int markedId = (await StoredAttemptsAsync(lifters)).ShouldHaveSingleItem();
+        LiveLifter marked = lifters.Single(l => l.ParticipationId == markedId);
+        LiveLifter other = lifters.Single(l => l.ParticipationId != markedId);
+        PreparationSession session = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions.Single();
+
+        // Act
+        await MoveGroupToANewPlatformAsync(meet, session.Groups[0].GroupId, session.SessionId);
+        WeighInLifter markedBefore = await LifterAsync(meet, marked);
+        WeighInLifter otherBefore = await LifterAsync(meet, other);
+        await PressAsync(meet, "bar-ready", platform: 2);
+
+        // Assert
+        ShouldBeFree(markedBefore, Discipline.Squat);
+        ShouldBeFree(otherBefore);
+        ShouldBeLocked(await LifterAsync(meet, other), platform: 2);
+    }
+
+    [Fact]
+    public async Task GetWeighIn_LocksOnlyTheLiftWithAFirstAttempt_ForALifterWithoutAGroup()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 2);
+        await PressAsync(meet, "marks");
+
+        // Act
+        await MoveLifterAsync(meet, lifters[0], groupId: null);
+
+        // Assert
+        ShouldBeFree(await LifterAsync(meet, lifters[0]), Discipline.Squat);
+    }
+
+    [Fact]
+    public async Task GetWeighIn_LocksALiftWithAFirstAttemptTypedOnTheResultsPage()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
+
+        // Act
+        HttpResponseMessage typed = await _admin.PutAsJsonAsync(
+            $"/meets/{meetId}/participants/{lifters[0].ParticipationId}/attempts/{(int)Discipline.Bench}/1",
+            new RecordAttemptCommand(60m, true),
+            CancellationToken.None);
+
+        // Assert
+        typed.EnsureSuccessStatusCode();
+        ShouldBeFree(await LifterAsync(meet, lifters[0]), Discipline.Bench);
+        ShouldBeFree(await LifterAsync(meet, lifters[1]));
+    }
+
+    [Fact]
+    public async Task GetWeighIn_KeepsTheLockWithoutAPlatform_AfterTheMeetsLastDay()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        await PressAsync(meet, "bar-ready");
+
+        // Act
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: -3);
+
+        // Assert
+        WeighInLifter lifter = (await ReadAsync(_admin, meet)).Groups.Single().Lifters.Single(l => l.AthleteSlug == lifters[0].Slug);
+        lifter.LockedOpeners.ShouldBe([Discipline.Squat, Discipline.Bench, Discipline.Deadlift]);
+        lifter.StartedPlatform.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task WeighIn_SavesEveryOpener_ForALifterFirstWeighedInOnceTheSessionHasStarted()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        decimal bodyWeight = (await LifterAsync(meet, lifters[1])).BodyWeight!.Value;
+        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
+        (await _admin.DeleteAsync($"/meets/{meetId}/participants/{lifters[1].ParticipationId}", CancellationToken.None)).EnsureSuccessStatusCode();
+        await PressAsync(meet, "bar-ready");
+        WeighInLifter waiting = await LifterAsync(meet, lifters[1]);
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[1].Slug, new WeighInCommand(bodyWeight, [new(Discipline.Squat, 85m), new(Discipline.Bench, 55m)]));
+
+        // Assert
+        waiting.ParticipationId.ShouldBeNull();
+        waiting.LockedOpeners.ShouldBeEmpty();
+        waiting.StartedPlatform.ShouldBe(1);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        WeighInLifter weighed = await LifterAsync(meet, lifters[1]);
+        weighed.Openers.ShouldBe([new(Discipline.Squat, 85m), new(Discipline.Bench, 55m)]);
+        weighed.LockedOpeners.ShouldBe([Discipline.Squat, Discipline.Bench]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WeighIn_KeepsLockedOpenersWithWhoAndWhen_AndSavesBodyWeight(bool sendsThemUnchanged)
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        await PressAsync(meet, "bar-ready");
+        WeighInLifter before = await LifterAsync(meet, lifters[0]);
+        List<StoredOpener> stored = await StoredOpenersAsync(lifters[0]);
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_admin, meet, lifters[0].Slug, new WeighInCommand(before.BodyWeight!.Value - 0.5m, sendsThemUnchanged ? before.Openers : []));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await LifterAsync(meet, lifters[0])).BodyWeight.ShouldBe(before.BodyWeight.Value - 0.5m);
+        stored.Count.ShouldBe(3);
+        stored.ShouldAllBe(o => o.ModifiedBy == TestSeedConstants.MeetOperatorUser.Username);
+        (await StoredOpenersAsync(lifters[0])).ShouldBe(stored);
+    }
+
+    [Fact]
+    public async Task WeighIn_RefusesAChangedLockedOpener_AndSavesNothing()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1, [100m, 60m]);
+        await PressAsync(meet, "bar-ready");
+        WeighInLifter before = await LifterAsync(meet, lifters[0]);
+        WeighInCommand command = new(before.BodyWeight!.Value - 0.5m, [new(Discipline.Squat, 100m), new(Discipline.Bench, 62.5m), new(Discipline.Deadlift, 120m)]);
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, command);
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.WeighInOpenersLocked);
+        WeighInLifter after = await LifterAsync(meet, lifters[0]);
+        after.BodyWeight.ShouldBe(before.BodyWeight);
+        after.Openers.ShouldBe([new(Discipline.Squat, 100m), new(Discipline.Bench, 60m)]);
+    }
+
+    [Fact]
+    public async Task WeighIn_RefusesTheBodyWeightFirst_WhenALockedOpenerIsChangedToo()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        await PressAsync(meet, "bar-ready");
+        WeighInLifter before = await LifterAsync(meet, lifters[0]);
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(before.BodyWeight!.Value + 6m, [new(Discipline.Squat, 105m)]));
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.MeetsOutsideRegisteredWeightClass);
+    }
+
+    [Fact]
+    public async Task WeighIn_SavesAMissingOpener_BesideLockedOnes()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1, [100m, 60m]);
+        await PressAsync(meet, "bar-ready");
+        WeighInLifter before = await LifterAsync(meet, lifters[0]);
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(before.BodyWeight!.Value, [new(Discipline.Deadlift, 120m)]));
+
+        // Assert
+        before.LockedOpeners.ShouldBe([Discipline.Squat, Discipline.Bench]);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        WeighInLifter after = await LifterAsync(meet, lifters[0]);
+        after.Openers.ShouldBe([new(Discipline.Squat, 100m), new(Discipline.Bench, 60m), new(Discipline.Deadlift, 120m)]);
+        after.LockedOpeners.ShouldBe([Discipline.Squat, Discipline.Bench, Discipline.Deadlift]);
+    }
+
+    [Fact]
+    public async Task WeighIn_ClearsAnOpenerLeftOut_WhileOnlyAnotherLiftIsLocked()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 2);
+        await PressAsync(meet, "marks");
+        await MoveLifterAsync(meet, lifters[0], groupId: null);
+        decimal bodyWeight = (await LifterAsync(meet, lifters[0])).BodyWeight!.Value;
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(bodyWeight, [new(Discipline.Bench, 65m)]));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await LifterAsync(meet, lifters[0])).Openers.ShouldBe([new(Discipline.Squat, 100m), new(Discipline.Bench, 65m)]);
+    }
+
+    [Fact]
+    public async Task WeighIn_LeavesTheOneFreeChangeAtTheTable_WhenAnOpenerIsChangedBeforeTheStart()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        WeighInLifter before = await LifterAsync(meet, lifters[0]);
+        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(before.BodyWeight!.Value, [new(Discipline.Squat, 105m)]))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage first = await _operator.PostAsJsonAsync(PlatformUrl(meet, 1, "requested-weights"), new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 107.5m), CancellationToken.None);
+        HttpResponseMessage second = await _operator.PostAsJsonAsync(PlatformUrl(meet, 1, "requested-weights"), new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 110m), CancellationToken.None);
+
+        // Assert
+        first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await PreparationTestApi.ShouldFailAsync(second, HttpStatusCode.Conflict, ErrorCodes.PlatformsWeightBreaksRule);
+    }
+
+    [Theory]
+    [InlineData(105, true)]
+    [InlineData(null, true)]
+    [InlineData(100, false)]
+    public async Task WeighIn_ChangesThePlatformsRowVersion_OnlyWhenASavedOpenerIsChangedOrCleared(int? squat, bool isChanged)
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1, [100m]);
+        decimal bodyWeight = (await LifterAsync(meet, lifters[0])).BodyWeight!.Value;
+        Platform before = await StoredPlatformAsync(meet);
+        List<Opener> openers = squat is int weight ? [new(Discipline.Squat, weight), new(Discipline.Bench, 60m)] : [new(Discipline.Bench, 60m)];
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(bodyWeight - 0.5m, openers));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        Platform after = await StoredPlatformAsync(meet);
+        after.RowVersion.SequenceEqual(before.RowVersion).ShouldBe(!isChanged);
+        after.LastActionAt.ShouldBe(before.LastActionAt);
+    }
+
+    [Fact]
+    public async Task WeighIn_ReturnsConflictAndSavesNothing_WhenAPressChangesThePlatformBetweenTheCheckAndTheSave()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1);
+        WeighInLifter before = await LifterAsync(meet, lifters[0]);
+        WeighInCommand command = new(before.BodyWeight!.Value - 0.5m, [new(Discipline.Squat, 105m)]);
+        Platform platform = await StoredPlatformAsync(meet);
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+        await using IDbContextTransaction press = await dbContext.Database.BeginTransactionAsync(CancellationToken.None);
+        Platform held = await dbContext.Set<Platform>()
+            .FromSql($"SELECT * FROM dbo.Platforms WITH (UPDLOCK) WHERE PlatformId = {platform.PlatformId}")
+            .SingleAsync(CancellationToken.None);
+
+        // Act: the save has read the platform and waits to write it when the press is committed.
+        Task<HttpResponseMessage> saving = WeighInAsync(_operator, meet, lifters[0].Slug, command);
+        await RegistrationRace.WaitUntilBlockingAsync(dbContext);
+        held.BarReady(new LiftSlot(lifters[1].ParticipationId, Discipline.Squat, 1), DateTime.UtcNow);
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+        await press.CommitAsync(CancellationToken.None);
+        HttpResponseMessage response = await saving;
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.PreparationChanged);
+        WeighInLifter after = await LifterAsync(meet, lifters[0]);
+        after.BodyWeight.ShouldBe(before.BodyWeight);
+        after.Openers.ShouldBe(before.Openers);
+    }
+
     private static Task<HttpResponseMessage> WeighInAsync(HttpClient client, string meet, string athleteSlug, WeighInCommand command) =>
         client.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{athleteSlug}", command, CancellationToken.None);
 
@@ -417,6 +835,96 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     {
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!.Code.ShouldBe(code);
+    }
+
+    private static string PlatformUrl(string meet, int platform, string action) => $"/meets/{meet}/platforms/{platform}/{action}";
+
+    private static void ShouldBeLocked(WeighInLifter lifter, int platform)
+    {
+        lifter.LockedOpeners.ShouldBe([Discipline.Squat, Discipline.Bench, Discipline.Deadlift]);
+        lifter.StartedPlatform.ShouldBe(platform);
+    }
+
+    // The session has not started: only the given lifts, which have an attempt in round 1, are locked.
+    private static void ShouldBeFree(WeighInLifter lifter, params Discipline[] lifted)
+    {
+        lifter.Openers.Count.ShouldBe(3);
+        lifter.LockedOpeners.ShouldBe(lifted);
+        lifter.StartedPlatform.ShouldBeNull();
+    }
+
+    private async Task<(string Meet, List<LiveLifter> Lifters)> RunningMeetAsync(int groups, decimal[]? firstOpeners = null) =>
+        await LivePlatformTestApi.RunningMeetAsync(_admin, _operator, [firstOpeners ?? [100m, 60m, 120m], [110m, 65m, 130m]], groups);
+
+    private async Task<WeighInLifter> LifterAsync(string meet, LiveLifter lifter)
+    {
+        MeetWeighIn weighIn = await ReadAsync(_operator, meet);
+        return weighIn.Groups.SelectMany(g => g.Lifters).Concat(weighIn.Unplaced).Single(l => l.AthleteSlug == lifter.Slug);
+    }
+
+    // "bar-ready", "marks" or "skips" for the platform's current lifter.
+    private async Task PressAsync(string meet, string press, int platform = 1)
+    {
+        PlatformState state = (await _operator.GetFromJsonAsync<PlatformState>(PlatformUrl(meet, platform, string.Empty), CancellationToken.None))!;
+        (int participationId, Discipline discipline, short round) = (state.Current!.ParticipationId, state.Position!.Discipline, state.Position.Round);
+
+        if (press == "marks")
+        {
+            await PostAsync(meet, press, new MarkLiftCommand(participationId, discipline, round, true), platform);
+        }
+        else
+        {
+            await PostAsync(meet, press, new LiftCommand(participationId, discipline, round), platform);
+        }
+    }
+
+    private async Task PostAsync<TCommand>(string meet, string action, TCommand command, int platform = 1) =>
+        (await _operator.PostAsJsonAsync(PlatformUrl(meet, platform, action), command, CancellationToken.None)).EnsureSuccessStatusCode();
+
+    private async Task UndoAsync(string meet) =>
+        (await _operator.PostAsync(PlatformUrl(meet, 1, "undo"), null, CancellationToken.None)).EnsureSuccessStatusCode();
+
+    private async Task MoveLifterAsync(string meet, LiveLifter lifter, int? groupId) =>
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifter.Slug], groupId), CancellationToken.None)).EnsureSuccessStatusCode();
+
+    private async Task<int> MoveSecondGroupToItsOwnSessionAsync(string meet)
+    {
+        PreparationGroup group = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions.Single().Groups[1];
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, group.GroupId, group.PlatformId, sessionId: null)).EnsureSuccessStatusCode();
+        return group.GroupId;
+    }
+
+    private async Task MoveGroupToANewPlatformAsync(string meet, int groupId, int sessionId)
+    {
+        int platformId = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, groupId, platformId, sessionId)).EnsureSuccessStatusCode();
+    }
+
+    private async Task<Platform> StoredPlatformAsync(string meet)
+    {
+        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ResultsDbContext>().Set<Platform>().AsNoTracking().SingleAsync(p => p.MeetId == meetId, CancellationToken.None);
+    }
+
+    private async Task<List<int>> StoredAttemptsAsync(List<LiveLifter> lifters)
+    {
+        List<int> ids = [.. lifters.Select(l => l.ParticipationId)];
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ResultsDbContext>().Set<Attempt>()
+            .Where(a => ids.Contains(a.ParticipationId))
+            .Select(a => a.ParticipationId)
+            .ToListAsync(CancellationToken.None);
+    }
+
+    private async Task<List<StoredOpener>> StoredOpenersAsync(LiveLifter lifter)
+    {
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ResultsDbContext>().Set<RequestedWeight>()
+            .Where(r => r.ParticipationId == lifter.ParticipationId)
+            .OrderBy(r => r.Discipline)
+            .Select(r => new StoredOpener(r.RequestedWeightId, r.Discipline, r.Weight, r.CreatedBy, r.CreatedOn, r.ModifiedBy, r.ModifiedOn))
+            .ToListAsync(CancellationToken.None);
     }
 
     // A meet that takes no registrations, with one lifter weighed in on the results page.
@@ -452,4 +960,6 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 10);
         return (meet, lifters);
     }
+
+    private sealed record class StoredOpener(int Id, Discipline Discipline, decimal Weight, string CreatedBy, DateTime CreatedOn, string ModifiedBy, DateTime ModifiedOn);
 }

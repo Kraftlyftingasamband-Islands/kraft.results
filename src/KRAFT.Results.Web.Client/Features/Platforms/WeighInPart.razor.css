@@ -127,10 +127,33 @@
     padding-block: 0.4rem 0.6rem;
 }
 
-.wi-fields label {
+.wi-fields label,
+.wi-locked {
     display: block;
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
+}
+
+.wi-locked b {
+    display: block;
+    margin-top: 0.2rem;
+    padding-block: 0.4rem;
+    border: 1px solid transparent;
+    color: var(--color-text);
+    font-size: var(--text-md);
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.wi-started {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: var(--text-base);
+}
+
+.wi-started a {
+    font-weight: 600;
+    text-decoration: underline;
 }
 
 .wi-input {

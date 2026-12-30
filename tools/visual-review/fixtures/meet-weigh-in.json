@@ -31,7 +31,9 @@
               "discipline": 3,
               "weight": 220.0
             }
-          ]
+          ],
+          "lockedOpeners": [],
+          "startedPlatform": null
         },
         {
           "athleteSlug": "birkir-hauksson",
@@ -50,7 +52,12 @@
               "discipline": 2,
               "weight": 122.5
             }
-          ]
+          ],
+          "lockedOpeners": [
+            1,
+            2
+          ],
+          "startedPlatform": 1
         },
         {
           "athleteSlug": "edda-bjork-jonsdottir",
@@ -60,7 +67,9 @@
           "registeredClass": "63",
           "participationId": null,
           "bodyWeight": null,
-          "openers": []
+          "openers": [],
+          "lockedOpeners": [],
+          "startedPlatform": null
         },
         {
           "athleteSlug": "andri-steinarsson",
@@ -70,7 +79,9 @@
           "registeredClass": "66",
           "participationId": null,
           "bodyWeight": null,
-          "openers": []
+          "openers": [],
+          "lockedOpeners": [],
+          "startedPlatform": null
         },
         {
           "athleteSlug": "fannar-gislason",
@@ -80,7 +91,9 @@
           "registeredClass": "74",
           "participationId": null,
           "bodyWeight": null,
-          "openers": []
+          "openers": [],
+          "lockedOpeners": [],
+          "startedPlatform": null
         },
         {
           "athleteSlug": "alda-sif-geirsdottir-langt-nafn",
@@ -90,7 +103,9 @@
           "registeredClass": "57",
           "participationId": null,
           "bodyWeight": null,
-          "openers": []
+          "openers": [],
+          "lockedOpeners": [],
+          "startedPlatform": null
         }
       ]
     },
@@ -106,7 +121,9 @@
           "registeredClass": "83",
           "participationId": null,
           "bodyWeight": null,
-          "openers": []
+          "openers": [],
+          "lockedOpeners": [],
+          "startedPlatform": null
         },
         {
           "athleteSlug": "olafur-breki-jonasson",
@@ -116,7 +133,9 @@
           "registeredClass": "93",
           "participationId": null,
           "bodyWeight": null,
-          "openers": []
+          "openers": [],
+          "lockedOpeners": [],
+          "startedPlatform": null
         }
       ]
     }
@@ -130,7 +149,9 @@
       "registeredClass": "93",
       "participationId": null,
       "bodyWeight": null,
-      "openers": []
+      "openers": [],
+      "lockedOpeners": [],
+      "startedPlatform": null
     }
   ]
 }

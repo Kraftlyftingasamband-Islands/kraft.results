@@ -115,6 +115,37 @@ public sealed class WeighInKeyboardTests(PlaywrightFixture fixture) : IAsyncLife
         await ExpectFocusedAsync(page.Locator(".wi-row", new PageLocatorOptions { HasText = name }).Locator("button"));
     }
 
+    [Fact]
+    public async Task EnterPassesFromBodyWeightToTheOnlyMissingOpener_AndSaves_OnceLiftingHasStarted()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await _meet.CreateAsync(lifters: 1);
+        WeighInLifter lifter = (await LiftersAsync()).Single();
+        decimal bodyWeight = _meet.ClassLimits[lifter.AthleteSlug] - 1m;
+        await MeetHeldToday.EnsureAsync(await _meet.Api.PutAsJsonAsync(
+            $"/meets/{_meet.Slug}/preparation/weigh-in/{lifter.AthleteSlug}",
+            new WeighInCommand(bodyWeight, [new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m)]),
+            TestContext.Current.CancellationToken));
+        int participationId = (await LiftersAsync()).Single().ParticipationId!.Value;
+        await MeetHeldToday.EnsureAsync(await _meet.Api.PostAsJsonAsync($"/meets/{_meet.Slug}/platforms/1/bar-ready", new LiftCommand(participationId, Discipline.Squat, 1), TestContext.Current.CancellationToken));
+        await fixture.LoginAsync(page);
+        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meet.Slug}/weigh-in");
+
+        // Act and assert
+        await page.Locator(".wi-row", new PageLocatorOptions { HasText = lifter.Name }).Locator("button").ClickAsync();
+        await ExpectOpenAsync(page, lifter.Name);
+        await Expect(page.Locator("form.wi-form input")).ToHaveCountAsync(2);
+        await page.Keyboard.PressAsync("Enter");
+        await ExpectFocusedAsync(Field(page, Deadlift));
+        await page.Keyboard.TypeAsync("120");
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.Locator("form.wi-form")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        (await LiftersAsync()).Single().Openers.ShouldBe([new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m), new Opener(Discipline.Deadlift, 120m)]);
+    }
+
     private static ILocator Field(IPage page, string label) => page.Locator($"form.wi-form input[aria-label='{label}']");
 
     private static Task ExpectFocusedAsync(ILocator field) =>
