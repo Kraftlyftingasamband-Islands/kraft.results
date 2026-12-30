@@ -224,7 +224,8 @@ app.MapPost("/meets", () => Results.Text("{\"slug\":\"visual-review-meet\"}", "a
 
 // "Birta dagskrá" publishes the schedule until "Hætta við birtingu"; saved times and
 // moved groups answer 204 and are not kept. POST /visual-review/sessions/{state} arranges the groups here and on "Dagskrá":
-// "fixture" (as in the files), "one", "two", "two-days" or "untimed".
+// "fixture" (as in the files), "one", "two", "two-days" or "untimed". On "Dagskrá", "late" and "late-estimate" are "two"
+// with session 2 moved 35 minutes, as the session before runs late.
 bool preparationSchedulePublished = false;
 string sessionState = "fixture";
 app.MapPost("/visual-review/sessions/{state}", (string state) =>
@@ -266,7 +267,8 @@ app.MapPost("/meets/visual-review-meet/preparation/groups/proposal", () => Resul
 // for correcting (platform-other-groups.json); /1 brings it back. With holl 1 lifting, holl 2 waits under the table
 // (platform-waiting-group.json), with Sif Reyndar's opener missing. A reload shows the change.
 // POST /visual-review/platform/wait/break shows the break before the bench press (9:42 left, openers locking in 6:42),
-// /wait/session the wait before session 2 (start 16:00, the server's clock at 15:00) and /wait/none the lift again.
+// /wait/session the wait before session 2 (start 16:00, the server's clock at 15:00), /wait/late the same with the start
+// moved to 16:35, /wait/late-estimate while it can still move, and /wait/none the lift again.
 string platformWait = "none";
 bool platformOffline = false;
 int platformGroup = 1;
@@ -351,10 +353,34 @@ app.MapPost("/meets/visual-review-meet/platforms/{number:int:range(1,2)}/{**acti
 
     return Results.NoContent();
 });
+// Session 2 starts 35 minutes late, and its later groups with it.
+static void MoveSecondSession(System.Text.Json.Nodes.JsonNode root, bool isEstimate)
+{
+    System.Text.Json.Nodes.JsonNode session = root["sessions"]![1]!;
+    TimeSpan delay = TimeSpan.FromMinutes(35);
+    session["movedStart"] = Later(session["startsAt"]!);
+    session["isMovedStartEstimate"] = isEstimate;
+
+    foreach (System.Text.Json.Nodes.JsonNode? group in session["groups"]!.AsArray())
+    {
+        if (group!["estimatedStart"] is System.Text.Json.Nodes.JsonNode start)
+        {
+            group["estimatedStart"] = Later(start);
+        }
+    }
+
+    string Later(System.Text.Json.Nodes.JsonNode time) =>
+        DateTime.Parse(time.ToJsonString().Trim('"'), System.Globalization.CultureInfo.InvariantCulture)
+            .Add(delay)
+            .ToString("s", System.Globalization.CultureInfo.InvariantCulture);
+}
+
 // The wait before the first lift of a lift: nobody has lifted in it, and no clock runs.
 static System.Text.Json.Nodes.JsonObject Wait(string state, DateTime now)
 {
-    DateTime until = state == "break" ? now.AddSeconds(582) : now.Date.AddHours(16);
+    bool isLate = state is "late" or "late-estimate";
+    DateTime announced = now.Date.AddHours(16);
+    DateTime until = state == "break" ? now.AddSeconds(582) : announced.AddMinutes(isLate ? 35 : 0);
 
     return new System.Text.Json.Nodes.JsonObject
     {
@@ -363,10 +389,12 @@ static System.Text.Json.Nodes.JsonObject Wait(string state, DateTime now)
         ["sessionNumber"] = state == "break" ? null : 2,
         ["until"] = until.ToString("O"),
         ["openersLockAt"] = until.AddMinutes(-3).ToString("O"),
+        ["announcedStart"] = isLate ? announced.ToString("O") : null,
+        ["isEstimate"] = state == "late-estimate",
     };
 }
 
-static DateTime WaitClock(string state, DateTime now) => state == "session" ? now.Date.AddHours(15) : now;
+static DateTime WaitClock(string state, DateTime now) => state is "session" or "late" or "late-estimate" ? now.Date.AddHours(15) : now;
 
 static void ApplyPlatformWait(System.Text.Json.Nodes.JsonNode root, string state, DateTime now)
 {
@@ -447,7 +475,8 @@ app.MapPost("/visual-review/platform/group/{group:int}", (int group) =>
 // squat, bench, deadlift and missing are the loaders' mock states (a squat at 200,0; a bench press with blocks, a
 // note and no lift-off, which the first upcoming lifter does not want either; the heaviest deadlift; settings not filled in), heavy is 525 kg (ten 25 kg discs a side) and last has no one
 // after the current lifter. break and session show the wait before a lift: the break before the bench press and the
-// start of session 2 (the server's clock at 15:00), with group 1's openers on the warm-up display.
+// start of session 2 (the server's clock at 15:00), with group 1's openers on the warm-up display. late and late-estimate
+// are session with the start moved to 16:35; next-late is lift with the next group's session moved to 16:35.
 int displayPlatforms = 2;
 string displayState = "lift";
 int displayVersion = 0;
@@ -752,7 +781,14 @@ string DisplayStateJson()
 
     switch (displayState)
     {
-        case "break" or "session":
+        case "next-late":
+            warmup!["nextGroupStart"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["movedStart"] = now.Date.AddHours(16).AddMinutes(35).ToString("O"),
+                ["announcedStart"] = now.Date.AddHours(16).ToString("O"),
+            };
+            break;
+        case "break" or "session" or "late" or "late-estimate":
             int lift = displayState == "break" ? 2 : 1;
             wait = Wait(displayState, serverNow);
             rows = WaitingRows(rows);
@@ -1030,7 +1066,14 @@ app.MapPut("/meets/visual-review-meet", async (HttpRequest request) =>
 app.MapGet("/meets/visual-review-schedule/schedule", () =>
 {
     System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "schedule.json")))!;
-    SessionArrangement.Apply(root, sessionState);
+    bool isLate = sessionState is "late" or "late-estimate";
+    SessionArrangement.Apply(root, isLate ? "two" : sessionState);
+
+    if (isLate)
+    {
+        MoveSecondSession(root, isEstimate: sessionState == "late-estimate");
+    }
+
     return Results.Text(root.ToJsonString(), "application/json");
 });
 
