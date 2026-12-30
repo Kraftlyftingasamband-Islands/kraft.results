@@ -66,8 +66,8 @@ internal sealed class Participation : AggregateRoot
     // The group the lifter lifts in (DOMAIN.md § Groups and platforms); null until placed.
     public int? LiftingGroupId { get; private set; }
 
-    // Rack settings for the loaders (DOMAIN.md § Rack settings); null until given, the
-    // lift-off true unless turned down. Changed only through ChangeRackSettings.
+    // Rack settings for the loaders (DOMAIN.md § Rack settings); null until given, except
+    // the lift-off, which is true unless turned down. Changed only through ChangeRackSettings.
     public int? SquatRackHeight { get; private set; }
 
     public SquatRackPosition? SquatRackPosition { get; private set; }

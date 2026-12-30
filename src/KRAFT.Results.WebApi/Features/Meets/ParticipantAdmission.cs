@@ -94,8 +94,8 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
     }
 
     // Saves the participation with everything added to it, and attaches the registration. The given rack settings go on
-    // both, with the lift-off the registration has; without any, the participation gets the registration's. False, with nothing saved, when another request
-    // weighed the registration in first or withdrew it.
+    // both, with the lift-off the registration has; without any, the participation gets the registration's. False,
+    // with nothing saved, when another request weighed the registration in first or withdrew it.
     internal async Task<bool> SaveAsync(Participation participation, Nomination? nomination, LifterRackSettings? settings, CancellationToken cancellationToken)
     {
         if (nomination is null)
