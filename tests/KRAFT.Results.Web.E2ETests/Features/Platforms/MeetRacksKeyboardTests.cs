@@ -1,14 +1,6 @@
-using System.Globalization;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 
-using KRAFT.Results.Contracts.Athletes;
-using KRAFT.Results.Contracts.Meets;
-using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.Platforms;
-using KRAFT.Results.Contracts.Users;
-using KRAFT.Results.Tests.Shared;
 
 using Microsoft.Playwright;
 
@@ -29,56 +21,11 @@ public sealed class MeetRacksKeyboardTests(PlaywrightFixture fixture) : IAsyncLi
     private const string Blocks = nameof(RackSetting.BenchBlocksCm);
     private const string LiftOff = nameof(RackSetting.BenchLiftOff);
 
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private readonly MeetHeldToday _meet = new(fixture);
 
-#pragma warning disable CA5400 // Cert revocation check not needed in E2E tests
-    private readonly HttpClient _api = new(new HttpClientHandler
-    {
-        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
-    })
-    {
-        Timeout = TimeSpan.FromSeconds(30),
-    };
-#pragma warning restore CA5400
+    public async ValueTask InitializeAsync() => await _meet.LogInAsync();
 
-    private readonly List<string> _athleteSlugs = [];
-    private readonly List<Uri> _registrations = [];
-    private string? _meetSlug;
-
-    public async ValueTask InitializeAsync()
-    {
-        _api.BaseAddress = new Uri(fixture.ApiBaseUrl);
-        HttpResponseMessage login = await _api.PostAsJsonAsync("/users/login", new LoginCommand(TestSeedConstants.User.Username, TestSeedConstants.User.Password));
-        await EnsureAsync(login);
-        AuthenticatedResponse auth = (await login.Content.ReadFromJsonAsync<AuthenticatedResponse>())!;
-        _api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
-            if (_meetSlug is not null)
-            {
-                // A meet with registrations is not deleted.
-                foreach (Uri registration in _registrations)
-                {
-                    await EnsureAsync(await _api.PostAsJsonAsync($"{registration}/removal", new RemoveNominationCommand("Prófun lokið")));
-                }
-
-                await EnsureAsync(await _api.DeleteAsync(new Uri($"/meets/{_meetSlug}", UriKind.Relative)));
-            }
-
-            foreach (string slug in _athleteSlugs)
-            {
-                await EnsureAsync(await _api.DeleteAsync(new Uri($"/athletes/{slug}", UriKind.Relative)));
-            }
-        }
-        finally
-        {
-            _api.Dispose();
-        }
-    }
+    public async ValueTask DisposeAsync() => await _meet.DisposeAsync();
 
     [Fact]
     public async Task EnterAndShiftEnter_GoThroughTheHeightsAndPositionOfTwoLifters()
@@ -208,25 +155,6 @@ public sealed class MeetRacksKeyboardTests(PlaywrightFixture fixture) : IAsyncLi
         await Expect(search).ToHaveValueAsync(string.Empty);
     }
 
-    // Fails with the API's answer, so a broken setup says which step and why.
-    private static async Task EnsureAsync(HttpResponseMessage response)
-    {
-        if (!response.IsSuccessStatusCode)
-        {
-            string body = await response.Content.ReadAsStringAsync();
-            throw new InvalidOperationException($"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri?.AbsolutePath} answered {(int)response.StatusCode}: {body}");
-        }
-    }
-
-    private static string KennitalaFor(DateOnly dateOfBirth)
-    {
-        string middle = RandomNumberGenerator.GetInt32(0, 1000).ToString("D3", CultureInfo.InvariantCulture);
-        return $"{dateOfBirth.Day:D2}{dateOfBirth.Month:D2}{dateOfBirth.Year % 100:D2}{middle}9";
-    }
-
-    private static string Letters(int count) =>
-        new([.. Enumerable.Range(0, count).Select(_ => (char)('a' + RandomNumberGenerator.GetInt32(0, 26)))]);
-
     private static ILocator Field(IPage page, int row, string setting)
     {
         string control = setting switch
@@ -244,9 +172,9 @@ public sealed class MeetRacksKeyboardTests(PlaywrightFixture fixture) : IAsyncLi
     // The keys act once the page's script has loaded, which shows when Enter moves the cursor.
     private async Task OpenRacksAsync(IPage page)
     {
-        _meetSlug ??= await TodayMeetAsync();
+        await _meet.CreateAsync(lifters: 3, beforeTheDay: MoveLotThreeToASecondGroupAsync);
         await fixture.LoginAsync(page);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meetSlug}/racks");
+        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meet.Slug}/racks");
         await Expect(page.Locator("[data-rack-lifter]")).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         for (int i = 0; i < 50; i++)
@@ -266,7 +194,7 @@ public sealed class MeetRacksKeyboardTests(PlaywrightFixture fixture) : IAsyncLi
     }
 
     private async Task<RackSettings> SettingsAsync(int row) =>
-        (await _api.GetFromJsonAsync<MeetRacks>($"/meets/{_meetSlug}/preparation/racks"))!.Groups.Single(g => g.Number == 1).Lifters[row].Settings;
+        (await _meet.Api.GetFromJsonAsync<MeetRacks>($"/meets/{_meet.Slug}/preparation/racks"))!.Groups.Single(g => g.Number == 1).Lifters[row].Settings;
 
     private async Task WaitForSettingsAsync(int row, Func<RackSettings, bool> saved)
     {
@@ -283,80 +211,14 @@ public sealed class MeetRacksKeyboardTests(PlaywrightFixture fixture) : IAsyncLi
         throw new TimeoutException("The setting was not saved.");
     }
 
-    // Registers three lifters while registration is open, closes it, draws lots, puts lots 1 and 2 in group 1 and lot 3
-    // in group 2, then moves the meet to today.
-    private async Task<string> TodayMeetAsync()
+    // Lots 1 and 2 stay in group 1.
+    private async Task MoveLotThreeToASecondGroupAsync()
     {
-        HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
-        await EnsureAsync(club);
-        int clubId = int.Parse(club.Headers.Location!.ToString().TrimStart('/'), CultureInfo.InvariantCulture);
-
-        HttpResponseMessage created = await _api.PostAsJsonAsync("/meets", new CreateMeetCommand(
-            $"Pallmót {Letters(8)}",
-            Today.AddDays(30),
-            MeetTypeId: 1,
-            EndDate: Today.AddDays(30),
-            RegistrationOpensOn: Today.AddDays(-1),
-            AgeGroups: MeetAgeGroups.Open));
-        await EnsureAsync(created);
-        string meet = created.Headers.Location!.ToString().TrimStart('/');
-
-        // Known to the clean-up from here on, also when a later step fails.
-        _meetSlug = meet;
-
-        for (int i = 0; i < 3; i++)
-        {
-            string slug = await CreateLifterAsync(clubId);
-            NominationCandidateCheck check = (await _api.GetFromJsonAsync<NominationCandidateCheck>($"/meets/{meet}/nominations/check?athlete={slug}"))!;
-            NominationWeightCategoryOption weightCategory = check.Options.Single(o => o.Slug == "open").WeightCategories[0];
-            HttpResponseMessage registration = await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId));
-            await EnsureAsync(registration);
-            _registrations.Add(registration.Headers.Location!);
-        }
-
-        await MoveMeetAsync(meet, startsInDays: 10);
-        await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/lots", UriKind.Relative), null));
-        await EnsureAsync(await _api.PostAsync(new Uri($"/meets/{meet}/preparation/groups/proposal", UriKind.Relative), null));
-        await MoveLotThreeToASecondGroupAsync(meet);
-        await MoveMeetAsync(meet, startsInDays: 0);
-        return meet;
-    }
-
-    private async Task MoveLotThreeToASecondGroupAsync(string meet)
-    {
-        MeetPreparation proposed = (await _api.GetFromJsonAsync<MeetPreparation>($"/meets/{meet}/preparation"))!;
-        await EnsureAsync(await _api.PostAsJsonAsync($"/meets/{meet}/preparation/groups", new AddGroupCommand(proposed.Platforms[0].PlatformId)));
-        MeetPreparation preparation = (await _api.GetFromJsonAsync<MeetPreparation>($"/meets/{meet}/preparation"))!;
+        MeetPreparation proposed = (await _meet.Api.GetFromJsonAsync<MeetPreparation>($"/meets/{_meet.Slug}/preparation"))!;
+        await MeetHeldToday.EnsureAsync(await _meet.Api.PostAsJsonAsync($"/meets/{_meet.Slug}/preparation/groups", new AddGroupCommand(proposed.Platforms[0].PlatformId)));
+        MeetPreparation preparation = (await _meet.Api.GetFromJsonAsync<MeetPreparation>($"/meets/{_meet.Slug}/preparation"))!;
         List<PreparationGroup> groups = [.. preparation.Sessions.SelectMany(s => s.Groups)];
         string third = groups.SelectMany(g => g.Lifters).Single(l => l.LotNo == 3).AthleteSlug;
-        await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([third], groups.Single(g => g.Number == 2).GroupId)));
-    }
-
-    private async Task MoveMeetAsync(string meet, int startsInDays)
-    {
-        MeetDetails details = (await _api.GetFromJsonAsync<MeetDetails>($"/meets/{meet}"))!;
-        UpdateMeetCommand command = new(
-            details.Title,
-            Today.AddDays(startsInDays),
-            details.MeetTypeId,
-            EndDate: Today.AddDays(startsInDays),
-            RegistrationOpensOn: Today.AddDays(startsInDays - 30),
-            AgeGroups: details.AgeGroups);
-        await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}", command));
-    }
-
-    // An adult lifter of the club for two years, with a kennitala that matches the date of birth.
-    private async Task<string> CreateLifterAsync(int clubId)
-    {
-        DateOnly born = new DateOnly(1970, 1, 1).AddDays(RandomNumberGenerator.GetInt32(0, 25 * 365));
-        string firstName = $"Pall{Letters(6)}";
-        string lastName = $"Lyftari{Letters(6)}";
-        CreateAthleteCommand command = new(firstName, lastName, TestSeedConstants.Country.Code, clubId, born, "m", Today.AddYears(-2));
-        await EnsureAsync(await _api.PostAsJsonAsync("/athletes", command));
-        List<AthleteSummary> athletes = (await _api.GetFromJsonAsync<List<AthleteSummary>>("/athletes"))!;
-        string slug = athletes.First(a => a.Name == $"{firstName} {lastName}").Slug!;
-        _athleteSlugs.Add(slug);
-        await EnsureAsync(await _api.PutAsJsonAsync($"/athletes/{slug}/kennitala", new SetAthleteKennitalaCommand(KennitalaFor(born))));
-        return slug;
+        await MeetHeldToday.EnsureAsync(await _meet.Api.PutAsJsonAsync($"/meets/{_meet.Slug}/preparation/lifters/group", new MoveLiftersCommand([third], groups.Single(g => g.Number == 2).GroupId)));
     }
 }

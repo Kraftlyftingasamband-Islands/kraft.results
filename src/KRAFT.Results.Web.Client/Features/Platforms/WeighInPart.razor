@@ -2,80 +2,97 @@
 @using KRAFT.Results.Contracts.Platforms
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Entry
 
+@implements IAsyncDisposable
+
 @inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
 
-@if (_loadError is not null)
-{
-    <p class="wi-error" role="alert">@_loadError</p>
-}
-else if (_weighIn is null)
-{
-    <p class="wi-muted">Sæki vigtun...</p>
-}
-else
-{
-    IReadOnlyList<WeighInLifter> lifters = SelectedLifters;
+@* The keys and the focus run in WeighInPart.razor.js, on this element, which is there from the first render. *@
+<div @ref="_root">
+    @if (_loadError is not null)
+    {
+        <p class="wi-error" role="alert">@_loadError</p>
+    }
+    else if (_weighIn is null)
+    {
+        <p class="wi-muted">Sæki vigtun...</p>
+    }
+    else
+    {
+        IReadOnlyList<WeighInLifter> lifters = SelectedLifters;
 
-    <div class="wi-header">
-        <h2>@Heading</h2>
-        <span class="wi-muted">@lifters.Count(l => l.ParticipationId is not null) af @lifters.Count vigtaðir, í röð eftir rásnúmeri</span>
-        <span class="wi-spacer"></span>
-        <div class="wi-groups" role="group" aria-label="Holl">
-            @foreach (WeighInGroup group in _weighIn.Groups)
+        <div class="wi-header">
+            <h2>@Heading</h2>
+            <span class="wi-muted">@lifters.Count(l => l.ParticipationId is not null) af @lifters.Count vigtaðir, í röð eftir rásnúmeri</span>
+            <span class="wi-spacer"></span>
+            <div class="wi-groups" role="group" aria-label="Holl">
+                @foreach (WeighInGroup group in _weighIn.Groups)
+                {
+                    <button type="button" class="wi-btn wi-btn--quiet" aria-pressed="@(_selectedGroupId == group.GroupId ? "true" : "false")"
+                            disabled="@_busy" @onclick="() => Select(group.GroupId)">Holl @group.Number</button>
+                }
+                @if (_weighIn.Unplaced.Count > 0)
+                {
+                    <button type="button" class="wi-btn wi-btn--quiet" aria-pressed="@(_selectedGroupId is null ? "true" : "false")"
+                            disabled="@_busy" @onclick="() => Select(null)">Án holls</button>
+                }
+            </div>
+        </div>
+
+        <div class="wi-card">
+            @if (lifters.Count == 0)
             {
-                <button type="button" class="wi-btn wi-btn--quiet" aria-pressed="@(_selectedGroupId == group.GroupId ? "true" : "false")"
-                        @onclick="() => Select(group.GroupId)">Holl @group.Number</button>
+                <p class="wi-empty wi-muted">Enginn keppandi.</p>
             }
-            @if (_weighIn.Unplaced.Count > 0)
+            @foreach (WeighInLifter lifter in lifters)
             {
-                <button type="button" class="wi-btn wi-btn--quiet" aria-pressed="@(_selectedGroupId is null ? "true" : "false")"
-                        @onclick="() => Select(null)">Án holls</button>
+                if (_form is not null && _form.AthleteSlug == lifter.AthleteSlug)
+                {
+                    @EditRow(lifter, _form)
+                }
+                else
+                {
+                    <div class="wi-row">
+                        <span class="wi-lot">@LotText(lifter)</span>
+                        <div>
+                            <b class="wi-name">@lifter.Name</b>
+                            <div class="wi-info">@Info(lifter)</div>
+                        </div>
+                        @if (lifter.ParticipationId is null)
+                        {
+                            <button type="button" class="wi-btn wi-btn--quiet" data-wi-row="@lifter.AthleteSlug" disabled="@_busy" @onclick="() => Open(lifter)">Vigta</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="wi-link" data-wi-row="@lifter.AthleteSlug" disabled="@_busy" @onclick="() => Open(lifter)">Breyta</button>
+                        }
+                    </div>
+                }
             }
         </div>
-    </div>
-
-    <div class="wi-card">
-        @if (lifters.Count == 0)
-        {
-            <p class="wi-empty wi-muted">Enginn keppandi.</p>
-        }
-        @foreach (WeighInLifter lifter in lifters)
-        {
-            if (_form is not null && _form.AthleteSlug == lifter.AthleteSlug)
-            {
-                @EditRow(lifter, _form)
-            }
-            else
-            {
-                <div class="wi-row">
-                    <span class="wi-lot">@LotText(lifter)</span>
-                    <div>
-                        <b class="wi-name">@lifter.Name</b>
-                        <div class="wi-info">@Info(lifter)</div>
-                    </div>
-                    @if (lifter.ParticipationId is null)
-                    {
-                        <button type="button" class="wi-btn wi-btn--quiet" disabled="@_busy" @onclick="() => Open(lifter)">Vigta</button>
-                    }
-                    else
-                    {
-                        <button type="button" class="wi-link" disabled="@_busy" @onclick="() => Open(lifter)">Breyta</button>
-                    }
-                </div>
-            }
-        }
-    </div>
-}
+    }
+</div>
 
 @code {
     private const string LoadFailed = "Ekki tókst að sækja vigtunina.";
+    private const string MessageId = "wi-field-error";
 
+    private ElementReference _root;
     private MeetWeighIn? _weighIn;
     private string? _loadError;
     private int? _selectedGroupId;
     private WeighInForm? _form;
-    private string? _error;
+    private WeighInProblem? _problem;
     private bool _busy;
+
+    // How many saves have been answered. The script compares it to know whether the one it asked for is still running.
+    private int _answered;
+
+    // The focus to move once the render that opens or closes a form is in the page and the script has loaded.
+    private (string Function, object?[] Arguments)? _focus;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _keys;
+    private bool _disposed;
 
     [Parameter]
     [EditorRequired]
@@ -93,42 +110,91 @@ else
             ? _weighIn!.Groups.FirstOrDefault(g => g.GroupId == id)?.Lifters ?? []
             : _weighIn!.Unplaced;
 
+    private IEnumerable<(WeighInField Field, string Label)> Fields =>
+        _weighIn!.Disciplines
+            .Select(lift => (new WeighInField(lift), $"{LiftName(lift)}, opnun"))
+            .Prepend((WeighInField.BodyWeight, "Líkamsþyngd"));
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await ReleaseAsync();
+    }
+
     protected override async Task OnParametersSetAsync()
     {
+        Close();
         await LoadAsync();
         _selectedGroupId = _weighIn?.Groups.FirstOrDefault()?.GroupId;
+
+        if (_loadError is null && _weighIn is not null)
+        {
+            OpenFirstUnweighed();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./Features/Platforms/WeighInPart.razor.js");
+
+            if (!_disposed)
+            {
+                _keys = await _module.InvokeAsync<IJSObjectReference>("attach", _root);
+            }
+
+            // Disposed while the script was still loading.
+            if (_disposed)
+            {
+                await ReleaseAsync();
+            }
+        }
+
+        if (_focus is (string function, object?[] arguments) && _keys is not null)
+        {
+            _focus = null;
+            await _keys.InvokeVoidAsync(function, arguments);
+        }
     }
 
     private RenderFragment EditRow(WeighInLifter lifter, WeighInForm form) =>
-        @<form class="wi-row wi-row--editing wi-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        @<form class="wi-row wi-row--editing wi-form" @key="form.AthleteSlug" data-answered="@_answered"
+               @onsubmit="() => SaveAsync(form)" @onsubmit:preventDefault>
             <span class="wi-lot">@LotText(lifter)</span>
-            <div>
+            <div class="wi-lifter">
                 <b class="wi-name">@lifter.Name</b>
                 <div class="wi-info">@lifter.ClassLabel</div>
             </div>
-            <div class="wi-row-actions">
-                <button type="submit" class="wi-btn" disabled="@_busy">Skrá vigtun</button>
-                <button type="button" class="wi-link" @onclick="Close">Hætta við</button>
-            </div>
             <div class="wi-fields">
-                <label>
-                    Líkamsþyngd
-                    <input class="wi-input" inputmode="decimal" aria-label="Líkamsþyngd" @bind="form.BodyWeight" />
-                </label>
-                @foreach (Discipline discipline in _weighIn!.Disciplines)
+                @foreach ((WeighInField field, string label) in Fields)
                 {
-                    Discipline lift = discipline;
+                    bool atFault = _problem?.Field == field;
                     <label>
-                        @LiftName(lift), opnun
-                        <input class="wi-input" inputmode="decimal" aria-label="@($"{LiftName(lift)}, opnun")"
-                               value="@form.Openers.GetValueOrDefault(lift)" @onchange="e => form.Openers[lift] = e.Value?.ToString() ?? string.Empty" />
+                        @label
+                        <input class="wi-input" inputmode="decimal" aria-label="@label" data-wi-field="@field.Name" readonly="@_busy"
+                               aria-invalid="@(atFault ? "true" : null)" aria-describedby="@(atFault ? MessageId : null)"
+                               @bind:get="form.Text(field)" @bind:set="text => Type(form, field, text)" />
+                        @if (atFault)
+                        {
+                            <span id="@MessageId" class="wi-field-error" role="alert">@_problem!.Message</span>
+                        }
                     </label>
                 }
             </div>
-            @if (_error is not null)
+            @if (_problem is { Field: null })
             {
-                <p class="wi-error" role="alert">@_error</p>
+                <p class="wi-error" role="alert">@_problem.Message</p>
             }
+            <div class="wi-actions">
+                <button type="submit" class="wi-btn" aria-disabled="@(_busy ? "true" : null)">Skrá vigtun</button>
+                <button type="button" class="wi-link" aria-disabled="@(_busy ? "true" : null)" @onclick="() => Cancel(form)">Hætta við</button>
+                <p class="wi-hints">
+                    <span><kbd>Enter</kbd> næsti reitur</span>
+                    <span><kbd>Shift</kbd> <kbd>Enter</kbd> fyrri reitur</span>
+                    <span><kbd>Ctrl</kbd> <kbd>Enter</kbd> skrá vigtun</span>
+                </p>
+            </div>
         </form>;
 
     private static string LotText(WeighInLifter lifter) =>
@@ -157,20 +223,65 @@ else
 
     private void Select(int? groupId)
     {
+        if (_busy)
+        {
+            return;
+        }
+
         _selectedGroupId = groupId;
         Close();
+        OpenFirstUnweighed();
     }
 
     private void Open(WeighInLifter lifter)
     {
+        if (_busy)
+        {
+            return;
+        }
+
         _form = WeighInForm.From(lifter);
-        _error = null;
+        _problem = null;
+        _focus = ("focusField", [WeighInField.BodyWeight.Name]);
+    }
+
+    private void OpenFirstUnweighed()
+    {
+        if (SelectedLifters.FirstOrDefault(l => l.ParticipationId is null) is WeighInLifter lifter)
+        {
+            Open(lifter);
+        }
+    }
+
+    private void Cancel(WeighInForm form)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        Close();
+        _focus = ("focusRow", [form.AthleteSlug]);
     }
 
     private void Close()
     {
         _form = null;
-        _error = null;
+        _problem = null;
+        _focus = null;
+    }
+
+    // A message under a field stays until that field holds other text than the text that was refused.
+    private void Type(WeighInForm form, WeighInField field, string? text)
+    {
+        string typed = text ?? string.Empty;
+
+        if (_problem?.Field == field && typed != form.Text(field))
+        {
+            _problem = null;
+        }
+
+        form.Type(field, typed);
     }
 
     private async Task LoadAsync()
@@ -189,26 +300,32 @@ else
 
             _loadError = PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed);
         }
-        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
             _loadError = LoadFailed;
         }
     }
 
-    // Nothing is saved while a field is wrong, and a refused weigh-in keeps everything typed.
-    private async Task SaveAsync()
+    // Nothing is saved while a field is wrong, and a refused weigh-in keeps everything typed. A submit still on its way
+    // from a form that has since closed saves nothing.
+    private async Task SaveAsync(WeighInForm form)
     {
-        WeighInForm form = _form!;
-        (WeighInCommand? command, string? problem) = form.ToCommand(_weighIn!.Disciplines);
+        if (_busy || form != _form)
+        {
+            return;
+        }
+
+        (WeighInCommand? command, WeighInProblem? problem) = form.ToCommand(_weighIn!.Disciplines);
 
         if (command is null)
         {
-            _error = problem;
+            _answered++;
+            Refuse(problem!);
             return;
         }
 
         _busy = true;
-        _error = null;
+        _problem = null;
 
         try
         {
@@ -216,20 +333,87 @@ else
 
             if (response.IsSuccessStatusCode)
             {
-                _form = null;
                 await LoadAsync();
+                _busy = false;
+                MoveOn(form);
                 return;
             }
 
-            _error = WeighInMessages.ForCode(await EntryText.ReadErrorCodeAsync(response), command.BodyWeight, form.RegisteredClass);
+            Refuse(WeighInMessages.ForCode(await EntryText.ReadErrorCodeAsync(response), command.BodyWeight, form.RegisteredClass));
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            _error = PreparationMessages.SaveFailed;
+            Refuse(new WeighInProblem(PreparationMessages.SaveFailed, null));
         }
         finally
         {
             _busy = false;
+            _answered++;
+        }
+    }
+
+    private void Refuse(WeighInProblem problem)
+    {
+        _problem = problem;
+
+        if (problem.Field is WeighInField field)
+        {
+            _focus = ("focusField", [field.Name]);
+        }
+    }
+
+    // An unweighed lifter is followed by the next unweighed one after them in the list just read, going round once.
+    private void MoveOn(WeighInForm saved)
+    {
+        Close();
+
+        if (_loadError is not null)
+        {
+            return;
+        }
+
+        if (saved.WasWeighed)
+        {
+            _focus = ("focusRow", [saved.AthleteSlug]);
+            return;
+        }
+
+        List<WeighInLifter> lifters = [.. SelectedLifters];
+        int after = lifters.FindIndex(l => l.AthleteSlug == saved.AthleteSlug) + 1;
+        WeighInLifter? next = lifters.Skip(after).Concat(lifters.Take(after)).FirstOrDefault(l => l.ParticipationId is null);
+
+        if (next is null)
+        {
+            _focus = ("focusGroup", []);
+            return;
+        }
+
+        Open(next);
+    }
+
+    private async Task ReleaseAsync()
+    {
+        IJSObjectReference? keys = _keys;
+        IJSObjectReference? module = _module;
+        _keys = null;
+        _module = null;
+
+        try
+        {
+            if (keys is not null)
+            {
+                await keys.InvokeVoidAsync("dispose");
+                await keys.DisposeAsync();
+            }
+
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, and the page with it.
         }
     }
 }
