@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Platforms.PublishSchedule;
 
-// The schedule is public once published (DOMAIN.md § Schedule). Empty groups are hidden, so they need no times.
+// The schedule is public once published (DOMAIN.md § Schedule). Empty groups are hidden, so a session of
+// empty groups needs no time.
 internal sealed class PublishScheduleHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
     public async Task<Result> Publish(string slug, CancellationToken cancellationToken)
@@ -32,16 +33,11 @@ internal sealed class PublishScheduleHandler(ResultsDbContext dbContext, IHttpCo
             PreparationErrors.Changed,
             async () =>
             {
-                List<LiftingGroup> groups = await dbContext.Set<LiftingGroup>()
-                    .AsNoTracking()
-                    .Where(g => g.MeetId == meet.MeetId)
-                    .ToListAsync(cancellationToken);
+                MeetTimetable timetable = await MeetTimetable.LoadAsync(dbContext, meet.MeetId, meet.Lifts, cancellationToken);
 
-                HashSet<int?> groupsWithLifters = [.. (await PreparationLifters.ReadAsync(dbContext, meet.MeetId, cancellationToken)).Select(l => l.LiftingGroupId)];
-
-                if (groups.Any(g => groupsWithLifters.Contains(g.LiftingGroupId) && !g.HasAllTimes))
+                if (timetable.LacksATimeForLifters)
                 {
-                    return PreparationErrors.GroupWithoutTime;
+                    return PreparationErrors.SessionWithoutWeighIn;
                 }
 
                 Meet tracked = await dbContext.Set<Meet>().FirstAsync(m => m.MeetId == meet.MeetId, cancellationToken);

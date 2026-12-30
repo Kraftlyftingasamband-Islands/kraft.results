@@ -1,7 +1,8 @@
 namespace KRAFT.Results.Contracts.Platforms;
 
-// "Holl og tímar" at /meets/{slug}/prepare. Groups are in group order; Unplaced lists lifters without a group
-// ("Án holls"). SchedulePublishedAt is null while the schedule is not public; ExpectedEnd is null until a group has a start.
+// "Holl og tímar" at /meets/{slug}/prepare. Sessions are in lifting order; Unplaced lists lifters without a group
+// ("Án holls"). Days are the meet's days. SchedulePublishedAt is null while the schedule is not public; ExpectedEnd, the
+// latest of the sessions', is null until a session has a weigh-in start.
 public sealed record class MeetPreparation(
     string MeetSlug,
     string MeetTitle,
@@ -11,9 +12,9 @@ public sealed record class MeetPreparation(
     bool HasDrawnLots,
     bool CanDrawLots,
     IReadOnlyList<PreparationPlatform> Platforms,
-    IReadOnlyList<PreparationGroup> Groups,
+    IReadOnlyList<PreparationSession> Sessions,
     IReadOnlyList<PreparationLifter> Unplaced,
-    DateOnly StartDate,
+    IReadOnlyList<DateOnly> Days,
     DateTime? SchedulePublishedAt,
     DateTime? ScheduleUpdatedAt,
     DateTime? ExpectedEnd);

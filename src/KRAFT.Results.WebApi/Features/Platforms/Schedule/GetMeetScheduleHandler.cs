@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace KRAFT.Results.WebApi.Features.Platforms.Schedule;
 
 // The meet page's "Dagskrá" (DOMAIN.md § Schedule). Groups list the same rows as "Skráðir keppendur", also once the meet
-// has results; empty groups are hidden.
+// has results; empty groups are hidden, and so are sessions with none left.
 internal sealed class GetMeetScheduleHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
     public async Task<Result<MeetSchedule>> Handle(string slug, CancellationToken cancellationToken)
@@ -46,26 +46,53 @@ internal sealed class GetMeetScheduleHandler(ResultsDbContext dbContext, IHttpCo
             .OrderBy(g => g.Number)
             .ToListAsync(cancellationToken);
 
+        List<LiftingSession> sessions = await dbContext.Set<LiftingSession>()
+            .AsNoTracking()
+            .Where(s => s.MeetId == meet.MeetId)
+            .OrderBy(s => s.Number)
+            .ToListAsync(cancellationToken);
+
         HashSet<int> groupIds = [.. groups.Select(g => g.LiftingGroupId)];
         ILookup<int?, MeetRegisteredLifter> lifterByGroup = lifters.ToLookup<RegisteredLifterEntry, int?, MeetRegisteredLifter>(
             e => e.LiftingGroupId is int id && groupIds.Contains(id) ? id : null,
             e => e.Lifter);
         List<MeetRegisteredLifter> everyone = [.. lifters.Select(e => e.Lifter)];
 
-        List<MeetScheduleGroup> scheduled = groups
-            .Where(g => lifterByGroup[g.LiftingGroupId].Any())
-            .Select(g =>
-            {
-                List<MeetRegisteredLifter> inGroup = [.. lifterByGroup[g.LiftingGroupId]];
-                return new MeetScheduleGroup(g.Number, platformNumbers[g.PlatformId], g.DayPart, GroupDescription.For(inGroup, everyone), g.Times, inGroup);
-            })
-            .ToList();
+        Dictionary<int, int> liftersByGroup = groups.ToDictionary(g => g.LiftingGroupId, g => lifterByGroup[g.LiftingGroupId].Count());
+        MeetTimetable timetable = new(sessions, groups, liftersByGroup, meet.Category.GetDisciplines().Count);
 
         return new MeetSchedule(
             meet.SchedulePublishedAt,
             meet.ScheduleUpdatedAt,
             platformNumbers.Count,
-            scheduled,
+            meet.Days.ToList(),
+            sessions.Select(ToSession).Where(s => s.Groups.Count > 0).ToList(),
             [.. lifterByGroup[null]]);
+
+        MeetScheduleSession ToSession(LiftingSession session)
+        {
+            SessionTimes? times = timetable.For(session);
+
+            return new MeetScheduleSession(
+                session.LiftingSessionId,
+                session.Number,
+                session.Day,
+                times?.WeighInFrom,
+                times is { IsSuggested: true },
+                times?.WeighInTo,
+                times?.StartsAt,
+                times?.ExpectedEnd,
+                [
+                    .. groups
+                        .Where(g => g.LiftingSessionId == session.LiftingSessionId && lifterByGroup[g.LiftingGroupId].Any())
+                        .Select(g => ToGroup(g, times)),
+                ]);
+        }
+
+        MeetScheduleGroup ToGroup(LiftingGroup group, SessionTimes? times)
+        {
+            List<MeetRegisteredLifter> inGroup = [.. lifterByGroup[group.LiftingGroupId]];
+            return new MeetScheduleGroup(group.Number, platformNumbers[group.PlatformId], GroupDescription.For(inGroup, everyone), times?.EstimatedStartOf(group), inGroup);
+        }
     }
 }

@@ -45,21 +45,29 @@ internal static class PreparationErrors
         ErrorCodes.PreparationPlatformNotEmpty,
         "Only a platform without groups can be removed.");
 
-    internal static readonly Error DayPartUnknown = new(
-        ErrorCodes.PreparationDayPartUnknown,
-        "The part of the day must be the first or the second.");
+    internal static readonly Error SessionNotFound = new(
+        ErrorCodes.PreparationSessionNotFound,
+        "The session was not found in the meet.");
 
-    internal static readonly Error TimesReversed = new(
-        ErrorCodes.PreparationTimesReversed,
-        "A weigh-in must end after it starts.");
+    internal static readonly Error SessionFull = new(
+        ErrorCodes.PreparationSessionFull,
+        "The session already has three groups on the platform.");
+
+    internal static readonly Error DayOutsideMeet = new(
+        ErrorCodes.PreparationDayOutsideMeet,
+        "A session must be on one of the meet's days.");
+
+    internal static readonly Error SessionsOutOfOrder = new(
+        ErrorCodes.PreparationSessionsOutOfOrder,
+        "A session's weigh-in must start after that of the session before it and before that of the session after it.");
 
     internal static readonly Error ScheduleRegistrationOpen = new(
         ErrorCodes.PreparationRegistrationOpen,
         "The schedule is published once registration has closed.");
 
-    internal static readonly Error GroupWithoutTime = new(
-        ErrorCodes.PreparationGroupWithoutTime,
-        "Every group with lifters needs its start and weigh-in times before the schedule is published.");
+    internal static readonly Error SessionWithoutWeighIn = new(
+        ErrorCodes.PreparationSessionWithoutWeighIn,
+        "Every session with lifters needs a weigh-in start before the schedule is published.");
 
     internal static readonly Error ScheduleNotPublished = new(
         ErrorCodes.ScheduleNotPublished,

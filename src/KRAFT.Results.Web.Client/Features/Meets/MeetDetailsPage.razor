@@ -387,7 +387,7 @@
         : _ => { };
 
     private static DateTime? FirstStart(MeetSchedule? schedule) =>
-        schedule?.Groups.Select(g => g.Times.StartsAt).Where(s => s is not null).Min();
+        schedule?.Sessions.Min(s => s.StartsAt);
 
     private static bool ListsRegisteredLifters(MeetPageState state) =>
         state is MeetPageState.Registrations or MeetPageState.RegistrationOpenForAdmin;

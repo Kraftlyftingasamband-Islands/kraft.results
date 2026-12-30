@@ -1,3 +1,3 @@
 namespace KRAFT.Results.Contracts.Platforms;
 
-public sealed record class PlatformPosition(int GroupNumber, DayPart DayPart, Discipline Discipline, short Round);
+public sealed record class PlatformPosition(int GroupNumber, int SessionNumber, Discipline Discipline, short Round);

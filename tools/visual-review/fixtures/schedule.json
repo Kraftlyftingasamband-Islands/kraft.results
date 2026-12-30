@@ -2,576 +2,581 @@
   "publishedAt": "2027-04-19T10:00:00",
   "updatedAt": "2027-04-20T14:05:00",
   "platformCount": 1,
-  "groups": [
+  "days": [
+    "2027-04-24"
+  ],
+  "sessions": [
     {
+      "sessionId": 1,
       "number": 1,
-      "platformNumber": 1,
-      "dayPart": 0,
-      "description": "Allar konur og karlar 66–74 kg",
-      "times": {
-        "startsAt": "2027-04-24T11:00:00",
-        "weighInFrom": "2027-04-24T09:00:00",
-        "weighInTo": "2027-04-24T10:30:00"
-      },
-      "lifters": [
+      "day": "2027-04-24",
+      "weighInFrom": "2027-04-24T09:00:00",
+      "isWeighInSuggested": false,
+      "weighInTo": "2027-04-24T10:30:00",
+      "startsAt": "2027-04-24T11:00:00",
+      "expectedEnd": "2027-04-24T15:50:00",
+      "groups": [
         {
-          "athlete": "Alda Sif Geirsdóttir",
-          "athleteSlug": "alda-sif-geirsdóttir",
-          "gender": "Konur",
-          "yearOfBirth": 1990,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "57",
-          "weightCategoryMaxWeight": 57,
-          "club": "Stjarnan",
-          "clubLogoImageFilename": "stjarnan.png",
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 300.0,
-            "year": null
-          }
+          "number": 1,
+          "platformNumber": 1,
+          "description": "Allar konur og karlar 66–74 kg",
+          "estimatedStart": null,
+          "lifters": [
+            {
+              "athlete": "Alda Sif Geirsdóttir",
+              "athleteSlug": "alda-sif-geirsdóttir",
+              "gender": "Konur",
+              "yearOfBirth": 1990,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "57",
+              "weightCategoryMaxWeight": 57,
+              "club": "Stjarnan",
+              "clubLogoImageFilename": "stjarnan.png",
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 300.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Bergdís Ólafsdóttir",
+              "athleteSlug": "bergdís-ólafsdóttir",
+              "gender": "Konur",
+              "yearOfBirth": 1991,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "57",
+              "weightCategoryMaxWeight": 57,
+              "club": "Ármann",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 317.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Diljá Rós Hauksdóttir",
+              "athleteSlug": "diljá-rós-hauksdóttir",
+              "gender": "Konur",
+              "yearOfBirth": 1992,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "63",
+              "weightCategoryMaxWeight": 63,
+              "club": "Breiðablik",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 334.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Edda Björk Jónsdóttir",
+              "athleteSlug": "edda-björk-jónsdóttir",
+              "gender": "Konur",
+              "yearOfBirth": 1993,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "63",
+              "weightCategoryMaxWeight": 63,
+              "club": "Massi",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 351.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Freyja Pálsdóttir",
+              "athleteSlug": "freyja-pálsdóttir",
+              "gender": "Konur",
+              "yearOfBirth": 1994,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "69",
+              "weightCategoryMaxWeight": 69,
+              "club": "Stjarnan",
+              "clubLogoImageFilename": "stjarnan.png",
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 368.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Gréta Snorradóttir",
+              "athleteSlug": "gréta-snorradóttir",
+              "gender": "Konur",
+              "yearOfBirth": 1995,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "69",
+              "weightCategoryMaxWeight": 69,
+              "club": "Ármann",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 385.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Heiða Karlsdóttir",
+              "athleteSlug": "heiða-karlsdóttir",
+              "gender": "Konur",
+              "yearOfBirth": 1996,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "76",
+              "weightCategoryMaxWeight": 76,
+              "club": "Breiðablik",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 402.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Andri Steinarsson",
+              "athleteSlug": "andri-steinarsson",
+              "gender": "Karlar",
+              "yearOfBirth": 1997,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "66",
+              "weightCategoryMaxWeight": 66,
+              "club": "Massi",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 419.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Birkir Hauksson",
+              "athleteSlug": "birkir-hauksson",
+              "gender": "Karlar",
+              "yearOfBirth": 1998,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "66",
+              "weightCategoryMaxWeight": 66,
+              "club": "Stjarnan",
+              "clubLogoImageFilename": "stjarnan.png",
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 436.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Dagur Elíasson",
+              "athleteSlug": "dagur-elíasson",
+              "gender": "Karlar",
+              "yearOfBirth": 1999,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "66",
+              "weightCategoryMaxWeight": 66,
+              "club": "Ármann",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 453.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Hákon Leifsson",
+              "athleteSlug": "hákon-leifsson",
+              "gender": "Karlar",
+              "yearOfBirth": 2000,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "74",
+              "weightCategoryMaxWeight": 74,
+              "club": "Breiðablik",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 470.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Fannar Gíslason",
+              "athleteSlug": "fannar-gíslason",
+              "gender": "Karlar",
+              "yearOfBirth": 2001,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "74",
+              "weightCategoryMaxWeight": 74,
+              "club": "Massi",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 487.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Jökull Pálsson",
+              "athleteSlug": "jökull-pálsson",
+              "gender": "Karlar",
+              "yearOfBirth": 1990,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "74",
+              "weightCategoryMaxWeight": 74,
+              "club": "Stjarnan",
+              "clubLogoImageFilename": "stjarnan.png",
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 504.0,
+                "year": null
+              }
+            }
+          ]
         },
         {
-          "athlete": "Bergdís Ólafsdóttir",
-          "athleteSlug": "bergdís-ólafsdóttir",
-          "gender": "Konur",
-          "yearOfBirth": 1991,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "57",
-          "weightCategoryMaxWeight": 57,
-          "club": "Ármann",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 317.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Diljá Rós Hauksdóttir",
-          "athleteSlug": "diljá-rós-hauksdóttir",
-          "gender": "Konur",
-          "yearOfBirth": 1992,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "63",
-          "weightCategoryMaxWeight": 63,
-          "club": "Breiðablik",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 334.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Edda Björk Jónsdóttir",
-          "athleteSlug": "edda-björk-jónsdóttir",
-          "gender": "Konur",
-          "yearOfBirth": 1993,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "63",
-          "weightCategoryMaxWeight": 63,
-          "club": "Massi",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 351.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Freyja Pálsdóttir",
-          "athleteSlug": "freyja-pálsdóttir",
-          "gender": "Konur",
-          "yearOfBirth": 1994,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "69",
-          "weightCategoryMaxWeight": 69,
-          "club": "Stjarnan",
-          "clubLogoImageFilename": "stjarnan.png",
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 368.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Gréta Snorradóttir",
-          "athleteSlug": "gréta-snorradóttir",
-          "gender": "Konur",
-          "yearOfBirth": 1995,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "69",
-          "weightCategoryMaxWeight": 69,
-          "club": "Ármann",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 385.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Heiða Karlsdóttir",
-          "athleteSlug": "heiða-karlsdóttir",
-          "gender": "Konur",
-          "yearOfBirth": 1996,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "76",
-          "weightCategoryMaxWeight": 76,
-          "club": "Breiðablik",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 402.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Andri Steinarsson",
-          "athleteSlug": "andri-steinarsson",
-          "gender": "Karlar",
-          "yearOfBirth": 1997,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "66",
-          "weightCategoryMaxWeight": 66,
-          "club": "Massi",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 419.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Birkir Hauksson",
-          "athleteSlug": "birkir-hauksson",
-          "gender": "Karlar",
-          "yearOfBirth": 1998,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "66",
-          "weightCategoryMaxWeight": 66,
-          "club": "Stjarnan",
-          "clubLogoImageFilename": "stjarnan.png",
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 436.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Dagur Elíasson",
-          "athleteSlug": "dagur-elíasson",
-          "gender": "Karlar",
-          "yearOfBirth": 1999,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "66",
-          "weightCategoryMaxWeight": 66,
-          "club": "Ármann",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 453.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Hákon Leifsson",
-          "athleteSlug": "hákon-leifsson",
-          "gender": "Karlar",
-          "yearOfBirth": 2000,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "74",
-          "weightCategoryMaxWeight": 74,
-          "club": "Breiðablik",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 470.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Fannar Gíslason",
-          "athleteSlug": "fannar-gíslason",
-          "gender": "Karlar",
-          "yearOfBirth": 2001,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "74",
-          "weightCategoryMaxWeight": 74,
-          "club": "Massi",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 487.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Jökull Pálsson",
-          "athleteSlug": "jökull-pálsson",
-          "gender": "Karlar",
-          "yearOfBirth": 1990,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "74",
-          "weightCategoryMaxWeight": 74,
-          "club": "Stjarnan",
-          "clubLogoImageFilename": "stjarnan.png",
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 504.0,
-            "year": null
-          }
-        }
-      ]
-    },
-    {
-      "number": 2,
-      "platformNumber": 1,
-      "dayPart": 0,
-      "description": "Karlar 83–120+ kg",
-      "times": {
-        "startsAt": "2027-04-24T11:45:00",
-        "weighInFrom": "2027-04-24T09:00:00",
-        "weighInTo": "2027-04-24T10:30:00"
-      },
-      "lifters": [
-        {
-          "athlete": "Kjartan Orri Bjarkason",
-          "athleteSlug": "kjartan-orri-bjarkason",
-          "gender": "Karlar",
-          "yearOfBirth": 1991,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "83",
-          "weightCategoryMaxWeight": 83,
-          "club": "Ármann",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 521.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Logi Sverrisson",
-          "athleteSlug": "logi-sverrisson",
-          "gender": "Karlar",
-          "yearOfBirth": 1992,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "83",
-          "weightCategoryMaxWeight": 83,
-          "club": "Breiðablik",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 538.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Magni Þórarinsson",
-          "athleteSlug": "magni-þórarinsson",
-          "gender": "Karlar",
-          "yearOfBirth": 1993,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "83",
-          "weightCategoryMaxWeight": 83,
-          "club": "Massi",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 305.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Nökkvi Rúnarsson",
-          "athleteSlug": "nökkvi-rúnarsson",
-          "gender": "Karlar",
-          "yearOfBirth": 1994,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "83",
-          "weightCategoryMaxWeight": 83,
-          "club": "Stjarnan",
-          "clubLogoImageFilename": "stjarnan.png",
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 322.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Ólafur Breki Jónasson",
-          "athleteSlug": "ólafur-breki-jónasson",
-          "gender": "Karlar",
-          "yearOfBirth": 1995,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "93",
-          "weightCategoryMaxWeight": 93,
-          "club": "Ármann",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 339.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Tómas Ingi Hilmarsson",
-          "athleteSlug": "tómas-ingi-hilmarsson",
-          "gender": "Karlar",
-          "yearOfBirth": 1996,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "93",
-          "weightCategoryMaxWeight": 93,
-          "club": "Breiðablik",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 356.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Úlfur Atlason",
-          "athleteSlug": "úlfur-atlason",
-          "gender": "Karlar",
-          "yearOfBirth": 1997,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "93",
-          "weightCategoryMaxWeight": 93,
-          "club": "Massi",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 373.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Sindri Viðarsson",
-          "athleteSlug": "sindri-viðarsson",
-          "gender": "Karlar",
-          "yearOfBirth": 1998,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "93",
-          "weightCategoryMaxWeight": 93,
-          "club": "Stjarnan",
-          "clubLogoImageFilename": "stjarnan.png",
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 390.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Ægir Máni Stefánsson",
-          "athleteSlug": "ægir-máni-stefánsson",
-          "gender": "Karlar",
-          "yearOfBirth": 1999,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "105",
-          "weightCategoryMaxWeight": 105,
-          "club": "Ármann",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 407.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Viktor Snær Ómarsson",
-          "athleteSlug": "viktor-snær-ómarsson",
-          "gender": "Karlar",
-          "yearOfBirth": 2000,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "105",
-          "weightCategoryMaxWeight": 105,
-          "club": "Breiðablik",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 424.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Þór Einarsson",
-          "athleteSlug": "þór-einarsson",
-          "gender": "Karlar",
-          "yearOfBirth": 2001,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "105",
-          "weightCategoryMaxWeight": 105,
-          "club": "Massi",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 441.5,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Egill Örn Kristinsson",
-          "athleteSlug": "egill-örn-kristinsson",
-          "gender": "Karlar",
-          "yearOfBirth": 1990,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "120",
-          "weightCategoryMaxWeight": 120,
-          "club": "Stjarnan",
-          "clubLogoImageFilename": "stjarnan.png",
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 458.0,
-            "year": null
-          }
-        },
-        {
-          "athlete": "Ívar Darri Guðmundsson",
-          "athleteSlug": "ívar-darri-guðmundsson",
-          "gender": "Karlar",
-          "yearOfBirth": 1991,
-          "ageCategory": "Opinn flokkur",
-          "ageCategorySlug": "open",
-          "weightCategory": "120+",
-          "weightCategoryMaxWeight": 999,
-          "club": "Ármann",
-          "clubLogoImageFilename": null,
-          "country": {
-            "code": "ISL",
-            "alpha2Code": "IS",
-            "name": "Ísland"
-          },
-          "bestResult": {
-            "value": 475.5,
-            "year": null
-          }
+          "number": 2,
+          "platformNumber": 1,
+          "description": "Karlar 83–120+ kg",
+          "estimatedStart": "2027-04-24T11:45:00",
+          "lifters": [
+            {
+              "athlete": "Kjartan Orri Bjarkason",
+              "athleteSlug": "kjartan-orri-bjarkason",
+              "gender": "Karlar",
+              "yearOfBirth": 1991,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "83",
+              "weightCategoryMaxWeight": 83,
+              "club": "Ármann",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 521.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Logi Sverrisson",
+              "athleteSlug": "logi-sverrisson",
+              "gender": "Karlar",
+              "yearOfBirth": 1992,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "83",
+              "weightCategoryMaxWeight": 83,
+              "club": "Breiðablik",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 538.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Magni Þórarinsson",
+              "athleteSlug": "magni-þórarinsson",
+              "gender": "Karlar",
+              "yearOfBirth": 1993,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "83",
+              "weightCategoryMaxWeight": 83,
+              "club": "Massi",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 305.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Nökkvi Rúnarsson",
+              "athleteSlug": "nökkvi-rúnarsson",
+              "gender": "Karlar",
+              "yearOfBirth": 1994,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "83",
+              "weightCategoryMaxWeight": 83,
+              "club": "Stjarnan",
+              "clubLogoImageFilename": "stjarnan.png",
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 322.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Ólafur Breki Jónasson",
+              "athleteSlug": "ólafur-breki-jónasson",
+              "gender": "Karlar",
+              "yearOfBirth": 1995,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "93",
+              "weightCategoryMaxWeight": 93,
+              "club": "Ármann",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 339.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Tómas Ingi Hilmarsson",
+              "athleteSlug": "tómas-ingi-hilmarsson",
+              "gender": "Karlar",
+              "yearOfBirth": 1996,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "93",
+              "weightCategoryMaxWeight": 93,
+              "club": "Breiðablik",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 356.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Úlfur Atlason",
+              "athleteSlug": "úlfur-atlason",
+              "gender": "Karlar",
+              "yearOfBirth": 1997,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "93",
+              "weightCategoryMaxWeight": 93,
+              "club": "Massi",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 373.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Sindri Viðarsson",
+              "athleteSlug": "sindri-viðarsson",
+              "gender": "Karlar",
+              "yearOfBirth": 1998,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "93",
+              "weightCategoryMaxWeight": 93,
+              "club": "Stjarnan",
+              "clubLogoImageFilename": "stjarnan.png",
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 390.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Ægir Máni Stefánsson",
+              "athleteSlug": "ægir-máni-stefánsson",
+              "gender": "Karlar",
+              "yearOfBirth": 1999,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "105",
+              "weightCategoryMaxWeight": 105,
+              "club": "Ármann",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 407.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Viktor Snær Ómarsson",
+              "athleteSlug": "viktor-snær-ómarsson",
+              "gender": "Karlar",
+              "yearOfBirth": 2000,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "105",
+              "weightCategoryMaxWeight": 105,
+              "club": "Breiðablik",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 424.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Þór Einarsson",
+              "athleteSlug": "þór-einarsson",
+              "gender": "Karlar",
+              "yearOfBirth": 2001,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "105",
+              "weightCategoryMaxWeight": 105,
+              "club": "Massi",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 441.5,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Egill Örn Kristinsson",
+              "athleteSlug": "egill-örn-kristinsson",
+              "gender": "Karlar",
+              "yearOfBirth": 1990,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "120",
+              "weightCategoryMaxWeight": 120,
+              "club": "Stjarnan",
+              "clubLogoImageFilename": "stjarnan.png",
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 458.0,
+                "year": null
+              }
+            },
+            {
+              "athlete": "Ívar Darri Guðmundsson",
+              "athleteSlug": "ívar-darri-guðmundsson",
+              "gender": "Karlar",
+              "yearOfBirth": 1991,
+              "ageCategory": "Opinn flokkur",
+              "ageCategorySlug": "open",
+              "weightCategory": "120+",
+              "weightCategoryMaxWeight": 999,
+              "club": "Ármann",
+              "clubLogoImageFilename": null,
+              "country": {
+                "code": "ISL",
+                "alpha2Code": "IS",
+                "name": "Ísland"
+              },
+              "bestResult": {
+                "value": 475.5,
+                "year": null
+              }
+            }
+          ]
         }
       ]
     }

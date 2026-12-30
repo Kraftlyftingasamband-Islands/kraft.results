@@ -24,7 +24,7 @@ internal static class PublishScheduleEndpoint
         })
         .WithName(PublishName)
         .WithSummary("Publishes the meet's schedule on the meet page (\"Birta dagskrá\").")
-        .WithDescription("Answers 409 while registration is open, or while a group with lifters lacks its start, weigh-in start or weigh-in end. Open to an admin, and to a meet operator up to the meet's last day.")
+        .WithDescription("Answers 409 while registration is open, or while a session with lifters has no weigh-in start, typed or suggested. Open to an admin, and to a meet operator up to the meet's last day.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status403Forbidden)

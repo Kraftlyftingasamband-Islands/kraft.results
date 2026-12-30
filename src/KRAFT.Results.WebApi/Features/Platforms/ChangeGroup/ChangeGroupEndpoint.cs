@@ -25,8 +25,8 @@ internal static class ChangeGroupEndpoint
                 failure: PreparationErrorResults.ToHttpResult);
         })
         .WithName(Name)
-        .WithSummary("Moves a group to another platform or part of the day.")
-        .WithDescription("Open to an admin, and to a meet operator up to the meet's last day. An international meet answers 409.")
+        .WithSummary("Moves a group to another platform or session.")
+        .WithDescription("The group goes last in the session; without a session id it gets a new one directly after its current one. A session with three groups on the platform answers 409. Open to an admin, and to a meet operator up to the meet's last day. An international meet answers 409.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status403Forbidden)

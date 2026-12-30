@@ -1,7 +1,7 @@
 using KRAFT.Results.WebApi.Features.Platforms.AddGroup;
 using KRAFT.Results.WebApi.Features.Platforms.AddPlatform;
 using KRAFT.Results.WebApi.Features.Platforms.ChangeGroup;
-using KRAFT.Results.WebApi.Features.Platforms.ChangeGroupTimes;
+using KRAFT.Results.WebApi.Features.Platforms.ChangeSession;
 using KRAFT.Results.WebApi.Features.Platforms.CorrectLot;
 using KRAFT.Results.WebApi.Features.Platforms.Displays;
 using KRAFT.Results.WebApi.Features.Platforms.DrawLots;
@@ -15,7 +15,6 @@ using KRAFT.Results.WebApi.Features.Platforms.RemoveGroup;
 using KRAFT.Results.WebApi.Features.Platforms.RemovePlatform;
 using KRAFT.Results.WebApi.Features.Platforms.Running;
 using KRAFT.Results.WebApi.Features.Platforms.Schedule;
-using KRAFT.Results.WebApi.Features.Platforms.SplitDay;
 using KRAFT.Results.WebApi.Features.Platforms.WeighIn;
 
 namespace KRAFT.Results.WebApi.Features.Platforms;
@@ -37,8 +36,7 @@ internal static class PlatformEndpoints
         group.MapRemoveGroupEndpoint();
         group.MapAddPlatformEndpoint();
         group.MapRemovePlatformEndpoint();
-        group.MapSplitDayEndpoint();
-        group.MapChangeGroupTimesEndpoint();
+        group.MapChangeSessionEndpoint();
         group.MapPublishScheduleEndpoints();
         group.MapGetMeetWeighInEndpoint();
         group.MapWeighInEndpoint();

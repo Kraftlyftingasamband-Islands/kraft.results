@@ -1,5 +1,4 @@
 using KRAFT.Results.Contracts;
-using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Features.Platforms.Live;
 
 using Shouldly;
@@ -9,10 +8,10 @@ namespace KRAFT.Results.WebApi.UnitTests.Features.Platforms;
 public sealed class GroupProgressTests
 {
     private static readonly Discipline[] Powerlifting = [Discipline.Squat, Discipline.Bench, Discipline.Deadlift];
-    private static readonly OrderGroup GroupOne = new(10, DayPart.First, 1);
-    private static readonly OrderGroup GroupTwo = new(20, DayPart.First, 2);
-    private static readonly OrderGroup GroupThree = new(30, DayPart.First, 3);
-    private static readonly OrderGroup SecondPartOne = new(40, DayPart.Second, 1);
+    private static readonly OrderGroup GroupOne = new(10, 1, 1);
+    private static readonly OrderGroup GroupTwo = new(20, 1, 2);
+    private static readonly OrderGroup GroupThree = new(30, 1, 3);
+    private static readonly OrderGroup SecondSessionGroup = new(40, 2, 1);
     private static readonly DateTime Noon = new(2027, 4, 24, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
@@ -99,7 +98,7 @@ public sealed class GroupProgressTests
     }
 
     [Fact]
-    public void TheNextGroup_AfterThePartsLastGroup_IsItsFirstGroupWithTheNextLift()
+    public void TheNextGroup_AfterTheSessionsLastGroup_IsItsFirstGroupWithTheNextLift()
     {
         // Act
         OrderPosition? next = GroupProgress.NextGroup([GroupOne, GroupTwo], Powerlifting, LiftersIn(GroupOne, GroupTwo), new(GroupTwo, Discipline.Squat, 3));
@@ -109,13 +108,13 @@ public sealed class GroupProgressTests
     }
 
     [Fact]
-    public void TheNextGroup_AfterThePartsLastLift_IsTheNextPartsFirstGroupWithItsFirstLift()
+    public void TheNextGroup_AfterTheSessionsLastLift_IsTheNextSessionsFirstGroupWithItsFirstLift()
     {
         // Act
-        OrderPosition? next = GroupProgress.NextGroup([GroupOne, SecondPartOne], Powerlifting, LiftersIn(GroupOne, SecondPartOne), new(GroupOne, Discipline.Deadlift, 1));
+        OrderPosition? next = GroupProgress.NextGroup([GroupOne, SecondSessionGroup], Powerlifting, LiftersIn(GroupOne, SecondSessionGroup), new(GroupOne, Discipline.Deadlift, 1));
 
         // Assert
-        next.ShouldBe(new OrderPosition(SecondPartOne, Discipline.Squat, 1));
+        next.ShouldBe(new OrderPosition(SecondSessionGroup, Discipline.Squat, 1));
     }
 
     [Fact]

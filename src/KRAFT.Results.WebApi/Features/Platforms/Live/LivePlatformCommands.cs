@@ -155,36 +155,6 @@ internal sealed class LivePlatformCommands(
         && live.Order.Current is RoundEntry current
         && current.Weight != weight;
 
-    // The rules on changing a weight already handed in (docs/ipf-technical-rules-2026.md § 6.1 (j), (l), (m), (n)).
-    private static List<BrokenRule> ChangeRules(LivePlatform live, Participation participation, LiftSlot slot, DateTime now)
-    {
-        int changes = live.ChangesOf(slot);
-
-        if (slot.Round == LiftingOrder.FirstRound)
-        {
-            List<BrokenRule> rules = [];
-
-            if (changes >= 1)
-            {
-                rules.Add(WeightRules.OpenerChangedTwice);
-            }
-
-            if (live.IsOpenerLate(participation, slot.Discipline, now))
-            {
-                rules.Add(WeightRules.OpenerTooLate);
-            }
-
-            return rules;
-        }
-
-        if (IsThirdWithTwoChanges(live, slot))
-        {
-            return changes >= 2 ? [WeightRules.ThirdChangedAgain] : [];
-        }
-
-        return [WeightRules.SavedAttemptChanged(slot.Round)];
-    }
-
     private static Result UndoLifterAction(LivePlatform live, PlatformAction action, Participation participation, User user, DateTime now)
     {
         switch (action.Kind)
@@ -270,7 +240,7 @@ internal sealed class LivePlatformCommands(
         }
         else if (existing is decimal saved && saved != command.Weight)
         {
-            rules.AddRange(ChangeRules(live, participation, slot, now));
+            rules.AddRange(await ChangeRulesAsync(live, participation, slot, now, cancellationToken));
         }
 
         if (rules.Count > 0 && !command.Confirmed)
@@ -281,6 +251,38 @@ internal sealed class LivePlatformCommands(
         participation.RequestWeight(command.Discipline, command.Round, command.Weight, user.Username, now);
         Keep(live, PlatformActionKind.Weight, slot, null, new WeightValue(existing), new WeightValue(command.Weight), rules, user, now);
         return Result.Success();
+    }
+
+    // The rules on changing a weight already handed in (docs/ipf-technical-rules-2026.md § 6.1 (j), (l), (m), (n)).
+    private async Task<List<BrokenRule>> ChangeRulesAsync(LivePlatform live, Participation participation, LiftSlot slot, DateTime now, CancellationToken cancellationToken)
+    {
+        int changes = live.ChangesOf(slot);
+
+        if (slot.Round == LiftingOrder.FirstRound)
+        {
+            List<BrokenRule> rules = [];
+
+            if (changes >= 1)
+            {
+                rules.Add(WeightRules.OpenerChangedTwice);
+            }
+
+            DateTime? sessionStart = await platforms.SessionStartAsync(live.Key, participation, cancellationToken);
+
+            if (live.IsOpenerLate(participation, slot.Discipline, sessionStart, now))
+            {
+                rules.Add(WeightRules.OpenerTooLate);
+            }
+
+            return rules;
+        }
+
+        if (IsThirdWithTwoChanges(live, slot))
+        {
+            return changes >= 2 ? [WeightRules.ThirdChangedAgain] : [];
+        }
+
+        return [WeightRules.SavedAttemptChanged(slot.Round)];
     }
 
     // The rules on the weight itself: steps of 2.5 kg, progression in the lift, and the rising bar in the round.

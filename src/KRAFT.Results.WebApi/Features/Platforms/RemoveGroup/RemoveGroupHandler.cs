@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Platforms.RemoveGroup;
 
-// Removes an empty group; the groups after it move up one number.
+// Removes an empty group, and its session when no group is left there; the groups after it move up one number.
 internal sealed class RemoveGroupHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
     public async Task<Result> Handle(string slug, int groupId, CancellationToken cancellationToken)
@@ -27,14 +27,9 @@ internal sealed class RemoveGroupHandler(ResultsDbContext dbContext, IHttpContex
             PreparationErrors.Changed,
             async () =>
             {
-                List<LiftingGroup> groups = await dbContext.Set<LiftingGroup>()
-                    .Where(g => g.MeetId == meet.MeetId)
-                    .OrderBy(g => g.Number)
-                    .ToListAsync(cancellationToken);
+                MeetSessions sessions = await MeetSessions.LoadAsync(dbContext, meet.MeetId, cancellationToken);
 
-                LiftingGroup? group = groups.FirstOrDefault(g => g.LiftingGroupId == groupId);
-
-                if (group is null)
+                if (sessions.FindGroup(groupId) is not LiftingGroup group)
                 {
                     return PreparationErrors.GroupNotFound;
                 }
@@ -52,14 +47,7 @@ internal sealed class RemoveGroupHandler(ResultsDbContext dbContext, IHttpContex
                     .Where(n => n.LiftingGroupId == groupId)
                     .ExecuteUpdateAsync(n => n.SetProperty(x => x.LiftingGroupId, (int?)null), cancellationToken);
 
-                dbContext.Set<LiftingGroup>().Remove(group);
-                groups.Remove(group);
-
-                for (int i = 0; i < groups.Count; i++)
-                {
-                    groups[i].Renumber(i + 1);
-                }
-
+                sessions.RemoveGroup(group);
                 await meet.TouchScheduleAsync(dbContext, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 return Result.Success();

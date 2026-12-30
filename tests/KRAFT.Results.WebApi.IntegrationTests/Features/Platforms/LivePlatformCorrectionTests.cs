@@ -15,6 +15,9 @@ using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
 
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -340,23 +343,80 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
-    public async Task RequestWeight_Warns_WhenTheOpenerIsChangedLaterThanThreeMinutesBeforeTheFirstGroupStarts()
+    public async Task RequestWeight_Warns_WhenTheOpenerIsChangedLaterThanThreeMinutesBeforeTheSessionStarts()
     {
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
-        MeetPreparation preparation = (await _operator.GetFromJsonAsync<MeetPreparation>($"/meets/{meet}/preparation", CancellationToken.None))!;
-        DateTime now = DateTime.UtcNow;
-        DateTime startsAt = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc).AddMinutes(2);
-        (await _operator.PutAsJsonAsync(
-            $"/meets/{meet}/preparation/groups/{preparation.Groups[0].GroupId}/times",
-            new ChangeGroupTimesCommand(startsAt, null, null),
-            CancellationToken.None)).EnsureSuccessStatusCode();
+        PreparationSession session = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[0];
+        (await PreparationTestApi.ChangeSessionAsync(_operator, meet, session.SessionId, session.Day, new TimeOnly(9, 0))).EnsureSuccessStatusCode();
+        RequestWeightCommand command = new(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m);
 
         // Act
-        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m));
+        HttpResponseMessage late = await RequestWeightAtAsync(meet, command, session.Day.ToDateTime(new TimeOnly(10, 57, 1)));
+        HttpResponseMessage inTime = await RequestWeightAtAsync(meet, command, session.Day.ToDateTime(new TimeOnly(10, 57)));
 
         // Assert
-        await ShouldWarnAsync(response, "Of seint að breyta opnun.");
+        await ShouldWarnAsync(late, "Of seint að breyta opnun.");
+        inTime.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task RequestWeight_CountsTheDeadlineFromASuggestedStart_WorkedOutFromTheWholeMeet()
+    {
+        // Arrange: the session before has one lifter on platform 1 and three on platform 2, and starts at 11:00. Three
+        // lifters take 20 minutes a lift, so it ends 12:40 and the next session is expected to start at 13:10.
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m], [80m, 50m, 100m], [80m, 50m, 100m], [80m, 50m, 100m]], groups: 2);
+        MeetPreparation before = await PreparationTestApi.ReadAsync(_operator, meet);
+        PreparationGroup last = before.Sessions[0].Groups[1];
+        int secondPlatform = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        int otherGroup = await PreparationTestApi.AddGroupAsync(_operator, meet, secondPlatform);
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([.. lifters.Skip(2).Select(l => l.Slug)], otherGroup), CancellationToken.None)).EnsureSuccessStatusCode();
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, last.GroupId, last.PlatformId, sessionId: null)).EnsureSuccessStatusCode();
+        DateOnly day = before.Days[0];
+        (await PreparationTestApi.ChangeSessionAsync(_operator, meet, before.Sessions[0].SessionId, day, new TimeOnly(9, 0))).EnsureSuccessStatusCode();
+        RequestWeightCommand command = new(lifters[1].ParticipationId, Discipline.Squat, 1, 85m);
+
+        // Act
+        HttpResponseMessage late = await RequestWeightAtAsync(meet, command, day.ToDateTime(new TimeOnly(13, 7, 1)));
+        HttpResponseMessage inTime = await RequestWeightAtAsync(meet, command, day.ToDateTime(new TimeOnly(13, 7)));
+
+        // Assert
+        (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[1].StartsAt.ShouldBe(day.ToDateTime(new TimeOnly(13, 10)));
+        await ShouldWarnAsync(late, "Of seint að breyta opnun.");
+        inTime.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesTheOpenerOfAGroup_WhenTheGroupBeforeItIsEmpty()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[0].Slug], null), CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[1].ParticipationId, Discipline.Squat, 1, 85m));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task RequestWeight_CountsTheBreakAsTwentyMinutes_WhenEveryoneInTheOtherGroupHasWithdrawn()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
+        (await PostAsync(meet, "withdrawals", new ParticipantCommand(lifters[0].ParticipationId))).EnsureSuccessStatusCode();
+        await MarkUntilAsync(meet, Discipline.Bench, 1);
+        DateTime lastMark = (await AttemptAsync(lifters[1].ParticipationId, Discipline.Squat, 3)).JudgedAt!.Value;
+        RequestWeightCommand command = new(lifters[1].ParticipationId, Discipline.Bench, 1, 52.5m);
+
+        // Act
+        HttpResponseMessage late = await RequestWeightAtAsync(meet, command, lastMark.AddMinutes(17).AddSeconds(1));
+        HttpResponseMessage inTime = await RequestWeightAtAsync(meet, command, lastMark.AddMinutes(16));
+
+        // Assert
+        await ShouldWarnAsync(late, "Of seint að breyta opnun.");
+        inTime.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     [Fact]
@@ -650,6 +710,37 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         PlatformTableRow row = waiting.Rows.ShouldHaveSingleItem();
         row.ParticipationId.ShouldBe(lifters[1].ParticipationId);
         row.Openers.ShouldBe([new PlatformOpener(Discipline.Squat, 80m), new PlatformOpener(Discipline.Bench, 50m), new PlatformOpener(Discipline.Deadlift, 100m)]);
+    }
+
+    [Fact]
+    public async Task State_ListsTheWaitingGroupsOfEverySession_InLiftingOrder()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetInTwoSessionsAsync();
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        (state.Position!.GroupNumber, state.Position.SessionNumber, state.Current!.ParticipationId).ShouldBe((1, 1, lifters[0].ParticipationId));
+        state.OtherGroups.Select(g => (g.GroupNumber, g.SessionNumber, g.Rows.Single().ParticipationId))
+            .ShouldBe([(2, 1, lifters[1].ParticipationId), (3, 2, lifters[2].ParticipationId)]);
+    }
+
+    [Fact]
+    public async Task State_GivesTheSecondSessionsNumber_OnceItsGroupLifts()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetInTwoSessionsAsync();
+        (await PostAsync(meet, "withdrawals", new ParticipantCommand(lifters[0].ParticipationId))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "withdrawals", new ParticipantCommand(lifters[1].ParticipationId))).EnsureSuccessStatusCode();
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        (state.Position!.GroupNumber, state.Position.SessionNumber, state.Current!.ParticipationId).ShouldBe((3, 2, lifters[2].ParticipationId));
+        state.OtherGroups.Select(g => (g.GroupNumber, g.SessionNumber)).ShouldBe([(1, 1), (2, 1)]);
     }
 
     [Fact]
@@ -1154,6 +1245,23 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     private Task<HttpResponseMessage> MarkAsync(string meet, PlatformState state, bool good) =>
         _operator.PostAsJsonAsync(Url(meet, "marks"), new MarkLiftCommand(state.Current!.ParticipationId, state.Position!.Discipline, state.Position.Round, good), CancellationToken.None);
 
+    // The same request sent when the API's clock shows the given time.
+    private async Task<HttpResponseMessage> RequestWeightAtAsync(string meet, RequestWeightCommand command, DateTime now)
+    {
+        ManualTimeProvider clock = new();
+        clock.Advance(new DateTimeOffset(DateTime.SpecifyKind(now, DateTimeKind.Utc)) - clock.GetUtcNow());
+        await using WebApplicationFactory<Program> factory = fixture.Factory!.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(clock);
+            services.AddAuthentication(TestAuthHandler.SchemeName)
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, options => { });
+        }));
+        using HttpClient client = factory.CreateClient();
+        HttpResponseMessage response = await client.PostAsJsonAsync(Url(meet, "requested-weights"), command, CancellationToken.None);
+        await response.Content.LoadIntoBufferAsync(CancellationToken.None);
+        return response;
+    }
+
     private Task<HttpResponseMessage> RequestWeightAsync(string meet, RequestWeightCommand command) =>
         _operator.PostAsJsonAsync(Url(meet, "requested-weights"), command, CancellationToken.None);
 
@@ -1232,6 +1340,21 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         }
 
         return (meet, lifters);
+    }
+
+    // Three groups of one lifter each, two in the first session and one in the second; the lifters are in lifting order.
+    // The oldest group lifts last, so the order in which the groups were made is not the lifting order.
+    private async Task<(string Meet, List<Lifter> Lifters)> RunningMeetInTwoSessionsAsync()
+    {
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m], [90m, 55m, 110m]], groups: 2);
+        PreparationSession first = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[0];
+        PreparationGroup oldest = first.Groups[0];
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, oldest.GroupId, oldest.PlatformId, sessionId: null)).EnsureSuccessStatusCode();
+        int added = await PreparationTestApi.AddGroupAsync(_operator, meet, oldest.PlatformId);
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, added, oldest.PlatformId, first.SessionId)).EnsureSuccessStatusCode();
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[2].Slug], added), CancellationToken.None)).EnsureSuccessStatusCode();
+
+        return (meet, [lifters[1], lifters[2], lifters[0]]);
     }
 
     private sealed record class Lifter(string Slug, int ParticipationId);

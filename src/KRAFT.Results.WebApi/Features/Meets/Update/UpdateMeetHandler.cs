@@ -89,6 +89,7 @@ internal sealed class UpdateMeetHandler
 
         MeetAgeGroups previousGroups = meet.AgeGroups;
         DateTime previousStartDate = meet.StartDate;
+        MeetDays previousDays = meet.Days;
         Result applied = await ApplyAsync(meet, modifier, command, cancellationToken);
 
         if (applied.IsFailure)
@@ -116,7 +117,11 @@ internal sealed class UpdateMeetHandler
         if (meet.StartDate != previousStartDate)
         {
             await _resultClubSync.SyncMeetAsync(meet, cancellationToken);
-            await MoveScheduleAsync(meet, meet.StartDate - previousStartDate, cancellationToken);
+        }
+
+        if (meet.Days != previousDays)
+        {
+            await MoveSessionsAsync(meet, meet.Days.StartDate.DayNumber - previousDays.StartDate.DayNumber, cancellationToken);
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -163,19 +168,23 @@ internal sealed class UpdateMeetHandler
             command.AgeGroups);
     }
 
-    // The groups' times keep their place in the meet's day when the meet moves (DOMAIN.md § Schedule).
-    private async Task MoveScheduleAsync(Meet meet, TimeSpan delta, CancellationToken cancellationToken)
+    // The sessions move with the meet's start date, and one left outside the meet goes to its nearest day (DOMAIN.md
+    // § Schedule). Neither changes their order, so their numbers stay.
+    private async Task MoveSessionsAsync(Meet meet, int days, CancellationToken cancellationToken)
     {
-        List<LiftingGroup> groups = await _dbContext.Set<LiftingGroup>()
-            .Where(g => g.MeetId == meet.MeetId)
+        List<LiftingSession> sessions = await _dbContext.Set<LiftingSession>()
+            .Where(s => s.MeetId == meet.MeetId)
             .ToListAsync(cancellationToken);
+        bool isMoved = false;
 
-        foreach (LiftingGroup group in groups)
+        foreach (LiftingSession session in sessions)
         {
-            group.ShiftBy(delta);
+            DateOnly day = meet.Days.Nearest(session.Day.AddDays(days));
+            isMoved |= day != session.Day;
+            session.MoveTo(day);
         }
 
-        if (groups.Count > 0)
+        if (isMoved)
         {
             meet.TouchSchedule(_timeProvider.GetUtcNow().UtcDateTime);
         }

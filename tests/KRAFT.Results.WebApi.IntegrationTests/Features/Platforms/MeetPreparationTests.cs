@@ -1,11 +1,8 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Platforms;
-using KRAFT.Results.Contracts.Users;
-using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
@@ -25,16 +22,9 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
     private readonly HttpClient _admin = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _operator = fixture.Factory!.CreateClient();
 
-    public async ValueTask InitializeAsync()
-    {
-        HttpResponseMessage login = await _operator.PostAsJsonAsync(
-            "/users/login",
-            new LoginCommand(TestSeedConstants.MeetOperatorUser.Username, TestSeedConstants.MeetOperatorUser.Password),
-            CancellationToken.None);
-        login.EnsureSuccessStatusCode();
-        AuthenticatedResponse? token = await login.Content.ReadFromJsonAsync<AuthenticatedResponse>(CancellationToken.None);
-        _operator.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token!.AccessToken);
-    }
+    private static DateOnly MeetDay => NominationTestApi.Today.AddDays(10);
+
+    public async ValueTask InitializeAsync() => await PreparationTestApi.SignInAsOperatorAsync(_operator);
 
     public ValueTask DisposeAsync()
     {
@@ -193,9 +183,11 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetPreparation preparation = await ReadAsync(_operator, meet);
         preparation.Platforms.ShouldHaveSingleItem().Number.ShouldBe(1);
-        PreparationGroup group = preparation.Groups.ShouldHaveSingleItem();
+        PreparationSession session = preparation.Sessions.ShouldHaveSingleItem();
+        session.Number.ShouldBe(1);
+        session.Day.ShouldBe(preparation.Days[0]);
+        PreparationGroup group = session.Groups.ShouldHaveSingleItem();
         group.Number.ShouldBe(1);
-        group.DayPart.ShouldBe(DayPart.First);
         group.Lifters.Select(l => l.AthleteSlug).ShouldBe(lifters.Select(l => l.Slug), ignoreOrder: true);
         preparation.Unplaced.ShouldBeEmpty();
     }
@@ -237,7 +229,7 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
 
         // Assert
         MeetPreparation preparation = await ReadAsync(_operator, meet);
-        preparation.Groups.ShouldHaveSingleItem().Lifters.ShouldBeEmpty();
+        preparation.Sessions.ShouldHaveSingleItem().Groups.ShouldHaveSingleItem().Lifters.ShouldBeEmpty();
         preparation.Unplaced.ShouldBeEmpty();
     }
 
@@ -248,7 +240,7 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(2);
         (await _operator.PostAsync($"/meets/{meet}/preparation/lots", null, CancellationToken.None)).EnsureSuccessStatusCode();
         (await _operator.PostAsync($"/meets/{meet}/preparation/groups/proposal", null, CancellationToken.None)).EnsureSuccessStatusCode();
-        int lotNo = (await ReadAsync(_operator, meet)).Groups[0].Lifters.Single(l => l.AthleteSlug == lifters[0].Slug).LotNo!.Value;
+        int lotNo = (await ReadAsync(_operator, meet)).Sessions[0].Groups[0].Lifters.Single(l => l.AthleteSlug == lifters[0].Slug).LotNo!.Value;
 
         // Act
         (await NominationTestApi.WeighInAsync(_admin, meet, lifters[0].Slug, lifters[0].Limit - 1m)).EnsureSuccessStatusCode();
@@ -261,7 +253,7 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
             .AsNoTracking()
             .SingleAsync(p => p.MeetId == meetId, CancellationToken.None);
         participation.LotNo.ShouldBe(lotNo);
-        participation.LiftingGroupId.ShouldBe((await ReadAsync(_operator, meet)).Groups[0].GroupId);
+        participation.LiftingGroupId.ShouldBe((await ReadAsync(_operator, meet)).Sessions[0].Groups[0].GroupId);
     }
 
     [Fact]
@@ -282,8 +274,8 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         MeetPreparation moved = await ReadAsync(_operator, meet);
-        moved.Groups.Single(g => g.GroupId == newGroup).Lifters.ShouldHaveSingleItem().AthleteSlug.ShouldBe(lifters[0].Slug);
-        moved.Groups.Single(g => g.GroupId == newGroup).Number.ShouldBe(2);
+        PreparationTestApi.GroupsOf(moved).Single(g => g.GroupId == newGroup).Lifters.ShouldHaveSingleItem().AthleteSlug.ShouldBe(lifters[0].Slug);
+        PreparationTestApi.GroupsOf(moved).Single(g => g.GroupId == newGroup).Number.ShouldBe(2);
     }
 
     [Fact]
@@ -292,7 +284,7 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
         // Arrange
         (string meet, _) = await ClosedMeetWithLiftersAsync(1);
         (await _operator.PostAsync($"/meets/{meet}/preparation/groups/proposal", null, CancellationToken.None)).EnsureSuccessStatusCode();
-        int groupId = (await ReadAsync(_operator, meet)).Groups[0].GroupId;
+        int groupId = (await ReadAsync(_operator, meet)).Sessions[0].Groups[0].GroupId;
 
         // Act
         HttpResponseMessage response = await _operator.DeleteAsync($"/meets/{meet}/preparation/groups/{groupId}", CancellationToken.None);
@@ -315,7 +307,7 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        PreparationGroup remaining = (await ReadAsync(_operator, meet)).Groups.ShouldHaveSingleItem();
+        PreparationGroup remaining = (await ReadAsync(_operator, meet)).Sessions.ShouldHaveSingleItem().Groups.ShouldHaveSingleItem();
         remaining.GroupId.ShouldBe(second);
         remaining.Number.ShouldBe(1);
     }
@@ -336,30 +328,257 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
     }
 
     [Fact]
-    public async Task SplitDay_PutsTheLaterHalfOfEachPlatformsGroupsInTheSecondPart()
+    public async Task ProposeGroups_PutsTheGroupsInSessionsTwoAtATime()
     {
-        // Arrange
-        string meet = await NominationTestApi.CreateMeetAsync(_admin, opensInDays: null);
-        int platformId = await AddPlatformAsync(meet);
-        await AddGroupAsync(meet, platformId);
-        await AddGroupAsync(meet, platformId);
-        await AddGroupAsync(meet, platformId);
+        // Arrange: a class of up to 14 lifters is one group, and each lifter more than a whole number of groups adds one.
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin);
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 10);
+        List<string> sizes = [];
+        int registered = 0;
 
         // Act
-        HttpResponseMessage response = await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/day-split", new SplitDayCommand(true), CancellationToken.None);
+        foreach (int lifters in (int[])[1, 15, 29, 43, 57])
+        {
+            for (; registered < lifters; registered++)
+            {
+                string lifter = await NominationTestApi.CreateLifterAsync(_admin, clubId, withKennitala: false);
+                await NominationTestApi.RegisterInClassAsync(_admin, meet, lifter);
+            }
+
+            await ProposeAsync(meet);
+            MeetPreparation preparation = await ReadAsync(_operator, meet);
+            sizes.Add(string.Join('+', PreparationTestApi.Layout(preparation).Select(s => s.Count)));
+            preparation.Sessions.ShouldAllBe(s => s.Day == preparation.Days[0]);
+        }
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await ReadAsync(_operator, meet)).Groups.Select(g => g.DayPart).ShouldBe([DayPart.First, DayPart.First, DayPart.Second]);
+        sizes.ShouldBe(["1", "2", "2+1", "2+2", "2+2+1"]);
     }
 
     [Fact]
-    public async Task DeleteMeet_DeletesItsPlatformsAndGroups()
+    public async Task ProposeGroups_ReplacesTheSessionsAndTheirTypedTimes()
+    {
+        // Arrange
+        (string meet, _) = await ClosedMeetWithLiftersAsync(1);
+        int platformId = await AddPlatformAsync(meet);
+        await PreparationTestApi.AddGroupsAsync(_operator, meet, platformId, 3);
+        MeetPreparation before = await ReadAsync(_operator, meet);
+        (await PreparationTestApi.ChangeSessionAsync(_operator, meet, before.Sessions[0].SessionId, before.Days[0], new TimeOnly(9, 0))).EnsureSuccessStatusCode();
+
+        // Act
+        await ProposeAsync(meet);
+
+        // Assert
+        PreparationSession session = (await ReadAsync(_operator, meet)).Sessions.ShouldHaveSingleItem();
+        session.Groups.ShouldHaveSingleItem().Lifters.Count.ShouldBe(1);
+        session.WeighInFrom.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task AddGroup_FillsTheLastSessionWithTwoGroups_ThenMakesANewOneOnTheSameDay()
+    {
+        // Arrange
+        (string meet, int platformId, List<int> groups) = await MeetWithGroupsAsync(0);
+        await PreparationTestApi.MoveMeetAsync(_admin, meet, MeetDay, MeetDay.AddDays(1));
+        groups.Add(await AddGroupAsync(meet, platformId));
+        MeetPreparation first = await ReadAsync(_operator, meet);
+        first.Sessions.ShouldHaveSingleItem().Day.ShouldBe(MeetDay);
+        (await PreparationTestApi.ChangeSessionAsync(_operator, meet, first.Sessions[0].SessionId, MeetDay.AddDays(1), null)).EnsureSuccessStatusCode();
+
+        // Act
+        groups.Add(await AddGroupAsync(meet, platformId));
+        groups.Add(await AddGroupAsync(meet, platformId));
+
+        // Assert
+        MeetPreparation after = await ReadAsync(_operator, meet);
+        PreparationTestApi.ShouldBeLayout(after, [groups[0], groups[1]], [groups[2]]);
+        after.Sessions.Select(s => s.Day).ShouldBe([MeetDay.AddDays(1), MeetDay.AddDays(1)]);
+    }
+
+    [Fact]
+    public async Task AddGroup_CountsOnlyTheGroupsOnItsPlatform()
+    {
+        // Arrange
+        (string meet, _, List<int> groups) = await MeetWithGroupsAsync(2);
+        int secondPlatform = await AddPlatformAsync(meet);
+
+        // Act
+        int added = await AddGroupAsync(meet, secondPlatform);
+
+        // Assert
+        PreparationTestApi.ShouldBeLayout(await ReadAsync(_operator, meet), [groups[0], groups[1], added]);
+    }
+
+    [Fact]
+    public async Task ChangeGroup_PutsTheGroupLastInASessionWithRoom_AndNumbersTheGroupsAgain()
+    {
+        // Arrange
+        (string meet, int platformId, List<int> groups) = await MeetWithGroupsAsync(4);
+        MeetPreparation before = await ReadAsync(_operator, meet);
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[0], platformId, before.Sessions[1].SessionId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        PreparationTestApi.ShouldBeLayout(await ReadAsync(_operator, meet), [groups[1]], [groups[2], groups[3], groups[0]]);
+    }
+
+    [Fact]
+    public async Task ChangeGroup_ReturnsConflict_WhenTheSessionHasThreeGroupsOnThePlatform()
+    {
+        // Arrange
+        (string meet, int platformId, List<int> groups) = await MeetWithGroupsAsync(4);
+        MeetPreparation before = await ReadAsync(_operator, meet);
+        int full = before.Sessions[0].SessionId;
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[2], platformId, full)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[3], platformId, full);
+
+        // Assert
+        await ShouldBeConflictAsync(response, "Preparation.SessionFull");
+        PreparationTestApi.ShouldBeLayout(await ReadAsync(_operator, meet), [groups[0], groups[1], groups[2]], [groups[3]]);
+    }
+
+    [Fact]
+    public async Task ChangeGroup_MakesANewSessionDirectlyAfterTheGroupsOwn_WithoutASessionId()
+    {
+        // Arrange
+        (string meet, int platformId, List<int> groups) = await MeetWithGroupsAsync(4);
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[0], platformId, sessionId: null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetPreparation after = await ReadAsync(_operator, meet);
+        PreparationTestApi.ShouldBeLayout(after, [groups[1]], [groups[0]], [groups[2], groups[3]]);
+        after.Sessions.ShouldAllBe(s => s.Day == after.Days[0]);
+    }
+
+    [Fact]
+    public async Task ChangeGroup_DeletesTheSessionTheGroupLeavesEmpty_AndNumbersTheRestAgain()
+    {
+        // Arrange
+        (string meet, int platformId, List<int> groups) = await MeetWithGroupsAsync(3);
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[1], platformId, sessionId: null)).EnsureSuccessStatusCode();
+        MeetPreparation before = await ReadAsync(_operator, meet);
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[0], platformId, before.Sessions[2].SessionId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetPreparation after = await ReadAsync(_operator, meet);
+        PreparationTestApi.ShouldBeLayout(after, [groups[1]], [groups[2], groups[0]]);
+        after.Sessions.Select(s => s.SessionId).ShouldBe([before.Sessions[1].SessionId, before.Sessions[2].SessionId]);
+    }
+
+    [Fact]
+    public async Task ChangeGroup_KeepsTheSession_WhenOnlyThePlatformChanges()
+    {
+        // Arrange
+        (string meet, _, List<int> groups) = await MeetWithGroupsAsync(2);
+        int secondPlatform = await AddPlatformAsync(meet);
+        int sessionId = (await ReadAsync(_operator, meet)).Sessions[0].SessionId;
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[0], secondPlatform, sessionId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        MeetPreparation after = await ReadAsync(_operator, meet);
+        PreparationTestApi.ShouldBeLayout(after, [groups[1], groups[0]]);
+        after.Sessions[0].Groups[1].PlatformNumber.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ChangeGroup_ReturnsConflict_WhenTheNewPlatformIsFullInTheSession()
+    {
+        // Arrange
+        (string meet, int firstPlatform, List<int> groups) = await MeetWithGroupsAsync(3);
+        int sessionId = (await ReadAsync(_operator, meet)).Sessions[0].SessionId;
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[2], firstPlatform, sessionId)).EnsureSuccessStatusCode();
+        int secondPlatform = await AddPlatformAsync(meet);
+        int other = await AddGroupAsync(meet, secondPlatform);
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeGroupAsync(_operator, meet, other, firstPlatform, sessionId);
+
+        // Assert
+        await ShouldBeConflictAsync(response, "Preparation.SessionFull");
+    }
+
+    [Fact]
+    public async Task ChangeGroup_ChangesNothing_WhenPlatformAndSessionAreTheSame()
+    {
+        // Arrange
+        (string meet, int platformId, List<int> groups) = await MeetWithGroupsAsync(2);
+        int sessionId = (await ReadAsync(_operator, meet)).Sessions[0].SessionId;
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[0], platformId, sessionId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        PreparationTestApi.ShouldBeLayout(await ReadAsync(_operator, meet), [groups[0], groups[1]]);
+    }
+
+    [Fact]
+    public async Task ChangeGroup_ReturnsNotFound_ForASessionOfAnotherMeet()
+    {
+        // Arrange
+        (string meet, int platformId, List<int> groups) = await MeetWithGroupsAsync(1);
+        (string otherMeet, _, _) = await MeetWithGroupsAsync(1);
+        int otherSession = (await ReadAsync(_operator, otherMeet)).Sessions[0].SessionId;
+
+        // Act
+        HttpResponseMessage response = await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[0], platformId, otherSession);
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.NotFound, "Preparation.SessionNotFound");
+    }
+
+    [Fact]
+    public async Task RemoveGroup_DeletesTheSessionItLeavesEmpty()
+    {
+        // Arrange
+        (string meet, int platformId, List<int> groups) = await MeetWithGroupsAsync(2);
+        (await PreparationTestApi.ChangeGroupAsync(_operator, meet, groups[1], platformId, sessionId: null)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await _operator.DeleteAsync($"/meets/{meet}/preparation/groups/{groups[0]}", CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        PreparationTestApi.ShouldBeLayout(await ReadAsync(_operator, meet), [groups[1]]);
+    }
+
+    [Theory]
+    [InlineData("day-split")]
+    [InlineData("groups/1/times")]
+    public async Task TheEndpointsSessionsReplaced_AreGone(string path)
+    {
+        // Arrange
+        (string meet, _, _) = await MeetWithGroupsAsync(1);
+
+        // Act
+        HttpResponseMessage response = await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/{path}", new { }, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task DeleteMeet_DeletesItsPlatformsGroupsAndSessions()
     {
         // Arrange
         string meet = await NominationTestApi.CreateMeetAsync(_admin, opensInDays: null);
         int platformId = await AddPlatformAsync(meet);
         await AddGroupAsync(meet, platformId);
+        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
 
         // Act
         HttpResponseMessage response = await _admin.DeleteAsync($"/meets/{meet}", CancellationToken.None);
@@ -369,6 +588,7 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
         await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
         ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
         (await dbContext.Set<Platform>().AnyAsync(p => p.PlatformId == platformId, CancellationToken.None)).ShouldBeFalse();
+        (await dbContext.Set<LiftingSession>().AnyAsync(s => s.MeetId == meetId, CancellationToken.None)).ShouldBeFalse();
     }
 
     [Fact]
@@ -424,37 +644,30 @@ public sealed class MeetPreparationTests(CollectionFixture fixture) : IAsyncLife
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await ReadAsync(_operator, meet)).Groups.ShouldHaveSingleItem().Lifters.ShouldHaveSingleItem().AthleteSlug.ShouldBe(lifter);
+        (await ReadAsync(_operator, meet)).Sessions.ShouldHaveSingleItem().Groups.ShouldHaveSingleItem().Lifters.ShouldHaveSingleItem().AthleteSlug.ShouldBe(lifter);
     }
 
-    private static async Task<MeetPreparation> ReadAsync(HttpClient client, string meet)
-    {
-        HttpResponseMessage response = await client.GetAsync($"/meets/{meet}/preparation", CancellationToken.None);
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<MeetPreparation>(CancellationToken.None))!;
-    }
+    private static Task<MeetPreparation> ReadAsync(HttpClient client, string meet) => PreparationTestApi.ReadAsync(client, meet);
 
-    private static async Task ShouldBeConflictAsync(HttpResponseMessage response, string code)
-    {
-        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await response.Content.ReadAsStringAsync(CancellationToken.None)).ShouldContain(code);
-    }
+    private static Task ShouldBeConflictAsync(HttpResponseMessage response, string code) =>
+        PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, code);
 
     private Task<HttpResponseMessage> CorrectLotAsync(string meet, string athleteSlug, int lotNo) =>
         _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lots/{athleteSlug}", new CorrectLotNumberCommand(lotNo), CancellationToken.None);
 
-    private async Task<int> AddPlatformAsync(string meet)
-    {
-        HttpResponseMessage response = await _operator.PostAsync($"/meets/{meet}/preparation/platforms", null, CancellationToken.None);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<int>(CancellationToken.None);
-    }
+    private Task<int> AddPlatformAsync(string meet) => PreparationTestApi.AddPlatformAsync(_operator, meet);
 
-    private async Task<int> AddGroupAsync(string meet, int platformId)
+    private Task<int> AddGroupAsync(string meet, int platformId) => PreparationTestApi.AddGroupAsync(_operator, meet, platformId);
+
+    private async Task ProposeAsync(string meet) =>
+        (await _operator.PostAsync($"/meets/{meet}/preparation/groups/proposal", null, CancellationToken.None)).EnsureSuccessStatusCode();
+
+    // A meet that takes no registrations, with one platform and the given number of empty groups, two to each session.
+    private async Task<(string Meet, int PlatformId, List<int> Groups)> MeetWithGroupsAsync(int count)
     {
-        HttpResponseMessage response = await _operator.PostAsJsonAsync($"/meets/{meet}/preparation/groups", new AddGroupCommand(platformId), CancellationToken.None);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<int>(CancellationToken.None);
+        string meet = await NominationTestApi.CreateMeetAsync(_admin, opensInDays: null);
+        int platformId = await AddPlatformAsync(meet);
+        return (meet, platformId, await PreparationTestApi.AddGroupsAsync(_operator, meet, platformId, count));
     }
 
     // Lifters registered while registration was open; the meet is then moved so registration has closed.

@@ -15,6 +15,7 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Platforms;
 public sealed class DropEquipmentCheckTimesMigrationTests(SqlServerFixture sqlServer) : IAsyncLifetime
 {
     private const string PreviousMigration = "20261228215751_RequireMeetAgeGroups";
+    private const string TestedMigration = "20261229075746_DropEquipmentCheckTimes";
 
     private const int MeetId = 301;
     private const int PlatformId = 311;
@@ -47,7 +48,7 @@ public sealed class DropEquipmentCheckTimesMigrationTests(SqlServerFixture sqlSe
         await _dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedUsersAndRoles());
         await InsertPublishedMeetWithATimedGroupAsync();
 
-        await _dbContext.Database.MigrateAsync();
+        await _dbContext.GetService<IMigrator>().MigrateAsync(TestedMigration);
     }
 
     public async ValueTask DisposeAsync()

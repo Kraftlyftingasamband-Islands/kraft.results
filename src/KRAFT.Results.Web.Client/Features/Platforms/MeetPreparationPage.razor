@@ -31,19 +31,19 @@ else
         <span class="prep-muted">@Summary</span>
         <span class="prep-spacer"></span>
         <div class="prep-header-actions">
-            <button type="button" class="prep-btn prep-btn--quiet" disabled="@(!_preparation.CanDrawLots || _busy)" @onclick="DrawLotsAsync">
+            <button type="button" class="prep-btn prep-btn--quiet" disabled="@(!_preparation.CanDrawLots || Busy)" @onclick="DrawLotsAsync">
                 @(_preparation.HasDrawnLots ? "Draga rásnúmer aftur" : "Draga rásnúmer")
             </button>
-            <button type="button" class="prep-btn prep-btn--quiet" disabled="@(_preparation.IsRegistrationOpen || _busy)" @onclick="ProposeGroupsAsync">
-                @(_preparation.Groups.Count > 0 ? "Stinga aftur upp á hollum" : "Stinga upp á hollum")
+            <button type="button" class="prep-btn prep-btn--quiet" disabled="@(_preparation.IsRegistrationOpen || Busy)" @onclick="AskToProposeGroupsAsync">
+                @(HasGroups ? "Stinga aftur upp á hollum" : "Stinga upp á hollum")
             </button>
             @if (_preparation.SchedulePublishedAt is null)
             {
-                <button type="button" class="prep-btn" disabled="@(_preparation.IsRegistrationOpen || _busy)" @onclick="PublishScheduleAsync">Birta dagskrá</button>
+                <button type="button" class="prep-btn" disabled="@(_preparation.IsRegistrationOpen || Busy)" @onclick="PublishScheduleAsync">Birta dagskrá</button>
             }
             else
             {
-                <button type="button" class="prep-btn prep-btn--quiet" disabled="@_busy" @onclick="UnpublishScheduleAsync">Hætta við birtingu</button>
+                <button type="button" class="prep-btn prep-btn--quiet" disabled="@Busy" @onclick="UnpublishScheduleAsync">Hætta við birtingu</button>
             }
         </div>
     </div>
@@ -71,68 +71,29 @@ else
         <p class="prep-error" role="alert">@_error</p>
     }
 
-    @if (_preparation.Groups.Count > 0)
+    @if (HasGroups)
     {
         <p class="prep-equipment-check">@PreparationMessages.EquipmentCheck</p>
     }
 
-    <div class="prep-groups">
-        @foreach (PreparationGroup group in _preparation.Groups)
-        {
-            <section class="prep-card" aria-labelledby="group-@group.GroupId">
-                <div class="prep-card-head">
-                    <h3 id="group-@group.GroupId">Holl @group.Number</h3>
-                    <span class="prep-muted">@DisplayFormat.AthleteCount(group.Lifters.Count), Pallur @group.PlatformNumber</span>
-                    @if (IsSplit)
-                    {
-                        <button type="button" class="prep-link" disabled="@_busy" @onclick="() => ToggleDayPartAsync(group)">
-                            @(group.DayPart == DayPart.Second ? "Seinni hluti dags" : "Fyrri hluti dags")
-                        </button>
-                    }
-                    @if (_preparation.Platforms.Count > 1)
-                    {
-                        <label class="prep-platform">
-                            <span>Pallur</span>
-                            <select value="@group.PlatformId" disabled="@_busy" @onchange="e => ChangePlatformAsync(group, e)">
-                                @foreach (PreparationPlatform platform in _preparation.Platforms)
-                                {
-                                    <option value="@platform.PlatformId">@platform.Number</option>
-                                }
-                            </select>
-                        </label>
-                    }
-                    @if (group.Lifters.Count > _preparation.MaxGroupSize)
-                    {
-                        <p class="prep-warning">Fleiri en @_preparation.MaxGroupSize keppendur eru í hollinu.</p>
-                    }
-                    <div class="prep-times">
-                        <span class="prep-times-label prep-times-label--start">Keppni hefst</span>
-                        <input type="time" class="prep-time prep-time--start" aria-label="Keppni hefst" value="@TimeValue(group.Times.StartsAt)" disabled="@_busy"
-                               @onchange="e => ChangeTimeAsync(group, GroupTime.StartsAt, e)" />
-                        <span class="prep-times-label">Vigtun</span>
-                        <input type="time" class="prep-time" aria-label="Vigtun frá" value="@TimeValue(group.Times.WeighInFrom)" disabled="@_busy"
-                               @onchange="e => ChangeTimeAsync(group, GroupTime.WeighInFrom, e)" />
-                        <span class="prep-times-dash" aria-hidden="true">–</span>
-                        <input type="time" class="prep-time" aria-label="Vigtun til" value="@TimeValue(group.Times.WeighInTo)" disabled="@_busy"
-                               @onchange="e => ChangeTimeAsync(group, GroupTime.WeighInTo, e)" />
-                    </div>
-                </div>
-                @if (group.Lifters.Count == 0)
+    @foreach (PreparationSession session in _preparation.Sessions)
+    {
+        <div class="prep-session" @key="session.SessionId">
+            <PreparationSessionCard Session="session" Days="_preparation.Days" ShowHeading="_preparation.Sessions.Count > 1" Busy="Busy"
+                                    OnDayChanged="day => ChangeDayAsync(session.SessionId, day)"
+                                    OnTimeChanged="time => ChangeTimeAsync(session.SessionId, time)" />
+            <div class="prep-groups">
+                @foreach (PreparationGroup group in session.Groups)
                 {
-                    <div class="prep-empty">
-                        <span class="prep-muted">Enginn keppandi.</span>
-                        <button type="button" class="prep-link" disabled="@_busy" @onclick="() => RemoveGroupAsync(group)">Fjarlægja holl</button>
-                    </div>
+                    @GroupCard(session, group)
                 }
-                @foreach (PreparationClass lifterClass in PreparationClass.Of(group.Lifters))
-                {
-                    @ClassBlock(lifterClass)
-                }
-            </section>
-        }
+            </div>
+        </div>
+    }
 
-        @if (_preparation.Unplaced.Count > 0)
-        {
+    @if (_preparation.Unplaced.Count > 0)
+    {
+        <div class="prep-groups">
             <section class="prep-card prep-card--unplaced" aria-labelledby="unplaced">
                 <div class="prep-card-head">
                     <h3 id="unplaced">Án holls</h3>
@@ -143,18 +104,12 @@ else
                     @ClassBlock(lifterClass)
                 }
             </section>
-        }
-    </div>
+        </div>
+    }
 
     <div class="prep-actions">
-        <button type="button" class="prep-btn prep-btn--quiet" disabled="@_busy" @onclick="AddGroupAsync">Bæta við holli</button>
-        <button type="button" class="prep-btn prep-btn--quiet" disabled="@_busy" @onclick="AddPlatformAsync">Bæta við palli</button>
-        @if (_preparation.Groups.Count > 1)
-        {
-            <button type="button" class="prep-btn prep-btn--quiet" disabled="@_busy" @onclick="() => SplitDayAsync(!IsSplit)">
-                @(IsSplit ? "Sameina daginn í einn hluta" : "Skipta deginum í tvo hluta")
-            </button>
-        }
+        <button type="button" class="prep-btn prep-btn--quiet" disabled="@Busy" @onclick="AddGroupAsync">Bæta við holli</button>
+        <button type="button" class="prep-btn prep-btn--quiet" disabled="@Busy" @onclick="AddPlatformAsync">Bæta við palli</button>
     </div>
 
     @if (_preparation.Platforms.Any(p => !p.HasGroups))
@@ -164,14 +119,25 @@ else
             {
                 <li>
                     Pallur @platform.Number er án holla.
-                    <button type="button" class="prep-link" disabled="@_busy" @onclick="() => RemovePlatformAsync(platform)">Fjarlægja pall</button>
+                    <button type="button" class="prep-link" disabled="@Busy" @onclick="() => RemovePlatformAsync(platform)">Fjarlægja pall</button>
                 </li>
             }
         </ul>
     }
+
+    <ConfirmDialog @ref="_proposeDialog"
+                   Id="propose-groups-dialog"
+                   Title="Stinga aftur upp á hollum?"
+                   Message="Ný tillaga kemur í stað hollanna sem eru fyrir. Breytingar á hollum, pöllum og tímum glatast. Rásnúmer haldast óbreytt."
+                   ConfirmLabel="Stinga upp á hollum"
+                   IsLoading="Busy"
+                   OnConfirm="ProposeAgainAsync" />
 }
 
 @code {
+    // The API refuses a fourth group on a platform in a session (DOMAIN.md § Groups and platforms).
+    private const int MaxGroupsPerPlatform = 3;
+
     private const string LoadFailed = "Ekki tókst að sækja mótið.";
 
     private MeetPreparation? _preparation;
@@ -180,36 +146,112 @@ else
     // Raised when a reload changes which platforms have a group, so the meet bar reads its "Pallur" links again.
     private int _barVersion;
     private string? _error;
-    private bool _busy;
+
+    // Changes that lock the page while they are sent or wait to be sent, and whether the last change was saved. Changes are
+    // sent one at a time.
+    private int _pending;
+    private Task<bool> _lastChange = Task.FromResult(true);
+    private ConfirmDialog? _proposeDialog;
 
     // What "Færa" or a selected name moves: one class, or one lifter whose lot number can also be corrected.
     private Moving? _moving;
     private int? _lotInput;
 
+    // The group whose "Færa holl" panel is open.
+    private int? _movingGroupId;
+
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
-    private string Summary => _preparation?.ExpectedEnd is DateTime expectedEnd
+    private bool Busy => _pending > 0;
+
+    private IEnumerable<PreparationGroup> Groups => _preparation?.Sessions.SelectMany(s => s.Groups) ?? [];
+
+    private bool HasGroups => Groups.Any();
+
+    // One end says little about a meet whose sessions are on several days.
+    private string Summary => _preparation?.ExpectedEnd is DateTime expectedEnd && _preparation.Sessions.DistinctBy(s => s.Day).Count() == 1
         ? $"{DisplayFormat.AthleteCount(LifterCount)}, áætluð lok {DisplayFormat.Time(expectedEnd)}"
         : DisplayFormat.AthleteCount(LifterCount);
 
-    private int LifterCount => _preparation is null ? 0 : _preparation.Groups.Sum(g => g.Lifters.Count) + _preparation.Unplaced.Count;
-
-    private bool IsSplit => _preparation?.Groups.Any(g => g.DayPart == DayPart.Second) ?? false;
+    private int LifterCount => Groups.Sum(g => g.Lifters.Count) + (_preparation?.Unplaced.Count ?? 0);
 
     protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private RenderFragment GroupCard(PreparationSession session, PreparationGroup group) =>
+        @<section class="prep-card" aria-labelledby="group-@group.GroupId">
+            <div class="prep-card-head">
+                <h3 id="group-@group.GroupId">Holl @group.Number</h3>
+                <span class="prep-muted">@DisplayFormat.AthleteCount(group.Lifters.Count), Pallur @group.PlatformNumber</span>
+                @if (CanMove(session, group))
+                {
+                    <button type="button" class="prep-link" disabled="@Busy" aria-expanded="@(_movingGroupId == group.GroupId ? "true" : "false")" @onclick="() => StartMovingGroup(group)">Færa holl</button>
+                }
+                @if (_preparation!.Platforms.Count > 1)
+                {
+                    <label class="prep-platform">
+                        <span>Pallur</span>
+                        <select disabled="@Busy" @bind:get="group.PlatformId" @bind:set="platformId => ChangePlatformAsync(session, group, platformId)">
+                            @foreach (PreparationPlatform platform in _preparation.Platforms)
+                            {
+                                <option value="@platform.PlatformId">@platform.Number</option>
+                            }
+                        </select>
+                    </label>
+                }
+                @if (group.EstimatedStart is DateTime estimatedStart && GroupBefore(session, group) is PreparationGroup before)
+                {
+                    <p class="prep-after">Lyftir á eftir holli @before.Number, um <b>@DisplayFormat.Time(estimatedStart)</b> <span class="prep-muted">(áætlað)</span></p>
+                }
+                @if (group.Lifters.Count > _preparation.MaxGroupSize)
+                {
+                    <p class="prep-warning">Fleiri en @_preparation.MaxGroupSize keppendur eru í hollinu.</p>
+                }
+                @if (_movingGroupId == group.GroupId)
+                {
+                    @MoveGroupPanel(session, group)
+                }
+            </div>
+            @if (group.Lifters.Count == 0)
+            {
+                <div class="prep-empty">
+                    <span class="prep-muted">Enginn keppandi.</span>
+                    <button type="button" class="prep-link" disabled="@Busy" @onclick="() => RemoveGroupAsync(group)">Fjarlægja holl</button>
+                </div>
+            }
+            @foreach (PreparationClass lifterClass in PreparationClass.Of(group.Lifters))
+            {
+                @ClassBlock(lifterClass)
+            }
+        </section>;
+
+    private RenderFragment MoveGroupPanel(PreparationSession session, PreparationGroup group) =>
+        @<div class="prep-move prep-move--group" role="group" aria-label="@($"Veldu mótshluta fyrir holl {group.Number}")">
+            <span class="prep-move-title">Veldu mótshluta fyrir holl @group.Number</span>
+            <div class="prep-move-targets">
+                @foreach (PreparationSession target in SessionsWithRoom(session, group))
+                {
+                    <button type="button" class="prep-btn prep-btn--quiet" disabled="@Busy" @onclick="() => MoveGroupAsync(group, target.SessionId)">Mótshluti @target.Number</button>
+                }
+                @if (session.Groups.Count > 1)
+                {
+                    <button type="button" class="prep-btn prep-btn--quiet" disabled="@Busy" @onclick="() => MoveGroupAsync(group, null)">Nýr mótshluti</button>
+                }
+                <button type="button" class="prep-link" @onclick="() => _movingGroupId = null">Hætta við</button>
+            </div>
+        </div>;
 
     private RenderFragment ClassBlock(PreparationClass lifterClass) =>
         @<div class="prep-class">
             <b>@lifterClass.Label</b>
-            <button type="button" class="prep-link" disabled="@_busy" aria-label="@($"Færa {lifterClass.Label}")"
+            <button type="button" class="prep-link" disabled="@Busy" aria-label="@($"Færa {lifterClass.Label}")"
                     @onclick="() => StartMoving(new Moving(lifterClass.Label, [.. lifterClass.Lifters.Select(l => l.AthleteSlug)], null))">Færa</button>
             <ul>
                 @foreach (PreparationLifter lifter in lifterClass.Lifters)
                 {
                     <li>
                         <i>@(lifter.LotNo?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–")</i>
-                        <button type="button" class="prep-name" disabled="@_busy" @onclick="() => StartMoving(new Moving(lifter.Name, [lifter.AthleteSlug], lifter))">@lifter.Name</button>
+                        <button type="button" class="prep-name" disabled="@Busy" @onclick="() => StartMoving(new Moving(lifter.Name, [lifter.AthleteSlug], lifter))">@lifter.Name</button>
                     </li>
                 }
             </ul>
@@ -223,11 +265,11 @@ else
         @<div class="prep-move" role="group" aria-label="@($"Færa {moving.Label}")">
             <span class="prep-move-title">Færa @moving.Label í</span>
             <div class="prep-move-targets">
-                @foreach (PreparationGroup target in _preparation!.Groups)
+                @foreach (PreparationGroup target in Groups)
                 {
-                    <button type="button" class="prep-btn prep-btn--quiet" disabled="@_busy" @onclick="() => MoveAsync(moving, target.GroupId)">Holl @target.Number</button>
+                    <button type="button" class="prep-btn prep-btn--quiet" disabled="@Busy" @onclick="() => MoveAsync(moving, target.GroupId)">Holl @target.Number</button>
                 }
-                <button type="button" class="prep-btn prep-btn--quiet" disabled="@_busy" @onclick="() => MoveAsync(moving, null)">Án holls</button>
+                <button type="button" class="prep-btn prep-btn--quiet" disabled="@Busy" @onclick="() => MoveAsync(moving, null)">Án holls</button>
                 <button type="button" class="prep-link" @onclick="() => _moving = null">Hætta við</button>
             </div>
             @if (moving.Lifter is not null)
@@ -237,14 +279,32 @@ else
                         <span>Rásnúmer</span>
                         <input type="number" min="1" inputmode="numeric" @bind="_lotInput" />
                     </label>
-                    <button type="submit" class="prep-btn" disabled="@(_busy || _lotInput is null)">Vista rásnúmer</button>
+                    <button type="submit" class="prep-btn" disabled="@(Busy || _lotInput is null)">Vista rásnúmer</button>
                 </form>
             }
         </div>;
 
+    // The nearest earlier group with lifters on the group's platform in the session.
+    private static PreparationGroup? GroupBefore(PreparationSession session, PreparationGroup group) =>
+        session.Groups.LastOrDefault(g => g.Number < group.Number && g.PlatformId == group.PlatformId && g.Lifters.Count > 0);
+
+    private bool CanMove(PreparationSession session, PreparationGroup group) =>
+        session.Groups.Count > 1 || SessionsWithRoom(session, group).Any();
+
+    private IEnumerable<PreparationSession> SessionsWithRoom(PreparationSession current, PreparationGroup group) =>
+        _preparation!.Sessions.Where(s => s != current && s.Groups.Count(g => g.PlatformId == group.PlatformId) < MaxGroupsPerPlatform);
+
+    private void StartMovingGroup(PreparationGroup group)
+    {
+        _movingGroupId = group.GroupId;
+        _moving = null;
+        _error = null;
+    }
+
     private void StartMoving(Moving moving)
     {
         _moving = moving;
+        _movingGroupId = null;
         _lotInput = moving.Lifter?.LotNo;
         _error = null;
     }
@@ -282,6 +342,15 @@ else
 
     private Task DrawLotsAsync() => SendAsync(() => HttpClient.PostAsync($"/meets/{Slug}/preparation/lots", null));
 
+    // A new proposal replaces the groups there are, so that is confirmed first.
+    private Task AskToProposeGroupsAsync() => HasGroups ? _proposeDialog!.ShowAsync() : ProposeGroupsAsync();
+
+    private async Task ProposeAgainAsync()
+    {
+        await _proposeDialog!.CloseAsync();
+        await ProposeGroupsAsync();
+    }
+
     private Task ProposeGroupsAsync() => SendAsync(() => HttpClient.PostAsync($"/meets/{Slug}/preparation/groups/proposal", null));
 
     private Task MoveAsync(Moving moving, int? groupId) =>
@@ -314,15 +383,12 @@ else
     private Task RemovePlatformAsync(PreparationPlatform platform) =>
         SendAsync(() => HttpClient.DeleteAsync($"/meets/{Slug}/preparation/platforms/{platform.PlatformId}"));
 
-    private Task ToggleDayPartAsync(PreparationGroup group) =>
-        SendAsync(() => HttpClient.PutAsJsonAsync(
-            $"/meets/{Slug}/preparation/groups/{group.GroupId}",
-            new ChangeGroupCommand(group.PlatformId, group.DayPart == DayPart.Second ? DayPart.First : DayPart.Second)));
+    private Task MoveGroupAsync(PreparationGroup group, int? sessionId) => ChangeGroupAsync(group, group.PlatformId, sessionId);
 
-    private Task ChangePlatformAsync(PreparationGroup group, ChangeEventArgs e) =>
-        int.TryParse(e.Value?.ToString(), out int platformId)
-            ? SendAsync(() => HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/groups/{group.GroupId}", new ChangeGroupCommand(platformId, group.DayPart)))
-            : Task.CompletedTask;
+    private Task ChangePlatformAsync(PreparationSession session, PreparationGroup group, int platformId) => ChangeGroupAsync(group, platformId, session.SessionId);
+
+    private Task ChangeGroupAsync(PreparationGroup group, int platformId, int? sessionId) =>
+        SendAsync(() => HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/groups/{group.GroupId}", new ChangeGroupCommand(platformId, sessionId)));
 
     private Task PublishScheduleAsync() =>
         SendAsync(() => HttpClient.PostAsync($"/meets/{Slug}/preparation/schedule/publish", null), PreparationMessages.ForPublishCode);
@@ -330,66 +396,51 @@ else
     private Task UnpublishScheduleAsync() =>
         SendAsync(() => HttpClient.DeleteAsync($"/meets/{Slug}/preparation/schedule/publish"));
 
-    // A typed time keeps the date of the time it replaces, or else falls on the meet's first day; an emptied field
-    // clears the time. The API moves the part's other times when the first start changes, so the page reloads.
-    private Task ChangeTimeAsync(PreparationGroup group, GroupTime field, ChangeEventArgs e)
+    private Task ChangeDayAsync(int sessionId, DateOnly day) =>
+        ChangeSessionAsync(sessionId, session => new ChangeSessionCommand(day, session is { IsWeighInSuggested: false, WeighInFrom: DateTime typed } ? TimeOnly.FromDateTime(typed) : null), locksPage: true);
+
+    private Task ChangeTimeAsync(int sessionId, TimeOnly? weighInFrom) =>
+        ChangeSessionAsync(sessionId, session => new ChangeSessionCommand(session.Day, weighInFrom), locksPage: false);
+
+    // The command is made once the change before it is saved, so a day chosen right after a typed time keeps that time.
+    private Task ChangeSessionAsync(int sessionId, Func<PreparationSession, ChangeSessionCommand> commandFor, bool locksPage) =>
+        SendAsync(
+            () => _preparation!.Sessions.FirstOrDefault(s => s.SessionId == sessionId) is PreparationSession session
+            ? HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/sessions/{sessionId}", commandFor(session))
+            : Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)),
+            locksPage: locksPage);
+
+    // Every change reloads the page's state from the API, so what shows is what was saved. A press that takes the focus from
+    // a typed time comes while that time is being saved: saving it must not disable the pressed button or close what the
+    // press opens, and a change pressed then waits, and is dropped when the time is refused, so the refusal is seen.
+    private async Task SendAsync(Func<Task<HttpResponseMessage>> send, Func<string?, string>? messageFor = null, bool locksPage = true)
     {
-        string? input = e.Value?.ToString();
-        DateTime? current = TimeOf(group.Times, field);
-        DateTime? changed;
-
-        if (string.IsNullOrWhiteSpace(input))
-        {
-            changed = null;
-        }
-        else if (DisplayFormat.TryParseTime(input, out TimeOnly time))
-        {
-            DateOnly date = current is DateTime stored ? DateOnly.FromDateTime(stored) : _preparation!.StartDate;
-            changed = date.ToDateTime(time);
-        }
-        else
-        {
-            return Task.CompletedTask;
-        }
-
-        GroupTimes times = group.Times;
-        ChangeGroupTimesCommand command = new(
-            field == GroupTime.StartsAt ? changed : times.StartsAt,
-            field == GroupTime.WeighInFrom ? changed : times.WeighInFrom,
-            field == GroupTime.WeighInTo ? changed : times.WeighInTo);
-
-        return SendAsync(() => HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/groups/{group.GroupId}/times", command));
-    }
-
-    private static DateTime? TimeOf(GroupTimes times, GroupTime field) => field switch
-    {
-        GroupTime.StartsAt => times.StartsAt,
-        GroupTime.WeighInFrom => times.WeighInFrom,
-        _ => times.WeighInTo,
-    };
-
-    private static string TimeValue(DateTime? time) => time is DateTime value ? DisplayFormat.Time(value) : string.Empty;
-
-    private Task SplitDayAsync(bool split) =>
-        SendAsync(() => HttpClient.PutAsJsonAsync($"/meets/{Slug}/preparation/day-split", new SplitDayCommand(split)));
-
-    // Every change reloads the page's state from the API, so what shows is what was saved.
-    private async Task SendAsync(Func<Task<HttpResponseMessage>> send, Func<string?, string>? messageFor = null)
-    {
-        _busy = true;
-        _error = null;
+        Task<bool> before = _lastChange;
+        bool waits = !before.IsCompleted;
+        TaskCompletionSource<bool> done = new();
+        _lastChange = done.Task;
+        _pending += locksPage ? 1 : 0;
+        bool isSaved = false;
 
         try
         {
-            HttpResponseMessage response = await send();
-
-            if (response.IsSuccessStatusCode)
+            if (!await before && waits && locksPage)
             {
-                _moving = null;
+                return;
             }
-            else
+
+            _error = null;
+            using HttpResponseMessage response = await send();
+            isSaved = response.IsSuccessStatusCode;
+
+            if (!isSaved)
             {
                 _error = (messageFor ?? PreparationMessages.ForCode)(await PreparationMessages.ReadCodeAsync(response));
+            }
+            else if (locksPage)
+            {
+                _moving = null;
+                _movingGroupId = null;
             }
 
             await LoadAsync();
@@ -400,16 +451,9 @@ else
         }
         finally
         {
-            _busy = false;
+            _pending -= locksPage ? 1 : 0;
+            done.SetResult(isSaved);
         }
-    }
-
-
-    private enum GroupTime
-    {
-        StartsAt,
-        WeighInFrom,
-        WeighInTo,
     }
 
     private sealed record class Moving(string Label, IReadOnlyList<string> AthleteSlugs, PreparationLifter? Lifter);

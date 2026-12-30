@@ -13,6 +13,8 @@ internal sealed record class PreparationMeet(Meet Meet)
 
     internal int MaxGroupSize => Meet.Category == MeetCategory.Benchpress ? GroupProposal.MaxBenchpressGroupSize : GroupProposal.MaxGroupSize;
 
+    internal int Lifts => Meet.Category.GetDisciplines().Count;
+
     internal static async Task<Result<PreparationMeet>> FindAsync(
         ResultsDbContext dbContext,
         IHttpContextService httpContextService,
@@ -43,12 +45,6 @@ internal sealed record class PreparationMeet(Meet Meet)
 
         return new PreparationMeet(meet);
     }
-
-    internal MeetTimetable Timetable(IReadOnlyList<LiftingGroup> groups, IEnumerable<PreparationLifterRow> lifters) =>
-        new(
-            groups,
-            lifters.Where(l => l.LiftingGroupId is not null).GroupBy(l => l.LiftingGroupId!.Value).ToDictionary(g => g.Key, g => g.Count()),
-            Meet.Category.GetDisciplines().Count);
 
     // A change under the preparation that a public schedule shows moves its "Síðast uppfært" stamp.
     internal async Task TouchScheduleAsync(ResultsDbContext dbContext, DateTime now, CancellationToken cancellationToken)

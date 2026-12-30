@@ -8,5 +8,11 @@ internal sealed record class MeetDays(DateOnly StartDate, DateOnly EndDate)
 
     internal bool IsUpcomingOn(DateOnly today) => StartDate > today;
 
-    internal bool IsOngoingOn(DateOnly today) => StartDate <= today && today <= LastDay;
+    internal bool IsOngoingOn(DateOnly today) => Contains(today);
+
+    internal bool Contains(DateOnly day) => StartDate <= day && day <= LastDay;
+
+    internal DateOnly Nearest(DateOnly day) => DateOnly.FromDayNumber(Math.Clamp(day.DayNumber, StartDate.DayNumber, LastDay.DayNumber));
+
+    internal IReadOnlyList<DateOnly> ToList() => [.. Enumerable.Range(0, LastDay.DayNumber - StartDate.DayNumber + 1).Select(StartDate.AddDays)];
 }
