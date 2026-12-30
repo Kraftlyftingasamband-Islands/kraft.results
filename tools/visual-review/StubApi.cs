@@ -394,6 +394,26 @@ static void ApplyPlatformWait(System.Text.Json.Nodes.JsonNode root, string state
             }
         }
     }
+
+    // The order of the round: the table's openers, lightest first.
+    System.Text.Json.Nodes.JsonObject[] order =
+    [
+        .. root["table"]!.AsArray()
+            .Where(row => row!["attempts"]![0]!["weight"] is not null)
+            .OrderBy(row => row!["attempts"]![0]!["weight"]!.GetValue<decimal>())
+            .ThenBy(row => row!["lotNo"]?.GetValue<int>())
+            .Select(row => new System.Text.Json.Nodes.JsonObject
+            {
+                ["participationId"] = row!["participationId"]!.DeepClone(),
+                ["name"] = row["name"]!.DeepClone(),
+                ["lotNo"] = row["lotNo"]?.DeepClone(),
+                ["weight"] = row["attempts"]![0]!["weight"]!.DeepClone(),
+                ["isWeightGiven"] = false,
+                ["settings"] = row["settings"]!.DeepClone(),
+            }),
+    ];
+    root["current"] = order[0];
+    root["next"] = new System.Text.Json.Nodes.JsonArray([.. order.Skip(1)]);
 }
 
 app.MapPost("/visual-review/platform/wait/{state}", (string state) =>
