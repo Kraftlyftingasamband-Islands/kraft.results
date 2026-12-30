@@ -119,7 +119,7 @@ public sealed class AddPlatformActionSessionMigrationTests(SqlServerFixture sqlS
             $"""
             SET IDENTITY_INSERT Athletes ON;
             INSERT INTO Athletes (AthleteId, Firstname, Lastname, DateOfBirth, Gender, CountryCode, Slug)
-            VALUES ({participationId}, N'Prufa', N'Lyftari', '1990-01-01', 'm', {TestSeedConstants.Country.Code}, CONCAT('prufa-', {participationId}));
+            VALUES ({participationId}, N'Prufa', CONCAT(N'Lyftari ', {participationId}), '1990-01-01', 'm', {TestSeedConstants.Country.Code}, CONCAT('prufa-', {participationId}));
             SET IDENTITY_INSERT Athletes OFF;
 
             SET IDENTITY_INSERT Participations ON;
