@@ -329,14 +329,46 @@ public sealed class WarmupDisplayPageTests : IDisposable
         cut.Find(".wu-left h3").TextContent.ShouldBe("Eftir í umferðinni");
     }
 
+    [Theory]
+    [InlineData(true, "Mótshluti 2, keppni hefst um")]
+    [InlineData(false, "Mótshluti 2, keppni hefst kl.")]
+    public void ShowsTheMovedAndTheAnnouncedStart_DuringTheWaitBeforeASession(bool isEstimate, string heading)
+    {
+        // Arrange
+        IRenderedComponent<WarmupDisplayPage> cut = Render();
+        PlatformWait wait = BeforeSession(2) with { Until = Now.AddHours(16).AddMinutes(35), AnnouncedStart = Now.AddHours(16), IsEstimate = isEstimate };
+
+        // Act
+        _api.Push(State(Warmup(round: 1) with { Openers = GroupOpeners() }) with { Wait = wait });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".wu-wait-what").TextContent.ShouldBe(heading), Patience);
+        cut.Find(".wu-time").TextContent.ShouldBe("16:35");
+        cut.Find(".wu-wait-was").TextContent.ShouldBe("átti að hefjast 16:00");
+    }
+
+    [Fact]
+    public void SaysWhenTheNextGroupsSessionStarts_OnceItsStartHasMoved()
+    {
+        // Arrange
+        IRenderedComponent<WarmupDisplayPage> cut = Render();
+        DisplayWarmup warmup = Warmup(round: 1) with { NextGroupStart = new WarmupStart(Now.AddHours(16).AddMinutes(35), Now.AddHours(16)) };
+
+        // Act
+        _api.Push(State(warmup));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".wu-group .wu-sub").TextContent.ShouldBe("Keppni hefst um 16:35, átti að hefjast 16:00"), Patience);
+    }
+
     private static WarmupOpeners GroupOpeners() =>
         new(1, Discipline.Bench, [new("Birkir Hauksson", 110m, null), new("Dagur Elíasson", null, null)]);
 
     private static PlatformWait Break(Discipline lift = Discipline.Bench) =>
-        new(PlatformWaitKind.Break, lift, null, Now.AddSeconds(582), Now.AddSeconds(402));
+        new(PlatformWaitKind.Break, lift, null, Now.AddSeconds(582), Now.AddSeconds(402), null, false);
 
     private static PlatformWait BeforeSession(int? session) =>
-        new(PlatformWaitKind.BeforeSession, Discipline.Squat, session, Now.AddHours(16), Now.AddHours(16).AddMinutes(-3));
+        new(PlatformWaitKind.BeforeSession, Discipline.Squat, session, Now.AddHours(16), Now.AddHours(16).AddMinutes(-3), null, false);
 
     private static DisplayWarmup Warmup(short round) =>
         new(
@@ -350,7 +382,8 @@ public sealed class WarmupDisplayPageTests : IDisposable
             14,
             null,
             false,
-            null);
+            null,
+            NextGroupStart: null);
 
     private static DisplayState State(DisplayWarmup? warmup) =>
         new(

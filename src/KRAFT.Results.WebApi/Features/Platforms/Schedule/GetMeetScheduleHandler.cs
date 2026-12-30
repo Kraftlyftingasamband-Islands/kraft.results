@@ -1,3 +1,4 @@
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Meets;
@@ -59,7 +60,12 @@ internal sealed class GetMeetScheduleHandler(ResultsDbContext dbContext, IHttpCo
         List<MeetRegisteredLifter> everyone = [.. lifters.Select(e => e.Lifter)];
 
         Dictionary<int, int> liftersByGroup = groups.ToDictionary(g => g.LiftingGroupId, g => lifterByGroup[g.LiftingGroupId].Count());
-        MeetTimetable timetable = new(sessions, groups, liftersByGroup, meet.Category.GetDisciplines().Count);
+        IReadOnlyList<Discipline> disciplines = meet.Category.GetDisciplines();
+        MeetTimetable timetable = new(sessions, groups, liftersByGroup, disciplines.Count);
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        IReadOnlyDictionary<int, MovedStart> movedStarts = meet.Days.IsOngoingOn(today)
+            ? await MovedStarts.LoadAsync(dbContext, meet.MeetId, sessions, groups, timetable, disciplines, today, cancellationToken)
+            : new Dictionary<int, MovedStart>();
 
         return new MeetSchedule(
             meet.SchedulePublishedAt,
@@ -72,6 +78,8 @@ internal sealed class GetMeetScheduleHandler(ResultsDbContext dbContext, IHttpCo
         MeetScheduleSession ToSession(LiftingSession session)
         {
             SessionTimes? times = timetable.For(session);
+            MovedStart? moved = movedStarts.GetValueOrDefault(session.LiftingSessionId);
+            TimeSpan delay = moved is not null && times is not null ? moved.Start - times.StartsAt : TimeSpan.Zero;
 
             return new MeetScheduleSession(
                 session.LiftingSessionId,
@@ -82,17 +90,19 @@ internal sealed class GetMeetScheduleHandler(ResultsDbContext dbContext, IHttpCo
                 times?.WeighInTo,
                 times?.StartsAt,
                 times?.ExpectedEnd,
+                moved?.Start,
+                moved?.IsEstimate ?? false,
                 [
                     .. groups
                         .Where(g => g.LiftingSessionId == session.LiftingSessionId && lifterByGroup[g.LiftingGroupId].Any())
-                        .Select(g => ToGroup(g, times)),
+                        .Select(g => ToGroup(g, times, delay)),
                 ]);
         }
 
-        MeetScheduleGroup ToGroup(LiftingGroup group, SessionTimes? times)
+        MeetScheduleGroup ToGroup(LiftingGroup group, SessionTimes? times, TimeSpan delay)
         {
             List<MeetRegisteredLifter> inGroup = [.. lifterByGroup[group.LiftingGroupId]];
-            return new MeetScheduleGroup(group.Number, platformNumbers[group.PlatformId], GroupDescription.For(inGroup, everyone), times?.EstimatedStartOf(group), inGroup);
+            return new MeetScheduleGroup(group.Number, platformNumbers[group.PlatformId], GroupDescription.For(inGroup, everyone), times?.EstimatedStartOf(group) + delay, inGroup);
         }
     }
 }

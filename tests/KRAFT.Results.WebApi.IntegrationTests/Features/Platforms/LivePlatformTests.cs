@@ -413,7 +413,9 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
             Discipline.Squat,
             null,
             day.ToDateTime(new TimeOnly(11, 0)),
-            day.ToDateTime(new TimeOnly(10, 57))));
+            day.ToDateTime(new TimeOnly(10, 57)),
+            null,
+            false));
     }
 
     [Fact]
@@ -423,7 +425,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
         (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
         await MoveSecondGroupToItsOwnSessionAsync(meet);
         await TypeStartAsync(meet, new TimeOnly(9, 0));
-        await MarkTimesAsync(meet, 9);
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 9, LateSessionTestApi.Today(12, 0));
         DateTime suggested = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[1].StartsAt!.Value;
 
         // Act

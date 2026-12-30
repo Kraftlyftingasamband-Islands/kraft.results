@@ -411,7 +411,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
         _api.Push(state);
         cut.WaitForAssertion(() => cut.Markup.ShouldContain("Fannar Gíslason"), Patience);
         string before = cut.Markup;
-        PlatformWait wait = new(PlatformWaitKind.Break, Discipline.Bench, null, Now.AddSeconds(582), Now.AddSeconds(402));
+        PlatformWait wait = new(PlatformWaitKind.Break, Discipline.Bench, null, Now.AddSeconds(582), Now.AddSeconds(402), null, false);
 
         // Act
         _api.Push(State(Lifter("Máni Mátulegur", 140m, Discipline.Bench, RackSettings.None)) with { Wait = wait });

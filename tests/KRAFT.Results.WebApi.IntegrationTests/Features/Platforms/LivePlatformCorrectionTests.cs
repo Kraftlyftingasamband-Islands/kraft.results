@@ -387,6 +387,47 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task RequestWeight_CountsTheDeadlineFromAMovedStart()
+    {
+        // Arrange: session 2 is announced at 12:30; a squat on platform 1 at 12:00 moves it to 13:30.
+        (string meet, List<LiveLifter> lifters) = await LateSessionTestApi.RunningMeetAsync(_admin, _operator, secondSessionPlatform: 2);
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 1, LateSessionTestApi.Today(12, 0));
+        RequestWeightCommand command = new(lifters[1].ParticipationId, Discipline.Squat, 1, 85m);
+        await using WebApplicationFactory<Program> lateClock = LateSessionTestApi.FactoryAt(fixture, LateSessionTestApi.Today(13, 27).AddSeconds(1));
+        await using WebApplicationFactory<Program> freeClock = LateSessionTestApi.FactoryAt(fixture, LateSessionTestApi.Today(12, 35));
+        using HttpClient atLate = lateClock.CreateClient();
+        using HttpClient atFree = freeClock.CreateClient();
+
+        // Act
+        HttpResponseMessage late = await atLate.PostAsJsonAsync($"/meets/{meet}/platforms/2/requested-weights", command, CancellationToken.None);
+        HttpResponseMessage free = await atFree.PostAsJsonAsync($"/meets/{meet}/platforms/2/requested-weights", command, CancellationToken.None);
+
+        // Assert
+        await ShouldWarnAsync(late, "Of seint að breyta opnun.");
+        free.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Wait_FollowsTheStartAMarkOnTheOtherPlatformMoves_AndBackAfterUndo()
+    {
+        // Arrange
+        (string meet, _) = await LateSessionTestApi.RunningMeetAsync(_admin, _operator, secondSessionPlatform: 2);
+
+        // Act
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 1, LateSessionTestApi.Today(12, 0));
+        PlatformWait? late = (await _operator.GetFromJsonAsync<PlatformState>($"/meets/{meet}/platforms/2/", CancellationToken.None))!.Wait;
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        PlatformWait? undone = (await _operator.GetFromJsonAsync<PlatformState>($"/meets/{meet}/platforms/2/", CancellationToken.None))!.Wait;
+
+        // Assert
+        PlatformWait moved = late.ShouldNotBeNull();
+        (moved.Until, moved.OpenersLockAt).ShouldBe((LateSessionTestApi.Today(13, 30), LateSessionTestApi.Today(13, 27)));
+        (moved.AnnouncedStart, moved.IsEstimate).ShouldBe((LateSessionTestApi.Today(12, 30), true));
+        PlatformWait announced = undone.ShouldNotBeNull();
+        (announced.Until, announced.AnnouncedStart, announced.IsEstimate).ShouldBe((LateSessionTestApi.Today(12, 30), null, false));
+    }
+
+    [Fact]
     public async Task RequestWeight_SavesTheOpenerOfAGroup_WhenTheGroupBeforeItIsEmpty()
     {
         // Arrange

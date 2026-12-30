@@ -59,6 +59,10 @@
                     <section class="op-wait" aria-label="Bið">
                         <div>
                             <div class="op-wait-what">@OperatorText.WaitHeading(wait)</div>
+                            @if (wait.AnnouncedStart is DateTime announced)
+                            {
+                                <div class="op-wait-was">@OperatorText.WasToStart(announced)</div>
+                            }
                             <div class="op-wait-lock">@OperatorText.OpenerDeadline(wait, ServerNow, position.GroupNumber)</div>
                         </div>
                         <div class="op-wait-time">@OperatorText.WaitTime(wait, ServerNow)</div>

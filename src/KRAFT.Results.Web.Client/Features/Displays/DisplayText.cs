@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.Web.Client.Features.Platforms;
 
 namespace KRAFT.Results.Web.Client.Features.Displays;
@@ -62,6 +63,9 @@ internal static class DisplayText
     internal static string GroupOpeners(int groupNumber) => $"Holl {groupNumber}, opnunarþyngdir";
 
     internal static string GroupAfter(int groupNumber, int lifts) => $"Holl {groupNumber} eftir {Lifts(lifts)}";
+
+    internal static string LateStart(WarmupStart start) =>
+        $"Keppni hefst um {DisplayFormat.Time(start.MovedStart)}, {OperatorText.WasToStart(start.AnnouncedStart)}";
 
     internal static string LocksAfter(int lifts) => $"Opnunarþyngdir læsast eftir {Lifts(lifts)}";
 

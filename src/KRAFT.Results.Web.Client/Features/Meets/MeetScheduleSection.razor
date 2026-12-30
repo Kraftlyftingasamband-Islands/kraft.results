@@ -22,8 +22,12 @@
             {
                 <div class="schedule-times">
                     <div class="schedule-start">
-                        <span class="schedule-start-label">Keppni hefst</span>
-                        <span class="schedule-start-time">@DisplayFormat.Time(startsAt)</span>
+                        <span class="schedule-start-label">@(session.IsMovedStartEstimate ? "Keppni hefst um" : "Keppni hefst")</span>
+                        <span class="schedule-start-time">@DisplayFormat.Time(session.MovedStart ?? startsAt)</span>
+                        @if (session.MovedStart is not null)
+                        {
+                            <span class="schedule-start-was">@OperatorText.WasToStart(startsAt)</span>
+                        }
                     </div>
                     <dl class="schedule-prep">
                         <div>

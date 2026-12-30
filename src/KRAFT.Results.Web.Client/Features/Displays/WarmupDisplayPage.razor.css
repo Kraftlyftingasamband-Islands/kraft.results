@@ -111,9 +111,22 @@
     letter-spacing: -0.02em;
 }
 
+.wu-wait-was {
+    font-size: 1.95em;
+    font-weight: 700;
+    color: var(--color-late-on-dark);
+}
+
 .wu-sub.wu-lock {
     color: var(--owe);
     font-weight: 700;
+}
+
+.wu-sub.wu-late {
+    font-size: 1.5em;
+    font-weight: 700;
+    color: var(--color-late-on-dark);
+    white-space: normal;
 }
 
 .wu-cols {

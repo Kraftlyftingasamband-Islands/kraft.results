@@ -26,9 +26,12 @@ internal static class OperatorText
     internal static string WaitHeading(PlatformWait wait) => wait switch
     {
         { Kind: PlatformWaitKind.Break } => $"Hlé, {LiftName(wait.Lift).ToLower(CultureInfo.GetCultureInfo("is-IS"))} hefst eftir",
-        { SessionNumber: int session } => $"Mótshluti {session}, keppni hefst kl.",
-        _ => "Keppni hefst kl.",
+        { SessionNumber: int session } => $"Mótshluti {session}, keppni hefst {About(wait.IsEstimate)}",
+        _ => $"Keppni hefst {About(wait.IsEstimate)}",
     };
+
+    // Under a start that has moved later than announced.
+    internal static string WasToStart(DateTime announced) => $"átti að hefjast {DisplayFormat.Time(announced)}";
 
     // A break counts down; a session is announced by its start time.
     internal static string WaitTime(PlatformWait wait, DateTime now) =>
@@ -141,6 +144,9 @@ internal static class OperatorText
             .ThenBy(r => r.Attempts[0].Weight)
             .ThenBy(r => r.LotNo is null ? 1 : 0)
             .ThenBy(r => r.LotNo);
+
+    // "um" before a time that can still move, "kl." before one that stands.
+    private static string About(bool isEstimate) => isEstimate ? "um" : "kl.";
 
     private static string Number(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "–";
 

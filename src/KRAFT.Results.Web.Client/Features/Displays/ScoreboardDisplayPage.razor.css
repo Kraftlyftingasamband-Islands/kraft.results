@@ -77,6 +77,13 @@
     letter-spacing: -0.02em;
 }
 
+.sb-wait-was {
+    margin: 0.2em 0 0;
+    font-size: 3em;
+    font-weight: 700;
+    color: var(--color-late-on-dark);
+}
+
 .sb-wait-time {
     margin: 0;
     font: 700 16em/0.9 var(--font-heading);

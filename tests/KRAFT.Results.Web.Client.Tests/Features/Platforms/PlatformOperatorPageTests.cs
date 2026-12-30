@@ -982,12 +982,34 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-current .op-name").TextContent.ShouldBe("Bergdís");
     }
 
+    [Theory]
+    [InlineData(true, "Mótshluti 2, keppni hefst um")]
+    [InlineData(false, "Mótshluti 2, keppni hefst kl.")]
+    public void ShowsTheMovedAndTheAnnouncedStart_DuringTheWaitBeforeASession(bool isEstimate, string heading)
+    {
+        // Arrange
+        PlatformWait wait = Wait(PlatformWaitKind.BeforeSession, 2);
+        _api.Current = State(new PlatformPosition(3, 2, Discipline.Squat, 1)) with
+        {
+            Wait = wait with { Until = wait.Until.AddMinutes(35), OpenersLockAt = wait.OpenersLockAt.AddMinutes(35), AnnouncedStart = wait.Until, IsEstimate = isEstimate },
+        };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-wait-what").TextContent.ShouldBe(heading), Patience);
+        cut.Find(".op-wait-time").TextContent.ShouldBe("16:35");
+        cut.Find(".op-wait-was").TextContent.ShouldBe("átti að hefjast 16:00");
+        cut.Find(".op-wait-lock").TextContent.ShouldBe("Opnunarþyngdir holls 3 læsast kl. 16:32");
+    }
+
     private static PlatformWait Wait(PlatformWaitKind kind, int? session)
     {
         DateTime now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         return kind == PlatformWaitKind.Break
-            ? new PlatformWait(kind, Discipline.Bench, session, now.AddSeconds(582), now.AddSeconds(402))
-            : new PlatformWait(kind, Discipline.Squat, session, now.AddHours(16), now.AddHours(16).AddMinutes(-3));
+            ? new PlatformWait(kind, Discipline.Bench, session, now.AddSeconds(582), now.AddSeconds(402), null, false)
+            : new PlatformWait(kind, Discipline.Squat, session, now.AddHours(16), now.AddHours(16).AddMinutes(-3), null, false);
     }
 
     private static PlatformOtherGroup WaitingGroup(decimal? opener) =>

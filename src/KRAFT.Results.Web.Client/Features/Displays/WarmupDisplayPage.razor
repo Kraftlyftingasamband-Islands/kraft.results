@@ -37,7 +37,13 @@
                     <div class="wu-where">@($"Holl {warmup.GroupNumber}")<br />@OperatorText.LiftName(warmup.Discipline), @DisplayText.Round(warmup.Round)</div>
                     @if (wait is not null)
                     {
-                        <div class="wu-wait-what">@OperatorText.WaitHeading(wait)</div>
+                        <div>
+                            <div class="wu-wait-what">@OperatorText.WaitHeading(wait)</div>
+                            @if (wait.AnnouncedStart is DateTime announced)
+                            {
+                                <div class="wu-wait-was">@OperatorText.WasToStart(announced)</div>
+                            }
+                        </div>
                         <div class="wu-time">@OperatorText.WaitTime(wait, ServerNow)</div>
                     }
                     else
@@ -90,7 +96,14 @@
                         @if (warmup.NextGroup is WarmupOpeners nextGroup)
                         {
                             <h3>@DisplayText.GroupAfter(nextGroup.GroupNumber, warmup.LiftsLeft)</h3>
-                            <p class="wu-sub">@(warmup.LiftsUntilLock is int untilLock ? DisplayText.LocksAfter(untilLock) : DisplayText.Openers(OperatorText.LiftName(nextGroup.Discipline)))</p>
+                            @if (warmup.NextGroupStart is WarmupStart late)
+                            {
+                                <p class="wu-sub wu-late">@DisplayText.LateStart(late)</p>
+                            }
+                            else
+                            {
+                                <p class="wu-sub">@(warmup.LiftsUntilLock is int untilLock ? DisplayText.LocksAfter(untilLock) : DisplayText.Openers(OperatorText.LiftName(nextGroup.Discipline)))</p>
+                            }
                             @Openers(nextGroup)
                         }
                         else
