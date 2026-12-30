@@ -27,6 +27,10 @@ public sealed partial class PlatformOperatorPage
 
     // The lift whose rack settings the correction dialog edits; null when the meet has no lift with a rack.
     private Discipline? _rackLift;
+
+    // The lifter's settings when the dialog, or its choice of lift, was opened. The row follows the stream meanwhile, so
+    // a comparison with it would send back a setting changed elsewhere.
+    private RackSettings _openedRack = RackSettings.None;
     private PlatformTableRow? _editing;
 
     // The key of the weight open as a field in the lifting group's table or a waiting group's; one at a time.
@@ -576,6 +580,7 @@ public sealed partial class PlatformOperatorPage
         _rackLift = _state?.Position?.Discipline is Discipline current && rackLifts.Contains(current)
             ? current
             : rackLifts.Cast<Discipline?>().FirstOrDefault();
+        _openedRack = row.Settings;
         _rack = _rackLift is Discipline lift ? RackForm.ForLift(row.Settings, lift) : new RackForm();
         StateHasChanged();
         await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", "op-correct");
@@ -660,19 +665,34 @@ public sealed partial class PlatformOperatorPage
         if (Enum.TryParse(value?.ToString(), out Discipline lift))
         {
             _rackLift = lift;
+            _openedRack = row.Settings;
             _rack = RackForm.ForLift(row.Settings, lift);
         }
     }
 
     private async Task CorrectRackAsync(PlatformTableRow row)
     {
-        if (_rackLift is not Discipline lift || !_rack.TryRead(row.Settings, lift, out RackSettings? settings))
+        if (_rackLift is not Discipline lift || !_rack.TryRead(_openedRack, lift, out RackSettings? settings))
         {
             _dialogError = OperatorText.ForCode(ErrorCodes.WeighInRackSettingOutOfRange);
             return;
         }
 
-        await SendFromDialogAsync("corrections/rack", new CorrectRackCommand(row.ParticipationId, settings), close: false);
+        IReadOnlyList<RackSetting> changed = RackForm.Changed(_openedRack, settings);
+        _dialogError = null;
+
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        RackSettings opened = _openedRack;
+
+        // Unless the dialog has since been opened anew, what was saved is what the next save is compared with.
+        if (await SendAsync("corrections/rack", new CorrectRackCommand(row.ParticipationId, settings, changed)) && ReferenceEquals(opened, _openedRack))
+        {
+            _openedRack = settings;
+        }
     }
 
     private async Task SendFromDialogAsync<TCommand>(string action, TCommand command, bool close)

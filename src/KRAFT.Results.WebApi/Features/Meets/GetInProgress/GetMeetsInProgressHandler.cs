@@ -34,6 +34,7 @@ internal sealed class GetMeetsInProgressHandler(ResultsDbContext dbContext, IHtt
                 m.EndDate,
                 m.RegistrationOpensOn,
                 m.IsInternational,
+                m.Category,
                 m.PublishedResults,
                 registrations.Any(n => n.MeetId == m.MeetId),
                 m.Participations.Any(),
@@ -49,7 +50,9 @@ internal sealed class GetMeetsInProgressHandler(ResultsDbContext dbContext, IHtt
                 continue;
             }
 
-            IReadOnlyList<int> platforms = status == MeetProgress.Ongoing && !candidate.IsInternational
+            bool isRunHere = status == MeetProgress.Ongoing && !candidate.IsInternational;
+
+            IReadOnlyList<int> platforms = isRunHere
                 ? await dbContext.PlatformLinksAsync(candidate.MeetId, candidate.Days, today, cancellationToken)
                 : [];
 
@@ -60,7 +63,8 @@ internal sealed class GetMeetsInProgressHandler(ResultsDbContext dbContext, IHtt
                 candidate.Days.LastDay > candidate.Days.StartDate ? candidate.Days.LastDay : null,
                 candidate.IsInternational,
                 status,
-                platforms)));
+                platforms,
+                isRunHere && candidate.Category.HasRackSettings())));
         }
 
         return meets
@@ -93,6 +97,7 @@ internal sealed class GetMeetsInProgressHandler(ResultsDbContext dbContext, IHtt
         DateTime EndDate,
         DateOnly? RegistrationOpensOn,
         bool IsInternational,
+        MeetCategory Category,
         bool PublishedResults,
         bool HasRegistration,
         bool HasParticipation,

@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Platforms.WeighIn;
 
-// Weighs a lifter in with openers and rack settings, all or nothing (DOMAIN.md § Weigh-in). A lifter without a
+// Weighs a lifter in with openers, all or nothing (DOMAIN.md § Weigh-in). A lifter without a
 // participation gets one by the results page's rules; a weighed lifter's body weight is corrected as on the results page.
 internal sealed class WeighInHandler(
     ILogger<WeighInHandler> logger,
@@ -48,15 +48,6 @@ internal sealed class WeighInHandler(
         if (openersResult.IsFailure)
         {
             return openersResult.Error;
-        }
-
-        // The form has no field for the lift-off, so the request's is dropped before the checks and the stored one is kept.
-        RackSettings requested = (command.Settings ?? RackSettings.None) with { BenchLiftOff = RackSettings.None.BenchLiftOff };
-        Result<LifterRackSettings> settingsResult = LifterRackSettings.Create(requested, contested);
-
-        if (settingsResult.IsFailure)
-        {
-            return settingsResult.Error;
         }
 
         Result<User> userResult = await dbContext.GetUserAsync(httpContextService, cancellationToken);
@@ -103,17 +94,9 @@ internal sealed class WeighInHandler(
         }
 
         Participation participation = participationResult.FromResult();
-        LifterRackSettings settings = settingsResult.FromResult();
-
-        if (participationId is not null)
-        {
-            PreparationEntities entities = await PreparationEntities.LoadAsync(dbContext, meet.MeetId, [athlete.AthleteId], cancellationToken);
-            entities.ChangeRackSettings(athlete.AthleteId, settings with { BenchLiftOff = participation.BenchLiftOff }, user.Username);
-        }
-
         participation.RequestOpeners(openersResult.FromResult(), user.Username);
 
-        if (!await admission.SaveAsync(participation, registration, settings, cancellationToken))
+        if (!await admission.SaveAsync(participation, registration, cancellationToken))
         {
             return MeetErrors.AthleteAlreadyRegistered;
         }

@@ -135,17 +135,6 @@
     font-size: var(--text-sm);
 }
 
-.wi-fields h4 {
-    grid-column: 1 / -1;
-    margin: 0.35rem 0 0;
-    font-family: var(--font-heading);
-    font-size: 1rem;
-}
-
-.wi-wide {
-    grid-column: span 2;
-}
-
 .wi-input {
     display: block;
     box-sizing: border-box;

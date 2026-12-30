@@ -1,0 +1,145 @@
+@using KRAFT.Results.Contracts.Platforms
+
+@* One lifter on "Statíf". A focusout event follows the change event of the same field, so leaving a field whose value
+   was refused sends it again, and leaving one just changed does not send it twice. *@
+<div class="rk-row" role="group" aria-label="@Entry.Lifter.Name" data-rack-lifter="@Entry.Lifter.AthleteSlug">
+    <span class="rk-lot">@OperatorText.Lot(Entry.Lifter.LotNo)</span>
+    <div class="rk-lifter">
+        <b class="rk-name">@Entry.Lifter.Name</b>
+        <span class="rk-class">@Entry.Lifter.ClassLabel</span>
+        @if (!Entry.Lifter.IsWeighedIn)
+        {
+            <span class="rk-waiting">Bíður vigtunar</span>
+        }
+        <span class="rk-saved" role="status">@(IsSaved ? "Vistað" : null)</span>
+        @if (LacksSettings)
+        {
+            <span class="rk-lacking">Vantar stillingar</span>
+        }
+    </div>
+    @if (ShowsSquat)
+    {
+        <div class="rk-part rk-part--squat @(IsFirst ? "rk-part--first" : null)">
+            <h3>Hnébeygjustatíf</h3>
+            <div class="rk-fields">
+                @TextField(RackSetting.SquatRackHeight, "Hæð", "Hnébeygjustatíf, hæð")
+                <div class="rk-field rk-field--position" data-rack-setting="@nameof(RackSetting.SquatRackPosition)" @onfocusin="() => OnFocus.InvokeAsync(RackSetting.SquatRackPosition)" @onfocusout="() => LeaveAsync(RackSetting.SquatRackPosition)">
+                    <span class="rk-label" aria-hidden="true">Staða</span>
+                    <RackPositionChoice Label="@Label("Hnébeygjustatíf, staða")" Position="Entry.Position" PositionChanged="position => ChangeAsync(RackSetting.SquatRackPosition, position.ToString())" />
+                </div>
+                @ErrorOf(RackSetting.SquatRackHeight)
+                @ErrorOf(RackSetting.SquatRackPosition)
+                @TextField(RackSetting.SquatNote, "Athugasemd", "Hnébeygjustatíf, athugasemd")
+                @ErrorOf(RackSetting.SquatNote)
+            </div>
+        </div>
+    }
+    @if (ShowsBench)
+    {
+        <div class="rk-part rk-part--bench @(ShowsSquat ? null : "rk-part--alone") @(IsFirst ? "rk-part--first" : null)">
+            <h3>Bekkpressustatíf</h3>
+            <div class="rk-fields">
+                @TextField(RackSetting.BenchRackHeight, "Hæð", "Bekkpressustatíf, hæð")
+                @TextField(RackSetting.BenchSafetyHeight, "Öryggi", "Bekkpressustatíf, öryggi")
+                <div class="rk-field rk-field--lift-off" data-rack-setting="@nameof(RackSetting.BenchLiftOff)" @onfocusin="() => OnFocus.InvokeAsync(RackSetting.BenchLiftOff)" @onfocusout="() => LeaveAsync(RackSetting.BenchLiftOff)">
+                    <span class="rk-label" aria-hidden="true">Ályfting</span>
+                    <div class="rk-lift-off" role="radiogroup" aria-label="@Label("Bekkpressustatíf, ályfting")">
+                        @foreach (bool option in LiftOffOptions)
+                        {
+                            <label>
+                                <input type="radio" name="@($"lift-off-{Entry.Lifter.AthleteSlug}")" checked="@(Entry.LiftOff == option)"
+                                       @onchange="() => ChangeAsync(RackSetting.BenchLiftOff, option.ToString())" />@OperatorText.LiftOff(option)
+                            </label>
+                        }
+                    </div>
+                </div>
+                @TextField(RackSetting.BenchBlocksCm, "Blokkir, cm", "Bekkpressustatíf, blokkir")
+                @if (ShowsSquat)
+                {
+                    @BenchErrors
+                }
+                @TextField(RackSetting.BenchNote, "Athugasemd", "Bekkpressustatíf, athugasemd")
+                @if (!ShowsSquat)
+                {
+                    @BenchErrors
+                }
+                @ErrorOf(RackSetting.BenchNote)
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly bool[] LiftOffOptions = [true, false];
+
+    [Parameter, EditorRequired]
+    public required RackEntry Entry { get; set; }
+
+    [Parameter]
+    public bool ShowsSquat { get; set; }
+
+    [Parameter]
+    public bool ShowsBench { get; set; }
+
+    // The first row carries the column headings on a wide screen.
+    [Parameter]
+    public bool IsFirst { get; set; }
+
+    [Parameter]
+    public bool LacksSettings { get; set; }
+
+    [Parameter]
+    public bool IsSaved { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<RackChange> OnChange { get; set; }
+
+    [Parameter]
+    public EventCallback<RackSetting> OnFocus { get; set; }
+
+    [Parameter]
+    public EventCallback OnLeave { get; set; }
+
+    private RenderFragment BenchErrors =>
+        @<text>
+            @ErrorOf(RackSetting.BenchRackHeight)
+            @ErrorOf(RackSetting.BenchSafetyHeight)
+            @ErrorOf(RackSetting.BenchLiftOff)
+            @ErrorOf(RackSetting.BenchBlocksCm)
+        </text>;
+
+    private static bool IsNote(RackSetting setting) => setting is RackSetting.SquatNote or RackSetting.BenchNote;
+
+    private string Label(string setting) => $"{setting}, {Entry.Lifter.Name}";
+
+    private string ErrorId(RackSetting setting) => $"rack-error-{setting}-{Entry.Lifter.AthleteSlug}";
+
+    private RenderFragment TextField(RackSetting setting, string text, string label) =>
+        @<div class="rk-field @(IsNote(setting) ? "rk-field--note" : "rk-field--number")" data-rack-setting="@setting" @onfocusin="() => OnFocus.InvokeAsync(setting)" @onfocusout="() => LeaveAsync(setting)">
+            <span class="rk-label" aria-hidden="true">@text</span>
+            <input class="rk-input" autocomplete="off" aria-label="@Label(label)"
+                   inputmode="@(IsNote(setting) ? null : "numeric")" maxlength="@(IsNote(setting) ? RackEntry.MaxNoteLength : null)" placeholder="@(IsNote(setting) ? "Athugasemd" : null)"
+                   aria-invalid="@(Entry.Error(setting) is null ? null : "true")" aria-describedby="@(Entry.Error(setting) is null ? null : ErrorId(setting))"
+                   @bind:get="Entry.Text(setting)" @bind:set="typed => ChangeAsync(setting, typed)" />
+        </div>;
+
+    private RenderFragment ErrorOf(RackSetting setting) =>
+        @<text>
+            @if (Entry.Error(setting) is string error)
+            {
+                <p class="rk-error" id="@ErrorId(setting)" role="alert">@error</p>
+            }
+        </text>;
+
+    private Task ChangeAsync(RackSetting setting, string? text) => OnChange.InvokeAsync(new RackChange(setting, text ?? string.Empty));
+
+    private async Task LeaveAsync(RackSetting setting)
+    {
+        await OnLeave.InvokeAsync();
+
+        if (Entry.Error(setting) is not null)
+        {
+            await ChangeAsync(setting, Entry.Text(setting));
+        }
+    }
+}

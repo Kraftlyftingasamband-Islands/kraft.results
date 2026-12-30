@@ -17,6 +17,10 @@ internal static class MeetCategoryExtensions
     internal static bool IsBenchCategory(this MeetCategory category) =>
         category is MeetCategory.Benchpress or MeetCategory.PushPull;
 
+    // Only the squat and the bench press are lifted from a rack.
+    internal static bool HasRackSettings(this MeetCategory category) =>
+        category.GetDisciplines().Any(d => d is Discipline.Squat or Discipline.Bench);
+
     internal static RecordCategory MapDisciplineToRecordCategory(
         this MeetCategory category,
         Discipline discipline) =>

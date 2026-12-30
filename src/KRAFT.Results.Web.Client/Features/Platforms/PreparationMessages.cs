@@ -20,7 +20,7 @@ internal static class PreparationMessages
         _ => ForCode(code),
     };
 
-    // What /prepare and /weigh-in show when their data cannot be read; each page gives its own fallback.
+    // What /prepare, /weigh-in and /racks show when their data cannot be read; each page gives its own fallback.
     internal static string ForLoad(HttpStatusCode status, string? code, string fallback) => (status, code) switch
     {
         (HttpStatusCode.NotFound, _) => "Mótið fannst ekki.",

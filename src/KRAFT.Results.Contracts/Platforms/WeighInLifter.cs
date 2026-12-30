@@ -10,5 +10,4 @@ public sealed record class WeighInLifter(
     string? RegisteredClass,
     int? ParticipationId,
     decimal? BodyWeight,
-    IReadOnlyList<Opener> Openers,
-    RackSettings Settings);
+    IReadOnlyList<Opener> Openers);

@@ -1,0 +1,237 @@
+/* Sized by the page's container "racks". Below 60rem a lifter is a block with a label over every field; above it a row,
+   whose column headings are the first row's labels. */
+.rk-row {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border-block-start: 1px solid var(--color-border);
+}
+
+.rk-row:first-child {
+    border-block-start: 0;
+}
+
+.rk-row:focus-within {
+    background: var(--color-primary-light);
+}
+
+.rk-lot {
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.rk-lifter {
+    display: grid;
+    align-content: start;
+    font-size: var(--text-sm);
+    line-height: 1.45;
+}
+
+.rk-name {
+    font-family: var(--font-heading);
+    font-size: var(--text-md);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.rk-class,
+.rk-waiting {
+    color: var(--color-text-secondary);
+}
+
+.rk-saved,
+.rk-lacking {
+    font-weight: 600;
+}
+
+.rk-saved {
+    color: var(--color-success-dark);
+}
+
+.rk-saved:empty {
+    display: none;
+}
+
+.rk-lacking {
+    color: #9a3412;
+}
+
+.rk-part {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.rk-part h3 {
+    margin: 0 0 0.4rem;
+    font-family: var(--font-heading);
+    font-size: 1rem;
+}
+
+.rk-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+}
+
+.rk-field {
+    min-width: 0;
+}
+
+.rk-field--position,
+.rk-field--note,
+.rk-error {
+    grid-column: 1 / -1;
+}
+
+.rk-label {
+    display: block;
+    margin-block-end: 0.2rem;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+}
+
+.rk-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #8b929e;
+    border-radius: var(--radius-xs);
+    background: var(--color-white);
+    color: var(--color-text);
+    font: 600 var(--text-md) var(--font-body);
+}
+
+.rk-field--note .rk-input {
+    font-weight: 400;
+}
+
+.rk-input::placeholder {
+    color: var(--color-text-muted);
+}
+
+.rk-input:focus-visible {
+    border-color: var(--color-primary);
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+}
+
+.rk-input[aria-invalid="true"] {
+    border-color: var(--color-danger-dark);
+}
+
+.rk-lift-off {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+.rk-lift-off label {
+    position: relative;
+    display: grid;
+    box-sizing: border-box;
+    place-items: center;
+    min-height: 44px;
+    padding: 0.4rem 0.3rem;
+    border: 1px solid #8b929e;
+    background: var(--color-white);
+    color: var(--color-text);
+    font: 600 var(--text-base) / 1.35 var(--font-body);
+}
+
+.rk-lift-off label:first-child {
+    border-radius: var(--radius-xs) 0 0 var(--radius-xs);
+}
+
+.rk-lift-off label:last-child {
+    border-inline-start: 0;
+    border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+}
+
+.rk-lift-off label:has(:checked) {
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-white);
+}
+
+.rk-lift-off label:has(:focus-visible) {
+    z-index: 1;
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* The radio button itself is not drawn, but lies over its label and takes the click. */
+.rk-lift-off input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.rk-error {
+    margin: 0;
+    color: var(--color-danger-dark);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+@container racks (min-width: 60rem) {
+    .rk-row {
+        grid-template-columns: 2.25rem minmax(8rem, 1fr) 24rem 21rem;
+        gap: 1.25rem;
+        padding: 0.75rem 1.25rem;
+    }
+
+    .rk-row:not(:has(.rk-part--squat)) {
+        grid-template-columns: 2.25rem minmax(8rem, 1fr) 36rem;
+    }
+
+    .rk-part {
+        grid-column: auto;
+    }
+
+    /* Read by screen readers in every row, drawn over the first only. */
+    .rk-part:not(.rk-part--first) h3,
+    .rk-part:not(.rk-part--first) .rk-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .rk-part--first:not(.rk-part--alone) .rk-field--note .rk-label {
+        display: none;
+    }
+
+    .rk-fields {
+        gap: 0.4rem 0.6rem;
+    }
+
+    .rk-part--squat .rk-fields {
+        grid-template-columns: 4.25rem minmax(0, 1fr);
+    }
+
+    .rk-part--bench .rk-fields {
+        grid-template-columns: 4.25rem 4.25rem minmax(0, 1fr) 5rem;
+    }
+
+    .rk-part--alone .rk-fields {
+        grid-template-columns: 4.25rem 4.25rem 6.5rem 5rem minmax(0, 1fr);
+    }
+
+    .rk-field--position {
+        grid-column: auto;
+    }
+
+    .rk-part--alone .rk-field--note {
+        grid-column: auto;
+    }
+}

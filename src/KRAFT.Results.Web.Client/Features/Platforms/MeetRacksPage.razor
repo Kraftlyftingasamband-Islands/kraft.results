@@ -1,0 +1,379 @@
+@page "/meets/{slug}/racks"
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@attribute [Authorize(Roles = "Admin,MeetOperator")]
+
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Features.Meets.Components.Header
+
+@implements IAsyncDisposable
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Statíf</PageTitle>
+
+<MeetBar Slug="@Slug" Current="MeetBarPage.Racks" AlwaysShowMeetLink />
+
+@if (_racks is not null)
+{
+    <h1>@_racks.MeetTitle</h1>
+}
+
+@* The keys run in MeetRacksPage.razor.js, on this element, which is there from the first render. *@
+<div class="rk-root" @ref="_root">
+    @if (_loadError is not null)
+    {
+        <p class="rk-load-error" role="alert">@_loadError</p>
+    }
+    else if (_racks is null)
+    {
+        <p class="rk-muted">Sæki statífstillingar...</p>
+    }
+    else if (!ShowsSquat && !ShowsBench)
+    {
+        <p>Engar statífstillingar eru í réttstöðulyftu.</p>
+    }
+    else
+    {
+        IReadOnlyList<RackEntry> shown = [.. SelectedLifters.Select(l => _entries[l.AthleteSlug])];
+
+        <div class="rk-header">
+            <h2>@Heading</h2>
+            <span class="rk-muted rk-counter">Vantar stillingar hjá @shown.Count(e => e.LacksSettings(_racks.Disciplines)) af @shown.Count</span>
+            <div class="rk-groups" role="group" aria-label="Holl">
+                @foreach (RackGroup group in _racks.Groups)
+                {
+                    <button type="button" aria-pressed="@(_selectedGroupId == group.GroupId ? "true" : "false")"
+                            @onclick="() => _selectedGroupId = group.GroupId">Holl @group.Number</button>
+                }
+                @if (_racks.Unplaced.Count > 0)
+                {
+                    <button type="button" aria-pressed="@(_selectedGroupId is null ? "true" : "false")"
+                            @onclick="() => _selectedGroupId = null">Án holls</button>
+                }
+            </div>
+        </div>
+
+        <div class="rk-tools">
+            <div class="rk-search">
+                <input type="search" class="rk-search-input" data-rack-search role="combobox" autocomplete="off"
+                       placeholder="Rásnúmer eða nafn" aria-label="Rásnúmer eða nafn"
+                       aria-autocomplete="list" aria-controls="rk-search-list"
+                       aria-expanded="@(_searchOpen ? "true" : "false")"
+                       aria-activedescendant="@(_searchOpen && _results.Count > 0 ? OptionId(_activeResult) : null)"
+                       @bind="_query" @bind:event="oninput" @bind:after="Search"
+                       @onblur="() => _searchOpen = false" />
+                <div id="rk-search-list" class="rk-search-list" role="listbox" aria-label="Keppendur" hidden="@(!_searchOpen)">
+                    @if (_results.Count == 0)
+                    {
+                        <div class="rk-search-empty" role="presentation">Enginn keppandi fannst</div>
+                    }
+                    @for (int index = 0; index < _results.Count; index++)
+                    {
+                        RackSearchResult result = _results[index];
+                        <div id="@OptionId(index)" class="rk-search-option" role="option" aria-selected="@(index == _activeResult ? "true" : "false")"
+                             @onmousedown:preventDefault @onclick="() => Open(result)">
+                            <b>@OperatorText.Lot(result.LotNo)</b>
+                            <span class="rk-search-name">@result.Name</span>
+                            <span class="rk-muted">@result.Group</span>
+                        </div>
+                    }
+                </div>
+            </div>
+            <p class="rk-hints">
+                <span><kbd>Enter</kbd> næsti reitur</span>
+                <span><kbd>↑</kbd> <kbd>↓</kbd> sami reitur, annar keppandi</span>
+                @if (ShowsSquat)
+                {
+                    <span><kbd>1</kbd>–<kbd>4</kbd> staða</span>
+                }
+            </p>
+        </div>
+
+        <div class="rk-card">
+            @if (shown.Count == 0)
+            {
+                <p class="rk-empty rk-muted">Enginn keppandi.</p>
+            }
+            @for (int index = 0; index < shown.Count; index++)
+            {
+                RackEntry entry = shown[index];
+                <RackRow @key="entry.Lifter.AthleteSlug" Entry="entry" ShowsSquat="ShowsSquat" ShowsBench="ShowsBench" IsFirst="@(index == 0)"
+                         LacksSettings="entry.LacksSettings(_racks.Disciplines)" IsSaved="@(entry == _lastSaved)"
+                         OnChange="change => ChangeAsync(entry, change)" OnFocus="setting => _focused = (entry, setting)" OnLeave="() => _focused = null" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const string LoadFailed = "Ekki tókst að sækja statífstillingarnar.";
+
+    private readonly Dictionary<string, RackEntry> _entries = [];
+    private ElementReference _root;
+    private MeetRacks? _racks;
+    private string? _loadError;
+    private int? _selectedGroupId;
+    private RackEntry? _lastSaved;
+    private (RackEntry Entry, RackSetting Setting)? _focused;
+    private int _unanswered;
+    private int _changes;
+
+    private string _query = string.Empty;
+    private IReadOnlyList<RackSearchResult> _results = [];
+    private int _activeResult;
+    private bool _searchOpen;
+    private string? _openedLifter;
+
+    private DotNetObjectReference<MeetRacksPage>? _self;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _keys;
+    private bool _disposed;
+
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private bool ShowsSquat => _racks!.Disciplines.Contains(Discipline.Squat);
+
+    private bool ShowsBench => _racks!.Disciplines.Contains(Discipline.Bench);
+
+    private RackGroup? SelectedGroup => _racks!.Groups.FirstOrDefault(g => g.GroupId == _selectedGroupId);
+
+    private string Heading => SelectedGroup is RackGroup group ? $"Statíf, holl {group.Number}" : "Statíf, án holls";
+
+    private IReadOnlyList<RackLifter> SelectedLifters => SelectedGroup?.Lifters ?? _racks!.Unplaced;
+
+    // The search box's keys, with the text in the box when the key was pressed. The list is made from that text when it
+    // was made from another.
+    [JSInvokable]
+    public void SearchKey(string key, string text)
+    {
+        if (text != _query)
+        {
+            _query = text;
+            Search();
+        }
+
+        switch (key)
+        {
+            case "Enter" when _results.Count > 0:
+                Open(_results[_activeResult]);
+                break;
+            case "ArrowDown" or "ArrowUp" when !_searchOpen:
+                Search();
+                break;
+            case "ArrowDown" when _results.Count > 0:
+                _activeResult = (_activeResult + 1) % _results.Count;
+                break;
+            case "ArrowUp" when _results.Count > 0:
+                _activeResult = (_activeResult + _results.Count - 1) % _results.Count;
+                break;
+            case "Escape":
+                _searchOpen = false;
+                break;
+        }
+
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await ReleaseAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _entries.Clear();
+        _racks = null;
+        _loadError = null;
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.GetAsync(RacksUri());
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _loadError = PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed);
+                return;
+            }
+
+            MeetRacks racks = (await response.Content.ReadFromJsonAsync<MeetRacks>())!;
+
+            foreach (RackLifter lifter in LiftersOf(racks))
+            {
+                _entries[lifter.AthleteSlug] = new RackEntry(lifter);
+            }
+
+            _racks = racks;
+            _selectedGroupId = racks.Groups.OrderBy(g => g.Number).FirstOrDefault()?.GroupId;
+        }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            _loadError = LoadFailed;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./Features/Platforms/MeetRacksPage.razor.js");
+
+            if (!_disposed)
+            {
+                _keys = await _module.InvokeAsync<IJSObjectReference>("attach", _root, _self);
+            }
+
+            // Disposed while the script was still loading.
+            if (_disposed)
+            {
+                await ReleaseAsync();
+            }
+        }
+
+        if (_openedLifter is string lifter && _keys is not null)
+        {
+            _openedLifter = null;
+            await _keys.InvokeVoidAsync("focusLifter", lifter);
+        }
+    }
+
+    private static string OptionId(int index) => $"rk-search-option-{index}";
+
+    private static IEnumerable<RackLifter> LiftersOf(MeetRacks racks) => racks.Groups.SelectMany(g => g.Lifters).Concat(racks.Unplaced);
+
+    // A request that ran out of time ends as a cancelled task.
+    private static bool IsRequestFailure(Exception ex) =>
+        ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or NotSupportedException;
+
+    private Uri RacksUri(string? athleteSlug = null) =>
+        new($"/meets/{Uri.EscapeDataString(Slug)}/preparation/racks{(athleteSlug is null ? null : $"/{Uri.EscapeDataString(athleteSlug)}")}", UriKind.Relative);
+
+    private void Search()
+    {
+        _results = RackSearch.Find(_racks!, _query);
+        _activeResult = 0;
+        _searchOpen = !string.IsNullOrWhiteSpace(_query);
+    }
+
+    private void Open(RackSearchResult lifter)
+    {
+        _selectedGroupId = lifter.GroupId;
+        _openedLifter = lifter.AthleteSlug;
+        _query = string.Empty;
+        Search();
+    }
+
+    private async Task ChangeAsync(RackEntry entry, RackChange change)
+    {
+        if (!entry.TryChange(change.Setting, change.Text, out RackSettings? settings))
+        {
+            return;
+        }
+
+        _changes++;
+        _unanswered++;
+        await entry.Saves.EnqueueAsync(() => SaveAsync(entry, change.Setting, settings));
+    }
+
+    private async Task SaveAsync(RackEntry entry, RackSetting setting, RackSettings settings)
+    {
+        bool saved = false;
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.PutAsJsonAsync(RacksUri(entry.Lifter.AthleteSlug), new ChangeRackSettingCommand(setting, settings));
+            saved = response.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            // Shown under the field as any refused save.
+        }
+
+        entry.Complete(setting, settings, saved);
+        _unanswered--;
+
+        if (saved)
+        {
+            _lastSaved = entry;
+        }
+
+        StateHasChanged();
+
+        if (saved && _unanswered == 0)
+        {
+            await RefreshAsync();
+        }
+    }
+
+    // Brings in the settings and weigh-ins others have saved since. The lists of lifters stay as they were opened, so no
+    // row moves under the cursor. An answer that a newer change here has overtaken is dropped.
+    private async Task RefreshAsync()
+    {
+        int changes = _changes;
+        string slug = Slug;
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.GetAsync(RacksUri());
+
+            if (!response.IsSuccessStatusCode || await response.Content.ReadFromJsonAsync<MeetRacks>() is not MeetRacks racks)
+            {
+                return;
+            }
+
+            if (changes != _changes || slug != Slug)
+            {
+                return;
+            }
+
+            foreach (RackLifter lifter in LiftersOf(racks))
+            {
+                if (_entries.TryGetValue(lifter.AthleteSlug, out RackEntry? entry))
+                {
+                    entry.Refresh(lifter, _focused is { } focused && focused.Entry == entry ? focused.Setting : null);
+                }
+            }
+
+            StateHasChanged();
+        }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            // The page goes on with what it has.
+        }
+    }
+
+    private async Task ReleaseAsync()
+    {
+        IJSObjectReference? keys = _keys;
+        IJSObjectReference? module = _module;
+        _keys = null;
+        _module = null;
+
+        try
+        {
+            if (keys is not null)
+            {
+                await keys.InvokeVoidAsync("dispose");
+                await keys.DisposeAsync();
+            }
+
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, and the page with it.
+        }
+
+        _self?.Dispose();
+        _self = null;
+    }
+}

@@ -98,6 +98,9 @@ internal sealed class Participation : AggregateRoot
 
     public WeightCategory WeightCategory { get; private set; } = null!;
 
+    internal LifterRackSettings RackSettings => LifterRackSettings.FromStored(
+        new RackSettings(SquatRackHeight, SquatRackPosition, SquatNote, BenchRackHeight, BenchSafetyHeight, BenchBlocksCm, BenchNote, BenchLiftOff));
+
     internal static Result<Participation> Create(User creator, int athleteId, int meetId, int weightCategoryId, int ageCategoryId, decimal bodyWeight, int? clubId = null)
     {
         if (athleteId <= 0)

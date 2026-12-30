@@ -7,6 +7,7 @@ public enum MeetBarPage
     Registrations,
     Preparation,
     WeighIn,
+    Racks,
     Platform,
     ResultsEntry,
     Edit,

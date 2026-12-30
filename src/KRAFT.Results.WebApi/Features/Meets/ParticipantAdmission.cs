@@ -93,10 +93,9 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
         return participation;
     }
 
-    // Saves the participation with everything added to it, and attaches the registration. The given rack settings go on
-    // both, with the lift-off the registration has; without any, the participation gets the registration's. False,
-    // with nothing saved, when another request weighed the registration in first or withdrew it.
-    internal async Task<bool> SaveAsync(Participation participation, Nomination? nomination, LifterRackSettings? settings, CancellationToken cancellationToken)
+    // Saves the participation with everything added to it, and attaches the registration, whose rack settings the
+    // participation gets. False, with nothing saved, when another request weighed the registration in first or withdrew it.
+    internal async Task<bool> SaveAsync(Participation participation, Nomination? nomination, CancellationToken cancellationToken)
     {
         if (nomination is null)
         {
@@ -104,7 +103,7 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
             return true;
         }
 
-        if (await SaveAndAttachAsync(participation, nomination.NominationId, settings, cancellationToken))
+        if (await SaveAndAttachAsync(participation, nomination.NominationId, cancellationToken))
         {
             return true;
         }
@@ -115,8 +114,8 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
 
     // The participation, the link and the rack settings are saved together. The update lock waits for a concurrent weigh-in
     // of the same registration, or a change of its settings, to commit; what is then read is current until this commits.
-    // Every writer of the two rows takes the registration first, so they wait for each other in the same order.
-    private Task<bool> SaveAndAttachAsync(Participation participation, int nominationId, LifterRackSettings? settings, CancellationToken cancellationToken)
+    // The change of a rack setting takes the registration first too, so they wait for each other in the same order.
+    private Task<bool> SaveAndAttachAsync(Participation participation, int nominationId, CancellationToken cancellationToken)
     {
         IExecutionStrategy strategy = _dbContext.Database.CreateExecutionStrategy();
 
@@ -145,11 +144,6 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
                 }
 
                 return false;
-            }
-
-            if (settings is not null)
-            {
-                registration.ChangeRackSettings(settings with { BenchLiftOff = registration.BenchLiftOff });
             }
 
             participation.ChangeRackSettings(registration.RackSettings, participation.CreatedBy);

@@ -122,6 +122,7 @@ internal static class LivePlatformEndpoints
                 or ErrorCodes.WeighInLiftNotContested
                 or ErrorCodes.WeighInRackPositionUnknown
                 or ErrorCodes.WeighInRackSettingOutOfRange
+                or ErrorCodes.WeighInRackSettingUnknown
                 or ErrorCodes.WeighInNoteTooLong => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
             _ => PreparationErrorResults.ToHttpResult(error),
         };

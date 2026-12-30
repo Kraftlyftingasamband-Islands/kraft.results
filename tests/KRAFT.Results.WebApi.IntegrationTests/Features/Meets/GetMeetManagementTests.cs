@@ -375,7 +375,7 @@ public sealed class GetMeetManagementTests(CollectionFixture fixture) : IAsyncLi
     }
 
     [Fact]
-    public async Task ShowsTheSameLinks_OnADeadliftOnlyMeet()
+    public async Task LeavesOutOnlyRacks_OnADeadliftOnlyMeet()
     {
         // Arrange
         string meet = await CreateMeetAsync(startsInDays: 0, opensInDays: -30, meetTypeId: DeadliftMeetTypeId);
@@ -385,7 +385,22 @@ public sealed class GetMeetManagementTests(CollectionFixture fixture) : IAsyncLi
         MeetManagement management = await ReadAsync(_admin, meet);
 
         // Assert
-        Links(management).ShouldBe(new Expected(true, true, [1], true));
+        Links(management).ShouldBe(new Expected(true, true, [1], true, Racks: false));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    public async Task ShowsRacks_OnAMeetWithTheBenchPressButNoSquat(int meetTypeId)
+    {
+        // Arrange
+        string meet = await CreateMeetAsync(startsInDays: 0, opensInDays: null, meetTypeId: meetTypeId);
+
+        // Act
+        MeetManagement management = await ReadAsync(_operator, meet);
+
+        // Assert
+        management.ShowsRacks.ShouldBeTrue();
     }
 
     [Fact]
@@ -432,7 +447,8 @@ public sealed class GetMeetManagementTests(CollectionFixture fixture) : IAsyncLi
             management.ShowsPreparation,
             [.. management.Platforms],
             management.ShowsResultsEntry && management.ShowsEdit,
-            management.ShowsResultsEntry != management.ShowsEdit);
+            management.ShowsResultsEntry != management.ShowsEdit,
+            management.ShowsRacks);
 
     private static async Task<MeetManagement> ReadAsync(HttpClient client, string meet)
     {
@@ -532,25 +548,29 @@ public sealed class GetMeetManagementTests(CollectionFixture fixture) : IAsyncLi
     }
 
     // The links as a value, so a test compares them whole. Admin stands for both "Skrá úrslit" and "Breyta";
-    // Split flags an answer that gives one without the other.
+    // Split flags an answer that gives one without the other. Racks follows Preparation unless a test says otherwise.
     private sealed record class Expected(
         bool Registrations = false,
         bool Preparation = false,
         int[]? Platforms = null,
         bool Admin = false,
-        bool Split = false)
+        bool Split = false,
+        bool? Racks = null)
     {
+        private bool ShowsRacks => Racks ?? Preparation;
+
         public bool Equals(Expected? other) =>
             other is not null
             && Registrations == other.Registrations
             && Preparation == other.Preparation
             && (Platforms ?? []).SequenceEqual(other.Platforms ?? [])
             && Admin == other.Admin
-            && Split == other.Split;
+            && Split == other.Split
+            && ShowsRacks == other.ShowsRacks;
 
-        public override int GetHashCode() => HashCode.Combine(Registrations, Preparation, Admin, Split);
+        public override int GetHashCode() => HashCode.Combine(Registrations, Preparation, Admin, Split, ShowsRacks);
 
         public override string ToString() =>
-            $"Registrations={Registrations}, Preparation={Preparation}, Platforms=[{string.Join(",", Platforms ?? [])}], Admin={Admin}, Split={Split}";
+            $"Registrations={Registrations}, Preparation={Preparation}, Platforms=[{string.Join(",", Platforms ?? [])}], Admin={Admin}, Split={Split}, Racks={ShowsRacks}";
     }
 }

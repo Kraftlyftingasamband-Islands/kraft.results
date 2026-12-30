@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Nominations;
@@ -14,6 +16,8 @@ namespace KRAFT.Results.WebApi.Features.Platforms;
 // counts (DOMAIN.md § Lot number).
 internal static class PreparationLifters
 {
+    private static readonly StringComparer IcelandicOrder = StringComparer.Create(new CultureInfo("is-IS"), ignoreCase: true);
+
     internal static async Task<List<PreparationLifterRow>> ReadAsync(ResultsDbContext dbContext, int meetId, CancellationToken cancellationToken)
     {
         List<ClassRow> registrations = await dbContext.ActiveNominations()
@@ -57,6 +61,23 @@ internal static class PreparationLifters
         }).ToList();
     }
 
+    internal static async Task<GroupedLifters> ReadGroupedAsync(ResultsDbContext dbContext, int meetId, CancellationToken cancellationToken)
+    {
+        List<PreparationLifterRow> lifters = await ReadAsync(dbContext, meetId, cancellationToken);
+
+        List<LiftingGroup> groups = await dbContext.Set<LiftingGroup>()
+            .AsNoTracking()
+            .Where(g => g.MeetId == meetId)
+            .OrderBy(g => g.Number)
+            .ToListAsync(cancellationToken);
+
+        HashSet<int> groupIds = [.. groups.Select(g => g.LiftingGroupId)];
+
+        return new GroupedLifters(
+            [.. groups.Select(g => new GroupedLifters.Group(g.LiftingGroupId, g.Number, InLotOrder(lifters.Where(l => l.LiftingGroupId == g.LiftingGroupId))))],
+            InLotOrder(lifters.Where(l => l.LiftingGroupId is not int id || !groupIds.Contains(id))));
+    }
+
     // How many of the same lifters each group has, by group id; a group without lifters is left out.
     internal static async Task<Dictionary<int, int>> CountByGroupAsync(ResultsDbContext dbContext, int meetId, CancellationToken cancellationToken)
     {
@@ -75,6 +96,13 @@ internal static class PreparationLifters
             .CountBy(id => id)
             .ToDictionary();
     }
+
+    private static List<PreparationLifterRow> InLotOrder(IEnumerable<PreparationLifterRow> lifters) =>
+        lifters
+            .OrderBy(l => l.LotNo is null)
+            .ThenBy(l => l.LotNo)
+            .ThenBy(l => l.Name, IcelandicOrder)
+            .ToList();
 
     private sealed record class ClassRow(
         int AthleteId,
