@@ -563,7 +563,7 @@ public sealed class MeetRacksPageTests : IDisposable
         internal void Apply(string slug, ChangeRackSettingCommand command)
         {
             RackLifter Change(RackLifter lifter) =>
-                lifter.AthleteSlug == slug ? lifter with { Settings = lifter.Settings.With(command.Setting, command.Settings) } : lifter;
+                lifter.AthleteSlug == slug ? lifter with { Settings = lifter.Settings.With(command.Setting!.Value, command.Settings) } : lifter;
 
             Groups = [.. Groups.Select(g => g with { Lifters = [.. g.Lifters.Select(Change)] })];
             Unplaced = [.. Unplaced.Select(Change)];

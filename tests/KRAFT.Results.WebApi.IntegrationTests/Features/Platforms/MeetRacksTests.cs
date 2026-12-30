@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 
 using KRAFT.Results.Contracts;
@@ -359,6 +360,25 @@ public sealed class MeetRacksTests(CollectionFixture fixture) : IAsyncLifetime
     [Fact]
     public Task Change_ReturnsBadRequest_ForASettingThatDoesNotExist() =>
         ShouldRefuseAndSaveNothingAsync((RackSetting)99, OtherSettings, ErrorCodes.WeighInRackSettingUnknown);
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"setting":null,"settings":{"squatRackHeight":9}}""")]
+    [InlineData("""{"settings":{"squatRackHeight":9}}""")]
+    public async Task Change_ReturnsBadRequest_WithoutASetting(string json)
+    {
+        // Arrange
+        (string meet, string lifter, _) = await ClosedMeetWithLifterAsync();
+        await RackTestApi.ChangeAllAsync(_operator, meet, lifter, FullSettings);
+        using StringContent body = new(json, Encoding.UTF8, "application/json");
+
+        // Act
+        HttpResponseMessage response = await _operator.PutAsync($"{RackTestApi.Url(meet)}/{lifter}", body, CancellationToken.None);
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.BadRequest, ErrorCodes.WeighInRackSettingUnknown);
+        (await SettingsAsync(meet, lifter)).ShouldBe(FullSettings);
+    }
 
     [Theory]
     [InlineData(BenchpressMeetTypeId, RackSetting.SquatRackHeight)]

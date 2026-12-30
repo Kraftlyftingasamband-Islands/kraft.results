@@ -27,8 +27,13 @@ internal sealed class ChangeRackSettingHandler(
             return meetResult.Error;
         }
 
+        if (command.Setting is not RackSetting setting)
+        {
+            return WeighInErrors.RackSettingUnknown;
+        }
+
         PreparationMeet meet = meetResult.FromResult();
-        Result<RackSettingsChange> changeResult = RackSettingsChange.Create([command.Setting], command.Settings ?? RackSettings.None, meet.Meet.Category.GetDisciplines());
+        Result<RackSettingsChange> changeResult = RackSettingsChange.Create([setting], command.Settings ?? RackSettings.None, meet.Meet.Category.GetDisciplines());
 
         if (changeResult.IsFailure)
         {
@@ -74,7 +79,7 @@ internal sealed class ChangeRackSettingHandler(
 
         if (saved.IsSuccess)
         {
-            logger.LogInformation("Changed rack setting {Setting} of athlete {AthleteId} at meet {MeetId}", command.Setting, lifter, meet.MeetId);
+            logger.LogInformation("Changed rack setting {Setting} of athlete {AthleteId} at meet {MeetId}", setting, lifter, meet.MeetId);
         }
 
         return saved;

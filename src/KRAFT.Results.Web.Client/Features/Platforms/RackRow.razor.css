@@ -236,6 +236,11 @@
         grid-column: auto;
     }
 
+    /* The buttons are narrow here: a full-size picture would reach under the key number in the corner. */
+    .rk-field--position ::deep .rack-choice-picture {
+        width: 2.25rem;
+    }
+
     /* The fields share a line, so what is wrong with one of them is written under the line. */
     .rk-error {
         order: 1;

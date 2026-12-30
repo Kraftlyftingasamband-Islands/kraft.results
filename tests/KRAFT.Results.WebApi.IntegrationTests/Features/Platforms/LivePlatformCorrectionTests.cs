@@ -898,7 +898,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
-    public async Task CorrectRack_IsSavedOrRefused_WhenItMeetsAnotherSaveInADeadlock()
+    public async Task CorrectRack_ReturnsConflictAndSavesNothing_WhenItLosesADeadlock()
     {
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
@@ -911,10 +911,9 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
             () => PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }, [RackSetting.SquatRackHeight])));
 
         // Assert
-        if (response.StatusCode != HttpStatusCode.NoContent)
-        {
-            await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.PlatformsChanged);
-        }
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.PlatformsChanged);
+        (await SettingsAsync(meet, lifters[0])).ShouldBe(RackSettings.None);
+        (await ActionsAsync(lifters[0].ParticipationId)).ShouldBeEmpty();
     }
 
     [Fact]
