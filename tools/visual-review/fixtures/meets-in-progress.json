@@ -6,7 +6,8 @@
     "endDate": null,
     "isInternational": false,
     "status": 0,
-    "platforms": [1, 2]
+    "platforms": [1, 2],
+    "showsRacks": true
   },
   {
     "slug": "visual-review-meet",
@@ -15,7 +16,8 @@
     "endDate": null,
     "isInternational": false,
     "status": 1,
-    "platforms": []
+    "platforms": [],
+    "showsRacks": false
   },
   {
     "slug": "visual-review-international",
@@ -24,7 +26,8 @@
     "endDate": "2026-12-13",
     "isInternational": false,
     "status": 2,
-    "platforms": []
+    "platforms": [],
+    "showsRacks": false
   },
   {
     "slug": "visual-review-registered",
@@ -33,7 +36,8 @@
     "endDate": null,
     "isInternational": false,
     "status": 3,
-    "platforms": []
+    "platforms": [],
+    "showsRacks": false
   },
   {
     "slug": "visual-review-upcoming",
@@ -42,6 +46,7 @@
     "endDate": null,
     "isInternational": false,
     "status": 4,
-    "platforms": []
+    "platforms": [],
+    "showsRacks": false
   }
 ]
