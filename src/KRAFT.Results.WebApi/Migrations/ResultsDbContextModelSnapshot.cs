@@ -814,6 +814,9 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<int?>("BenchBlocksCm")
                         .HasColumnType("int");
 
+                    b.Property<bool>("BenchLiftOff")
+                        .HasColumnType("bit");
+
                     b.Property<string>("BenchNote")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -1016,6 +1019,9 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     b.Property<int?>("BenchBlocksCm")
                         .HasColumnType("int");
+
+                    b.Property<bool>("BenchLiftOff")
+                        .HasColumnType("bit");
 
                     b.Property<string>("BenchNote")
                         .HasMaxLength(100)

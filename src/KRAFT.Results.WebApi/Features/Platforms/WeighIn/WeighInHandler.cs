@@ -50,7 +50,9 @@ internal sealed class WeighInHandler(
             return openersResult.Error;
         }
 
-        Result<LifterRackSettings> settingsResult = LifterRackSettings.Create(command.Settings ?? RackSettings.None, contested);
+        // The form has no field for the lift-off, so the request's is dropped before the checks and the stored one is kept.
+        RackSettings requested = (command.Settings ?? RackSettings.None) with { BenchLiftOff = RackSettings.None.BenchLiftOff };
+        Result<LifterRackSettings> settingsResult = LifterRackSettings.Create(requested, contested);
 
         if (settingsResult.IsFailure)
         {
@@ -106,7 +108,7 @@ internal sealed class WeighInHandler(
         if (participationId is not null)
         {
             PreparationEntities entities = await PreparationEntities.LoadAsync(dbContext, meet.MeetId, [athlete.AthleteId], cancellationToken);
-            entities.ChangeRackSettings(athlete.AthleteId, settings, user.Username);
+            entities.ChangeRackSettings(athlete.AthleteId, settings with { BenchLiftOff = participation.BenchLiftOff }, user.Username);
         }
 
         participation.RequestOpeners(openersResult.FromResult(), user.Username);

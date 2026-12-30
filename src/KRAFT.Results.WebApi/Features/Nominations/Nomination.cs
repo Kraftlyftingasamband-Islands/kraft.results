@@ -96,6 +96,8 @@ internal sealed class Nomination
 
     public string? BenchNote { get; private set; }
 
+    public bool BenchLiftOff { get; private set; } = true;
+
     // A registration: not withdrawn and either made directly or an approved request (DOMAIN.md § Registration).
     internal bool IsActive => WithdrawnOn is null && (RequestedOn is null || ApprovedOn is not null);
 
@@ -107,7 +109,7 @@ internal sealed class Nomination
     internal LotNumber? Lot => LotNo is int lotNo ? LotNumber.FromStored(lotNo) : null;
 
     internal LifterRackSettings RackSettings => LifterRackSettings.FromStored(
-        new RackSettings(SquatRackHeight, SquatRackPosition, SquatNote, BenchRackHeight, BenchSafetyHeight, BenchBlocksCm, BenchNote));
+        new RackSettings(SquatRackHeight, SquatRackPosition, SquatNote, BenchRackHeight, BenchSafetyHeight, BenchBlocksCm, BenchNote, BenchLiftOff));
 
     internal static Nomination Register(
         User registrar,
@@ -234,6 +236,7 @@ internal sealed class Nomination
         BenchSafetyHeight = settings.BenchSafetyHeight?.Value;
         BenchBlocksCm = settings.BenchBlocksCm?.Value;
         BenchNote = settings.BenchNote?.Value;
+        BenchLiftOff = settings.BenchLiftOff;
     }
 
     // A lifter whose class changes leaves the group: it was made for the old class.
