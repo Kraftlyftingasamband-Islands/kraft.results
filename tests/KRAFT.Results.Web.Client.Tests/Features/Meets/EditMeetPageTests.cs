@@ -862,7 +862,7 @@ public sealed class EditMeetPageTests : IDisposable
             {
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = JsonContent.Create(new MeetManagement(false, false, [], true, true)),
+                    Content = JsonContent.Create(new MeetManagement(false, false, false, [], true, true)),
                 };
             }
 

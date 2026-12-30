@@ -62,10 +62,10 @@ public sealed class MeetWeighInPageTests : IDisposable
         IRenderedComponent<MeetWeighInPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(3));
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(4));
         IReadOnlyList<AngleSharp.Dom.IElement> links = cut.FindAll("nav.meet-bar a");
         links.Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe(
-            [("Mótssíða", "/meets/test-meet"), ("Holl og tímar", "/meets/test-meet/prepare"), ("Vigtun", "/meets/test-meet/weigh-in")]);
+            [("Mótssíða", "/meets/test-meet"), ("Holl og tímar", "/meets/test-meet/prepare"), ("Vigtun", "/meets/test-meet/weigh-in"), ("Statíf", "/meets/test-meet/racks")]);
         cut.FindAll("nav.meet-bar a[aria-current='page']").ShouldHaveSingleItem().TextContent.ShouldBe("Vigtun");
         cut.FindAll("nav").ShouldHaveSingleItem();
     }
@@ -91,7 +91,7 @@ public sealed class MeetWeighInPageTests : IDisposable
     {
         // Arrange
         _api.LoadError = (status, code);
-        _api.Management = new MeetManagement(false, false, [], false, false);
+        _api.Management = new MeetManagement(false, false, false, [], false, false);
 
         // Act
         IRenderedComponent<MeetWeighInPage> cut = Render();
@@ -117,7 +117,7 @@ public sealed class MeetWeighInPageTests : IDisposable
     {
         internal (HttpStatusCode Status, string Code)? LoadError { get; set; }
 
-        internal MeetManagement Management { get; set; } = new(false, true, [], false, false);
+        internal MeetManagement Management { get; set; } = new(false, true, true, [], false, false);
 
         internal bool ManagementRead { get; private set; }
 
@@ -142,7 +142,7 @@ public sealed class MeetWeighInPageTests : IDisposable
                     "Íslandsmót",
                     Powerlifting,
                     [
-                        new WeighInGroup(11, 1, [new WeighInLifter("edda", "Edda", 3, "Konur 63 kg", "63", null, null, [], RackSettings.None)]),
+                        new WeighInGroup(11, 1, [new WeighInLifter("edda", "Edda", 3, "Konur 63 kg", "63", null, null, [])]),
                         new WeighInGroup(12, 2, []),
                     ],
                     []);

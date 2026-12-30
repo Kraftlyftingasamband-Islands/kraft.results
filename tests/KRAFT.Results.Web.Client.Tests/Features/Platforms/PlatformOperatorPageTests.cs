@@ -255,6 +255,77 @@ public sealed class PlatformOperatorPageTests : IDisposable
     }
 
     [Fact]
+    public void NamesOnlyTheSettingsThatDiffer_WhenTheRackIsSaved()
+    {
+        // Arrange
+        RackSettings stored = new(14, SquatRackPosition.In, "Kalla", 8, 4, 5, "Kubbar", true);
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, stored);
+        cut.FindAll(".op-dialog-rack .op-input")[0].Input("9");
+        cut.FindAll($"{LiftOffChoices} input")[1].Change("on");
+
+        // Act
+        SaveRack(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SentChanges().ShouldBe([RackSetting.BenchRackHeight, RackSetting.BenchLiftOff], ignoreOrder: true), Patience);
+    }
+
+    [Fact]
+    public void SendsNothing_WhenNoSettingDiffers_AndThePositionWasNeverGiven()
+    {
+        // Arrange
+        RackSettings stored = RackSettings.None with { SquatRackHeight = 14 };
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Squat, stored);
+
+        // Act
+        SaveRack(cut);
+
+        // Assert
+        _api.Posts.ShouldBeEmpty();
+
+        // The next save shows that the first was not merely slow.
+        cut.Find(".op-dialog-rack .op-input").Input("12");
+        SaveRack(cut);
+        cut.WaitForAssertion(() => SentChanges().ShouldBe([RackSetting.SquatRackHeight]), Patience);
+    }
+
+    [Fact]
+    public void LeavesOutASettingChangedElsewhere_WhileTheDialogWasOpen()
+    {
+        // Arrange
+        RackSettings stored = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 };
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, stored);
+        _api.Push(State(new PlatformPosition(1, 1, Discipline.Bench, 1), stored with { BenchSafetyHeight = 6 }));
+        cut.WaitForAssertion(() => cut.Find(".op-print").TextContent.ShouldContain("6"), Patience);
+        cut.FindAll(".op-dialog-rack .op-input")[0].Input("9");
+
+        // Act
+        SaveRack(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SentChanges().ShouldBe([RackSetting.BenchRackHeight]), Patience);
+    }
+
+    [Fact]
+    public void ComparesTheNextSave_WithWhatWasJustSaved()
+    {
+        // Arrange
+        RackSettings stored = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 };
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, stored);
+        cut.FindAll(".op-dialog-rack .op-input")[0].Input("9");
+        SaveRack(cut);
+        cut.WaitForAssertion(() => _api.Posts.Count.ShouldBe(1), Patience);
+        cut.WaitForAssertion(() => cut.FindAll(".op-dialog-rack button").Single(b => b.TextContent == "Vista statíf").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.FindAll(".op-dialog-rack .op-input")[1].Input("5");
+
+        // Act
+        SaveRack(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SentCorrections().Select(c => c.Changed.ShouldHaveSingleItem()).ShouldBe([RackSetting.BenchRackHeight, RackSetting.BenchSafetyHeight]), Patience);
+    }
+
+    [Fact]
     public void WritesTheBenchSettingsInLowerCaseWithBlocksInCentimetres_UnderTheCurrentLifter()
     {
         // Arrange
@@ -309,14 +380,14 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void ShowsTheMeetBar_WithTheCurrentPlatformMarked_WhileConnecting()
     {
         // Arrange
-        _api.Management = new MeetManagement(false, true, [1, 2], false, false);
+        _api.Management = new MeetManagement(false, true, true, [1, 2], false, false);
         _api.HoldStream(1);
 
         // Act
         IRenderedComponent<PlatformOperatorPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Pallur 1", "Pallur 2"]), Patience);
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Statíf", "Pallur 1", "Pallur 2"]), Patience);
         cut.Find("nav.meet-bar a[aria-current='page']").TextContent.ShouldBe("Pallur 1");
         cut.Find(".op-muted").TextContent.ShouldBe("Tengist palli...");
     }
@@ -326,7 +397,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     {
         // Arrange
         _api.Refusal = (HttpStatusCode.Conflict, ErrorCodes.PlatformsMeetNotOngoing);
-        _api.Management = new MeetManagement(false, false, [], false, false);
+        _api.Management = new MeetManagement(false, false, false, [], false, false);
 
         // Act
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -342,7 +413,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     public void FollowsPlatform2sStream_AndSendsPressesThere_AfterSwitchingToIt()
     {
         // Arrange
-        _api.Management = new MeetManagement(false, true, [1, 2], false, false);
+        _api.Management = new MeetManagement(false, true, true, [1, 2], false, false);
         _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         _api.Second = SecondPlatformState();
         IRenderedComponent<PlatformOperatorPage> cut = Render();
@@ -934,11 +1005,14 @@ public sealed class PlatformOperatorPageTests : IDisposable
             .Add(p => p.Slug, Slug)
             .Add(p => p.Number, 1));
 
-    private RackSettings SentSettings()
+    private RackSettings SentSettings() => SentCorrections().ShouldHaveSingleItem().Settings;
+
+    private IReadOnlyList<RackSetting> SentChanges() => SentCorrections().ShouldHaveSingleItem().Changed;
+
+    private List<CorrectRackCommand> SentCorrections()
     {
-        (string action, string body) = _api.Posts.ShouldHaveSingleItem();
-        action.ShouldBe($"/meets/{Slug}/platforms/1/corrections/rack");
-        return JsonSerializer.Deserialize<CorrectRackCommand>(body, JsonSerializerOptions.Web)!.Settings;
+        _api.Posts.ShouldAllBe(p => p.Action == $"/meets/{Slug}/platforms/1/corrections/rack");
+        return [.. _api.Posts.Select(p => JsonSerializer.Deserialize<CorrectRackCommand>(p.Body, JsonSerializerOptions.Web)!)];
     }
 
     private IRenderedComponent<PlatformOperatorPage> RenderWithTheLiftingLiftersDialogOpen(Discipline lift, RackSettings settings)

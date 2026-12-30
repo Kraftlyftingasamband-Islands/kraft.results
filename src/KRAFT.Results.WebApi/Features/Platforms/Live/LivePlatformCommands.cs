@@ -3,6 +3,7 @@ using System.Data;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
@@ -412,6 +413,7 @@ internal sealed class LivePlatformCommands(
         entities.ChangeRackSettings(participation.AthleteId, settings, user.Username);
     }
 
+    // Only the named settings are changed, so one changed elsewhere while the dialog was open stays.
     private async Task<Result> CorrectRackAsync(LivePlatform live, CorrectRackCommand command, User user, DateTime now, CancellationToken cancellationToken)
     {
         if (live.Find(command.ParticipationId) is not Participation participation)
@@ -419,15 +421,22 @@ internal sealed class LivePlatformCommands(
             return PreparationErrors.LifterNotFound;
         }
 
-        Result<LifterRackSettings> settings = LifterRackSettings.Create(command.Settings ?? RackSettings.None, [.. live.Disciplines]);
+        IReadOnlyList<RackSetting> changed = command.Changed ?? [];
+        Result<RackSettingsChange> change = RackSettingsChange.Create(changed, command.Settings ?? RackSettings.None, [.. live.Disciplines]);
 
-        if (settings.IsFailure)
+        if (change.IsFailure)
         {
-            return settings.Error;
+            return change.Error;
+        }
+
+        if (changed.Count == 0)
+        {
+            return Result.Success();
         }
 
         RackSettings before = LivePlatform.SettingsOf(participation);
-        await ChangeRackAsync(live, participation, settings.FromResult(), user, cancellationToken);
+        PreparationEntities entities = await PreparationEntities.LoadAsync(dbContext, live.Key.Meet.MeetId, [participation.AthleteId], cancellationToken);
+        entities.ChangeRackSettings(participation.AthleteId, change.FromResult(), user.Username);
         Keep(live, PlatformActionKind.CorrectRack, null, participation.ParticipationId, before, LivePlatform.SettingsOf(participation), [], user, now);
         return Result.Success();
     }
@@ -661,6 +670,10 @@ internal sealed class LivePlatformCommands(
             }
         }
         catch (DbUpdateConcurrencyException)
+        {
+            return LivePlatformErrors.Changed;
+        }
+        catch (Exception ex) when (SerializableTransaction.IsDeadlock(ex))
         {
             return LivePlatformErrors.Changed;
         }

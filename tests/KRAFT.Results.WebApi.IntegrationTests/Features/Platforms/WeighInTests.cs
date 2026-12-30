@@ -32,9 +32,6 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Platforms;
 public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
 {
     private const int BenchpressMeetTypeId = 2;
-    private const int DeadliftMeetTypeId = 3;
-
-    private static readonly RackSettings FullSettings = new(8, SquatRackPosition.LeftIn, "Lyftir með belti", 5, 2, 10, "Fætur á kubbum");
 
     private readonly HttpClient _admin = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _operator = fixture.Factory!.CreateClient();
@@ -60,12 +57,12 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WeighIn_SavesBodyWeightOpenersAndSettings_ForARegisteredLifter()
+    public async Task WeighIn_SavesBodyWeightAndOpeners_ForARegisteredLifter()
     {
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
         (string slug, decimal limit) = lifters[0];
-        WeighInCommand command = new(limit - 1m, [new(Discipline.Squat, 100m), new(Discipline.Bench, 57.5m), new(Discipline.Deadlift, 120m)], FullSettings);
+        WeighInCommand command = new(limit - 1m, [new(Discipline.Squat, 100m), new(Discipline.Bench, 57.5m), new(Discipline.Deadlift, 120m)]);
 
         // Act
         HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, command);
@@ -76,24 +73,22 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         lifter.ParticipationId.ShouldNotBeNull();
         lifter.BodyWeight.ShouldBe(limit - 1m);
         lifter.Openers.ShouldBe([new(Discipline.Squat, 100m), new(Discipline.Bench, 57.5m), new(Discipline.Deadlift, 120m)]);
-        lifter.Settings.ShouldBe(FullSettings);
     }
 
     [Fact]
-    public async Task WeighIn_SavesBodyWeightAlone_WhenNoOpenersOrSettingsAreGiven()
+    public async Task WeighIn_SavesBodyWeightAlone_WhenNoOpenersAreGiven()
     {
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
 
         // Act
-        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, [], RackSettings.None));
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, []));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         WeighInLifter lifter = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem();
         lifter.BodyWeight.ShouldBe(lifters[0].Limit - 1m);
         lifter.Openers.ShouldBeEmpty();
-        lifter.Settings.ShouldBe(RackSettings.None);
     }
 
     [Fact]
@@ -101,7 +96,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     {
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        WeighInCommand command = new(lifters[0].Limit + 5m, [new(Discipline.Squat, 100m)], FullSettings);
+        WeighInCommand command = new(lifters[0].Limit + 5m, [new(Discipline.Squat, 100m)]);
 
         // Act
         HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, command);
@@ -116,23 +111,21 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WeighIn_ReplacesBodyWeightOpenersAndSettings_OfAWeighedLifter()
+    public async Task WeighIn_ReplacesBodyWeightAndOpeners_OfAWeighedLifter()
     {
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
         (string slug, decimal limit) = lifters[0];
-        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [new(Discipline.Squat, 100m), new(Discipline.Bench, 60m)], FullSettings))).EnsureSuccessStatusCode();
-        RackSettings changed = FullSettings with { SquatRackHeight = 9, SquatNote = null, BenchBlocksCm = null };
+        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [new(Discipline.Squat, 100m), new(Discipline.Bench, 60m)]))).EnsureSuccessStatusCode();
 
         // Act
-        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 2m, [new(Discipline.Squat, 102.5m)], changed));
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 2m, [new(Discipline.Squat, 102.5m)]));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         WeighInLifter lifter = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem();
         lifter.BodyWeight.ShouldBe(limit - 2m);
         lifter.Openers.ShouldBe([new(Discipline.Squat, 102.5m)]);
-        lifter.Settings.ShouldBe(changed);
     }
 
     [Fact]
@@ -141,17 +134,16 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
         (string slug, decimal limit) = lifters[0];
-        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [new(Discipline.Squat, 100m)], RackSettings.None))).EnsureSuccessStatusCode();
+        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [new(Discipline.Squat, 100m)]))).EnsureSuccessStatusCode();
 
         // Act
-        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit + 5m, [new(Discipline.Squat, 110m)], FullSettings));
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit + 5m, [new(Discipline.Squat, 110m)]));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         WeighInLifter lifter = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem();
         lifter.BodyWeight.ShouldBe(limit - 1m);
         lifter.Openers.ShouldBe([new(Discipline.Squat, 100m)]);
-        lifter.Settings.ShouldBe(RackSettings.None);
     }
 
     [Fact]
@@ -164,7 +156,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         WeighInLifter before = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem();
 
         // Act
-        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [new(Discipline.Deadlift, 150m)], RackSettings.None));
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [new(Discipline.Deadlift, 150m)]));
 
         // Assert
         before.ParticipationId.ShouldNotBeNull();
@@ -182,70 +174,11 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(2);
 
         // Act
-        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, [], RackSettings.None))).EnsureSuccessStatusCode();
+        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, []))).EnsureSuccessStatusCode();
 
         // Assert
         List<AwaitingWeighInLifter> awaiting = await NominationTestApi.ReadAwaitingWeighInAsync(_admin, meet);
         awaiting.ShouldHaveSingleItem().AthleteSlug.ShouldBe(lifters[1].Slug);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(100)]
-    public async Task WeighIn_ReturnsBadRequest_ForARackSettingOutsideOneToNinetyNine(int height)
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        WeighInCommand command = new(lifters[0].Limit - 1m, [], RackSettings.None with { BenchSafetyHeight = height });
-
-        // Act
-        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, command);
-
-        // Assert
-        await ShouldBeBadRequestAsync(response, ErrorCodes.WeighInRackSettingOutOfRange);
-        (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().ParticipationId.ShouldBeNull();
-    }
-
-    [Fact]
-    public async Task WeighIn_ReturnsBadRequest_ForAnUnknownSquatRackPosition()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        WeighInCommand command = new(lifters[0].Limit - 1m, [], RackSettings.None with { SquatRackPosition = (SquatRackPosition)7 });
-
-        // Act
-        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, command);
-
-        // Assert
-        await ShouldBeBadRequestAsync(response, ErrorCodes.WeighInRackPositionUnknown);
-    }
-
-    [Fact]
-    public async Task WeighIn_ReturnsBadRequest_ForANoteOfMoreThanOneHundredCharacters()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        WeighInCommand command = new(lifters[0].Limit - 1m, [], RackSettings.None with { SquatNote = new string('a', 101) });
-
-        // Act
-        HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, command);
-
-        // Assert
-        await ShouldBeBadRequestAsync(response, ErrorCodes.WeighInNoteTooLong);
-    }
-
-    [Fact]
-    public async Task WeighIn_StoresABlankNoteAsNone()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        WeighInCommand command = new(lifters[0].Limit - 1m, [], RackSettings.None with { BenchNote = "   " });
-
-        // Act
-        (await WeighInAsync(_operator, meet, lifters[0].Slug, command)).EnsureSuccessStatusCode();
-
-        // Assert
-        (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().Settings.BenchNote.ShouldBeNull();
     }
 
     [Theory]
@@ -255,7 +188,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     {
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        WeighInCommand command = new(lifters[0].Limit - 1m, [new(Discipline.Bench, weight)], RackSettings.None);
+        WeighInCommand command = new(lifters[0].Limit - 1m, [new(Discipline.Bench, weight)]);
 
         // Act
         HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, command);
@@ -269,7 +202,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     {
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        WeighInCommand command = new(lifters[0].Limit - 1m, [new(Discipline.Bench, 60m), new(Discipline.Bench, 62.5m)], RackSettings.None);
+        WeighInCommand command = new(lifters[0].Limit - 1m, [new(Discipline.Bench, 60m), new(Discipline.Bench, 62.5m)]);
 
         // Act
         HttpResponseMessage response = await WeighInAsync(_operator, meet, lifters[0].Slug, command);
@@ -285,20 +218,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         (string meet, string lifter) = await BenchMeetWithLifterAsync();
 
         // Act
-        HttpResponseMessage response = await WeighInAsync(_admin, meet, lifter, new WeighInCommand(80m, [new(Discipline.Squat, 100m)], RackSettings.None));
-
-        // Assert
-        await ShouldBeBadRequestAsync(response, ErrorCodes.WeighInLiftNotContested);
-    }
-
-    [Fact]
-    public async Task WeighIn_ReturnsBadRequest_ForASquatSettingInAMeetWithoutSquat()
-    {
-        // Arrange
-        (string meet, string lifter) = await BenchMeetWithLifterAsync();
-
-        // Act
-        HttpResponseMessage response = await WeighInAsync(_admin, meet, lifter, new WeighInCommand(80m, [], RackSettings.None with { SquatRackHeight = 8 }));
+        HttpResponseMessage response = await WeighInAsync(_admin, meet, lifter, new WeighInCommand(80m, [new(Discipline.Squat, 100m)]));
 
         // Assert
         await ShouldBeBadRequestAsync(response, ErrorCodes.WeighInLiftNotContested);
@@ -309,7 +229,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     {
         // Arrange
         (string meet, string lifter) = await BenchMeetWithLifterAsync();
-        (await WeighInAsync(_admin, meet, lifter, new WeighInCommand(80m, [new(Discipline.Bench, 100m)], RackSettings.None with { BenchRackHeight = 4 }))).EnsureSuccessStatusCode();
+        (await WeighInAsync(_admin, meet, lifter, new WeighInCommand(80m, [new(Discipline.Bench, 100m)]))).EnsureSuccessStatusCode();
 
         // Act
         MeetWeighIn weighIn = await ReadAsync(_admin, meet);
@@ -318,7 +238,6 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         weighIn.Disciplines.ShouldBe([Discipline.Bench]);
         WeighInLifter weighed = weighIn.Unplaced.ShouldHaveSingleItem();
         weighed.Openers.ShouldBe([new(Discipline.Bench, 100m)]);
-        weighed.Settings.BenchRackHeight.ShouldBe(4);
     }
 
     [Fact]
@@ -347,7 +266,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
         (string slug, decimal limit) = lifters[0];
-        WeighInCommand command = new(limit - 1m, [new(Discipline.Squat, 100m), new(Discipline.Bench, 60m), new(Discipline.Deadlift, 120m)], FullSettings);
+        WeighInCommand command = new(limit - 1m, [new(Discipline.Squat, 100m), new(Discipline.Bench, 60m), new(Discipline.Deadlift, 120m)]);
 
         // Act
         (await WeighInAsync(_operator, meet, slug, command)).EnsureSuccessStatusCode();
@@ -377,7 +296,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     {
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, [new(Discipline.Squat, 100m)], FullSettings))).EnsureSuccessStatusCode();
+        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, [new(Discipline.Squat, 100m)]))).EnsureSuccessStatusCode();
         int participationId = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().ParticipationId!.Value;
         int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
 
@@ -392,78 +311,6 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RemoveParticipant_KeepsTheSettingsOnTheRegistration_AndTheWeighInShowsThem()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, [new(Discipline.Squat, 100m)], FullSettings))).EnsureSuccessStatusCode();
-
-        // Act
-        await RemoveOnlyLifterAsync(meet);
-
-        // Assert
-        WeighInLifter waiting = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem();
-        waiting.ParticipationId.ShouldBeNull();
-        waiting.Openers.ShouldBeEmpty();
-        waiting.Settings.ShouldBe(FullSettings);
-    }
-
-    [Fact]
-    public async Task AddParticipant_CopiesTheRegistrationsSettings()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        (string slug, decimal limit) = lifters[0];
-        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [], FullSettings))).EnsureSuccessStatusCode();
-        await RemoveOnlyLifterAsync(meet);
-
-        // Act
-        HttpResponseMessage response = await NominationTestApi.WeighInAsync(_admin, meet, slug, limit - 1m);
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        WeighInLifter weighed = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem();
-        weighed.ParticipationId.ShouldNotBeNull();
-        weighed.Settings.ShouldBe(FullSettings);
-    }
-
-    [Fact]
-    public async Task AddParticipant_CopiesStoredSettings_OfALiftTheMeetNoLongerContests()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        (string slug, decimal limit) = lifters[0];
-        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [], FullSettings))).EnsureSuccessStatusCode();
-        await RemoveOnlyLifterAsync(meet);
-        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 10, meetTypeId: BenchpressMeetTypeId);
-
-        // Act
-        HttpResponseMessage response = await NominationTestApi.WeighInAsync(_admin, meet, slug, limit - 1m);
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        MeetWeighIn weighIn = await ReadAsync(_operator, meet);
-        weighIn.Disciplines.ShouldBe([Discipline.Bench]);
-        weighIn.Unplaced.ShouldHaveSingleItem().Settings.ShouldBe(FullSettings);
-    }
-
-    [Fact]
-    public async Task AddParticipant_CopiesSettingsSavedOnTheRegistration_WhileTheLifterIsBeingAdded()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        (string slug, decimal limit) = lifters[0];
-        LifterRackSettings settings = LifterRackSettings.Create(FullSettings, [Discipline.Squat, Discipline.Bench]).FromResult();
-
-        // Act
-        HttpResponseMessage response = await AddWhileRegistrationChangesAsync(meet, slug, limit - 1m, (registration, _) => registration.ChangeRackSettings(settings));
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().Settings.ShouldBe(FullSettings);
-    }
-
-    [Fact]
     public async Task AddParticipant_ReturnsConflictAndSavesNothing_WhenTheRegistrationIsWithdrawnWhileTheLifterIsBeingAdded()
     {
         // Arrange
@@ -471,7 +318,12 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         (string slug, decimal limit) = lifters[0];
 
         // Act
-        HttpResponseMessage response = await AddWhileRegistrationChangesAsync(meet, slug, limit - 1m, (registration, user) => registration.Withdraw(user, DateTime.UtcNow));
+        HttpResponseMessage response = await RegistrationRace.SendWhileRegistrationChangesAsync(
+            fixture,
+            _admin,
+            meet,
+            () => NominationTestApi.WeighInAsync(_admin, meet, slug, limit - 1m),
+            (registration, user) => registration.Withdraw(user, DateTime.UtcNow));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -480,204 +332,11 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WeighIn_KeepsNoLiftOffOnBothRows_OfAWeighedLifter()
-    {
-        // Arrange
-        (string meet, LiveLifter lifter, decimal bodyWeight) = await MeetWithALifterWithoutLiftOffAsync();
-        RackSettings request = RackSettings.None with { BenchRackHeight = 8 };
-
-        // Act
-        (await WeighInAsync(_operator, meet, lifter.Slug, new WeighInCommand(bodyWeight, [], request))).EnsureSuccessStatusCode();
-        RackSettings onParticipation = (await ReadGroupedLifterAsync(meet)).Settings;
-        await RemoveAsync(meet, lifter.ParticipationId);
-        RackSettings onRegistration = (await ReadGroupedLifterAsync(meet)).Settings;
-
-        // Assert
-        onParticipation.ShouldBe(request with { BenchLiftOff = false });
-        onRegistration.ShouldBe(request with { BenchLiftOff = false });
-    }
-
-    [Fact]
-    public async Task WeighIn_GivesTheRegistrationsNoLiftOff_ToALifterWeighedInForTheFirstTime()
-    {
-        // Arrange
-        (string meet, LiveLifter lifter, decimal bodyWeight) = await MeetWithALifterWithoutLiftOffAsync();
-        await RemoveAsync(meet, lifter.ParticipationId);
-
-        // Act
-        (await WeighInAsync(_operator, meet, lifter.Slug, new WeighInCommand(bodyWeight, [], RackSettings.None))).EnsureSuccessStatusCode();
-        WeighInLifter weighed = await ReadGroupedLifterAsync(meet);
-        await RemoveAsync(meet, weighed.ParticipationId!.Value);
-        WeighInLifter waiting = await ReadGroupedLifterAsync(meet);
-
-        // Assert
-        weighed.Settings.BenchLiftOff.ShouldBeFalse();
-        waiting.Settings.BenchLiftOff.ShouldBeFalse();
-    }
-
-    [Fact]
-    public async Task WeighIn_GivesTheLiftOffSavedOnTheRegistration_WhileTheLifterIsBeingWeighedIn()
+    public async Task AnonymousReads_ReturnNoRequestedWeight()
     {
         // Arrange
         (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        (string slug, decimal limit) = lifters[0];
-        LifterRackSettings noLiftOff = LifterRackSettings.Create(RackSettings.None with { BenchLiftOff = false }, [Discipline.Bench]).FromResult();
-
-        // Act
-        HttpResponseMessage response = await SendWhileRegistrationChangesAsync(
-            meet,
-            () => WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [], RackSettings.None)),
-            (registration, _) => registration.ChangeRackSettings(noLiftOff));
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().Settings.BenchLiftOff.ShouldBeFalse();
-    }
-
-    [Fact]
-    public async Task WeighIn_IgnoresALiftOffInTheRequest()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        (string slug, decimal limit) = lifters[0];
-        WeighInCommand command = new(limit - 1m, [], RackSettings.None with { BenchLiftOff = false });
-
-        // Act
-        (await WeighInAsync(_operator, meet, slug, command)).EnsureSuccessStatusCode();
-        RackSettings first = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().Settings;
-        (await WeighInAsync(_operator, meet, slug, command)).EnsureSuccessStatusCode();
-        RackSettings corrected = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().Settings;
-
-        // Assert
-        first.BenchLiftOff.ShouldBeTrue();
-        corrected.BenchLiftOff.ShouldBeTrue();
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task WeighIn_AcceptsAnyLiftOff_InAMeetWithoutTheBenchPress(bool liftOff)
-    {
-        // Arrange
-        (string meet, string lifter) = await MeetWithLifterAsync(DeadliftMeetTypeId);
-
-        // Act
-        HttpResponseMessage response = await WeighInAsync(_admin, meet, lifter, new WeighInCommand(80m, [], RackSettings.None with { BenchLiftOff = liftOff }));
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await ReadAsync(_admin, meet)).Unplaced.ShouldHaveSingleItem().Settings.ShouldBe(RackSettings.None);
-    }
-
-    [Fact]
-    public async Task AddParticipant_CopiesTheRegistrationsNoLiftOff()
-    {
-        // Arrange
-        (string meet, LiveLifter lifter, decimal bodyWeight) = await MeetWithALifterWithoutLiftOffAsync();
-        await RemoveAsync(meet, lifter.ParticipationId);
-
-        // Act
-        HttpResponseMessage response = await NominationTestApi.WeighInAsync(_admin, meet, lifter.Slug, bodyWeight);
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        WeighInLifter weighed = await ReadGroupedLifterAsync(meet);
-        weighed.ParticipationId.ShouldNotBeNull();
-        weighed.Settings.BenchLiftOff.ShouldBeFalse();
-    }
-
-    [Fact]
-    public async Task AddParticipant_GivesNoSettings_ToALifterWithoutARegistration()
-    {
-        // Arrange & Act
-        (string meet, _) = await BenchMeetWithLifterAsync();
-
-        // Assert
-        (await ReadAsync(_admin, meet)).Unplaced.ShouldHaveSingleItem().Settings.ShouldBe(RackSettings.None);
-    }
-
-    [Fact]
-    public async Task WeighIn_ChangesTheSettingsOfBothRows_OfAWeighedLifter()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        (string slug, decimal limit) = lifters[0];
-        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [], FullSettings))).EnsureSuccessStatusCode();
-        RackSettings changed = FullSettings with { SquatRackHeight = 9, SquatNote = null, BenchBlocksCm = null };
-
-        // Act
-        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [], changed))).EnsureSuccessStatusCode();
-        RackSettings onParticipation = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().Settings;
-        await RemoveOnlyLifterAsync(meet);
-        RackSettings onRegistration = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().Settings;
-
-        // Assert
-        onParticipation.ShouldBe(changed);
-        onRegistration.ShouldBe(changed);
-    }
-
-    [Fact]
-    public async Task WeighIn_LeavesTheRegistrationsChangeStampAlone_WhenItSavesSettings()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
-
-        // Act
-        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, [], FullSettings))).EnsureSuccessStatusCode();
-
-        // Assert
-        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
-        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
-        Nomination registration = await dbContext.Set<Nomination>().AsNoTracking().SingleAsync(n => n.MeetId == meetId, CancellationToken.None);
-        registration.SquatRackHeight.ShouldBe(FullSettings.SquatRackHeight);
-        registration.ChangedOn.ShouldBeNull();
-        registration.ChangedBy.ShouldBeNull();
-    }
-
-    [Fact]
-    public async Task WeighIn_WithoutSettings_ClearsThoseOfTheRegistration()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        (string slug, decimal limit) = lifters[0];
-        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [], FullSettings))).EnsureSuccessStatusCode();
-        await RemoveOnlyLifterAsync(meet);
-
-        // Act
-        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [], RackSettings.None))).EnsureSuccessStatusCode();
-        RackSettings onParticipation = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().Settings;
-        await RemoveOnlyLifterAsync(meet);
-        RackSettings onRegistration = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().Settings;
-
-        // Assert
-        onParticipation.ShouldBe(RackSettings.None);
-        onRegistration.ShouldBe(RackSettings.None);
-    }
-
-    [Fact]
-    public async Task WeighIn_CorrectsTheSettings_OfALifterWithoutARegistration()
-    {
-        // Arrange
-        (string meet, string lifter) = await BenchMeetWithLifterAsync();
-        (await WeighInAsync(_admin, meet, lifter, new WeighInCommand(80m, [], RackSettings.None with { BenchRackHeight = 4 }))).EnsureSuccessStatusCode();
-        RackSettings changed = RackSettings.None with { BenchRackHeight = 5, BenchNote = "Fætur á kubbum" };
-
-        // Act
-        HttpResponseMessage response = await WeighInAsync(_admin, meet, lifter, new WeighInCommand(80m, [], changed));
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await ReadAsync(_admin, meet)).Unplaced.ShouldHaveSingleItem().Settings.ShouldBe(changed);
-    }
-
-    [Fact]
-    public async Task AnonymousReads_ReturnNoRequestedWeightOrSetting()
-    {
-        // Arrange
-        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
-        const string Note = "Sérstök athugasemd hleðslufólks";
-        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, [new(Discipline.Squat, 187.5m)], FullSettings with { BenchNote = Note }))).EnsureSuccessStatusCode();
+        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(lifters[0].Limit - 1m, [new(Discipline.Squat, 187.5m)]))).EnsureSuccessStatusCode();
 
         // Act
         HttpResponseMessage weighIn = await _anonymous.GetAsync($"/meets/{meet}/preparation/weigh-in", CancellationToken.None);
@@ -691,9 +350,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         weighIn.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         foreach (string body in bodies)
         {
-            body.ShouldNotContain(Note);
             body.ShouldNotContain("187.5");
-            body.ShouldNotContain("RackHeight", Case.Insensitive);
         }
     }
 
@@ -727,7 +384,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         string stranger = await NominationTestApi.CreateLifterAsync(_admin, clubId);
 
         // Act
-        HttpResponseMessage response = await WeighInAsync(_operator, meet, stranger, new WeighInCommand(80m, [], RackSettings.None));
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, stranger, new WeighInCommand(80m, []));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -762,74 +419,12 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!.Code.ShouldBe(code);
     }
 
-    // Returns once another request waits for a lock the given context's transaction holds.
-    private static async Task WaitUntilBlockingAsync(ResultsDbContext dbContext)
-    {
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
-
-        while (await dbContext.Database.SqlQuery<int>($"SELECT COUNT(*) AS Value FROM sys.dm_exec_requests WHERE blocking_session_id = @@SPID").SingleAsync(timeout.Token) == 0)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(50), timeout.Token);
-        }
-    }
-
-    // Adds the only registered lifter on the results page while the registration changes.
-    private Task<HttpResponseMessage> AddWhileRegistrationChangesAsync(string meet, string slug, decimal bodyWeight, Action<Nomination, User> change) =>
-        SendWhileRegistrationChangesAsync(meet, () => NominationTestApi.WeighInAsync(_admin, meet, slug, bodyWeight), change);
-
-    // Sends the request while another transaction holds the row of the meet's only registration, and commits the change
-    // to it once the request waits for that row.
-    private async Task<HttpResponseMessage> SendWhileRegistrationChangesAsync(string meet, Func<Task<HttpResponseMessage>> send, Action<Nomination, User> change)
-    {
-        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
-        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
-        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
-        User user = await dbContext.Set<User>().FirstAsync(CancellationToken.None);
-        await using IDbContextTransaction other = await dbContext.Database.BeginTransactionAsync(CancellationToken.None);
-        Nomination registration = await dbContext.Set<Nomination>()
-            .FromSql($"SELECT * FROM dbo.Nominations WITH (UPDLOCK) WHERE MeetId = {meetId}")
-            .SingleAsync(CancellationToken.None);
-
-        Task<HttpResponseMessage> sending = send();
-        await WaitUntilBlockingAsync(dbContext);
-        change(registration, user);
-        await dbContext.SaveChangesAsync(CancellationToken.None);
-        await other.CommitAsync(CancellationToken.None);
-        return await sending;
-    }
-
-    private async Task RemoveOnlyLifterAsync(string meet)
-    {
-        int participationId = (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem().ParticipationId!.Value;
-        await RemoveAsync(meet, participationId);
-    }
-
-    private async Task RemoveAsync(string meet, int participationId)
-    {
-        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
-        (await _admin.DeleteAsync($"/meets/{meetId}/participants/{participationId}", CancellationToken.None)).EnsureSuccessStatusCode();
-    }
-
-    private async Task<WeighInLifter> ReadGroupedLifterAsync(string meet) =>
-        (await ReadAsync(_operator, meet)).Groups.ShouldHaveSingleItem().Lifters.ShouldHaveSingleItem();
-
-    // A running meet whose only lifter, registered and weighed in, was set to "Nei" at the table.
-    private async Task<(string Meet, LiveLifter Lifter, decimal BodyWeight)> MeetWithALifterWithoutLiftOffAsync()
-    {
-        (string meet, List<LiveLifter> lifters) = await LivePlatformTestApi.RunningMeetAsync(_admin, _operator, [[100m, 60m, 120m]], groups: 1);
-        CorrectRackCommand command = new(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false });
-        (await _operator.PostAsJsonAsync($"/meets/{meet}/platforms/1/corrections/rack", command, CancellationToken.None)).EnsureSuccessStatusCode();
-        return (meet, lifters[0], (await ReadGroupedLifterAsync(meet)).BodyWeight!.Value);
-    }
-
-    private Task<(string Meet, string Lifter)> BenchMeetWithLifterAsync() => MeetWithLifterAsync(BenchpressMeetTypeId);
-
     // A meet that takes no registrations, with one lifter weighed in on the results page.
-    private async Task<(string Meet, string Lifter)> MeetWithLifterAsync(int meetTypeId)
+    private async Task<(string Meet, string Lifter)> BenchMeetWithLifterAsync()
     {
         CreateMeetCommand command = new CreateMeetCommandBuilder()
             .WithStartDate(NominationTestApi.Today.AddDays(10))
-            .WithMeetTypeId(meetTypeId)
+            .WithMeetTypeId(BenchpressMeetTypeId)
             .Build();
         HttpResponseMessage created = await _admin.PostAsJsonAsync("/meets", command, CancellationToken.None);
         created.EnsureSuccessStatusCode();

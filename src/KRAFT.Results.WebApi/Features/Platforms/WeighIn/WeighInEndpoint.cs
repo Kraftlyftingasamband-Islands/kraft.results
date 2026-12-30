@@ -27,8 +27,8 @@ internal static class WeighInEndpoint
                 failure: ToHttpResult);
         })
         .WithName(Name)
-        .WithSummary("Weighs a lifter in with openers and rack settings.")
-        .WithDescription("Saves body weight, one opener per contested lift and rack settings in one go. A registered lifter without a participation gets one, in the registered class; a weighed lifter's body weight is corrected. An opener left out, or a setting given as null, is cleared. Open to an admin, and to a meet operator up to the meet's last day. An international meet answers 409.")
+        .WithSummary("Weighs a lifter in with openers.")
+        .WithDescription("Saves body weight and one opener per contested lift in one go. A registered lifter without a participation gets one, in the registered class; a weighed lifter's body weight is corrected. An opener left out is cleared. A new participation gets the registration's rack settings. Open to an admin, and to a meet operator up to the meet's last day. An international meet answers 409.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -46,9 +46,6 @@ internal static class WeighInEndpoint
             ErrorCodes.WeighInLiftNotContested
                 or ErrorCodes.WeighInOpenerMustBePositive
                 or ErrorCodes.WeighInDuplicateOpener
-                or ErrorCodes.WeighInRackSettingOutOfRange
-                or ErrorCodes.WeighInRackPositionUnknown
-                or ErrorCodes.WeighInNoteTooLong
                 or MeetErrors.NoMatchingWeightCategoryCode => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
             _ when error.Code.StartsWith("BodyWeight.", StringComparison.Ordinal) => TypedResults.BadRequest(new ErrorResponse(error.Code, error.Description)),
             _ => PreparationErrorResults.ToHttpResult(error),

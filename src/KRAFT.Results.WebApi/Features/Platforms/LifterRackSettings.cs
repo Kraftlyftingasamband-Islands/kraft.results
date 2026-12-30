@@ -73,6 +73,20 @@ internal sealed record class LifterRackSettings(
             stored.BenchNote is string benchNote ? RackNote.FromStored(benchNote) : null,
             stored.BenchLiftOff);
 
+    // These settings with the one named taken from the other.
+    internal LifterRackSettings With(RackSetting setting, LifterRackSettings other) => setting switch
+    {
+        RackSetting.SquatRackHeight => this with { SquatRackHeight = other.SquatRackHeight },
+        RackSetting.SquatRackPosition => this with { SquatRackPosition = other.SquatRackPosition },
+        RackSetting.SquatNote => this with { SquatNote = other.SquatNote },
+        RackSetting.BenchRackHeight => this with { BenchRackHeight = other.BenchRackHeight },
+        RackSetting.BenchSafetyHeight => this with { BenchSafetyHeight = other.BenchSafetyHeight },
+        RackSetting.BenchBlocksCm => this with { BenchBlocksCm = other.BenchBlocksCm },
+        RackSetting.BenchNote => this with { BenchNote = other.BenchNote },
+        RackSetting.BenchLiftOff => this with { BenchLiftOff = other.BenchLiftOff },
+        _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Unknown rack setting."),
+    };
+
     // Called once the values are known to be valid.
     private static RackSettingNumber? Number(int? value) => value is int number ? RackSettingNumber.Create(number).FromResult() : null;
 

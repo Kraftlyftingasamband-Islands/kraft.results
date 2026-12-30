@@ -41,13 +41,13 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
-        _api.Management = new MeetManagement(true, true, [1, 2], true, true);
+        _api.Management = new MeetManagement(true, true, true, [1, 2], true, true);
 
         // Act
         IRenderedComponent<MeetBar> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(8));
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(9));
         cut.Find("nav.meet-bar").GetAttribute("aria-label").ShouldBe("Mótið");
         cut.FindAll("nav.meet-bar a").Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe(
         [
@@ -55,6 +55,7 @@ public sealed class MeetBarTests : IDisposable
             ("Skráningar", $"/meets/{Slug}/registrations"),
             ("Holl og tímar", $"/meets/{Slug}/prepare"),
             ("Vigtun", $"/meets/{Slug}/weigh-in"),
+            ("Statíf", $"/meets/{Slug}/racks"),
             ("Pallur 1", $"/meets/{Slug}/platforms/1"),
             ("Pallur 2", $"/meets/{Slug}/platforms/2"),
             ("Skrá úrslit", $"/meets/{Slug}/results"),
@@ -67,13 +68,27 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
-        _api.Management = new MeetManagement(false, true, [], false, false);
+        _api.Management = new MeetManagement(false, true, true, [], false, false);
 
         // Act
         IRenderedComponent<MeetBar> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun"]));
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Statíf"]));
+    }
+
+    [Fact]
+    public void LeavesOutOnlyTheRacks_WhenTheMeetHasNoRackSettings()
+    {
+        // Arrange
+        _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
+        _api.Management = new MeetManagement(false, true, false, [1], false, false);
+
+        // Act
+        IRenderedComponent<MeetBar> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Pallur 1"]));
     }
 
     [Fact]
@@ -81,7 +96,7 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
-        _api.Management = new MeetManagement(true, false, [1], true, true);
+        _api.Management = new MeetManagement(true, false, false, [1], true, true);
 
         // Act
         IRenderedComponent<MeetBar> cut = Render();
@@ -98,7 +113,7 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
-        _api.Management = new MeetManagement(false, true, [1, 2], false, false);
+        _api.Management = new MeetManagement(false, true, true, [1, 2], false, false);
 
         // Act
         IRenderedComponent<MeetBar> cut = _context.Render<MeetBar>(p => p
@@ -115,7 +130,7 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("anna");
-        _api.Management = new MeetManagement(false, false, [], false, false);
+        _api.Management = new MeetManagement(false, false, false, [], false, false);
 
         // Act
         IRenderedComponent<MeetBar> cut = Render();
@@ -130,7 +145,7 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
-        _api.Management = new MeetManagement(true, true, [], true, true);
+        _api.Management = new MeetManagement(true, true, true, [], true, true);
         _api.Hold = true;
 
         // Act
@@ -161,7 +176,7 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization();
-        _api.Management = new MeetManagement(true, true, [1], true, true);
+        _api.Management = new MeetManagement(true, true, true, [1], true, true);
 
         // Act
         IRenderedComponent<MeetBar> cut = Render();
@@ -176,7 +191,7 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
-        _api.Management = new MeetManagement(true, true, [], true, true);
+        _api.Management = new MeetManagement(true, true, true, [], true, true);
         _api.Hold = true;
 
         // Act
@@ -207,7 +222,7 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("anna");
-        _api.Management = new MeetManagement(false, false, [], false, false);
+        _api.Management = new MeetManagement(false, false, false, [], false, false);
 
         // Act
         IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
@@ -223,7 +238,7 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
-        _api.Management = new MeetManagement(true, false, [], true, true);
+        _api.Management = new MeetManagement(true, false, false, [], true, true);
 
         // Act
         IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
@@ -238,16 +253,16 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
-        _api.Management = new MeetManagement(false, true, [1], false, false);
+        _api.Management = new MeetManagement(false, true, true, [1], false, false);
         IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
-        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(4));
-        _api.Management = new MeetManagement(false, true, [1, 2], false, false);
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(5));
+        _api.Management = new MeetManagement(false, true, true, [1, 2], false, false);
 
         // Act
         cut.Render(p => p.Add(c => c.Version, 1));
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Pallur 1", "Pallur 2"]));
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Statíf", "Pallur 1", "Pallur 2"]));
         _api.Requests.Count.ShouldBe(2);
     }
 
@@ -256,7 +271,7 @@ public sealed class MeetBarTests : IDisposable
     {
         // Arrange
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
-        _api.Management = new MeetManagement(true, true, [1], true, true);
+        _api.Management = new MeetManagement(true, true, true, [1], true, true);
 
         BunitJSModuleInterop module = _context.JSInterop.SetupModule("./Features/Meets/Components/Header/MeetBar.razor.js");
 
@@ -278,7 +293,7 @@ public sealed class MeetBarTests : IDisposable
 
     private sealed class ManagementApi : HttpMessageHandler
     {
-        internal MeetManagement Management { get; set; } = new(false, false, [], false, false);
+        internal MeetManagement Management { get; set; } = new(false, false, false, [], false, false);
 
         internal HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 

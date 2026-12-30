@@ -100,6 +100,20 @@ public sealed class GetMeetsInProgressTests(CollectionFixture fixture) : IAsyncL
         meet.IsInternational.ShouldBeFalse();
         meet.Status.ShouldBe(MeetProgress.Ongoing);
         meet.Platforms.ShouldBe([1]);
+        meet.ShowsRacks.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ShowsNoRacks_ForADeadliftOnlyMeetHeldToday()
+    {
+        // Arrange
+        string slug = await CreateMeetAsync(startsInDays: 0, meetTypeId: 3);
+
+        // Act
+        MeetInProgress? meet = await FindAsync(_operator, slug);
+
+        // Assert
+        meet.ShouldNotBeNull().ShowsRacks.ShouldBeFalse();
     }
 
     [Theory]
@@ -120,6 +134,7 @@ public sealed class GetMeetsInProgressTests(CollectionFixture fixture) : IAsyncL
             meet.Status.ShouldBe(MeetProgress.Ongoing);
             meet.IsInternational.ShouldBeTrue();
             meet.Platforms.ShouldBeEmpty();
+            meet.ShowsRacks.ShouldBeFalse();
         }
         else
         {
@@ -173,6 +188,7 @@ public sealed class GetMeetsInProgressTests(CollectionFixture fixture) : IAsyncL
         // Assert
         (meet?.Status).ShouldBe(MeetProgress.RegistrationClosed);
         meet!.Platforms.ShouldBeEmpty();
+        meet.ShowsRacks.ShouldBeFalse();
     }
 
     [Theory]
@@ -412,14 +428,15 @@ public sealed class GetMeetsInProgressTests(CollectionFixture fixture) : IAsyncL
 
     private HttpClient Client(Viewer viewer) => viewer == Viewer.Admin ? _admin : _operator;
 
-    private async Task<string> CreateMeetAsync(int startsInDays, int? opensInDays = null, int? endsInDays = null, bool international = false, bool published = true) =>
-        (await CreateMeetWithTitleAsync(startsInDays, opensInDays, endsInDays, international, published)).Slug;
+    private async Task<string> CreateMeetAsync(int startsInDays, int? opensInDays = null, int? endsInDays = null, bool international = false, bool published = true, int? meetTypeId = null) =>
+        (await CreateMeetWithTitleAsync(startsInDays, opensInDays, endsInDays, international, published, meetTypeId)).Slug;
 
-    private async Task<(string Slug, string Title)> CreateMeetWithTitleAsync(int startsInDays, int? opensInDays = null, int? endsInDays = null, bool international = false, bool published = true)
+    private async Task<(string Slug, string Title)> CreateMeetWithTitleAsync(int startsInDays, int? opensInDays = null, int? endsInDays = null, bool international = false, bool published = true, int? meetTypeId = null)
     {
         string title = $"Í vinnslu {Guid.NewGuid():N}";
         CreateMeetCommand command = new CreateMeetCommandBuilder()
             .WithTitle(title)
+            .WithMeetTypeId(meetTypeId)
             .WithStartDate(Today.AddDays(startsInDays))
             .WithEndDate(endsInDays is int end ? Today.AddDays(end) : null)
             .WithRegistrationOpensOn(opensInDays is int opens ? Today.AddDays(opens) : null)

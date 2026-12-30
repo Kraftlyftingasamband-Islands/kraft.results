@@ -69,10 +69,10 @@ public sealed class MeetPreparationPageTests : IDisposable
         IRenderedComponent<MeetPreparationPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(4));
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Count.ShouldBe(5));
         IReadOnlyList<AngleSharp.Dom.IElement> links = cut.FindAll("nav.meet-bar a");
         links.Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe(
-            [("Mótssíða", "/meets/test-meet"), ("Holl og tímar", "/meets/test-meet/prepare"), ("Vigtun", "/meets/test-meet/weigh-in"), ("Pallur 1", "/meets/test-meet/platforms/1")]);
+            [("Mótssíða", "/meets/test-meet"), ("Holl og tímar", "/meets/test-meet/prepare"), ("Vigtun", "/meets/test-meet/weigh-in"), ("Statíf", "/meets/test-meet/racks"), ("Pallur 1", "/meets/test-meet/platforms/1")]);
         cut.FindAll("nav.meet-bar a[aria-current='page']").ShouldHaveSingleItem().TextContent.ShouldBe("Holl og tímar");
         cut.FindAll("nav").ShouldHaveSingleItem();
         cut.FindAll("a").ShouldNotContain(a => a.TextContent == "Til baka á mótssíðu");
@@ -98,7 +98,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.FindAll(".prep-header-actions button")[0].Click();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Pallur 1", "Pallur 2"]));
+        cut.WaitForAssertion(() => cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða", "Holl og tímar", "Vigtun", "Statíf", "Pallur 1", "Pallur 2"]));
         _api.ManagementReads.ShouldBe(2);
     }
 
@@ -848,7 +848,7 @@ public sealed class MeetPreparationPageTests : IDisposable
             {
                 ManagementReads++;
                 int[] platforms = [.. (Current?.Platforms ?? []).Where(p => p.HasGroups).Select(p => p.Number)];
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new MeetManagement(false, true, platforms, false, false)) };
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new MeetManagement(false, true, true, platforms, false, false)) };
             }
 
             Requests.Add(path);

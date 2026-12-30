@@ -35,6 +35,14 @@ internal sealed class RackForm
         return form;
     }
 
+    // The settings that differ. A squat rack position not given counts as Straight, as the form shows it.
+    internal static IReadOnlyList<RackSetting> Changed(RackSettings opened, RackSettings settings)
+    {
+        RackSettings shown = opened with { SquatRackPosition = opened.SquatRackPosition ?? SquatRackPosition.Straight };
+        RackSettings current = settings with { SquatRackPosition = settings.SquatRackPosition ?? SquatRackPosition.Straight };
+        return [.. Enum.GetValues<RackSetting>().Where(s => shown.With(s, current) != shown)];
+    }
+
     internal bool TryRead(RackSettings original, Discipline discipline, [NotNullWhen(true)] out RackSettings? settings)
     {
         settings = null;

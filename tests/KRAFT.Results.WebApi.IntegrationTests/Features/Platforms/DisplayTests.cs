@@ -160,7 +160,7 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]]);
         string key = await KeyAsync(meet);
         RackSettings settings = new(14, SquatRackPosition.LeftIn, "Þarf aðstoð", 7, 3, 10, null);
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings, RackTestApi.All))).EnsureSuccessStatusCode();
 
         // Act
         DisplayState state = await ReadAsync(key);
@@ -199,7 +199,7 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]]);
         string key = await KeyAsync(meet);
         RackSettings settings = RackSettings.None with { SquatRackHeight = 9 };
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[1].ParticipationId, settings))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[1].ParticipationId, settings, RackTestApi.All))).EnsureSuccessStatusCode();
 
         // Act
         DisplayState state = await ReadAsync(key);
@@ -244,7 +244,7 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         RackSettings settings = RackSettings.None with { SquatRackHeight = 16, SquatRackPosition = SquatRackPosition.Straight };
 
         // Act
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings, RackTestApi.All))).EnsureSuccessStatusCode();
         DisplayState? state = await stream.NextAsync();
 
         // Assert
@@ -261,7 +261,7 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         DisplayState before = (await stream.NextAsync()).ShouldNotBeNull();
 
         // Act
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false }))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false }, RackTestApi.All))).EnsureSuccessStatusCode();
         DisplayState after = (await stream.NextAsync()).ShouldNotBeNull();
 
         // Assert

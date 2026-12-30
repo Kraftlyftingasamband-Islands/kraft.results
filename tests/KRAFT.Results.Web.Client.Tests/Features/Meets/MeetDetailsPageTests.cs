@@ -302,7 +302,7 @@ public sealed class MeetDetailsPageTests : IDisposable
     public void ShowsOnlyTheDeleteButtonInHeaderCard_WhenAdmin()
     {
         // Arrange
-        RegisterHttpClient(isAdmin: true, management: new MeetManagement(true, true, [], true, true));
+        RegisterHttpClient(isAdmin: true, management: new MeetManagement(true, true, true, [], true, true));
 
         // Act
         IRenderedComponent<MeetDetailsPage> cut = RenderPage();
@@ -971,7 +971,7 @@ public sealed class MeetDetailsPageTests : IDisposable
     public void ShowsResultsEntryLinkToEntryPage_WhenAdmin()
     {
         // Arrange
-        RegisterHttpClient(isAdmin: true, management: new MeetManagement(false, false, [], true, true));
+        RegisterHttpClient(isAdmin: true, management: new MeetManagement(false, false, false, [], true, true));
 
         // Act
         IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
@@ -990,7 +990,7 @@ public sealed class MeetDetailsPageTests : IDisposable
     public void ShowsTheMeetBarFirst_WithTheMeetPageAsCurrent()
     {
         // Arrange
-        RegisterHttpClient(isAdmin: true, management: new MeetManagement(true, false, [], true, true));
+        RegisterHttpClient(isAdmin: true, management: new MeetManagement(true, false, false, [], true, true));
 
         // Act
         IRenderedComponent<MeetDetailsPage> cut = RenderPage();
@@ -1005,7 +1005,7 @@ public sealed class MeetDetailsPageTests : IDisposable
     public void LeavesOutTheMeetBar_WhenTheMeetPageWouldBeItsOnlyLink()
     {
         // Arrange
-        RegisterHttpClient(isSignedIn: true, management: new MeetManagement(false, false, [], false, false));
+        RegisterHttpClient(isSignedIn: true, management: new MeetManagement(false, false, false, [], false, false));
 
         // Act
         IRenderedComponent<MeetDetailsPage> cut = RenderPage();

@@ -12,8 +12,6 @@ internal static class WeighInMessages
         "Meets.NoMatchingWeightCategory" => EntryText.NoMatchingWeightCategory,
         "Meets.AthleteAlreadyRegistered" => "Keppandinn var vigtaður í öðrum glugga. Opnaðu vigtunina aftur.",
         ErrorCodes.WeighInOpenerMustBePositive => WeighInForm.InvalidWeight,
-        ErrorCodes.WeighInRackSettingOutOfRange => WeighInForm.InvalidSetting,
-        ErrorCodes.WeighInNoteTooLong => "Athugasemd má vera í mesta lagi 100 stafir.",
         ErrorCodes.WeighInLiftNotContested => "Mótið keppir ekki í þessari grein.",
         { } known when known.StartsWith("BodyWeight.", StringComparison.Ordinal) => EntryText.InvalidBodyWeight,
         _ => PreparationMessages.ForCode(code),

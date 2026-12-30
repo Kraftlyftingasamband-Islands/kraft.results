@@ -23,7 +23,7 @@ internal static class GetMeetWeighInEndpoint
                 failure: PreparationErrorResults.ToHttpResult);
         })
         .WithName(Name)
-        .WithSummary("Gets each group's lifters with their body weight, openers and rack settings.")
+        .WithSummary("Gets each group's lifters with their body weight and openers.")
         .WithDescription("Open to an admin, and to a meet operator up to the meet's last day. An international meet answers 409.")
         .Produces<MeetWeighIn>()
         .ProducesProblem(StatusCodes.Status401Unauthorized)

@@ -22,6 +22,11 @@ internal sealed record class MeetBarLink(MeetBarPage Page, string Label, string 
             links.Add(new(MeetBarPage.WeighIn, "Vigtun", $"{meet}/weigh-in"));
         }
 
+        if (management.ShowsRacks)
+        {
+            links.Add(new(MeetBarPage.Racks, "Statíf", $"{meet}/racks"));
+        }
+
         links.AddRange(management.Platforms.Select(n => new MeetBarLink(MeetBarPage.Platform, $"Pallur {n}", $"{meet}/platforms/{n}", n)));
 
         if (management.ShowsResultsEntry)

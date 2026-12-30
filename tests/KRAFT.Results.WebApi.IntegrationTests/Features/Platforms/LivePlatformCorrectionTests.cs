@@ -838,11 +838,82 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         RackSettings settings = RackSettings.None with { SquatRackHeight = 12, SquatRackPosition = SquatRackPosition.Straight };
 
         // Act
-        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings));
+        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings, RackTestApi.All));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await ReadAsync(meet)).Table.ShouldHaveSingleItem().Settings.ShouldBe(settings);
+    }
+
+    [Fact]
+    public async Task CorrectRack_LeavesASettingOutsideChanged_AsItIs()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        RackSettings current = new(10, SquatRackPosition.LeftIn, "Lyftir með belti", 8, 4, 10, "Fætur á kubbum");
+        await RackTestApi.ChangeAllAsync(_operator, meet, lifters[0].Slug, current);
+        RackSettings sent = RackSettings.None with { SquatRackHeight = 12, BenchLiftOff = false };
+
+        // Act
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, sent, [RackSetting.SquatRackHeight]))).EnsureSuccessStatusCode();
+        RackSettings onParticipation = await SettingsAsync(meet, lifters[0]);
+        RackSettings onRegistration = await RegistrationSettingsAsync(meet, lifters[0]);
+
+        // Assert
+        onParticipation.ShouldBe(current with { SquatRackHeight = 12 });
+        onRegistration.ShouldBe(current with { SquatRackHeight = 12 });
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("null")]
+    public async Task CorrectRack_StoresNoAction_WhenNothingChanged(string changed)
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        using StringContent body = new($$"""{"participationId":{{lifters[0].ParticipationId}},"settings":{"squatRackHeight":12},"changed":{{changed}}}""", System.Text.Encoding.UTF8, "application/json");
+
+        // Act
+        HttpResponseMessage response = await _operator.PostAsync(Url(meet, "corrections/rack"), body, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await SettingsAsync(meet, lifters[0])).ShouldBe(RackSettings.None);
+        (await ActionsAsync(lifters[0].ParticipationId)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task CorrectRack_ReturnsBadRequest_ForASettingThatDoesNotExist()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        CorrectRackCommand command = new(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }, [RackSetting.SquatRackHeight, (RackSetting)99]);
+
+        // Act
+        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", command);
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.BadRequest, ErrorCodes.WeighInRackSettingUnknown);
+        (await SettingsAsync(meet, lifters[0])).ShouldBe(RackSettings.None);
+    }
+
+    [Fact]
+    public async Task CorrectRack_ReturnsConflictAndSavesNothing_WhenItLosesADeadlock()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+
+        // Act
+        HttpResponseMessage response = await RegistrationRace.SendIntoDeadlockAsync(
+            fixture,
+            _admin,
+            meet,
+            () => PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }, [RackSetting.SquatRackHeight])));
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.PlatformsChanged);
+        (await SettingsAsync(meet, lifters[0])).ShouldBe(RackSettings.None);
+        (await ActionsAsync(lifters[0].ParticipationId)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -853,7 +924,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         RackSettings settings = new(12, SquatRackPosition.In, "Lyftir með belti", 8, 4, 10, "Fætur á kubbum");
 
         // Act
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings, RackTestApi.All))).EnsureSuccessStatusCode();
 
         // Assert
         (await RegistrationSettingsAsync(meet, lifters[0])).ShouldBe(settings);
@@ -867,7 +938,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         RackSettings settings = RackSettings.None with { BenchLiftOff = false };
 
         // Act
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings, RackTestApi.All))).EnsureSuccessStatusCode();
         RackSettings onPlatform = (await ReadAsync(meet)).Table.ShouldHaveSingleItem().Settings;
         RackSettings onParticipation = await SettingsAsync(meet, lifters[0]);
         RackSettings onRegistration = await RegistrationSettingsAsync(meet, lifters[0]);
@@ -885,7 +956,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[120m]], groups: 1, MeetCategory.Deadlift);
 
         // Act
-        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false }));
+        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false }, RackTestApi.All));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -900,7 +971,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[120m]], groups: 1, MeetCategory.Deadlift);
 
         // Act
-        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = true }));
+        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = true }, RackTestApi.All));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -915,7 +986,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         RackSettings settings = RackSettings.None with { SquatRackHeight = 12 };
 
         // Act
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(unregistered.ParticipationId, settings))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(unregistered.ParticipationId, settings, RackTestApi.All))).EnsureSuccessStatusCode();
         RackSettings corrected = await SettingsAsync(meet, unregistered);
         (await UndoAsync(meet)).EnsureSuccessStatusCode();
         RackSettings undone = await SettingsAsync(meet, unregistered);
@@ -946,7 +1017,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         RackSettings settings = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 };
 
         // Act
-        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings));
+        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings, RackTestApi.All));
         PlatformState state = await ReadAsync(meet);
 
         // Assert
@@ -1211,7 +1282,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     {
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }, RackTestApi.All))).EnsureSuccessStatusCode();
 
         // Act
         (await UndoAsync(meet)).EnsureSuccessStatusCode();
@@ -1226,9 +1297,9 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
         RackSettings before = new(10, SquatRackPosition.LeftIn, "Lyftir með belti", 8, 4, 10, "Fætur á kubbum");
-        await ReweighAsync(meet, lifters[0], before);
+        await RackTestApi.ChangeAllAsync(_operator, meet, lifters[0].Slug, before);
         RackSettings corrected = new(12, SquatRackPosition.In, null, 9, 5, 11, "Engir kubbar");
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, corrected))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, corrected, RackTestApi.All))).EnsureSuccessStatusCode();
 
         // Act
         (await UndoAsync(meet)).EnsureSuccessStatusCode();
@@ -1245,7 +1316,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     {
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false }))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false }, RackTestApi.All))).EnsureSuccessStatusCode();
         bool corrected = (await SettingsAsync(meet, lifters[0])).BenchLiftOff;
 
         // Act
@@ -1265,8 +1336,8 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
         RackSettings noLiftOff = RackSettings.None with { BenchLiftOff = false };
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, noLiftOff))).EnsureSuccessStatusCode();
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, noLiftOff with { SquatRackHeight = 12 }))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, noLiftOff, RackTestApi.All))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, noLiftOff with { SquatRackHeight = 12 }, RackTestApi.All))).EnsureSuccessStatusCode();
 
         // Act
         (await UndoAsync(meet)).EnsureSuccessStatusCode();
@@ -1283,8 +1354,8 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     {
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }))).EnsureSuccessStatusCode();
-        await ReweighAsync(meet, lifters[0], RackSettings.None with { SquatRackHeight = 12, BenchRackHeight = 8 });
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }, RackTestApi.All))).EnsureSuccessStatusCode();
+        await RackTestApi.ChangeAllAsync(_operator, meet, lifters[0].Slug, RackSettings.None with { SquatRackHeight = 12, BenchRackHeight = 8 });
 
         // Act
         (await UndoAsync(meet)).EnsureSuccessStatusCode();
@@ -1302,8 +1373,8 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
         RackSettings corrected = RackSettings.None with { SquatRackHeight = 12, SquatNote = "Lyftir með belti" };
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, corrected))).EnsureSuccessStatusCode();
-        await ReweighAsync(meet, lifters[0], corrected with { SquatRackHeight = 14 });
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, corrected, RackTestApi.All))).EnsureSuccessStatusCode();
+        await RackTestApi.ChangeAllAsync(_operator, meet, lifters[0].Slug, corrected with { SquatRackHeight = 14 });
 
         // Act
         (await UndoAsync(meet)).EnsureSuccessStatusCode();
@@ -1321,7 +1392,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
         (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m))).EnsureSuccessStatusCode();
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None, RackTestApi.All))).EnsureSuccessStatusCode();
 
         // Act
         (await UndoAsync(meet)).EnsureSuccessStatusCode();
@@ -1337,9 +1408,9 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
         (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m))).EnsureSuccessStatusCode();
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }, RackTestApi.All))).EnsureSuccessStatusCode();
         RackSettings since = RackSettings.None with { SquatRackHeight = 14 };
-        await ReweighAsync(meet, lifters[0], since);
+        await RackTestApi.ChangeAllAsync(_operator, meet, lifters[0].Slug, since);
 
         // Act
         (await UndoAsync(meet)).EnsureSuccessStatusCode();
@@ -1356,8 +1427,8 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     {
         // Arrange
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
-        await ReweighAsync(meet, lifters[0], RackSettings.None with { SquatRackHeight = 10 });
-        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }))).EnsureSuccessStatusCode();
+        await RackTestApi.ChangeAllAsync(_operator, meet, lifters[0].Slug, RackSettings.None with { SquatRackHeight = 10 });
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }, RackTestApi.All))).EnsureSuccessStatusCode();
         await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 0, meetTypeId: (int)MeetCategory.Benchpress);
 
         // Act
@@ -1521,24 +1592,16 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         return weighIn.Groups.SelectMany(g => g.Lifters).Concat(weighIn.Unplaced).Single(l => l.AthleteSlug == lifter.Slug);
     }
 
-    private async Task<RackSettings> SettingsAsync(string meet, Lifter lifter) => (await WeighInLifterAsync(meet, lifter)).Settings;
+    private async Task<RackSettings> SettingsAsync(string meet, Lifter lifter) => (await RackTestApi.ReadLifterAsync(_operator, meet, lifter.Slug)).Settings;
 
-    // The settings on the lifter's registration, which the weigh-in lists once the participation is removed.
+    // The settings on the lifter's registration, which the racks list once the participation is removed.
     private async Task<RackSettings> RegistrationSettingsAsync(string meet, Lifter lifter)
     {
         int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
         (await _admin.DeleteAsync($"/meets/{meetId}/participants/{lifter.ParticipationId}", CancellationToken.None)).EnsureSuccessStatusCode();
-        WeighInLifter waiting = await WeighInLifterAsync(meet, lifter);
-        waiting.ParticipationId.ShouldBeNull();
+        RackLifter waiting = await RackTestApi.ReadLifterAsync(_operator, meet, lifter.Slug);
+        waiting.IsWeighedIn.ShouldBeFalse();
         return waiting.Settings;
-    }
-
-    // Weighs the lifter in again with other rack settings and the rest unchanged.
-    private async Task ReweighAsync(string meet, Lifter lifter, RackSettings settings)
-    {
-        WeighInLifter weighed = await WeighInLifterAsync(meet, lifter);
-        WeighInCommand command = new(weighed.BodyWeight!.Value, weighed.Openers, settings);
-        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{lifter.Slug}", command, CancellationToken.None)).EnsureSuccessStatusCode();
     }
 
     // A lifter without a registration, added on the results page and placed in the meet's only group.
@@ -1595,7 +1658,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         {
             (string slug, decimal limit) = registered[i];
             List<Opener> lifterOpeners = [.. openers[i].Select((weight, lift) => new Opener(lifts[lift], weight))];
-            (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners, RackSettings.None), CancellationToken.None)).EnsureSuccessStatusCode();
+            (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners), CancellationToken.None)).EnsureSuccessStatusCode();
         }
 
         MeetWeighIn weighIn = (await _operator.GetFromJsonAsync<MeetWeighIn>($"/meets/{meet}/preparation/weigh-in", CancellationToken.None))!;

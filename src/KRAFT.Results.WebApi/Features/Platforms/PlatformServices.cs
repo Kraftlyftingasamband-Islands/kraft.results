@@ -1,11 +1,13 @@
 using KRAFT.Results.WebApi.Features.Platforms.AddGroup;
 using KRAFT.Results.WebApi.Features.Platforms.AddPlatform;
 using KRAFT.Results.WebApi.Features.Platforms.ChangeGroup;
+using KRAFT.Results.WebApi.Features.Platforms.ChangeRackSetting;
 using KRAFT.Results.WebApi.Features.Platforms.ChangeSession;
 using KRAFT.Results.WebApi.Features.Platforms.CorrectLot;
 using KRAFT.Results.WebApi.Features.Platforms.Displays;
 using KRAFT.Results.WebApi.Features.Platforms.DrawLots;
 using KRAFT.Results.WebApi.Features.Platforms.Get;
+using KRAFT.Results.WebApi.Features.Platforms.GetRacks;
 using KRAFT.Results.WebApi.Features.Platforms.GetWeighIn;
 using KRAFT.Results.WebApi.Features.Platforms.Live;
 using KRAFT.Results.WebApi.Features.Platforms.MoveLifters;
@@ -38,6 +40,8 @@ internal static class PlatformServices
         services.AddScoped<GetMeetScheduleHandler>();
         services.AddScoped<GetMeetWeighInHandler>();
         services.AddScoped<WeighInHandler>();
+        services.AddScoped<GetMeetRacksHandler>();
+        services.AddScoped<ChangeRackSettingHandler>();
         services.AddScoped<LivePlatforms>();
         services.AddScoped<LivePlatformCommands>();
         services.AddScoped<RecordAttemptCheck>();

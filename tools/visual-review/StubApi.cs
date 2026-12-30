@@ -794,6 +794,59 @@ app.MapPut("/meets/visual-review-meet/preparation/weigh-in/{athleteSlug}", async
         : Results.NoContent();
 });
 
+// "Statíf": a saved setting is kept until /visual-review/racks/{all|bench|deadlift}, which reads the fixture again and
+// sets the lifts the meet contests. A note "villa" is refused, so the page shows that the save failed.
+System.Text.Json.Nodes.JsonNode ReadRacks() => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meet-racks.json")))!;
+string[] rackSettings = ["squatRackHeight", "squatRackPosition", "squatNote", "benchRackHeight", "benchSafetyHeight", "benchBlocksCm", "benchNote", "benchLiftOff"];
+System.Text.Json.Nodes.JsonNode meetRacks = ReadRacks();
+Lock racksGate = new();
+
+app.MapPost("/visual-review/racks/{lifts}", (string lifts) =>
+{
+    lock (racksGate)
+    {
+        meetRacks = ReadRacks();
+        int[] disciplines = lifts switch { "bench" => [2], "deadlift" => [3], _ => [1, 2, 3] };
+        meetRacks["disciplines"] = new System.Text.Json.Nodes.JsonArray([.. disciplines.Select(d => (System.Text.Json.Nodes.JsonNode?)d)]);
+    }
+
+    return Results.NoContent();
+});
+app.MapGet("/meets/visual-review-meet/preparation/racks", () =>
+{
+    lock (racksGate)
+    {
+        return Results.Text(meetRacks.ToJsonString(), "application/json");
+    }
+});
+app.MapPut("/meets/visual-review-meet/preparation/racks/{athleteSlug}", async (string athleteSlug, HttpRequest request) =>
+{
+    System.Text.Json.Nodes.JsonNode body = (await System.Text.Json.Nodes.JsonNode.ParseAsync(request.Body))!;
+    string setting = rackSettings[(int)body["setting"]!];
+
+    if (body["settings"]![setting]?.ToString() == "villa")
+    {
+        return Results.StatusCode(StatusCodes.Status500InternalServerError);
+    }
+
+    lock (racksGate)
+    {
+        System.Text.Json.Nodes.JsonNode? lifter = meetRacks["groups"]!.AsArray()
+            .SelectMany(g => g!["lifters"]!.AsArray())
+            .Concat(meetRacks["unplaced"]!.AsArray())
+            .FirstOrDefault(l => (string)l!["athleteSlug"]! == athleteSlug);
+
+        if (lifter is null)
+        {
+            return Results.Text("{\"code\":\"Preparation.LifterNotFound\",\"description\":\"No such lifter.\"}", "application/json", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        lifter["settings"]![setting] = body["settings"]![setting]?.DeepClone();
+    }
+
+    return Results.NoContent();
+});
+
 // The meet form: a save that leaves out juniors answers the refusal for five lifters registered as juniors; any other saves.
 app.MapPut("/meets/visual-review-meet", async (HttpRequest request) =>
 {
@@ -1097,7 +1150,7 @@ string WaitingRequests(bool isAdmin)
 
 // The meet bar (GET /meets/{slug}/management) by the Admin role in the token, as the API would answer on 29.12.2026:
 // the past meets give an admin "Skrá úrslit" and "Breyta" (with "Skráningar" where lifters were registered), the
-// upcoming domestic ones also "Skráningar", "Holl og tímar" and "Vigtun", and the live meet "Pallur 1" and "Pallur 2".
+// upcoming domestic ones also "Skráningar", "Holl og tímar", "Vigtun" and "Statíf", and the live meet "Pallur 1" and "Pallur 2".
 // visual-review-meet, whose work pages the stub serves, answers as on its meet day: every link, with both platforms.
 // Others get no links, except a club admin (/visual-review/club-admin/1) on a domestic meet with an opening date.
 (bool Registrations, bool Preparation, int[] Platforms) AdminManagement(string slug) => slug switch
@@ -1116,6 +1169,7 @@ string Management(string slug, bool isAdmin)
     {
         ["showsRegistrations"] = registrations,
         ["showsPreparation"] = preparation,
+        ["showsRacks"] = preparation,
         ["platforms"] = new System.Text.Json.Nodes.JsonArray([.. platforms.Select(n => (System.Text.Json.Nodes.JsonNode?)n)]),
         ["showsResultsEntry"] = isAdmin,
         ["showsEdit"] = isAdmin,

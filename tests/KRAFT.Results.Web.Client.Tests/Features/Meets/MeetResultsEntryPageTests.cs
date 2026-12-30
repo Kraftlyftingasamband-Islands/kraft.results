@@ -143,7 +143,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     public void ShowsTheMeetBarWithSkraUrslitCurrent_InPlaceOfTheLinkBack()
     {
         // Arrange
-        RegisterAdmin([], management: new MeetManagement(true, false, [], true, true));
+        RegisterAdmin([], management: new MeetManagement(true, false, false, [], true, true));
 
         // Act
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();

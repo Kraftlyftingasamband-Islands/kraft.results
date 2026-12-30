@@ -203,7 +203,7 @@ public sealed class DashboardPageTests : IDisposable
     public void ShowsTheMeetsInProgressAboveTheWaitingRequests_ForAnAdmin()
     {
         // Arrange
-        MeetInProgress meet = new("byrjendamot", "Byrjendamót", new DateOnly(2027, 1, 23), null, false, MeetProgress.Ongoing, [1]);
+        MeetInProgress meet = new("byrjendamot", "Byrjendamót", new DateOnly(2027, 1, 23), null, false, MeetProgress.Ongoing, [1], true);
         WaitingRequestCounts counts = new(null, new WaitingRequestCount(2, null), string.Empty, []);
         RegisterHttpClient(MakeSummary(), [meet], counts);
         _context.AddAuthorization().SetAuthorized("admin").SetRoles("Admin");

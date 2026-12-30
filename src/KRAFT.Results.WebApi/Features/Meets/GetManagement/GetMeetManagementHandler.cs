@@ -14,7 +14,7 @@ namespace KRAFT.Results.WebApi.Features.Meets.GetManagement;
 // The meet bar's links (DOMAIN.md § Meet bar). Roles come from the token, a club admin's club from the database.
 internal sealed class GetMeetManagementHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
-    private static readonly MeetManagement None = new(false, false, [], false, false);
+    private static readonly MeetManagement None = new(false, false, false, [], false, false);
 
     public async Task<Result<MeetManagement>> Handle(string slug, CancellationToken cancellationToken)
     {
@@ -38,13 +38,16 @@ internal sealed class GetMeetManagementHandler(ResultsDbContext dbContext, IHttp
         MeetDays days = meet.Days;
         bool operates = isAdmin || httpContextService.IsInRole(MeetOperatorAccess.MeetOperatorRole);
 
+        bool showsPreparation = operates && today <= days.LastDay;
+
         IReadOnlyList<int> platforms = operates
             ? await dbContext.PlatformLinksAsync(meet.MeetId, days, today, cancellationToken)
             : [];
 
         return new MeetManagement(
             ShowsRegistrations: await ShowsRegistrationsAsync(meet, isAdmin, cancellationToken),
-            ShowsPreparation: operates && today <= days.LastDay,
+            ShowsPreparation: showsPreparation,
+            ShowsRacks: showsPreparation && meet.Category.HasRackSettings(),
             Platforms: platforms,
             ShowsResultsEntry: isAdmin,
             ShowsEdit: isAdmin);

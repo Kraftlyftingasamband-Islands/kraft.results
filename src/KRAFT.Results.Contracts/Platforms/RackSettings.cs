@@ -26,4 +26,23 @@ public sealed record class RackSettings(
         (null, _) => Platforms.SquatRackPosition.Straight,
         _ => SquatRackPosition,
     };
+
+    // These settings with the one named taken from the other. An unknown name throws: callers check it first.
+    public RackSettings With(RackSetting setting, RackSettings other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return setting switch
+        {
+            RackSetting.SquatRackHeight => this with { SquatRackHeight = other.SquatRackHeight },
+            RackSetting.SquatRackPosition => this with { SquatRackPosition = other.SquatRackPosition },
+            RackSetting.SquatNote => this with { SquatNote = other.SquatNote },
+            RackSetting.BenchRackHeight => this with { BenchRackHeight = other.BenchRackHeight },
+            RackSetting.BenchSafetyHeight => this with { BenchSafetyHeight = other.BenchSafetyHeight },
+            RackSetting.BenchBlocksCm => this with { BenchBlocksCm = other.BenchBlocksCm },
+            RackSetting.BenchNote => this with { BenchNote = other.BenchNote },
+            RackSetting.BenchLiftOff => this with { BenchLiftOff = other.BenchLiftOff },
+            _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Unknown rack setting."),
+        };
+    }
 }

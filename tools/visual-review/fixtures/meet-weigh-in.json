@@ -31,16 +31,7 @@
               "discipline": 3,
               "weight": 220.0
             }
-          ],
-          "settings": {
-            "squatRackHeight": 10,
-            "squatRackPosition": 0,
-            "squatNote": null,
-            "benchRackHeight": 6,
-            "benchSafetyHeight": 3,
-            "benchBlocksCm": null,
-            "benchNote": null
-          }
+          ]
         },
         {
           "athleteSlug": "birkir-hauksson",
@@ -59,16 +50,7 @@
               "discipline": 2,
               "weight": 122.5
             }
-          ],
-          "settings": {
-            "squatRackHeight": null,
-            "squatRackPosition": null,
-            "squatNote": null,
-            "benchRackHeight": null,
-            "benchSafetyHeight": null,
-            "benchBlocksCm": null,
-            "benchNote": null
-          }
+          ]
         },
         {
           "athleteSlug": "edda-bjork-jonsdottir",
@@ -78,16 +60,7 @@
           "registeredClass": "63",
           "participationId": null,
           "bodyWeight": null,
-          "openers": [],
-          "settings": {
-            "squatRackHeight": null,
-            "squatRackPosition": null,
-            "squatNote": null,
-            "benchRackHeight": null,
-            "benchSafetyHeight": null,
-            "benchBlocksCm": null,
-            "benchNote": null
-          }
+          "openers": []
         },
         {
           "athleteSlug": "andri-steinarsson",
@@ -97,16 +70,7 @@
           "registeredClass": "66",
           "participationId": null,
           "bodyWeight": null,
-          "openers": [],
-          "settings": {
-            "squatRackHeight": null,
-            "squatRackPosition": null,
-            "squatNote": null,
-            "benchRackHeight": null,
-            "benchSafetyHeight": null,
-            "benchBlocksCm": null,
-            "benchNote": null
-          }
+          "openers": []
         },
         {
           "athleteSlug": "fannar-gislason",
@@ -116,16 +80,7 @@
           "registeredClass": "74",
           "participationId": null,
           "bodyWeight": null,
-          "openers": [],
-          "settings": {
-            "squatRackHeight": null,
-            "squatRackPosition": null,
-            "squatNote": null,
-            "benchRackHeight": null,
-            "benchSafetyHeight": null,
-            "benchBlocksCm": null,
-            "benchNote": null
-          }
+          "openers": []
         },
         {
           "athleteSlug": "alda-sif-geirsdottir-langt-nafn",
@@ -135,16 +90,7 @@
           "registeredClass": "57",
           "participationId": null,
           "bodyWeight": null,
-          "openers": [],
-          "settings": {
-            "squatRackHeight": null,
-            "squatRackPosition": null,
-            "squatNote": null,
-            "benchRackHeight": null,
-            "benchSafetyHeight": null,
-            "benchBlocksCm": null,
-            "benchNote": null
-          }
+          "openers": []
         }
       ]
     },
@@ -160,16 +106,7 @@
           "registeredClass": "83",
           "participationId": null,
           "bodyWeight": null,
-          "openers": [],
-          "settings": {
-            "squatRackHeight": null,
-            "squatRackPosition": null,
-            "squatNote": null,
-            "benchRackHeight": null,
-            "benchSafetyHeight": null,
-            "benchBlocksCm": null,
-            "benchNote": null
-          }
+          "openers": []
         },
         {
           "athleteSlug": "olafur-breki-jonasson",
@@ -179,16 +116,7 @@
           "registeredClass": "93",
           "participationId": null,
           "bodyWeight": null,
-          "openers": [],
-          "settings": {
-            "squatRackHeight": null,
-            "squatRackPosition": null,
-            "squatNote": null,
-            "benchRackHeight": null,
-            "benchSafetyHeight": null,
-            "benchBlocksCm": null,
-            "benchNote": null
-          }
+          "openers": []
         }
       ]
     }
@@ -202,16 +130,7 @@
       "registeredClass": "93",
       "participationId": null,
       "bodyWeight": null,
-      "openers": [],
-      "settings": {
-        "squatRackHeight": null,
-        "squatRackPosition": null,
-        "squatNote": null,
-        "benchRackHeight": null,
-        "benchSafetyHeight": null,
-        "benchBlocksCm": null,
-        "benchNote": null
-      }
+      "openers": []
     }
   ]
 }

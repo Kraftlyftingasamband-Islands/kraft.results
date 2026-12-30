@@ -124,47 +124,6 @@ else
                                value="@form.Openers.GetValueOrDefault(lift)" @onchange="e => form.Openers[lift] = e.Value?.ToString() ?? string.Empty" />
                     </label>
                 }
-                @if (_weighIn.Disciplines.Contains(Discipline.Squat))
-                {
-                    <h4>Hnébeygjustatíf</h4>
-                    <label>
-                        Hæð
-                        <input class="wi-input" inputmode="numeric" aria-label="Hnébeygjustatíf, hæð" @bind="form.SquatRackHeight" />
-                    </label>
-                    <label>
-                        Staða
-                        <select class="wi-input" aria-label="Hnébeygjustatíf, staða" @bind="form.SquatRackPosition">
-                            @foreach (SquatRackPosition option in OperatorText.Positions)
-                            {
-                                <option value="@option">@OperatorText.Position(option)</option>
-                            }
-                        </select>
-                    </label>
-                    <label class="wi-wide">
-                        Athugasemd
-                        <input class="wi-input" maxlength="100" aria-label="Hnébeygjustatíf, athugasemd" @bind="form.SquatNote" />
-                    </label>
-                }
-                @if (_weighIn.Disciplines.Contains(Discipline.Bench))
-                {
-                    <h4>Bekkpressustatíf</h4>
-                    <label>
-                        Hæð
-                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressustatíf, hæð" @bind="form.BenchRackHeight" />
-                    </label>
-                    <label>
-                        Öryggi
-                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressustatíf, öryggi" @bind="form.BenchSafetyHeight" />
-                    </label>
-                    <label>
-                        Blokkir, cm
-                        <input class="wi-input" inputmode="numeric" aria-label="Bekkpressustatíf, blokkir" @bind="form.BenchBlocksCm" />
-                    </label>
-                    <label>
-                        Athugasemd
-                        <input class="wi-input" maxlength="100" aria-label="Bekkpressustatíf, athugasemd" @bind="form.BenchNote" />
-                    </label>
-                }
             </div>
             @if (_error is not null)
             {

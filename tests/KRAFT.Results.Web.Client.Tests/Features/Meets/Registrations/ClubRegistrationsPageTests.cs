@@ -1598,7 +1598,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
             // which lists the page's own reads.
             if (request.Method == HttpMethod.Get && path.EndsWith("/management", StringComparison.Ordinal))
             {
-                return Ok(new Contracts.Meets.MeetManagement(administeredClub is not null, false, [], false, false));
+                return Ok(new Contracts.Meets.MeetManagement(administeredClub is not null, false, false, [], false, false));
             }
 
             if (request.Method == HttpMethod.Get)

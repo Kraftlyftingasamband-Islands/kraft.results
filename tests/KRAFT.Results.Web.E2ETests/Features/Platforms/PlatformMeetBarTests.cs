@@ -196,7 +196,7 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
 
         foreach ((string slug, decimal limit) in lifters)
         {
-            WeighInCommand weighIn = new(limit - 1m, [new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m), new Opener(Discipline.Deadlift, 120m)], RackSettings.None);
+            WeighInCommand weighIn = new(limit - 1m, [new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m), new Opener(Discipline.Deadlift, 120m)]);
             await EnsureAsync(await _api.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", weighIn));
         }
 

@@ -25,6 +25,10 @@ internal static class WeighInErrors
         ErrorCodes.WeighInRackPositionUnknown,
         "The squat rack position must be in, out, left in or right in.");
 
+    internal static readonly Error RackSettingUnknown = new(
+        ErrorCodes.WeighInRackSettingUnknown,
+        "The request names a rack setting that does not exist.");
+
     internal static readonly Error NoteTooLong = new(
         ErrorCodes.WeighInNoteTooLong,
         $"A rack note holds at most {RackNote.MaxLength} characters.");

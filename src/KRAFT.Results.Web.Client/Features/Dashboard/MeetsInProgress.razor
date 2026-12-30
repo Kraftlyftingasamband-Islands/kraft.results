@@ -99,6 +99,11 @@
             case MeetProgress.Ongoing when !meet.IsInternational:
                 yield return ("Vigtun", $"{root}/weigh-in");
 
+                if (meet.ShowsRacks)
+                {
+                    yield return ("Statíf", $"{root}/racks");
+                }
+
                 foreach (int platform in meet.Platforms)
                 {
                     yield return ($"Pallur {platform}", $"{root}/platforms/{platform}");
