@@ -42,6 +42,7 @@ public sealed class MeetRacksKeyboardTests(PlaywrightFixture fixture) : IAsyncLi
 #pragma warning restore CA5400
 
     private readonly List<string> _athleteSlugs = [];
+    private readonly List<Uri> _registrations = [];
     private string? _meetSlug;
 
     public async ValueTask InitializeAsync()
@@ -59,20 +60,18 @@ public sealed class MeetRacksKeyboardTests(PlaywrightFixture fixture) : IAsyncLi
         {
             if (_meetSlug is not null)
             {
-                MeetDetails meet = (await _api.GetFromJsonAsync<MeetDetails>($"/meets/{_meetSlug}"))!;
-                List<MeetParticipation> participations = await _api.GetFromJsonAsync<List<MeetParticipation>>($"/meets/{_meetSlug}/participations") ?? [];
-
-                foreach (MeetParticipation participation in participations)
+                // A meet with registrations is not deleted.
+                foreach (Uri registration in _registrations)
                 {
-                    await _api.DeleteAsync(new Uri($"/meets/{meet.MeetId}/participants/{participation.ParticipationId}", UriKind.Relative));
+                    await EnsureAsync(await _api.PostAsJsonAsync($"{registration}/removal", new RemoveNominationCommand("Prófun lokið")));
                 }
 
-                await _api.DeleteAsync(new Uri($"/meets/{_meetSlug}", UriKind.Relative));
+                await EnsureAsync(await _api.DeleteAsync(new Uri($"/meets/{_meetSlug}", UriKind.Relative)));
             }
 
             foreach (string slug in _athleteSlugs)
             {
-                await _api.DeleteAsync(new Uri($"/athletes/{slug}", UriKind.Relative));
+                await EnsureAsync(await _api.DeleteAsync(new Uri($"/athletes/{slug}", UriKind.Relative)));
             }
         }
         finally
@@ -310,7 +309,9 @@ public sealed class MeetRacksKeyboardTests(PlaywrightFixture fixture) : IAsyncLi
             string slug = await CreateLifterAsync(clubId);
             NominationCandidateCheck check = (await _api.GetFromJsonAsync<NominationCandidateCheck>($"/meets/{meet}/nominations/check?athlete={slug}"))!;
             NominationWeightCategoryOption weightCategory = check.Options.Single(o => o.Slug == "open").WeightCategories[0];
-            await EnsureAsync(await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId)));
+            HttpResponseMessage registration = await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId));
+            await EnsureAsync(registration);
+            _registrations.Add(registration.Headers.Location!);
         }
 
         await MoveMeetAsync(meet, startsInDays: 10);
