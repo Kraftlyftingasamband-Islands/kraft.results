@@ -23,11 +23,11 @@
             <h3>Hnébeygjustatíf</h3>
             <div class="rk-fields">
                 @TextField(RackSetting.SquatRackHeight, "Hæð", "Hnébeygjustatíf, hæð")
+                @ErrorOf(RackSetting.SquatRackHeight)
                 <div class="rk-field rk-field--position" data-rack-setting="@nameof(RackSetting.SquatRackPosition)" @onfocusin="() => OnFocus.InvokeAsync(RackSetting.SquatRackPosition)" @onfocusout="() => LeaveAsync(RackSetting.SquatRackPosition)">
                     <span class="rk-label" aria-hidden="true">Staða</span>
                     <RackPositionChoice Label="@Label("Hnébeygjustatíf, staða")" Position="Entry.Position" PositionChanged="position => ChangeAsync(RackSetting.SquatRackPosition, position.ToString())" />
                 </div>
-                @ErrorOf(RackSetting.SquatRackHeight)
                 @ErrorOf(RackSetting.SquatRackPosition)
                 @TextField(RackSetting.SquatNote, "Athugasemd", "Hnébeygjustatíf, athugasemd")
                 @ErrorOf(RackSetting.SquatNote)
@@ -41,6 +41,8 @@
             <div class="rk-fields">
                 @TextField(RackSetting.BenchRackHeight, "Hæð", "Bekkpressustatíf, hæð")
                 @TextField(RackSetting.BenchSafetyHeight, "Öryggi", "Bekkpressustatíf, öryggi")
+                @ErrorOf(RackSetting.BenchRackHeight)
+                @ErrorOf(RackSetting.BenchSafetyHeight)
                 <div class="rk-field rk-field--lift-off" data-rack-setting="@nameof(RackSetting.BenchLiftOff)" @onfocusin="() => OnFocus.InvokeAsync(RackSetting.BenchLiftOff)" @onfocusout="() => LeaveAsync(RackSetting.BenchLiftOff)">
                     <span class="rk-label" aria-hidden="true">Ályfting</span>
                     <div class="rk-lift-off" role="radiogroup" aria-label="@Label("Bekkpressustatíf, ályfting")">
@@ -54,15 +56,9 @@
                     </div>
                 </div>
                 @TextField(RackSetting.BenchBlocksCm, "Blokkir, cm", "Bekkpressustatíf, blokkir")
-                @if (ShowsSquat)
-                {
-                    @BenchErrors
-                }
+                @ErrorOf(RackSetting.BenchLiftOff)
+                @ErrorOf(RackSetting.BenchBlocksCm)
                 @TextField(RackSetting.BenchNote, "Athugasemd", "Bekkpressustatíf, athugasemd")
-                @if (!ShowsSquat)
-                {
-                    @BenchErrors
-                }
                 @ErrorOf(RackSetting.BenchNote)
             </div>
         </div>
@@ -99,14 +95,6 @@
 
     [Parameter]
     public EventCallback OnLeave { get; set; }
-
-    private RenderFragment BenchErrors =>
-        @<text>
-            @ErrorOf(RackSetting.BenchRackHeight)
-            @ErrorOf(RackSetting.BenchSafetyHeight)
-            @ErrorOf(RackSetting.BenchLiftOff)
-            @ErrorOf(RackSetting.BenchBlocksCm)
-        </text>;
 
     private static bool IsNote(RackSetting setting) => setting is RackSetting.SquatNote or RackSetting.BenchNote;
 

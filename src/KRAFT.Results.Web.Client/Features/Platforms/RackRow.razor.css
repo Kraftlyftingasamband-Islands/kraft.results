@@ -1,4 +1,4 @@
-/* Sized by the page's container "racks". Below 60rem a lifter is a block with a label over every field; above it a row,
+/* Sized by the page's container "racks". Below 56rem a lifter is a block with a label over every field; above it a row,
    whose column headings are the first row's labels. */
 .rk-row {
     display: grid;
@@ -180,19 +180,24 @@
     font-weight: 600;
 }
 
-@container racks (min-width: 60rem) {
+@container racks (min-width: 56rem) {
     .rk-row {
-        grid-template-columns: 2.25rem minmax(8rem, 1fr) 24rem 21rem;
-        gap: 1.25rem;
+        grid-template-columns: 1.75rem minmax(0, 1fr) 21.5rem 19.5rem;
+        gap: 1rem;
         padding: 0.75rem 1.25rem;
     }
 
     .rk-row:not(:has(.rk-part--squat)) {
-        grid-template-columns: 2.25rem minmax(8rem, 1fr) 36rem;
+        grid-template-columns: 1.75rem minmax(0, 1fr) 36rem;
     }
 
     .rk-part {
         grid-column: auto;
+    }
+
+    /* Beside the fields, under the headings the first row carries. */
+    .rk-row:has(.rk-part--first) > :is(.rk-lot, .rk-lifter) {
+        padding-block-start: 3.25rem;
     }
 
     /* Read by screen readers in every row, drawn over the first only. */
@@ -216,11 +221,11 @@
     }
 
     .rk-part--squat .rk-fields {
-        grid-template-columns: 4.25rem minmax(0, 1fr);
+        grid-template-columns: 3.75rem minmax(0, 1fr);
     }
 
     .rk-part--bench .rk-fields {
-        grid-template-columns: 4.25rem 4.25rem minmax(0, 1fr) 5rem;
+        grid-template-columns: 3.75rem 3.75rem minmax(0, 1fr) 4.75rem;
     }
 
     .rk-part--alone .rk-fields {
@@ -231,7 +236,18 @@
         grid-column: auto;
     }
 
+    /* The fields share a line, so what is wrong with one of them is written under the line. */
+    .rk-error {
+        order: 1;
+    }
+
+    .rk-field--note,
+    .rk-field--note ~ .rk-error {
+        order: 2;
+    }
+
     .rk-part--alone .rk-field--note {
+        order: 0;
         grid-column: auto;
     }
 }
