@@ -371,6 +371,13 @@
                         {
                             <label>Öryggi<input class="op-input" inputmode="numeric" value="@_rack.Safety" @oninput="e => _rack.Safety = e.Value?.ToString()" /></label>
                             <label>Blokkir<input class="op-input" inputmode="numeric" value="@_rack.Blocks" @oninput="e => _rack.Blocks = e.Value?.ToString()" /></label>
+                            <div class="op-dialog-off">
+                                <span aria-hidden="true">Ályfting</span>
+                                <div class="op-off-choice" role="radiogroup" aria-label="Ályfting">
+                                    <label><input type="radio" name="op-lift-off" checked="@_rack.LiftOff" @onchange="() => _rack.LiftOff = true" />@OperatorText.LiftOff(true)</label>
+                                    <label><input type="radio" name="op-lift-off" checked="@(!_rack.LiftOff)" @onchange="() => _rack.LiftOff = false" />@OperatorText.LiftOff(false)</label>
+                                </div>
+                            </div>
                         }
                         <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => CorrectRackAsync(editing)">Vista statíf</button>
                     </div>

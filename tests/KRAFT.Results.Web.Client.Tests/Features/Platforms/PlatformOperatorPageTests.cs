@@ -21,6 +21,7 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Platforms;
 public sealed class PlatformOperatorPageTests : IDisposable
 {
     private const string Slug = "running-meet";
+    private const string LiftOffChoices = "[role=radiogroup][aria-label=Ályfting] label";
 
     // The feed runs in the background, which a busy machine can slow beyond bUnit's one-second default.
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
@@ -200,9 +201,57 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-dialog-rack-lift select").Change(nameof(Discipline.Bench));
 
         // Assert
-        cut.FindAll("[role=radiogroup]").ShouldBeEmpty();
+        cut.FindAll("[role=radiogroup]").ShouldHaveSingleItem().GetAttribute("aria-label").ShouldBe("Ályfting");
         cut.FindAll(".op-dialog-rack svg").ShouldBeEmpty();
         cut.FindAll(".op-dialog-rack label").Select(l => l.TextContent).ShouldContain("Öryggi");
+    }
+
+    [Theory]
+    [InlineData(true, "Já")]
+    [InlineData(false, "Nei")]
+    public void ShowsTheStoredLiftOff_AsTheChosenOneOfTwo(bool liftOff, string chosen)
+    {
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, RackSettings.None with { BenchLiftOff = liftOff });
+
+        // Assert
+        cut.FindAll(LiftOffChoices).Select(l => l.TextContent).ShouldBe(["Já", "Nei"]);
+        cut.FindAll(LiftOffChoices).Where(l => l.QuerySelector("input[type=radio]")!.HasAttribute("checked")).ShouldHaveSingleItem().TextContent.ShouldBe(chosen);
+        cut.FindAll($"{LiftOffChoices} input").Select(i => i.GetAttribute("name")).Distinct().ShouldHaveSingleItem().ShouldNotBeNullOrEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SendsTheChosenLiftOffWithTheOtherBenchSettings_WhenTheRackIsSaved(bool chosen)
+    {
+        // Arrange
+        RackSettings stored = new(14, SquatRackPosition.In, "Kalla", 8, 4, 5, "Kubbar", !chosen);
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, stored);
+        cut.FindAll($"{LiftOffChoices} input")[chosen ? 0 : 1].Change("on");
+        _api.Posts.ShouldBeEmpty();
+
+        // Act
+        SaveRack(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SentSettings().ShouldBe(stored with { BenchLiftOff = chosen }), Patience);
+    }
+
+    [Fact]
+    public void SendsTheStoredLiftOff_WhenTheSquatSettingsAreSaved()
+    {
+        // Arrange
+        RackSettings stored = RackSettings.None with { SquatRackHeight = 14, SquatRackPosition = SquatRackPosition.In, BenchLiftOff = false };
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Squat, stored);
+        cut.FindAll(LiftOffChoices).ShouldBeEmpty();
+        cut.Find(".op-dialog-rack .op-input").Input("12");
+
+        // Act
+        SaveRack(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SentSettings().ShouldBe(stored with { SquatRackHeight = 12 }), Patience);
     }
 
     [Fact]
@@ -846,6 +895,9 @@ public sealed class PlatformOperatorPageTests : IDisposable
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
     }
 
+    private static void SaveRack(IRenderedComponent<PlatformOperatorPage> cut) =>
+        cut.FindAll(".op-dialog-rack button").Single(b => b.TextContent == "Vista statíf").Click();
+
     private static PlatformState State(PlatformPosition? position, RackSettings? lifterSettings = null, PlatformTableRow[]? table = null, PlatformOtherGroup? waiting = null)
     {
         RackSettings settings = lifterSettings ?? RackSettings.None;
@@ -881,6 +933,22 @@ public sealed class PlatformOperatorPageTests : IDisposable
         _context.Render<PlatformOperatorPage>(parameters => parameters
             .Add(p => p.Slug, Slug)
             .Add(p => p.Number, 1));
+
+    private RackSettings SentSettings()
+    {
+        (string action, string body) = _api.Posts.ShouldHaveSingleItem();
+        action.ShouldBe($"/meets/{Slug}/platforms/1/corrections/rack");
+        return JsonSerializer.Deserialize<CorrectRackCommand>(body, JsonSerializerOptions.Web)!.Settings;
+    }
+
+    private IRenderedComponent<PlatformOperatorPage> RenderWithTheLiftingLiftersDialogOpen(Discipline lift, RackSettings settings)
+    {
+        _api.Current = State(new PlatformPosition(1, 1, lift, 1), settings);
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("tr.op-row--current .op-link").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find("tr.op-row--current .op-link").Click();
+        return cut;
+    }
 
     private IRenderedComponent<PlatformOperatorPage> RenderWithTheWaitingLiftersDialogOpen()
     {

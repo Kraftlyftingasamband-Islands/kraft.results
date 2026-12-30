@@ -17,12 +17,15 @@ internal sealed class RackForm
 
     internal string? Blocks { get; set; }
 
+    internal bool LiftOff { get; set; } = RackSettings.None.BenchLiftOff;
+
     internal static RackForm From(RackSettings settings) => new()
     {
         Height = Text(settings.SquatRackHeight),
         Position = settings.SquatRackPosition ?? SquatRackPosition.Straight,
         Safety = Text(settings.BenchSafetyHeight),
         Blocks = Text(settings.BenchBlocksCm),
+        LiftOff = settings.BenchLiftOff,
     };
 
     internal static RackForm ForLift(RackSettings settings, Discipline discipline)
@@ -42,7 +45,7 @@ internal sealed class RackForm
         }
 
         settings = discipline == Discipline.Bench
-            ? original with { BenchRackHeight = height, BenchSafetyHeight = safety, BenchBlocksCm = blocks }
+            ? original with { BenchRackHeight = height, BenchSafetyHeight = safety, BenchBlocksCm = blocks, BenchLiftOff = LiftOff }
             : original with { SquatRackHeight = height, SquatRackPosition = Position };
         return true;
     }

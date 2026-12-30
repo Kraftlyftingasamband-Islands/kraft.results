@@ -7,7 +7,7 @@ using KRAFT.Results.Web.Client.Features.Platforms;
 namespace KRAFT.Results.Web.Client.Features.Displays;
 
 // The rack settings as the loaders' screen writes them (DOMAIN.md § Displays). A value not filled in is "–"; bench
-// blocks are left out when not given; the deadlift has no settings.
+// blocks are left out when not given; the lift-off is always "Já" or "Nei"; the deadlift has no settings.
 internal static class LoadersText
 {
     // The page puts the position's picture beside the item with this label.
@@ -17,30 +17,33 @@ internal static class LoadersText
     private const string Rack = "Statíf";
     private const string Safety = "Öryggi";
     private const string Blocks = "Blokkir";
+    private const string LiftOff = "Ályfting";
 
     private static readonly CultureInfo Icelandic = CultureInfo.GetCultureInfo("is-IS");
 
-    // The settings under the current lifter's weight, as heading and value.
-    internal static IReadOnlyList<(string Label, string Value)> Settings(RackSettings settings, Discipline discipline)
+    // The settings under the current lifter's weight.
+    internal static IReadOnlyList<LoaderSetting> Settings(RackSettings settings, Discipline discipline)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        List<(string Label, string Value)> items = [];
+        List<LoaderSetting> items = [];
 
         if (discipline == Discipline.Squat)
         {
-            items.Add((Rack, Number(settings.SquatRackHeight)));
-            items.Add((PositionLabel, OperatorText.Position(settings.ShownSquatRackPosition)));
+            items.Add(new(Rack, Number(settings.SquatRackHeight)));
+            items.Add(new(PositionLabel, OperatorText.Position(settings.ShownSquatRackPosition)));
         }
         else if (discipline == Discipline.Bench)
         {
-            items.Add((Rack, Number(settings.BenchRackHeight)));
-            items.Add((Safety, Number(settings.BenchSafetyHeight)));
+            items.Add(new(Rack, Number(settings.BenchRackHeight)));
+            items.Add(new(Safety, Number(settings.BenchSafetyHeight)));
 
             if (settings.BenchBlocksCm is int blocks)
             {
-                items.Add((Blocks, Centimetres(blocks)));
+                items.Add(new(Blocks, Centimetres(blocks)));
             }
+
+            items.Add(new(LiftOff, OperatorText.LiftOff(settings.BenchLiftOff), StandsOut: !settings.BenchLiftOff));
         }
 
         return items;
@@ -62,6 +65,7 @@ internal static class LoadersText
     }
 
     // An upcoming lifter's settings on one line, such as "Statíf 12, vinstri inn" or "Statíf 8, öryggi 4".
+    // It leaves out a bench press without a lift-off, which NoLiftOff gives.
     internal static string Line(RackSettings settings, Discipline discipline)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -89,6 +93,16 @@ internal static class LoadersText
         }
 
         return string.Join(", ", parts);
+    }
+
+    // "ályfting: nei" for an upcoming lifter who lifts the bar out alone in the bench press; null for everyone else.
+    internal static string? NoLiftOff(RackSettings settings, Discipline discipline)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return discipline == Discipline.Bench && !settings.BenchLiftOff
+            ? $"{LiftOff}: {OperatorText.LiftOff(false)}".ToLower(Icelandic)
+            : null;
     }
 
     // Smaller type for longer names, so a name of up to 40 characters stays on one line.

@@ -32,7 +32,7 @@
         else if (_state.Current is DisplayLifter current)
         {
             IReadOnlyList<LoaderDisc> discs = LoaderDiscs.ForSide(current.Weight);
-            IReadOnlyList<(string Label, string Value)> settings = LoadersText.Settings(current.Settings, current.Discipline);
+            IReadOnlyList<LoaderSetting> settings = LoadersText.Settings(current.Settings, current.Discipline);
             string? note = LoadersText.Note(current.Settings, current.Discipline);
             <div class="ld-s">
                 <div class="ld-main">
@@ -49,8 +49,8 @@
                         <div class="ld-kg">@DisplayFormat.Weight(current.Weight)</div>
                         @if (settings.Count > 0)
                         {
-                            <div class="ld-set">
-                                @foreach ((string label, string value) in settings)
+                            <div class="ld-set @(current.Discipline == Discipline.Bench ? "ld-set--bench" : null)">
+                                @foreach ((string label, string value, bool standsOut) in settings)
                                 {
                                     @if (current.Discipline == Discipline.Squat && label == LoadersText.PositionLabel && current.Settings.ShownSquatRackPosition is SquatRackPosition shown)
                                     {
@@ -61,7 +61,7 @@
                                     }
                                     else
                                     {
-                                        <div><span>@label</span><b>@value</b></div>
+                                        <div><span>@label</span><b class="@(standsOut ? "ld-no" : null)">@value</b></div>
                                     }
                                 }
                             </div>
@@ -75,6 +75,7 @@
                 <div class="ld-next">
                     @foreach (DisplayUpcomingLifter upcoming in _state.Upcoming)
                     {
+                        string? noLiftOff = LoadersText.NoLiftOff(upcoming.Settings, upcoming.Discipline);
                         <div class="ld-up @(upcoming.Discipline == Discipline.Squat && upcoming.Settings.ShownSquatRackPosition is not null ? "ld-up--pic" : null)">
                             @if (upcoming.Discipline == Discipline.Squat && upcoming.Settings.ShownSquatRackPosition is SquatRackPosition upShown)
                             {
@@ -82,7 +83,13 @@
                             }
                             <div class="ld-up-name">@upcoming.Name</div>
                             <div class="ld-up-kg">@DisplayFormat.Weight(upcoming.Weight)</div>
-                            <div class="ld-up-set">@LoadersText.Line(upcoming.Settings, upcoming.Discipline)</div>
+                            <div class="ld-up-set">
+                                <span class="ld-up-line">@LoadersText.Line(upcoming.Settings, upcoming.Discipline)@(noLiftOff is null ? null : ", ")</span>
+                                @if (noLiftOff is not null)
+                                {
+                                    <em class="ld-up-no">@noLiftOff</em>
+                                }
+                            </div>
                         </div>
                     }
                 </div>
