@@ -17,4 +17,6 @@ internal readonly record struct RackNote
 
         return trimmed.Length > MaxLength ? WeighInErrors.NoteTooLong : new RackNote(trimmed);
     }
+
+    internal static RackNote FromStored(string value) => new(value);
 }

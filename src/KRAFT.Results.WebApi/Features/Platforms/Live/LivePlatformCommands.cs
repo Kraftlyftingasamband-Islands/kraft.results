@@ -75,7 +75,7 @@ internal sealed class LivePlatformCommands(
 
     // "Breyta": rack settings, checked as at weigh-in, at any time.
     public Task<Result> CorrectRackAsync(string slug, int number, CorrectRackCommand command, CancellationToken cancellationToken) =>
-        RunAsync(slug, number, (live, user, now) => Task.FromResult(CorrectRack(live, command, user, now)), cancellationToken);
+        RunAsync(slug, number, (live, user, now) => CorrectRackAsync(live, command, user, now, cancellationToken), cancellationToken);
 
     // "Aukatilraun": takes back a disturbed attempt so the lifter repeats the round (docs/ipf-technical-rules-2026.md § 6.1 (i)).
     public Task<Result> ExtraAttemptAsync(string slug, int number, LiftCommand command, CancellationToken cancellationToken) =>
@@ -105,10 +105,11 @@ internal sealed class LivePlatformCommands(
         && (slot.Discipline == Discipline.Deadlift || (slot.Discipline == Discipline.Bench && live.Key.Meet.Category == MeetCategory.Benchpress));
 
     // An action of a lifter since moved out of the platform's groups, or whose attempt was since deleted or typed on the
-    // results page, no longer bears on the platform and is passed over, so undo is never blocked by it.
+    // results page, no longer bears on the platform and is passed over, so undo is never blocked by it. So is a rack
+    // correction with nothing left to restore.
     private static bool CanUndo(LivePlatform live, PlatformAction action)
     {
-        if (action.ParticipationId is not int id || live.Find(id) is null)
+        if (action.ParticipationId is not int id || live.Find(id) is not Participation participation)
         {
             return false;
         }
@@ -117,9 +118,24 @@ internal sealed class LivePlatformCommands(
         {
             { Kind: PlatformActionKind.CorrectAttempt, Discipline: Discipline discipline, Round: short round } => live.AttemptAt(id, discipline, round) is not null,
             { Kind: PlatformActionKind.ExtraAttempt, Discipline: Discipline discipline, Round: short round } => live.AttemptAt(id, discipline, round) is null,
-            { Kind: PlatformActionKind.CorrectRack } => LifterRackSettings.Create(action.Old<RackSettings>(), [.. live.Disciplines]).IsSuccess,
+            { Kind: PlatformActionKind.CorrectRack } => RackBefore(live, action, participation) is not null,
             _ => true,
         };
+    }
+
+    // What undo of a rack correction saves, or null when it restores nothing or no longer passes the weigh-in's checks.
+    private static LifterRackSettings? RackBefore(LivePlatform live, PlatformAction action, Participation participation)
+    {
+        RackSettings current = LivePlatform.SettingsOf(participation);
+        RackSettings undone = RackCorrection.Of(action).UndoneIn(current);
+
+        if (undone == current)
+        {
+            return null;
+        }
+
+        Result<LifterRackSettings> settings = LifterRackSettings.Create(undone, [.. live.Disciplines]);
+        return settings.IsSuccess ? settings.FromResult() : null;
     }
 
     // Offered in the current group's current lift, for the current round, or for the round just finished while the
@@ -154,22 +170,6 @@ internal sealed class LivePlatformCommands(
         && live.Order.CurrentSlot == slot
         && live.Order.Current is RoundEntry current
         && current.Weight != weight;
-
-    private static Result UndoLifterAction(LivePlatform live, PlatformAction action, Participation participation, User user, DateTime now)
-    {
-        switch (action.Kind)
-        {
-            case PlatformActionKind.Withdraw:
-                live.Platform.Restore(action.Old<PlatformClock>(), now);
-                return Result.Success();
-            case PlatformActionKind.CorrectRack:
-                LifterRackSettings settings = LifterRackSettings.Create(action.Old<RackSettings>(), [.. live.Disciplines]).FromResult();
-                participation.ChangeRackSettings(settings, user.Username);
-                return Result.Success();
-            default:
-                return Result.Success();
-        }
-    }
 
     private void Keep(LivePlatform live, PlatformActionKind kind, LiftSlot? slot, int? participationId, object? oldValue, object? newValue, IReadOnlyCollection<BrokenRule> rules, User user, DateTime now)
     {
@@ -405,7 +405,14 @@ internal sealed class LivePlatformCommands(
         return Result.Success();
     }
 
-    private Result CorrectRack(LivePlatform live, CorrectRackCommand command, User user, DateTime now)
+    // Rack settings go on the participation and on the lifter's registration, if any, in the same save.
+    private async Task ChangeRackAsync(LivePlatform live, Participation participation, LifterRackSettings settings, User user, CancellationToken cancellationToken)
+    {
+        PreparationEntities entities = await PreparationEntities.LoadAsync(dbContext, live.Key.Meet.MeetId, [participation.AthleteId], cancellationToken);
+        entities.ChangeRackSettings(participation.AthleteId, settings, user.Username);
+    }
+
+    private async Task<Result> CorrectRackAsync(LivePlatform live, CorrectRackCommand command, User user, DateTime now, CancellationToken cancellationToken)
     {
         if (live.Find(command.ParticipationId) is not Participation participation)
         {
@@ -420,7 +427,7 @@ internal sealed class LivePlatformCommands(
         }
 
         RackSettings before = LivePlatform.SettingsOf(participation);
-        participation.ChangeRackSettings(settings.FromResult(), user.Username);
+        await ChangeRackAsync(live, participation, settings.FromResult(), user, cancellationToken);
         Keep(live, PlatformActionKind.CorrectRack, null, participation.ParticipationId, before, LivePlatform.SettingsOf(participation), [], user, now);
         return Result.Success();
     }
@@ -533,7 +540,7 @@ internal sealed class LivePlatformCommands(
         Participation participation = live.Find(action.ParticipationId!.Value)!;
         Result restored = action is { Discipline: Discipline discipline, Round: short round }
             ? await UndoLiftActionAsync(live, action, participation, new LiftSlot(participation.ParticipationId, discipline, round), user, now, cancellationToken)
-            : UndoLifterAction(live, action, participation, user, now);
+            : await UndoLifterActionAsync(live, action, participation, user, now, cancellationToken);
 
         if (restored.IsFailure)
         {
@@ -588,7 +595,22 @@ internal sealed class LivePlatformCommands(
                 ResultInputs correctionInputs = await resultCascade.ResolveInputsAsync(participation.MeetId, participation.AthleteId, cancellationToken);
                 return participation.UpdateAttempt(corrected, previous.Weight, previous.Good, user.Username, correctionInputs, AttemptOrder.Confirmed);
             default:
-                return UndoLifterAction(live, action, participation, user, now);
+                return await UndoLifterActionAsync(live, action, participation, user, now, cancellationToken);
+        }
+    }
+
+    private async Task<Result> UndoLifterActionAsync(LivePlatform live, PlatformAction action, Participation participation, User user, DateTime now, CancellationToken cancellationToken)
+    {
+        switch (action.Kind)
+        {
+            case PlatformActionKind.Withdraw:
+                live.Platform.Restore(action.Old<PlatformClock>(), now);
+                return Result.Success();
+            case PlatformActionKind.CorrectRack:
+                await ChangeRackAsync(live, participation, RackBefore(live, action, participation)!, user, cancellationToken);
+                return Result.Success();
+            default:
+                return Result.Success();
         }
     }
 

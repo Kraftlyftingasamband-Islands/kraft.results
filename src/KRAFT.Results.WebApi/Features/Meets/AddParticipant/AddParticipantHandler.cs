@@ -116,7 +116,7 @@ internal sealed class AddParticipantHandler
 
         Participation participation = participationResult.FromResult();
 
-        if (!await _admission.SaveAsync(participation, nomination, cancellationToken))
+        if (!await _admission.SaveAsync(participation, nomination, settings: null, cancellationToken))
         {
             return new Result<int>(MeetErrors.AthleteAlreadyRegistered);
         }

@@ -80,6 +80,12 @@ internal sealed class NominationConfiguration : IEntityTypeConfiguration<Nominat
         builder.Property(e => e.DeclineReason)
             .HasMaxLength(Nomination.DeclineReasonMaxLength);
 
+        builder.Property(e => e.SquatNote)
+            .HasMaxLength(RackNote.MaxLength);
+
+        builder.Property(e => e.BenchNote)
+            .HasMaxLength(RackNote.MaxLength);
+
         // Deleting a meet or an athlete is refused while a registration is active and removes withdrawn ones explicitly.
         builder.HasOne<Meet>()
             .WithMany()

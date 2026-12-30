@@ -1,3 +1,4 @@
+using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Users;
@@ -79,6 +80,22 @@ internal sealed class Nomination
     // The group the lifter lifts in (DOMAIN.md § Groups and platforms); null until placed.
     public int? LiftingGroupId { get; private set; }
 
+    // Rack settings for the loaders (DOMAIN.md § Weigh-in), equal to those of the lifter's participation; they outlive
+    // it, so a lifter weighed in again has them back. Changed only through ChangeRackSettings.
+    public int? SquatRackHeight { get; private set; }
+
+    public SquatRackPosition? SquatRackPosition { get; private set; }
+
+    public string? SquatNote { get; private set; }
+
+    public int? BenchRackHeight { get; private set; }
+
+    public int? BenchSafetyHeight { get; private set; }
+
+    public int? BenchBlocksCm { get; private set; }
+
+    public string? BenchNote { get; private set; }
+
     // A registration: not withdrawn and either made directly or an approved request (DOMAIN.md § Registration).
     internal bool IsActive => WithdrawnOn is null && (RequestedOn is null || ApprovedOn is not null);
 
@@ -88,6 +105,9 @@ internal sealed class Nomination
     internal bool HasParticipation => ParticipationId is not null;
 
     internal LotNumber? Lot => LotNo is int lotNo ? LotNumber.FromStored(lotNo) : null;
+
+    internal LifterRackSettings RackSettings => LifterRackSettings.FromStored(
+        new RackSettings(SquatRackHeight, SquatRackPosition, SquatNote, BenchRackHeight, BenchSafetyHeight, BenchBlocksCm, BenchNote));
 
     internal static Nomination Register(
         User registrar,
@@ -204,6 +224,17 @@ internal sealed class Nomination
     internal void AssignLot(LotNumber? lot) => LotNo = lot?.Value;
 
     internal void PlaceIn(int? liftingGroupId) => LiftingGroupId = liftingGroupId;
+
+    internal void ChangeRackSettings(LifterRackSettings settings)
+    {
+        SquatRackHeight = settings.SquatRackHeight?.Value;
+        SquatRackPosition = settings.SquatRackPosition;
+        SquatNote = settings.SquatNote?.Value;
+        BenchRackHeight = settings.BenchRackHeight?.Value;
+        BenchSafetyHeight = settings.BenchSafetyHeight?.Value;
+        BenchBlocksCm = settings.BenchBlocksCm?.Value;
+        BenchNote = settings.BenchNote?.Value;
+    }
 
     // A lifter whose class changes leaves the group: it was made for the old class.
     internal void Change(User changer, int ageCategoryId, int weightCategoryId, DateTime now)
