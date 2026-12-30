@@ -889,7 +889,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
             // The meet bar's answer: an admin's links. It is kept out of Requested, which lists the page's own reads.
             if (request.Method == HttpMethod.Get && path.EndsWith("/management", StringComparison.Ordinal))
             {
-                return Ok(new Contracts.Meets.MeetManagement(true, true, [], true, true));
+                return Ok(new Contracts.Meets.MeetManagement(true, true, true, [], true, true));
             }
 
             if (request.Method == HttpMethod.Get)

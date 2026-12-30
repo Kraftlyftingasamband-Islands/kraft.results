@@ -90,6 +90,25 @@ public sealed class MeetsInProgressTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheRacksAfterTheWeighIn_WhenTheMeetHasRackSettings()
+    {
+        // Arrange
+        SignIn("MeetOperator");
+        _api.Meets = [Meet("dagsins", MeetProgress.Ongoing, platforms: [1], racks: true)];
+
+        // Act
+        IRenderedComponent<MeetsInProgress> cut = _context.Render<MeetsInProgress>();
+
+        // Assert
+        cut.WaitForAssertion(() => Links(cut).ShouldBe(
+        [
+            ("Vigtun", "/meets/dagsins/weigh-in"),
+            ("Statíf", "/meets/dagsins/racks"),
+            ("Pallur 1", "/meets/dagsins/platforms/1"),
+        ]));
+    }
+
+    [Fact]
     public void ShowsAnInternationalMeetHeldToday_AsOngoing_WithResultsEntry()
     {
         // Arrange
@@ -273,8 +292,8 @@ public sealed class MeetsInProgressTests : IDisposable
         _api.Requests.ShouldBeEmpty();
     }
 
-    private static MeetInProgress Meet(string slug, MeetProgress status, IReadOnlyList<int>? platforms = null, bool international = false) =>
-        new(slug, $"Mót {slug}", StartDate, null, international, status, platforms ?? []);
+    private static MeetInProgress Meet(string slug, MeetProgress status, IReadOnlyList<int>? platforms = null, bool international = false, bool racks = false) =>
+        new(slug, $"Mót {slug}", StartDate, null, international, status, platforms ?? [], racks);
 
     private static IReadOnlyList<(string Label, string? Href)> Links(IRenderedComponent<MeetsInProgress> cut) =>
         [.. cut.FindAll(".claim-actions a.claim-btn").Select(a => (a.TextContent, a.GetAttribute("href")))];

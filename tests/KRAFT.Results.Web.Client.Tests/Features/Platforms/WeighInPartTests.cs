@@ -73,7 +73,7 @@ public sealed class WeighInPartTests : IDisposable
     }
 
     [Fact]
-    public void SavesBodyWeightOpenersAndSettings_InOneRequest()
+    public void SavesBodyWeightAndOpeners_InOneRequest()
     {
         // Arrange
         _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")])], []);
@@ -85,10 +85,6 @@ public sealed class WeighInPartTests : IDisposable
         Field(cut, "Líkamsþyngd").Change("62,35");
         Field(cut, "Hnébeygja, opnun").Change("100.5");
         Field(cut, "Réttstöðulyfta, opnun").Change("120");
-        Field(cut, "Hnébeygjustatíf, hæð").Change("8");
-        cut.Find("select[aria-label='Hnébeygjustatíf, staða']").Change(nameof(SquatRackPosition.LeftIn));
-        Field(cut, "Bekkpressustatíf, öryggi").Change("2");
-        Field(cut, "Bekkpressustatíf, athugasemd").Change("Fætur á kubbum");
         cut.Find("form.wi-form").Submit();
 
         // Assert
@@ -96,31 +92,13 @@ public sealed class WeighInPartTests : IDisposable
         WeighInCommand command = _api.Saved[0].Command;
         command.BodyWeight.ShouldBe(62.35m);
         command.Openers.ShouldBe([new Opener(Discipline.Squat, 100.5m), new Opener(Discipline.Deadlift, 120m)]);
-        command.Settings.ShouldBe(new RackSettings(8, SquatRackPosition.LeftIn, null, null, 2, null, "Fætur á kubbum"));
-    }
-
-    [Fact]
-    public void OffersTheFourPositionsInOrder_StartingOnBein()
-    {
-        // Arrange
-        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")])], []);
-        IRenderedComponent<WeighInPart> cut = Render();
-        cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Vigta"));
-
-        // Act
-        cut.Find(".wi-row > button").Click();
-
-        // Assert
-        IElement select = cut.Find("select[aria-label='Hnébeygjustatíf, staða']");
-        select.QuerySelectorAll("option").Select(o => o.TextContent).ShouldBe(["Bein", "Inn", "Vinstri inn", "Hægri inn"]);
-        select.QuerySelectorAll("option").Single(o => o.HasAttribute("selected")).TextContent.ShouldBe("Bein");
     }
 
     [Fact]
     public void FillsTheFormWithWhatWasSaved_WhenChangingAWeighedLifter()
     {
         // Arrange
-        WeighInLifter weighed = Weighed("hakon", "Hákon", 1, "Karlar 74 kg", 73.4m, new Opener(Discipline.Bench, 120m)) with { Settings = RackSettings.None with { BenchRackHeight = 5 } };
+        WeighInLifter weighed = Weighed("hakon", "Hákon", 1, "Karlar 74 kg", 73.4m, new Opener(Discipline.Bench, 120m));
         _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [weighed])], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Breyta"));
@@ -132,14 +110,13 @@ public sealed class WeighInPartTests : IDisposable
         Field(cut, "Líkamsþyngd").GetAttribute("value").ShouldBe("73,40");
         Field(cut, "Bekkpressa, opnun").GetAttribute("value").ShouldBe("120,0");
         Field(cut, "Hnébeygja, opnun").GetAttribute("value").ShouldBeNullOrEmpty();
-        Field(cut, "Bekkpressustatíf, hæð").GetAttribute("value").ShouldBe("5");
     }
 
     [Fact]
-    public void ShowsOnlyTheSettingsOfLiftsTheMeetContests()
+    public void AsksForBodyWeightAndTheOpenersOfContestedLifts_WithoutRackFields()
     {
         // Arrange
-        _api.Current = new MeetWeighIn("Íslandsmót", [Discipline.Bench], [new WeighInGroup(11, 1, [Waiting("a", "Ari", 1, "Karlar 83 kg", "83")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", [Discipline.Squat, Discipline.Bench], [new WeighInGroup(11, 1, [Waiting("a", "Ari", 1, "Karlar 83 kg", "83")])], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Vigta"));
 
@@ -147,9 +124,9 @@ public sealed class WeighInPartTests : IDisposable
         cut.Find(".wi-row > button").Click();
 
         // Assert
-        cut.FindAll(".wi-form h4").Select(h => h.TextContent).ShouldBe(["Bekkpressustatíf"]);
-        cut.FindAll(".wi-form input").Select(i => i.GetAttribute("aria-label")).ShouldBe(
-            ["Líkamsþyngd", "Bekkpressa, opnun", "Bekkpressustatíf, hæð", "Bekkpressustatíf, öryggi", "Bekkpressustatíf, blokkir", "Bekkpressustatíf, athugasemd"]);
+        cut.FindAll(".wi-form input, .wi-form select, .wi-form [role=radiogroup]").Select(i => i.GetAttribute("aria-label")).ShouldBe(
+            ["Líkamsþyngd", "Hnébeygja, opnun", "Bekkpressa, opnun"]);
+        cut.Find(".wi-form").TextContent.ShouldNotContain("statíf");
     }
 
     [Fact]
@@ -198,10 +175,10 @@ public sealed class WeighInPartTests : IDisposable
     }
 
     private static WeighInLifter Waiting(string slug, string name, int? lotNo, string classLabel, string registeredClass) =>
-        new(slug, name, lotNo, classLabel, registeredClass, null, null, [], RackSettings.None);
+        new(slug, name, lotNo, classLabel, registeredClass, null, null, []);
 
     private static WeighInLifter Weighed(string slug, string name, int lotNo, string classLabel, decimal bodyWeight, params Opener[] openers) =>
-        new(slug, name, lotNo, classLabel, null, 100 + lotNo, bodyWeight, openers, RackSettings.None);
+        new(slug, name, lotNo, classLabel, null, 100 + lotNo, bodyWeight, openers);
 
     private static AngleSharp.Dom.IElement Field(IRenderedComponent<WeighInPart> cut, string label) =>
         cut.Find($"input[aria-label='{label}']");
