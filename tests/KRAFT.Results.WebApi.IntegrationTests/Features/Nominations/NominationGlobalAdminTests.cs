@@ -724,7 +724,7 @@ public sealed class NominationGlobalAdminTests(CollectionFixture fixture) : IAsy
             $"INSERT INTO Bans (AthleteId, FromDate, ToDate) SELECT AthleteId, {from}, {to} FROM Athletes WHERE Slug = {lifter}");
     }
 
-    // POST /athletes requires a club; only athletes registered before that rule have none (CLAUDE.md § Test data seeding).
+    // POST /athletes requires a club; only athletes registered before that rule have none (docs/testing.md § Test data seeding).
     private Task RemoveClubHistoryAsync(string lifter) =>
         fixture.ExecuteSqlAsync($"DELETE FROM ClubHistory WHERE AthleteId = (SELECT AthleteId FROM Athletes WHERE Slug = {lifter})");
 
