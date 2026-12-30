@@ -364,7 +364,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     public async Task RequestWeight_CountsTheDeadlineFromASuggestedStart_WorkedOutFromTheWholeMeet()
     {
         // Arrange: the session before has one lifter on platform 1 and three on platform 2, and starts at 11:00. Three
-        // lifters take 20 minutes a lift, so it ends 12:40 and the next session is expected to start at 13:10.
+        // lifters take 20 minutes a lift, so it ends 12:40 and the next session is expected to start at 13:00.
         (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m], [80m, 50m, 100m], [80m, 50m, 100m], [80m, 50m, 100m]], groups: 2);
         MeetPreparation before = await PreparationTestApi.ReadAsync(_operator, meet);
         PreparationGroup last = before.Sessions[0].Groups[1];
@@ -377,11 +377,11 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         RequestWeightCommand command = new(lifters[1].ParticipationId, Discipline.Squat, 1, 85m);
 
         // Act
-        HttpResponseMessage late = await RequestWeightAtAsync(meet, command, day.ToDateTime(new TimeOnly(13, 7, 1)));
-        HttpResponseMessage inTime = await RequestWeightAtAsync(meet, command, day.ToDateTime(new TimeOnly(13, 7)));
+        HttpResponseMessage late = await RequestWeightAtAsync(meet, command, day.ToDateTime(new TimeOnly(12, 57, 1)));
+        HttpResponseMessage inTime = await RequestWeightAtAsync(meet, command, day.ToDateTime(new TimeOnly(12, 57)));
 
         // Assert
-        (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[1].StartsAt.ShouldBe(day.ToDateTime(new TimeOnly(13, 10)));
+        (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[1].StartsAt.ShouldBe(day.ToDateTime(new TimeOnly(13, 0)));
         await ShouldWarnAsync(late, "Of seint að breyta opnun.");
         inTime.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }

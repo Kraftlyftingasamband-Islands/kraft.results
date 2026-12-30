@@ -8,7 +8,7 @@ internal sealed class MeetTimetable
 {
     private static readonly TimeSpan WeighInLength = TimeSpan.FromMinutes(90);
     private static readonly TimeSpan FromWeighInToStart = TimeSpan.FromHours(2);
-    private static readonly TimeSpan FromSuggestedWeighInToEndBefore = TimeSpan.FromMinutes(90);
+    private static readonly TimeSpan SuggestedStartStep = TimeSpan.FromMinutes(30);
 
     private readonly Dictionary<int, SessionTimes> _times = [];
 
@@ -20,7 +20,7 @@ internal sealed class MeetTimetable
         foreach (LiftingSession session in sessions.OrderBy(s => s.Number))
         {
             DateTime? endBefore = before is not null && before.Day == session.Day ? For(before)?.ExpectedEnd : null;
-            DateTime? weighInFrom = session.TypedWeighInFrom ?? endBefore - FromSuggestedWeighInToEndBefore;
+            DateTime? weighInFrom = session.TypedWeighInFrom ?? SuggestedWeighInFrom(endBefore);
             before = session;
 
             if (weighInFrom is DateTime from)
@@ -57,6 +57,12 @@ internal sealed class MeetTimetable
     internal SessionTimes? For(LiftingSession session) => For(session.LiftingSessionId);
 
     internal SessionTimes? For(int liftingSessionId) => _times.GetValueOrDefault(liftingSessionId);
+
+    // Lifting starts on the first hour or half hour strictly after the session before is expected to end.
+    private static DateTime? SuggestedWeighInFrom(DateTime? endBefore) =>
+        endBefore is DateTime end
+            ? end.AddTicks(SuggestedStartStep.Ticks - (end.Ticks % SuggestedStartStep.Ticks)) - FromWeighInToStart
+            : null;
 
     private static SessionTimes Times(
         DateTime weighInFrom,
