@@ -77,7 +77,7 @@ internal sealed class LivePlatform
             : null;
 
     internal static RackSettings SettingsOf(Participation p) =>
-        new(p.SquatRackHeight, p.SquatRackPosition, p.SquatNote, p.BenchRackHeight, p.BenchSafetyHeight, p.BenchBlocksCm, p.BenchNote);
+        new(p.SquatRackHeight, p.SquatRackPosition, p.SquatNote, p.BenchRackHeight, p.BenchSafetyHeight, p.BenchBlocksCm, p.BenchNote, p.BenchLiftOff);
 
     internal Participation? Find(int participationId) => _participations.GetValueOrDefault(participationId);
 

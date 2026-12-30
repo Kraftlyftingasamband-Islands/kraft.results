@@ -37,7 +37,10 @@ public sealed class LoadersDisplayPageTests : IDisposable
         { RackSettings.None, Discipline.Squat, "Statíf –" },
         { RackSettings.None with { BenchRackHeight = 6, BenchSafetyHeight = 3, BenchBlocksCm = 5, BenchNote = "Kalla" }, Discipline.Bench, "Statíf 6, öryggi 3, blokkir 5\u00a0cm" },
         { RackSettings.None, Discipline.Bench, "Statíf –, öryggi –" },
-        { new RackSettings(14, SquatRackPosition.In, "a", 7, 3, 10, "b"), Discipline.Deadlift, string.Empty },
+        { RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4, BenchLiftOff = false }, Discipline.Bench, "Statíf 8, öryggi 4, ályfting: nei" },
+        { RackSettings.None with { BenchRackHeight = 6, BenchSafetyHeight = 3, BenchBlocksCm = 5, BenchLiftOff = false }, Discipline.Bench, "Statíf 6, öryggi 3, blokkir 5\u00a0cm, ályfting: nei" },
+        { RackSettings.None with { SquatRackHeight = 12, BenchLiftOff = false }, Discipline.Squat, "Statíf 12, bein" },
+        { new RackSettings(14, SquatRackPosition.In, "a", 7, 3, 10, "b", BenchLiftOff: false), Discipline.Deadlift, string.Empty },
     };
 
     public void Dispose()
@@ -53,7 +56,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
     {
         // Arrange
         IRenderedComponent<LoadersDisplayPage> cut = Render();
-        RackSettings settings = RackSettings.None with { SquatRackHeight = 14, SquatRackPosition = SquatRackPosition.In, BenchRackHeight = 7 };
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 14, SquatRackPosition = SquatRackPosition.In, BenchRackHeight = 7, BenchLiftOff = false };
 
         // Act
         _api.Push(State(Lifter("Birkir Hauksson", 200m, Discipline.Squat, settings)));
@@ -92,7 +95,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
         _api.Push(State(Lifter("Fannar Gíslason", 132.5m, Discipline.Bench, settings)));
 
         // Assert
-        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "7"), ("Öryggi", "3"), ("Blokkir", "10\u00a0cm")]), Patience);
+        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "7"), ("Öryggi", "3"), ("Blokkir", "10\u00a0cm"), ("Ályfting", "Já")]), Patience);
         cut.Find(".ld-note").TextContent.ShouldBe("Þarf aðstoð við að lyfta úr statífi");
     }
 
@@ -106,8 +109,54 @@ public sealed class LoadersDisplayPageTests : IDisposable
         _api.Push(State(Lifter("Fannar Gíslason", 132.5m, Discipline.Bench, RackSettings.None with { BenchNote = "  " })));
 
         // Assert
-        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "–"), ("Öryggi", "–")]), Patience);
+        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "–"), ("Öryggi", "–"), ("Ályfting", "Já")]), Patience);
         cut.FindAll(".ld-note").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsALiftOffLikeTheOtherSettings()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(Lifter("Örn Sýnisson", 130m, Discipline.Bench, RackSettings.None with { BenchRackHeight = 7, BenchSafetyHeight = 3 })));
+
+        // Assert
+        cut.WaitForAssertion(() => Settings(cut)[^1].ShouldBe(("Ályfting", "Já")), Patience);
+        cut.FindAll(".ld-no").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void MakesNoLiftOffStandOut_AsTheLastSetting()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+        RackSettings settings = RackSettings.None with { BenchRackHeight = 6, BenchSafetyHeight = 3, BenchBlocksCm = 5, BenchLiftOff = false };
+
+        // Act
+        _api.Push(State(Lifter("Birna Prufudóttir", 62.5m, Discipline.Bench, settings)));
+
+        // Assert
+        cut.WaitForAssertion(() => Settings(cut).ShouldBe([("Statíf", "6"), ("Öryggi", "3"), ("Blokkir", "5\u00a0cm"), ("Ályfting", "Nei")]), Patience);
+        cut.FindAll(".ld-no").ShouldHaveSingleItem().TextContent.ShouldBe("Nei");
+    }
+
+    [Fact]
+    public void KeepsAnUpcomingLiftersNoLiftOff_ApartFromTheTextThatIsCut()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+        DisplayUpcomingLifter with = new(5, "Embla Sýnisdóttir", "f", 70m, Discipline.Bench, RackSettings.None with { BenchRackHeight = 7, BenchSafetyHeight = 3 });
+        DisplayUpcomingLifter without = new(8, "Dagur Dæmason", "m", 115m, Discipline.Bench, RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4, BenchLiftOff = false });
+
+        // Act
+        _api.Push(State(Lifter("Fannar Gíslason", 132.5m, Discipline.Bench, RackSettings.None), [with, without]));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".ld-up").Count.ShouldBe(2), Patience);
+        cut.FindAll(".ld-up").Select(u => u.QuerySelector(".ld-up-no")?.TextContent).ShouldBe([null, "ályfting: nei"]);
+        cut.FindAll(".ld-up-line").Select(l => l.TextContent.TrimEnd()).ShouldBe(["Statíf 7, öryggi 3", "Statíf 8, öryggi 4,"]);
     }
 
     [Fact]
@@ -157,7 +206,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
         _api.Push(State(Lifter("Embla Sýnisdóttir", 130m, Discipline.Bench, RackSettings.None with { BenchRackHeight = 5 }), []));
 
         // Assert
-        cut.WaitForAssertion(() => Settings(cut).Count.ShouldBe(2), Patience);
+        cut.WaitForAssertion(() => Settings(cut).Count.ShouldBe(3), Patience);
         cut.FindAll("svg").ShouldBeEmpty();
     }
 
@@ -217,7 +266,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
         IRenderedComponent<LoadersDisplayPage> cut = Render();
 
         // Act
-        _api.Push(State(Lifter("Kjartan Orri Bjarkason", 327.5m, Discipline.Deadlift, new RackSettings(14, SquatRackPosition.In, "a", 7, 3, 10, "b"))));
+        _api.Push(State(Lifter("Kjartan Orri Bjarkason", 327.5m, Discipline.Deadlift, new RackSettings(14, SquatRackPosition.In, "a", 7, 3, 10, "b", BenchLiftOff: false))));
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".ld-name").TextContent.ShouldBe("Kjartan Orri Bjarkason"), Patience);

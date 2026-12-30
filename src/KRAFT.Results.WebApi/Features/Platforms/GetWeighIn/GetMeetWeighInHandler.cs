@@ -42,7 +42,7 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
                 p.AthleteId,
                 p.ParticipationId,
                 p.Weight,
-                new RackSettings(p.SquatRackHeight, p.SquatRackPosition, p.SquatNote, p.BenchRackHeight, p.BenchSafetyHeight, p.BenchBlocksCm, p.BenchNote),
+                new RackSettings(p.SquatRackHeight, p.SquatRackPosition, p.SquatNote, p.BenchRackHeight, p.BenchSafetyHeight, p.BenchBlocksCm, p.BenchNote, p.BenchLiftOff),
                 p.RequestedWeights.Where(r => r.Round == OpeningRound).Select(r => new Opener(r.Discipline, r.Weight)).ToList()))
             .ToListAsync(cancellationToken);
 
@@ -51,7 +51,7 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
             .Join(dbContext.Set<WeightCategory>(), n => n.WeightCategoryId, w => w.WeightCategoryId, (n, w) => new RegisteredRow(
                 n.AthleteId,
                 w.Title,
-                new RackSettings(n.SquatRackHeight, n.SquatRackPosition, n.SquatNote, n.BenchRackHeight, n.BenchSafetyHeight, n.BenchBlocksCm, n.BenchNote)))
+                new RackSettings(n.SquatRackHeight, n.SquatRackPosition, n.SquatNote, n.BenchRackHeight, n.BenchSafetyHeight, n.BenchBlocksCm, n.BenchNote, n.BenchLiftOff)))
             .ToDictionaryAsync(r => r.AthleteId, cancellationToken);
 
         List<LiftingGroup> groups = await dbContext.Set<LiftingGroup>()

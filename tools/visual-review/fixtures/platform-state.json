@@ -21,7 +21,8 @@
       "benchRackHeight": null,
       "benchSafetyHeight": null,
       "benchBlocksCm": null,
-      "benchNote": null
+      "benchNote": null,
+      "benchLiftOff": true
     }
   },
   "clock": {
@@ -42,7 +43,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       }
     },
     {
@@ -58,7 +60,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       }
     },
     {
@@ -74,7 +77,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       }
     },
     {
@@ -90,7 +94,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       }
     },
     {
@@ -106,7 +111,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       }
     }
   ],
@@ -164,7 +170,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       },
       "withdrawn": false,
       "marked": [
@@ -220,7 +227,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       },
       "withdrawn": false,
       "marked": [
@@ -276,7 +284,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       },
       "withdrawn": false,
       "marked": [
@@ -326,7 +335,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       },
       "withdrawn": false,
       "marked": [
@@ -376,7 +386,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       },
       "withdrawn": false,
       "marked": [
@@ -426,7 +437,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       },
       "withdrawn": false,
       "marked": [
@@ -476,7 +488,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       },
       "withdrawn": false,
       "marked": [
@@ -526,7 +539,8 @@
         "benchRackHeight": null,
         "benchSafetyHeight": null,
         "benchBlocksCm": null,
-        "benchNote": null
+        "benchNote": null,
+        "benchLiftOff": true
       },
       "withdrawn": false,
       "marked": [

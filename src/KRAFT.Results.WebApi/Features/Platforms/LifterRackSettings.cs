@@ -12,15 +12,18 @@ internal sealed record class LifterRackSettings(
     RackSettingNumber? BenchRackHeight,
     RackSettingNumber? BenchSafetyHeight,
     RackSettingNumber? BenchBlocksCm,
-    RackNote? BenchNote)
+    RackNote? BenchNote,
+    bool BenchLiftOff)
 {
+    // A lift-off is the default every lifter has, so only "Nei" counts as a bench setting.
     internal static Result<LifterRackSettings> Create(RackSettings settings, IReadOnlyCollection<Discipline> contested)
     {
         bool hasSquat = settings.SquatRackHeight is not null || settings.SquatRackPosition is not null || !string.IsNullOrWhiteSpace(settings.SquatNote);
         bool hasBench = settings.BenchRackHeight is not null
             || settings.BenchSafetyHeight is not null
             || settings.BenchBlocksCm is not null
-            || !string.IsNullOrWhiteSpace(settings.BenchNote);
+            || !string.IsNullOrWhiteSpace(settings.BenchNote)
+            || !settings.BenchLiftOff;
 
         if ((hasSquat && !contested.Contains(Discipline.Squat)) || (hasBench && !contested.Contains(Discipline.Bench)))
         {
@@ -53,7 +56,8 @@ internal sealed record class LifterRackSettings(
             Number(settings.BenchRackHeight),
             Number(settings.BenchSafetyHeight),
             Number(settings.BenchBlocksCm),
-            Note(settings.BenchNote));
+            Note(settings.BenchNote),
+            settings.BenchLiftOff);
     }
 
     // Settings already saved on a registration or a participation, taken as they are: the meet's lifts may have changed
@@ -66,7 +70,8 @@ internal sealed record class LifterRackSettings(
             stored.BenchRackHeight is int benchHeight ? RackSettingNumber.FromStored(benchHeight) : null,
             stored.BenchSafetyHeight is int safetyHeight ? RackSettingNumber.FromStored(safetyHeight) : null,
             stored.BenchBlocksCm is int blocks ? RackSettingNumber.FromStored(blocks) : null,
-            stored.BenchNote is string benchNote ? RackNote.FromStored(benchNote) : null);
+            stored.BenchNote is string benchNote ? RackNote.FromStored(benchNote) : null,
+            stored.BenchLiftOff);
 
     // Called once the values are known to be valid.
     private static RackSettingNumber? Number(int? value) => value is int number ? RackSettingNumber.Create(number).FromResult() : null;

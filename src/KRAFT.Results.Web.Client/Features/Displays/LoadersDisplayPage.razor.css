@@ -22,6 +22,8 @@
     --soft: rgba(255, 255, 255, 0.74);
     --line: rgba(255, 255, 255, 0.2);
     --disc: rgba(255, 255, 255, 0.45);
+    --no-bg: #ffc933;
+    --no-ink: var(--lights-housing-bg);
     font-size: calc(100cqw / 120);
     height: 100%;
     display: grid;
@@ -149,6 +151,20 @@
     white-space: nowrap;
 }
 
+/* Four settings, with two-digit numbers and "Nei", fit beside the bar on one row. */
+.ld-set--bench {
+    gap: 3.6em;
+}
+
+/* The block's padding is taken back outside it, so "Nei" stands on the line of the other values. */
+.ld-set .ld-no {
+    margin: -0.08em 0 -0.08em -0.1em;
+    padding: 0.08em 0.3em;
+    border-radius: 0.12em;
+    background: var(--no-bg);
+    color: var(--no-ink);
+}
+
 /* The note's own colour, so it is not mistaken for a setting. */
 .ld-note {
     font-size: 2.6em;
@@ -197,11 +213,30 @@
 
 .ld-up-set {
     font-size: 2.3em;
+    display: flex;
+    align-items: baseline;
     color: var(--soft);
     white-space: nowrap;
+    min-width: 0;
+    min-height: 1.1em;
+}
+
+/* A line too long is cut here, so "ályfting: nei" after it always shows whole. */
+.ld-up-line {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    min-height: 1.1em;
+}
+
+.ld-up-no {
+    flex: none;
+    margin-inline-start: 0.3em;
+    padding: 0.05em 0.4em;
+    border-radius: 0.2em;
+    background: var(--no-bg);
+    color: var(--no-ink);
+    font-style: normal;
+    font-weight: 700;
 }
 
 /* data-circuit-off is set by ReconnectModal.razor.js while the page's own connection to the server is down. */

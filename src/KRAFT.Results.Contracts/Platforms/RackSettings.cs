@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 namespace KRAFT.Results.Contracts.Platforms;
 
 // A lifter's rack settings for the loaders. Heights and blocks are whole numbers 1–99, notes up to 100 characters;
-// null means not given.
+// null means not given. The lift-off is given to every lifter who has not turned it down; it defaults to true so that JSON
+// without it, such as that of a platform action stored before the setting existed, reads as "Já".
 public sealed record class RackSettings(
     int? SquatRackHeight,
     SquatRackPosition? SquatRackPosition,
@@ -11,7 +12,8 @@ public sealed record class RackSettings(
     int? BenchRackHeight,
     int? BenchSafetyHeight,
     int? BenchBlocksCm,
-    string? BenchNote)
+    string? BenchNote,
+    bool BenchLiftOff = true)
 {
     public static RackSettings None { get; } = new(null, null, null, null, null, null, null);
 

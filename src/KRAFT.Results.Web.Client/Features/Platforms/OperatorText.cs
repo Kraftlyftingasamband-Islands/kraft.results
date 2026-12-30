@@ -22,6 +22,8 @@ internal static class OperatorText
 
     internal static string Lot(int? lotNo) => lotNo?.ToString(CultureInfo.InvariantCulture) ?? "–";
 
+    internal static string LiftOff(bool liftOff) => liftOff ? "Já" : "Nei";
+
     internal static string Position(SquatRackPosition? position) => position switch
     {
         SquatRackPosition.In => "Inn",

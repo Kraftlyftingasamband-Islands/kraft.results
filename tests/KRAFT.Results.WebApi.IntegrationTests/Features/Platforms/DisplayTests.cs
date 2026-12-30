@@ -252,6 +252,25 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Stream_SendsNoLiftOff_ForTheCurrentAndAnUpcomingLifter_AfterARackCorrection()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        await using DisplayStream stream = await DisplayStream.OpenAsync(_anonymous, key);
+        DisplayState before = (await stream.NextAsync()).ShouldNotBeNull();
+
+        // Act
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false }))).EnsureSuccessStatusCode();
+        DisplayState after = (await stream.NextAsync()).ShouldNotBeNull();
+
+        // Assert
+        before.Current.ShouldNotBeNull().Settings.BenchLiftOff.ShouldBeTrue();
+        after.Current.ShouldNotBeNull().Settings.BenchLiftOff.ShouldBeFalse();
+        after.Upcoming[0].Settings.BenchLiftOff.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Stream_SendsTheNewWeightAndOrder_AfterAWeightIsHandedIn()
     {
         // Arrange

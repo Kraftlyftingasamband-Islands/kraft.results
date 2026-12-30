@@ -860,6 +860,53 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task CorrectRack_SavesNoLiftOff_OnTheParticipationAndTheRegistration()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        RackSettings settings = RackSettings.None with { BenchLiftOff = false };
+
+        // Act
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings))).EnsureSuccessStatusCode();
+        RackSettings onPlatform = (await ReadAsync(meet)).Table.ShouldHaveSingleItem().Settings;
+        RackSettings onParticipation = await SettingsAsync(meet, lifters[0]);
+        RackSettings onRegistration = await RegistrationSettingsAsync(meet, lifters[0]);
+
+        // Assert
+        onPlatform.ShouldBe(settings);
+        onParticipation.ShouldBe(settings);
+        onRegistration.ShouldBe(settings);
+    }
+
+    [Fact]
+    public async Task CorrectRack_ReturnsBadRequest_ForNoLiftOffInAMeetWithoutTheBenchPress()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[120m]], groups: 1, MeetCategory.Deadlift);
+
+        // Act
+        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false }));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!.Code.ShouldBe(ErrorCodes.WeighInLiftNotContested);
+        (await SettingsAsync(meet, lifters[0])).ShouldBe(RackSettings.None);
+    }
+
+    [Fact]
+    public async Task CorrectRack_AcceptsALiftOff_InAMeetWithoutTheBenchPress()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[120m]], groups: 1, MeetCategory.Deadlift);
+
+        // Act
+        HttpResponseMessage response = await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = true }));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task CorrectRack_AndItsUndo_ChangeTheSettingsOfALifterWithoutARegistration()
     {
         // Arrange
@@ -1191,6 +1238,44 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         // Assert
         onParticipation.ShouldBe(before);
         onRegistration.ShouldBe(before);
+    }
+
+    [Fact]
+    public async Task Undo_OfACorrectionToNoLiftOff_RestoresTheLiftOffOnBothRows()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { BenchLiftOff = false }))).EnsureSuccessStatusCode();
+        bool corrected = (await SettingsAsync(meet, lifters[0])).BenchLiftOff;
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        RackSettings onParticipation = await SettingsAsync(meet, lifters[0]);
+        RackSettings onRegistration = await RegistrationSettingsAsync(meet, lifters[0]);
+
+        // Assert
+        corrected.ShouldBeFalse();
+        onParticipation.BenchLiftOff.ShouldBeTrue();
+        onRegistration.BenchLiftOff.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Undo_OfACorrectionThatLeftTheLiftOffAlone_KeepsNoLiftOff()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        RackSettings noLiftOff = RackSettings.None with { BenchLiftOff = false };
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, noLiftOff))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, noLiftOff with { SquatRackHeight = 12 }))).EnsureSuccessStatusCode();
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        RackSettings onParticipation = await SettingsAsync(meet, lifters[0]);
+        RackSettings onRegistration = await RegistrationSettingsAsync(meet, lifters[0]);
+
+        // Assert
+        onParticipation.ShouldBe(noLiftOff);
+        onRegistration.ShouldBe(noLiftOff);
     }
 
     [Fact]
