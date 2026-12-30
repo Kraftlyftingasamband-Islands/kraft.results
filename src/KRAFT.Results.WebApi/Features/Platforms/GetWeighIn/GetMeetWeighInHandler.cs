@@ -46,10 +46,13 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
                 p.RequestedWeights.Where(r => r.Round == OpeningRound).Select(r => new Opener(r.Discipline, r.Weight)).ToList()))
             .ToListAsync(cancellationToken);
 
-        Dictionary<int, string> registeredClasses = await dbContext.ActiveNominations()
+        Dictionary<int, RegisteredRow> registeredByAthlete = await dbContext.ActiveNominations()
             .Where(n => n.MeetId == meet.MeetId)
-            .Join(dbContext.Set<WeightCategory>(), n => n.WeightCategoryId, w => w.WeightCategoryId, (n, w) => new { n.AthleteId, w.Title })
-            .ToDictionaryAsync(x => x.AthleteId, x => x.Title, cancellationToken);
+            .Join(dbContext.Set<WeightCategory>(), n => n.WeightCategoryId, w => w.WeightCategoryId, (n, w) => new RegisteredRow(
+                n.AthleteId,
+                w.Title,
+                new RackSettings(n.SquatRackHeight, n.SquatRackPosition, n.SquatNote, n.BenchRackHeight, n.BenchSafetyHeight, n.BenchBlocksCm, n.BenchNote)))
+            .ToDictionaryAsync(r => r.AthleteId, cancellationToken);
 
         List<LiftingGroup> groups = await dbContext.Set<LiftingGroup>()
             .AsNoTracking()
@@ -65,7 +68,7 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
                 .OrderBy(l => l.LotNo is null)
                 .ThenBy(l => l.LotNo)
                 .ThenBy(l => l.Name, IcelandicOrder)
-                .Select(l => ToLifter(l, weighedByAthlete.GetValueOrDefault(l.AthleteId), registeredClasses.GetValueOrDefault(l.AthleteId), contested))
+                .Select(l => ToLifter(l, weighedByAthlete.GetValueOrDefault(l.AthleteId), registeredByAthlete.GetValueOrDefault(l.AthleteId), contested))
                 .ToList();
 
         return new MeetWeighIn(
@@ -75,17 +78,19 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
             InOrder(lifters.Where(l => l.LiftingGroupId is not int id || !groupIds.Contains(id))));
     }
 
-    private static WeighInLifter ToLifter(PreparationLifterRow lifter, WeighedRow? weighed, string? registeredClass, IReadOnlyList<Discipline> contested) =>
+    private static WeighInLifter ToLifter(PreparationLifterRow lifter, WeighedRow? weighed, RegisteredRow? registered, IReadOnlyList<Discipline> contested) =>
         new(
             lifter.Slug,
             lifter.Name,
             lifter.LotNo,
             lifter.Class.Label,
-            registeredClass,
+            registered?.WeightClass,
             weighed?.ParticipationId,
             weighed?.BodyWeight.Value,
             weighed is null ? [] : [.. weighed.Openers.Where(o => contested.Contains(o.Discipline)).OrderBy(o => o.Discipline)],
-            weighed?.Settings ?? RackSettings.None);
+            weighed?.Settings ?? registered?.Settings ?? RackSettings.None);
+
+    private sealed record class RegisteredRow(int AthleteId, string WeightClass, RackSettings Settings);
 
     private sealed record class WeighedRow(int AthleteId, int ParticipationId, BodyWeight BodyWeight, RackSettings Settings, List<Opener> Openers);
 }

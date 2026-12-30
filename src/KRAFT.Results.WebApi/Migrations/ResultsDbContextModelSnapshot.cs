@@ -811,6 +811,19 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.Property<int>("AthleteId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("BenchBlocksCm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BenchNote")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("BenchRackHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("BenchSafetyHeight")
+                        .HasColumnType("int");
+
                     b.Property<string>("ChangedBy")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -865,6 +878,16 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     b.Property<DateTime?>("RequestedOn")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("SquatNote")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("SquatRackHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SquatRackPosition")
+                        .HasColumnType("int");
 
                     b.Property<int>("WeightCategoryId")
                         .HasColumnType("int");

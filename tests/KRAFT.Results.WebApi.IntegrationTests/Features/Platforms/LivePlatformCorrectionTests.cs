@@ -846,6 +846,39 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task CorrectRack_ChangesTheRegistrationToo()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        RackSettings settings = new(12, SquatRackPosition.In, "Lyftir með belti", 8, 4, 10, "Fætur á kubbum");
+
+        // Act
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, settings))).EnsureSuccessStatusCode();
+
+        // Assert
+        (await RegistrationSettingsAsync(meet, lifters[0])).ShouldBe(settings);
+    }
+
+    [Fact]
+    public async Task CorrectRack_AndItsUndo_ChangeTheSettingsOfALifterWithoutARegistration()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        Lifter unregistered = await AddUnregisteredLifterAsync(meet);
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 12 };
+
+        // Act
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(unregistered.ParticipationId, settings))).EnsureSuccessStatusCode();
+        RackSettings corrected = await SettingsAsync(meet, unregistered);
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        RackSettings undone = await SettingsAsync(meet, unregistered);
+
+        // Assert
+        corrected.ShouldBe(settings);
+        undone.ShouldBe(RackSettings.None);
+    }
+
+    [Fact]
     public async Task State_ListsTheMeetsLifts_SoTheDialogOffersOnlyContestedRacks()
     {
         // Arrange
@@ -1141,6 +1174,117 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task Undo_OfARackCorrection_RestoresTheRegistrationToo()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        RackSettings before = new(10, SquatRackPosition.LeftIn, "Lyftir með belti", 8, 4, 10, "Fætur á kubbum");
+        await ReweighAsync(meet, lifters[0], before);
+        RackSettings corrected = new(12, SquatRackPosition.In, null, 9, 5, 11, "Engir kubbar");
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, corrected))).EnsureSuccessStatusCode();
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        RackSettings onParticipation = await SettingsAsync(meet, lifters[0]);
+        RackSettings onRegistration = await RegistrationSettingsAsync(meet, lifters[0]);
+
+        // Assert
+        onParticipation.ShouldBe(before);
+        onRegistration.ShouldBe(before);
+    }
+
+    [Fact]
+    public async Task Undo_OfASquatCorrection_KeepsABenchSettingChangedSince()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }))).EnsureSuccessStatusCode();
+        await ReweighAsync(meet, lifters[0], RackSettings.None with { SquatRackHeight = 12, BenchRackHeight = 8 });
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        RackSettings onParticipation = await SettingsAsync(meet, lifters[0]);
+        RackSettings onRegistration = await RegistrationSettingsAsync(meet, lifters[0]);
+
+        // Assert
+        onParticipation.ShouldBe(RackSettings.None with { BenchRackHeight = 8 });
+        onRegistration.ShouldBe(RackSettings.None with { BenchRackHeight = 8 });
+    }
+
+    [Fact]
+    public async Task Undo_OfARackCorrection_KeepsASettingItChangedThatWasChangedSince()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        RackSettings corrected = RackSettings.None with { SquatRackHeight = 12, SquatNote = "Lyftir með belti" };
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, corrected))).EnsureSuccessStatusCode();
+        await ReweighAsync(meet, lifters[0], corrected with { SquatRackHeight = 14 });
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        RackSettings onParticipation = await SettingsAsync(meet, lifters[0]);
+        RackSettings onRegistration = await RegistrationSettingsAsync(meet, lifters[0]);
+
+        // Assert
+        onParticipation.ShouldBe(RackSettings.None with { SquatRackHeight = 14 });
+        onRegistration.ShouldBe(RackSettings.None with { SquatRackHeight = 14 });
+    }
+
+    [Fact]
+    public async Task Undo_PassesOverARackCorrectionThatChangedNothing()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None))).EnsureSuccessStatusCode();
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+
+        // Assert
+        (await ReadAsync(meet)).Current!.Weight.ShouldBe(100m);
+        (await ActionsAsync(lifters[0].ParticipationId)).Single(a => a.Kind == PlatformActionKind.CorrectRack).UndoneAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Undo_PassesOverARackCorrection_OnceEachSettingItChangedWasChangedSince()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 1, 102.5m))).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }))).EnsureSuccessStatusCode();
+        RackSettings since = RackSettings.None with { SquatRackHeight = 14 };
+        await ReweighAsync(meet, lifters[0], since);
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.Current!.Weight.ShouldBe(100m);
+        state.Table.ShouldHaveSingleItem().Settings.ShouldBe(since);
+        (await ActionsAsync(lifters[0].ParticipationId)).Single(a => a.Kind == PlatformActionKind.CorrectRack).UndoneAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Undo_PassesOverARackCorrection_WhenTheMeetNoLongerContestsTheLiftOfARestoredSetting()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        await ReweighAsync(meet, lifters[0], RackSettings.None with { SquatRackHeight = 10 });
+        (await PostAsync(meet, "corrections/rack", new CorrectRackCommand(lifters[0].ParticipationId, RackSettings.None with { SquatRackHeight = 12 }))).EnsureSuccessStatusCode();
+        await NominationTestApi.MoveMeetAsync(_admin, meet, startsInDays: 0, meetTypeId: (int)MeetCategory.Benchpress);
+
+        // Act
+        HttpResponseMessage response = await UndoAsync(meet);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!.Code.ShouldBe(ErrorCodes.PlatformsNothingToUndo);
+        (await SettingsAsync(meet, lifters[0])).SquatRackHeight.ShouldBe(12);
+    }
+
+    [Fact]
     public async Task Undo_PassesOverTheActionOfALifterNoLongerOnThePlatform()
     {
         // Arrange
@@ -1284,6 +1428,44 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         using IServiceScope scope = fixture.Factory!.Services.CreateScope();
         ResultsDbContext db = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
         return await db.Set<Attempt>().CountAsync(a => a.ParticipationId == participationId, CancellationToken.None);
+    }
+
+    private async Task<WeighInLifter> WeighInLifterAsync(string meet, Lifter lifter)
+    {
+        MeetWeighIn weighIn = (await _operator.GetFromJsonAsync<MeetWeighIn>($"/meets/{meet}/preparation/weigh-in", CancellationToken.None))!;
+        return weighIn.Groups.SelectMany(g => g.Lifters).Concat(weighIn.Unplaced).Single(l => l.AthleteSlug == lifter.Slug);
+    }
+
+    private async Task<RackSettings> SettingsAsync(string meet, Lifter lifter) => (await WeighInLifterAsync(meet, lifter)).Settings;
+
+    // The settings on the lifter's registration, which the weigh-in lists once the participation is removed.
+    private async Task<RackSettings> RegistrationSettingsAsync(string meet, Lifter lifter)
+    {
+        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
+        (await _admin.DeleteAsync($"/meets/{meetId}/participants/{lifter.ParticipationId}", CancellationToken.None)).EnsureSuccessStatusCode();
+        WeighInLifter waiting = await WeighInLifterAsync(meet, lifter);
+        waiting.ParticipationId.ShouldBeNull();
+        return waiting.Settings;
+    }
+
+    // Weighs the lifter in again with other rack settings and the rest unchanged.
+    private async Task ReweighAsync(string meet, Lifter lifter, RackSettings settings)
+    {
+        WeighInLifter weighed = await WeighInLifterAsync(meet, lifter);
+        WeighInCommand command = new(weighed.BodyWeight!.Value, weighed.Openers, settings);
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{lifter.Slug}", command, CancellationToken.None)).EnsureSuccessStatusCode();
+    }
+
+    // A lifter without a registration, added on the results page and placed in the meet's only group.
+    private async Task<Lifter> AddUnregisteredLifterAsync(string meet)
+    {
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_admin);
+        string slug = await NominationTestApi.CreateLifterAsync(_admin, clubId);
+        (await NominationTestApi.WeighInAsync(_admin, meet, slug, 80m)).EnsureSuccessStatusCode();
+        int groupId = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions.Single().Groups.Single().GroupId;
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([slug], groupId), CancellationToken.None)).EnsureSuccessStatusCode();
+        int participationId = (await WeighInLifterAsync(meet, new Lifter(slug, 0))).ParticipationId!.Value;
+        return new Lifter(slug, participationId);
     }
 
     // A meet ongoing today with one platform. Each lifter is weighed in with the given openers, in lift order; with two

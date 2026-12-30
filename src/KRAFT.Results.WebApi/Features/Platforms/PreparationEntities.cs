@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Platforms;
 
-// The tracked records that hold the given lifters' lot numbers and groups, for a change to both.
+// The tracked records that hold the given lifters' lot numbers, groups and rack settings, for a change to both.
 internal sealed record class PreparationEntities(Dictionary<int, Nomination> Registrations, Dictionary<int, Participation> Participations)
 {
     internal IEnumerable<int> AthleteIds => Registrations.Keys.Union(Participations.Keys).Order();
@@ -38,5 +38,11 @@ internal sealed record class PreparationEntities(Dictionary<int, Nomination> Reg
     {
         Registrations.GetValueOrDefault(athleteId)?.AssignLot(lot);
         Participations.GetValueOrDefault(athleteId)?.AssignLot(lot);
+    }
+
+    internal void ChangeRackSettings(int athleteId, LifterRackSettings settings, string modifiedBy)
+    {
+        Registrations.GetValueOrDefault(athleteId)?.ChangeRackSettings(settings);
+        Participations.GetValueOrDefault(athleteId)?.ChangeRackSettings(settings, modifiedBy);
     }
 }
