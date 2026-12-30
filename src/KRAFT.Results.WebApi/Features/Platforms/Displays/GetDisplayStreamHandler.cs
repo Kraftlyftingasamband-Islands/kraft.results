@@ -39,6 +39,7 @@ internal sealed class GetDisplayStreamHandler(
     {
         using MeetChangeSubscription _ = subscription;
         bool changed = true;
+        DateOnly? sentOn = null;
 
         while (true)
         {
@@ -52,8 +53,12 @@ internal sealed class GetDisplayStreamHandler(
                     yield break;
                 }
 
-                if (changed)
+                DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+
+                // A state leaves out the wait for a session of another day, so a new day needs a new state.
+                if (changed || today != sentOn)
                 {
+                    sentOn = today;
                     DisplayState state = await reader.ReadAsync(found.FromResult(), cancellationToken);
                     yield return new SseItem<string>(JsonSerializer.Serialize(state, JsonSerializerOptions.Web), GetPlatformStreamHandler.StateEvent);
                 }

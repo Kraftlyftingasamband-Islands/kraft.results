@@ -54,7 +54,8 @@ internal sealed class PlatformDisplays(ResultsDbContext dbContext, LivePlatforms
             placeIfGood = await projectedPlace.IfGoodAsync(key.Meet, lifter, slot.Discipline, slot.Round, current.Weight, now, cancellationToken);
         }
 
-        return live.ToDisplay(now, currentRecord, placeIfGood);
+        DateTime? start = await platforms.AwaitedStartAsync(live, cancellationToken);
+        return live.ToDisplay(now, start, currentRecord, placeIfGood);
     }
 
     private sealed record class PlatformMeet(int PlatformId, int MeetId);
