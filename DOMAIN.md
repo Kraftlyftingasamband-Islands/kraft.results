@@ -431,7 +431,7 @@ A meet's **schedule** ("Dagskrá") gives each session its weigh-in ("Vigtun") an
 3. Each platform runs the session on its own, its groups in group order taking turns lift by lift: a group starts a lift when the group before it finishes that lift. After the last group finishes a lift, the first starts the next after a break of 10 minutes, or 20 when the session has one group on the platform.
 4. Only groups with lifters count: an empty group takes no time, gives no break and has no estimate. A session with only empty groups ends when it starts.
 5. A session's **expected end** ("áætluð lok") is the latest across platforms.
-6. Without a typed time, a session's weigh-in start is **suggested**: 1½ hours before the expected end of the session before it on the same day, so its lifting starts 30 minutes after that end. It follows that end until a time is typed. The first session of a day has no suggestion, nor has one after a session without a weigh-in start.
+6. Without a typed time, a session's weigh-in start is **suggested**: its lifting starts on the first hour or half hour strictly after the expected end of the session before it on the same day (an end at 15:50 gives 16:00, one at 16:00 gives 16:30), and its weigh-in starts 2 hours before that. It follows that end until a time is typed. The first session of a day has no suggestion, nor has one after a session without a weigh-in start.
 
 Two groups of 13 in a powerlifting meet with the weigh-in at 09:00 give 09:00–10:30, a start at 11:00, group 2 at 11:45 and an expected end of 15:50. The factors come from 23 of KRAFT's streams set against its timetables.
 

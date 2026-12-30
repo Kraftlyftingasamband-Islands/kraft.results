@@ -89,11 +89,11 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         // Assert: a group alone in its session lifts 10 minutes a lift with 20-minute breaks, so session 1 ends 12:10.
         MeetPreparation after = await ReadPreparationAsync(meet);
         PreparationSession second = after.Sessions[1];
-        (second.WeighInFrom, second.IsWeighInSuggested, second.WeighInTo, second.StartsAt).ShouldBe((At(10, 40), true, At(12, 10), At(12, 40)));
-        after.ExpectedEnd.ShouldBe(At(13, 50));
+        (second.WeighInFrom, second.IsWeighInSuggested, second.WeighInTo, second.StartsAt).ShouldBe((At(10, 30), true, At(12, 0), At(12, 30)));
+        after.ExpectedEnd.ShouldBe(At(13, 40));
 
         await ChangeSessionAsync(meet, after.Sessions[0], new TimeOnly(10, 0));
-        (await ReadPreparationAsync(meet)).Sessions[1].WeighInFrom.ShouldBe(At(11, 40));
+        (await ReadPreparationAsync(meet)).Sessions[1].WeighInFrom.ShouldBe(At(11, 30));
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
 
         (await ChangeSessionAsync(meet, typed, null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         PreparationSession cleared = (await ReadPreparationAsync(meet)).Sessions[1];
-        (cleared.WeighInFrom, cleared.IsWeighInSuggested).ShouldBe((At(11, 40), true));
+        (cleared.WeighInFrom, cleared.IsWeighInSuggested).ShouldBe((At(11, 30), true));
     }
 
     [Fact]
@@ -244,14 +244,14 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
     [Fact]
     public async Task ChangeSession_ReturnsBadRequest_ForATimeNotAfterTheSuggestedOneBefore()
     {
-        // Arrange: session 1 is typed, session 2 suggested at 10:40 and session 3 typed.
+        // Arrange: session 1 is typed, session 2 suggested at 10:30 and session 3 typed.
         string meet = await MeetWithTwoSessionsAsync();
         MeetPreparation before = await ReadPreparationAsync(meet);
         await PreparationTestApi.AddGroupsAsync(_operator, meet, before.Platforms[0].PlatformId, 2);
         await ChangeSessionAsync(meet, before.Sessions[0], new TimeOnly(9, 0));
 
         // Act
-        HttpResponseMessage response = await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[2], new TimeOnly(10, 40));
+        HttpResponseMessage response = await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[2], new TimeOnly(10, 30));
 
         // Assert
         await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.BadRequest, "Preparation.SessionsOutOfOrder");
