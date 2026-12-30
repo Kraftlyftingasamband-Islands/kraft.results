@@ -366,8 +366,8 @@ app.MapPost("/visual-review/platform/group/{group:int}", (int group) =>
 // holds the warm-up display's part: in lift, round 2 of the squat with group 2 after 14 lifts; locks, round 3 with the
 // next lift's openers and group 2's openers locking after 1 lift; bench20, a bench-only meet with 20 lifters a column;
 // lastlift, the platform's last lift with no group after it. /displays/{key}/loaders shows the same state to the loaders;
-// squat, bench, deadlift and missing are the loaders' mock states (a squat at 200,0; a bench press with blocks and a
-// note; the heaviest deadlift; settings not filled in), heavy is 525 kg (ten 25 kg discs a side) and last has no one
+// squat, bench, deadlift and missing are the loaders' mock states (a squat at 200,0; a bench press with blocks, a
+// note and no lift-off, which the first upcoming lifter does not want either; the heaviest deadlift; settings not filled in), heavy is 525 kg (ten 25 kg discs a side) and last has no one
 // after the current lifter.
 int displayPlatforms = 2;
 string displayState = "lift";
@@ -415,7 +415,7 @@ static System.Text.Json.Nodes.JsonObject DisplayLifter(int id, string name, stri
 }
 
 // Squat position: 0 Inn, 1 Bein, 2 Vinstri inn, 3 Hægri inn. Discipline: 1 squat, 2 bench press, 3 deadlift.
-static System.Text.Json.Nodes.JsonObject Rack(int? squat = null, int? position = null, string? squatNote = null, int? bench = null, int? safety = null, int? blocks = null, string? benchNote = null) =>
+static System.Text.Json.Nodes.JsonObject Rack(int? squat = null, int? position = null, string? squatNote = null, int? bench = null, int? safety = null, int? blocks = null, string? benchNote = null, bool liftOff = true) =>
     new()
     {
         ["squatRackHeight"] = squat,
@@ -425,6 +425,7 @@ static System.Text.Json.Nodes.JsonObject Rack(int? squat = null, int? position =
         ["benchSafetyHeight"] = safety,
         ["benchBlocksCm"] = blocks,
         ["benchNote"] = benchNote,
+        ["benchLiftOff"] = liftOff,
     };
 
 static System.Text.Json.Nodes.JsonObject Upcoming(int id, string name, string gender, decimal weight, int discipline, System.Text.Json.Nodes.JsonObject settings) =>
@@ -662,9 +663,9 @@ string DisplayStateJson()
             upcoming = [Upcoming(4, "Fannar Gíslason", "m", 202.5m, 1, Rack(12, 2)), Upcoming(5, "Hákon Leifsson", "m", 205m, 1, Rack(16, 1))];
             break;
         case "bench":
-            current = DisplayLifter(4, "Fannar Gíslason", "m", "Ármann", "ÁRM", "93", 2, 132.5m, [true, null, null], 2, true, settings: Rack(bench: 7, safety: 3, blocks: 10, benchNote: "Þarf aðstoð við að lyfta úr statífi"));
+            current = DisplayLifter(4, "Fannar Gíslason", "m", "Ármann", "ÁRM", "93", 2, 132.5m, [true, null, null], 2, true, settings: Rack(bench: 7, safety: 3, blocks: 10, benchNote: "Fætur á kubbum", liftOff: false));
             next = NextLifter(5, "Hákon Leifsson", "m", 135m);
-            upcoming = [Upcoming(5, "Hákon Leifsson", "m", 135m, 2, Rack(bench: 8, safety: 4)), Upcoming(6, "Jökull Pálsson", "m", 135m, 2, Rack(bench: 6, safety: 3, blocks: 5))];
+            upcoming = [Upcoming(5, "Hákon Leifsson", "m", 135m, 2, Rack(bench: 8, safety: 4, liftOff: false)), Upcoming(6, "Jökull Pálsson", "m", 135m, 2, Rack(bench: 6, safety: 3, blocks: 5))];
             break;
         case "deadlift":
             current = DisplayLifter(7, "Kjartan Orri Bjarkason", "m", "Stjarnan", "STJ", "93", 3, 327.5m, [true, null, null], 2, true, settings: Rack(14, 0, "Ekki sýnt"));
