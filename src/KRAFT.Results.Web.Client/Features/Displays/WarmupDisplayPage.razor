@@ -31,23 +31,41 @@
         }
         else if (_state.Warmup is DisplayWarmup warmup)
         {
+            PlatformWait? wait = OperatorText.Ongoing(_state.Wait, ServerNow);
             <div class="wu @(warmup.IsSingleLift ? "wu--compact" : null)">
-                <div class="wu-top">
+                <div class="wu-top @(wait is null ? null : "wu-top--wait")">
                     <div class="wu-where">@($"Holl {warmup.GroupNumber}")<br />@OperatorText.LiftName(warmup.Discipline), @DisplayText.Round(warmup.Round)</div>
-                    <div class="wu-name @NameSize(_state.Current?.Name)">@_state.Current?.Name</div>
-                    <div class="wu-kg">@(_state.Current is DisplayLifter current ? DisplayFormat.Weight(current.Weight) : null)</div>
-                    <div class="wu-time">@(_state.Current is null || _state.IsWaiting ? string.Empty : DisplayFormat.Countdown(LifterRemaining))</div>
+                    @if (wait is not null)
+                    {
+                        <div class="wu-wait-what">@OperatorText.WaitHeading(wait)</div>
+                        <div class="wu-time">@OperatorText.WaitTime(wait, ServerNow)</div>
+                    }
+                    else
+                    {
+                        <div class="wu-name @NameSize(_state.Current?.Name)">@_state.Current?.Name</div>
+                        <div class="wu-kg">@(_state.Current is DisplayLifter current ? DisplayFormat.Weight(current.Weight) : null)</div>
+                        <div class="wu-time">@(_state.Current is null || _state.IsWaiting ? string.Empty : DisplayFormat.Countdown(LifterRemaining))</div>
+                    }
                 </div>
                 <div class="wu-cols">
                     <section class="wu-left">
-                        <h3>@DisplayText.LeftInRound</h3>
-                        <p class="wu-sub">@DisplayText.LiftsUntilTurn</p>
-                        <ol>
-                            @foreach (WarmupLifter lifter in warmup.LeftInRound)
-                            {
-                                <li class="@(lifter.LiftsUntilTurn == 1 ? "wu-next" : null)"><i>@lifter.LiftsUntilTurn</i><span>@lifter.Name</span><b>@DisplayFormat.Weight(lifter.Weight)</b></li>
-                            }
-                        </ol>
+                        @if (wait is not null && warmup.Openers is WarmupOpeners group)
+                        {
+                            <h3>@($"Holl {group.GroupNumber}")</h3>
+                            <p class="wu-sub wu-lock">@OperatorText.OpenerDeadline(wait, ServerNow, groupNumber: null)</p>
+                            @Openers(group)
+                        }
+                        else
+                        {
+                            <h3>@DisplayText.LeftInRound</h3>
+                            <p class="wu-sub">@DisplayText.LiftsUntilTurn</p>
+                            <ol>
+                                @foreach (WarmupLifter lifter in warmup.LeftInRound)
+                                {
+                                    <li class="@(lifter.LiftsUntilTurn == 1 ? "wu-next" : null)"><i>@lifter.LiftsUntilTurn</i><span>@lifter.Name</span><b>@DisplayFormat.Weight(lifter.Weight)</b></li>
+                                }
+                            </ol>
+                        }
                     </section>
                     <section class="wu-middle">
                         @if (warmup.NextLift is WarmupOpeners nextLift)
@@ -115,7 +133,7 @@
         _state?.Clock is AttemptClock clock ? clock.StartedAt + Minute - (clock.StoppedAt ?? ServerNow) : Minute;
 
     private bool IsCounting =>
-        _state?.Clock is not null || _state?.Warmup?.NextRound.Any(w => w.OwedSince is not null) == true;
+        _state?.Clock is not null || _state?.Wait is not null || _state?.Warmup?.NextRound.Any(w => w.OwedSince is not null) == true;
 
     public void Dispose()
     {

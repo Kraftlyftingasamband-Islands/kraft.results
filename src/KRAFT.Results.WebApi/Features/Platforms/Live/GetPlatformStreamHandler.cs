@@ -43,6 +43,8 @@ internal sealed class GetPlatformStreamHandler(
     {
         using MeetChangeSubscription _ = subscription;
 
+        DateOnly sentOn = Today();
+
         yield return new SseItem<string>(await ReadAsync(key, cancellationToken), StateEvent);
 
         while (true)
@@ -55,23 +57,35 @@ internal sealed class GetPlatformStreamHandler(
             }
 
             // A meet that has ended runs no more; the screen's next connection is refused.
-            if (!key.Meet.Days.IsOngoingOn(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)))
+            DateOnly today = Today();
+
+            if (!key.Meet.Days.IsOngoingOn(today))
             {
                 yield break;
             }
 
-            yield return changed.Value
-                ? new SseItem<string>(await ReadAsync(key, cancellationToken), StateEvent)
-                : new SseItem<string>(string.Empty, HeartbeatEvent);
+            // A state leaves out the wait for a session of another day, so a new day needs a new state.
+            if (changed.Value || today != sentOn)
+            {
+                sentOn = today;
+                yield return new SseItem<string>(await ReadAsync(key, cancellationToken), StateEvent);
+            }
+            else
+            {
+                yield return new SseItem<string>(string.Empty, HeartbeatEvent);
+            }
         }
     }
+
+    private DateOnly Today() => DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
     private async Task<string> ReadAsync(LivePlatformKey key, CancellationToken cancellationToken)
     {
         await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
         LivePlatforms reader = scope.ServiceProvider.GetRequiredService<LivePlatforms>();
         LivePlatform live = await reader.LoadAsync(key, track: false, cancellationToken);
-        PlatformState state = live.ToState(timeProvider.GetUtcNow().UtcDateTime);
+        DateTime? start = await reader.AwaitedStartAsync(live, cancellationToken);
+        PlatformState state = live.ToState(timeProvider.GetUtcNow().UtcDateTime, start);
         return JsonSerializer.Serialize(state, JsonSerializerOptions.Web);
     }
 

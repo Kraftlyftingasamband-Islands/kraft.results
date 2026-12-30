@@ -23,9 +23,11 @@
     display: block;
 }
 
+.op-root--off .op-wait,
 .op-root--off .op-current,
 .op-root--off .op-next,
 .op-root--off .op-list,
+.op-root[data-circuit-off] .op-wait,
 .op-root[data-circuit-off] .op-current,
 .op-root[data-circuit-off] .op-next,
 .op-root[data-circuit-off] .op-list {
@@ -86,6 +88,34 @@
 .op-main > .op-card + .op-card,
 .op-aside > .op-card + .op-card {
     margin-block-start: 1rem;
+}
+
+/* The break or the wait before a session, above the lifter who goes first. */
+.op-wait {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.5rem;
+    margin-block-end: 1rem;
+    background: var(--color-text);
+    color: var(--color-white);
+    border-radius: var(--radius-md);
+}
+
+.op-wait-what {
+    font: 700 var(--text-lg)/1.3 var(--font-heading);
+}
+
+.op-wait-lock {
+    font-size: var(--text-base);
+    color: var(--color-on-primary-soft);
+}
+
+.op-wait-time {
+    font: 700 2.25rem/1 var(--font-heading);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
 }
 
 .op-current {
@@ -647,6 +677,7 @@ kbd {
 }
 
 @container (max-width: 30rem) {
+    .op-wait,
     .op-current {
         padding: 1.1rem;
     }

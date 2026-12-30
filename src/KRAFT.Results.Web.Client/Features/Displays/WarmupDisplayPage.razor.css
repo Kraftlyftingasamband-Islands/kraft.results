@@ -102,6 +102,20 @@
     text-align: end;
 }
 
+.wu-top--wait {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.wu-wait-what {
+    font: 700 4em/1.1 var(--font-heading);
+    letter-spacing: -0.02em;
+}
+
+.wu-sub.wu-lock {
+    color: var(--owe);
+    font-weight: 700;
+}
+
 .wu-cols {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -253,11 +253,90 @@ public sealed class AudienceDisplayPageTests : IDisposable
         _api.StreamRequests.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData(Discipline.Bench, "Hlé, bekkpressa hefst eftir")]
+    [InlineData(Discipline.Deadlift, "Hlé, réttstöðulyfta hefst eftir")]
+    public void FillsTheScreenWithTheBreak_AndNamesWhoLiftsFirst(Discipline lift, string heading)
+    {
+        // Arrange
+        IRenderedComponent<AudienceDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(Lifter("Birkir Hauksson", 200m, [null, null, null], current: 1, gender: "m")) with { Wait = Break(lift) });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".aud-wait-what").TextContent.ShouldBe(heading), Patience);
+        cut.Find(".aud-wait-time").TextContent.ShouldBe("9:42");
+        cut.Find(".aud-next").TextContent.ShouldContain("Næstur");
+        cut.FindAll(".aud-next strong").Select(s => s.TextContent).ShouldBe(["Birkir Hauksson", "200,0"]);
+        cut.FindAll(".aud-kg").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(2, "Mótshluti 2, keppni hefst kl.")]
+    [InlineData(null, "Keppni hefst kl.")]
+    public void ShowsTheStartBeforeASession(int? session, string heading)
+    {
+        // Arrange
+        IRenderedComponent<AudienceDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(null) with { Wait = BeforeSession(session), Next = null });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".aud-wait-what").TextContent.ShouldBe(heading), Patience);
+        cut.Find(".aud-wait-time").TextContent.ShouldBe("16:00");
+        cut.Find(".aud-next").TextContent.Trim().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void GoesBackToTheFirstLifterWithoutAClock_WhenTheWaitRunsOut()
+    {
+        // Arrange
+        IRenderedComponent<AudienceDisplayPage> cut = Render();
+        _api.Push(State(Lifter("Birkir Hauksson", 200m, [null, null, null], current: 1)) with { Wait = Break(), IsWaiting = true });
+        cut.WaitForAssertion(() => cut.Find(".aud-wait-time"), Patience);
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(582));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".aud-name").TextContent.ShouldBe("Birkir Hauksson"), Patience);
+        cut.FindAll(".aud-wait-time").ShouldBeEmpty();
+        cut.Find(".aud-time").TextContent.ShouldBeEmpty();
+        cut.Find(".aud-next strong").TextContent.ShouldBe("Tinna Rúnarsdóttir");
+    }
+
+    [Fact]
+    public void ShowsTheVerdictFirst_ThenTheWait()
+    {
+        // Arrange
+        IRenderedComponent<AudienceDisplayPage> cut = Render();
+        DisplayLifter lifter = Lifter("Birkir Hauksson", 200m, [null, null, null], current: 1);
+        _api.Push(State(lifter));
+        cut.WaitForAssertion(() => cut.Find(".aud-name"), Patience);
+        DisplayMark mark = new(Lifter("Tinna Rúnarsdóttir", 190m, [true, true, true], current: null), true, Now);
+        _api.Push(State(lifter, mark: mark) with { Wait = Break() });
+        cut.WaitForAssertion(() => cut.Find(".aud-s--good"), Patience);
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".aud-wait-time").TextContent.ShouldBe("9:37"), Patience);
+    }
+
     private static DisplayLifter Lifter(string name, decimal weight, bool?[] marks, int? current, string gender = "f") =>
         new(1, name, gender, "Breiðablik", "BRE", null, "83", Discipline.Deadlift, (short)(current ?? 1), weight, [.. marks.Select((m, i) => new DisplayAttemptMark((short)(i + 1), m, i + 1 == current))], null, null, RackSettings.None);
 
+    private static PlatformWait Break(Discipline lift = Discipline.Bench) =>
+        new(PlatformWaitKind.Break, lift, null, Now.AddSeconds(582), Now.AddSeconds(402));
+
+    private static PlatformWait BeforeSession(int? session) =>
+        new(PlatformWaitKind.BeforeSession, Discipline.Squat, session, Now.AddHours(16), Now.AddHours(16).AddMinutes(-3));
+
     private static DisplayState State(DisplayLifter? current, AttemptClock? clock = null, DisplayMark? mark = null) =>
-        new("Bikarmót", 1, current, false, clock, new DisplayNextLifter(2, "Tinna Rúnarsdóttir", "f", 265m), mark, null, Now, [], [Discipline.Squat, Discipline.Bench, Discipline.Deadlift], true, []);
+        new("Bikarmót", 1, current, false, clock, new DisplayNextLifter(2, "Tinna Rúnarsdóttir", "f", 265m), mark, null, Now, [], [Discipline.Squat, Discipline.Bench, Discipline.Deadlift], true, [], Wait: null);
 
     private IRenderedComponent<AudienceDisplayPage> Render() =>
         _context.Render<AudienceDisplayPage>(p => p.Add(c => c.Key, DisplayApi.Key));

@@ -402,6 +402,26 @@ public sealed class LoadersDisplayPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".ld-message").TextContent.ShouldBe("Þessi tengill virkar ekki lengur."), Patience);
     }
 
+    [Fact]
+    public void IsUnchangedDuringAWait()
+    {
+        // Arrange
+        IRenderedComponent<LoadersDisplayPage> cut = Render();
+        DisplayState state = State(Lifter("Fannar Gíslason", 132.5m, Discipline.Bench, RackSettings.None with { BenchRackHeight = 7 }));
+        _api.Push(state);
+        cut.WaitForAssertion(() => cut.Markup.ShouldContain("Fannar Gíslason"), Patience);
+        string before = cut.Markup;
+        PlatformWait wait = new(PlatformWaitKind.Break, Discipline.Bench, null, Now.AddSeconds(582), Now.AddSeconds(402));
+
+        // Act
+        _api.Push(State(Lifter("Máni Mátulegur", 140m, Discipline.Bench, RackSettings.None)) with { Wait = wait });
+        cut.WaitForAssertion(() => cut.Markup.ShouldNotBe(before), Patience);
+        _api.Push(state with { Wait = wait });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Markup.ShouldBe(before), Patience);
+    }
+
     private static List<(string Label, string Value)> Settings(IRenderedComponent<LoadersDisplayPage> cut) =>
         [.. cut.FindAll(".ld-set > div").Select(d => (d.QuerySelector("span")!.TextContent, d.QuerySelector("b")!.TextContent))];
 
@@ -409,7 +429,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
         new(1, name, "m", "Breiðablik", "BRE", null, "83", discipline, 1, weight, [new DisplayAttemptMark(1, null, true), new DisplayAttemptMark(2, null, false), new DisplayAttemptMark(3, null, false)], null, null, settings);
 
     private static DisplayState State(DisplayLifter? current, IReadOnlyList<DisplayUpcomingLifter>? upcoming = null) =>
-        new("Bikarmót", 1, current, false, null, new DisplayNextLifter(5, "Hákon Leifsson", "m", 205m), null, null, Now, upcoming ?? [new DisplayUpcomingLifter(5, "Hákon Leifsson", "m", 205m, Discipline.Squat, RackSettings.None)], [Discipline.Squat, Discipline.Bench, Discipline.Deadlift], true, []);
+        new("Bikarmót", 1, current, false, null, new DisplayNextLifter(5, "Hákon Leifsson", "m", 205m), null, null, Now, upcoming ?? [new DisplayUpcomingLifter(5, "Hákon Leifsson", "m", 205m, Discipline.Squat, RackSettings.None)], [Discipline.Squat, Discipline.Bench, Discipline.Deadlift], true, [], Wait: null);
 
     private IRenderedComponent<LoadersDisplayPage> Render() =>
         _context.Render<LoadersDisplayPage>(p => p.Add(c => c.Key, DisplayApi.Key));

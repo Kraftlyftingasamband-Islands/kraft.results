@@ -29,11 +29,15 @@
         }
         else if (Verdict is DisplayMark mark)
         {
-            @Screen(mark.Lifter, mark.Good ? "sb-top--good" : "sb-top--bad", mark.Good ? DisplayText.GoodLift : DisplayText.FailedLift, isVerdict: true)
+            @Screen(Band(mark.Lifter, mark.Good ? "sb-top--good" : "sb-top--bad", mark.Good ? DisplayText.GoodLift : DisplayText.FailedLift, isVerdict: true), isVerdict: true)
+        }
+        else if (OperatorText.Ongoing(_state.Wait, ServerNow) is PlatformWait wait)
+        {
+            @Screen(WaitBand(wait), isVerdict: false)
         }
         else if (_state.Current is DisplayLifter current)
         {
-            @Screen(current, null, null, isVerdict: false)
+            @Screen(Band(current, null, null, isVerdict: false), isVerdict: false)
         }
         else
         {
@@ -64,8 +68,10 @@
     // The white or red band after a mark, for as long as the audience screen shows it.
     private DisplayMark? Verdict => _verdict is not null && _state?.Clock is null && TimeProvider.GetUtcNow() < _verdictUntil ? _verdict : null;
 
+    private DateTime ServerNow => TimeProvider.GetUtcNow().UtcDateTime + _serverOffset;
+
     private TimeSpan Remaining =>
-        _state?.Clock is AttemptClock clock ? clock.StartedAt + Minute - (clock.StoppedAt ?? TimeProvider.GetUtcNow().UtcDateTime + _serverOffset) : Minute;
+        _state?.Clock is AttemptClock clock ? clock.StartedAt + Minute - (clock.StoppedAt ?? ServerNow) : Minute;
 
     public void Dispose()
     {
@@ -98,8 +104,8 @@
         return isNext ? "sb-row--next" : null;
     }
 
-    private RenderFragment? NextTag(bool isNext) =>
-        isNext && _state?.Next is DisplayNextLifter next ? @<span class="sb-tag">@DisplayText.Next(next.Gender)</span> : null;
+    private static RenderFragment? NextTag(string? gender) =>
+        gender is null ? null : @<span class="sb-tag">@DisplayText.Next(gender)</span>;
 
     // Rows of a ranking group follow its heading; a one-lift meet has a class column instead of headings.
     private static IEnumerable<(string? Heading, DisplayRow Row)> WithHeadings(IReadOnlyList<DisplayRow> rows, bool headings)
@@ -114,61 +120,79 @@
         }
     }
 
-    private RenderFragment Screen(DisplayLifter lifter, string? variant, string? verdict, bool isVerdict) => __builder =>
+    private RenderFragment WaitBand(PlatformWait wait) => __builder =>
+    {
+        <section class="sb-top sb-wait">
+            <p class="sb-wait-what">@OperatorText.WaitHeading(wait)</p>
+            <p class="sb-wait-time">@OperatorText.WaitTime(wait, ServerNow)</p>
+        </section>
+    };
+
+    private RenderFragment Band(DisplayLifter lifter, string? variant, string? verdict, bool isVerdict) => __builder =>
     {
         DisplayState state = _state!;
         IReadOnlyList<Disc> discs = DiscPlan.ForSide(lifter.Weight);
+        <section class="sb-top @variant">
+            <div class="sb-bar" aria-hidden="true" style="@($"--bar-width:{DisplayFormat.SvgNumber(DiscPlan.Width(discs))}")">
+                <i class="sb-sleeve sb-sleeve--inner"></i>
+                @foreach (Disc disc in discs)
+                {
+                    <i class="sb-disc" style="@($"background:{disc.Color};height:{DisplayFormat.SvgNumber(disc.Height)}em;width:{DisplayFormat.SvgNumber(disc.Width)}em")"></i>
+                }
+                <i class="sb-sleeve"></i>
+            </div>
+            <div class="sb-info">
+                <div class="sb-name @DisplayText.NameSize(lifter.Name)">@lifter.Name</div>
+                <div class="sb-meta">
+                    <span class="sb-club">
+                        @if (lifter.Club is not null)
+                        {
+                            <span class="sb-logo"><ClubLogo Filename="@lifter.ClubLogo" FallbackText="@lifter.ClubShort" Alt="" Size="ClubLogoSize.Small" /></span>
+                            @lifter.Club
+                        }
+                    </span>
+                    <span>@DisplayText.WeightClass(lifter.WeightClass)</span>
+                    <span>@DisplayText.LiftAndRound(lifter.Discipline, lifter.Round)</span>
+                </div>
+                <div class="sb-stake">
+                    @if (!isVerdict && lifter.CurrentRecord is decimal record)
+                    {
+                        <span class="sb-record">@DisplayText.RecordAttempt(record)</span>
+                    }
+                    @if (!isVerdict && lifter.PlaceIfGood is int place)
+                    {
+                        <span class="sb-place">@DisplayText.PlaceIfGood(place)</span>
+                    }
+                </div>
+            </div>
+            <div class="sb-right">
+                <div class="sb-kg">@DisplayFormat.Weight(lifter.Weight)<small>kg</small></div>
+                @if (verdict is not null)
+                {
+                    <div class="sb-verdict">@verdict</div>
+                }
+                else if (!state.IsWaiting)
+                {
+                    <div class="sb-clock">@DisplayFormat.Countdown(Remaining)</div>
+                }
+            </div>
+        </section>
+    };
+
+    private RenderFragment Screen(RenderFragment band, bool isVerdict) => __builder =>
+    {
+        DisplayState state = _state!;
         bool oneLift = state.Disciplines.Count == 1;
-        DisplayLifter? current = isVerdict ? null : state.Current;
-        int? nextId = state.Next?.ParticipationId;
+        bool isWaiting = OperatorText.Ongoing(state.Wait, ServerNow) is not null;
+        DisplayLifter? current = isVerdict || isWaiting ? null : state.Current;
+
+        // During a wait the lifter who goes first is the next one.
+        int? nextId = isWaiting ? state.Current?.ParticipationId : state.Next?.ParticipationId;
+        string? nextGender = isWaiting ? state.Current?.Gender : state.Next?.Gender;
         List<(string? Heading, DisplayRow Row)> lines = [.. WithHeadings(state.Rows, headings: !oneLift)];
         int columns = 3 + (oneLift ? 1 : 0) + state.Disciplines.Count * 3 + 1 + (state.CalcPlaces ? 1 : 0);
         <div class="sb-s">
-            <section class="sb-top @variant">
-                <div class="sb-bar" aria-hidden="true" style="@($"--bar-width:{DisplayFormat.SvgNumber(DiscPlan.Width(discs))}")">
-                    <i class="sb-sleeve sb-sleeve--inner"></i>
-                    @foreach (Disc disc in discs)
-                    {
-                        <i class="sb-disc" style="@($"background:{disc.Color};height:{DisplayFormat.SvgNumber(disc.Height)}em;width:{DisplayFormat.SvgNumber(disc.Width)}em")"></i>
-                    }
-                    <i class="sb-sleeve"></i>
-                </div>
-                <div class="sb-info">
-                    <div class="sb-name @DisplayText.NameSize(lifter.Name)">@lifter.Name</div>
-                    <div class="sb-meta">
-                        <span class="sb-club">
-                            @if (lifter.Club is not null)
-                            {
-                                <span class="sb-logo"><ClubLogo Filename="@lifter.ClubLogo" FallbackText="@lifter.ClubShort" Alt="" Size="ClubLogoSize.Small" /></span>
-                                @lifter.Club
-                            }
-                        </span>
-                        <span>@DisplayText.WeightClass(lifter.WeightClass)</span>
-                        <span>@DisplayText.LiftAndRound(lifter.Discipline, lifter.Round)</span>
-                    </div>
-                    <div class="sb-stake">
-                        @if (!isVerdict && lifter.CurrentRecord is decimal record)
-                        {
-                            <span class="sb-record">@DisplayText.RecordAttempt(record)</span>
-                        }
-                        @if (!isVerdict && lifter.PlaceIfGood is int place)
-                        {
-                            <span class="sb-place">@DisplayText.PlaceIfGood(place)</span>
-                        }
-                    </div>
-                </div>
-                <div class="sb-right">
-                    <div class="sb-kg">@DisplayFormat.Weight(lifter.Weight)<small>kg</small></div>
-                    @if (verdict is not null)
-                    {
-                        <div class="sb-verdict">@verdict</div>
-                    }
-                    else if (!state.IsWaiting)
-                    {
-                        <div class="sb-clock">@DisplayFormat.Countdown(Remaining)</div>
-                    }
-                </div>
-            </section>
+            @band
             @if (lines.Count > 0)
             {
                 <section class="sb-board">
@@ -211,7 +235,7 @@
                                 }
                                 <tr class="@RowClass(isCurrent, isNext)">
                                     <td class="sb-l">@row.Lot</td>
-                                    <td class="sb-l sb-nm">@row.Name@NextTag(isNext)</td>
+                                    <td class="sb-l sb-nm">@row.Name@NextTag(isNext ? nextGender : null)</td>
                                     <td class="sb-l">@row.ClubShort</td>
                                     @if (oneLift)
                                     {
@@ -294,7 +318,7 @@
         {
             while (await ticker.WaitForNextTickAsync())
             {
-                if (_state?.Clock is not null || _verdict is not null)
+                if (_state?.Clock is not null || _state?.Wait is not null || _verdict is not null)
                 {
                     if (_verdict is not null && Verdict is null)
                     {

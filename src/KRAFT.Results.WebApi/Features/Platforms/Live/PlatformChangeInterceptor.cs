@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace KRAFT.Results.WebApi.Features.Platforms.Live;
 
-// Raises the platform signal for each meet whose platforms, participations, attempts or requested weights a committed
-// save changed.
+// Raises the platform signal for each meet whose platforms, sessions, groups, participations, attempts or requested
+// weights a committed save changed.
 internal sealed class PlatformChangeInterceptor(PlatformChangeSignal signal) : CommittedChangeInterceptor
 {
     protected override void Note(DbContext context, EntityEntry entry)
@@ -17,6 +17,12 @@ internal sealed class PlatformChangeInterceptor(PlatformChangeSignal signal) : C
         {
             case Platform platform:
                 NoteMeet(platform.MeetId);
+                break;
+            case LiftingSession session:
+                NoteMeet(session.MeetId);
+                break;
+            case LiftingGroup group:
+                NoteMeet(group.MeetId);
                 break;
             case Participation participation:
                 NoteMeet(participation.MeetId);

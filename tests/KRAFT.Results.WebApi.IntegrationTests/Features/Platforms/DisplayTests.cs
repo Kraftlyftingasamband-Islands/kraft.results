@@ -11,6 +11,9 @@ using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
 
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
 using Shouldly;
 
 namespace KRAFT.Results.WebApi.IntegrationTests.Features.Platforms;
@@ -479,6 +482,132 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         warmup.LiftsLeft.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task Get_GivesTheBreak_WithTheLiftingGroupsOpeners_AndTheBoard()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 55m, 120m]]);
+        string key = await KeyAsync(meet);
+        await MarkTimesAsync(meet, 6);
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        PlatformWait wait = state.Wait.ShouldNotBeNull();
+        (wait.Kind, wait.Lift).ShouldBe((PlatformWaitKind.Break, Discipline.Bench));
+        wait.Until.ShouldBe(state.LastMark.ShouldNotBeNull().JudgedAt.AddMinutes(20));
+        state.Current.ShouldNotBeNull().Weight.ShouldBe(55m);
+        WarmupOpeners openers = state.Warmup.ShouldNotBeNull().Openers.ShouldNotBeNull();
+        (openers.GroupNumber, openers.Discipline).ShouldBe((1, Discipline.Bench));
+        openers.Lifters.Select(l => l.Weight).ShouldBe([55m, 60m]);
+        state.Rows.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Get_GivesTheBreakAndTheBoard_WhenNobodyHasAnOpenerYet()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m]]);
+        string key = await KeyAsync(meet);
+        await MarkTimesAsync(meet, 3);
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        state.Current.ShouldBeNull();
+        state.Wait.ShouldNotBeNull();
+        state.Warmup.ShouldNotBeNull().Openers.ShouldNotBeNull().Lifters.ShouldHaveSingleItem().Weight.ShouldBeNull();
+        state.Rows.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task Get_GivesTheStartBeforeASession_WithoutABoardBeforeTheFirstMark()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        DateOnly day = await TypeStartAsync(meet, new TimeOnly(9, 0));
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        PlatformWait wait = state.Wait.ShouldNotBeNull();
+        (wait.Kind, wait.Until).ShouldBe((PlatformWaitKind.BeforeSession, day.ToDateTime(new TimeOnly(11, 0))));
+        state.Warmup.ShouldNotBeNull().Openers.ShouldNotBeNull();
+        state.Rows.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Get_GivesNoWaitAndNoOpeners_OnceTheBarIsReady()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        await TypeStartAsync(meet, new TimeOnly(9, 0));
+        PlatformState platform = (await _operator.GetFromJsonAsync<PlatformState>($"/meets/{meet}/platforms/1/", CancellationToken.None))!;
+        (await PostAsync(meet, "bar-ready", new LiftCommand(platform.Current!.ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        state.Wait.ShouldBeNull();
+        state.Warmup.ShouldNotBeNull().Openers.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Stream_SendsTheNewWait_WhenTheSessionsStartChanges()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        DateOnly day = await TypeStartAsync(meet, new TimeOnly(9, 0));
+        await using DisplayStream stream = await DisplayStream.OpenAsync(_anonymous, key);
+        await stream.NextAsync();
+
+        // Act
+        await TypeStartAsync(meet, new TimeOnly(10, 0));
+        DisplayState changed = (await stream.NextAsync()).ShouldNotBeNull();
+
+        // Assert
+        changed.Wait.ShouldNotBeNull().Until.ShouldBe(day.ToDateTime(new TimeOnly(12, 0)));
+    }
+
+    [Fact]
+    public async Task Stream_SendsTheState_OnTheFirstWakeUpOfANewDay()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        DateOnly today = NominationTestApi.Today;
+        await PreparationTestApi.MoveMeetAsync(_admin, meet, today, today.AddDays(1));
+        PreparationSession session = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[0];
+        (await PreparationTestApi.ChangeSessionAsync(_operator, meet, session.SessionId, today.AddDays(1), new TimeOnly(9, 0))).EnsureSuccessStatusCode();
+        ManualTimeProvider clock = new();
+        clock.Advance(new DateTimeOffset(today.ToDateTime(new TimeOnly(23, 59, 55), DateTimeKind.Utc)) - clock.GetUtcNow());
+        await using WebApplicationFactory<Program> factory = fixture.Factory!.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using HttpClient client = factory.CreateClient();
+        await using DisplayStream stream = await DisplayStream.OpenAsync(client, key);
+        DisplayState first = (await stream.NextAsync()).ShouldNotBeNull();
+
+        // Act
+        Task<DisplayState?> next = stream.NextAsync();
+
+        while (!next.IsCompleted)
+        {
+            clock.Advance(TimeSpan.FromSeconds(10));
+            await Task.Delay(50, CancellationToken.None);
+        }
+
+        // Assert
+        first.Wait.ShouldBeNull();
+        (await next).ShouldNotBeNull().Wait.ShouldNotBeNull().Kind.ShouldBe(PlatformWaitKind.BeforeSession);
+    }
+
     // Null when the stream ended.
     private static async Task<DisplayState?> NextStateAsync(IAsyncEnumerator<SseItem<string>> events)
     {
@@ -529,6 +658,21 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         PlatformState state = (await _operator.GetFromJsonAsync<PlatformState>($"/meets/{meet}/platforms/1/", CancellationToken.None))!;
         MarkLiftCommand command = new(state.Current!.ParticipationId, state.Position!.Discipline, state.Position.Round, good);
         (await _operator.PostAsJsonAsync($"/meets/{meet}/platforms/1/marks", command, CancellationToken.None)).EnsureSuccessStatusCode();
+    }
+
+    private async Task MarkTimesAsync(string meet, int times)
+    {
+        for (int i = 0; i < times; i++)
+        {
+            await MarkCurrentAsync(meet, good: true);
+        }
+    }
+
+    private async Task<DateOnly> TypeStartAsync(string meet, TimeOnly weighInFrom)
+    {
+        PreparationSession session = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[0];
+        (await PreparationTestApi.ChangeSessionAsync(_operator, meet, session.SessionId, session.Day, weighInFrom)).EnsureSuccessStatusCode();
+        return session.Day;
     }
 
     private Task<(string Meet, List<LiveLifter> Lifters)> RunningMeetAsync(decimal[][] openers) =>

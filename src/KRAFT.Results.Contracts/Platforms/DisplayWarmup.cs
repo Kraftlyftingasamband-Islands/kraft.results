@@ -5,7 +5,7 @@ namespace KRAFT.Results.Contracts.Platforms;
 // the current group's openers for its next lift; null otherwise and after the group's last lift. NextGroup: the group
 // that lifts next on the platform, null when none does. LiftsLeft counts every lift left before NextGroup starts, the
 // current one included. LiftsUntilLock is set while the next group's openers lock by the count of lifts and 3 or fewer
-// lifts remain until they do.
+// lifts remain until they do. Openers: while the platform waits, the lifting group's openers for the lift.
 public sealed record class DisplayWarmup(
     int GroupNumber,
     Discipline Discipline,
@@ -16,4 +16,5 @@ public sealed record class DisplayWarmup(
     WarmupOpeners? NextGroup,
     int LiftsLeft,
     int? LiftsUntilLock,
-    bool IsSingleLift);
+    bool IsSingleLift,
+    WarmupOpeners? Openers);

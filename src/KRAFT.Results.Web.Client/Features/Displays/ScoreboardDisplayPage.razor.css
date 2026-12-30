@@ -65,6 +65,25 @@
     min-height: 0;
 }
 
+/* The break or the wait before a session takes the lifter's place in the band. */
+.sb-top.sb-wait {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-left: 3.5em;
+}
+
+.sb-wait-what {
+    margin: 0;
+    font: 700 5.4em/1.1 var(--font-heading);
+    letter-spacing: -0.02em;
+}
+
+.sb-wait-time {
+    margin: 0;
+    font: 700 16em/0.9 var(--font-heading);
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+}
+
 .sb-top--good {
     --fg: var(--color-text);
     --soft: var(--color-text-secondary);

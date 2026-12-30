@@ -231,7 +231,99 @@ public sealed class ScoreboardDisplayPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".sb-message").TextContent.ShouldBe("Þessi tengill virkar ekki lengur."), Patience);
     }
 
+    [Fact]
+    public void ShowsTheBreakInTheTopBand_AndTintsWhoLiftsFirst()
+    {
+        // Arrange
+        IRenderedComponent<ScoreboardDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(Birkir()) with { Wait = Break() });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".sb-wait-what").TextContent.ShouldBe("Hlé, bekkpressa hefst eftir"), Patience);
+        cut.Find(".sb-wait-time").TextContent.ShouldBe("9:42");
+        cut.FindAll(".sb-name").ShouldBeEmpty();
+        cut.FindAll(".sb-row--current").ShouldBeEmpty();
+        cut.FindAll(".sb-row--next").ShouldHaveSingleItem().QuerySelector(".sb-nm")!.TextContent.ShouldBe("Birkir HaukssonNæstur");
+    }
+
+    [Theory]
+    [InlineData(2, "Mótshluti 2, keppni hefst kl.")]
+    [InlineData(null, "Keppni hefst kl.")]
+    public void ShowsTheStartBeforeASession_WithoutABoardBeforeTheFirstMark(int? session, string heading)
+    {
+        // Arrange
+        IRenderedComponent<ScoreboardDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(Birkir()) with { Wait = BeforeSession(session), Rows = [] });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".sb-wait-what").TextContent.ShouldBe(heading), Patience);
+        cut.Find(".sb-wait-time").TextContent.ShouldBe("16:00");
+        cut.FindAll(".sb-board").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ListsTheGroupWithoutATint_WhenNobodyHasAnOpenerYet()
+    {
+        // Arrange
+        IRenderedComponent<ScoreboardDisplayPage> cut = Render();
+
+        // Act
+        _api.Push(State(null) with { Wait = Break(), Next = null });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".sb-board tbody tr:not(.sb-class)").Count.ShouldBe(3), Patience);
+        cut.Find(".sb-wait-time").TextContent.ShouldBe("9:42");
+        cut.FindAll(".sb-row--next").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void GoesBackToTheFirstLifter_WhenTheWaitRunsOut()
+    {
+        // Arrange
+        IRenderedComponent<ScoreboardDisplayPage> cut = Render();
+        _api.Push(State(Birkir()) with { Wait = Break(), IsWaiting = true });
+        cut.WaitForAssertion(() => cut.Find(".sb-wait-time"), Patience);
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(582));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".sb-name").TextContent.ShouldBe("Birkir Hauksson"), Patience);
+        cut.FindAll(".sb-wait-time").ShouldBeEmpty();
+        cut.FindAll(".sb-clock").ShouldBeEmpty();
+        cut.Find(".sb-row--current .sb-nm").TextContent.ShouldBe("Birkir Hauksson");
+        cut.Find(".sb-row--next .sb-nm").TextContent.ShouldStartWith("Nökkvi Rúnarsson");
+    }
+
+    [Fact]
+    public void ShowsTheVerdictFirst_ThenTheWait()
+    {
+        // Arrange
+        IRenderedComponent<ScoreboardDisplayPage> cut = Render();
+        _api.Push(State(Birkir()));
+        cut.WaitForAssertion(() => cut.Find(".sb-name"), Patience);
+        _api.Push(State(Birkir(), mark: new DisplayMark(Nokkvi(), true, Now)) with { Wait = Break() });
+        cut.WaitForAssertion(() => cut.Find(".sb-top--good"), Patience);
+        cut.Find(".sb-row--next .sb-nm").TextContent.ShouldStartWith("Birkir Hauksson");
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".sb-wait-time").TextContent.ShouldBe("9:37"), Patience);
+    }
+
     private static DisplayRowAttempt Bench(short round, decimal? weight, bool? good) => new(Discipline.Bench, round, weight, good);
+
+    private static PlatformWait Break(Discipline lift = Discipline.Bench) =>
+        new(PlatformWaitKind.Break, lift, null, Now.AddSeconds(582), Now.AddSeconds(402));
+
+    private static PlatformWait BeforeSession(int? session) =>
+        new(PlatformWaitKind.BeforeSession, Discipline.Squat, session, Now.AddHours(16), Now.AddHours(16).AddMinutes(-3));
 
     private static IReadOnlyList<DisplayAttemptMark> Marks(bool?[] marks, int? current) =>
         [.. marks.Select((m, i) => new DisplayAttemptMark((short)(i + 1), m, i + 1 == current))];
@@ -268,7 +360,8 @@ public sealed class ScoreboardDisplayPageTests : IDisposable
                 new(1, 1, "Andri Steinarsson", "m", "KFR", "83", "open", Attempts([215m, 225m, -232.5m], [140m, 147.5m, null], [240m, null, null], [true, null, null]), 612.5m, 1),
                 new(2, 2, "Birkir Hauksson", "m", "BRE", "83", "open", Attempts([205m, 215m, 220m], [135m, 142.5m, 145m], [245m, 262.5m, null], [true, null, null]), 610m, 2),
                 new(10, 10, "Nökkvi Rúnarsson", "m", "BRE", "93", "open", Attempts([220m, 230m, -237.5m], [145m, 150m, -155m], [255m, 265m, null], [true, null, null]), 0m, 0),
-            ]);
+            ],
+            Wait: null);
 
     private IRenderedComponent<ScoreboardDisplayPage> Render() =>
         _context.Render<ScoreboardDisplayPage>(p => p.Add(c => c.Key, DisplayApi.Key));

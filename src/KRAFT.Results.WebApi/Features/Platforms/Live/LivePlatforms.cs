@@ -47,10 +47,14 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
             .Where(g => g.LiftingGroupId == participation.LiftingGroupId)
             .Select(g => g.LiftingSessionId)
             .FirstAsync(cancellationToken);
-        MeetTimetable timetable = await MeetTimetable.LoadAsync(dbContext, key.Meet.MeetId, key.Meet.Category.GetDisciplines().Count, cancellationToken);
-
-        return timetable.For(sessionId)?.StartsAt;
+        return await StartOfAsync(key, sessionId, cancellationToken);
     }
+
+    // The start a platform's state may wait for; the timetable is loaded only before a session's first lift.
+    internal async Task<DateTime?> AwaitedStartAsync(LivePlatform live, CancellationToken cancellationToken) =>
+        live.SessionBeforeItsFirstLift is int sessionId
+            ? await StartOfAsync(live.Key, sessionId, cancellationToken)
+            : null;
 
     // Tracked for a command, so the participation and platform it changes are saved with it.
     internal async Task<LivePlatform> LoadAsync(LivePlatformKey key, bool track, CancellationToken cancellationToken)
@@ -76,9 +80,10 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
         List<LiftingGroup> platformGroups = await groups
             .Where(g => g.PlatformId == key.PlatformId)
             .ToListAsync(cancellationToken);
-        Dictionary<int, int> sessionNumbers = await dbContext.Set<LiftingSession>()
+        Dictionary<int, LiftingSession> sessions = await dbContext.Set<LiftingSession>()
+            .AsNoTracking()
             .Where(s => s.MeetId == key.Meet.MeetId)
-            .ToDictionaryAsync(s => s.LiftingSessionId, s => s.Number, cancellationToken);
+            .ToDictionaryAsync(s => s.LiftingSessionId, cancellationToken);
         List<int> groupIds = [.. platformGroups.Select(g => g.LiftingGroupId)];
         List<Participation> lifters = await participations
             .Where(p => p.MeetId == key.Meet.MeetId && p.LiftingGroupId != null && groupIds.Contains(p.LiftingGroupId.Value))
@@ -87,6 +92,13 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
         IQueryable<PlatformAction> actions = dbContext.Set<PlatformAction>().Where(a => a.PlatformId == key.PlatformId);
         List<PlatformAction> platformActions = await (track ? actions : actions.AsNoTracking()).ToListAsync(cancellationToken);
 
-        return new LivePlatform(key, platform, platformGroups, sessionNumbers, lifters, platformActions);
+        return new LivePlatform(key, platform, platformGroups, sessions, lifters, platformActions);
+    }
+
+    private async Task<DateTime?> StartOfAsync(LivePlatformKey key, int sessionId, CancellationToken cancellationToken)
+    {
+        MeetTimetable timetable = await MeetTimetable.LoadAsync(dbContext, key.Meet.MeetId, key.Meet.Category.GetDisciplines().Count, cancellationToken);
+
+        return timetable.For(sessionId)?.StartsAt;
     }
 }
