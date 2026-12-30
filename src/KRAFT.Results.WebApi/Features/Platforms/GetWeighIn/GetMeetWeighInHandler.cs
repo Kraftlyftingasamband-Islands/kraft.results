@@ -16,8 +16,6 @@ namespace KRAFT.Results.WebApi.Features.Platforms.GetWeighIn;
 // weights.
 internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpContextService httpContextService, TimeProvider timeProvider)
 {
-    private const short OpeningRound = 1;
-
     public async Task<Result<MeetWeighIn>> Handle(string slug, CancellationToken cancellationToken)
     {
         Result<PreparationMeet> meetResult = await PreparationMeet.FindAsync(dbContext, httpContextService, timeProvider, slug, cancellationToken);
@@ -30,6 +28,9 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
         PreparationMeet meet = meetResult.FromResult();
         IReadOnlyList<Discipline> contested = meet.Meet.Category.GetDisciplines();
 
+        PlatformStart start = await PlatformStart.LoadAsync(dbContext, meet, cancellationToken);
+        bool isOngoing = meet.Meet.Days.IsOngoingOn(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime));
+
         GroupedLifters lifters = await PreparationLifters.ReadGroupedAsync(dbContext, meet.MeetId, cancellationToken);
 
         List<WeighedRow> weighed = await dbContext.Set<Participation>()
@@ -38,7 +39,8 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
                 p.AthleteId,
                 p.ParticipationId,
                 p.Weight,
-                p.RequestedWeights.Where(r => r.Round == OpeningRound).Select(r => new Opener(r.Discipline, r.Weight)).ToList()))
+                p.RequestedWeights.Where(r => r.Round == PlatformStart.OpeningRound).Select(r => new Opener(r.Discipline, r.Weight)).ToList(),
+                p.Attempts.Where(a => a.Round == PlatformStart.OpeningRound).Select(a => a.Discipline).ToList()))
             .ToListAsync(cancellationToken);
 
         Dictionary<int, string> registeredClassByAthlete = await dbContext.ActiveNominations()
@@ -48,10 +50,26 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
 
         Dictionary<int, WeighedRow> weighedByAthlete = weighed.ToDictionary(w => w.AthleteId);
 
+        WeighInLifter ToLifter(PreparationLifterRow lifter)
+        {
+            WeighedRow? row = weighedByAthlete.GetValueOrDefault(lifter.AthleteId);
+            List<Opener> openers = row is null ? [] : [.. row.Openers.Where(o => contested.Contains(o.Discipline)).OrderBy(o => o.Discipline)];
+
+            return new WeighInLifter(
+                lifter.Slug,
+                lifter.Name,
+                lifter.LotNo,
+                lifter.Class.Label,
+                registeredClassByAthlete.GetValueOrDefault(lifter.AthleteId),
+                row?.ParticipationId,
+                row?.BodyWeight.Value,
+                openers,
+                start.LockedOpeners(lifter.LiftingGroupId, openers.Select(o => o.Discipline), row?.Lifted ?? []),
+                isOngoing ? start.StartedPlatform(lifter.LiftingGroupId) : null);
+        }
+
         List<WeighInLifter> ToLifters(IEnumerable<PreparationLifterRow> rows) =>
-            rows
-                .Select(l => ToLifter(l, weighedByAthlete.GetValueOrDefault(l.AthleteId), registeredClassByAthlete.GetValueOrDefault(l.AthleteId), contested))
-                .ToList();
+            [.. rows.Select(ToLifter)];
 
         return new MeetWeighIn(
             meet.Meet.Title,
@@ -60,16 +78,5 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
             ToLifters(lifters.Unplaced));
     }
 
-    private static WeighInLifter ToLifter(PreparationLifterRow lifter, WeighedRow? weighed, string? registeredClass, IReadOnlyList<Discipline> contested) =>
-        new(
-            lifter.Slug,
-            lifter.Name,
-            lifter.LotNo,
-            lifter.Class.Label,
-            registeredClass,
-            weighed?.ParticipationId,
-            weighed?.BodyWeight.Value,
-            weighed is null ? [] : [.. weighed.Openers.Where(o => contested.Contains(o.Discipline)).OrderBy(o => o.Discipline)]);
-
-    private sealed record class WeighedRow(int AthleteId, int ParticipationId, BodyWeight BodyWeight, List<Opener> Openers);
+    private sealed record class WeighedRow(int AthleteId, int ParticipationId, BodyWeight BodyWeight, List<Opener> Openers, List<Discipline> Lifted);
 }

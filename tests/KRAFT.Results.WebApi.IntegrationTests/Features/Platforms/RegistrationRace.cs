@@ -72,7 +72,7 @@ internal static class RegistrationRace
     }
 
     // Returns once another request waits for a lock the given context's transaction holds.
-    private static async Task WaitUntilBlockingAsync(ResultsDbContext dbContext)
+    internal static async Task WaitUntilBlockingAsync(ResultsDbContext dbContext)
     {
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
 

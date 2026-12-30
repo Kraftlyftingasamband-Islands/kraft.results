@@ -514,6 +514,165 @@ public sealed class WeighInPartTests : IDisposable
         cut.FindAll("form .wi-hints kbd").Select(k => k.TextContent).ShouldBe(["Enter", "Shift", "Enter", "Ctrl", "Enter"]);
     }
 
+    [Fact]
+    public void ShowsLockedOpenersAsText_WithTheRestAsFields()
+    {
+        // Arrange
+        _api.Current = OneGroup(Locked("a", "Ari", platform: 2, [Discipline.Squat, Discipline.Bench], new Opener(Discipline.Squat, 120m), new Opener(Discipline.Bench, 62.25m)));
+
+        // Act
+        IRenderedComponent<WeighInPart> cut = RenderBreyta("Ari");
+
+        // Assert
+        LockedTexts(cut).ShouldBe([("Hnébeygja, opnun", "120,0"), ("Bekkpressa, opnun", "62,25")]);
+        FieldLabels(cut).ShouldBe(["Líkamsþyngd", "Réttstöðulyfta, opnun"]);
+        cut.Find("form .wi-started").TextContent.ShouldBe("Keppni er hafin á pallinum. Skráðri opnun er breytt á síðunni Pallur 2.");
+        IElement link = cut.Find("form .wi-started a");
+        link.TextContent.ShouldBe("Pallur 2");
+        link.GetAttribute("href").ShouldBe("/meets/test-meet/platforms/2");
+    }
+
+    [Fact]
+    public void ShowsNoLineAboutThePlatform_WhenOpenersAreLockedWithoutOne()
+    {
+        // Arrange
+        _api.Current = OneGroup(Locked("a", "Ari", platform: null, [Discipline.Squat], new Opener(Discipline.Squat, 120m), new Opener(Discipline.Bench, 60m)));
+
+        // Act
+        IRenderedComponent<WeighInPart> cut = RenderBreyta("Ari");
+
+        // Assert
+        LockedTexts(cut).ShouldBe([("Hnébeygja, opnun", "120,0")]);
+        Field(cut, "Bekkpressa, opnun").GetAttribute("value").ShouldBe("60,0");
+        cut.FindAll(".wi-started").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsNoLineAboutThePlatform_WhenNoOpenerIsLockedOnAStartedOne()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1) with { StartedPlatform = 1 });
+
+        // Act
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+
+        // Assert
+        cut.FindAll(".wi-started").ShouldBeEmpty();
+        FieldLabels(cut).Count.ShouldBe(4);
+    }
+
+    [Fact]
+    public void LeavesLockedOpenersOutOfTheRequest()
+    {
+        // Arrange
+        _api.Current = OneGroup(Locked("a", "Ari", platform: 1, [Discipline.Squat, Discipline.Bench], new Opener(Discipline.Squat, 120m), new Opener(Discipline.Bench, 60m)));
+        IRenderedComponent<WeighInPart> cut = RenderBreyta("Ari");
+        Field(cut, "Réttstöðulyfta, opnun").Change("150");
+
+        // Act
+        Save(cut, "81,5");
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Saved.ShouldHaveSingleItem());
+        _api.Saved[0].Command.BodyWeight.ShouldBe(81.5m);
+        _api.Saved[0].Command.Openers.ShouldBe([new Opener(Discipline.Deadlift, 150m)]);
+    }
+
+    [Fact]
+    public void ShowsWhatIsLockedAndKeepsTheRestAsTyped_WhenLiftingStartedWhileTheFormWasOpen()
+    {
+        // Arrange
+        IRenderedComponent<WeighInPart> cut = RefusedAsLocked(readFails: false);
+
+        // Assert
+        cut.WaitForAssertion(() => LockedTexts(cut).ShouldBe([("Hnébeygja, opnun", "120,0"), ("Bekkpressa, opnun", "60,0")]));
+        cut.Find("form .wi-started a").GetAttribute("href").ShouldBe("/meets/test-meet/platforms/1");
+        Field(cut, "Líkamsþyngd").GetAttribute("value").ShouldBe("81,5");
+        Field(cut, "Réttstöðulyfta, opnun").GetAttribute("value").ShouldBe("150");
+        ShouldBeAboveTheButtons(cut);
+        cut.Find("[role=alert]").TextContent.ShouldBe("Keppni hófst á meðan formið var opið. Skráðar opnanir héldust óbreyttar og ekkert var vistað.");
+        FocusCalls().ShouldBe([("focusField", "BodyWeight"), ("focusField", "BodyWeight")]);
+    }
+
+    [Fact]
+    public void SavesWithoutTheLockedOpeners_WhenSavedAgainAfterTheyLocked()
+    {
+        // Arrange
+        IRenderedComponent<WeighInPart> cut = RefusedAsLocked(readFails: false);
+        cut.WaitForAssertion(() => LockedTexts(cut).Count.ShouldBe(2));
+        _api.SaveError = null;
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("form").ShouldBeEmpty());
+        WeighInCommand command = _api.Saved.ShouldHaveSingleItem().Command;
+        command.BodyWeight.ShouldBe(81.5m);
+        command.Openers.ShouldBe([new Opener(Discipline.Deadlift, 150m)]);
+    }
+
+    [Fact]
+    public void KeepsTheFormAndTheMessage_WhenTheLifterCannotBeReadAfterTheOpenersLocked()
+    {
+        // Arrange
+        IRenderedComponent<WeighInPart> cut = RefusedAsLocked(readFails: true);
+
+        // Assert
+        ShouldBeAboveTheButtons(cut);
+        cut.Find("[role=alert]").TextContent.ShouldStartWith("Keppni hófst á meðan formið var opið.");
+        Field(cut, "Hnébeygja, opnun").GetAttribute("value").ShouldBe("125");
+        Field(cut, "Líkamsþyngd").GetAttribute("value").ShouldBe("81,5");
+
+        // Act: the next save is refused the same way, and the list can be read again.
+        _api.LoadFails = false;
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => LockedTexts(cut).Count.ShouldBe(2));
+    }
+
+    [Fact]
+    public void FollowsTheLifterToTheirNewGroup_WhenTheMoveLockedTheOpeners()
+    {
+        // Arrange
+        WeighInLifter free = Locked("a", "Ari", platform: null, [], new Opener(Discipline.Squat, 120m));
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, []), new WeighInGroup(12, 2, [free])], []);
+        IRenderedComponent<WeighInPart> cut = Render();
+        cut.WaitForAssertion(() => GroupButton(cut, "Holl 2"));
+        GroupButton(cut, "Holl 2").Click();
+        RowButton(cut, "Ari").Click();
+        Field(cut, "Hnébeygja, opnun").Change("125");
+        _api.SaveError = ErrorCodes.WeighInOpenersLocked;
+        WeighInLifter moved = free with { LockedOpeners = [Discipline.Squat], StartedPlatform = 1 };
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [moved]), new WeighInGroup(12, 2, [])], []);
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => LockedTexts(cut).ShouldBe([("Hnébeygja, opnun", "120,0")]));
+        GroupButton(cut, "Holl 1").GetAttribute("aria-pressed").ShouldBe("true");
+    }
+
+    [Fact]
+    public void GivesAnOpenerNoLongerLocked_ItsSavedValueInAField()
+    {
+        // Arrange
+        WeighInLifter locked = Locked("a", "Ari", platform: 1, [Discipline.Squat, Discipline.Bench], new Opener(Discipline.Squat, 120m), new Opener(Discipline.Bench, 60m));
+        _api.Current = OneGroup(locked);
+        IRenderedComponent<WeighInPart> cut = RenderBreyta("Ari");
+        _api.SaveError = ErrorCodes.WeighInOpenersLocked;
+        _api.Current = OneGroup(locked with { Openers = [new Opener(Discipline.Squat, 122.5m), new Opener(Discipline.Bench, 60m)], LockedOpeners = [Discipline.Bench], StartedPlatform = null });
+
+        // Act
+        Save(cut, "81,5");
+
+        // Assert
+        cut.WaitForAssertion(() => Field(cut, "Hnébeygja, opnun").GetAttribute("value").ShouldBe("122,5"));
+        LockedTexts(cut).ShouldBe([("Bekkpressa, opnun", "60,0")]);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -525,10 +684,19 @@ public sealed class WeighInPartTests : IDisposable
         Waiting(slug, name, lotNo, "Karlar 83 kg", "83");
 
     private static WeighInLifter Waiting(string slug, string name, int? lotNo, string classLabel, string registeredClass) =>
-        new(slug, name, lotNo, classLabel, registeredClass, null, null, []);
+        new(slug, name, lotNo, classLabel, registeredClass, null, null, [], [], null);
 
     private static WeighInLifter Weighed(string slug, string name, int lotNo, string classLabel, decimal bodyWeight, params Opener[] openers) =>
-        new(slug, name, lotNo, classLabel, null, 100 + lotNo, bodyWeight, openers);
+        new(slug, name, lotNo, classLabel, null, 100 + lotNo, bodyWeight, openers, [], null);
+
+    private static WeighInLifter Locked(string slug, string name, int? platform, Discipline[] locked, params Opener[] openers) =>
+        Weighed(slug, name, 1, "Karlar 83 kg", 80m, openers) with { LockedOpeners = locked, StartedPlatform = platform };
+
+    private static List<(string Label, string Weight)> LockedTexts(IRenderedComponent<WeighInPart> cut) =>
+        [.. cut.FindAll("form .wi-locked").Select(l => (l.QuerySelector("span")!.TextContent, l.QuerySelector("b")!.TextContent))];
+
+    private static List<string?> FieldLabels(IRenderedComponent<WeighInPart> cut) =>
+        [.. cut.FindAll("form input").Select(i => i.GetAttribute("aria-label"))];
 
     private static MeetWeighIn OneGroup(params WeighInLifter[] lifters) =>
         new("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, lifters)], []);
@@ -575,6 +743,33 @@ public sealed class WeighInPartTests : IDisposable
         return cut;
     }
 
+    // Opens the form of a weighed lifter in a group where everyone is weighed.
+    private IRenderedComponent<WeighInPart> RenderBreyta(string name)
+    {
+        IRenderedComponent<WeighInPart> cut = Render();
+        cut.WaitForAssertion(() => RowButton(cut, name));
+        RowButton(cut, name).Click();
+        cut.WaitForAssertion(() => FocusCalls().ShouldNotBeEmpty());
+        return cut;
+    }
+
+    // Ari's form is open with other text in every field when lifting starts, and is then saved and refused.
+    private IRenderedComponent<WeighInPart> RefusedAsLocked(bool readFails)
+    {
+        WeighInLifter free = Locked("a", "Ari", platform: null, [], new Opener(Discipline.Squat, 120m), new Opener(Discipline.Bench, 60m));
+        _api.Current = OneGroup(free);
+        IRenderedComponent<WeighInPart> cut = RenderBreyta("Ari");
+        Field(cut, "Hnébeygja, opnun").Change("125");
+        Field(cut, "Réttstöðulyfta, opnun").Change("150");
+        _api.Current = OneGroup(free with { LockedOpeners = [Discipline.Squat, Discipline.Bench], StartedPlatform = 1 });
+        _api.SaveError = ErrorCodes.WeighInOpenersLocked;
+        _api.LoadFails = readFails;
+
+        Save(cut, "81,5");
+        cut.WaitForAssertion(() => cut.Find("[role=alert]"));
+        return cut;
+    }
+
     private List<(string Function, string? Target)> FocusCalls() =>
         [.. _keys.Invocations.Where(i => i.Identifier.StartsWith("focus", StringComparison.Ordinal)).Select(i => (i.Identifier, i.Arguments.Count > 0 ? (string?)i.Arguments[0] : null))];
 
@@ -586,6 +781,8 @@ public sealed class WeighInPartTests : IDisposable
         internal MeetWeighIn Current { get; set; } = null!;
 
         internal string? SaveError { get; set; }
+
+        internal bool LoadFails { get; set; }
 
         internal Exception? SaveException { get; set; }
 
@@ -600,6 +797,11 @@ public sealed class WeighInPartTests : IDisposable
 
             if (request.Method == HttpMethod.Get && path == "/meets/test-meet/preparation/weigh-in")
             {
+                if (LoadFails)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+                }
+
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(Current) };
             }
 

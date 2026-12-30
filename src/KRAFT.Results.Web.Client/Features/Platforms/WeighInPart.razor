@@ -169,6 +169,15 @@
             <div class="wi-fields">
                 @foreach ((WeighInField field, string label) in Fields)
                 {
+                    if (form.LockedOpener(field) is decimal locked)
+                    {
+                        <div class="wi-locked">
+                            <span>@label</span>
+                            <b>@DisplayFormat.AttemptWeight(locked)</b>
+                        </div>
+                        continue;
+                    }
+
                     bool atFault = _problem?.Field == field;
                     <label>
                         @label
@@ -180,6 +189,10 @@
                             <span id="@MessageId" class="wi-field-error" role="alert">@_problem!.Message</span>
                         }
                     </label>
+                }
+                @if (form.OperatorPlatform is int platform)
+                {
+                    <p class="wi-started">Keppni er hafin á pallinum. Skráðri opnun er breytt á síðunni <a href="/meets/@Slug/platforms/@platform">Pallur @platform</a>.</p>
                 }
             </div>
             @if (_problem is { Field: null })
@@ -284,7 +297,10 @@
         form.Type(field, typed);
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync() => _loadError = await ReadAsync();
+
+    // Reads the list again and returns why that failed, or null. The list read before is kept when it fails.
+    private async Task<string?> ReadAsync()
     {
         try
         {
@@ -293,16 +309,15 @@
             if (response.IsSuccessStatusCode)
             {
                 _weighIn = await response.Content.ReadFromJsonAsync<MeetWeighIn>();
-                _loadError = null;
                 await OnLoaded.InvokeAsync(_weighIn!);
-                return;
+                return null;
             }
 
-            _loadError = PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed);
+            return PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            _loadError = LoadFailed;
+            return LoadFailed;
         }
     }
 
@@ -339,7 +354,19 @@
                 return;
             }
 
-            Refuse(WeighInMessages.ForCode(await EntryText.ReadErrorCodeAsync(response), command.BodyWeight, form.RegisteredClass));
+            string? code = await EntryText.ReadErrorCodeAsync(response);
+
+            if (code == ErrorCodes.WeighInOpenersLocked)
+            {
+                await ReadLocksAsync(form);
+            }
+
+            Refuse(WeighInMessages.ForCode(code, command.BodyWeight, form.RegisteredClass));
+
+            if (code == ErrorCodes.WeighInOpenersLocked)
+            {
+                _focus = ("focusField", [WeighInField.BodyWeight.Name]);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -349,6 +376,26 @@
         {
             _busy = false;
             _answered++;
+        }
+    }
+
+    // Shows what is locked by now. The form stays as it is when the list cannot be read, and the next save tries again.
+    private async Task ReadLocksAsync(WeighInForm form)
+    {
+        if (await ReadAsync() is not null)
+        {
+            return;
+        }
+
+        IEnumerable<(int? GroupId, WeighInLifter Lifter)> lifters = _weighIn!.Groups
+            .SelectMany(g => g.Lifters.Select(l => ((int?)g.GroupId, l)))
+            .Concat(_weighIn.Unplaced.Select(l => ((int?)null, l)));
+
+        foreach ((int? groupId, WeighInLifter lifter) in lifters.Where(l => l.Lifter.AthleteSlug == form.AthleteSlug))
+        {
+            // The form is shown in its lifter's group, which may be the change that locked the openers.
+            _selectedGroupId = groupId;
+            form.Refresh(lifter);
         }
     }
 

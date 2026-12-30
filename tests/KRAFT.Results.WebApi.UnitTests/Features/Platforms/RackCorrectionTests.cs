@@ -45,5 +45,5 @@ public sealed class RackCorrectionTests
     }
 
     private static PlatformAction Action(string before, string after) =>
-        PlatformAction.Create(1, PlatformActionKind.CorrectRack, null, 1, JsonNode.Parse(before), JsonNode.Parse(after), [], "seed", DateTime.UnixEpoch);
+        PlatformAction.Create(1, PlatformActionKind.CorrectRack, null, 1, 1, JsonNode.Parse(before), JsonNode.Parse(after), [], "seed", DateTime.UnixEpoch);
 }

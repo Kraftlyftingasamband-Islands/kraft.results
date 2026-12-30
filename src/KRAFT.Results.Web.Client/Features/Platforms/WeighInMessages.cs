@@ -13,6 +13,7 @@ internal static class WeighInMessages
         "Meets.NoMatchingWeightCategory" => AtBodyWeight(EntryText.NoMatchingWeightCategory),
         "Meets.AthleteAlreadyRegistered" => NoField("Keppandinn var vigtaður í öðrum glugga. Opnaðu vigtunina aftur."),
         ErrorCodes.WeighInOpenerMustBePositive => NoField(WeighInForm.InvalidWeight),
+        ErrorCodes.WeighInOpenersLocked => NoField("Keppni hófst á meðan formið var opið. Skráðar opnanir héldust óbreyttar og ekkert var vistað."),
         ErrorCodes.WeighInLiftNotContested => NoField("Mótið keppir ekki í þessari grein."),
         { } known when known.StartsWith("BodyWeight.", StringComparison.Ordinal) => AtBodyWeight(EntryText.InvalidBodyWeight),
         _ => NoField(PreparationMessages.ForCode(code)),

@@ -66,6 +66,7 @@ public static class ErrorCodes
     public const string WeighInRackSettingUnknown = "WeighIn.RackSettingUnknown";
     public const string WeighInNoteTooLong = "WeighIn.NoteTooLong";
     public const string WeighInDuplicateOpener = "WeighIn.DuplicateOpener";
+    public const string WeighInOpenersLocked = "WeighIn.OpenersLocked";
     public const string ScheduleNotPublished = "Schedule.NotPublished";
     public const string PlatformsMeetNotOngoing = "Platforms.MeetNotOngoing";
     public const string PlatformsNotCurrent = "Platforms.NotCurrent";
