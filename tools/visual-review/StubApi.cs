@@ -785,13 +785,39 @@ app.MapPost("/visual-review/display/{state}", (string state) =>
 });
 
 // "Vigtun": a saved weigh-in answers 204 and is not kept; a body weight above 200 kg answers the registered-class refusal.
-app.MapGet("/meets/visual-review-meet/preparation/weigh-in", () => Fixture("meet-weigh-in.json"));
+// "Vigtun": a saved weigh-in is kept until the stub restarts. A body weight above 200 is refused and keeps nothing.
+System.Text.Json.Nodes.JsonNode meetWeighIn = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meet-weigh-in.json")))!;
+Lock weighInGate = new();
+
+app.MapGet("/meets/visual-review-meet/preparation/weigh-in", () =>
+{
+    lock (weighInGate)
+    {
+        return Results.Text(meetWeighIn.ToJsonString(), "application/json");
+    }
+});
 app.MapPut("/meets/visual-review-meet/preparation/weigh-in/{athleteSlug}", async (string athleteSlug, HttpRequest request) =>
 {
-    using System.Text.Json.JsonDocument body = await System.Text.Json.JsonDocument.ParseAsync(request.Body);
-    return body.RootElement.GetProperty("bodyWeight").GetDecimal() > 200m
-        ? Results.Text("{\"code\":\"Meets.OutsideRegisteredWeightClass\",\"description\":\"Outside the registered class.\"}", "application/json", statusCode: StatusCodes.Status409Conflict)
-        : Results.NoContent();
+    System.Text.Json.Nodes.JsonNode body = (await System.Text.Json.Nodes.JsonNode.ParseAsync(request.Body))!;
+
+    if ((decimal)body["bodyWeight"]! > 200m)
+    {
+        return Results.Text("{\"code\":\"Meets.OutsideRegisteredWeightClass\",\"description\":\"Outside the registered class.\"}", "application/json", statusCode: StatusCodes.Status409Conflict);
+    }
+
+    lock (weighInGate)
+    {
+        System.Text.Json.Nodes.JsonNode lifter = meetWeighIn["groups"]!.AsArray()
+            .SelectMany(g => g!["lifters"]!.AsArray())
+            .Concat(meetWeighIn["unplaced"]!.AsArray())
+            .Single(l => (string?)l!["athleteSlug"] == athleteSlug)!;
+
+        lifter["participationId"] ??= Random.Shared.Next(10_000, 100_000);
+        lifter["bodyWeight"] = body["bodyWeight"]!.DeepClone();
+        lifter["openers"] = body["openers"]!.DeepClone();
+    }
+
+    return Results.NoContent();
 });
 
 // "Statíf": a saved setting is kept until /visual-review/racks/{all|bench|deadlift}, which reads the fixture again and
