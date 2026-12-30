@@ -204,6 +204,25 @@ public sealed class WeighInPartTests : IDisposable
         FocusCalls()[^1].ShouldBe(("focusField", "BodyWeight"));
     }
 
+    [Theory]
+    [InlineData("Ari", "Breyta")]
+    [InlineData("Cecil", "Vigta")]
+    public void OpensThatLifter_WithTheCursorInBodyWeight_WhenARowsButtonIsClicked(string name, string button)
+    {
+        // Arrange
+        _api.Current = OneGroup(Weighed("a", "Ari", 1, "Karlar 83 kg", 80m), Waiting("b", "Bjarni", 2), Waiting("c", "Cecil", 3));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Bjarni");
+        IElement rowButton = RowButton(cut, name);
+        rowButton.TextContent.ShouldBe(button);
+
+        // Act
+        rowButton.Click();
+
+        // Assert
+        OpenName(cut).ShouldBe(name);
+        cut.WaitForAssertion(() => FocusCalls().ShouldBe([("focusField", "BodyWeight"), ("focusField", "BodyWeight")]));
+    }
+
     [Fact]
     public void OpensNoFormAndMovesNoFocus_InAGroupWhereEveryoneIsWeighed()
     {
@@ -353,8 +372,8 @@ public sealed class WeighInPartTests : IDisposable
 
     [Theory]
     [InlineData(ErrorCodes.MeetsOutsideRegisteredWeightClass, "84,30 kg er utan 83 kg flokks")]
-    [InlineData("Meets.NoMatchingWeightCategory", "Enginn þyngdarflokkur passar.")]
-    [InlineData("BodyWeight.MustBePositive", "Ógild líkamsþyngd.")]
+    [InlineData("Meets.NoMatchingWeightCategory", "Enginn þyngdarflokkur passar við þessa líkamsþyngd.")]
+    [InlineData("BodyWeight.MustBePositive", "Ekki gild þyngd")]
     public void ShowsARefusalAboutBodyWeight_UnderBodyWeight(string code, string message)
     {
         // Arrange
@@ -366,8 +385,7 @@ public sealed class WeighInPartTests : IDisposable
         Save(cut, "84,3");
 
         // Assert
-        cut.WaitForAssertion(() => cut.Find(".wi-field-error"));
-        ShouldBeAtFault(cut, "Líkamsþyngd", code == ErrorCodes.MeetsOutsideRegisteredWeightClass ? message : cut.Find(".wi-field-error").TextContent);
+        ShouldBeAtFault(cut, "Líkamsþyngd", message);
         Field(cut, "Líkamsþyngd").GetAttribute("value").ShouldBe("84,3");
     }
 

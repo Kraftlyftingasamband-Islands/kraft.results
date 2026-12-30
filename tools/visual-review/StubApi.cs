@@ -784,7 +784,6 @@ app.MapPost("/visual-review/display/{state}", (string state) =>
     return Results.NoContent();
 });
 
-// "Vigtun": a saved weigh-in answers 204 and is not kept; a body weight above 200 kg answers the registered-class refusal.
 // "Vigtun": a saved weigh-in is kept until the stub restarts. A body weight above 200 is refused and keeps nothing.
 System.Text.Json.Nodes.JsonNode meetWeighIn = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meet-weigh-in.json")))!;
 Lock weighInGate = new();
