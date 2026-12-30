@@ -14,4 +14,6 @@ internal readonly record struct RackSettingNumber
 
     internal static Result<RackSettingNumber> Create(int value) =>
         value is >= Min and <= Max ? new RackSettingNumber(value) : WeighInErrors.RackSettingOutOfRange;
+
+    internal static RackSettingNumber FromStored(int value) => new(value);
 }

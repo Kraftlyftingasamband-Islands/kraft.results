@@ -93,9 +93,10 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
         return participation;
     }
 
-    // Saves the participation with everything added to it, and attaches the registration. False, with nothing saved,
-    // when another request weighed the registration in first.
-    internal async Task<bool> SaveAsync(Participation participation, Nomination? nomination, CancellationToken cancellationToken)
+    // Saves the participation with everything added to it, and attaches the registration. The given rack settings go on
+    // both; without any, the participation gets the registration's. False, with nothing saved, when another request
+    // weighed the registration in first or withdrew it.
+    internal async Task<bool> SaveAsync(Participation participation, Nomination? nomination, LifterRackSettings? settings, CancellationToken cancellationToken)
     {
         if (nomination is null)
         {
@@ -103,18 +104,19 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
             return true;
         }
 
-        if (await SaveAndAttachAsync(participation, nomination.NominationId, cancellationToken))
+        if (await SaveAndAttachAsync(participation, nomination.NominationId, settings, cancellationToken))
         {
             return true;
         }
 
-        _logger.LogWarning("Nomination {NominationId} was weighed in by another request", nomination.NominationId);
+        _logger.LogWarning("Nomination {NominationId} was weighed in or withdrawn by another request", nomination.NominationId);
         return false;
     }
 
-    // The participation and the link are saved together. The conditional update waits for a concurrent weigh-in of the
-    // same registration to commit and then changes no row, so the second admin's participation is rolled back.
-    private Task<bool> SaveAndAttachAsync(Participation participation, int nominationId, CancellationToken cancellationToken)
+    // The participation, the link and the rack settings are saved together. The update lock waits for a concurrent weigh-in
+    // of the same registration, or a change of its settings, to commit; what is then read is current until this commits.
+    // Every writer of the two rows takes the registration first, so they wait for each other in the same order.
+    private Task<bool> SaveAndAttachAsync(Participation participation, int nominationId, LifterRackSettings? settings, CancellationToken cancellationToken)
     {
         IExecutionStrategy strategy = _dbContext.Database.CreateExecutionStrategy();
 
@@ -122,16 +124,19 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
         {
             await using IDbContextTransaction transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            Nomination? registration = await _dbContext.Set<Nomination>()
+                .FromSql($"SELECT * FROM dbo.Nominations WITH (UPDLOCK) WHERE NominationId = {nominationId}")
+                .SingleOrDefaultAsync(cancellationToken);
 
-            int attached = await _dbContext.Set<Nomination>()
-                .Where(NominationQueries.IsRegistration)
-                .Where(n => n.NominationId == nominationId && n.ParticipationId == null)
-                .ExecuteUpdateAsync(n => n.SetProperty(x => x.ParticipationId, participation.ParticipationId), cancellationToken);
-
-            if (attached == 0)
+            if (registration is not { IsActive: true, HasParticipation: false })
             {
                 await transaction.RollbackAsync(cancellationToken);
+
+                if (registration is not null)
+                {
+                    _dbContext.Entry(registration).State = EntityState.Detached;
+                }
+
                 _dbContext.Entry(participation).State = EntityState.Detached;
 
                 foreach (RequestedWeight requested in participation.RequestedWeights)
@@ -141,6 +146,18 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
 
                 return false;
             }
+
+            if (settings is not null)
+            {
+                registration.ChangeRackSettings(settings);
+            }
+
+            participation.ChangeRackSettings(registration.RackSettings, participation.CreatedBy);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            await _dbContext.Set<Nomination>()
+                .Where(n => n.NominationId == nominationId)
+                .ExecuteUpdateAsync(n => n.SetProperty(x => x.ParticipationId, participation.ParticipationId), cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
             return true;

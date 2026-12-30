@@ -56,6 +56,18 @@ internal sealed record class LifterRackSettings(
             Note(settings.BenchNote));
     }
 
+    // Settings already saved on a registration or a participation, taken as they are: the meet's lifts may have changed
+    // since they were checked.
+    internal static LifterRackSettings FromStored(RackSettings stored) =>
+        new(
+            stored.SquatRackHeight is int squatHeight ? RackSettingNumber.FromStored(squatHeight) : null,
+            stored.SquatRackPosition,
+            stored.SquatNote is string squatNote ? RackNote.FromStored(squatNote) : null,
+            stored.BenchRackHeight is int benchHeight ? RackSettingNumber.FromStored(benchHeight) : null,
+            stored.BenchSafetyHeight is int safetyHeight ? RackSettingNumber.FromStored(safetyHeight) : null,
+            stored.BenchBlocksCm is int blocks ? RackSettingNumber.FromStored(blocks) : null,
+            stored.BenchNote is string benchNote ? RackNote.FromStored(benchNote) : null);
+
     // Called once the values are known to be valid.
     private static RackSettingNumber? Number(int? value) => value is int number ? RackSettingNumber.Create(number).FromResult() : null;
 

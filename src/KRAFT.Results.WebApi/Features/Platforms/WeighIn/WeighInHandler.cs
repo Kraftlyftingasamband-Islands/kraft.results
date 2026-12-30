@@ -101,10 +101,17 @@ internal sealed class WeighInHandler(
         }
 
         Participation participation = participationResult.FromResult();
-        participation.ChangeRackSettings(settingsResult.FromResult(), user.Username);
+        LifterRackSettings settings = settingsResult.FromResult();
+
+        if (participationId is not null)
+        {
+            PreparationEntities entities = await PreparationEntities.LoadAsync(dbContext, meet.MeetId, [athlete.AthleteId], cancellationToken);
+            entities.ChangeRackSettings(athlete.AthleteId, settings, user.Username);
+        }
+
         participation.RequestOpeners(openersResult.FromResult(), user.Username);
 
-        if (!await admission.SaveAsync(participation, registration, cancellationToken))
+        if (!await admission.SaveAsync(participation, registration, settings, cancellationToken))
         {
             return MeetErrors.AthleteAlreadyRegistered;
         }
