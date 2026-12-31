@@ -71,10 +71,15 @@ internal static class PreparationLifters
             .OrderBy(g => g.Number)
             .ToListAsync(cancellationToken);
 
+        Dictionary<int, int> platformNumbers = await dbContext.Set<Platform>()
+            .AsNoTracking()
+            .Where(p => p.MeetId == meetId)
+            .ToDictionaryAsync(p => p.PlatformId, p => p.Number, cancellationToken);
+
         HashSet<int> groupIds = [.. groups.Select(g => g.LiftingGroupId)];
 
         return new GroupedLifters(
-            [.. groups.Select(g => new GroupedLifters.Group(g.LiftingGroupId, g.Number, InLotOrder(lifters.Where(l => l.LiftingGroupId == g.LiftingGroupId))))],
+            [.. groups.Select(g => new GroupedLifters.Group(g.LiftingGroupId, g.Number, g.LiftingSessionId, platformNumbers[g.PlatformId], InLotOrder(lifters.Where(l => l.LiftingGroupId == g.LiftingGroupId))))],
             InLotOrder(lifters.Where(l => l.LiftingGroupId is not int id || !groupIds.Contains(id))));
     }
 

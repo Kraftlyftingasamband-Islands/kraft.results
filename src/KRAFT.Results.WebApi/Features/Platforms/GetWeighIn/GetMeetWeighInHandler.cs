@@ -33,6 +33,13 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
 
         GroupedLifters lifters = await PreparationLifters.ReadGroupedAsync(dbContext, meet.MeetId, cancellationToken);
 
+        List<LiftingSession> sessions = await dbContext.Set<LiftingSession>()
+            .AsNoTracking()
+            .Where(s => s.MeetId == meet.MeetId)
+            .OrderBy(s => s.Number)
+            .ToListAsync(cancellationToken);
+        MeetTimetable timetable = await MeetTimetable.LoadAsync(dbContext, meet.MeetId, contested.Count, cancellationToken);
+
         List<WeighedRow> weighed = await dbContext.Set<Participation>()
             .Where(p => p.MeetId == meet.MeetId)
             .Select(p => new WeighedRow(
@@ -71,10 +78,24 @@ internal sealed class GetMeetWeighInHandler(ResultsDbContext dbContext, IHttpCon
         List<WeighInLifter> ToLifters(IEnumerable<PreparationLifterRow> rows) =>
             [.. rows.Select(ToLifter)];
 
+        WeighInSession ToSession(LiftingSession session)
+        {
+            SessionTimes? times = timetable.For(session);
+
+            return new WeighInSession(
+                session.Number,
+                session.Day,
+                times?.WeighInFrom,
+                times?.WeighInTo,
+                times?.StartsAt,
+                [.. lifters.Groups.Where(g => g.SessionId == session.LiftingSessionId).Select(g => g.GroupId)]);
+        }
+
         return new MeetWeighIn(
             meet.Meet.Title,
             contested,
-            [.. lifters.Groups.Select(g => new WeighInGroup(g.GroupId, g.Number, ToLifters(g.Lifters)))],
+            [.. lifters.Groups.Select(g => new WeighInGroup(g.GroupId, g.Number, g.PlatformNumber, ToLifters(g.Lifters)))],
+            [.. sessions.Select(ToSession)],
             ToLifters(lifters.Unplaced));
     }
 

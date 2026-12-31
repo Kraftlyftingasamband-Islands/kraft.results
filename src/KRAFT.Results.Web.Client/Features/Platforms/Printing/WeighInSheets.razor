@@ -1,0 +1,96 @@
+@using System.Globalization
+@using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Components
+
+@* The weigh-in list for the weigh-in room's door: a sheet for each session with lifters, and a last one for lifters
+   without a group. *@
+<PrintSheets @ref="_printSheets" Orientation="PaperOrientation.Portrait" MarginMillimetres="12">
+    @foreach (Sheet sheet in _sheets)
+    {
+        <section class="ws-sheet">
+            <h1 class="ws-title">@_meetTitle</h1>
+            @if (sheet.Session is WeighInSession session)
+            {
+                @if (sheet.NamesSession)
+                {
+                    <p class="ws-session">Mótshluti @session.Number, @DisplayFormat.WeekdayAndDate(session.Day)</p>
+                }
+                @if (session is { WeighInFrom: DateTime from, WeighInTo: DateTime to, StartsAt: DateTime start })
+                {
+                    <p class="ws-weigh-in">Vigtun @DisplayFormat.Time(from)–@DisplayFormat.Time(to)</p>
+                    <p class="ws-start">Keppni hefst @DisplayFormat.Time(start)</p>
+                }
+            }
+            @foreach (Section section in sheet.Sections)
+            {
+                <h2 class="ws-group">@section.Heading</h2>
+                <table class="ws-lifters">
+                    <colgroup>
+                        <col class="ws-lot-column" />
+                        <col />
+                        <col class="ws-class-column" />
+                    </colgroup>
+                    <tbody>
+                        @foreach (WeighInLifter lifter in section.Lifters)
+                        {
+                            <tr>
+                                <td class="ws-lot">@(lifter.LotNo?.ToString(CultureInfo.InvariantCulture) ?? "–")</td>
+                                <td>@lifter.Name</td>
+                                <td class="ws-class">@lifter.ClassLabel</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            <p class="ws-printed">Prentað @DisplayFormat.Date(_printedAt) kl. @DisplayFormat.Time(_printedAt)</p>
+        </section>
+    }
+</PrintSheets>
+
+@code {
+    private PrintSheets _printSheets = default!;
+    private IReadOnlyList<Sheet> _sheets = [];
+    private string _meetTitle = string.Empty;
+    private DateTime _printedAt;
+
+    internal void Print(MeetWeighIn weighIn, DateTime printedAt)
+    {
+        _meetTitle = weighIn.MeetTitle;
+        _printedAt = printedAt;
+        _sheets = Sheets(weighIn);
+
+        // The new sheets reach the shared component before it is asked to print them.
+        StateHasChanged();
+        _printSheets.Print();
+    }
+
+    private static List<Sheet> Sheets(MeetWeighIn weighIn)
+    {
+        List<WeighInGroup> withLifters = [.. weighIn.Groups.Where(g => g.Lifters.Count > 0).OrderBy(g => g.Number)];
+        bool namesPlatforms = withLifters.Select(g => g.PlatformNumber).Distinct().Count() > 1;
+
+        Section ToSection(WeighInGroup group) =>
+            new(namesPlatforms ? $"Holl {group.Number}, pallur {group.PlatformNumber}" : $"Holl {group.Number}", group.Lifters);
+
+        List<(WeighInSession Session, List<Section> Sections)> sessions =
+        [
+            .. weighIn.Sessions
+                .Select(s => (s, withLifters.Where(g => s.GroupIds.Contains(g.GroupId)).Select(ToSection).ToList()))
+                .Where(s => s.Item2.Count > 0),
+        ];
+
+        List<Sheet> sheets = [.. sessions.Select(s => new Sheet(s.Session, sessions.Count > 1, s.Sections))];
+
+        if (weighIn.Unplaced.Count > 0)
+        {
+            sheets.Add(new Sheet(null, false, [new Section("Án holls", weighIn.Unplaced)]));
+        }
+
+        return sheets;
+    }
+
+    // Session is null on the sheet of the lifters without a group.
+    private sealed record class Sheet(WeighInSession? Session, bool NamesSession, IReadOnlyList<Section> Sections);
+
+    private sealed record class Section(string Heading, IReadOnlyList<WeighInLifter> Lifters);
+}
