@@ -961,7 +961,7 @@ app.MapPost("/visual-review/display/{state}", (string state) =>
 });
 
 // "Vigtun": a saved weigh-in is kept until the stub restarts, with the locked openers the request leaves out. A body
-// weight above 200 is refused and keeps nothing.
+// weight above 200 is refused and keeps nothing, and so is a missing opener that is not confirmed.
 System.Text.Json.Nodes.JsonNode meetWeighIn = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meet-weigh-in.json")))!;
 Lock weighInGate = new();
 
@@ -988,10 +988,21 @@ app.MapPut("/meets/visual-review-meet/preparation/weigh-in/{athleteSlug}", async
             .Concat(meetWeighIn["unplaced"]!.AsArray())
             .Single(l => (string?)l!["athleteSlug"] == athleteSlug)!;
 
+        int[] locked = [.. lifter["lockedOpeners"]!.AsArray().Select(d => (int)d!)];
+        int[] given = [.. body["openers"]!.AsArray().Select(o => (int)o!["discipline"]!)];
+        string[] missing = [.. meetWeighIn["disciplines"]!.AsArray()
+            .Select(d => (int)d!)
+            .Where(d => !locked.Contains(d) && !given.Contains(d))
+            .Select(d => $"{(d == 1 ? "Hnébeygja" : d == 2 ? "Bekkpressa" : "Réttstöðulyfta")}: opnun vantar.")];
+
+        if (missing.Length > 0 && body["confirmed"]?.GetValue<bool>() is not true)
+        {
+            return Results.Text($"{{\"code\":\"WeighIn.OpenersQuestionable\",\"description\":\"{string.Join(' ', missing)}\"}}", "application/json", statusCode: StatusCodes.Status409Conflict);
+        }
+
         lifter["participationId"] ??= Random.Shared.Next(10_000, 100_000);
         lifter["bodyWeight"] = body["bodyWeight"]!.DeepClone();
 
-        int[] locked = [.. lifter["lockedOpeners"]!.AsArray().Select(d => (int)d!)];
         lifter["openers"] = new System.Text.Json.Nodes.JsonArray([.. lifter["openers"]!.AsArray()
             .Where(o => locked.Contains((int)o!["discipline"]!))
             .Concat(body["openers"]!.AsArray().Where(o => !locked.Contains((int)o!["discipline"]!)))

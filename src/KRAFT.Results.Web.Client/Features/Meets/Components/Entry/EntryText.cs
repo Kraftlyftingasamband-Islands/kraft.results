@@ -42,11 +42,13 @@ internal static class EntryText
         };
 
     // An error body that is not an ErrorResponse (a proxy page, an empty body) reads as no code.
-    internal static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
+    internal static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response) => (await ReadErrorAsync(response))?.Code;
+
+    internal static async Task<ErrorResponse?> ReadErrorAsync(HttpResponseMessage response)
     {
         try
         {
-            return (await response.Content.ReadFromJsonAsync<ErrorResponse>())?.Code;
+            return await response.Content.ReadFromJsonAsync<ErrorResponse>();
         }
         catch (JsonException)
         {
