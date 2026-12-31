@@ -908,7 +908,10 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             Total: 0m,
             IpfPoints: 0m,
             Disqualified: false,
-            Attempts: attempts?.ToList() ?? (complete ? CompleteAttempts() : []));
+            Attempts: attempts?.ToList() ?? (complete ? CompleteAttempts() : []))
+        {
+            WeightCategoryMaxWeight = 83m,
+        };
 
     private static List<MeetAttempt> CompleteAttempts()
     {

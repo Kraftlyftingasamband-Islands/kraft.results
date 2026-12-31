@@ -1489,7 +1489,10 @@ public sealed class EntryTableTests : IDisposable
             Total: total,
             IpfPoints: 0m,
             Disqualified: disqualified,
-            Attempts: attempts ?? []);
+            Attempts: attempts ?? [])
+        {
+            WeightCategoryMaxWeight = 83m,
+        };
 
     private TaskCompletionSource HoldNextWrite()
     {

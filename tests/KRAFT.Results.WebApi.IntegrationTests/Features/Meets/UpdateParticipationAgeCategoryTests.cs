@@ -226,7 +226,7 @@ public sealed class UpdateParticipationAgeCategoryTests(CollectionFixture fixtur
 
         return await _authorizedHttpClient.PatchAsJsonAsync(
             $"/meets/{meetId}/participations/{participationId}",
-            new UpdateParticipationCommand(current!.BodyWeight, ageCategorySlug),
+            new UpdateParticipationCommand(current!.BodyWeight!.Value, ageCategorySlug),
             CancellationToken.None);
     }
 

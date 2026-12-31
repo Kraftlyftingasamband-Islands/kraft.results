@@ -45,7 +45,7 @@
         {
             <span class="entry-out">Úr leik</span>
         }
-        <span class="entry-meta">@_participation.YearOfBirth · @DisplayFormat.BodyWeight(_participation.BodyWeight) kg</span>
+        <span class="entry-meta">@_participation.YearOfBirth@(_participation.BodyWeight is decimal bodyWeight ? $" · {DisplayFormat.BodyWeight(bodyWeight)} kg" : null)</span>
     </td>
     <td class="entry-club">
         @if (IsInternational)

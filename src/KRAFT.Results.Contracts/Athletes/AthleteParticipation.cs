@@ -10,7 +10,7 @@ public sealed record class AthleteParticipation(
     int Rank,
     string WeightCategory,
     string AgeCategory,
-    decimal BodyWeight,
+    decimal? BodyWeight,
     decimal Squat,
     decimal Benchpress,
     decimal Deadlift,

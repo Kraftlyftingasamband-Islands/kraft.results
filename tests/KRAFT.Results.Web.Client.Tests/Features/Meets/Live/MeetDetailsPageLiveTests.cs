@@ -146,7 +146,7 @@ public sealed class MeetDetailsPageLiveTests : IDisposable
     public void ReadsAgainWithTheirOwnClient_ForAnAdmin()
     {
         // Arrange
-        Register(isAdmin: true);
+        Register(role: "Admin");
         IRenderedComponent<MeetDetailsPage> cut = RenderOpenPage();
         _handler.Participations = [LiveMeetHandler.Lifter(1, "Anna Record", squat: 145m)];
 
@@ -156,6 +156,57 @@ public sealed class MeetDetailsPageLiveTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".results-table .pill").TextContent.Trim().ShouldBe("145,0"), Patience);
         _handler.Reads(Page, MeetPath).ShouldBe(2);
+    }
+
+    [Fact]
+    public void KeepsBodyWeightsWithheldFromTheSharedRead_ForAMeetOperator()
+    {
+        // Arrange
+        Register(role: "MeetOperator");
+        _handler.WithholdsBodyWeightFrom = Feed;
+        IRenderedComponent<MeetDetailsPage> cut = RenderOpenPage();
+        _handler.Participations = [LiveMeetHandler.Lifter(1, "Anna Record", squat: 145m)];
+
+        // Act
+        SendChange();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table .pill").TextContent.Trim().ShouldBe("145,0"), Patience);
+        cut.Find(".results-table .result-meta").TextContent.ShouldBe("1995 · 62,50 kg");
+        _handler.Reads(Page, MeetPath).ShouldBe(2);
+    }
+
+    [Fact]
+    public void GetsTheSharedRead_ForASignedInUserWhoDoesNotManageMeets()
+    {
+        // Arrange
+        Register(role: "Editor");
+        _handler.WithholdsBodyWeightFrom = Feed;
+        IRenderedComponent<MeetDetailsPage> cut = RenderOpenPage();
+
+        // Act
+        SendChange();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table .result-meta").TextContent.ShouldBe("1995"), Patience);
+        _handler.Reads(Page, MeetPath).ShouldBe(1);
+    }
+
+    [Fact]
+    public void KeepsUnpublishedResultsFromAMeetOperator_WhenTheyReadAgain()
+    {
+        // Arrange
+        _handler.Meet = LiveMeetHandler.OngoingMeet() with { PublishedResults = false };
+        Register(role: "MeetOperator");
+        IRenderedComponent<MeetDetailsPage> cut = RenderOpenPage();
+
+        // Act
+        SendChange();
+
+        // Assert
+        WaitUntil(() => _handler.Reads(Page, ParticipationsPath) == 2);
+        cut.WaitForAssertion(() => cut.Find(".meet-message").TextContent.ShouldBe("Úrslit hafa ekki verið birt."), Patience);
+        cut.FindAll(".results-table").ShouldBeEmpty();
     }
 
     [Fact]
@@ -287,7 +338,7 @@ public sealed class MeetDetailsPageLiveTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The clients and the feed are disposed by the DI container.")]
-    private void Register(bool isAdmin = false)
+    private void Register(string? role = null)
     {
         HttpClient pageClient = new(_handler, disposeHandler: false) { BaseAddress = new Uri("http://localhost") };
         pageClient.DefaultRequestHeaders.Add(LiveMeetHandler.ClientHeader, Page);
@@ -301,9 +352,9 @@ public sealed class MeetDetailsPageLiveTests : IDisposable
         _context.Services.AddScoped<MyAthleteState>();
         BunitAuthorizationContext authorization = _context.AddAuthorization();
 
-        if (isAdmin)
+        if (role is not null)
         {
-            authorization.SetAuthorized("admin").SetRoles("Admin");
+            authorization.SetAuthorized("user").SetRoles(role);
         }
 
         _context.JSInterop.Mode = JSRuntimeMode.Loose;

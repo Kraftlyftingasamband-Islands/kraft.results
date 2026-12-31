@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using AngleSharp.Dom;
 
 using Bunit;
@@ -108,6 +110,31 @@ public sealed class ProgressionChartTests : IDisposable
     }
 
     [Fact]
+    public void Tooltip_LeavesOutTheBodyWeightLineAndClosesUp_WhenTheBodyWeightIsWithheld()
+    {
+        // Arrange
+        List<AthleteParticipation> shown =
+        [
+            CareerTestData.Participation(date: new DateOnly(2023, 3, 1), total: 400m),
+            CareerTestData.Participation(date: new DateOnly(2024, 3, 1), total: 720m),
+        ];
+        List<AthleteParticipation> withheld = [.. shown.Select(p => p with { BodyWeight = null })];
+        IElement full = Render(shown).FindAll(WidePoints)[0];
+
+        // Act
+        IElement tooltip = Render(withheld).FindAll(WidePoints)[0];
+
+        // Assert
+        tooltip.TextContent.ShouldNotContain("Líkamsþyngd");
+        tooltip.QuerySelectorAll(".chart-tip-meta").Length.ShouldBe(1);
+        BoxHeight(full).ShouldBe(100m);
+        BoxHeight(tooltip).ShouldBe(78m);
+        LinkOffset(full).ShouldBe(88m);
+        LinkOffset(tooltip).ShouldBe(66m);
+        GapToPoint(tooltip).ShouldBe(GapToPoint(full));
+    }
+
+    [Fact]
     public void Points_HaveNoBlazorEventHandlers()
     {
         // Arrange
@@ -209,6 +236,17 @@ public sealed class ProgressionChartTests : IDisposable
     }
 
     public void Dispose() => _context.Dispose();
+
+    private static decimal Number(IElement point, string selector, string attribute) =>
+        decimal.Parse(point.QuerySelector(selector)!.GetAttribute(attribute)!, CultureInfo.InvariantCulture);
+
+    private static decimal BoxHeight(IElement point) => Number(point, ".chart-tip-bg", "height");
+
+    private static decimal LinkOffset(IElement point) => Number(point, ".chart-tip-link text", "y") - Number(point, ".chart-tip-bg", "y");
+
+    // From the bottom of a tooltip above its point down to the point.
+    private static decimal GapToPoint(IElement point) =>
+        Number(point, ".chart-hit", "cy") - Number(point, ".chart-tip-bg", "y") - BoxHeight(point);
 
     private IRenderedComponent<ProgressionChart> Render(IReadOnlyList<AthleteParticipation> participations) =>
         _context.Render<ProgressionChart>(parameters => parameters

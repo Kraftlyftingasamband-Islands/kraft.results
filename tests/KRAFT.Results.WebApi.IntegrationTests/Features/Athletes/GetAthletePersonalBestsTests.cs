@@ -382,6 +382,23 @@ public sealed class GetAthletePersonalBestsTests(CollectionFixture fixture) : IA
         totalPb.PreviousBest.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task WhenLifterIsOnlyWeighedIn_ThereIsNoBestTotal()
+    {
+        // Arrange
+        string weighedIn = await CreateAthleteAsync("PbWeighed", "m", OpenAthleteDob);
+        int meetId = await CreateMeetAndGetIdAsync(DateOnly.FromDateTime(DateTime.UtcNow), isRaw: true);
+        _participations.Add((meetId, await AddParticipantAsync(meetId, weighedIn, 80.5m)));
+
+        // Act
+        List<AthletePersonalBest>? personalBests = await _httpClient.GetFromJsonAsync<List<AthletePersonalBest>>(
+            $"/athletes/{weighedIn}/personalbests",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        personalBests.ShouldNotBeNull().ShouldBeEmpty();
+    }
+
     // Equipped 2024-03-01: 60/60/100 (total 220). Classic 2024-06-01: 90/40/80, its squat
     // heavier than both equipped squats. Equipped 2024-09-01: 70/55/100 (total 225).
     private async Task SeedImprovingAthleteAsync()

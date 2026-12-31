@@ -4,6 +4,7 @@ using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Nominations;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 using KRAFT.Results.WebApi.Services;
@@ -43,6 +44,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                 YearOfBirth = p.Athlete.DateOfBirth != null ? p.Athlete.DateOfBirth.Value.Year : 0,
                 HasAgeCategory = p.AgeCategory != null && p.AgeCategory.TitleShort != null,
                 AgeCategorySlug = p.AgeCategory != null && p.AgeCategory.TitleShort != null ? p.AgeCategory.Slug : null,
+                WeightCategoryMaxWeight = p.WeightCategory.MaxWeight,
                 WeightCategory = p.WeightCategory != null ? p.WeightCategory.Title : string.Empty,
                 Club = p.Club != null ? p.Club.TitleShort : string.Empty,
                 ClubSlug = p.Club != null ? p.Club.Slug : string.Empty,
@@ -63,7 +65,10 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     .Join(dbContext.Set<WeightCategory>(), n => n.WeightCategoryId, w => w.WeightCategoryId, (n, w) => w.Title)
                     .FirstOrDefault(),
 
-                // Every round counts here, unlike Attempts below: a good 4th attempt can set a lift record.
+                p.LiftingGroupId,
+
+                // Every round counts in these two, unlike Attempts below: a good 4th attempt can set a lift record.
+                HasAttempt = p.Attempts.Count != 0,
                 HasRecord = p.Attempts.Any(a => a.Records.AsQueryable().Any(MeetRecordFilter.SetAtMeet)),
                 Attempts = p.Attempts
                     .Where(a => a.Round < 4)
@@ -111,6 +116,9 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     .Select((r, index) => (r.ParticipationId, Place: index + 1)))
                 .ToDictionary(r => r.ParticipationId, r => r.Place);
 
+        bool managesMeet = MeetOperatorAccess.ForMeet(httpContextService, meet.Days, timeProvider).IsSuccess;
+        BodyWeightPrivacy bodyWeightPrivacy = await BodyWeightPrivacy.LoadAsync(dbContext, meet, timeProvider, cancellationToken);
+
         DateOnly meetDate = DateOnly.FromDateTime(meet.StartDate);
 
         List<MeetParticipation> participations = rows
@@ -151,12 +159,13 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     r.ClubSlug,
                     r.ClubLogoImageFilename,
                     r.Country.ToParticipationCountry(),
-                    r.Weight,
+                    managesMeet || bodyWeightPrivacy.IsPublic(r.LiftingGroupId, r.HasAttempt) ? r.Weight : null,
                     displayTotal,
                     ipfPoints,
                     r.Disqualified,
                     attempts)
                 {
+                    WeightCategoryMaxWeight = r.WeightCategoryMaxWeight,
                     TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(r.Attempts.Select(a => a.Records), r.Gender),
                     PointsRank = pointsRanks.TryGetValue(r.ParticipationId, out int pointsRank) ? pointsRank : null,
                     AgeCategoryPlace = ageCategoryPlaces.TryGetValue(r.ParticipationId, out int ageCategoryPlace) ? ageCategoryPlace : null,

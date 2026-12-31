@@ -266,6 +266,19 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsOnlyYearOfBirthUnderName_WhenThereIsNoBodyWeight()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson") with { BodyWeight = null }]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".entry-meta").TextContent.ShouldBe("1990"));
+    }
+
+    [Fact]
     public void ShowsAndEditsBodyWeight_WhenMeetHidesBodyWeight()
     {
         // Arrange
@@ -865,7 +878,10 @@ public sealed class MeetResultsEntryPageTests : IDisposable
             Total: 0m,
             IpfPoints: 0m,
             Disqualified: false,
-            Attempts: attempts ?? []);
+            Attempts: attempts ?? [])
+        {
+            WeightCategoryMaxWeight = WeightClassLimit.For(weightCategory),
+        };
 
     private static string StatusText(IRenderedComponent<MeetResultsEntryPage> cut) =>
         cut.Find(".entry-status-row [role='status']").TextContent.Trim();

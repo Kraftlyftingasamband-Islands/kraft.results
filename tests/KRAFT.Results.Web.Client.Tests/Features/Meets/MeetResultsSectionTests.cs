@@ -346,6 +346,31 @@ public sealed class MeetResultsSectionTests : IDisposable
         RankedNames(cut.Find("section.results-group"), "table.results-table tbody tr").ShouldBe(["1 Gunnar"]);
     }
 
+    [Fact]
+    public void OrdersWeightClassesByUpperLimit_WithAndWithoutBodyWeights()
+    {
+        // Arrange
+        List<MeetParticipation> weighed =
+        [
+            Make("Dagur", "Karlar", "open", "120+", bodyWeight: 130m),
+            Make("Bjarni", "Karlar", "open", "83", bodyWeight: 80m),
+            Make("Cecil", "Karlar", "open", "105", bodyWeight: 101m),
+            Make("Anna", "Karlar", "open", "74", bodyWeight: 70m),
+        ];
+        List<MeetParticipation> withheld = [.. weighed.Select(p => p with { BodyWeight = null })];
+
+        // Act
+        List<string> shown = Names(Render(weighed));
+        List<string> hidden = Names(Render(withheld));
+
+        // Assert
+        shown.ShouldBe(["Anna", "Bjarni", "Cecil", "Dagur"]);
+        hidden.ShouldBe(shown);
+
+        static List<string> Names(IRenderedComponent<MeetResultsSection> cut) =>
+            [.. cut.FindAll("table.results-table .result-name").Select(n => n.TextContent)];
+    }
+
     public void Dispose() => _context.Dispose();
 
     private static List<string> RankedNames(IElement group, string rowSelector) =>
@@ -359,7 +384,7 @@ public sealed class MeetResultsSectionTests : IDisposable
         string ageSlug,
         string weightClass,
         int rank = 1,
-        decimal bodyWeight = 82.5m,
+        decimal? bodyWeight = 82.5m,
         bool disqualified = false,
         string club = "",
         string clubSlug = "",
@@ -386,6 +411,7 @@ public sealed class MeetResultsSectionTests : IDisposable
             Disqualified: disqualified,
             Attempts: [])
         {
+            WeightCategoryMaxWeight = WeightClassLimit.For(weightClass),
             AgeCategoryPlace = ageCategoryPlace,
         };
 

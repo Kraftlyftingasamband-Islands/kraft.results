@@ -17,12 +17,15 @@ public sealed record class MeetParticipation(
     string ClubSlug,
     string? ClubLogoImageFilename,
     ParticipationCountry Country,
-    decimal BodyWeight,
+    decimal? BodyWeight,
     decimal Total,
     decimal IpfPoints,
     bool Disqualified,
     IEnumerable<MeetAttempt> Attempts)
 {
+    // The upper limit of WeightCategory, which orders the classes.
+    public required decimal WeightCategoryMaxWeight { get; init; }
+
     public IReadOnlyList<string> TotalRecordAgeCategories { get; init; } = [];
 
     public bool IsTotalRecord => TotalRecordAgeCategories.Count != 0;

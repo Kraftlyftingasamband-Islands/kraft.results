@@ -64,7 +64,7 @@ internal static class MeetParticipationGroups
         IEnumerable<MeetParticipation> participations) =>
         participations
             .GroupBy(x => x.WeightCategory)
-            .OrderBy(x => x.Max(y => y.BodyWeight));
+            .OrderBy(x => x.Max(y => y.WeightCategoryMaxWeight));
 
     internal static IEnumerable<MeetParticipation> InRankOrder(IEnumerable<MeetParticipation> participations) =>
         participations

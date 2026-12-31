@@ -9,9 +9,9 @@
 {
     <small class="result-meta">@Participation.AgeCategory · @Participation.WeightCategory kg</small>
 }
-else if (ShowBodyWeight)
+else if (ShowBodyWeight && Participation.BodyWeight is decimal bodyWeight)
 {
-    <small class="result-meta">@Participation.YearOfBirth · @DisplayFormat.BodyWeight(Participation.BodyWeight) kg</small>
+    <small class="result-meta">@Participation.YearOfBirth · @DisplayFormat.BodyWeight(bodyWeight) kg</small>
 }
 else
 {
