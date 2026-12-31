@@ -93,8 +93,9 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
             .ToDictionary(r => r.ParticipationId, r => r.Rank);
 
         // At meets with open and age classes the stored place is the open-class place; the place within
-        // each age class follows from the totals in the order automatic ranking uses.
-        Dictionary<int, int> ageCategoryPlaces = meet.ResultModeId != (int)ResultMode.AgeCategoriesAndOpen
+        // each age class follows from the totals in the order automatic ranking uses. Without automatic
+        // places the lifters here may not be the whole field, so their totals cannot give a place.
+        Dictionary<int, int> ageCategoryPlaces = meet.ResultModeId != (int)ResultMode.AgeCategoriesAndOpen || !meet.CalcPlaces
             ? []
             : rows
                 .Where(r => !r.Disqualified && r.Total > 0)
