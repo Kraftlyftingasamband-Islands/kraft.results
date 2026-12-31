@@ -3,9 +3,19 @@
 **xUnit 3 + Shouldly + Testcontainers.MsSql**. Integration tests only — they hit a real SQL Server container. Shell scripts have [their own tests](#shell-script-tests).
 
 - `SqlServerFixture` — spins up one SQL Server container for the test run
-- `CollectionFixture` — creates one database per test collection, runs migrations, seeds base data (users/roles, a club, an athlete, age and weight categories, eras, a meet and its participations) and hands out HTTP clients
+- `CollectionFixture` — gets one migrated database per test collection, seeds base data (users/roles, a club, an athlete, age and weight categories, eras, a meet and its participations) and hands out HTTP clients
 - `IntegrationTestFactory` — `WebApplicationFactory<Program>` with test DB
 - `Builders/` — builder pattern for commands (e.g. `CreateAthleteCommandBuilder`)
+
+## Test databases
+
+Applying every migration is slow, so it happens once per test run. When a test first needs a migrated database, `SqlServerFixture` applies the migrations to an empty template database and backs it up. `SqlServerFixture.CreateMigratedDatabaseAsync()` restores a new database from that backup and returns its connection string. The database holds only what the migrations insert, no test data.
+
+- Most tests use the database of their collection, which `CollectionFixture` gets from that method and seeds with base data.
+- A test that needs a database of its own calls the method and drops the database when it finishes.
+- A test of a migration does not use the method. It starts from an empty database made with `CREATE DATABASE`, migrates to the migration before the one it tests, inserts its rows, and then applies the tested migration.
+
+Only `SqlServerFixture` and tests of migrations call `Database.MigrateAsync()`.
 
 ## API hosts
 
