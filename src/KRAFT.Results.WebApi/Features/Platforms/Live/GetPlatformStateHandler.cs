@@ -15,7 +15,7 @@ internal sealed class GetPlatformStateHandler(LivePlatforms platforms, TimeProvi
         }
 
         LivePlatform live = await platforms.LoadAsync(key.FromResult(), track: false, cancellationToken);
-        DateTime? start = await platforms.AwaitedStartAsync(live, cancellationToken);
+        SessionStart? start = await platforms.AwaitedStartAsync(live, cancellationToken);
         return live.ToState(timeProvider.GetUtcNow().UtcDateTime, start);
     }
 }

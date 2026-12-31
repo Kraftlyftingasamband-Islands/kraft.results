@@ -304,6 +304,42 @@ public sealed class MeetDetailsPageScheduleTests : IDisposable
         cut.FindAll(".section-nav-link").Select(l => l.TextContent.Trim()).ShouldBe(["Úrslit", "Dagskrá"]);
     }
 
+    [Theory]
+    [InlineData(true, "Keppni hefst um")]
+    [InlineData(false, "Keppni hefst")]
+    public void ShowsTheMovedAndTheAnnouncedStart_OfASessionMovedByTheOneBefore(bool isEstimate, string label)
+    {
+        // Arrange
+        MeetScheduleSession late = Session(2, 14, Group(2, "Karlar", Lifter("Jón Jónsson"))) with { MovedStart = At(16, 35), IsMovedStartEstimate = isEstimate };
+        RegisterHttpClient(Schedule([Session(1, 9, Group(1, "Konur", Lifter("Anna Jónsdóttir"))), late]), registeredLifters: [Lifter("Anna Jónsdóttir"), Lifter("Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".schedule-card").Count.ShouldBe(2));
+        IElement card = cut.FindAll(".schedule-card")[1];
+        card.QuerySelector(".schedule-start-label")!.TextContent.ShouldBe(label);
+        card.QuerySelector(".schedule-start-time")!.TextContent.ShouldBe("16:35");
+        card.QuerySelector(".schedule-start-was")!.TextContent.ShouldBe("átti að hefjast 16:00");
+        card.QuerySelector(".schedule-prep dd")!.TextContent.ShouldBe("14:00–15:30");
+        cut.FindAll(".schedule-start-was").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void WhereLine_KeepsTheAnnouncedFirstStart_WhenASessionHasMoved()
+    {
+        // Arrange
+        MeetScheduleSession moved = Session(1, 9, Group(1, "Konur", Lifter("Anna Jónsdóttir"))) with { MovedStart = At(12, 0) };
+        RegisterHttpClient(Schedule([moved]), registeredLifters: [Lifter("Anna Jónsdóttir")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".meet-header-where").TextContent.ShouldBe("24.04.2027 kl. 11:00, Reykjavík"));
+    }
+
     public void Dispose() => _context.Dispose();
 
     private static MeetRegisteredLifter Lifter(string name) =>
@@ -315,7 +351,7 @@ public sealed class MeetDetailsPageScheduleTests : IDisposable
         new(number, 1, description, null, lifters);
 
     private static MeetScheduleSession Session(int number, int weighInHour, params MeetScheduleGroup[] groups) =>
-        new(number, number, MeetDay, At(weighInHour, 0), false, At(weighInHour + 1, 30), At(weighInHour + 2, 0), At(weighInHour + 5, 0), groups);
+        new(number, number, MeetDay, At(weighInHour, 0), false, At(weighInHour + 1, 30), At(weighInHour + 2, 0), At(weighInHour + 5, 0), null, false, groups);
 
     private static MeetSchedule Schedule(IReadOnlyList<MeetScheduleSession> sessions, IReadOnlyList<MeetRegisteredLifter>? ungrouped = null, int platformCount = 1) =>
         new(PublishedAt, UpdatedAt, platformCount, [MeetDay], sessions, ungrouped ?? []);

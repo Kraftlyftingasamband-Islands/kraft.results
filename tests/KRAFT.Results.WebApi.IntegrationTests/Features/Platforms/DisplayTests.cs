@@ -608,6 +608,37 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
         (await next).ShouldNotBeNull().Wait.ShouldNotBeNull().Kind.ShouldBe(PlatformWaitKind.BeforeSession);
     }
 
+    [Fact]
+    public async Task Get_GivesTheMovedStart_AfterAMarkOnTheOtherPlatform()
+    {
+        // Arrange
+        (string meet, _) = await LateSessionTestApi.RunningMeetAsync(_admin, _operator, secondSessionPlatform: 2);
+        List<MeetDisplayLink> links = (await _operator.GetFromJsonAsync<List<MeetDisplayLink>>($"/meets/{meet}/displays", CancellationToken.None))!;
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 1, LateSessionTestApi.Today(12, 0));
+
+        // Act
+        DisplayState state = await ReadAsync(links[1].Key);
+
+        // Assert
+        PlatformWait wait = state.Wait.ShouldNotBeNull();
+        (wait.Until, wait.AnnouncedStart, wait.IsEstimate).ShouldBe((LateSessionTestApi.Today(13, 30), LateSessionTestApi.Today(12, 30), true));
+    }
+
+    [Fact]
+    public async Task Get_GivesTheNextGroupsMovedStart_WhenItLiftsInALaterSession()
+    {
+        // Arrange: a deadlift of session 1 is left two times at 12:05, so it ends 12:15.
+        (string meet, _) = await LateSessionTestApi.RunningMeetAsync(_admin, _operator, secondSessionPlatform: 1);
+        string key = await KeyAsync(meet);
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 7, LateSessionTestApi.Today(12, 5));
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        state.Warmup.ShouldNotBeNull().NextGroupStart.ShouldBe(new WarmupStart(LateSessionTestApi.Today(12, 35), LateSessionTestApi.Today(12, 30)));
+    }
+
     // Null when the stream ended.
     private static async Task<DisplayState?> NextStateAsync(IAsyncEnumerator<SseItem<string>> events)
     {

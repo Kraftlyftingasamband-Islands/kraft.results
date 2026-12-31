@@ -91,6 +91,13 @@
     white-space: nowrap;
 }
 
+.aud-wait-was {
+    margin: 0.3em 0 0;
+    font-size: 3.6em;
+    font-weight: 700;
+    color: var(--color-late-on-dark);
+}
+
 .aud-main {
     display: grid;
     grid-template-columns: 26.5em minmax(0, 1fr);

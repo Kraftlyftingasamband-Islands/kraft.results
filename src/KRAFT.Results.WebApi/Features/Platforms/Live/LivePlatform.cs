@@ -36,22 +36,11 @@ internal sealed class LivePlatform
         _sessions = sessions;
         _participations = participations.ToDictionary(p => p.ParticipationId);
         Actions = [.. actions.Where(a => !a.IsUndone).OrderBy(a => a.CreatedAt).ThenBy(a => a.PlatformActionId)];
-        List<OrderSkip> skips = Actions
-            .Where(a => a.Kind == PlatformActionKind.Skip)
-            .Select(a => new OrderSkip(a.ParticipationId!.Value, a.Discipline!.Value, a.Round!.Value, a.New<SkipValue>().Weight))
-            .ToList();
         List<OrderExtra> extras = Actions
             .Where(a => a.Kind == PlatformActionKind.ExtraAttempt && AttemptAt(a.ParticipationId!.Value, a.Discipline!.Value, a.Round!.Value) is null)
             .Select(a => new OrderExtra(a.ParticipationId!.Value, a.Discipline!.Value, a.Round!.Value, a.New<ExtraAttemptValue>().AtOnce))
             .ToList();
-        OrderActions = new OrderActions(
-            skips,
-            extras,
-            Actions.Where(a => a.Kind is PlatformActionKind.Withdraw or PlatformActionKind.Resume)
-                .GroupBy(a => a.ParticipationId!.Value)
-                .Where(g => g.Last().Kind == PlatformActionKind.Withdraw)
-                .Select(g => g.Key)
-                .ToHashSet());
+        OrderActions = OrderActions.Of(Actions, extras);
         _orderGroups = [.. groups.Select(g => new OrderGroup(g.LiftingGroupId, sessions[g.LiftingSessionId].Number, g.Number))];
         _orderLifters = [.. participations.Select(p => new OrderLifter(p.ParticipationId, p.LiftingGroupId!.Value, p.LotNo, NameOf(p)))];
         _orderAttempts = [.. participations.SelectMany(p => p.Attempts).Select(a => new OrderAttempt(a.ParticipationId, a.Discipline, a.Round, a.Weight, a.Good, a.JudgedAt))];
@@ -77,6 +66,24 @@ internal sealed class LivePlatform
         Order.Position is OrderPosition position && position.Round == LiftingOrder.FirstRound && position.Discipline == Disciplines.Min()
             ? GroupOf(position.Group.GroupId).LiftingSessionId
             : null;
+
+    // The later session of the same day that the group lifting next is in.
+    internal int? LaterSessionOfNextGroup
+    {
+        get
+        {
+            if (Order.Position is not OrderPosition position
+                || GroupProgress.NextGroup(_orderGroups, Disciplines, _orderLifters, position) is not OrderPosition next
+                || next.Group.SessionNumber == position.Group.SessionNumber)
+            {
+                return null;
+            }
+
+            int sessionId = GroupOf(next.Group.GroupId).LiftingSessionId;
+
+            return _sessions[sessionId].Day == _sessions[GroupOf(position.Group.GroupId).LiftingSessionId].Day ? sessionId : null;
+        }
+    }
 
     private AttemptClock? CurrentClock =>
         Platform.Locked is LiftSlot locked && locked == Order.CurrentSlot && Platform.BarReadyAt is DateTime startedAt
@@ -128,7 +135,7 @@ internal sealed class LivePlatform
     // the group before it has three lifts or fewer left in that lift (docs/ipf-technical-rules-2026.md § 6.1 (j),
     // DOMAIN.md § Rule warnings). A group with no lifter still competing is passed over. A session without a start sets
     // no deadline.
-    internal bool IsOpenerLate(Participation participation, Discipline discipline, DateTime? sessionStart, DateTime now)
+    internal bool IsOpenerLate(Participation participation, Discipline discipline, SessionStart? sessionStart, DateTime now)
     {
         LiftingGroup group = GroupOf(participation.LiftingGroupId!.Value);
         List<LiftingGroup> session = SessionGroups(group.LiftingSessionId);
@@ -147,7 +154,7 @@ internal sealed class LivePlatform
             return false;
         }
 
-        return now > LiftStartsAt(session, lifting.Count, liftIndex, sessionStart) - OpenerLockTime;
+        return now > LiftStartsAt(session, lifting.Count, liftIndex, sessionStart?.At) - OpenerLockTime;
     }
 
     // The press must name the current lifter, lift and round, so two screens cannot act on the same lift twice.
@@ -161,7 +168,7 @@ internal sealed class LivePlatform
         return Order.Current!;
     }
 
-    internal PlatformState ToState(DateTime now, DateTime? sessionStart)
+    internal PlatformState ToState(DateTime now, SessionStart? sessionStart)
     {
         OrderPosition? position = Order.Position;
         AttemptClock? clock = CurrentClock;
@@ -186,14 +193,14 @@ internal sealed class LivePlatform
 
     // What the venue's displays show (DOMAIN.md § Displays). The record and the place a good lift would give are worked
     // out by the caller, as they need lifters and records beyond the platform.
-    internal DisplayState ToDisplay(DateTime now, DateTime? sessionStart, decimal? currentRecord, int? placeIfGood)
+    internal DisplayState ToDisplay(DateTime now, DisplayStarts starts, decimal? currentRecord, int? placeIfGood)
     {
         OrderPosition? position = Order.Position;
         AttemptClock? clock = CurrentClock;
         DisplayLifter? current = null;
         List<DisplayUpcomingLifter> upcoming = [];
         bool isWaiting = false;
-        PlatformWait? wait = Wait(sessionStart, now);
+        PlatformWait? wait = Wait(starts.Awaited, now);
 
         if (position is not null && Order.Current is RoundEntry entry)
         {
@@ -211,7 +218,7 @@ internal sealed class LivePlatform
             : null;
 
         DisplayNextLifter? next = upcoming.Count > 0 ? new DisplayNextLifter(upcoming[0].ParticipationId, upcoming[0].Name, upcoming[0].Gender, upcoming[0].Weight) : null;
-        DisplayWarmup? warmup = position is null ? null : Warmup(position, wait is not null);
+        DisplayWarmup? warmup = position is null ? null : Warmup(position, wait is not null, starts.NextGroup);
 
         // Before the platform's first lift and once it is finished, the board is empty.
         List<DisplayRow> rows = position is null || lastMark is null || (current is null && wait is null) ? [] : DisplayRows(position.Group.GroupId);
@@ -393,7 +400,7 @@ internal sealed class LivePlatform
     // What the platform waits for before a lift begins: round 1 of the lift for the first group of its session, until
     // somebody lifts or skips in it or the bar is made ready (DOMAIN.md § Running a platform). Of the current time only
     // the date counts, so an open screen runs the wait out by itself.
-    private PlatformWait? Wait(DateTime? sessionStart, DateTime now)
+    private PlatformWait? Wait(SessionStart? sessionStart, DateTime now)
     {
         if (Order.Position is not OrderPosition position || position.Round != LiftingOrder.FirstRound || CurrentClock is not null)
         {
@@ -417,17 +424,22 @@ internal sealed class LivePlatform
             return null;
         }
 
-        if (LiftStartsAt(session, competing.Count, liftIndex, sessionStart) is not DateTime until)
+        if (LiftStartsAt(session, competing.Count, liftIndex, sessionStart?.At) is not DateTime until)
         {
             return null;
         }
+
+        // A break counts from the last mark, so only a session's start can have moved.
+        SessionStart? moved = liftIndex == 0 && sessionStart?.Moved is not null ? sessionStart : null;
 
         return new PlatformWait(
             liftIndex == 0 ? PlatformWaitKind.BeforeSession : PlatformWaitKind.Break,
             position.Discipline,
             _sessions.Count > 1 ? liftingSession.Number : null,
             until,
-            until - OpenerLockTime);
+            until - OpenerLockTime,
+            moved?.Announced,
+            moved?.Moved?.IsEstimate ?? false);
     }
 
     // When a session's lift begins: the session's start for its first lift, and for a later one the break after the last
@@ -465,8 +477,8 @@ internal sealed class LivePlatform
     private int LiftsLeft(int groupId, Discipline discipline) =>
         GroupProgress.LiftsLeft(groupId, discipline, _orderLifters, _orderAttempts, OrderActions);
 
-    // What the warm-up display shows (DOMAIN.md § Displays). No clock time is estimated: the only times are the minutes.
-    private DisplayWarmup Warmup(OrderPosition position, bool isPlatformWaiting)
+    // What the warm-up display shows (DOMAIN.md § Displays).
+    private DisplayWarmup Warmup(OrderPosition position, bool isPlatformWaiting, SessionStart? nextGroupStart)
     {
         List<Discipline> lifts = [.. Disciplines.Order()];
         int liftsLeft = LiftsLeft(position.Group.GroupId, position.Discipline);
@@ -494,7 +506,8 @@ internal sealed class LivePlatform
             liftsLeft,
             locksByLifts && untilLock is >= 1 and <= OpenerLockLifts ? untilLock : null,
             lifts.Count == 1,
-            isPlatformWaiting ? Openers(position.Group, position.Discipline) : null);
+            isPlatformWaiting ? Openers(position.Group, position.Discipline) : null,
+            nextGroupStart?.Moved is MovedStart late ? new WarmupStart(late.Start, nextGroupStart.Announced) : null);
     }
 
     private DateTime? OwedSince(OrderLifter lifter) =>

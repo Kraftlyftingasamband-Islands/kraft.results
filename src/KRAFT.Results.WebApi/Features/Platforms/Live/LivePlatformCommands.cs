@@ -269,7 +269,7 @@ internal sealed class LivePlatformCommands(
                 rules.Add(WeightRules.OpenerChangedTwice);
             }
 
-            DateTime? sessionStart = await platforms.SessionStartAsync(live.Key, participation, cancellationToken);
+            SessionStart? sessionStart = await platforms.SessionStartAsync(live.Key, participation, cancellationToken);
 
             if (live.IsOpenerLate(participation, slot.Discipline, sessionStart, now))
             {

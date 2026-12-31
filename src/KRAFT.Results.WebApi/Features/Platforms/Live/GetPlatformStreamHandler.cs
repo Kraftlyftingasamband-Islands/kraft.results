@@ -84,7 +84,7 @@ internal sealed class GetPlatformStreamHandler(
         await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
         LivePlatforms reader = scope.ServiceProvider.GetRequiredService<LivePlatforms>();
         LivePlatform live = await reader.LoadAsync(key, track: false, cancellationToken);
-        DateTime? start = await reader.AwaitedStartAsync(live, cancellationToken);
+        SessionStart? start = await reader.AwaitedStartAsync(live, cancellationToken);
         PlatformState state = live.ToState(timeProvider.GetUtcNow().UtcDateTime, start);
         return JsonSerializer.Serialize(state, JsonSerializerOptions.Web);
     }

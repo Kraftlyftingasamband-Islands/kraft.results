@@ -326,14 +326,32 @@ public sealed class AudienceDisplayPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".aud-wait-time").TextContent.ShouldBe("9:37"), Patience);
     }
 
+    [Theory]
+    [InlineData(true, "Mótshluti 2, keppni hefst um")]
+    [InlineData(false, "Mótshluti 2, keppni hefst kl.")]
+    public void ShowsTheMovedAndTheAnnouncedStart_DuringTheWaitBeforeASession(bool isEstimate, string heading)
+    {
+        // Arrange
+        IRenderedComponent<AudienceDisplayPage> cut = Render();
+        PlatformWait wait = BeforeSession(2) with { Until = Now.AddHours(16).AddMinutes(35), AnnouncedStart = Now.AddHours(16), IsEstimate = isEstimate };
+
+        // Act
+        _api.Push(State(null) with { Wait = wait, Next = null });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".aud-wait-what").TextContent.ShouldBe(heading), Patience);
+        cut.Find(".aud-wait-time").TextContent.ShouldBe("16:35");
+        cut.Find(".aud-wait-was").TextContent.ShouldBe("átti að hefjast 16:00");
+    }
+
     private static DisplayLifter Lifter(string name, decimal weight, bool?[] marks, int? current, string gender = "f") =>
         new(1, name, gender, "Breiðablik", "BRE", null, "83", Discipline.Deadlift, (short)(current ?? 1), weight, [.. marks.Select((m, i) => new DisplayAttemptMark((short)(i + 1), m, i + 1 == current))], null, null, RackSettings.None);
 
     private static PlatformWait Break(Discipline lift = Discipline.Bench) =>
-        new(PlatformWaitKind.Break, lift, null, Now.AddSeconds(582), Now.AddSeconds(402));
+        new(PlatformWaitKind.Break, lift, null, Now.AddSeconds(582), Now.AddSeconds(402), null, false);
 
     private static PlatformWait BeforeSession(int? session) =>
-        new(PlatformWaitKind.BeforeSession, Discipline.Squat, session, Now.AddHours(16), Now.AddHours(16).AddMinutes(-3));
+        new(PlatformWaitKind.BeforeSession, Discipline.Squat, session, Now.AddHours(16), Now.AddHours(16).AddMinutes(-3), null, false);
 
     private static DisplayState State(DisplayLifter? current, AttemptClock? clock = null, DisplayMark? mark = null) =>
         new("Bikarmót", 1, current, false, clock, new DisplayNextLifter(2, "Tinna Rúnarsdóttir", "f", 265m), mark, null, Now, [], [Discipline.Squat, Discipline.Bench, Discipline.Deadlift], true, [], Wait: null);

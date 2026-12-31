@@ -123,7 +123,13 @@
     private RenderFragment WaitBand(PlatformWait wait) => __builder =>
     {
         <section class="sb-top sb-wait">
-            <p class="sb-wait-what">@OperatorText.WaitHeading(wait)</p>
+            <div>
+                <p class="sb-wait-what">@OperatorText.WaitHeading(wait)</p>
+                @if (wait.AnnouncedStart is DateTime announced)
+                {
+                    <p class="sb-wait-was">@OperatorText.WasToStart(announced)</p>
+                }
+            </div>
             <p class="sb-wait-time">@OperatorText.WaitTime(wait, ServerNow)</p>
         </section>
     };

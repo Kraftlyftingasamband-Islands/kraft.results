@@ -1,3 +1,4 @@
+using KRAFT.Results.Contracts;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
@@ -40,21 +41,39 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
         return new LivePlatformKey(meet, id);
     }
 
-    // When the lifter's session starts, typed or suggested; a suggested start needs the groups of every platform.
-    internal async Task<DateTime?> SessionStartAsync(LivePlatformKey key, Participation participation, CancellationToken cancellationToken)
+    // When the lifter's session starts.
+    internal async Task<SessionStart?> SessionStartAsync(LivePlatformKey key, Participation participation, CancellationToken cancellationToken)
     {
         int sessionId = await dbContext.Set<LiftingGroup>()
             .Where(g => g.LiftingGroupId == participation.LiftingGroupId)
             .Select(g => g.LiftingSessionId)
             .FirstAsync(cancellationToken);
-        return await StartOfAsync(key, sessionId, cancellationToken);
+        IReadOnlyDictionary<int, SessionStart> starts = await StartsAsync(key, cancellationToken);
+        return starts.GetValueOrDefault(sessionId);
     }
 
     // The start a platform's state may wait for; the timetable is loaded only before a session's first lift.
-    internal async Task<DateTime?> AwaitedStartAsync(LivePlatform live, CancellationToken cancellationToken) =>
+    internal async Task<SessionStart?> AwaitedStartAsync(LivePlatform live, CancellationToken cancellationToken) =>
         live.SessionBeforeItsFirstLift is int sessionId
-            ? await StartOfAsync(live.Key, sessionId, cancellationToken)
+            ? (await StartsAsync(live.Key, cancellationToken)).GetValueOrDefault(sessionId)
             : null;
+
+    internal async Task<DisplayStarts> DisplayStartsAsync(LivePlatform live, CancellationToken cancellationToken)
+    {
+        int? awaited = live.SessionBeforeItsFirstLift;
+        int? next = live.LaterSessionOfNextGroup;
+
+        if (awaited is null && next is null)
+        {
+            return new DisplayStarts(null, null);
+        }
+
+        IReadOnlyDictionary<int, SessionStart> starts = await StartsAsync(live.Key, cancellationToken);
+
+        return new DisplayStarts(
+            awaited is int awaitedId ? starts.GetValueOrDefault(awaitedId) : null,
+            next is int nextId ? starts.GetValueOrDefault(nextId) : null);
+    }
 
     // Tracked for a command, so the participation and platform it changes are saved with it.
     internal async Task<LivePlatform> LoadAsync(LivePlatformKey key, bool track, CancellationToken cancellationToken)
@@ -95,10 +114,34 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
         return new LivePlatform(key, platform, platformGroups, sessions, lifters, platformActions);
     }
 
-    private async Task<DateTime?> StartOfAsync(LivePlatformKey key, int sessionId, CancellationToken cancellationToken)
+    // The starts of the meet's sessions by session id; a session without a start is left out. A suggested or moved start
+    // needs the groups and lifters of every platform.
+    private async Task<IReadOnlyDictionary<int, SessionStart>> StartsAsync(LivePlatformKey key, CancellationToken cancellationToken)
     {
-        MeetTimetable timetable = await MeetTimetable.LoadAsync(dbContext, key.Meet.MeetId, key.Meet.Category.GetDisciplines().Count, cancellationToken);
+        int meetId = key.Meet.MeetId;
+        IReadOnlyList<Discipline> disciplines = key.Meet.Category.GetDisciplines();
+        List<LiftingSession> sessions = await dbContext.Set<LiftingSession>()
+            .AsNoTracking()
+            .Where(s => s.MeetId == meetId)
+            .ToListAsync(cancellationToken);
+        List<LiftingGroup> groups = await dbContext.Set<LiftingGroup>()
+            .AsNoTracking()
+            .Where(g => g.MeetId == meetId)
+            .ToListAsync(cancellationToken);
+        Dictionary<int, int> liftersByGroup = await PreparationLifters.CountByGroupAsync(dbContext, meetId, cancellationToken);
+        MeetTimetable timetable = new(sessions, groups, liftersByGroup, disciplines.Count);
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        IReadOnlyDictionary<int, MovedStart> moved = await MovedStarts.LoadAsync(dbContext, meetId, sessions, groups, timetable, disciplines, today, cancellationToken);
+        Dictionary<int, SessionStart> starts = [];
 
-        return timetable.For(sessionId)?.StartsAt;
+        foreach (LiftingSession session in sessions)
+        {
+            if (timetable.For(session) is SessionTimes times)
+            {
+                starts[session.LiftingSessionId] = new SessionStart(times.StartsAt, moved.GetValueOrDefault(session.LiftingSessionId));
+            }
+        }
+
+        return starts;
     }
 }

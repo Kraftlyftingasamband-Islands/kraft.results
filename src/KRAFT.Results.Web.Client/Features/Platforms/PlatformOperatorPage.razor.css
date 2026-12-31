@@ -107,6 +107,12 @@
     font: 700 var(--text-lg)/1.3 var(--font-heading);
 }
 
+.op-wait-was {
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--color-late-on-dark);
+}
+
 .op-wait-lock {
     font-size: var(--text-base);
     color: var(--color-on-primary-soft);

@@ -317,13 +317,31 @@ public sealed class ScoreboardDisplayPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".sb-wait-time").TextContent.ShouldBe("9:37"), Patience);
     }
 
+    [Theory]
+    [InlineData(true, "Mótshluti 2, keppni hefst um")]
+    [InlineData(false, "Mótshluti 2, keppni hefst kl.")]
+    public void ShowsTheMovedAndTheAnnouncedStart_DuringTheWaitBeforeASession(bool isEstimate, string heading)
+    {
+        // Arrange
+        IRenderedComponent<ScoreboardDisplayPage> cut = Render();
+        PlatformWait wait = BeforeSession(2) with { Until = Now.AddHours(16).AddMinutes(35), AnnouncedStart = Now.AddHours(16), IsEstimate = isEstimate };
+
+        // Act
+        _api.Push(State(Birkir()) with { Wait = wait, Rows = [] });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".sb-wait-what").TextContent.ShouldBe(heading), Patience);
+        cut.Find(".sb-wait-time").TextContent.ShouldBe("16:35");
+        cut.Find(".sb-wait-was").TextContent.ShouldBe("átti að hefjast 16:00");
+    }
+
     private static DisplayRowAttempt Bench(short round, decimal? weight, bool? good) => new(Discipline.Bench, round, weight, good);
 
     private static PlatformWait Break(Discipline lift = Discipline.Bench) =>
-        new(PlatformWaitKind.Break, lift, null, Now.AddSeconds(582), Now.AddSeconds(402));
+        new(PlatformWaitKind.Break, lift, null, Now.AddSeconds(582), Now.AddSeconds(402), null, false);
 
     private static PlatformWait BeforeSession(int? session) =>
-        new(PlatformWaitKind.BeforeSession, Discipline.Squat, session, Now.AddHours(16), Now.AddHours(16).AddMinutes(-3));
+        new(PlatformWaitKind.BeforeSession, Discipline.Squat, session, Now.AddHours(16), Now.AddHours(16).AddMinutes(-3), null, false);
 
     private static IReadOnlyList<DisplayAttemptMark> Marks(bool?[] marks, int? current) =>
         [.. marks.Select((m, i) => new DisplayAttemptMark((short)(i + 1), m, i + 1 == current))];

@@ -36,6 +36,8 @@
     --color-on-primary: rgba(255, 255, 255, 0.9);
     --color-on-primary-muted: rgba(255, 255, 255, 0.85);
     --color-on-primary-soft: rgba(255, 255, 255, 0.75);
+    /* A start moved later than announced, on a dark background. */
+    --color-late-on-dark: #ffe08a;
     --color-on-primary-subtle: rgba(255, 255, 255, 0.65);
     --color-on-primary-faint: rgba(255, 255, 255, 0.4);
     --color-on-primary-divider: rgba(255, 255, 255, 0.1);

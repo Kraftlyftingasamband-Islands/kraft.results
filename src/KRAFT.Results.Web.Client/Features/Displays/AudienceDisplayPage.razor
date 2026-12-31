@@ -36,6 +36,10 @@
                 <div class="aud-wait">
                     <p class="aud-wait-what">@OperatorText.WaitHeading(wait)</p>
                     <p class="aud-wait-time">@OperatorText.WaitTime(wait, ServerNow)</p>
+                    @if (wait.AnnouncedStart is DateTime announced)
+                    {
+                        <p class="aud-wait-was">@OperatorText.WasToStart(announced)</p>
+                    }
                 </div>
                 @NextLine(After(_state.Current))
             </div>

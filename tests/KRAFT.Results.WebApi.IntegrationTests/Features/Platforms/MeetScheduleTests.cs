@@ -7,6 +7,7 @@ using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
 
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -519,6 +520,51 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         after.Sessions.Select(s => s.SessionId).ShouldBe(before.Sessions.Select(s => s.SessionId));
         after.Sessions.Select(s => s.WeighInFrom).ShouldBe([At(9, 0), At(9, 0)]);
         after.ScheduleUpdatedAt!.Value.ShouldBeGreaterThan(publishedAt);
+    }
+
+    [Fact]
+    public async Task GetSchedule_MovesTheLaterSessionsStart_AfterALateMark_AndBackAfterUndo()
+    {
+        // Arrange: eight of session 1's lifts on time and the ninth at 12:40.
+        (string meet, _) = await LateSessionTestApi.RunningMeetAsync(_admin, _operator, secondSessionPlatform: 1);
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 8, LateSessionTestApi.Today(12, 0));
+        MeetSchedule before = await ReadScheduleAsync(_operator, meet);
+
+        // Act
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 1, LateSessionTestApi.Today(12, 40));
+        MeetSchedule late = await ReadScheduleAsync(_operator, meet);
+        (await _operator.PostAsync($"/meets/{meet}/platforms/1/undo", null, CancellationToken.None)).EnsureSuccessStatusCode();
+        MeetSchedule undone = await ReadScheduleAsync(_operator, meet);
+
+        // Assert
+        before.Sessions[1].MovedStart.ShouldBeNull();
+        MeetScheduleSession moved = late.Sessions[1];
+        (moved.MovedStart, moved.IsMovedStartEstimate).ShouldBe((LateSessionTestApi.Today(13, 0), false));
+        (moved.StartsAt, moved.WeighInFrom).ShouldBe((LateSessionTestApi.Today(12, 30), LateSessionTestApi.Today(10, 30)));
+        late.UpdatedAt.ShouldBe(before.UpdatedAt);
+        (await ReadPreparationAsync(meet)).Sessions[1].StartsAt.ShouldBe(LateSessionTestApi.Today(12, 30));
+        undone.Sessions[1].MovedStart.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task GetSchedule_ShowsTheAnnouncedStart_OnAnotherDayThanTheSessions()
+    {
+        // Arrange
+        (string meet, _) = await LateSessionTestApi.RunningMeetAsync(_admin, _operator, secondSessionPlatform: 1);
+        DateOnly today = NominationTestApi.Today;
+        await PreparationTestApi.MoveMeetAsync(_admin, meet, today, today.AddDays(1));
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 1, LateSessionTestApi.Today(12, 0));
+        await using WebApplicationFactory<Program> factory = LateSessionTestApi.FactoryAt(fixture, LateSessionTestApi.Today(12, 0).AddDays(1));
+        using HttpClient tomorrow = factory.CreateClient();
+
+        // Act
+        MeetSchedule onTheDay = await ReadScheduleAsync(_operator, meet);
+        MeetSchedule dayAfter = await ReadScheduleAsync(tomorrow, meet);
+
+        // Assert
+        onTheDay.Sessions[1].MovedStart.ShouldBe(LateSessionTestApi.Today(13, 30));
+        dayAfter.Sessions[1].MovedStart.ShouldBeNull();
+        dayAfter.Sessions[1].StartsAt.ShouldBe(LateSessionTestApi.Today(12, 30));
     }
 
     private static DateTime At(int hour, int minute) => MeetDate.ToDateTime(new TimeOnly(hour, minute));

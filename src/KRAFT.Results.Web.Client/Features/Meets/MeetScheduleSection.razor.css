@@ -70,6 +70,13 @@
     font-variant-numeric: tabular-nums;
 }
 
+.schedule-start-was {
+    margin-block-start: 0.25rem;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--color-danger-dark);
+}
+
 .schedule-title {
     display: flex;
     flex-wrap: wrap;
