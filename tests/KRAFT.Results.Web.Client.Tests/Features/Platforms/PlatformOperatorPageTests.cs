@@ -159,6 +159,25 @@ public sealed class PlatformOperatorPageTests : IDisposable
     }
 
     [Fact]
+    public void PrentaRodPrintsTheOrderSheet_OnA4PortraitWithA15MmMargin()
+    {
+        // Arrange
+        BunitJSModuleInterop print = _context.JSInterop
+            .SetupModule("./Components/PrintSheets.razor.js")
+            .SetupModule(invocation => invocation.Identifier == "attach");
+        print.Mode = JSRuntimeMode.Loose;
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".print-sheets > .op-print"), Patience);
+
+        // Act
+        cut.FindAll(".op-header button").Single(b => b.TextContent == "Prenta röð").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => print.VerifyInvoke("print").Arguments.ShouldBe(["portrait", 15]), Patience);
+    }
+
+    [Fact]
     public void SendsTheChosenPosition_OnlyWhenTheRackIsSaved()
     {
         // Arrange

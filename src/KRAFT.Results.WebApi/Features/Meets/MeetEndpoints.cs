@@ -19,6 +19,8 @@ using KRAFT.Results.WebApi.Features.Meets.GetYears;
 using KRAFT.Results.WebApi.Features.Meets.PublishResults;
 using KRAFT.Results.WebApi.Features.Meets.RecordAttempt;
 using KRAFT.Results.WebApi.Features.Meets.RemoveParticipant;
+using KRAFT.Results.WebApi.Features.Meets.RemovePlace;
+using KRAFT.Results.WebApi.Features.Meets.SetPlace;
 using KRAFT.Results.WebApi.Features.Meets.Update;
 using KRAFT.Results.WebApi.Features.Meets.UpdateParticipation;
 
@@ -52,6 +54,8 @@ internal static class MeetEndpoints
         group.MapUpdateParticipationEndpoint();
         group.MapRecordAttemptEndpoint();
         group.MapDeleteAttemptEndpoint();
+        group.MapSetPlaceEndpoint();
+        group.MapRemovePlaceEndpoint();
         group.MapRemoveParticipantEndpoint();
         group.MapDeleteMeetEndpoint();
 

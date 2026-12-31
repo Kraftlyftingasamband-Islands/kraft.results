@@ -391,6 +391,16 @@ A field is **unsaved** once it is left with a value the server has not confirmed
 
 **Úr leik** shows on the entry page when the lifter is banned on the meet date (see *Active ban*), or when all three rounds of one discipline are saved as failed. `Disqualified` alone does not show it: it is also true for a lifter with no good lift yet, such as one with failed rounds and empty fields left. Place shows only when the lifter is not disqualified and has one; total and IPF points show only when the lifter is not disqualified and has a total.
 
+### Typed place
+
+At a meet with `CalcPlaces` off nothing works out places. A **typed place** is the `Participation.Place` an admin (`Admin`, not a meet operator) enters by hand, as copied from the official results. International meets are the main case: the official place counts the whole field, which our totals cannot give.
+
+- **Set** — `PUT /meets/{meetId}/participants/{participationId}/place` stores a place from 1 to 99 (`TypedPlace`), also for a lifter without a total, banned or disqualified. Readers hide the place of a disqualified lifter; it stays stored. Another number answers 400 `Meets.PlaceOutOfRange`.
+- **Remove** — `DELETE` on the same path sets the place to 0 and changes nothing when it already is 0.
+- **Automatic places** — at a meet with `CalcPlaces` on, both answer 409 `Meets.PlaceIsAutomatic`.
+- **Team points** — a set or removed place leaves the lifter without team points.
+- **Overwritten by** — only an admin's new set or remove, or switching `CalcPlaces` on, which replaces every typed place with the calculated one (0 for a lifter without a total or disqualified). Switching it off again sets places to 0 and does not bring typed ones back. Attempts, body weight, age category, bans and other meet edits with `CalcPlaces` off leave it.
+
 ### Lot number
 
 A **lot number** ("rásnúmer") orders lifters in a meet. It is stored on the active registration (`Nomination.LotNo`) and, for a participation without a registration, on the participation (`Participation.LotNo`). `Participation.LotNo` is 0 on nearly every old result, so null and 0 mean "none" and are never compared. Within a meet each lifter's number is unique: a filtered unique index on `Nominations (MeetId, LotNo)` where `LotNo IS NOT NULL AND WithdrawnOn IS NULL` backs the registrations, and the correction checks participations too, since old rows hold 0. A withdrawn registration keeps its number on the row but frees it for others; an unanswered request gets none.
