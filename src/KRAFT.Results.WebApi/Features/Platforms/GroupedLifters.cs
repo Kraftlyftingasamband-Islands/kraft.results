@@ -4,5 +4,5 @@ namespace KRAFT.Results.WebApi.Features.Platforms;
 // without a lot by name.
 internal sealed record class GroupedLifters(IReadOnlyList<GroupedLifters.Group> Groups, IReadOnlyList<PreparationLifterRow> Unplaced)
 {
-    internal sealed record class Group(int GroupId, int Number, IReadOnlyList<PreparationLifterRow> Lifters);
+    internal sealed record class Group(int GroupId, int Number, int SessionId, int PlatformNumber, IReadOnlyList<PreparationLifterRow> Lifters);
 }

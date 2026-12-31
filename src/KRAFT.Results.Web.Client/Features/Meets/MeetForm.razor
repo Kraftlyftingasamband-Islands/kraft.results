@@ -836,7 +836,7 @@
         if (!_initialized && _model.MeetTypeId == 0 && MeetTypes.Count > 0)
         {
             SelectDefaultMeetType();
-            _savedSnapshot = FormSnapshot.Of(_model);
+            _savedSnapshot = _savedSnapshot with { MeetTypeId = _model.MeetTypeId };
             _initialized = true;
         }
     }

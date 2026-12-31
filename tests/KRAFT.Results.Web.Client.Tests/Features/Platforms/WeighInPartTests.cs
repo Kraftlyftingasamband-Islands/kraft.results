@@ -23,12 +23,17 @@ public sealed class WeighInPartTests : IDisposable
     private readonly WeighInApi _api = new();
     private readonly HttpClient _httpClient;
     private readonly BunitJSModuleInterop _keys;
+    private readonly BunitJSModuleInterop _print;
+    private readonly ManualTimeProvider _time = new();
 
     public WeighInPartTests()
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _keys = _context.JSInterop.SetupModule("./Features/Platforms/WeighInPart.razor.js").SetupModule(invocation => invocation.Identifier == "attach");
         _keys.Mode = JSRuntimeMode.Loose;
+        _print = _context.JSInterop.SetupModule("./Components/PrintSheets.razor.js").SetupModule(invocation => invocation.Identifier == "attach");
+        _print.Mode = JSRuntimeMode.Loose;
+        _context.Services.AddSingleton<TimeProvider>(_time);
 
         _httpClient = new HttpClient(_api) { BaseAddress = new Uri("https://api.example.com") };
         _context.Services.AddSingleton(_httpClient);
@@ -42,9 +47,10 @@ public sealed class WeighInPartTests : IDisposable
             "Íslandsmót",
             Powerlifting,
             [
-                new WeighInGroup(11, 1, [Weighed("hakon", "Hákon Leifsson", 1, "Karlar 74 kg", 73.4m, new Opener(Discipline.Squat, 197.5m), new Opener(Discipline.Bench, 120m)), Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")]),
-                new WeighInGroup(12, 2, [Waiting("kjartan", "Kjartan", 5, "Karlar 83 kg", "83")]),
+                new WeighInGroup(11, 1, 1, [Weighed("hakon", "Hákon Leifsson", 1, "Karlar 74 kg", 73.4m, new Opener(Discipline.Squat, 197.5m), new Opener(Discipline.Bench, 120m)), Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")]),
+                new WeighInGroup(12, 2, 1, [Waiting("kjartan", "Kjartan", 5, "Karlar 83 kg", "83")]),
             ],
+            [],
             []);
 
         // Act
@@ -64,7 +70,7 @@ public sealed class WeighInPartTests : IDisposable
     public void ListsLiftersWithoutAGroupUnderAnHolls()
     {
         // Arrange
-        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [])], [Waiting("seinn", "Seinn", null, "Karlar 93 kg", "93")]);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, 1, [])], [], [Waiting("seinn", "Seinn", null, "Karlar 93 kg", "93")]);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.FindAll(".wi-groups button").Count.ShouldBe(2));
 
@@ -81,7 +87,7 @@ public sealed class WeighInPartTests : IDisposable
     public void SavesBodyWeightAndOpeners_InOneRequest()
     {
         // Arrange
-        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, 1, [Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63")])], [], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find("form.wi-form"));
 
@@ -103,7 +109,7 @@ public sealed class WeighInPartTests : IDisposable
     {
         // Arrange
         WeighInLifter weighed = Weighed("hakon", "Hákon", 1, "Karlar 74 kg", 73.4m, new Opener(Discipline.Bench, 120m));
-        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [weighed])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, 1, [weighed])], [], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".wi-row > button").TextContent.ShouldBe("Breyta"));
 
@@ -120,7 +126,7 @@ public sealed class WeighInPartTests : IDisposable
     public void AsksForBodyWeightAndTheOpenersOfContestedLifts_WithoutRackFields()
     {
         // Arrange
-        _api.Current = new MeetWeighIn("Íslandsmót", [Discipline.Squat, Discipline.Bench], [new WeighInGroup(11, 1, [Waiting("a", "Ari", 1, "Karlar 83 kg", "83")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", [Discipline.Squat, Discipline.Bench], [new WeighInGroup(11, 1, 1, [Waiting("a", "Ari", 1, "Karlar 83 kg", "83")])], [], []);
 
         // Act
         IRenderedComponent<WeighInPart> cut = Render();
@@ -136,7 +142,7 @@ public sealed class WeighInPartTests : IDisposable
     public void KeepsWhatWasTyped_AndShowsTheResultsPageMessage_WhenBodyWeightIsOutsideTheRegisteredClass()
     {
         // Arrange
-        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda", 3, "Konur 63 kg", "63")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, 1, [Waiting("edda", "Edda", 3, "Konur 63 kg", "63")])], [], []);
         _api.SaveError = ErrorCodes.MeetsOutsideRegisteredWeightClass;
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find("form.wi-form"));
@@ -156,7 +162,7 @@ public sealed class WeighInPartTests : IDisposable
     public void SendsNothing_WithoutABodyWeight()
     {
         // Arrange
-        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [Waiting("edda", "Edda", 3, "Konur 63 kg", "63")])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, 1, [Waiting("edda", "Edda", 3, "Konur 63 kg", "63")])], [], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => cut.Find("form.wi-form"));
 
@@ -191,7 +197,8 @@ public sealed class WeighInPartTests : IDisposable
         _api.Current = new MeetWeighIn(
             "Íslandsmót",
             Powerlifting,
-            [new WeighInGroup(11, 1, [Waiting("a", "Ari", 1)]), new WeighInGroup(12, 2, [Waiting("c", "Cecil", 3)])],
+            [new WeighInGroup(11, 1, 1, [Waiting("a", "Ari", 1)]), new WeighInGroup(12, 2, 1, [Waiting("c", "Cecil", 3)])],
+            [],
             [Waiting("seinn", "Seinn", null)]);
         IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
 
@@ -297,7 +304,7 @@ public sealed class WeighInPartTests : IDisposable
     {
         // Arrange
         WeighInLifter lifter = Waiting("a", "Ari", 1);
-        _api.Current = button == "Holl 1" ? OneGroup(lifter) : new MeetWeighIn("Íslandsmót", Powerlifting, [], [lifter]);
+        _api.Current = button == "Holl 1" ? OneGroup(lifter) : new MeetWeighIn("Íslandsmót", Powerlifting, [], [], [lifter]);
         IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
 
         // Act
@@ -475,7 +482,8 @@ public sealed class WeighInPartTests : IDisposable
         _api.Current = new MeetWeighIn(
             "Íslandsmót",
             Powerlifting,
-            [new WeighInGroup(11, 1, [Waiting("a", "Ari", 1), Waiting("b", "Bjarni", 2)]), new WeighInGroup(12, 2, [])],
+            [new WeighInGroup(11, 1, 1, [Waiting("a", "Ari", 1), Waiting("b", "Bjarni", 2)]), new WeighInGroup(12, 2, 1, [])],
+            [],
             []);
         IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
         TaskCompletionSource answer = new();
@@ -637,7 +645,7 @@ public sealed class WeighInPartTests : IDisposable
     {
         // Arrange
         WeighInLifter free = Locked("a", "Ari", platform: null, [], new Opener(Discipline.Squat, 120m));
-        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, []), new WeighInGroup(12, 2, [free])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, 1, []), new WeighInGroup(12, 2, 1, [free])], [], []);
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => GroupButton(cut, "Holl 2"));
         GroupButton(cut, "Holl 2").Click();
@@ -645,7 +653,7 @@ public sealed class WeighInPartTests : IDisposable
         Field(cut, "Hnébeygja, opnun").Change("125");
         _api.SaveError = ErrorCodes.WeighInOpenersLocked;
         WeighInLifter moved = free with { LockedOpeners = [Discipline.Squat], StartedPlatform = 1 };
-        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, [moved]), new WeighInGroup(12, 2, [])], []);
+        _api.Current = new MeetWeighIn("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, 1, [moved]), new WeighInGroup(12, 2, 1, [])], [], []);
 
         // Act
         cut.Find("form.wi-form").Submit();
@@ -671,6 +679,380 @@ public sealed class WeighInPartTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => Field(cut, "Hnébeygja, opnun").GetAttribute("value").ShouldBe("122,5"));
         LockedTexts(cut).ShouldBe([("Bekkpressa, opnun", "60,0")]);
+    }
+
+    [Fact]
+    public void PutsThePrintButtonAfterTheCounter()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+
+        // Act
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+
+        // Assert
+        IElement button = cut.Find(".wi-header .wi-muted").NextElementSibling!;
+        button.TextContent.ShouldBe("Prenta vigtunarlista");
+        button.ClassList.ShouldContain("wi-link");
+        button.HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void PrintsOneSheetForEachSessionWithLifters_OnA4PortraitWithA12MmMargin_WhicheverGroupIsChosen()
+    {
+        // Arrange
+        _api.Current = Meet(
+            [Group(11, 1, Waiting("a", "Ari", 1)), Group(12, 2, Waiting("b", "Bjarni", 2)), Group(13, 3), Group(14, 4, Waiting("d", "Dagur", 4))],
+            [Session(1, 11, 12), Session(2, 13), Session(3, 14)]);
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        GroupButton(cut, "Holl 2").Click();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => _print.VerifyInvoke("print").Arguments.ShouldBe(["portrait", 12]));
+        cut.FindAll(".print-sheets > .ws-sheet").Select(s => string.Join('|', s.QuerySelectorAll(".ws-group").Select(g => g.TextContent)))
+            .ShouldBe(["Holl 1|Holl 2", "Holl 4"]);
+    }
+
+    [Fact]
+    public void ListsEachGroupInTheOrderRead_WithADashForALifterWithoutALot_AndLeavesAnEmptyGroupOut()
+    {
+        // Arrange
+        _api.Current = Meet(
+            [Group(12, 2, Waiting("c", "Cecil", 2)), Group(11, 1, Waiting("b", "Bjarni", 1), Waiting("a", "Ari", 3), Waiting("o", "Orri", null)), Group(13, 3)],
+            [Session(1, 11, 12, 13)]);
+        IRenderedComponent<WeighInPart> cut = Render();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".ws-group").Select(g => g.TextContent).ShouldBe(["Holl 1", "Holl 2"]));
+        SheetRows(cut).ShouldBe(["1|Bjarni|Karlar 83 kg", "3|Ari|Karlar 83 kg", "–|Orri|Karlar 83 kg", "2|Cecil|Karlar 83 kg"]);
+    }
+
+    [Theory]
+    [InlineData(true, "Holl 1, pallur 1|Holl 2, pallur 2")]
+    [InlineData(false, "Holl 1")]
+    public void NamesThePlatform_WhenGroupsWithLiftersAreOnMoreThanOne(bool secondHasLifters, string headings)
+    {
+        // Arrange
+        WeighInLifter[] second = secondHasLifters ? [Waiting("b", "Bjarni", 2)] : [];
+        _api.Current = Meet([Group(11, 1, Waiting("a", "Ari", 1)), new WeighInGroup(12, 2, 2, second)], [Session(1, 11, 12)]);
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => string.Join('|', cut.FindAll(".ws-group").Select(g => g.TextContent)).ShouldBe(headings));
+    }
+
+    [Fact]
+    public void KeepsAWeighedLifterOnTheSheet_WithoutBodyWeightOrOpeners()
+    {
+        // Arrange
+        _api.Current = Meet(
+            [Group(11, 1, Weighed("hakon", "Hákon", 1, "Karlar 74 kg", 73.4m, new Opener(Discipline.Squat, 197.5m)))],
+            [Session(1, 11)]);
+        IRenderedComponent<WeighInPart> cut = Render();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SheetRows(cut).ShouldBe(["1|Hákon|Karlar 74 kg"]));
+        cut.Find(".ws-sheet").TextContent.ShouldNotContain("73,4");
+        cut.Find(".ws-sheet").TextContent.ShouldNotContain("197,5");
+    }
+
+    [Fact]
+    public void HeadsASheetWithTheMeetTheWeighInAndTheStart_WithoutTheSession_WhenOnlyOneHasLifters()
+    {
+        // Arrange
+        _api.Current = Meet([Group(11, 1, Waiting("a", "Ari", 1)), Group(12, 2)], [Session(1, 11), Session(2, 12)]);
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => HeadingLines(cut.Find(".ws-sheet")).ShouldBe(["Íslandsmót", "Vigtun 09:00–10:30", "Keppni hefst 11:00"]));
+    }
+
+    [Fact]
+    public void NamesTheSessionAndItsDay_WhenMoreThanOneSessionHasLifters_AndLeavesOutTimesThatAreMissing()
+    {
+        // Arrange
+        _api.Current = Meet(
+            [Group(11, 1, Waiting("a", "Ari", 1)), Group(12, 2, Waiting("b", "Bjarni", 2))],
+            [Session(1, 11), new WeighInSession(2, new DateOnly(2027, 3, 7), null, null, null, [12])]);
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".ws-sheet").Count.ShouldBe(2));
+        HeadingLines(cut.FindAll(".ws-sheet")[0]).ShouldBe(["Íslandsmót", "Mótshluti 1, lau. 06.03.2027", "Vigtun 09:00–10:30", "Keppni hefst 11:00"]);
+        HeadingLines(cut.FindAll(".ws-sheet")[1]).ShouldBe(["Íslandsmót", "Mótshluti 2, sun. 07.03.2027"]);
+    }
+
+    [Fact]
+    public void EndsEachSheetWithTheTimeItWasPrinted()
+    {
+        // Arrange
+        _api.Current = Meet([Group(11, 1, Waiting("a", "Ari", 1))], [Session(1, 11)], Waiting("s", "Seinn", 2));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        _time.Advance(new DateTimeOffset(2027, 3, 5, 18, 40, 0, TimeSpan.Zero) - _time.GetUtcNow());
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".ws-sheet > :last-child").Select(p => p.TextContent)
+            .ShouldBe(["Prentað 05.03.2027 kl. 18:40", "Prentað 05.03.2027 kl. 18:40"]));
+    }
+
+    [Fact]
+    public void PrintsLiftersWithoutAGroup_OnTheirOwnLastSheet_WithoutSessionOrTimes()
+    {
+        // Arrange
+        _api.Current = Meet([Group(11, 1, Waiting("a", "Ari", 1))], [Session(1, 11)], Waiting("s", "Seinn", 2));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".ws-sheet").Count.ShouldBe(2));
+        IElement last = cut.FindAll(".ws-sheet")[1];
+        HeadingLines(last).ShouldBe(["Íslandsmót"]);
+        last.QuerySelector(".ws-group")!.TextContent.ShouldBe("Án holls");
+        last.QuerySelector("td:nth-child(2)")!.TextContent.ShouldBe("Seinn");
+    }
+
+    [Fact]
+    public void PrintsAMeetWithoutGroups_AsTheSheetWithoutAGroup()
+    {
+        // Arrange
+        _api.Current = Meet([], [], Waiting("s", "Seinn", 2));
+        IRenderedComponent<WeighInPart> cut = Render();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".ws-sheet").ShouldHaveSingleItem().QuerySelector(".ws-group")!.TextContent.ShouldBe("Án holls"));
+    }
+
+    [Fact]
+    public void DisablesPrinting_AndSaysWhy_WhenNoLifterHasALot()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", null));
+
+        // Act
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+
+        // Assert
+        PrintButton(cut).HasAttribute("disabled").ShouldBeTrue();
+        PrintButton(cut).NextElementSibling!.TextContent.ShouldBe("Rásnúmer hafa ekki verið dregin.");
+    }
+
+    [Fact]
+    public void DisablesPrinting_WithoutAReason_WhenTheMeetHasNoLifters()
+    {
+        // Arrange
+        _api.Current = OneGroup();
+
+        // Act
+        IRenderedComponent<WeighInPart> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => PrintButton(cut).HasAttribute("disabled").ShouldBeTrue());
+        cut.Find(".wi-header").TextContent.ShouldNotContain("Rásnúmer hafa ekki verið dregin.");
+    }
+
+    [Fact]
+    public void AllowsPrinting_WhenOnlyALifterInAnotherListHasALot()
+    {
+        // Arrange
+        _api.Current = Meet([Group(11, 1, Waiting("a", "Ari", null))], [Session(1, 11)], Waiting("s", "Seinn", 2));
+
+        // Act
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+
+        // Assert
+        PrintButton(cut).HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void PrintsTheLiftersAsReadWhenPressed_AndLeavesThePageAsItWas()
+    {
+        // Arrange
+        _api.Current = Meet([Group(11, 1, Waiting("a", "Ari", 1)), Group(12, 2, Waiting("b", "Bjarni", 2))], [Session(1, 11, 12)]);
+        int loaded = 0;
+        IRenderedComponent<WeighInPart> cut = _context.Render<WeighInPart>(parameters => parameters
+            .Add(p => p.Slug, "test-meet")
+            .Add(p => p.OnLoaded, (MeetWeighIn _) => loaded++));
+        cut.WaitForAssertion(() => FocusCalls().ShouldNotBeEmpty());
+        GroupButton(cut, "Holl 2").Click();
+        Field(cut, "Líkamsþyngd").Change("82,5");
+        int focusCalls = FocusCalls().Count;
+        _api.Current = Meet([Group(11, 1, Waiting("n", "Nýr", 7))], [Session(1, 11)]);
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SheetRows(cut).ShouldBe(["7|Nýr|Karlar 83 kg"]));
+        cut.Find(".wi-header h2").TextContent.ShouldBe("Vigtun, holl 2");
+        OpenName(cut).ShouldBe("Bjarni");
+        Field(cut, "Líkamsþyngd").GetAttribute("value").ShouldBe("82,5");
+        FocusCalls().Count.ShouldBe(focusCalls);
+        loaded.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "Þú hefur ekki aðgang að undirbúningi þessa móts.")]
+    [InlineData(HttpStatusCode.NotFound, "Mótið fannst ekki.")]
+    [InlineData(HttpStatusCode.InternalServerError, "Ekki tókst að sækja vigtunina.")]
+    public void PrintsNothing_AndSaysWhyByTheList_WhenTheReadBeforePrintingFails(HttpStatusCode status, string message)
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        Field(cut, "Líkamsþyngd").Change("82,5");
+        _api.LoadStatus = status;
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".wi-header + [role=alert]").TextContent.ShouldBe(message));
+        _print.Invocations.ShouldBeEmpty();
+        Field(cut, "Líkamsþyngd").GetAttribute("value").ShouldBe("82,5");
+    }
+
+    [Fact]
+    public void RemovesTheFailedReadsMessage_AtTheNextPress()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        _api.LoadStatus = HttpStatusCode.InternalServerError;
+        PressPrint(cut);
+        cut.WaitForAssertion(() => cut.Find("[role=alert]"));
+        _api.LoadStatus = null;
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        cut.FindAll("[role=alert]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RemovesTheFailedReadsMessage_WhenTheListIsReadAgain()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        _api.LoadStatus = HttpStatusCode.InternalServerError;
+        PressPrint(cut);
+        cut.WaitForAssertion(() => cut.Find("[role=alert]"));
+        _api.LoadStatus = null;
+
+        // Act
+        Save(cut, "80");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("[role=alert]").ShouldBeEmpty());
+    }
+
+    [Theory]
+    [InlineData(true, "Rásnúmer hafa ekki verið dregin.")]
+    [InlineData(false, "")]
+    public void PrintsNothing_AndDisablesTheButton_WhenTheReadBeforePrintingHasNoLotsOrNoLifters(bool hasLifters, string reason)
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        _api.Current = hasLifters ? OneGroup(Waiting("a", "Ari", null)) : OneGroup();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => PrintButton(cut).HasAttribute("disabled").ShouldBeTrue());
+        (cut.Find(".wi-header .wi-spacer").PreviousElementSibling!.TextContent is "Rásnúmer hafa ekki verið dregin." ? "Rásnúmer hafa ekki verið dregin." : string.Empty).ShouldBe(reason);
+        _print.Invocations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AllowsPrintingAgain_WhenALaterReadOfTheListHasLots()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        _api.Current = OneGroup(Waiting("a", "Ari", null));
+        PressPrint(cut);
+        cut.WaitForAssertion(() => PrintButton(cut).HasAttribute("disabled").ShouldBeTrue());
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+
+        // Act
+        Save(cut, "80");
+
+        // Assert
+        cut.WaitForAssertion(() => PrintButton(cut).HasAttribute("disabled").ShouldBeFalse());
+    }
+
+    [Fact]
+    public void ReadsOnce_ForASecondPressWhileTheReadRuns_AndLeavesTheFormUsable()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        TaskCompletionSource answer = new();
+        _api.HoldLoad = answer.Task;
+        PressPrint(cut);
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        PrintButton(cut).GetAttribute("aria-disabled").ShouldBe("true");
+        PrintButton(cut).HasAttribute("disabled").ShouldBeFalse();
+        Field(cut, "Líkamsþyngd").HasAttribute("readonly").ShouldBeFalse();
+        answer.SetResult();
+        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        _api.Loads.ShouldBe(2);
+    }
+
+    [Fact]
+    public void IgnoresAPress_WhileASaveRuns()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1), Waiting("b", "Bjarni", 2));
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        TaskCompletionSource answer = new();
+        _api.Hold = answer.Task;
+        Save(cut, "80");
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        PrintButton(cut).GetAttribute("aria-disabled").ShouldBe("true");
+        PrintButton(cut).HasAttribute("disabled").ShouldBeFalse();
+        _api.Loads.ShouldBe(1);
+        answer.SetResult();
+        cut.WaitForAssertion(() => OpenName(cut).ShouldBe("Bjarni"));
+        _print.Invocations.ShouldBeEmpty();
     }
 
     public void Dispose()
@@ -699,7 +1081,34 @@ public sealed class WeighInPartTests : IDisposable
         [.. cut.FindAll("form input").Select(i => i.GetAttribute("aria-label"))];
 
     private static MeetWeighIn OneGroup(params WeighInLifter[] lifters) =>
-        new("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, lifters)], []);
+        new("Íslandsmót", Powerlifting, [new WeighInGroup(11, 1, 1, lifters)], [], []);
+
+    private static WeighInGroup Group(int id, int number, params WeighInLifter[] lifters) => new(id, number, 1, lifters);
+
+    private static WeighInSession Session(int number, params int[] groupIds)
+    {
+        DateOnly day = new(2027, 3, 6);
+        return new WeighInSession(number, day, day.ToDateTime(new TimeOnly(9, 0)), day.ToDateTime(new TimeOnly(10, 30)), day.ToDateTime(new TimeOnly(11, 0)), groupIds);
+    }
+
+    private static MeetWeighIn Meet(WeighInGroup[] groups, WeighInSession[] sessions, params WeighInLifter[] unplaced) =>
+        new("Íslandsmót", Powerlifting, groups, sessions, unplaced);
+
+    private static IElement PrintButton(IRenderedComponent<WeighInPart> cut) =>
+        cut.FindAll(".wi-header button").Single(b => b.TextContent == "Prenta vigtunarlista");
+
+    private static void PressPrint(IRenderedComponent<WeighInPart> cut)
+    {
+        cut.WaitForAssertion(() => PrintButton(cut));
+        PrintButton(cut).Click();
+    }
+
+    private static List<string> SheetRows(IRenderedComponent<WeighInPart> cut) =>
+        [.. cut.FindAll(".ws-sheet tr").Select(r => string.Join('|', r.QuerySelectorAll("td").Select(c => c.TextContent)))];
+
+    // What stands above the first group, or above the list without one.
+    private static List<string> HeadingLines(IElement sheet) =>
+        [.. sheet.Children.TakeWhile(e => !e.ClassList.Contains("ws-group")).Select(e => e.TextContent)];
 
     private static string OpenName(IRenderedComponent<WeighInPart> cut) => cut.Find("form .wi-name").TextContent;
 
@@ -784,6 +1193,14 @@ public sealed class WeighInPartTests : IDisposable
 
         internal bool LoadFails { get; set; }
 
+        // Answers a read with this status in place of the list.
+        internal HttpStatusCode? LoadStatus { get; set; }
+
+        // Holds back the answer to a read until it completes.
+        internal Task HoldLoad { get; set; } = Task.CompletedTask;
+
+        internal int Loads { get; private set; }
+
         internal Exception? SaveException { get; set; }
 
         // Holds back the answer to a save until it completes.
@@ -797,9 +1214,12 @@ public sealed class WeighInPartTests : IDisposable
 
             if (request.Method == HttpMethod.Get && path == "/meets/test-meet/preparation/weigh-in")
             {
-                if (LoadFails)
+                Loads++;
+                await HoldLoad;
+
+                if (LoadFails || LoadStatus is not null)
                 {
-                    return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+                    return new HttpResponseMessage(LoadStatus ?? HttpStatusCode.InternalServerError);
                 }
 
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(Current) };
