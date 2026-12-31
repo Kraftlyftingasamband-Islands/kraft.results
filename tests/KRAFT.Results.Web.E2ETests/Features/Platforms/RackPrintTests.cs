@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.IO.Compression;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -19,6 +21,11 @@ public sealed class RackPrintTests(PlaywrightFixture fixture) : IAsyncLifetime
 {
     private const int FullGroup = 14;
     private const int FullBenchPressGroup = 20;
+    private const int LongerThanAPage = 20;
+    private const int HeadingRows = 2;
+
+    // 10 mm in CSS pixels, the unit Chromium draws the page in.
+    private const double LifterRowHeight = 10 * 96 / 25.4;
 
     private readonly MeetHeldToday _meet = new(fixture);
 
@@ -87,19 +94,27 @@ public sealed class RackPrintTests(PlaywrightFixture fixture) : IAsyncLifetime
     public async Task ALongSheet_RepeatsTheColumnHeadings_AndDoesNotSplitARow()
     {
         // Arrange
-        await _meet.CreateAsync(lifters: 1);
+        await _meet.CreateAsync(lifters: LongerThanAPage, beforeTheDay: RemoveTheGroupsAsync);
+        (await ReadAsync()).Unplaced.Count.ShouldBe(LongerThanAPage);
         (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await PressPrintAsync(page);
+        await Expect(page.Locator(".rs-lifters tbody tr")).ToHaveCountAsync(LongerThanAPage);
 
         // Act
+        byte[] pdf = await page.PdfAsync(new PagePdfOptions { PreferCSSPageSize = true });
         await page.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
 
         // Assert
-        ILocator head = page.Locator(".rs-lifters thead");
-        (await head.EvaluateAsync<string>("head => getComputedStyle(head).display")).ShouldBe("table-header-group");
-        (await head.EvaluateAsync<string>("head => getComputedStyle(head).breakInside")).ShouldBe("avoid");
-        (await page.Locator(".rs-lifters tbody tr").EvaluateAsync<string>("row => getComputedStyle(row).breakInside")).ShouldBe("avoid");
+        List<List<double>> pages = TableRowHeights(pdf);
+        pages.Count.ShouldBe(2);
+        pages.ShouldAllBe(rows => rows.Count > HeadingRows && rows.Take(HeadingRows).All(height => height < LifterRowHeight / 2));
+        List<double> lifterRows = [.. pages.SelectMany(rows => rows.Skip(HeadingRows))];
+        lifterRows.Count.ShouldBe(LongerThanAPage);
+        lifterRows.ShouldAllBe(height => Math.Abs(height - LifterRowHeight) < 1.5);
+
+        // Chromium splits only a row with a name on several lines, so the rule itself is read too.
+        (await page.Locator(".rs-lifters tbody tr").First.EvaluateAsync<string>("row => getComputedStyle(row).breakInside")).ShouldBe("avoid");
     }
 
     [Fact]
@@ -125,6 +140,45 @@ public sealed class RackPrintTests(PlaywrightFixture fixture) : IAsyncLifetime
     {
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Prenta eyðublað" }).ClickAsync();
         await page.WaitForFunctionAsync("() => window.printCalls === 1", null, new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
+    }
+
+    // The heights of the table's rows on each page, top to bottom: Chromium draws the table's left border as one filled
+    // rectangle per row, 1 pixel wide at the left edge of the sheet.
+    private static List<List<double>> TableRowHeights(byte[] pdf)
+    {
+        List<List<double>> pages = [];
+
+        foreach (Match stream in Regex.Matches(Encoding.Latin1.GetString(pdf), @"/FlateDecode\s*/Length \d+>>\s*stream\r?\n(.*?)endstream", RegexOptions.Singleline))
+        {
+            using ZLibStream inflated = new(new MemoryStream(Encoding.Latin1.GetBytes(stream.Groups[1].Value)), CompressionMode.Decompress);
+            using StreamReader reader = new(inflated, Encoding.Latin1);
+            MatchCollection borders = Regex.Matches(reader.ReadToEnd(), @"^0 [\d.]+ 1 ([\d.]+) re$", RegexOptions.Multiline);
+
+            if (borders.Count > 0)
+            {
+                pages.Add([.. borders.Select(b => double.Parse(b.Groups[1].Value, CultureInfo.InvariantCulture))]);
+            }
+        }
+
+        return pages;
+    }
+
+    private async Task RemoveTheGroupsAsync()
+    {
+        IReadOnlyList<RackGroup> groups = (await ReadAsync()).Groups;
+
+        // Only a group without lifters can be removed.
+        await MeetHeldToday.EnsureAsync(await _meet.Api.PutAsJsonAsync(
+            $"/meets/{_meet.Slug}/preparation/lifters/group",
+            new MoveLiftersCommand([.. groups.SelectMany(g => g.Lifters).Select(l => l.AthleteSlug)], GroupId: null),
+            TestContext.Current.CancellationToken));
+
+        foreach (RackGroup group in groups)
+        {
+            await MeetHeldToday.EnsureAsync(await _meet.Api.DeleteAsync(
+                new Uri($"/meets/{_meet.Slug}/preparation/groups/{group.GroupId}", UriKind.Relative),
+                TestContext.Current.CancellationToken));
+        }
     }
 
     private async Task OpenAsync(IPage page)

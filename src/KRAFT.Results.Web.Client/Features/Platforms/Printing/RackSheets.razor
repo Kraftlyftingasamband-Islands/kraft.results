@@ -1,4 +1,3 @@
-@using System.Globalization
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Platforms
 @using KRAFT.Results.Web.Client.Components
@@ -66,7 +65,7 @@
                     @foreach (RackLifter lifter in sheet.Lifters)
                     {
                         <tr>
-                            <td class="rs-lot">@(lifter.LotNo?.ToString(CultureInfo.InvariantCulture) ?? "–")</td>
+                            <td class="rs-lot">@OperatorText.Lot(lifter.LotNo)</td>
                             <td>@lifter.Name</td>
                             @if (_showsSquat)
                             {
