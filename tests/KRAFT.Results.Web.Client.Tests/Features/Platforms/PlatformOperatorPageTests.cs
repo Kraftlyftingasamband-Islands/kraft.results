@@ -473,7 +473,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         RackSettings stored = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 };
         IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, stored);
         _api.Push(State(new PlatformPosition(1, 1, Discipline.Bench, 1), stored with { BenchSafetyHeight = 6 }));
-        cut.WaitForAssertion(() => cut.Find(".op-print").TextContent.ShouldContain("6"), Patience);
+        cut.WaitForAssertion(() => Cells(cut.Find(".op-print tbody tr"))[3].ShouldBe("6"), Patience);
         cut.FindAll(".op-dialog-rack .op-input")[0].Input("9");
 
         // Act
