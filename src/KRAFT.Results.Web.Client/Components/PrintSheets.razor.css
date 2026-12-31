@@ -1,0 +1,8 @@
+/* Shown only while printing, by the rules PrintSheets.razor.js adds. */
+.print-sheets {
+    display: none;
+}
+
+.print-sheets ::deep > * + * {
+    break-before: page;
+}

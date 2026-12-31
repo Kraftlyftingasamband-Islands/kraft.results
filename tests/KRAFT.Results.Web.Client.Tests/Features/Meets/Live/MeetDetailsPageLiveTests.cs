@@ -238,7 +238,7 @@ public sealed class MeetDetailsPageLiveTests : IDisposable
         _handler.Latest.Drop();
         WaitUntil(() => _clock.ActiveTimerCount > timers);
         _clock.Advance(TimeSpan.FromSeconds(2));
-        WaitUntil(() => _handler.StreamsAsked(Feed) == 2);
+        WaitUntil(() => _handler.Streams.Count == 2);
         _handler.Participations = [LiveMeetHandler.Lifter(1, "Anna Record", squat: 145m)];
 
         // Act

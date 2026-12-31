@@ -630,10 +630,6 @@ kbd {
     margin-block-start: 1.25rem;
 }
 
-.op-print {
-    display: none;
-}
-
 .op-print table {
     width: 100%;
     border-collapse: collapse;

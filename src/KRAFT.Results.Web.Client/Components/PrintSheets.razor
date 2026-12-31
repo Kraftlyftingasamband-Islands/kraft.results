@@ -1,0 +1,90 @@
+@implements IAsyncDisposable
+
+@inject IJSRuntime JSRuntime
+
+@* Sheets that only Print puts on paper, on A4: each element of the child content is one sheet and starts a new page. They
+   never show on screen. The page rules are in PrintSheets.razor.js. *@
+<div class="print-sheets" @ref="_sheets">
+    @ChildContent
+</div>
+
+@code {
+    private ElementReference _sheets;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _handle;
+    private bool _requested;
+    private bool _disposed;
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public PaperOrientation Orientation { get; set; }
+
+    [Parameter, EditorRequired]
+    public int MarginMillimetres { get; set; }
+
+    // Prints after the next render, so sheets built from data the caller has just read are in the document.
+    public void Print()
+    {
+        _requested = true;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await ReleaseAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_requested)
+        {
+            return;
+        }
+
+        _requested = false;
+        _module ??= await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./Components/PrintSheets.razor.js");
+
+        if (!_disposed)
+        {
+            _handle ??= await _module.InvokeAsync<IJSObjectReference>("attach", _sheets);
+        }
+
+        // Disposed while the script was still loading.
+        if (_disposed || _handle is null)
+        {
+            await ReleaseAsync();
+            return;
+        }
+
+        await _handle.InvokeVoidAsync("print", Orientation == PaperOrientation.Landscape ? "landscape" : "portrait", MarginMillimetres);
+    }
+
+    private async Task ReleaseAsync()
+    {
+        IJSObjectReference? handle = _handle;
+        IJSObjectReference? module = _module;
+        _handle = null;
+        _module = null;
+
+        try
+        {
+            if (handle is not null)
+            {
+                await handle.InvokeVoidAsync("dispose");
+                await handle.DisposeAsync();
+            }
+
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, and the page with it.
+        }
+    }
+}

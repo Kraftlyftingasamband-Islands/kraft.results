@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Platforms;
+using KRAFT.Results.Web.Client.Components;
 using KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
 
 using Microsoft.AspNetCore.Components;
@@ -39,6 +40,7 @@ public sealed partial class PlatformOperatorPage
     private string? _focusFieldKey;
     private string? _dialogError;
     private ElementReference _root;
+    private PrintSheets? _printSheets;
     private PlatformFeed? _feed;
     private PlatformState? _state;
     private TimeSpan _serverOffset;
@@ -554,13 +556,7 @@ public sealed partial class PlatformOperatorPage
         await SendAsync<object?>("undo", null);
     }
 
-    private async Task PrintAsync()
-    {
-        if (_keys is not null)
-        {
-            await _keys.InvokeVoidAsync("printOrder");
-        }
-    }
+    private void Print() => _printSheets?.Print();
 
     // Squat and bench have rack settings; the deadlift has none.
     private List<Discipline> RackLifts() => [.. (_state?.Lifts ?? []).Where(d => d != Discipline.Deadlift)];

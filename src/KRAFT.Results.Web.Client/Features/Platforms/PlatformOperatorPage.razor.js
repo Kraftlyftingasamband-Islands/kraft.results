@@ -153,17 +153,3 @@ export function focusWeight(prefix) {
         field.select();
     }
 }
-
-// "Prenta röð": prints only the order sheet, on A4. The rules reach the layout outside the page, so they are global.
-export function printOrder() {
-    if (!document.getElementById("op-print-style")) {
-        const style = document.createElement("style");
-        style.id = "op-print-style";
-        style.textContent = "@media print { @page { size: A4; margin: 15mm; } body * { visibility: hidden !important; } "
-            + ".op-print, .op-print * { visibility: visible !important; } "
-            + ".op-print { display: block !important; position: absolute; inset: 0 auto auto 0; width: 100%; } }";
-        document.head.appendChild(style);
-    }
-
-    window.print();
-}

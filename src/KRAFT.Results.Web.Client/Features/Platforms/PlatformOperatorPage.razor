@@ -44,7 +44,7 @@
             <span class="op-muted">Pallur @_state.PlatformNumber, holl @position.GroupNumber</span>
             <span class="op-spacer"></span>
             <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="UndoAsync">Afturkalla <kbd>Ctrl Z</kbd></button>
-            <button type="button" class="op-btn op-btn--quiet" @onclick="PrintAsync">Prenta röð</button>
+            <button type="button" class="op-btn op-btn--quiet" @onclick="Print">Prenta röð</button>
         </div>
 
         @if (_error is not null)
@@ -425,30 +425,32 @@
 
     @if (_state?.Position is PlatformPosition printed)
     {
-        <section class="op-print" aria-hidden="true">
-            <h1>@_state.MeetTitle</h1>
-            <p>Pallur @_state.PlatformNumber, holl @printed.GroupNumber · @OperatorText.LiftName(printed.Discipline)</p>
-            <table>
-                <thead>
-                    <tr><th>Nr.</th><th>Nafn</th><th>Þyngd</th><th>Statíf</th><th>@OperatorText.SecondSettingHeading(printed.Discipline)</th><th>1.</th><th>2.</th><th>3.</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (PlatformTableRow row in OperatorText.PrintOrder(_state.Table))
-                    {
-                        <tr>
-                            <td>@OperatorText.Lot(row.LotNo)</td>
-                            <td>@row.Name</td>
-                            <td>@(row.Attempts[0].Weight is decimal opener ? DisplayFormat.Weight(opener) : string.Empty)</td>
-                            <td>@OperatorText.RackHeight(row.Settings, printed.Discipline)</td>
-                            <td>@OperatorText.SecondSetting(row.Settings, printed.Discipline)</td>
-                            <td class="op-box"></td>
-                            <td class="op-box"></td>
-                            <td class="op-box"></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </section>
+        <PrintSheets @ref="_printSheets" Orientation="PaperOrientation.Portrait" MarginMillimetres="15">
+            <section class="op-print" aria-hidden="true">
+                <h1>@_state.MeetTitle</h1>
+                <p>Pallur @_state.PlatformNumber, holl @printed.GroupNumber · @OperatorText.LiftName(printed.Discipline)</p>
+                <table>
+                    <thead>
+                        <tr><th>Nr.</th><th>Nafn</th><th>Þyngd</th><th>Statíf</th><th>@OperatorText.SecondSettingHeading(printed.Discipline)</th><th>1.</th><th>2.</th><th>3.</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (PlatformTableRow row in OperatorText.PrintOrder(_state.Table))
+                        {
+                            <tr>
+                                <td>@OperatorText.Lot(row.LotNo)</td>
+                                <td>@row.Name</td>
+                                <td>@(row.Attempts[0].Weight is decimal opener ? DisplayFormat.Weight(opener) : string.Empty)</td>
+                                <td>@OperatorText.RackHeight(row.Settings, printed.Discipline)</td>
+                                <td>@OperatorText.SecondSetting(row.Settings, printed.Discipline)</td>
+                                <td class="op-box"></td>
+                                <td class="op-box"></td>
+                                <td class="op-box"></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        </PrintSheets>
     }
 </div>
 
