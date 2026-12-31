@@ -396,6 +396,7 @@ public sealed class PasswordResetLinkTests(CollectionFixture fixture) : IAsyncDi
         WebApplicationFactory<Program> factory = fixture.Factory!.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Logging:LogLevel:Default", "Trace");
+            builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", "Trace");
             builder.ConfigureLogging(logging => logging.AddProvider(logs));
         });
         _disposables.Add(factory);
@@ -409,7 +410,7 @@ public sealed class PasswordResetLinkTests(CollectionFixture fixture) : IAsyncDi
         (await ResetAsync(visitor, token, NewPassword, NewPassword)).EnsureSuccessStatusCode();
 
         // Assert
-        logs.Messages.ShouldNotBeEmpty();
+        logs.Messages.ShouldContain(m => m.Contains("Executed DbCommand", StringComparison.Ordinal));
         logs.Messages.ShouldAllBe(m => !m.Contains(token, StringComparison.Ordinal)
             && !m.Contains(hashHex, StringComparison.OrdinalIgnoreCase));
     }

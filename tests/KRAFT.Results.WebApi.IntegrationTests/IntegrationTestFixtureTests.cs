@@ -3,6 +3,7 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using Shouldly;
 
@@ -66,5 +67,20 @@ public sealed class IntegrationTestFixtureTests(CollectionFixture fixture)
         configuration.Sources
             .OfType<FileConfigurationSource>()
             .ShouldNotContain(source => source.ReloadOnChange);
+    }
+
+    [Fact]
+    public void SqlCommandsAreLoggedOnlyFromWarning()
+    {
+        // Arrange
+        ILoggerFactory loggerFactory = fixture.Factory!.Services.GetRequiredService<ILoggerFactory>();
+
+        // Act
+        ILogger logger = loggerFactory.CreateLogger("Microsoft.EntityFrameworkCore.Database.Command");
+
+        // Assert
+        logger.ShouldSatisfyAllConditions(
+            l => l.IsEnabled(LogLevel.Information).ShouldBeFalse(),
+            l => l.IsEnabled(LogLevel.Warning).ShouldBeTrue());
     }
 }

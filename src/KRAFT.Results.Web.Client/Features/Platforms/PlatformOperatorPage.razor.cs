@@ -68,6 +68,8 @@ public sealed partial class PlatformOperatorPage
 
     private bool CanAct => _connected && !_busy && _state?.Current is not null;
 
+    private string? MarkKeyClass => _state?.Clock is null ? "op-key--off" : null;
+
     private DateTime ServerNow => TimeProvider.GetUtcNow().UtcDateTime + _serverOffset;
 
     private TimeSpan AttemptRemaining =>
@@ -100,13 +102,14 @@ public sealed partial class PlatformOperatorPage
         _self?.Dispose();
     }
 
-    // Called by the keyboard module: space, G and O.
+    // Called by the keyboard module: space, G, O and Ctrl+Z. A key press does not show whom it judges, so G and O need
+    // the bar made ready for the current lifter.
     [JSInvokable]
     public Task PressAsync(string action) => action switch
     {
         "primary" => PrimaryAsync(),
-        "good" => MarkAsync(good: true),
-        "bad" => MarkAsync(good: false),
+        "good" when _state?.Clock is not null => MarkAsync(good: true),
+        "bad" when _state?.Clock is not null => MarkAsync(good: false),
         "undo" => UndoAsync(),
         _ => Task.CompletedTask,
     };
