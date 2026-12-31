@@ -58,6 +58,8 @@
             return;
         }
 
+        string? asked = null;
+
         try
         {
             // Renders that come while the script loads wait for the same load.
@@ -72,7 +74,8 @@
 
             if (button?.Id != _listened)
             {
-                _listened = button?.Id;
+                asked = button?.Id;
+                _listened = asked;
                 await handle.InvokeVoidAsync("listen", button, OrientationName, MarginMillimetres);
             }
 
@@ -83,9 +86,27 @@
         }
         catch (JSDisconnectedException)
         {
-            // Tried again after the next render, in case the connection comes back.
-            _listened = null;
-            _attaching = _handle is null ? null : _attaching;
+            // The circuit is gone, and the page with it.
+        }
+        catch (OperationCanceledException)
+        {
+            // A call made while the connection is down for a moment is lost, and is cancelled when it times out. What the
+            // button needs is asked for again, or it would stay dead until the next state. A lost print is not repeated:
+            // it would open the dialog long after the press.
+            if (_attaching is { IsCanceled: true })
+            {
+                _attaching = null;
+            }
+
+            if (asked is not null && _listened == asked)
+            {
+                _listened = null;
+            }
+
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
         }
     }
 
@@ -127,9 +148,9 @@
                 await module.DisposeAsync();
             }
         }
-        catch (JSDisconnectedException)
+        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
         {
-            // The circuit is gone, and the page with it.
+            // The connection is lost, and the script goes with the page.
         }
     }
 }

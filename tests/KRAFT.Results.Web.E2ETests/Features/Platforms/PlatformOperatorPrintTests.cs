@@ -146,9 +146,18 @@ public sealed class PlatformOperatorPrintTests(PlaywrightFixture fixture) : IAsy
         await PressPrintAsync(page);
 
         // Act
-        await page.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
+        await page.EvaluateAsync("""
+            () => {
+                const rows = document.querySelector('.op-print tbody');
+                const row = rows.querySelector('tr');
+                for (let added = 0; added < 59; added++) { rows.appendChild(row.cloneNode(true)); }
+            }
+            """);
+        byte[] pdf = await page.PdfAsync(new PagePdfOptions { PreferCSSPageSize = true });
 
         // Assert
+        Regex.Count(Encoding.Latin1.GetString(pdf), @"/Type\s*/Page\b").ShouldBeGreaterThan(3);
+        await page.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
         await Expect(page.Locator(".op-print thead").First).ToHaveCSSAsync("display", "table-header-group");
         await Expect(page.Locator(".op-print thead").First).ToHaveCSSAsync("break-inside", "avoid");
         await Expect(page.Locator(".op-print tbody tr").First).ToHaveCSSAsync("break-inside", "avoid");
