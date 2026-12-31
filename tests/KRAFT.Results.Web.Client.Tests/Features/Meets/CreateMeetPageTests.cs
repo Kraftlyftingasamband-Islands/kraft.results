@@ -126,6 +126,21 @@ public sealed class CreateMeetPageTests : IDisposable
     }
 
     [Fact]
+    public void SaysPlacesAreCalculated_WhenAutomaticPlacesIsSwitchedOff()
+    {
+        // Arrange
+        RegisterHttpClient();
+        IRenderedComponent<CreateMeetPage> cut = _context.Render<CreateMeetPage>();
+
+        // Act
+        cut.Find("#calc-places").Click();
+
+        // Assert
+        AssertHint(cut, "#calc-places", "Sætin reiknast af lyftunum");
+        cut.Find("#calc-places-hint").ClassList.ShouldNotContain("is-change");
+    }
+
+    [Fact]
     public void DescribesTeamCompetitionWithoutYear_WhenNoStartDate()
     {
         // Arrange

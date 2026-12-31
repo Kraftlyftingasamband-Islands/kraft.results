@@ -169,8 +169,10 @@ public sealed class AthleteResultInputsChangeTests(CollectionFixture fixture) : 
             // Assert
             response.StatusCode.ShouldBe(HttpStatusCode.OK, path);
             body.ShouldNotBe("[]", path);
-            body.ShouldNotContain(kennitala, customMessage: path);
-            body.ShouldNotContain(kennitala[6..], customMessage: path);
+            body.ShouldNotContain(kennitala[..6], customMessage: path);
+
+            // The random names and slugs in the body can hold any four digits, so only a whole value counts.
+            body.ShouldNotContain($"\"{kennitala[6..]}\"", customMessage: path);
         }
     }
 

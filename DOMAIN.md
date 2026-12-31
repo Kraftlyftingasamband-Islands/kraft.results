@@ -409,6 +409,7 @@ At a meet with `CalcPlaces` off nothing works out places. A **typed place** is t
 - **Automatic places** — at a meet with `CalcPlaces` on, both answer 409 `Meets.PlaceIsAutomatic`.
 - **Team points** — a set or removed place leaves the lifter without team points.
 - **Overwritten by** — only an admin's new set or remove, or switching `CalcPlaces` on, which replaces every typed place with the calculated one (0 for a lifter without a total or disqualified). Switching it off again sets places to 0 and does not bring typed ones back. Attempts, body weight, age category, bans and other meet edits with `CalcPlaces` off leave it.
+- **Said before saving** — the hint under "Sjálfvirk úrslit" on the edit form reads "Sætin reiknast af lyftunum" while the switch is as the meet was saved. Switched on at a meet saved with it off, it reads "Skráð sæti glatast og reiknast af lyftunum þegar þú vistar"; switched off at a meet saved with it on, "Reiknuð sæti hverfa þegar þú vistar og eru skráð á úrslitasíðunni". Both changed hints are emphasised. The create form always shows "Sætin reiknast af lyftunum".
 
 ### Lot number
 

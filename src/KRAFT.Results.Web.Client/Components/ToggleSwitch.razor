@@ -3,7 +3,7 @@
         <span class="toggle-label">@Label</span>
         @if (Hint is not null)
         {
-            <span class="form-hint toggle-hint" id="@HintId">@Hint</span>
+            <span class="form-hint toggle-hint @(HintEmphasised ? "is-change" : null)" id="@HintId">@Hint</span>
         }
     </span>
     <button type="button"
@@ -37,6 +37,9 @@
 
     [Parameter]
     public string? Hint { get; set; }
+
+    [Parameter]
+    public bool HintEmphasised { get; set; }
 
     private string HintId => $"{Id}-hint";
 

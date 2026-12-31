@@ -749,6 +749,33 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find("#age-group-open").HasAttribute("checked").ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(false, 0, "Sætin reiknast af lyftunum", false)]
+    [InlineData(false, 1, "Skráð sæti glatast og reiknast af lyftunum þegar þú vistar", true)]
+    [InlineData(false, 2, "Sætin reiknast af lyftunum", false)]
+    [InlineData(true, 0, "Sætin reiknast af lyftunum", false)]
+    [InlineData(true, 1, "Reiknuð sæti hverfa þegar þú vistar og eru skráð á úrslitasíðunni", true)]
+    [InlineData(true, 2, "Sætin reiknast af lyftunum", false)]
+    public void SaysWhatSavingDoesToPlaces_WhenAutomaticPlacesIsSwitched(bool savedCalculatePlaces, int switches, string hint, bool emphasised)
+    {
+        // Arrange
+        RegisterHttpClient(calculatePlaces: savedCalculatePlaces);
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+        cut.WaitForElement("form");
+
+        // Act
+        for (int i = 0; i < switches; i++)
+        {
+            cut.Find("#calc-places").Click();
+        }
+
+        // Assert
+        AngleSharp.Dom.IElement description = cut.Find($"#{cut.Find("#calc-places").GetAttribute("aria-describedby")}");
+        description.TextContent.ShouldBe(hint);
+        description.ClassList.Contains("is-change").ShouldBe(emphasised);
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -758,11 +785,11 @@ public sealed class EditMeetPageTests : IDisposable
         new(ErrorCodes.MeetsAgeGroupInUse, "Refused.", groups);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null, MeetAgeGroups ageGroups = MeetAgeGroups.Open, object? putBody = null)
+    private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null, MeetAgeGroups ageGroups = MeetAgeGroups.Open, object? putBody = null, bool calculatePlaces = true)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         object? body = putBody ?? (putErrorCode is null ? null : new ErrorResponse(putErrorCode, "Refused."));
-        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, registrationOpensOn, isChampionship, body, ageGroups, command => _sentCommand = command);
+        EditMeetPageMockHandler handler = new(delay, isInternational, teamSettingsOn, putStatus, registrationOpensOn, isChampionship, body, ageGroups, calculatePlaces, command => _sentCommand = command);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();
@@ -795,6 +822,7 @@ public sealed class EditMeetPageTests : IDisposable
         bool isChampionship,
         object? putBody,
         MeetAgeGroups ageGroups,
+        bool calculatePlaces,
         Action<UpdateMeetCommand> onPut) : HttpMessageHandler
     {
         private readonly MeetDetails _meet = new(
@@ -808,7 +836,7 @@ public sealed class EditMeetPageTests : IDisposable
             Type: "Powerlifting",
             MeetTypeId: 1,
             ResultMode: "Open",
-            CalculatePlaces: true,
+            CalculatePlaces: calculatePlaces,
             IsInTeamCompetition: teamSettingsOn,
             ShowBodyWeight: false,
             PublishedInCalendar: false,
