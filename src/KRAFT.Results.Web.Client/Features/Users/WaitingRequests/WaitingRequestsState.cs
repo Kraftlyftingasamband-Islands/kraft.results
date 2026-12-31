@@ -272,7 +272,7 @@ public sealed class WaitingRequestsState : IDisposable
             using HttpRequestMessage request = new(HttpMethod.Get, new Uri(StreamPath, UriKind.Relative));
             request.Options.Set(AuthorizationMessageHandler.KeepSessionOnUnauthorized, true);
 
-            // Read as it arrives: HttpClient.Timeout then covers only the wait for the headers.
+            // Read as it arrives: RequestTimeoutMessageHandler then covers only the wait for the headers.
             using HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)

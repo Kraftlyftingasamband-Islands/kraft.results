@@ -8,6 +8,7 @@ using Bunit;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Platforms;
+using KRAFT.Results.Web.Client.Features.Auth;
 using KRAFT.Results.Web.Client.Features.Platforms;
 using KRAFT.Results.Web.Client.Tests.Features.Users.WaitingRequests;
 
@@ -28,6 +29,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
 
     private readonly BunitContext _context = new();
     private readonly PlatformApi _api = new();
+    private readonly ManualTimeProvider _time = new();
     private readonly HttpClient _httpClient;
 
     public PlatformOperatorPageTests()
@@ -36,7 +38,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
         _httpClient = new HttpClient(_api, disposeHandler: false) { BaseAddress = new Uri("https://api.example.com") };
         _context.Services.AddSingleton(_httpClient);
-        _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
+        _context.Services.AddSingleton<TimeProvider>(_time);
     }
 
     public void Dispose()
@@ -1072,6 +1074,28 @@ public sealed class PlatformOperatorPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheUsualError_AndEnablesTheButtons_WhenADecisionIsNotAnsweredInTime()
+    {
+        // Arrange
+        TimeSpan limit = TimeSpan.FromSeconds(30);
+        using RequestTimeoutMessageHandler handler = new(limit, _time) { InnerHandler = _api };
+        using HttpClient client = new(handler) { BaseAddress = new Uri("https://api.example.com"), Timeout = Timeout.InfiniteTimeSpan };
+        _context.Services.AddSingleton(client);
+        _api.NeverAnswersPosts = true;
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+        cut.Find(".op-good").Click();
+        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        cut.Find(".op-good").HasAttribute("disabled").ShouldBeTrue();
+
+        // Act
+        _time.Advance(limit);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-error").TextContent.ShouldBe("Ekki tókst að skrá. Reyndu aftur."), Patience);
+        cut.FindAll(".op-good, .op-bad").Select(b => b.HasAttribute("disabled")).ShouldBe([false, false]);
+    }
+
+    [Fact]
     public void HidesTheMarkKeysLetters_WithoutAClock()
     {
         // Arrange & Act
@@ -1246,6 +1270,9 @@ public sealed class PlatformOperatorPageTests : IDisposable
 
         internal Func<Task<HttpResponseMessage>>? PostAnswer { get; set; }
 
+        // Leaves every press unanswered until the request is given up.
+        internal bool NeverAnswersPosts { get; set; }
+
         internal int ManagementReads => _managementReads;
 
         internal ConcurrentQueue<(string Action, string Body)> Posts { get; } = new();
@@ -1304,6 +1331,11 @@ public sealed class PlatformOperatorPageTests : IDisposable
             if (request.Method == HttpMethod.Post)
             {
                 Posts.Enqueue((path, await request.Content!.ReadAsStringAsync(cancellationToken)));
+                if (NeverAnswersPosts)
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                }
+
                 if (PostAnswer is not null)
                 {
                     return await PostAnswer();
