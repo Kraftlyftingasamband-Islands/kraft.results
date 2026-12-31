@@ -17,6 +17,8 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Platforms;
 
 public sealed class WeighInPartTests : IDisposable
 {
+    private const string OpenersWarning = "Bekkpressa: opnun vantar. Réttstöðulyfta: opnun vantar.";
+
     private static readonly Discipline[] Powerlifting = [Discipline.Squat, Discipline.Bench, Discipline.Deadlift];
 
     private readonly BunitContext _context = new();
@@ -520,6 +522,143 @@ public sealed class WeighInPartTests : IDisposable
         cut.FindAll("form .wi-hints > span").Select(s => s.TextContent).ShouldBe(
             ["Enter næsti reitur", "Shift Enter fyrri reitur", "Ctrl Enter skrá vigtun"]);
         cut.FindAll("form .wi-hints kbd").Select(k => k.TextContent).ShouldBe(["Enter", "Shift", "Enter", "Ctrl", "Enter"]);
+    }
+
+    [Fact]
+    public void ShowsTheWarningAboveTheButtons_AndAsksToSaveAnyway_KeepingWhatWasTypedAndTheFocus()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+
+        // Act
+        IRenderedComponent<WeighInPart> cut = Warned();
+
+        // Assert
+        cut.Find("[role=alert]").TextContent.ShouldBe(OpenersWarning);
+        ShouldBeAboveTheButtons(cut);
+        SubmitText(cut).ShouldBe("Skrá vigtun samt");
+        Field(cut, "Líkamsþyngd").GetAttribute("value").ShouldBe("80,5");
+        Field(cut, "Hnébeygja, opnun").GetAttribute("value").ShouldBe("100");
+        FocusCalls().Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void SendsTheSameWeighInConfirmed_AfterAWarning_AndOpensTheNextLifter()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1), Waiting("b", "Bjarni", 2));
+        IRenderedComponent<WeighInPart> cut = Warned();
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => OpenName(cut).ShouldBe("Bjarni"));
+        WeighInCommand command = _api.Saved.ShouldHaveSingleItem().Command;
+        command.Confirmed.ShouldBeTrue();
+        command.BodyWeight.ShouldBe(80.5m);
+        command.Openers.ShouldBe([new Opener(Discipline.Squat, 100m)]);
+        cut.FindAll("[role=alert]").ShouldBeEmpty();
+        SubmitText(cut).ShouldBe("Skrá vigtun");
+    }
+
+    [Theory]
+    [InlineData("Líkamsþyngd", "81", true)]
+    [InlineData("Hnébeygja, opnun", "102,5", true)]
+    [InlineData("Bekkpressa, opnun", "60", true)]
+    [InlineData("Líkamsþyngd", "81", false)]
+    public void TakesTheWarningAway_WhenAFieldsTextIsChanged(string label, string text, bool whileTyping)
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = Warned();
+
+        // Act
+        if (whileTyping)
+        {
+            Field(cut, label).Input(text);
+        }
+        else
+        {
+            Field(cut, label).Change(text);
+        }
+
+        // Assert
+        cut.FindAll("[role=alert]").ShouldBeEmpty();
+        SubmitText(cut).ShouldBe("Skrá vigtun");
+        Field(cut, label).Change(text);
+        cut.Find("form.wi-form").Submit();
+        cut.WaitForAssertion(() => _api.Sent.Count.ShouldBe(2));
+        _api.Sent[1].Confirmed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void KeepsTheWarning_ForEventsThatLeaveTheTextAsItWasRefused()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = Warned();
+
+        // Act
+        Field(cut, "Hnébeygja, opnun").Input("100");
+        Field(cut, "Hnébeygja, opnun").Change("100");
+
+        // Assert
+        cut.Find("[role=alert]").TextContent.ShouldBe(OpenersWarning);
+        SubmitText(cut).ShouldBe("Skrá vigtun samt");
+    }
+
+    [Theory]
+    [InlineData("Hætta við")]
+    [InlineData("Bjarni")]
+    public void ForgetsTheWarning_WhenTheFormIsClosedOrAnotherLiftersOpened(string leaveBy)
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1), Waiting("b", "Bjarni", 2));
+        IRenderedComponent<WeighInPart> cut = Warned();
+
+        // Act
+        if (leaveBy == "Bjarni")
+        {
+            RowButton(cut, leaveBy).Click();
+        }
+        else
+        {
+            cut.FindAll("form button").Single(b => b.TextContent == leaveBy).Click();
+            RowButton(cut, "Bjarni").Click();
+        }
+
+        // Assert
+        cut.FindAll("[role=alert]").ShouldBeEmpty();
+        SubmitText(cut).ShouldBe("Skrá vigtun");
+        Save(cut, "80");
+        cut.WaitForAssertion(() => _api.Sent.Count.ShouldBe(2));
+        _api.Sent[1].Confirmed.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplacesTheWarning_WhenTheConfirmedSaveFails(bool noAnswer)
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = Warned();
+        _api.SaveError = noAnswer ? null : ErrorCodes.PreparationChanged;
+        _api.SaveException = noAnswer ? new HttpRequestException() : null;
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.ShouldNotBe(OpenersWarning));
+        ShouldBeAboveTheButtons(cut);
+        SubmitText(cut).ShouldBe("Skrá vigtun");
+        _api.SaveError = null;
+        _api.SaveException = null;
+        cut.Find("form.wi-form").Submit();
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.ShouldBe(OpenersWarning));
+        _api.Sent[^1].Confirmed.ShouldBeFalse();
     }
 
     [Fact]
@@ -1141,8 +1280,21 @@ public sealed class WeighInPartTests : IDisposable
         cut.FindAll("form input[aria-invalid]").ShouldBeEmpty();
     }
 
+    private static string SubmitText(IRenderedComponent<WeighInPart> cut) => cut.Find("form button[type=submit]").TextContent;
+
     private static AngleSharp.Dom.IElement Field(IRenderedComponent<WeighInPart> cut, string label) =>
         cut.Find($"input[aria-label='{label}']");
+
+    // Ari's weigh-in with a squat opener alone, saved once and answered with the warning.
+    private IRenderedComponent<WeighInPart> Warned()
+    {
+        _api.Warning = OpenersWarning;
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        Field(cut, "Hnébeygja, opnun").Change("100");
+        Save(cut, "80,5");
+        cut.WaitForAssertion(() => cut.Find("[role=alert]"));
+        return cut;
+    }
 
     private IRenderedComponent<WeighInPart> RenderOpen(string name)
     {
@@ -1208,6 +1360,12 @@ public sealed class WeighInPartTests : IDisposable
 
         internal List<(string Slug, WeighInCommand Command)> Saved { get; } = [];
 
+        // Answers a save that is not confirmed with this warning about its openers.
+        internal string? Warning { get; set; }
+
+        // Every weigh-in received, saved or not.
+        internal List<WeighInCommand> Sent { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
@@ -1228,6 +1386,8 @@ public sealed class WeighInPartTests : IDisposable
             if (request.Method == HttpMethod.Put && path.StartsWith("/meets/test-meet/preparation/weigh-in/", StringComparison.Ordinal))
             {
                 await Hold;
+                WeighInCommand command = (await request.Content!.ReadFromJsonAsync<WeighInCommand>(cancellationToken))!;
+                Sent.Add(command);
 
                 if (SaveException is not null)
                 {
@@ -1239,8 +1399,13 @@ public sealed class WeighInPartTests : IDisposable
                     return new HttpResponseMessage(HttpStatusCode.Conflict) { Content = JsonContent.Create(new ErrorResponse(SaveError, SaveError)) };
                 }
 
+                if (Warning is not null && !command.Confirmed)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.Conflict) { Content = JsonContent.Create(new ErrorResponse(ErrorCodes.WeighInOpenersQuestionable, Warning)) };
+                }
+
                 string slug = path.Split('/')[^1];
-                Saved.Add((slug, (await request.Content!.ReadFromJsonAsync<WeighInCommand>(cancellationToken))!));
+                Saved.Add((slug, command));
                 Weigh(slug);
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             }

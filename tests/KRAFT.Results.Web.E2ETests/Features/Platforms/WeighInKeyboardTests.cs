@@ -71,8 +71,10 @@ public sealed class WeighInKeyboardTests(PlaywrightFixture fixture) : IAsyncLife
         await Expect(Field(page, BodyWeight)).ToHaveAttributeAsync("aria-invalid", "true");
         await Expect(Field(page, Squat)).ToHaveValueAsync("110");
 
-        // Ctrl+Enter saves what is in the field in focus.
+        // Ctrl+Enter saves what is in the field in focus, and a second one confirms the openers left out.
         await page.Keyboard.TypeAsync(second);
+        await page.Keyboard.PressAsync("Control+Enter");
+        await ExpectWarningAsync(page, "Bekkpressa: opnun vantar. Réttstöðulyfta: opnun vantar.");
         await page.Keyboard.PressAsync("Control+Enter");
         await Expect(page.Locator("form.wi-form")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await ExpectFocusedAsync(page.Locator(".wi-groups button[aria-pressed='true']"));
@@ -88,6 +90,54 @@ public sealed class WeighInKeyboardTests(PlaywrightFixture fixture) : IAsyncLife
         await ExpectOpenAsync(page, lifters[0].Name);
         await Expect(Field(page, BodyWeight)).Not.ToHaveValueAsync(string.Empty);
         await ExpectSelectedAsync(Field(page, BodyWeight));
+    }
+
+    [Fact]
+    public async Task ASecondEnterSavesTheWarnedWeighIn_AndOpensTheNextLifter()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await OpenWeighInAsync(page);
+        List<WeighInLifter> lifters = await LiftersAsync();
+        await ExpectOpenAsync(page, lifters[0].Name);
+        await TypeWithoutDeadliftAsync(page, lifters[0]);
+
+        // Act and assert: the warning leaves the cursor where it was.
+        await page.Keyboard.PressAsync("Enter");
+        await ExpectWarningAsync(page, "Réttstöðulyfta: opnun vantar.");
+        await ExpectFocusedAsync(Field(page, Deadlift));
+        await Expect(page.Locator("form.wi-form button[type='submit']")).ToHaveTextAsync("Skrá vigtun samt");
+
+        await page.Keyboard.PressAsync("Enter");
+        await ExpectOpenAsync(page, lifters[1].Name);
+        (await LiftersAsync())[0].Openers.Select(o => o.Weight).ShouldBe([100m, 70m]);
+    }
+
+    [Fact]
+    public async Task AHeldEnterDoesNotConfirmTheWarningItBroughtUp_AndTypingTakesTheWarningAway()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await OpenWeighInAsync(page);
+        List<WeighInLifter> lifters = await LiftersAsync();
+        await ExpectOpenAsync(page, lifters[0].Name);
+        await TypeWithoutDeadliftAsync(page, lifters[0]);
+        await page.Keyboard.DownAsync("Enter");
+        await ExpectWarningAsync(page, "Réttstöðulyfta: opnun vantar.");
+
+        // Act: a second key down without a key up is a held key.
+        await page.Keyboard.DownAsync("Enter");
+        await page.Keyboard.UpAsync("Enter");
+        await page.Keyboard.TypeAsync("120");
+
+        // Assert: the warning goes without the field being left, and the page has then handled every key before.
+        await Expect(page.Locator("form.wi-form .wi-error")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await Expect(page.Locator("form.wi-form button[type='submit']")).ToHaveTextAsync("Skrá vigtun");
+        await Expect(Field(page, Deadlift)).ToHaveValueAsync("120");
+        await ExpectFocusedAsync(Field(page, Deadlift));
+        (await LiftersAsync())[0].ParticipationId.ShouldBeNull();
     }
 
     [Fact]
@@ -126,7 +176,7 @@ public sealed class WeighInKeyboardTests(PlaywrightFixture fixture) : IAsyncLife
         decimal bodyWeight = _meet.ClassLimits[lifter.AthleteSlug] - 1m;
         await MeetHeldToday.EnsureAsync(await _meet.Api.PutAsJsonAsync(
             $"/meets/{_meet.Slug}/preparation/weigh-in/{lifter.AthleteSlug}",
-            new WeighInCommand(bodyWeight, [new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m)]),
+            new WeighInCommand(bodyWeight, [new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m)], Confirmed: true),
             TestContext.Current.CancellationToken));
         int participationId = (await LiftersAsync()).Single().ParticipationId!.Value;
         await MeetHeldToday.EnsureAsync(await _meet.Api.PostAsJsonAsync($"/meets/{_meet.Slug}/platforms/1/bar-ready", new LiftCommand(participationId, Discipline.Squat, 1), TestContext.Current.CancellationToken));
@@ -146,6 +196,9 @@ public sealed class WeighInKeyboardTests(PlaywrightFixture fixture) : IAsyncLife
         (await LiftersAsync()).Single().Openers.ShouldBe([new Opener(Discipline.Squat, 100m), new Opener(Discipline.Bench, 70m), new Opener(Discipline.Deadlift, 120m)]);
     }
 
+    private static Task ExpectWarningAsync(IPage page, string warning) =>
+        Expect(page.Locator("form.wi-form .wi-error")).ToHaveTextAsync(warning, new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
     private static ILocator Field(IPage page, string label) => page.Locator($"form.wi-form input[aria-label='{label}']");
 
     private static Task ExpectFocusedAsync(ILocator field) =>
@@ -162,6 +215,18 @@ public sealed class WeighInKeyboardTests(PlaywrightFixture fixture) : IAsyncLife
     {
         await Expect(page.Locator("form.wi-form .wi-name")).ToHaveTextAsync(name, new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await ExpectFocusedAsync(Field(page, BodyWeight));
+    }
+
+    // Fills the open form from the keyboard down to the deadlift opener, which is left empty with the cursor in it.
+    private async Task TypeWithoutDeadliftAsync(IPage page, WeighInLifter lifter)
+    {
+        foreach (string text in new[] { BodyWeightWithin(lifter), "100", "70" })
+        {
+            await page.Keyboard.TypeAsync(text);
+            await page.Keyboard.PressAsync("Enter");
+        }
+
+        await ExpectFocusedAsync(Field(page, Deadlift));
     }
 
     private string BodyWeightWithin(WeighInLifter lifter) => (_meet.ClassLimits[lifter.AthleteSlug] - 1m).ToString(CultureInfo.InvariantCulture);
