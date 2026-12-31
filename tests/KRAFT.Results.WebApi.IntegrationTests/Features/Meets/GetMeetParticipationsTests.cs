@@ -488,7 +488,7 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
         await CallCurrentLifterAsync(meet, lifters[0]);
 
         // Act
-        (await _meetOperator.PostAsync($"/meets/{meet}/platforms/1/undo", null, CancellationToken.None)).EnsureSuccessStatusCode();
+        (await LivePlatformTestApi.UndoAsync(_meetOperator, meet)).EnsureSuccessStatusCode();
 
         // Assert
         (await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters)).ShouldBe([null, null]);
