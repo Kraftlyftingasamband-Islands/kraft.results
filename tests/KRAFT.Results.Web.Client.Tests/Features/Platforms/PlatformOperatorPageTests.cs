@@ -12,6 +12,7 @@ using KRAFT.Results.Web.Client.Features.Auth;
 using KRAFT.Results.Web.Client.Features.Platforms;
 using KRAFT.Results.Web.Client.Tests.Features.Users.WaitingRequests;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -156,7 +157,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         IRenderedComponent<PlatformOperatorPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll(".op-print tbody td")[4].TextContent.ShouldBe("Inn"), Patience);
+        cut.WaitForAssertion(() => cut.FindAll(".op-print tbody td")[3].TextContent.ShouldBe("Inn"), Patience);
         cut.FindAll(".op-print svg").ShouldBeEmpty();
     }
 
@@ -172,11 +173,166 @@ public sealed class PlatformOperatorPageTests : IDisposable
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".print-sheets > .op-print"), Patience);
 
+        // Assert
+        cut.WaitForAssertion(() => print.VerifyInvoke("listen").Arguments.Skip(1).ShouldBe(["portrait", 15]), Patience);
+    }
+
+    [Fact]
+    public void PrentaRod_HasNoBlazorClickHandler_AndTheScriptListensBeforeAnyPress()
+    {
+        // Arrange
+        BunitJSModuleInterop print = _context.JSInterop
+            .SetupModule("./Components/PrintSheets.razor.js")
+            .SetupModule(invocation => invocation.Identifier == "attach");
+        print.Mode = JSRuntimeMode.Loose;
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
+
         // Act
-        cut.FindAll(".op-header button").Single(b => b.TextContent == "Prenta röð").Click();
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => print.VerifyInvoke("print").Arguments.ShouldBe(["portrait", 15]), Patience);
+        cut.WaitForAssertion(() => print.VerifyInvoke("listen").Arguments[0].ShouldBeOfType<ElementReference>(), Patience);
+        Should.Throw<MissingEventHandlerException>(() => cut.Find(".op-print-button").Click());
+        print.Invocations["print"].ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void PrentaRod_StaysEnabled_WhileTheConnectionIsLost()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-print-button"), Patience);
+
+        // Act
+        _api.EndStreams();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-root").ClassList.ShouldContain("op-root--off"), Patience);
+        cut.Find(".op-print-button").HasAttribute("disabled").ShouldBeFalse();
+        cut.Find(".op-start").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void HasNeitherButtonNorSheet_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        _api.Current = State(position: null);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-title"), Patience);
+        cut.FindAll(".op-print-button").ShouldBeEmpty();
+        cut.FindAll(".op-print").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void OrdersTheSheets_FromWhatIsLifting_ThenToCome_ThenFinished()
+    {
+        // Arrange
+        PlatformSessionGroup[] groups =
+        [
+            new(1, [SessionLifter(11, 1, "Alda")]),
+            new(2, [SessionLifter(12, 2, "Bergdís")]),
+        ];
+        _api.Current = SheetState(new PlatformPosition(2, 1, Discipline.Bench, 1), groups);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(
+            () => string.Join('\n', Headings(cut)).ShouldBe(string.Join(
+                '\n',
+                "Pallur 1, holl 2 · Bekkpressa",
+                "Pallur 1, holl 1 · Réttstöðulyfta",
+                "Pallur 1, holl 2 · Réttstöðulyfta",
+                "Pallur 1, holl 1 · Hnébeygja",
+                "Pallur 1, holl 2 · Hnébeygja",
+                "Pallur 1, holl 1 · Bekkpressa")),
+            Patience);
+    }
+
+    [Theory]
+    [InlineData(100.0, true, false, "100,0 gild")]
+    [InlineData(102.5, false, false, "102,5 ógild")]
+    [InlineData(105.0, null, false, "105,0")]
+    [InlineData(107.5, null, true, "–")]
+    [InlineData(null, null, false, "")]
+    public void ShowsARound_InItsBox(double? weight, bool? good, bool skipped, string box)
+    {
+        // Arrange
+        PlatformSessionLifter lifter = SessionLifter(12, 7, "Bergdís", null, null, false, new PlatformAttemptCell(1, (decimal?)weight, good, skipped), new(2, null, null), new(3, null, null));
+        _api.Current = SheetState(new PlatformPosition(1, 1, Discipline.Squat, 1), new PlatformSessionGroup(1, [lifter]));
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-print tbody tr").QuerySelectorAll(".op-box").Select(td => td.TextContent).ShouldBe([box, string.Empty, string.Empty]), Patience);
+    }
+
+    [Fact]
+    public void HeadsEachSheet_WithTheTitleTheTimeAndTheRackColumnsOfItsLift()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { ServerNow = new DateTime(2027, 4, 24, 14, 5, 0, DateTimeKind.Utc) };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".op-print").Count.ShouldBe(3), Patience);
+        IReadOnlyList<IElement> sheets = cut.FindAll(".op-print");
+        sheets.Select(s => s.QuerySelector("h1")!.TextContent).ShouldAllBe(title => title == "Running Meet");
+        sheets.Select(s => s.QuerySelectorAll("p")[1].TextContent).ShouldAllBe(time => time == "Staðan 24.04.2027 kl. 14:05");
+        sheets.Select(s => string.Join('|', s.QuerySelectorAll("th").Select(th => th.TextContent))).ShouldBe(
+        [
+            "Nr.|Nafn|Statíf|Staða|1.|2.|3.",
+            "Nr.|Nafn|Statíf|Öryggi|1.|2.|3.",
+            "Nr.|Nafn|1.|2.|3.",
+        ]);
+    }
+
+    [Fact]
+    public void ListsTheRowsByTheSheetsOwnOpener_WithTheRackSettings_AndMarksTheWithdrawn()
+    {
+        // Arrange
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 14, SquatRackPosition = SquatRackPosition.In };
+        PlatformSessionLifter[] lifters =
+        [
+            SessionLifter(1, 1, "Án", squat: null),
+            SessionLifter(2, 2, "Þung", squat: 120m),
+            SessionLifter(3, 3, "Létt", settings, squat: 90m, withdrawn: true),
+        ];
+        _api.Current = SheetState(new PlatformPosition(1, 1, Discipline.Squat, 1), new PlatformSessionGroup(1, lifters));
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".op-print").Count.ShouldBe(3), Patience);
+        IElement[] rows = [.. cut.FindAll(".op-print")[0].QuerySelectorAll("tbody tr")];
+        rows.Select(r => Cells(r)[1]).ShouldBe(["Létt hætt", "Þung", "Án"]);
+        Cells(rows[0]).ShouldBe(["3", "Létt hætt", "14", "Inn", "90,0", string.Empty, string.Empty]);
+        cut.FindAll(".op-print")[1].QuerySelectorAll("tbody tr").Select(r => Cells(r)[1]).ShouldBe(["Án", "Þung", "Létt hætt"]);
+    }
+
+    [Fact]
+    public void RendersTheSheetsAgain_ForANewState()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-print"), Patience);
+
+        // Act
+        _api.Push(SheetState(new PlatformPosition(1, 1, Discipline.Squat, 2), new PlatformSessionGroup(1, [SessionLifter(13, 8, "Nýr", squat: 90m)])));
+
+        // Assert
+        cut.WaitForAssertion(() => Cells(cut.Find(".op-print tbody tr"))[1].ShouldBe("Nýr"), Patience);
     }
 
     [Fact]
@@ -1495,7 +1651,8 @@ public sealed class PlatformOperatorPageTests : IDisposable
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             Wait: null,
-            Undo: null);
+            Undo: null,
+            []);
     }
 
     private static AttemptClock Clock(bool stopped)
@@ -1537,8 +1694,34 @@ public sealed class PlatformOperatorPageTests : IDisposable
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             Wait: null,
-            Undo: null);
+            Undo: null,
+            position is null ? [] : [new PlatformSessionGroup(position.GroupNumber, [SessionLifter(12, 7, "Bergdís", settings, squat: 80m)])]);
     }
+
+    private static PlatformSessionLifter SessionLifter(int id, int? lot, string name, RackSettings? settings = null, decimal? squat = null, bool withdrawn = false, params PlatformAttemptCell[] squatCells)
+    {
+        static IReadOnlyList<PlatformAttemptCell> Rounds(decimal? opener) => [new(1, opener, null), new(2, null, null), new(3, null, null)];
+
+        return new(
+            id,
+            lot,
+            name,
+            settings ?? RackSettings.None,
+            withdrawn,
+            [
+                new PlatformSessionLift(Discipline.Squat, squatCells.Length > 0 ? squatCells : Rounds(squat)),
+                new PlatformSessionLift(Discipline.Bench, Rounds(null)),
+                new PlatformSessionLift(Discipline.Deadlift, Rounds(null)),
+            ]);
+    }
+
+    private static PlatformState SheetState(PlatformPosition position, params PlatformSessionGroup[] groups) =>
+        State(position) with { SessionGroups = groups };
+
+    private static List<string> Headings(IRenderedComponent<PlatformOperatorPage> cut) =>
+        cut.FindAll(".op-print").Select(sheet => sheet.QuerySelectorAll("p")[0].TextContent).ToList();
+
+    private static List<string> Cells(IElement row) => row.QuerySelectorAll("td").Select(td => td.TextContent).ToList();
 
     private static PendingNextWeight Pending(short round, decimal? lastWeight, bool? lastGood) =>
         new(12, "Bergdís", Discipline.Squat, round, lastWeight, lastGood, lastWeight, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
@@ -1668,6 +1851,14 @@ public sealed class PlatformOperatorPageTests : IDisposable
             foreach (PushStream stream in _streams)
             {
                 stream.Push($"event: state\ndata: {JsonSerializer.Serialize(state, JsonSerializerOptions.Web)}\n\n");
+            }
+        }
+
+        internal void EndStreams()
+        {
+            foreach (PushStream stream in _streams)
+            {
+                stream.End();
             }
         }
 

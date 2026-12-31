@@ -182,12 +182,36 @@ internal static class OperatorText
         return new UndoLabel($"{Button}: {what}, ", action.Name, action.Weight is decimal weight ? $" {DisplayFormat.Weight(weight)}" : string.Empty);
     }
 
-    // "Prenta röð": the group's lifters in round 1 order, by opener then lot number, those without an opener last by lot.
-    internal static IEnumerable<PlatformTableRow> PrintOrder(IEnumerable<PlatformTableRow> rows) =>
-        rows.OrderBy(r => r.Attempts[0].Weight is null ? 1 : 0)
-            .ThenBy(r => r.Attempts[0].Weight)
-            .ThenBy(r => r.LotNo is null ? 1 : 0)
-            .ThenBy(r => r.LotNo);
+    // "Prenta röð" has a sheet for each lift and group: what is lifting first, then what is to come, then what is
+    // finished, each in the order lifted.
+    internal static IEnumerable<(Discipline Lift, PlatformSessionGroup Group)> Sheets(
+        IReadOnlyList<PlatformSessionGroup> groups,
+        IReadOnlyList<Discipline> lifts,
+        PlatformPosition position)
+    {
+        List<(Discipline Lift, PlatformSessionGroup Group)> lifted = [.. lifts.SelectMany(lift => groups.OrderBy(g => g.GroupNumber).Select(g => (lift, g)))];
+        int current = lifted.FindIndex(s => s.Lift == position.Discipline && s.Group.GroupNumber == position.GroupNumber);
+        return lifted.Skip(current).Concat(lifted.Take(current));
+    }
+
+    internal static IReadOnlyList<PlatformAttemptCell> Rounds(PlatformSessionLifter lifter, Discipline lift) =>
+        lifter.Lifts.Single(l => l.Discipline == lift).Attempts;
+
+    // A sheet's rows: by the lift's opener then lot number, those without an opener last by lot.
+    internal static IEnumerable<PlatformSessionLifter> PrintOrder(IEnumerable<PlatformSessionLifter> lifters, Discipline lift) =>
+        lifters.OrderBy(l => Rounds(l, lift)[0].Weight is null ? 1 : 0)
+            .ThenBy(l => Rounds(l, lift)[0].Weight)
+            .ThenBy(l => l.LotNo is null ? 1 : 0)
+            .ThenBy(l => l.LotNo);
+
+    // A round's box on a sheet. A round without a weight handed in stays empty, to be written in by hand.
+    internal static string Box(PlatformAttemptCell cell) => cell switch
+    {
+        { Skipped: true } => "–",
+        { Weight: decimal weight, Good: bool good } => $"{DisplayFormat.Weight(weight)} {(good ? "gild" : "ógild")}",
+        { Weight: decimal weight } => DisplayFormat.Weight(weight),
+        _ => string.Empty,
+    };
 
     // "um" before a time that can still move, "kl." before one that stands.
     private static string About(bool isEstimate) => isEstimate ? "um" : "kl.";

@@ -47,7 +47,8 @@
             <button type="button" class="op-btn op-btn--quiet op-undo" title="@undo" disabled="@(Offline || _busy || ActionToUndo is null)" @onclick="UndoAsync">
                 <span class="op-undo-label"><span>@undo.Before</span><span class="op-undo-name">@undo.Name</span><span>@undo.After</span></span> <kbd>Ctrl Z</kbd>
             </button>
-            <button type="button" class="op-btn op-btn--quiet" @onclick="Print">Prenta röð</button>
+            @* PrintSheets listens for the press in the browser, so it prints while the server cannot be reached. *@
+            <button type="button" class="op-btn op-btn--quiet op-print-button" @ref="_printButton">Prenta röð</button>
         </div>
 
         @if (_error is not null)
@@ -427,33 +428,52 @@
         }
     </dialog>
 
-    @if (_state?.Position is PlatformPosition printed)
+    @if (_refusal is null && _state?.Position is PlatformPosition printed)
     {
-        <PrintSheets @ref="_printSheets" Orientation="PaperOrientation.Portrait" MarginMillimetres="15">
-            <section class="op-print" aria-hidden="true">
-                <h1>@_state.MeetTitle</h1>
-                <p>Pallur @_state.PlatformNumber, holl @printed.GroupNumber · @OperatorText.LiftName(printed.Discipline)</p>
-                <table>
-                    <thead>
-                        <tr><th>Nr.</th><th>Nafn</th><th>Þyngd</th><th>Statíf</th><th>@OperatorText.SecondSettingHeading(printed.Discipline)</th><th>1.</th><th>2.</th><th>3.</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (PlatformTableRow row in OperatorText.PrintOrder(_state.Table))
-                        {
+        <PrintSheets Button="() => _printButton" Orientation="PaperOrientation.Portrait" MarginMillimetres="15">
+            @foreach ((Discipline lift, PlatformSessionGroup group) in OperatorText.Sheets(_state.SessionGroups, _state.Lifts, printed))
+            {
+                bool hasRack = lift != Discipline.Deadlift;
+                <section @key="(lift, group.GroupNumber)" class="op-print" aria-hidden="true">
+                    <h1>@_state.MeetTitle</h1>
+                    <p>Pallur @_state.PlatformNumber, holl @group.GroupNumber · @OperatorText.LiftName(lift)</p>
+                    <p>Staðan @DisplayFormat.Date(_state.ServerNow) kl. @DisplayFormat.Time(_state.ServerNow)</p>
+                    <table>
+                        <thead>
                             <tr>
-                                <td>@OperatorText.Lot(row.LotNo)</td>
-                                <td>@row.Name</td>
-                                <td>@(row.Attempts[0].Weight is decimal opener ? DisplayFormat.Weight(opener) : string.Empty)</td>
-                                <td>@OperatorText.RackHeight(row.Settings, printed.Discipline)</td>
-                                <td>@OperatorText.SecondSetting(row.Settings, printed.Discipline)</td>
-                                <td class="op-box"></td>
-                                <td class="op-box"></td>
-                                <td class="op-box"></td>
+                                <th>Nr.</th>
+                                <th>Nafn</th>
+                                @if (hasRack)
+                                {
+                                    <th>Statíf</th>
+                                    <th>@OperatorText.SecondSettingHeading(lift)</th>
+                                }
+                                <th>1.</th>
+                                <th>2.</th>
+                                <th>3.</th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
-            </section>
+                        </thead>
+                        <tbody>
+                            @foreach (PlatformSessionLifter lifter in OperatorText.PrintOrder(group.Lifters, lift))
+                            {
+                                <tr>
+                                    <td>@OperatorText.Lot(lifter.LotNo)</td>
+                                    <td>@lifter.Name@(lifter.Withdrawn ? " hætt" : null)</td>
+                                    @if (hasRack)
+                                    {
+                                        <td>@OperatorText.RackHeight(lifter.Settings, lift)</td>
+                                        <td>@OperatorText.SecondSetting(lifter.Settings, lift)</td>
+                                    }
+                                    @foreach (PlatformAttemptCell cell in OperatorText.Rounds(lifter, lift))
+                                    {
+                                        <td class="op-box">@OperatorText.Box(cell)</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+            }
         </PrintSheets>
     }
 </div>
