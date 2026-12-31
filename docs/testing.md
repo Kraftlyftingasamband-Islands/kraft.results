@@ -69,6 +69,16 @@ Use tracked lists (`_participations`, `_meetSlugs`, `_athleteSlugs`) populated d
 
 `GetRecordsTests.cs` is the canonical example of a fully migrated test — use it as the pattern for all remaining migrations.
 
+## E2E tests
+
+The tests in `tests/KRAFT.Results.Web.E2ETests` drive the running app in Chromium with Playwright.
+
+The app prerenders every page and answers clicks and keys a moment later, when the browser's circuit has connected. It then marks itself with an element matching `[data-interactive]`: the top bar, or on the venue's displays a hidden element. Prerendered and static pages, such as `/Error`, have no mark.
+
+- A test opens a page only through `InteractivePage.OpenInteractiveAsync`, and reloads it only through `InteractivePage.ReloadInteractiveAsync`. Both wait for the mark, so a test acts once and does not retry. Only tests of the state before or without the mark call Playwright's own navigation.
+- The mark says that the page answers, not that its data has loaded. A test still waits for the element it uses.
+- After an in-app navigation the mark is already there, so a test waits for an element of the new page.
+
 ## Shell script tests
 
 The tests for the shell scripts in the repository root are in `tests/scripts`. Run them with `bash tests/scripts/run.sh`. They need bash, git and the standard Debian or Ubuntu tools, and neither Docker nor the network. In CI they are the `scripts` job.

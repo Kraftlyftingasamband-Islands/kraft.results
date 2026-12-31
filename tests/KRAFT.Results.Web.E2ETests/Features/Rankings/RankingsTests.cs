@@ -20,7 +20,7 @@ public class RankingsTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/rankings");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/rankings");
         ILocator heading = page.Locator("h1");
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -40,7 +40,7 @@ public class RankingsTests(PlaywrightFixture fixture)
         await page.SetViewportSizeAsync(1280, 900);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/rankings?year={TestDataSeeder.SeededMeetYear}&equipmentType=equipped");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/rankings?year={TestDataSeeder.SeededMeetYear}&equipmentType=equipped");
 
         // Assert
         ILocator map = page.Locator(".map-card");
@@ -57,7 +57,7 @@ public class RankingsTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(1280, 900);
-        await page.GotoAsync($"{_fixture.BaseUrl}/rankings?year={TestDataSeeder.SeededMeetYear}&equipmentType=equipped");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/rankings?year={TestDataSeeder.SeededMeetYear}&equipmentType=equipped");
         ILocator dot = page.Locator(".map-svg--wide .map-pt[data-rank='1']");
         await Expect(dot).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await Expect(page.Locator(".rankings-filters button").First).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -78,7 +78,7 @@ public class RankingsTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/rankings?year={TestDataSeeder.SeededMeetYear}&equipmentType=all");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/rankings?year={TestDataSeeder.SeededMeetYear}&equipmentType=all");
 
         // Assert
         await Expect(page.Locator(".rankings-map-note")).ToHaveTextAsync(

@@ -22,7 +22,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
 
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -41,7 +41,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
 
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -66,7 +66,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
 
         await _fixture.LoginAsync(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
 
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -92,7 +92,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
 
         await _fixture.LoginAsync(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -135,7 +135,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
 
         await _fixture.LoginAsync(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -195,7 +195,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
         string meetTitle = $"E2E Duplicate Meet {Guid.NewGuid():N}";
 
         // Create the first meet
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -209,7 +209,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
             new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Act — try to create the same meet again
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
         heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -234,7 +234,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
 
         await _fixture.LoginAsync(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
 
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -258,7 +258,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
 
         await _fixture.LoginAsync(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
 
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -291,7 +291,7 @@ public class CreateMeetPageTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
 
         // Assert — should redirect to login
         await Expect(page).ToHaveURLAsync(

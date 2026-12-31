@@ -18,7 +18,7 @@ public class MeetDetailsTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act — navigate via meet index to use Blazor enhanced navigation
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetYear}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetYear}");
         ILocator firstMeetLink = page.Locator("a.meet-row").First;
         await Expect(firstMeetLink).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await firstMeetLink.ClickAsync();

@@ -181,7 +181,7 @@ public sealed class WeighInKeyboardTests(PlaywrightFixture fixture) : IAsyncLife
         int participationId = (await LiftersAsync()).Single().ParticipationId!.Value;
         await MeetHeldToday.EnsureAsync(await _meet.Api.PostAsJsonAsync($"/meets/{_meet.Slug}/platforms/1/bar-ready", new LiftCommand(participationId, Discipline.Squat, 1), TestContext.Current.CancellationToken));
         await fixture.LoginAsync(page);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meet.Slug}/weigh-in");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meet.Slug}/weigh-in");
 
         // Act and assert
         await page.Locator(".wi-row", new PageLocatorOptions { HasText = lifter.Name }).Locator("button").ClickAsync();
@@ -235,7 +235,7 @@ public sealed class WeighInKeyboardTests(PlaywrightFixture fixture) : IAsyncLife
     {
         await _meet.CreateAsync(lifters: 2);
         await fixture.LoginAsync(page);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meet.Slug}/weigh-in");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meet.Slug}/weigh-in");
     }
 
     private async Task<List<WeighInLifter>> LiftersAsync() =>

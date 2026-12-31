@@ -22,7 +22,7 @@ public class DeleteMeetPageTests(PlaywrightFixture fixture)
         string slug = await CreateMeetViaUi(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{slug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{slug}");
         ILocator deleteButton = page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Eyða" });
         await Expect(deleteButton).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -38,7 +38,7 @@ public class DeleteMeetPageTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}");
         ILocator resultsHeading = page.Locator("h2", new PageLocatorOptions { HasText = "Úrslit" });
         await Expect(resultsHeading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -58,7 +58,7 @@ public class DeleteMeetPageTests(PlaywrightFixture fixture)
 
         string slug = await CreateMeetViaUi(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{slug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{slug}");
         ILocator deleteButton = page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Eyða" });
         await Expect(deleteButton).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -87,7 +87,7 @@ public class DeleteMeetPageTests(PlaywrightFixture fixture)
 
         string slug = await CreateMeetViaUi(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{slug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{slug}");
         ILocator deleteButton = page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Eyða" });
         await Expect(deleteButton).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -114,7 +114,7 @@ public class DeleteMeetPageTests(PlaywrightFixture fixture)
 
         string slug = await CreateMeetViaUi(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{slug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{slug}");
         ILocator deleteButton = page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Eyða" });
         await Expect(deleteButton).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -141,7 +141,7 @@ public class DeleteMeetPageTests(PlaywrightFixture fixture)
 
         await _fixture.LoginAsync(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}");
         ILocator resultsHeading = page.Locator("h2", new PageLocatorOptions { HasText = "Úrslit" });
         await Expect(resultsHeading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -168,7 +168,7 @@ public class DeleteMeetPageTests(PlaywrightFixture fixture)
     {
         string meetTitle = $"E2E Delete Meet {Guid.NewGuid():N}";
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/create");
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt mót" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 

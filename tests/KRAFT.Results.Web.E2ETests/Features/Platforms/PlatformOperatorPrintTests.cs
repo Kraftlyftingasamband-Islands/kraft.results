@@ -186,7 +186,7 @@ public sealed class PlatformOperatorPrintTests(PlaywrightFixture fixture) : IAsy
             };
             """);
         await fixture.LoginAsync(page);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meet.Slug}/platforms/1");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meet.Slug}/platforms/1");
 
         // The print script listens for the press shortly after the button appears.
         await page.WaitForFunctionAsync("() => window.printListening === true", null, new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });

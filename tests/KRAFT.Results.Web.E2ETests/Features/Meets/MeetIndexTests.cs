@@ -20,7 +20,7 @@ public class MeetIndexTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets");
         ILocator heading = page.Locator(".page-header h1");
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -43,7 +43,7 @@ public class MeetIndexTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetYear}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetYear}");
         ILocator headingButton = page.Locator(".page-header h1 > button");
         await Expect(headingButton).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -75,7 +75,7 @@ public class MeetIndexTests(PlaywrightFixture fixture)
         await page.SetViewportSizeAsync(390, 844);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets");
         await Expect(page.Locator(".meet-board a").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Assert

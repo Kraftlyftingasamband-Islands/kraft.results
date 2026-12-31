@@ -18,7 +18,7 @@ public class CreateUserPageTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/users/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/users/create");
 
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýr notandi" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });

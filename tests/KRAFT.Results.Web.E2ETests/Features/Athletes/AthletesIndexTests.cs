@@ -12,8 +12,6 @@ namespace KRAFT.Results.Web.E2ETests.Features.Athletes;
 
 public class AthletesIndexTests(PlaywrightFixture fixture)
 {
-    private const int MaxSearchAttempts = 20;
-
     private const string SeededAthleteName = $"{TestSeedConstants.Athlete.FirstName} {TestSeedConstants.Athlete.LastName}";
 
     private readonly PlaywrightFixture _fixture = fixture;
@@ -26,7 +24,7 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/athletes");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/athletes");
 
         // Assert
         await Expect(page.Locator("h1")).ToHaveTextAsync("Keppendur", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -48,10 +46,10 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
                 }
             }).observe(document, { childList: true, subtree: true });
             """);
-        await page.GotoAsync($"{_fixture.BaseUrl}/athletes");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/athletes");
 
         // Act
-        await SearchUntilAsync(page, TestSeedConstants.Athlete.LastName, SeededAthleteLink(page));
+        await SearchAsync(page, TestSeedConstants.Athlete.LastName, SeededAthleteLink(page));
 
         // Assert
         bool spinnerSeen = await page.EvaluateAsync<bool>("() => window.__dataLoaderSpinnerSeen");
@@ -64,11 +62,11 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
-        await page.GotoAsync($"{_fixture.BaseUrl}/athletes");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/athletes");
         ILocator athlete = SeededAthleteLink(page);
 
         // Act
-        await SearchUntilAsync(page, TestSeedConstants.Athlete.FirstName.ToLowerInvariant(), athlete);
+        await SearchAsync(page, TestSeedConstants.Athlete.FirstName.ToLowerInvariant(), athlete);
 
         // Assert
         await Expect(athlete).ToHaveAttributeAsync("href", $"/athletes/{TestSeedConstants.Athlete.Slug}");
@@ -83,7 +81,7 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/athletes?search={TestSeedConstants.Athlete.LastName}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/athletes?search={TestSeedConstants.Athlete.LastName}");
 
         // Assert
         await Expect(page.GetByLabel("Finna keppanda")).ToHaveValueAsync(TestSeedConstants.Athlete.LastName, new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -96,11 +94,11 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
-        await page.GotoAsync($"{_fixture.BaseUrl}/athletes");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/athletes");
         ILocator noMatch = page.Locator(".athlete-search-empty", new PageLocatorOptions { HasText = "Enginn keppandi passar við „zzzznonexistent“." });
 
         // Act
-        await SearchUntilAsync(page, "zzzznonexistent", noMatch);
+        await SearchAsync(page, "zzzznonexistent", noMatch);
 
         // Assert
         await Expect(page.Locator(".athlete-row")).ToHaveCountAsync(0);
@@ -115,7 +113,7 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
         await page.SetViewportSizeAsync(390, 844);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/athletes");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/athletes");
         await Expect(page.Locator(".athletes-heading h2")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Assert
@@ -126,30 +124,12 @@ public class AthletesIndexTests(PlaywrightFixture fixture)
     private static ILocator SeededAthleteLink(IPage page) =>
         page.Locator(".athlete-row a.athlete-name", new PageLocatorOptions { HasText = SeededAthleteName });
 
-    // The search field is rendered before the page becomes interactive; a value typed before then
-    // is dropped when the interactive render replaces it, so typing is repeated until it takes effect.
-    private static async Task SearchUntilAsync(IPage page, string query, ILocator expected)
+    private static async Task SearchAsync(IPage page, string query, ILocator expected)
     {
-        ILocator searchInput = page.GetByLabel("Finna keppanda");
-        await Expect(searchInput).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await page.GetByLabel("Finna keppanda").FillAsync(query);
 
-        for (int attempt = 0; attempt < MaxSearchAttempts; attempt++)
-        {
-            await searchInput.FillAsync(string.Empty);
-            await searchInput.FillAsync(query);
-
-            try
-            {
-                await Expect(page).ToHaveURLAsync(new Regex("[?&]search="), new PageAssertionsToHaveURLOptions { Timeout = 1_000 });
-                await Expect(expected.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 1_000 });
-                return;
-            }
-            catch (PlaywrightAssertionException)
-            {
-                // Not interactive yet; type again.
-            }
-        }
-
+        // The overview can already show the expected element, so the address tells that the search has taken effect.
+        await Expect(page).ToHaveURLAsync(new Regex("[?&]search="), new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await Expect(expected.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 }

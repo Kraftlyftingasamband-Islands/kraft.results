@@ -20,7 +20,7 @@ public class RecordsPageTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/records");
 
         // Assert
         await Expect(page.Locator("h1")).ToHaveTextAsync("Íslandsmet", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -42,7 +42,7 @@ public class RecordsPageTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/records");
         ILocator eraMenu = page.Locator("select.board-era");
         await Expect(eraMenu).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -57,7 +57,7 @@ public class RecordsPageTests(PlaywrightFixture fixture)
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
-        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/records");
         ILocator eraMenu = page.Locator("select.board-era:enabled");
         await Expect(eraMenu).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -78,7 +78,7 @@ public class RecordsPageTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/records/m/open?equipmentType=equipped&era=historical-era");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/records/m/open?equipmentType=equipped&era=historical-era");
 
         // Assert
         await Expect(page.Locator(".board-table tbody tr").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -92,7 +92,7 @@ public class RecordsPageTests(PlaywrightFixture fixture)
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
-        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/records");
         ILocator women = page.Locator("[aria-label='Kyn'] button:enabled", new PageLocatorOptions { HasText = "Konur" });
         await Expect(women).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -113,7 +113,7 @@ public class RecordsPageTests(PlaywrightFixture fixture)
         await page.SetViewportSizeAsync(390, 844);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/records");
         await Expect(page.Locator(".board-rows .board-row").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Assert
@@ -130,7 +130,7 @@ public class RecordsPageTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(390, 844);
-        await page.GotoAsync($"{_fixture.BaseUrl}/records");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/records");
         ILocator squatTab = page.Locator(".board-lifts button:enabled", new PageLocatorOptions { HasText = "Beygja" });
         await Expect(squatTab).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 

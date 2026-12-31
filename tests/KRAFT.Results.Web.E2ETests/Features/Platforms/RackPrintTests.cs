@@ -185,7 +185,7 @@ public sealed class RackPrintTests(PlaywrightFixture fixture) : IAsyncLifetime
     {
         await page.AddInitScriptAsync("window.print = () => { window.printCalls = (window.printCalls || 0) + 1; };");
         await fixture.LoginAsync(page);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meet.Slug}/racks");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meet.Slug}/racks");
 
         // The rows are on the page once it is interactive, as it is not rendered before that.
         await Expect(page.Locator("[data-rack-lifter]").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });

@@ -18,7 +18,7 @@ public class NotFoundPageTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        IResponse? response = await page.GotoAsync($"{_fixture.BaseUrl}/thessi-slod-er-ekki-til");
+        IResponse? response = await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/thessi-slod-er-ekki-til");
         ILocator heading = page.Locator("h1.system-message-title");
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 

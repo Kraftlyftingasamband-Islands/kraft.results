@@ -118,7 +118,7 @@ public sealed class WeighInPrintTests(PlaywrightFixture fixture) : IAsyncLifetim
     {
         await page.AddInitScriptAsync("window.print = () => { window.printCalls = (window.printCalls || 0) + 1; };");
         await fixture.LoginAsync(page);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meet.Slug}/weigh-in");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meet.Slug}/weigh-in");
 
         // Open once the page's script has loaded, so the button's handler is attached.
         await Expect(page.Locator("form.wi-form input").First).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = PageConstants.DefaultTimeoutMs });

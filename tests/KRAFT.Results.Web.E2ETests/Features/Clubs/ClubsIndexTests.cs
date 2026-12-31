@@ -16,7 +16,7 @@ public class ClubsIndexTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams");
         ILocator heading = page.Locator("h1", new PageLocatorOptions { HasText = "Félög" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
