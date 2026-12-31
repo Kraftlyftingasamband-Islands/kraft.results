@@ -90,7 +90,7 @@
                     }
                     else
                     {
-                        <p class="op-muted">Enginn keppandi með þyngd í þessari umferð. Skráðu opnun þeirra sem vantar hana.</p>
+                        <p class="op-muted">Enginn keppandi með þyngd í þessari umferð. Skráðu @(position.Round == 1 ? "opnun" : "þyngd") þeirra sem vantar hana.</p>
                     }
                 </section>
 
@@ -100,7 +100,7 @@
                     <section @key="key" class="op-card op-next" aria-label="Næsta þyngd">
                         <div>
                             <b>@pending.Name</b>
-                            <div class="op-muted op-sm">@pending.Round. tilraun, @DisplayFormat.Weight(pending.LastWeight) var @(pending.LastGood ? "gild" : "ógild")</div>
+                            <div class="op-muted op-sm">@OperatorText.LastRound(pending)</div>
                         </div>
                         <span class="op-next-clock">@DisplayFormat.Countdown(NextWeightRemaining(pending))</span>
                         <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="Næsta þyngd @pending.Name"
@@ -115,11 +115,12 @@
 
                 @foreach (MissingOpener missing in _state.MissingOpeners)
                 {
-                    string key = WeightKey(missing.ParticipationId, position.Discipline, 1);
-                    <section @key="key" class="op-card op-next" aria-label="Vantar opnun">
-                        <div><b>@missing.Name</b>: vantar opnun</div>
+                    string key = WeightKey(missing.ParticipationId, position.Discipline, missing.Round);
+                    bool opener = missing.Round == 1;
+                    <section @key="key" class="op-card op-next" aria-label="@(opener ? "Vantar opnun" : "Vantar þyngd")">
+                        <div><b>@missing.Name</b>: @(opener ? "vantar opnun" : $"vantar þyngd í {missing.Round}. tilraun")</div>
                         <span></span>
-                        <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="Opnun @missing.Name"
+                        <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="@(opener ? "Opnun" : "Þyngd") @missing.Name"
                                value="@WeightText(key, null)" @oninput="e => Type(key, e.Value)" disabled="@Offline" />
                         <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(key, null)">@SaveLabel(key) <kbd>Enter</kbd></button>
                         @if (_warnings.TryGetValue(key, out string? warning))

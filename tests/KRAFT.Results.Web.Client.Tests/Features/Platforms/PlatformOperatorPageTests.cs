@@ -941,7 +941,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-others button.op-at-edit").Click();
         cut.Find("input[data-table-weight]").Input("95");
         PlatformState started = State(new PlatformPosition(2, 1, Discipline.Squat, 1), table: [.. waiting.Rows])
-            with { MissingOpeners = [new MissingOpener(31, "Hekla")] };
+            with { MissingOpeners = [new MissingOpener(31, "Hekla", 1)] };
 
         // Act
         _api.Push(started);
@@ -949,6 +949,210 @@ public sealed class PlatformOperatorPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".op-next input[aria-label='Opnun Hekla']").GetAttribute("value").ShouldBe("95"), Patience);
         cut.FindAll("input[data-table-weight]").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(100.0, true, "2. tilraun, 100,0 var gild")]
+    [InlineData(100.0, false, "2. tilraun, 100,0 var ógild")]
+    [InlineData(100.0, null, "2. tilraun, 100,0 var sleppt")]
+    [InlineData(null, null, "2. tilraun, 1. tilraun var sleppt")]
+    public void SaysHowTheLastRoundWent_OnTheNextWeightCard(double? lastWeight, bool? lastGood, string line)
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { PendingWeights = [Pending(2, (decimal?)lastWeight, lastGood)] };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("section[aria-label='Næsta þyngd'] .op-sm").TextContent.ShouldBe(line), Patience);
+    }
+
+    [Theory]
+    [InlineData(100.0, "100,0")]
+    [InlineData(null, "")]
+    public void HoldsTheGivenWeight_InTheNextWeightFieldAfterASkip(double? weight, string value)
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { PendingWeights = [Pending(2, (decimal?)weight, lastGood: null)] };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => (cut.Find("input[aria-label='Næsta þyngd Bergdís']").GetAttribute("value") ?? string.Empty).ShouldBe(value), Patience);
+    }
+
+    [Theory]
+    [InlineData((short)1, "Vantar opnun", "Hekla: vantar opnun", "Opnun Hekla")]
+    [InlineData((short)2, "Vantar þyngd", "Hekla: vantar þyngd í 2. tilraun", "Þyngd Hekla")]
+    [InlineData((short)3, "Vantar þyngd", "Hekla: vantar þyngd í 3. tilraun", "Þyngd Hekla")]
+    public void NamesTheMissingWeight_ByTheRoundTheLifterIsDueIn(short round, string section, string text, string field)
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, round)) with { MissingOpeners = [new MissingOpener(31, "Hekla", round)] };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"section[aria-label='{section}'] div").TextContent.ShouldBe(text), Patience);
+        cut.Find($"section[aria-label='{section}'] input").GetAttribute("aria-label").ShouldBe(field);
+    }
+
+    [Fact]
+    public void SavesAMissingWeight_ToTheRoundTheLifterIsDueIn()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 2)) with { MissingOpeners = [new MissingOpener(31, "Hekla", 2)] };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-next input").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find(".op-next input").Input("95");
+
+        // Act
+        cut.Find(".op-next button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        JsonSerializer.Deserialize<RequestWeightCommand>(_api.Posts.Single().Body, JsonSerializerOptions.Web)
+            .ShouldBe(new RequestWeightCommand(31, Discipline.Squat, 2, 95m, Confirmed: false));
+    }
+
+    [Theory]
+    [InlineData((short)1, "Enginn keppandi með þyngd í þessari umferð. Skráðu opnun þeirra sem vantar hana.")]
+    [InlineData((short)2, "Enginn keppandi með þyngd í þessari umferð. Skráðu þyngd þeirra sem vantar hana.")]
+    [InlineData((short)3, "Enginn keppandi með þyngd í þessari umferð. Skráðu þyngd þeirra sem vantar hana.")]
+    public void SaysWhatToType_WhenNobodyInTheRoundHasAWeight(short round, string text)
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, round)) with { Current = null };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-current p").TextContent.ShouldBe(text), Patience);
+    }
+
+    [Fact]
+    public void KeepsTheTypedWeight_WhenTheLifterMovesFromThePendingToTheMissingCard()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { PendingWeights = [Pending(2, lastWeight: null, lastGood: null)] };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-next input").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find(".op-next input").Input("95");
+
+        // Act
+        _api.Push(State(new PlatformPosition(1, 1, Discipline.Squat, 2)) with { MissingOpeners = [new MissingOpener(12, "Bergdís", 2)] });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("input[aria-label='Þyngd Bergdís']").GetAttribute("value").ShouldBe("95"), Patience);
+    }
+
+    [Theory]
+    [InlineData((short)1, "12:1:2")]
+    [InlineData((short)2, "12:1:3")]
+    public void FocusesTheNextRoundsField_AfterASkip(short round, string key)
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(round);
+        ClickSkip(cut);
+
+        // Act
+        _api.Push(SkippedState(round) with { PendingWeights = [Pending((short)(round + 1), 80m, lastGood: null)] });
+
+        // Assert
+        Eventually.Assert(() => FocusedFields(keys).ShouldBe([key]));
+    }
+
+    [Fact]
+    public void FocusesTheMissingCardsField_AfterASkip()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(1);
+        ClickSkip(cut);
+
+        // Act
+        _api.Push(SkippedState(1) with { Position = new PlatformPosition(1, 1, Discipline.Squat, 2), MissingOpeners = [new MissingOpener(12, "Bergdís", 2)] });
+
+        // Assert
+        Eventually.Assert(() => FocusedFields(keys).ShouldBe(["12:1:2"]));
+    }
+
+    [Fact]
+    public void FocusesTheFieldAfterASkip_OnlyOnceTheDialogHasClosed()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        JSRuntimeInvocationHandler close = _context.JSInterop.SetupVoid("Kraftresults.closeDialog", "op-correct");
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(1);
+        ClickSkip(cut);
+        cut.WaitForAssertion(() => close.VerifyInvoke("Kraftresults.closeDialog"), Patience);
+        _api.Push(SkippedState(1) with { PendingWeights = [Pending(2, 80m, lastGood: null)] });
+        cut.WaitForAssertion(() => cut.Find(".op-next input"), Patience);
+        FocusedFields(keys).ShouldBeEmpty();
+
+        // Act
+        close.SetVoidResult();
+
+        // Assert
+        Eventually.Assert(() => FocusedFields(keys).ShouldBe(["12:1:2"]));
+    }
+
+    [Fact]
+    public void LeavesAnEarlierRoundsFieldAlone_AfterASkip()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(2, Pending(2, 75m, lastGood: true));
+
+        // Act
+        ClickSkip(cut);
+        _api.Push(SkippedState(2) with { PendingWeights = [Pending(3, 80m, lastGood: null)] });
+
+        // Assert
+        Eventually.Assert(() => FocusedFields(keys).ShouldBe(["12:1:3"]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DropsTheFocusRequest_WhenTheSkipOpensNoField(bool stillInTheTable)
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(1);
+        ClickSkip(cut);
+        PlatformState skipped = SkippedState(1);
+        _api.Push(stillInTheTable ? skipped : skipped with { Table = [], MeetTitle = "Gone" });
+        cut.WaitForAssertion(() => cut.FindAll(".op-at--skipped").Count.ShouldBe(stillInTheTable ? 1 : 0), Patience);
+        cut.WaitForAssertion(() => cut.FindAll("tr.op-row--current").Count.ShouldBe(stillInTheTable ? 1 : 0), Patience);
+
+        // Act
+        _api.Push(skipped with { PendingWeights = [Pending(2, 80m, lastGood: null)] });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-next input"), Patience);
+        FocusedFields(keys).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AsksForNoFocus_AfterASkipInRoundThree()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(3);
+
+        // Act
+        ClickSkip(cut);
+        _api.Push(SkippedState(3) with { PendingWeights = [Pending(4, 80m, lastGood: null)] });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-next input"), Patience);
+        FocusedFields(keys).ShouldBeEmpty();
     }
 
     [Theory]
@@ -1201,6 +1405,38 @@ public sealed class PlatformOperatorPageTests : IDisposable
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             Wait: null);
+    }
+
+    private static PendingNextWeight Pending(short round, decimal? lastWeight, bool? lastGood) =>
+        new(12, "Bergdís", Discipline.Squat, round, lastWeight, lastGood, lastWeight, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+    private static PlatformState SkippedState(short round)
+    {
+        List<PlatformAttemptCell> cells = [new(1, 80m, null), new(2, null, null), new(3, null, null)];
+        cells[round - 1] = new PlatformAttemptCell(round, null, null, Skipped: true);
+        return State(new PlatformPosition(1, 1, Discipline.Squat, round), table: [LiftingRow(12, "Bergdís", cells)]);
+    }
+
+    private static List<string?> FocusedFields(BunitJSModuleInterop keys) =>
+        [.. keys.Invocations.Where(i => i.Identifier == "focusWeight").Select(i => i.Arguments[0] as string)];
+
+    private static void ClickSkip(IRenderedComponent<PlatformOperatorPage> cut) =>
+        cut.FindAll(".op-dialog-actions button").Single(b => b.TextContent == "Sleppa tilraun").Click();
+
+    private BunitJSModuleInterop SetupKeys()
+    {
+        BunitJSModuleInterop keys = _context.JSInterop.SetupModule("./Features/Platforms/PlatformOperatorPage.razor.js");
+        keys.Mode = JSRuntimeMode.Loose;
+        return keys;
+    }
+
+    private IRenderedComponent<PlatformOperatorPage> RenderWithTheSkipDialogOpen(short round, params PendingNextWeight[] pending)
+    {
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, round)) with { PendingWeights = pending };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("tr.op-row--current .op-link").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find("tr.op-row--current .op-link").Click();
+        return cut;
     }
 
     private IRenderedComponent<PlatformOperatorPage> Render() =>
