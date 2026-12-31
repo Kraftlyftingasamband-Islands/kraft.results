@@ -143,8 +143,18 @@ jobs:
           echo "${failed:-No TRX report lists a failed test.}"
         } | tee -a "$GITHUB_STEP_SUMMARY"
 
+  scripts:
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+    - name: Shell script tests
+      run: bash tests/scripts/run.sh
+
   build:
-    needs: [changes, unit-client-e2e, integration]
+    needs: [changes, unit-client-e2e, integration, scripts]
     # Branch protection counts a skipped check as passed, so this job must run whatever happened before it.
     if: always()
     runs-on: ubuntu-latest

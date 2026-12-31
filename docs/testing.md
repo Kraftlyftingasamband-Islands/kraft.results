@@ -1,6 +1,6 @@
 # Testing
 
-**xUnit 3 + Shouldly + Testcontainers.MsSql**. Integration tests only — they hit a real SQL Server container.
+**xUnit 3 + Shouldly + Testcontainers.MsSql**. Integration tests only — they hit a real SQL Server container. Shell scripts have [their own tests](#shell-script-tests).
 
 - `SqlServerFixture` — spins up one SQL Server container for the test run
 - `CollectionFixture` — creates one database per test collection, runs migrations, seeds base data (users/roles, a club, an athlete, age and weight categories, eras, a meet and its participations) and hands out HTTP clients
@@ -58,3 +58,22 @@ Use tracked lists (`_participations`, `_meetSlugs`, `_athleteSlugs`) populated d
 ### Reference implementation
 
 `GetRecordsTests.cs` is the canonical example of a fully migrated test — use it as the pattern for all remaining migrations.
+
+## Shell script tests
+
+The tests for the shell scripts in the repository root are in `tests/scripts`. Run them with `bash tests/scripts/run.sh`. They need bash, git and the standard Debian or Ubuntu tools, and neither Docker nor the network. In CI they are the `scripts` job.
+
+- `run.sh` runs every function named `test_*` in every `*.test.sh` file, each in its own bash process with `set -e`. It prints each result and exits non-zero when a test fails or there are none.
+- `helpers.sh` has the assertions and the shared setup. `create_temp_dir` makes a temporary folder that is removed after the test, and `isolate_git` keeps the machine's git settings out. A test writes nothing outside that folder.
+- `deploy.test.sh` commits the checkout's own `deploy.sh`, uncommitted changes included, to a local bare repository and runs it in a clone of that.
+
+### Stubs
+
+`install_stubs docker curl` copies `stubs/docker.sh` and `stubs/curl.sh` to a folder that is first on `PATH`, without the `.sh`. Every stub adds its name and arguments as one line to `$STUB_STATE/calls`, which `stub_calls curl` reads back. Files in `$STUB_STATE` decide what a stub answers:
+
+- `check-runs-<sha>`: what `curl` prints for the check runs of that commit. `answer_build_check <sha> <name>` copies it from `check-runs/<name>.json`, which holds answers captured from GitHub.
+- `curl-failure`: the exit status and error text `curl` fails with.
+- `during-curl`: commands to run while `curl` is called, for something that changes during the call.
+- `platform-running`: when it exists, `docker exec` answers that a platform is running at a meet.
+
+`uninstall_command curl` takes a command off `PATH`, to test a machine without it. A new stub is a file in `stubs/` that sources `$STUB_STATE/record.sh`.
