@@ -11,12 +11,20 @@
     The script targets the `kraft-sql` container on `tower` over SSH (`ssh tower` must work).
     It replaces `kraft-db` with the dump without backing it up first, applies EF migrations through an SSH tunnel, and restarts `kraft-api`.
 
+    Before it changes anything, it prints the Docker host, the container and database it will replace and the dump it will use, warns that everything entered since the dump was made is lost, and asks you to type the database name, `kraft-db`.
+    Anything else, or running the script without a terminal, stops it with nothing changed.
+    It asks this for every target except the local Docker daemon, that is, unless the endpoint Docker uses starts with `unix://` or `npipe://`.
+    No option or environment variable skips the question.
+
 1. To restore into the local Aspire container instead, start the AppHost and point the script at the local Docker daemon:
 
     ```bash
     dotnet run --project src/KRAFT.Results.AppHost
     KRAFT_DOCKER_HOST= ./restore-db.sh
     ```
+
+    A restore into the local Docker daemon does not ask.
+    With `KRAFT_DOCKER_HOST` empty, Docker uses its current context, so the script still asks when that context is remote.
 
 # Deploy
 
