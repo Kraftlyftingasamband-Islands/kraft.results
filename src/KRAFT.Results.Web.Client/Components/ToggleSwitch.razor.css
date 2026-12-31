@@ -29,6 +29,11 @@
     font-size: var(--text-sm);
 }
 
+.toggle-hint.is-change {
+    font-weight: 600;
+    color: var(--color-notice-text);
+}
+
 .toggle-switch {
     position: relative;
     width: 44px;
