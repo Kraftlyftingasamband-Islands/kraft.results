@@ -68,6 +68,7 @@ public sealed class CreateMeetPageTests : IDisposable
 
     private HttpStatusCode _earlierMeetsStatus = HttpStatusCode.OK;
     private CreateMeetCommand? _sentCommand;
+    private TaskCompletionSource? _heldMeetTypes;
 
     [Fact]
     public void ShowsInternationalSwitchOff()
@@ -397,6 +398,68 @@ public sealed class CreateMeetPageTests : IDisposable
         // Assert
         navigation.Uri.ShouldBe("http://localhost/meets");
         cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeFalse();
+        _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
+    }
+
+    [Fact]
+    public void ShowsUnsavedChanges_WhenNameTypedBeforeMeetTypesLoad()
+    {
+        // Arrange
+        IRenderedComponent<CreateMeetPage> cut = RenderWithMeetTypesHeld();
+        cut.Find("#title").Input("Bikarmót");
+
+        // Act
+        ReleaseMeetTypes(cut);
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBe("Óvistaðar breytingar");
+    }
+
+    [Fact]
+    public void AsksBeforeLeaving_WhenNameTypedBeforeMeetTypesLoad()
+    {
+        // Arrange
+        IRenderedComponent<CreateMeetPage> cut = RenderWithMeetTypesHeld();
+        cut.Find("#title").Input("Bikarmót");
+        ReleaseMeetTypes(cut);
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        navigation.NavigateTo("/meets");
+
+        // Assert
+        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke(ConfirmIdentifier));
+    }
+
+    [Fact]
+    public void KeepsTypedNameAndSelectsDefaultType_WhenMeetTypesLoadAfterTyping()
+    {
+        // Arrange
+        IRenderedComponent<CreateMeetPage> cut = RenderWithMeetTypesHeld();
+        cut.Find("#title").Input("Bikarmót");
+
+        // Act
+        ReleaseMeetTypes(cut);
+
+        // Assert
+        cut.Find("#title").GetAttribute("value").ShouldBe("Bikarmót");
+        cut.Find("#meet-type").GetAttribute("value").ShouldBe("1");
+    }
+
+    [Fact]
+    public void LeavesWithoutUnsavedChanges_WhenUntouchedFormGetsMeetTypesLate()
+    {
+        // Arrange
+        IRenderedComponent<CreateMeetPage> cut = RenderWithMeetTypesHeld();
+        ReleaseMeetTypes(cut);
+        NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        navigation.NavigateTo("/meets");
+
+        // Assert
+        cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
+        navigation.Uri.ShouldBe("http://localhost/meets");
         _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
     }
 
@@ -1948,6 +2011,19 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("#start-date").Change("2025-06-15");
     }
 
+    private IRenderedComponent<CreateMeetPage> RenderWithMeetTypesHeld()
+    {
+        _heldMeetTypes = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        RegisterHttpClient();
+        return _context.Render<CreateMeetPage>();
+    }
+
+    private void ReleaseMeetTypes(IRenderedComponent<CreateMeetPage> cut)
+    {
+        _heldMeetTypes.ShouldNotBeNull().SetResult();
+        cut.WaitForAssertion(() => cut.Find("#meet-type").GetAttribute("value").ShouldBe("1"));
+    }
+
     private string LastFocusedElementId()
     {
         IReadOnlyList<JSRuntimeInvocation> focusCalls = _context.JSInterop.Invocations
@@ -1961,7 +2037,13 @@ public sealed class CreateMeetPageTests : IDisposable
     private BunitAuthorizationContext RegisterHttpClient(HttpStatusCode postStatus = HttpStatusCode.Created, string? postErrorCode = null)
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
-        CreateMeetPageMockHandler handler = new(postStatus, postErrorCode, OnPost, () => _earlierMeetsStatus, () => _earlierMeets);
+        CreateMeetPageMockHandler handler = new(
+            postStatus,
+            postErrorCode,
+            OnPost,
+            () => _earlierMeetsStatus,
+            () => _earlierMeets,
+            () => _heldMeetTypes?.Task ?? Task.CompletedTask);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         return _context.AddAuthorization();
@@ -1989,7 +2071,8 @@ public sealed class CreateMeetPageTests : IDisposable
         string? postErrorCode,
         Action<CreateMeetCommand> onPost,
         Func<HttpStatusCode> earlierMeetsStatus,
-        Func<IReadOnlyList<EarlierMeet>> earlierMeets) : HttpMessageHandler
+        Func<IReadOnlyList<EarlierMeet>> earlierMeets,
+        Func<Task> meetTypesAnswer) : HttpMessageHandler
     {
         private readonly List<MeetTypeSummary> _meetTypes =
         [
@@ -2012,6 +2095,11 @@ public sealed class CreateMeetPageTests : IDisposable
                 return earlierMeetsStatus() == HttpStatusCode.OK
                     ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(earlierMeets().ToList()) }
                     : new HttpResponseMessage(earlierMeetsStatus());
+            }
+
+            if (request.RequestUri.AbsolutePath == "/meets/types")
+            {
+                await meetTypesAnswer().WaitAsync(cancellationToken);
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK)
