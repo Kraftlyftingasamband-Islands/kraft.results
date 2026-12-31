@@ -821,6 +821,64 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         after.Openers.ShouldBe(before.Openers);
     }
 
+    [Fact]
+    public async Task Read_GivesEachSessionItsGroupsAndAnnouncedTimes_TypedOrSuggested_WhileUnpublished()
+    {
+        // Arrange
+        (string meet, _) = await ClosedMeetWithLiftersAsync(1);
+        int platformId = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        List<int> groups = await PreparationTestApi.AddGroupsAsync(_operator, meet, platformId, 3);
+        PreparationSession first = (await PreparationTestApi.ReadAsync(_operator, meet)).Sessions[0];
+        (await PreparationTestApi.ChangeSessionAsync(_operator, meet, first.SessionId, first.Day, new TimeOnly(9, 0))).EnsureSuccessStatusCode();
+
+        // Act
+        MeetWeighIn weighIn = await ReadAsync(_operator, meet);
+
+        // Assert
+        weighIn.Sessions.Select(s => (s.Number, s.Day)).ShouldBe([(1, first.Day), (2, first.Day)]);
+        weighIn.Sessions[0].WeighInFrom.ShouldBe(first.Day.ToDateTime(new TimeOnly(9, 0)));
+        weighIn.Sessions[0].WeighInTo.ShouldBe(first.Day.ToDateTime(new TimeOnly(10, 30)));
+        weighIn.Sessions[0].StartsAt.ShouldBe(first.Day.ToDateTime(new TimeOnly(11, 0)));
+        weighIn.Sessions[0].GroupIds.ShouldBe([groups[0], groups[1]]);
+        weighIn.Sessions[1].StartsAt.ShouldBe(first.Day.ToDateTime(new TimeOnly(11, 30)));
+        weighIn.Sessions[1].GroupIds.ShouldBe([groups[2]]);
+    }
+
+    [Fact]
+    public async Task Read_GivesNoTimes_ForASessionWithoutAWeighInStart()
+    {
+        // Arrange
+        (string meet, _) = await ClosedMeetWithLiftersAsync(1);
+        int platformId = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        await PreparationTestApi.AddGroupAsync(_operator, meet, platformId);
+
+        // Act
+        MeetWeighIn weighIn = await ReadAsync(_operator, meet);
+
+        // Assert
+        WeighInSession session = weighIn.Sessions.ShouldHaveSingleItem();
+        session.WeighInFrom.ShouldBeNull();
+        session.WeighInTo.ShouldBeNull();
+        session.StartsAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Read_GivesEachGroupTheNumberOfItsPlatform()
+    {
+        // Arrange
+        (string meet, _) = await ClosedMeetWithLiftersAsync(1);
+        int firstPlatform = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        int secondPlatform = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        await PreparationTestApi.AddGroupAsync(_operator, meet, firstPlatform);
+        await PreparationTestApi.AddGroupAsync(_operator, meet, secondPlatform);
+
+        // Act
+        MeetWeighIn weighIn = await ReadAsync(_operator, meet);
+
+        // Assert
+        weighIn.Groups.OrderBy(g => g.Number).Select(g => g.PlatformNumber).ShouldBe([1, 2]);
+    }
+
     private static Task<HttpResponseMessage> WeighInAsync(HttpClient client, string meet, string athleteSlug, WeighInCommand command) =>
         client.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{athleteSlug}", command, CancellationToken.None);
 

@@ -30,6 +30,7 @@ public sealed class MeetWeighInPageTests : IDisposable
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
         _context.Services.AddSingleton(_httpClient);
+        _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
     }
 
     [Fact]
@@ -142,9 +143,10 @@ public sealed class MeetWeighInPageTests : IDisposable
                     "Íslandsmót",
                     Powerlifting,
                     [
-                        new WeighInGroup(11, 1, [new WeighInLifter("edda", "Edda", 3, "Konur 63 kg", "63", null, null, [], [], null)]),
-                        new WeighInGroup(12, 2, []),
+                        new WeighInGroup(11, 1, 1, [new WeighInLifter("edda", "Edda", 3, "Konur 63 kg", "63", null, null, [], [], null)]),
+                        new WeighInGroup(12, 2, 1, []),
                     ],
+                    [],
                     []);
 
                 return Task.FromResult(LoadError is (HttpStatusCode status, string code)

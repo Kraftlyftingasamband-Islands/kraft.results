@@ -1,11 +1,13 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Platforms
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Entry
+@using KRAFT.Results.Web.Client.Features.Platforms.Printing
 
 @implements IAsyncDisposable
 
 @inject HttpClient HttpClient
 @inject IJSRuntime JSRuntime
+@inject TimeProvider TimeProvider
 
 @* The keys and the focus run in WeighInPart.razor.js, on this element, which is there from the first render. *@
 <div @ref="_root">
@@ -24,6 +26,11 @@
         <div class="wi-header">
             <h2>@Heading</h2>
             <span class="wi-muted">@lifters.Count(l => l.ParticipationId is not null) af @lifters.Count vigtaðir, í röð eftir rásnúmeri</span>
+            <button type="button" class="wi-link" disabled="@(!CanPrint)" aria-disabled="@(_reading || _busy ? "true" : null)" @onclick="PrintAsync">Prenta vigtunarlista</button>
+            @if (!CanPrint && LiftersOf(_latest!).Any())
+            {
+                <span class="wi-muted">Rásnúmer hafa ekki verið dregin.</span>
+            }
             <span class="wi-spacer"></span>
             <div class="wi-groups" role="group" aria-label="Holl">
                 @foreach (WeighInGroup group in _weighIn.Groups)
@@ -38,6 +45,11 @@
                 }
             </div>
         </div>
+
+        @if (_printError is not null)
+        {
+            <p class="wi-error" role="alert">@_printError</p>
+        }
 
         <div class="wi-card">
             @if (lifters.Count == 0)
@@ -70,6 +82,8 @@
                 }
             }
         </div>
+
+        <WeighInSheets @ref="_printedSheets" />
     }
 </div>
 
@@ -84,6 +98,12 @@
     private WeighInForm? _form;
     private WeighInProblem? _problem;
     private bool _busy;
+
+    // The newest list read, which the print button follows. A read for printing sets it and leaves the list on the page.
+    private MeetWeighIn? _latest;
+    private WeighInSheets? _printedSheets;
+    private bool _reading;
+    private string? _printError;
 
     // How many saves have been answered. The script compares it to know whether the one it asked for is still running.
     private int _answered;
@@ -110,6 +130,9 @@
             ? _weighIn!.Groups.FirstOrDefault(g => g.GroupId == id)?.Lifters ?? []
             : _weighIn!.Unplaced;
 
+    // Whether the draw has happened: a lifter anywhere in the meet has a lot number.
+    private bool CanPrint => LiftersOf(_latest!).Any(l => l.LotNo is not null);
+
     private IEnumerable<(WeighInField Field, string Label)> Fields =>
         _weighIn!.Disciplines
             .Select(lift => (new WeighInField(lift), $"{LiftName(lift)}, opnun"))
@@ -124,6 +147,7 @@
     protected override async Task OnParametersSetAsync()
     {
         Close();
+        _printError = null;
         await LoadAsync();
         _selectedGroupId = _weighIn?.Groups.FirstOrDefault()?.GroupId;
 
@@ -209,6 +233,9 @@
                 </p>
             </div>
         </form>;
+
+    private static IEnumerable<WeighInLifter> LiftersOf(MeetWeighIn weighIn) =>
+        weighIn.Groups.SelectMany(g => g.Lifters).Concat(weighIn.Unplaced);
 
     private static string LotText(WeighInLifter lifter) =>
         lifter.LotNo?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–";
@@ -302,22 +329,65 @@
     // Reads the list again and returns why that failed, or null. The list read before is kept when it fails.
     private async Task<string?> ReadAsync()
     {
+        (MeetWeighIn? weighIn, string? error) = await FetchAsync();
+
+        if (weighIn is null)
+        {
+            return error;
+        }
+
+        _weighIn = weighIn;
+        _latest = weighIn;
+        _printError = null;
+        await OnLoaded.InvokeAsync(weighIn);
+        return null;
+    }
+
+    // The list as the server has it now, or why it cannot be read.
+    private async Task<(MeetWeighIn? WeighIn, string? Error)> FetchAsync()
+    {
         try
         {
             HttpResponseMessage response = await HttpClient.GetAsync($"/meets/{Slug}/preparation/weigh-in");
 
             if (response.IsSuccessStatusCode)
             {
-                _weighIn = await response.Content.ReadFromJsonAsync<MeetWeighIn>();
-                await OnLoaded.InvokeAsync(_weighIn!);
-                return null;
+                return (await response.Content.ReadFromJsonAsync<MeetWeighIn>(), null);
             }
 
-            return PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed);
+            return (null, PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            return LoadFailed;
+            return (null, LoadFailed);
+        }
+    }
+
+    // Prints the lifters as they are now. The list, the chosen group and the open form stay as they are.
+    private async Task PrintAsync()
+    {
+        if (_reading || _busy)
+        {
+            return;
+        }
+
+        DateTime printedAt = TimeProvider.GetUtcNow().UtcDateTime;
+        _reading = true;
+        _printError = null;
+        (MeetWeighIn? weighIn, string? error) = await FetchAsync();
+        _reading = false;
+
+        if (weighIn is null)
+        {
+            _printError = error;
+            return;
+        }
+
+        _latest = weighIn;
+
+        if (CanPrint)
+        {
+            _printedSheets?.Print(weighIn, printedAt);
         }
     }
 

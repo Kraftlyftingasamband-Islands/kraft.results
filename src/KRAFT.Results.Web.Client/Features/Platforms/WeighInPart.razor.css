@@ -55,6 +55,7 @@
 
 .wi-btn:disabled,
 .wi-btn[aria-disabled="true"],
+.wi-link:disabled,
 .wi-link[aria-disabled="true"] {
     opacity: 0.55;
     cursor: not-allowed;
