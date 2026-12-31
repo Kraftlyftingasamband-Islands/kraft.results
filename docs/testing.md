@@ -76,6 +76,7 @@ The tests for the shell scripts in the repository root are in `tests/scripts`. R
 - `run.sh` runs every function named `test_*` in every `*.test.sh` file, each in its own bash process with `set -e`. It prints each result and exits non-zero when a test fails or there are none.
 - `helpers.sh` has the assertions and the shared setup. `create_temp_dir` makes a temporary folder that is removed after the test, and `isolate_git` keeps the machine's git settings out. A test writes nothing outside that folder.
 - `deploy.test.sh` commits the checkout's own `deploy.sh`, uncommitted changes included, to a local bare repository and runs it in a clone of that.
+- `restore-db.test.sh` runs the checkout's own `restore-db.sh` with a `.bak` file as the dump. Where the script needs a terminal, it runs under `script -qec '<command>' /dev/null` (package `bsdutils`), and the text to type is piped to `script`.
 
 ### Stubs
 
@@ -90,6 +91,11 @@ The tests for the shell scripts in the repository root are in `tests/scripts`. R
 - `tag-failure`: the image name that `docker tag` fails to create.
 - `build-failure`, `up-failure`, `rollback-up-failure`: when it exists, that `docker-compose` call fails. The rollback's `up` is the one with `--no-build`.
 - `during-up`: commands to run while `docker-compose up` is called.
+- `context-endpoint`: what `docker context inspect` answers while `DOCKER_HOST` is unset, `unix:///var/run/docker.sock` without the file. A set `DOCKER_HOST` is answered as it is.
+- `context-inspect-failure`: when it exists, `docker context inspect` fails.
+- `running-<container>`: the running state `docker inspect` answers, `true` without the file.
+
+`docker exec` in `kraft-sql` always succeeds. `docker port` and `docker inspect` answer a fixed port and IP address, and `dotnet` and `ssh` only record their calls.
 
 `docker-compose -f <file>` copies the file to `$STUB_STATE/rollback-compose-file`, because `deploy.sh` removes it afterwards.
 

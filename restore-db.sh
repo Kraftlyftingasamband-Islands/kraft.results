@@ -7,6 +7,7 @@
 # Runs from the dev machine. Docker commands target KRAFT_DOCKER_HOST (default
 # ssh://tower) so the restore, migrations and API restart all happen on the host.
 # Set KRAFT_DOCKER_HOST= (empty) to target the local Docker daemon instead.
+# Unless the target is the local daemon, the script asks for the database name before it changes anything.
 set -euo pipefail
 
 readonly CONTAINER_NAME='kraft-sql'
@@ -86,6 +87,16 @@ open_db_endpoint() {
     echo "127.0.0.1,$local_port"
 }
 
+confirm_replacement() {
+    echo "This replaces database '$DB_NAME' in container '$CONTAINER_NAME' on $target with $backup_file." >&2
+    echo 'Everything entered since the dump was made is lost.' >&2
+    [[ -t 0 ]] || fail 'Nothing was changed. Typing the database name needs a terminal on standard input.'
+
+    local answer
+    IFS= read -r -p 'Type the database name to continue: ' answer || answer=''
+    [[ "$answer" == "$DB_NAME" ]] || fail 'Nothing was changed. The database name was not typed.'
+}
+
 if [[ $# -gt 1 ]]; then
     echo "Usage: $0 [/path/to/dump.zip]" >&2
     exit 1
@@ -101,9 +112,20 @@ if [[ "$backup_file" == *.zip ]]; then
     [[ "$entry_count" -eq 1 ]] || fail "Expected exactly one file in $backup_file, found $entry_count."
 fi
 
-echo "Target Docker host: ${DOCKER_HOST:-local}"
+# The current Docker context can be remote while DOCKER_HOST is unset, so ask Docker for the endpoint.
+endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null < /dev/null) || endpoint=''
+is_local=false
+if [[ "$endpoint" == unix://* || "$endpoint" == npipe://* ]]; then
+    is_local=true
+    target='local'
+else
+    target="${endpoint:-unknown${DOCKER_HOST:+ ($DOCKER_HOST)}}"
+fi
+
+echo "Target Docker host: $target"
 running=$(docker inspect --format '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null < /dev/null || echo 'missing')
-[[ "$running" == 'true' ]] || fail "Container '$CONTAINER_NAME' is not running on ${DOCKER_HOST:-local} (state: $running)."
+[[ "$running" == 'true' ]] || fail "Container '$CONTAINER_NAME' is not running on $target (state: $running)."
+[[ "$is_local" == true ]] || confirm_replacement
 
 tunnel_socket=''
 ssh_target=''
@@ -170,4 +192,4 @@ dotnet ef database update --no-build --project "$WEBAPI_PROJECT" --connection "$
 echo "Restarting $API_CONTAINER_NAME..."
 docker restart "$API_CONTAINER_NAME" < /dev/null >/dev/null
 
-echo "Database '$DB_NAME' restored and migrations applied on ${DOCKER_HOST:-local}."
+echo "Database '$DB_NAME' restored and migrations applied on $target."
