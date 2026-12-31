@@ -94,9 +94,9 @@ internal sealed class LivePlatformCommands(
     public Task<Result> ResumeAsync(string slug, int number, ParticipantCommand command, CancellationToken cancellationToken) =>
         RunAsync(slug, number, (live, user, now) => Task.FromResult(Resume(live, command, user, now)), cancellationToken);
 
-    // "Afturkalla": takes back the platform's newest action of the day not yet undone.
-    public Task<Result> UndoAsync(string slug, int number, CancellationToken cancellationToken) =>
-        RunAsync(slug, number, (live, user, now) => UndoAsync(live, user, now, cancellationToken), cancellationToken);
+    // "Afturkalla": takes back the platform's newest action of the day not yet undone, when it is the one the press names.
+    public Task<Result> UndoAsync(string slug, int number, UndoCommand command, CancellationToken cancellationToken) =>
+        RunAsync(slug, number, (live, user, now) => UndoAsync(live, command, user, now, cancellationToken), cancellationToken);
 
     private static Result Breaks(List<BrokenRule> rules) =>
         LivePlatformErrors.WeightBreaksRule(string.Join(' ', rules.Select(r => r.Message)));
@@ -104,40 +104,6 @@ internal sealed class LivePlatformCommands(
     private static bool IsThirdWithTwoChanges(LivePlatform live, LiftSlot slot) =>
         slot.Round == LastRound
         && (slot.Discipline == Discipline.Deadlift || (slot.Discipline == Discipline.Bench && live.Key.Meet.Category == MeetCategory.Benchpress));
-
-    // An action of a lifter since moved out of the platform's groups, or whose attempt was since deleted or typed on the
-    // results page, no longer bears on the platform and is passed over, so undo is never blocked by it. So is a rack
-    // correction with nothing left to restore.
-    private static bool CanUndo(LivePlatform live, PlatformAction action)
-    {
-        if (action.ParticipationId is not int id || live.Find(id) is not Participation participation)
-        {
-            return false;
-        }
-
-        return action switch
-        {
-            { Kind: PlatformActionKind.CorrectAttempt, Discipline: Discipline discipline, Round: short round } => live.AttemptAt(id, discipline, round) is not null,
-            { Kind: PlatformActionKind.ExtraAttempt, Discipline: Discipline discipline, Round: short round } => live.AttemptAt(id, discipline, round) is null,
-            { Kind: PlatformActionKind.CorrectRack } => RackBefore(live, action, participation) is not null,
-            _ => true,
-        };
-    }
-
-    // What undo of a rack correction saves, or null when it restores nothing or no longer passes the weigh-in's checks.
-    private static LifterRackSettings? RackBefore(LivePlatform live, PlatformAction action, Participation participation)
-    {
-        RackSettings current = LivePlatform.SettingsOf(participation);
-        RackSettings undone = RackCorrection.Of(action).UndoneIn(current);
-
-        if (undone == current)
-        {
-            return null;
-        }
-
-        Result<LifterRackSettings> settings = LifterRackSettings.Create(undone, [.. live.Disciplines]);
-        return settings.IsSuccess ? settings.FromResult() : null;
-    }
 
     // Offered in the current group's current lift, for the current round, or for the round just finished while the
     // next has no mark yet. Once a group's last lift of round 3 is marked the platform moves on, so that round stays
@@ -538,13 +504,16 @@ internal sealed class LivePlatformCommands(
     }
 
     // Undo restores what the action's OldValue holds; a restored attempt passes the order rule as confirmed.
-    private async Task<Result> UndoAsync(LivePlatform live, User user, DateTime now, CancellationToken cancellationToken)
+    private async Task<Result> UndoAsync(LivePlatform live, UndoCommand command, User user, DateTime now, CancellationToken cancellationToken)
     {
-        PlatformAction? action = live.Actions.LastOrDefault(a => a.CreatedAt >= now.Date && CanUndo(live, a));
-
-        if (action is null)
+        if (live.ActionToUndo(now) is not PlatformAction action)
         {
             return LivePlatformErrors.NothingToUndo;
+        }
+
+        if (action.PlatformActionId != command.PlatformActionId)
+        {
+            return LivePlatformErrors.UndoNotNewest;
         }
 
         Participation participation = live.Find(action.ParticipationId!.Value)!;
@@ -617,7 +586,7 @@ internal sealed class LivePlatformCommands(
                 live.Platform.Restore(action.Old<PlatformClock>(), now);
                 return Result.Success();
             case PlatformActionKind.CorrectRack:
-                await ChangeRackAsync(live, participation, RackBefore(live, action, participation)!, user, cancellationToken);
+                await ChangeRackAsync(live, participation, live.RackBefore(action, participation)!, user, cancellationToken);
                 return Result.Success();
             default:
                 return Result.Success();

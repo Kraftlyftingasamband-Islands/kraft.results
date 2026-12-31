@@ -141,6 +141,7 @@ internal static class OperatorText
         ErrorCodes.PlatformsWeightMustBePositive => "Þyngdin verður að vera tala hærri en núll.",
         ErrorCodes.PlatformsMeetNotOngoing => "Mótið er ekki í gangi í dag.",
         ErrorCodes.PlatformsNothingToUndo => "Ekkert er eftir til að afturkalla í dag.",
+        ErrorCodes.PlatformsUndoNotNewest => "Staðan hefur breyst. Ekkert var afturkallað.",
         ErrorCodes.PlatformsAttemptNotMarked => "Tilraunin hefur ekki verið dæmd.",
         ErrorCodes.PlatformsExtraAttemptNotAllowed => "Aukatilraun er aðeins gefin í umferðinni sem er í gangi eða þeirri sem var að ljúka.",
         ErrorCodes.PlatformsSkipNotAllowed => "Aðeins keppandi sem á eftir að lyfta í umferðinni getur sleppt henni.",
@@ -150,6 +151,36 @@ internal static class OperatorText
         ErrorCodes.WeighInNoteTooLong => "Athugasemd má vera í mesta lagi 100 stafir.",
         _ => "Ekki tókst að skrá. Reyndu aftur.",
     };
+
+    // "Afturkalla" with the action it takes back; the word alone when there is none.
+    internal static UndoLabel Undo(PlatformUndoAction? action)
+    {
+        const string Button = "Afturkalla";
+
+        if (action is null)
+        {
+            return new UndoLabel(Button, string.Empty, string.Empty);
+        }
+
+        string what = action switch
+        {
+            { Kind: PlatformActionKind.Mark, Good: true } => "Gild",
+            { Kind: PlatformActionKind.Mark } => "Ógild",
+            { Kind: PlatformActionKind.Weight, Round: 1 } => "Opnun",
+            { Kind: PlatformActionKind.Weight } => "Þyngd",
+            { Kind: PlatformActionKind.BarReady } => "Stöng tilbúin",
+            { Kind: PlatformActionKind.LiftStarted } => "Lyfta hafin",
+            { Kind: PlatformActionKind.Skip } => "Sleppa tilraun",
+            { Kind: PlatformActionKind.Withdraw } => "Hættir keppni",
+            { Kind: PlatformActionKind.Resume } => "Heldur áfram keppni",
+            { Kind: PlatformActionKind.ExtraAttempt } => "Aukatilraun",
+            { Kind: PlatformActionKind.CorrectAttempt } => "Breytt tilraun",
+            { Kind: PlatformActionKind.CorrectRack } => "Statíf",
+            _ => throw new ArgumentOutOfRangeException(nameof(action), action.Kind, null),
+        };
+
+        return new UndoLabel($"{Button}: {what}, ", action.Name, action.Weight is decimal weight ? $" {DisplayFormat.Weight(weight)}" : string.Empty);
+    }
 
     // "Prenta röð": the group's lifters in round 1 order, by opener then lot number, those without an opener last by lot.
     internal static IEnumerable<PlatformTableRow> PrintOrder(IEnumerable<PlatformTableRow> rows) =>

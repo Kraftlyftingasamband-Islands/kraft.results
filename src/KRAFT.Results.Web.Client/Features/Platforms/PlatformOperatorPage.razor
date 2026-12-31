@@ -39,11 +39,14 @@
     }
     else
     {
+        UndoLabel undo = OperatorText.Undo(_state.Undo);
         <div class="op-header">
             <h2>@OperatorText.LiftName(position.Discipline), @position.Round. umferð</h2>
             <span class="op-muted">Pallur @_state.PlatformNumber, holl @position.GroupNumber</span>
             <span class="op-spacer"></span>
-            <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="UndoAsync">Afturkalla <kbd>Ctrl Z</kbd></button>
+            <button type="button" class="op-btn op-btn--quiet op-undo" title="@undo" disabled="@(Offline || _busy || ActionToUndo is null)" @onclick="UndoAsync">
+                <span class="op-undo-label"><span>@undo.Before</span><span class="op-undo-name">@undo.Name</span><span>@undo.After</span></span> <kbd>Ctrl Z</kbd>
+            </button>
             <button type="button" class="op-btn op-btn--quiet" @onclick="Print">Prenta röð</button>
         </div>
 

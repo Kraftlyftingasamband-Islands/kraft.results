@@ -52,6 +52,10 @@ public sealed partial class PlatformOperatorPage
     // A lift just marked or skipped, whose next round's weight field takes the focus once a state shows it.
     private LiftCommand? _awaitedField;
 
+    // The action last undone here. The button and Ctrl+Z are off while the state still names it, as the answer can come
+    // before the stream's new state.
+    private int? _undoneId;
+
     private IJSObjectReference? _keys;
     private DotNetObjectReference<PlatformOperatorPage>? _self;
     private PeriodicTimer? _ticker;
@@ -70,6 +74,8 @@ public sealed partial class PlatformOperatorPage
     private bool Offline => !_connected && _refusal is null;
 
     private bool CanAct => _connected && !_busy && _state?.Current is not null;
+
+    private PlatformUndoAction? ActionToUndo => _state?.Undo is PlatformUndoAction undo && undo.PlatformActionId != _undoneId ? undo : null;
 
     private string? MarkKeyClass => _state?.Clock is null ? "op-key--off" : null;
 
@@ -429,6 +435,7 @@ public sealed partial class PlatformOperatorPage
         _connected = false;
         _busy = false;
         _awaitedField = null;
+        _undoneId = null;
     }
 
     private Task OnFeedAsync(int generation, PlatformFeedEvent feedEvent) => InvokeAsync(() =>
@@ -576,12 +583,16 @@ public sealed partial class PlatformOperatorPage
 
     private async Task UndoAsync()
     {
-        if (Offline || _busy)
+        if (Offline || _busy || ActionToUndo is not PlatformUndoAction action)
         {
             return;
         }
 
-        await SendAsync<object?>("undo", null);
+        if (await SendAsync("undo", new UndoCommand(action.PlatformActionId)))
+        {
+            _undoneId = action.PlatformActionId;
+            StateHasChanged();
+        }
     }
 
     private void Print() => _printSheets?.Print();

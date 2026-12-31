@@ -1223,7 +1223,7 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         (await _operator.PostAsJsonAsync(PlatformUrl(meet, platform, action), command, CancellationToken.None)).EnsureSuccessStatusCode();
 
     private async Task UndoAsync(string meet) =>
-        (await _operator.PostAsync(PlatformUrl(meet, 1, "undo"), null, CancellationToken.None)).EnsureSuccessStatusCode();
+        (await LivePlatformTestApi.UndoAsync(_operator, meet)).EnsureSuccessStatusCode();
 
     private async Task MoveLifterAsync(string meet, LiveLifter lifter, int? groupId) =>
         (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifter.Slug], groupId), CancellationToken.None)).EnsureSuccessStatusCode();

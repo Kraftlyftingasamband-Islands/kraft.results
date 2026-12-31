@@ -41,6 +41,10 @@ internal static class LivePlatformErrors
         ErrorCodes.PlatformsNothingToUndo,
         "Nothing done on the platform today is left to undo.");
 
+    internal static readonly Error UndoNotNewest = new(
+        ErrorCodes.PlatformsUndoNotNewest,
+        "The action is no longer the newest one on the platform. Nothing was undone.");
+
     internal static readonly Error AttemptNotMarked = new(
         ErrorCodes.PlatformsAttemptNotMarked,
         "The lifter has no judged attempt in this round.");
