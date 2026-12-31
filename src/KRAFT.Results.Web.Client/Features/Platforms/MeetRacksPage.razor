@@ -7,6 +7,7 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Platforms
 @using KRAFT.Results.Web.Client.Features.Meets.Components.Header
+@using KRAFT.Results.Web.Client.Features.Platforms.Printing
 
 @implements IAsyncDisposable
 
@@ -26,7 +27,7 @@
 <div class="rk-root" @ref="_root">
     @if (_loadError is not null)
     {
-        <p class="rk-load-error" role="alert">@_loadError</p>
+        <p class="rk-error" role="alert">@_loadError</p>
     }
     else if (_racks is null)
     {
@@ -43,6 +44,7 @@
         <div class="rk-header">
             <h2>@Heading</h2>
             <span class="rk-muted rk-counter">Vantar stillingar hjá @shown.Count(e => e.LacksSettings(_racks.Disciplines)) af @shown.Count</span>
+            <button type="button" class="rk-link" disabled="@(!LiftersOf(_latest!).Any())" aria-disabled="@(_reading ? "true" : null)" @onclick="PrintAsync">Prenta eyðublað</button>
             <div class="rk-groups" role="group" aria-label="Holl">
                 @foreach (RackGroup group in _racks.Groups)
                 {
@@ -56,6 +58,11 @@
                 }
             </div>
         </div>
+
+        @if (_printError is not null)
+        {
+            <p class="rk-error" role="alert">@_printError</p>
+        }
 
         <div class="rk-tools">
             <div class="rk-search">
@@ -106,6 +113,8 @@
                          OnChange="change => ChangeAsync(entry, change)" OnFocus="setting => _focused = (entry, setting)" OnLeave="() => _focused = null" />
             }
         </div>
+
+        <RackSheets @ref="_printedSheets" />
     }
 </div>
 
@@ -121,6 +130,12 @@
     private (RackEntry Entry, RackSetting Setting)? _focused;
     private int _unanswered;
     private int _changes;
+
+    // The newest answer read, which the print button follows. A read for printing sets it and leaves the rows as they are.
+    private MeetRacks? _latest;
+    private RackSheets? _printedSheets;
+    private bool _reading;
+    private string? _printError;
 
     private string _query = string.Empty;
     private IReadOnlyList<RackSearchResult> _results = [];
@@ -190,31 +205,24 @@
         _entries.Clear();
         _racks = null;
         _loadError = null;
+        _printError = null;
 
-        try
+        (MeetRacks? racks, string? error) = await FetchAsync();
+
+        if (racks is null)
         {
-            using HttpResponseMessage response = await HttpClient.GetAsync(RacksUri());
-
-            if (!response.IsSuccessStatusCode)
-            {
-                _loadError = PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed);
-                return;
-            }
-
-            MeetRacks racks = (await response.Content.ReadFromJsonAsync<MeetRacks>())!;
-
-            foreach (RackLifter lifter in LiftersOf(racks))
-            {
-                _entries[lifter.AthleteSlug] = new RackEntry(lifter);
-            }
-
-            _racks = racks;
-            _selectedGroupId = racks.Groups.OrderBy(g => g.Number).FirstOrDefault()?.GroupId;
+            _loadError = error;
+            return;
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+
+        foreach (RackLifter lifter in LiftersOf(racks))
         {
-            _loadError = LoadFailed;
+            _entries[lifter.AthleteSlug] = new RackEntry(lifter);
         }
+
+        _racks = racks;
+        _latest = racks;
+        _selectedGroupId = racks.Groups.OrderBy(g => g.Number).FirstOrDefault()?.GroupId;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -253,6 +261,59 @@
 
     private Uri RacksUri(string? athleteSlug = null) =>
         new($"/meets/{Uri.EscapeDataString(Slug)}/preparation/racks{(athleteSlug is null ? null : $"/{Uri.EscapeDataString(athleteSlug)}")}", UriKind.Relative);
+
+    // The meet's racks as the server has them now, or why they cannot be read.
+    private async Task<(MeetRacks? Racks, string? Error)> FetchAsync()
+    {
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.GetAsync(RacksUri());
+
+            if (response.IsSuccessStatusCode)
+            {
+                return ((await response.Content.ReadFromJsonAsync<MeetRacks>())!, null);
+            }
+
+            return (null, PreparationMessages.ForLoad(response.StatusCode, await PreparationMessages.ReadCodeAsync(response), LoadFailed));
+        }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            return (null, LoadFailed);
+        }
+    }
+
+    // Prints the lifters as they are now. The rows, the chosen group and the search stay as they are.
+    private async Task PrintAsync()
+    {
+        if (_reading)
+        {
+            return;
+        }
+
+        string slug = Slug;
+        _reading = true;
+        _printError = null;
+        (MeetRacks? racks, string? error) = await FetchAsync();
+        _reading = false;
+
+        if (slug != Slug)
+        {
+            return;
+        }
+
+        if (racks is null)
+        {
+            _printError = error;
+            return;
+        }
+
+        _latest = racks;
+
+        if (LiftersOf(racks).Any() && racks.Disciplines.Any(d => d is Discipline.Squat or Discipline.Bench))
+        {
+            _printedSheets?.Print(racks);
+        }
+    }
 
     private void Search()
     {
@@ -318,34 +379,25 @@
         int changes = _changes;
         string slug = Slug;
 
-        try
+        // When the read fails, the page goes on with what it has.
+        (MeetRacks? racks, _) = await FetchAsync();
+
+        if (racks is null || changes != _changes || slug != Slug)
         {
-            using HttpResponseMessage response = await HttpClient.GetAsync(RacksUri());
-
-            if (!response.IsSuccessStatusCode || await response.Content.ReadFromJsonAsync<MeetRacks>() is not MeetRacks racks)
-            {
-                return;
-            }
-
-            if (changes != _changes || slug != Slug)
-            {
-                return;
-            }
-
-            foreach (RackLifter lifter in LiftersOf(racks))
-            {
-                if (_entries.TryGetValue(lifter.AthleteSlug, out RackEntry? entry))
-                {
-                    entry.Refresh(lifter, _focused is { } focused && focused.Entry == entry ? focused.Setting : null);
-                }
-            }
-
-            StateHasChanged();
+            return;
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+
+        _latest = racks;
+
+        foreach (RackLifter lifter in LiftersOf(racks))
         {
-            // The page goes on with what it has.
+            if (_entries.TryGetValue(lifter.AthleteSlug, out RackEntry? entry))
+            {
+                entry.Refresh(lifter, _focused is { } focused && focused.Entry == entry ? focused.Setting : null);
+            }
         }
+
+        StateHasChanged();
     }
 
     private async Task ReleaseAsync()

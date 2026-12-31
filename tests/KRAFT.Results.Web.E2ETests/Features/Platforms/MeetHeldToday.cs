@@ -89,9 +89,9 @@ internal sealed class MeetHeldToday(PlaywrightFixture fixture) : IAsyncDisposabl
         Api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
     }
 
-    // Registers the lifters while registration is open, closes it, draws lots, proposes the one group, takes the test's
-    // own step, then moves the meet to today.
-    internal async Task CreateAsync(int lifters, Func<Task>? beforeTheDay = null)
+    // Registers the lifters while registration is open, closes it, draws lots, proposes the groups, takes the test's own
+    // step, then moves the meet to today.
+    internal async Task CreateAsync(int lifters, Func<Task>? beforeTheDay = null, int meetTypeId = 1)
     {
         HttpResponseMessage club = await Api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
         await EnsureAsync(club);
@@ -100,7 +100,7 @@ internal sealed class MeetHeldToday(PlaywrightFixture fixture) : IAsyncDisposabl
         HttpResponseMessage created = await Api.PostAsJsonAsync("/meets", new CreateMeetCommand(
             $"Pallmót {Letters(8)}",
             Today.AddDays(30),
-            MeetTypeId: 1,
+            MeetTypeId: meetTypeId,
             EndDate: Today.AddDays(30),
             RegistrationOpensOn: Today.AddDays(-1),
             AgeGroups: MeetAgeGroups.Open));

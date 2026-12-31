@@ -9,6 +9,7 @@
     {
       "groupId": 1,
       "number": 1,
+      "platformNumber": 1,
       "lifters": [
         {
           "athleteSlug": "hakon-leifsson",
@@ -117,6 +118,7 @@
     {
       "groupId": 2,
       "number": 2,
+      "platformNumber": 1,
       "lifters": [
         {
           "athleteSlug": "kjartan-orri-bjarkason",

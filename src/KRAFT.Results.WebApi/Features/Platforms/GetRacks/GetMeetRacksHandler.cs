@@ -56,7 +56,7 @@ internal sealed class GetMeetRacksHandler(ResultsDbContext dbContext, IHttpConte
         return new MeetRacks(
             meet.Meet.Title,
             meet.Meet.Category.GetDisciplines(),
-            [.. lifters.Groups.Select(g => new RackGroup(g.GroupId, g.Number, ToLifters(g.Lifters)))],
+            [.. lifters.Groups.Select(g => new RackGroup(g.GroupId, g.Number, g.PlatformNumber, ToLifters(g.Lifters)))],
             ToLifters(lifters.Unplaced));
     }
 }
