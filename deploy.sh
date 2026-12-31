@@ -18,6 +18,7 @@ fi
 
 cd "$(dirname "$0")"
 
+GITHUB_REPO="Kraftlyftingasamband-Islands/kraft.results"
 DEPLOYED_COMMIT_FILE=".last-deployed-commit"
 MIN_FREE_MB=5000
 
@@ -83,6 +84,21 @@ platform_running() {
     ' 2>/dev/null
 }
 
+# Prints "yes" when a build check of the commit has succeeded, "no" when none has and "unreadable" when GitHub gives
+# no answer. App 15368 is GitHub Actions, so a check that another app names "build" does not count. A quote inside a
+# JSON string is escaped, so text in a check's output cannot match.
+build_check_passed() {
+    local url="https://api.github.com/repos/$GITHUB_REPO/commits/$1/check-runs?check_name=build&app_id=15368&filter=latest"
+    local response
+    if ! command -v curl > /dev/null || ! response=$(curl -fsSL --max-time 20 "$url"); then
+        echo "unreadable"
+    elif grep -q '"conclusion": *"success"' <<< "$response"; then
+        echo "yes"
+    else
+        echo "no"
+    fi
+}
+
 if [ "$1" = "--build" ]; then
     ensure_build_space
     echo "$(date): Building and starting containers..."
@@ -106,8 +122,19 @@ if [ "$DEPLOYED" != "$REMOTE" ]; then
         echo "$(date): A platform is running at a meet, waiting with the deploy (run deploy.sh --build to deploy anyway)"
         exit 0
     fi
+    case "$(build_check_passed "$REMOTE")" in
+        yes) ;;
+        no)
+            echo "$(date): Commit $REMOTE has no successful build check, waiting with the deploy (run deploy.sh --build to deploy anyway)"
+            exit 0
+            ;;
+        *)
+            echo "$(date): The build check of commit $REMOTE could not be read, waiting with the deploy (run deploy.sh --build to deploy anyway)"
+            exit 0
+            ;;
+    esac
     echo "$(date): Changes detected, deploying..."
-    git reset --hard origin/main
+    git reset --hard "$REMOTE"
     git clean -fd -e "$DEPLOYED_COMMIT_FILE"
     exec "$0" --build
 fi

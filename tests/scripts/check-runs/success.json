@@ -1,0 +1,27 @@
+{
+  "total_count": 1,
+  "check_runs": [
+    {
+      "id": 164083803832,
+      "name": "DO-NOT-MERGE",
+      "head_sha": "4c732c66941a48d99a73108d24bb7af1868d2a90",
+      "html_url": "https://github.com/python/cpython/actions/runs/52994114356/job/164083803832",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-31T15:51:22Z",
+      "completed_at": "2026-12-31T15:51:27Z",
+      "output": {
+        "title": null,
+        "summary": null,
+        "text": null,
+        "annotations_count": 0,
+        "annotations_url": "https://api.github.com/repos/python/cpython/check-runs/164083803832/annotations"
+      },
+      "app": {
+        "id": 15368,
+        "slug": "github-actions",
+        "name": "GitHub Actions"
+      }
+    }
+  ]
+}
