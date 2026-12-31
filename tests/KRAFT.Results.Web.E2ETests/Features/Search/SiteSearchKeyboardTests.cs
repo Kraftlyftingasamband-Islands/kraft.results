@@ -24,10 +24,10 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(1280, 900);
-        await page.GotoAsync(_fixture.BaseUrl);
+        await InteractivePage.OpenInteractiveAsync(page, _fixture.BaseUrl);
 
         // Act
-        await PressSlashUntilFocusedAsync(page, TopBarSearch);
+        await page.Keyboard.PressAsync("/");
 
         // Assert
         await Expect(page.Locator(TopBarSearch)).ToBeFocusedAsync();
@@ -41,8 +41,7 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(1280, 900);
-        await page.GotoAsync($"{_fixture.BaseUrl}/login");
-        await PressSlashUntilFocusedAsync(page, TopBarSearch);
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/login");
         ILocator username = page.Locator("#username");
         await username.FocusAsync();
 
@@ -62,8 +61,7 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(1280, 900);
         await _fixture.LoginAsync(page);
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}");
-        await PressSlashUntilFocusedAsync(page, TopBarSearch);
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}");
         ILocator deleteButton = page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Eyða" });
         await deleteButton.ClickAsync();
         ILocator dialog = page.Locator("dialog[open]");
@@ -86,12 +84,7 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(1280, 900);
         await _fixture.LoginAsync(page);
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}");
-        await PressSlashUntilFocusedAsync(page, TopBarSearch);
-        await page.Locator(TopBarSearch).BlurAsync();
-
-        // In-app navigation keeps the top bar's listener, so it is known to be listening on the operator screen.
-        await page.EvaluateAsync("slug => Blazor.navigateTo(`/meets/${slug}/platforms/1`)", TestDataSeeder.SeededMeetSlug);
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/platforms/1");
         await Expect(page.Locator(".op-root")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Act
@@ -108,11 +101,11 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(1280, 900);
-        await page.GotoAsync($"{_fixture.BaseUrl}/thessi-slod-er-ekki-til");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/thessi-slod-er-ekki-til");
         await Expect(page.Locator(NotFoundSearch)).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Act
-        await PressSlashUntilAnySearchFocusedAsync(page);
+        await page.Keyboard.PressAsync("/");
 
         // Assert
         await Expect(page.Locator(TopBarSearch)).ToBeFocusedAsync();
@@ -125,11 +118,11 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(PhoneWidth, 844);
-        await page.GotoAsync($"{_fixture.BaseUrl}/thessi-slod-er-ekki-til");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/thessi-slod-er-ekki-til");
         await Expect(page.Locator(NotFoundSearch)).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Act
-        await PressSlashUntilAnySearchFocusedAsync(page);
+        await page.Keyboard.PressAsync("/");
 
         // Assert
         await Expect(page.Locator(NotFoundSearch)).ToBeFocusedAsync();
@@ -142,11 +135,11 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(PhoneWidth, 844);
-        await page.GotoAsync(_fixture.BaseUrl);
+        await InteractivePage.OpenInteractiveAsync(page, _fixture.BaseUrl);
         await OpenMenuAsync(page);
 
         // Act
-        await PressSlashUntilFocusedAsync(page, MenuSearch);
+        await page.Keyboard.PressAsync("/");
 
         // Assert
         await Expect(page.Locator(MenuSearch)).ToBeFocusedAsync();
@@ -160,9 +153,8 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(PhoneWidth, 844);
-        await page.GotoAsync(_fixture.BaseUrl);
+        await InteractivePage.OpenInteractiveAsync(page, _fixture.BaseUrl);
         await OpenMenuAsync(page);
-        await PressSlashUntilFocusedAsync(page, MenuSearch);
         await page.Locator(".navbar-toggler").ClickAsync();
         await Expect(page.Locator("#main-nav")).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("is-open"));
 
@@ -181,8 +173,9 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(1280, 900);
-        await page.GotoAsync(_fixture.BaseUrl);
-        await PressSlashUntilFocusedAsync(page, TopBarSearch);
+        await InteractivePage.OpenInteractiveAsync(page, _fixture.BaseUrl);
+        await page.Keyboard.PressAsync("/");
+        await Expect(page.Locator(TopBarSearch)).ToBeFocusedAsync();
 
         // Act
         await page.Keyboard.TypeAsync(TestSeedConstants.Athlete.LastName);
@@ -197,52 +190,7 @@ public class SiteSearchKeyboardTests(PlaywrightFixture fixture)
 
     private static async Task OpenMenuAsync(IPage page)
     {
-        ILocator toggler = page.Locator(".navbar-toggler");
-        ILocator nav = page.Locator("#main-nav");
-        DateTime deadline = DateTime.UtcNow.AddMilliseconds(PageConstants.DefaultTimeoutMs);
-        while (!(await nav.GetAttributeAsync("class") ?? string.Empty).Contains("is-open", StringComparison.Ordinal))
-        {
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new TimeoutException("The phone menu did not open.");
-            }
-
-            // The toggler answers only once the page is interactive.
-            await toggler.ClickAsync();
-            await page.WaitForTimeoutAsync(250);
-        }
-    }
-
-    // "/" is read by a listener the top bar adds once the page is interactive, so it is pressed until it lands.
-    private static async Task PressSlashUntilFocusedAsync(IPage page, string selector)
-    {
-        ILocator box = page.Locator(selector);
-        await Expect(box).ToBeAttachedAsync(new LocatorAssertionsToBeAttachedOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        DateTime deadline = DateTime.UtcNow.AddMilliseconds(PageConstants.DefaultTimeoutMs);
-        while (!await box.EvaluateAsync<bool>("el => el === document.activeElement"))
-        {
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new TimeoutException($"\"/\" did not put the cursor in {selector}.");
-            }
-
-            await page.Keyboard.PressAsync("/");
-            await page.WaitForTimeoutAsync(250);
-        }
-    }
-
-    private static async Task PressSlashUntilAnySearchFocusedAsync(IPage page)
-    {
-        DateTime deadline = DateTime.UtcNow.AddMilliseconds(PageConstants.DefaultTimeoutMs);
-        while (!await page.EvaluateAsync<bool>("() => document.activeElement?.classList.contains('global-search-input') === true"))
-        {
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new TimeoutException("\"/\" did not put the cursor in a search box.");
-            }
-
-            await page.Keyboard.PressAsync("/");
-            await page.WaitForTimeoutAsync(250);
-        }
+        await page.Locator(".navbar-toggler").ClickAsync();
+        await Expect(page.Locator("#main-nav")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("is-open"));
     }
 }

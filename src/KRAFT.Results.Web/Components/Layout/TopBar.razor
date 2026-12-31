@@ -8,6 +8,7 @@
 
 @code {
     private bool _isOpen;
+    private bool _isInteractive;
     private bool _wasOpen;
     private IJSObjectReference? _module;
     private IJSObjectReference? _handler;
@@ -53,6 +54,8 @@
             _dotNetRef = DotNetObjectReference.Create(this);
             _module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Layout/TopBar.razor.js");
             _handler = await _module.InvokeAsync<IJSObjectReference>("initialize", _dotNetRef);
+            _isInteractive = true;
+            StateHasChanged();
         }
 
         if (_isOpen && !_wasOpen && _module is not null)
@@ -81,7 +84,7 @@
     }
 }
 
-<div class="top-bar">
+<div class="top-bar" data-interactive="@_isInteractive">
     <div class="top-bar-search">
         <GlobalSearch />
     </div>

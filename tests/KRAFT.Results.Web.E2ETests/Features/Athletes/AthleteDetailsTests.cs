@@ -16,7 +16,7 @@ public class AthleteDetailsTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/athletes/testie-mctestface");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/athletes/testie-mctestface");
 
         ILocator heading = page.Locator("h1").First;
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });

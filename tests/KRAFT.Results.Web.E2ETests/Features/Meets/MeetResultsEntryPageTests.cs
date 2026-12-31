@@ -42,7 +42,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             await Expect(field).ToHaveValueAsync("272,5", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
             await Expect(field).ToHaveClassAsync(new Regex("is-failed"));
             await saveAnswered();
-            await page.ReloadAsync();
+            await InteractivePage.ReloadInteractiveAsync(page);
             await WaitForKeyboardHandlingAsync(page);
             await Expect(field).ToHaveValueAsync("272,5");
             saveConfirmed = true;
@@ -97,7 +97,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             await Expect(field).ToHaveValueAsync("252,5");
             await Expect(field).ToBeFocusedAsync();
             await saveAnswered();
-            await page.ReloadAsync();
+            await InteractivePage.ReloadInteractiveAsync(page);
             await WaitForKeyboardHandlingAsync(page);
             await Expect(field).ToHaveValueAsync("252,5");
             saveConfirmed = true;
@@ -424,7 +424,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         await Expect(page.Locator("#athlete-input")).ToBeFocusedAsync();
         await Expect(field).ToHaveValueAsync("200,0");
         await Expect(field).ToHaveAttributeAsync("data-good", "true");
-        await page.ReloadAsync();
+        await InteractivePage.ReloadInteractiveAsync(page);
         await WaitForKeyboardHandlingAsync(page);
         await Expect(field).ToHaveValueAsync("200,0");
     }
@@ -481,7 +481,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             await saveAnswered();
             await firstAttempt.PressAsync("Shift+Enter");
             await Expect(place).ToBeFocusedAsync();
-            await page.ReloadAsync();
+            await InteractivePage.ReloadInteractiveAsync(page);
             await WaitForKeyboardHandlingAsync(page);
             await Expect(place).ToHaveValueAsync("7");
             saveConfirmed = true;
@@ -667,7 +667,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         DateTime deadline = DateTime.UtcNow.AddMilliseconds(PageConstants.DefaultTimeoutMs);
         while (true)
         {
-            await page.ReloadAsync();
+            await InteractivePage.ReloadInteractiveAsync(page);
             await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
             await WaitForKeyboardHandlingAsync(page);
             if (await field.InputValueAsync() == expected || DateTime.UtcNow >= deadline)
@@ -768,14 +768,14 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
     private async Task OpenPageAsync(IPage page)
     {
         await _fixture.LoginAsync(page);
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
         await WaitForKeyboardHandlingAsync(page);
     }
 
     private async Task<ILocator> OpenPlaceAsync(IPage page, string athlete)
     {
         await _fixture.LoginAsync(page);
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.TypedPlacesMeetSlug}/results");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.TypedPlacesMeetSlug}/results");
         ILocator place = page.GetByLabel($"{athlete}, sæti");
         await Expect(place).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await WaitForKeyboardHandlingAsync(page);
@@ -791,7 +791,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
 
     private async Task<ILocator> GoToFieldAsync(IPage page, string athlete, string discipline, int round)
     {
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
         ILocator field = page.GetByLabel($"{athlete}, {discipline}, {round}. tilraun");
         await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await WaitForKeyboardHandlingAsync(page);

@@ -616,7 +616,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     private async Task OpenPlatformAsync(IPage page)
     {
         _meetSlug ??= await TodayMeetAsync(lifters: 1);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meetSlug}/platforms/1");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meetSlug}/platforms/1");
         await Expect(page.Locator(".op-start")).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 

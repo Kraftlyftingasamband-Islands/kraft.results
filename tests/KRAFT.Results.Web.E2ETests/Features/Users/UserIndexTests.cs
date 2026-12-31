@@ -18,7 +18,7 @@ public class UserIndexTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/users");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/users");
 
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Notendur" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });

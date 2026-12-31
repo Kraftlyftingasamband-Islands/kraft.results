@@ -18,7 +18,7 @@ public class AccessDeniedPageTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page, TestDataSeeder.NonAdminUsername, TestDataSeeder.NonAdminPassword);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/users/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/users/create");
         ILocator heading = page.Locator("h1.system-message-title");
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 

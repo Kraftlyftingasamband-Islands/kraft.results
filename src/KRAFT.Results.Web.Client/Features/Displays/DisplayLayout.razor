@@ -8,3 +8,21 @@
 </HeadContent>
 
 @Body
+
+@if (_isInteractive)
+{
+    <div data-interactive hidden></div>
+}
+
+@code {
+    private bool _isInteractive;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _isInteractive = true;
+            StateHasChanged();
+        }
+    }
+}

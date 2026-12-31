@@ -18,7 +18,7 @@ public class LoginTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/login");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/login");
         ILocator heading = page.Locator("h1.login-title");
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 

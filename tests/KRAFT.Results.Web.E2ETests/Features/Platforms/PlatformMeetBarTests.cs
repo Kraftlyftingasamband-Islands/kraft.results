@@ -143,7 +143,7 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
 
     private async Task OpenPlatformAsync(IPage page, int number)
     {
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meetSlug}/platforms/{number}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meetSlug}/platforms/{number}");
         await Expect(page.Locator(".op-start")).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await Expect(page.Locator("nav.meet-bar").GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Pallur 2", Exact = true }))
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });

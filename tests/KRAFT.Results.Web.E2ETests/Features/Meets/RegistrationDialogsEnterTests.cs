@@ -366,9 +366,8 @@ public sealed class RegistrationDialogsEnterTests(PlaywrightFixture fixture) : I
 
     private async Task OpenDialogAsync(IPage page, string path, string opener, string dialog)
     {
-        await page.GotoAsync($"{fixture.BaseUrl}{path}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}{path}");
         await Expect(page.Locator(opener)).ToBeVisibleAsync(Visible);
-        await page.WaitForFunctionAsync("() => window.Blazor !== undefined", null, new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await page.Locator(opener).ClickAsync();
         await Expect(page.Locator(dialog)).ToBeVisibleAsync(Visible);
     }

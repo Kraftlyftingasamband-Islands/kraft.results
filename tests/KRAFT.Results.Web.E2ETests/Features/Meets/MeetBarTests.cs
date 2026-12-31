@@ -22,7 +22,7 @@ public class MeetBarTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}");
         ILocator bar = page.Locator("nav.meet-bar");
         await Expect(bar.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Breyta", Exact = true }))
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -45,7 +45,7 @@ public class MeetBarTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/edit");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/edit");
         ILocator bar = page.Locator("nav.meet-bar");
         ILocator current = bar.Locator("a[aria-current='page']");
         await Expect(current).ToHaveTextAsync("Breyta", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });

@@ -20,7 +20,7 @@ public class HomePageTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        IResponse? response = await page.GotoAsync(_fixture.BaseUrl);
+        IResponse? response = await InteractivePage.OpenInteractiveAsync(page, _fixture.BaseUrl);
 
         // Assert
         response.ShouldNotBeNull();
@@ -42,7 +42,7 @@ public class HomePageTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync(_fixture.BaseUrl);
+        await InteractivePage.OpenInteractiveAsync(page, _fixture.BaseUrl);
         ILocator brand = page.Locator("a.brand");
 
         // Assert
@@ -61,7 +61,7 @@ public class HomePageTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync(_fixture.BaseUrl);
+        await InteractivePage.OpenInteractiveAsync(page, _fixture.BaseUrl);
         ILocator nav = page.Locator("nav.nav");
         await Expect(nav).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
