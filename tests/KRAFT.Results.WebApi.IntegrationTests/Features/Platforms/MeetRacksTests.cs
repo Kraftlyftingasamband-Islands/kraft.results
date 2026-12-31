@@ -602,7 +602,7 @@ public sealed class MeetRacksTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     private static Task<HttpResponseMessage> WeighInAsync(HttpClient client, string meet, string lifter, decimal bodyWeight) =>
-        client.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{lifter}", new WeighInCommand(bodyWeight, []), CancellationToken.None);
+        client.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{lifter}", new WeighInCommand(bodyWeight, [], Confirmed: true), CancellationToken.None);
 
     private static async Task ShouldBeForbiddenAsync(HttpResponseMessage response, string code)
     {

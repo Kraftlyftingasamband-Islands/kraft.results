@@ -51,7 +51,7 @@ internal static class LivePlatformTestApi
         {
             (string slug, decimal limit) = registered[i];
             List<Opener> lifterOpeners = [.. openers[i].Select((weight, lift) => new Opener(lifts[lift], weight))];
-            (await meetOperator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners), CancellationToken.None)).EnsureSuccessStatusCode();
+            (await meetOperator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners, Confirmed: true), CancellationToken.None)).EnsureSuccessStatusCode();
         }
 
         MeetWeighIn weighIn = (await meetOperator.GetFromJsonAsync<MeetWeighIn>($"/meets/{meet}/preparation/weigh-in", CancellationToken.None))!;

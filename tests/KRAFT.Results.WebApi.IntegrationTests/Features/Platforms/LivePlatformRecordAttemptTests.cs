@@ -239,7 +239,7 @@ public sealed class LivePlatformRecordAttemptTests(CollectionFixture fixture) : 
         {
             (string slug, decimal limit) = registered[i];
             List<Opener> lifterOpeners = [.. openers[i].Select((weight, lift) => new Opener(lifts[lift], weight))];
-            (await _admin.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners), CancellationToken.None)).EnsureSuccessStatusCode();
+            (await _admin.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners, Confirmed: true), CancellationToken.None)).EnsureSuccessStatusCode();
         }
 
         MeetWeighIn weighIn = (await _admin.GetFromJsonAsync<MeetWeighIn>($"/meets/{meet}/preparation/weigh-in", CancellationToken.None))!;

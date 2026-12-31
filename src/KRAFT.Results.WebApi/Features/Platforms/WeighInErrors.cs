@@ -36,4 +36,6 @@ internal static class WeighInErrors
     internal static readonly Error NoteTooLong = new(
         ErrorCodes.WeighInNoteTooLong,
         $"A rack note holds at most {RackNote.MaxLength} characters.");
+
+    internal static Error OpenersQuestionable(string warnings) => new(ErrorCodes.WeighInOpenersQuestionable, warnings);
 }

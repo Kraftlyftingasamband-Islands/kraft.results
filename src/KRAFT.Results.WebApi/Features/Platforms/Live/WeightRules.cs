@@ -42,6 +42,8 @@ internal static class WeightRules
 
     internal static bool IsMultiple(decimal weight) => weight % Step == 0;
 
+    internal static string Kg(decimal weight) => weight.ToString("0.0#", CultureInfo.InvariantCulture).Replace('.', ',');
+
     // The progression rules against the latest earlier judged attempt of the lift: at least 2.5 kg above a good lift,
     // no lighter than a failed one. A record attempt is exempt from the 2.5 kg steps, not from going lighter.
     internal static BrokenRule? AgainstEarlier(decimal weight, decimal earlierWeight, bool earlierGood, bool isRecordAttempt)
@@ -53,6 +55,4 @@ internal static class WeightRules
 
         return !earlierGood && weight < earlierWeight ? LighterThanFailed(weight, earlierWeight) : null;
     }
-
-    private static string Kg(decimal weight) => weight.ToString("0.0#", CultureInfo.InvariantCulture).Replace('.', ',');
 }
