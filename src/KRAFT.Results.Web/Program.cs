@@ -94,9 +94,15 @@ builder.Services.AddScoped(services =>
 #pragma warning restore S4830
     }
 
-    VisitorAddressMessageHandler visitorAddressHandler = new(services.GetRequiredService<VisitorAddress>())
+    // Innermost, so that reading the token from the browser does not use up the limit.
+    RequestTimeoutMessageHandler timeoutHandler = new(TimeSpan.FromSeconds(30), services.GetRequiredService<TimeProvider>())
     {
         InnerHandler = httpHandler,
+    };
+
+    VisitorAddressMessageHandler visitorAddressHandler = new(services.GetRequiredService<VisitorAddress>())
+    {
+        InnerHandler = timeoutHandler,
     };
 
     AuthorizationMessageHandler handler = new(tokenStorage, authStateProvider, navigationManager, apiBaseAddress)
@@ -107,6 +113,7 @@ builder.Services.AddScoped(services =>
     return new HttpClient(handler)
     {
         BaseAddress = apiBaseAddress,
+        Timeout = Timeout.InfiniteTimeSpan,
     };
 });
 
