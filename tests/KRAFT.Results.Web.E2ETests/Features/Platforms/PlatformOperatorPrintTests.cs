@@ -71,6 +71,20 @@ public sealed class PlatformOperatorPrintTests(PlaywrightFixture fixture) : IAsy
     }
 
     [Fact]
+    public async Task TheSheet_IsNotShownOnScreen()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+
+        // Act
+        await PressPrintAsync(page);
+
+        // Assert
+        await Expect(page.Locator(".op-print")).ToBeHiddenAsync();
+    }
+
+    [Fact]
     public async Task AfterPrinting_ThePagePrintsAsAnyPage()
     {
         // Arrange
