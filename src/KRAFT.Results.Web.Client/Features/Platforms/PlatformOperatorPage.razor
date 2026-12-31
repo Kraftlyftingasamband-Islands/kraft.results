@@ -84,8 +84,8 @@
                             <button type="button" class="op-start" disabled="@(!CanAct || (_state.Clock?.StoppedAt is not null))" @onclick="PrimaryAsync">
                                 @(_state.Clock is null ? "Stöng tilbúin" : "Lyfta hafin") <kbd>Bil</kbd>
                             </button>
-                            <button type="button" class="op-good" disabled="@(!CanAct)" @onclick="() => MarkAsync(true)">Gild <kbd>G</kbd></button>
-                            <button type="button" class="op-bad" disabled="@(!CanAct)" @onclick="() => MarkAsync(false)">Ógild <kbd>O</kbd></button>
+                            <button type="button" class="op-good" disabled="@(!CanAct)" @onclick="() => MarkAsync(true)">Gild <kbd class="@MarkKeyClass">G</kbd></button>
+                            <button type="button" class="op-bad" disabled="@(!CanAct)" @onclick="() => MarkAsync(false)">Ógild <kbd class="@MarkKeyClass">O</kbd></button>
                         </div>
                     }
                     else
