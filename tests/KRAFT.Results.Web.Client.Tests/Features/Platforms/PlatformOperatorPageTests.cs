@@ -1023,6 +1023,76 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-wait-lock").TextContent.ShouldBe("Opnunarþyngdir holls 3 læsast kl. 16:32");
     }
 
+    [Theory]
+    [InlineData("good")]
+    [InlineData("bad")]
+    public async Task PostsNoMark_ForAMarkKey_WithoutAClock(string action)
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync(action));
+
+        // Assert
+        _api.Posts.ShouldBeEmpty();
+        cut.FindAll(".op-error").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("good", true, false)]
+    [InlineData("good", true, true)]
+    [InlineData("bad", false, false)]
+    [InlineData("bad", false, true)]
+    public async Task PostsTheMark_ForAMarkKey_WithAClock(string action, bool good, bool stopped)
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(Clock(stopped));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync(action));
+
+        // Assert
+        ShouldHavePostedMark(good);
+    }
+
+    [Theory]
+    [InlineData(".op-good", true)]
+    [InlineData(".op-bad", false)]
+    public void PostsTheMark_ForAMarkButton_WithoutAClock(string button, bool good)
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+
+        // Act
+        cut.Find(button).Click();
+
+        // Assert
+        cut.WaitForAssertion(() => ShouldHavePostedMark(good), Patience);
+    }
+
+    [Fact]
+    public void HidesTheMarkKeysLetters_WithoutAClock()
+    {
+        // Arrange & Act
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+
+        // Assert
+        cut.FindAll(".op-good kbd, .op-bad kbd").Select(k => k.ClassList.Contains("op-key--off")).ShouldBe([true, true]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShowsTheMarkKeysLetters_WithAClock(bool stopped)
+    {
+        // Arrange & Act
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(Clock(stopped));
+
+        // Assert
+        cut.FindAll(".op-good kbd, .op-bad kbd").Select(k => k.ClassList.Contains("op-key--off")).ShouldBe([false, false]);
+    }
+
     private static PlatformWait Wait(PlatformWaitKind kind, int? session)
     {
         DateTime now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -1068,6 +1138,12 @@ public sealed class PlatformOperatorPageTests : IDisposable
             Wait: null);
     }
 
+    private static AttemptClock Clock(bool stopped)
+    {
+        DateTime started = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        return new AttemptClock(started, stopped ? started.AddSeconds(20) : null);
+    }
+
     private static void SaveRack(IRenderedComponent<PlatformOperatorPage> cut) =>
         cut.FindAll(".op-dialog-rack button").Single(b => b.TextContent == "Vista statíf").Click();
 
@@ -1107,6 +1183,21 @@ public sealed class PlatformOperatorPageTests : IDisposable
         _context.Render<PlatformOperatorPage>(parameters => parameters
             .Add(p => p.Slug, Slug)
             .Add(p => p.Number, 1));
+
+    private IRenderedComponent<PlatformOperatorPage> RenderReadyToMark(AttemptClock? clock)
+    {
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { Clock = clock };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        return cut;
+    }
+
+    private void ShouldHavePostedMark(bool good)
+    {
+        (string action, string body) = _api.Posts.ShouldHaveSingleItem();
+        action.ShouldBe($"/meets/{Slug}/platforms/1/marks");
+        JsonSerializer.Deserialize<MarkLiftCommand>(body, JsonSerializerOptions.Web).ShouldBe(new MarkLiftCommand(12, Discipline.Squat, 1, good));
+    }
 
     private RackSettings SentSettings() => SentCorrections().ShouldHaveSingleItem().Settings;
 

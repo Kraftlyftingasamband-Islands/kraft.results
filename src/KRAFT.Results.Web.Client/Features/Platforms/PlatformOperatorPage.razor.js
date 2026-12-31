@@ -1,4 +1,6 @@
-// Keys of the operator screen: space for the first button, G for "Gild", O for "Ógild", Enter to save a weight. They
+// Keys of the operator screen: space for the first button, G for "Gild", O for "Ógild", Enter to save a weight. The
+// buttons "Gild" and "Ógild" mark without either clock, but the keys G and O need "Stöng tilbúin"; while they are off
+// the letters on the two buttons are hidden. A weight field that has been typed in takes G and O as text. The keys
 // work while a weight field has focus and do nothing while another text field, a link or a dialog has it, or while the
 // connection is lost; on a link the browser's own keys run, so Enter follows it. In the correction dialog Enter alone
 // works, in its attempt and opener fields, and saves the field in focus. Escape closes the table's open weight
@@ -90,6 +92,11 @@ function onKeyDown(event) {
     const action = actions[key];
 
     if (!action) {
+        return;
+    }
+
+    // Swallowing the letter would turn "25o" into "25", which saves as a valid weight.
+    if (action !== "primary" && weightField && typedIn.has(weightField)) {
         return;
     }
 

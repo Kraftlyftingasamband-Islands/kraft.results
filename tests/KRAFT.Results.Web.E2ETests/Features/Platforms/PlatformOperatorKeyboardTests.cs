@@ -123,6 +123,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await using IAsyncDisposable contextGuard = context;
         await fixture.LoginAsync(page);
         await OpenPlatformAsync(page);
+        await BarReadyAsync(page);
         await OpenFieldAsync(page);
 
         // Act
@@ -131,6 +132,47 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         // Assert
         await Expect(page.Locator("input[data-table-weight]")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
         (await ReadPlatformAsync()).Table.Single().Attempts[0].Good.ShouldBe(true);
+    }
+
+    [Fact]
+    public async Task G_BeforeTheBarIsReady_MarksNothing_AndLeavesAnOpenFieldAsItWas()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        ILocator field = await OpenFieldAsync(page);
+        string value = await field.InputValueAsync();
+
+        // Act
+        await page.Keyboard.PressAsync("g");
+        await page.WaitForTimeoutAsync(1500);
+
+        // Assert
+        await Expect(field).ToHaveValueAsync(value);
+        (await ReadPlatformAsync()).Table.Single().Attempts[0].Good.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task O_InATypedField_AfterTheBarIsReady_IsTypedAndMarksNothing()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        await BarReadyAsync(page);
+        ILocator field = await OpenFieldAsync(page);
+        await page.Keyboard.TypeAsync("10");
+
+        // Act
+        await page.Keyboard.PressAsync("o");
+        await page.WaitForTimeoutAsync(1500);
+
+        // Assert
+        await Expect(field).ToHaveValueAsync("10o");
+        (await ReadPlatformAsync()).Table.Single().Attempts[0].Good.ShouldBeNull();
     }
 
     [Fact]
@@ -210,6 +252,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         await using IAsyncDisposable contextGuard = context;
         await fixture.LoginAsync(page);
         await OpenPlatformAsync(page);
+        await BarReadyAsync(page);
         await OpenFieldAsync(page);
         await page.Keyboard.PressAsync("g");
         await Expect(page.Locator("input[data-table-weight]")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -449,6 +492,12 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         }
 
         throw new TimeoutException("The position keys did not start.");
+    }
+
+    private static async Task BarReadyAsync(IPage page)
+    {
+        await page.Locator(".op-start").ClickAsync();
+        await Expect(page.Locator(".op-start")).ToContainTextAsync("Lyfta hafin", new LocatorAssertionsToContainTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 
     // The key module focuses the field, so once it has focus the page's keys work; before that a pressed key is lost.
