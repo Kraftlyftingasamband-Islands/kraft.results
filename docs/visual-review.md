@@ -131,7 +131,7 @@ Capture:
 
 ## The stub API
 
-`tools/visual-review/StubApi.cs` is a file-based .NET minimal API (outside the solution). It answers:
+`tools/visual-review/StubApi.cs` is a file-based .NET minimal API (outside the solution). The file sets `#:property RunAnalyzers=false`, because with the analyzer settings it inherits from the root `Directory.Build.props` its build does not finish. It answers:
 
 | Route | Response |
 |-------|----------|
