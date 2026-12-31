@@ -1286,7 +1286,7 @@ select.select-locked:disabled {
     background: var(--color-danger-bg);
 }
 
-/* Results entry: the Gilt/Ógilt switch app.js moves under the focused attempt field. */
+/* Results entry: the Gilt/Ógilt switch app.js moves under the focused attempt field. A place has only the note. */
 .attempt-pop {
     position: absolute;
     top: calc(100% + 5px);
@@ -1312,6 +1312,10 @@ select.select-locked:disabled {
     padding: 2px;
     border-radius: 6px;
     background: var(--switch-bg);
+}
+
+.attempt-switch[hidden] {
+    display: none;
 }
 
 .attempt-switch button {
