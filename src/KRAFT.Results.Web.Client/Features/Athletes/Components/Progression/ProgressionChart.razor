@@ -53,6 +53,7 @@
     private const double HitRadius = 15;
     private const double DotRadius = 5.5;
     private const double TooltipHeight = 100;
+    private const double TooltipLineHeight = 22;
     private const double YearLabelSpacing = 40;
 
     private static readonly ChartLayout Wide = new("chart-svg chart-svg--wide", 760, 284, new PlotArea(56, 36, 744, 250), TooltipWidth: 264, MeetChars: 36);
@@ -144,17 +145,21 @@
                     : $"{formatted}, {point.Meet}, {date}";
                 double tipWidth = chart.TooltipWidth;
                 double tipX = Math.Clamp(x - tipWidth + 24, 4, chart.Width - tipWidth - 4);
-                double tipY = y - TooltipHeight - 16 >= 4 ? y - TooltipHeight - 16 : Math.Min(y + 16, chart.Height - TooltipHeight - 4);
+                double tipHeight = point.BodyWeight is null ? TooltipHeight - TooltipLineHeight : TooltipHeight;
+                double tipY = y - tipHeight - 16 >= 4 ? y - tipHeight - 16 : Math.Min(y + 16, chart.Height - tipHeight - 4);
                 <g class="chart-pt" tabindex="0" role="group" aria-label="@pointLabel">
                     <circle class="chart-hit" cx="@N(x)" cy="@N(y)" r="@N(HitRadius)" />
                     <circle class="@(point.IsFirstPlace ? "chart-dot chart-dot--first" : "chart-dot")" cx="@N(x)" cy="@N(y)" r="@N(DotRadius)" />
                     <g class="chart-tip">
-                        <rect class="chart-tip-bg" x="@N(tipX)" y="@N(tipY)" width="@N(tipWidth)" height="@N(TooltipHeight)" rx="8" />
+                        <rect class="chart-tip-bg" x="@N(tipX)" y="@N(tipY)" width="@N(tipWidth)" height="@N(tipHeight)" rx="8" />
                         <text class="chart-tip-value" x="@N(tipX + 12)" y="@N(tipY + 24)">@formatted</text>
                         <text class="chart-tip-meta" x="@N(tipX + tipWidth - 12)" y="@N(tipY + 24)" text-anchor="end">@meta</text>
                         <text class="chart-tip-meet" x="@N(tipX + 12)" y="@N(tipY + 46)">@Truncate(point.Meet, chart.MeetChars)</text>
-                        <text class="chart-tip-meta" x="@N(tipX + 12)" y="@N(tipY + 66)">Líkamsþyngd @DisplayFormat.BodyWeight(point.BodyWeight) kg</text>
-                        <a class="chart-tip-link" href="@point.MeetHref"><text x="@N(tipX + 12)" y="@N(tipY + 88)">Opna mót →</text></a>
+                        @if (point.BodyWeight is decimal bodyWeight)
+                        {
+                            <g><text class="chart-tip-meta" x="@N(tipX + 12)" y="@N(tipY + 66)">Líkamsþyngd @DisplayFormat.BodyWeight(bodyWeight) kg</text></g>
+                        }
+                        <a class="chart-tip-link" href="@point.MeetHref"><text x="@N(tipX + 12)" y="@N(tipY + tipHeight - 12)">Opna mót →</text></a>
                     </g>
                 </g>
             }

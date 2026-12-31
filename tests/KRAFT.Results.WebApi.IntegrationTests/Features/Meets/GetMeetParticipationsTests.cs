@@ -5,9 +5,13 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Countries;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Clubs.ClubAdmins;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Platforms;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Shouldly;
@@ -19,6 +23,8 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
 {
     private readonly HttpClient _authorizedHttpClient = fixture.CreateAuthorizedHttpClient();
     private readonly HttpClient _unauthorizedHttpClient = fixture.Factory!.CreateClient();
+    private readonly HttpClient _meetOperator = fixture.Factory!.CreateClient();
+    private readonly HttpClient _signedInUser = fixture.CreateNonAdminAuthorizedHttpClient();
     private readonly string _suffix = UniqueShortCode.Next();
     private readonly List<string> _athleteSlugs = [];
     private int _meetId;
@@ -35,6 +41,8 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
 
     public async ValueTask InitializeAsync()
     {
+        await PreparationTestApi.SignInAsOperatorAsync(_meetOperator);
+
         CreateMeetCommand meetCommand = new CreateMeetCommandBuilder()
             .WithIsRaw(true)
             .Build();
@@ -104,6 +112,8 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
 
         _authorizedHttpClient.Dispose();
         _unauthorizedHttpClient.Dispose();
+        _meetOperator.Dispose();
+        _signedInUser.Dispose();
     }
 
     [Fact]
@@ -424,6 +434,245 @@ public sealed class GetMeetParticipationsTests(CollectionFixture fixture) : IAsy
         participation.ShouldNotBeNull();
         participation.Club.ShouldBe(TestSeedConstants.Club.TitleShort);
         participation.Country.ShouldBe(new ParticipationCountry("NOR", "NO", "Noregur"));
+    }
+
+    [Fact]
+    public async Task WeightCategoryMaxWeight_IsTheUpperLimitOfTheClass()
+    {
+        // Act
+        List<MeetParticipation>? participations = await _unauthorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
+            $"/meets/{_meetSlug}/participations", CancellationToken.None);
+        MeetParticipation? single = await _authorizedHttpClient.GetFromJsonAsync<MeetParticipation>(
+            $"/meets/{_meetId}/participations/{_bobParticipationId}", CancellationToken.None);
+
+        // Assert
+        MeetParticipation listed = participations.ShouldNotBeNull().Single(p => p.ParticipationId == _bobParticipationId);
+        listed.WeightCategory.ShouldBe("83");
+        listed.WeightCategoryMaxWeight.ShouldBe(83m);
+        single.ShouldNotBeNull().WeightCategoryMaxWeight.ShouldBe(83m);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsWithheldFromAnAnonymousReader_AfterTheWeighIn()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await WeighedInMeetAsync(groups: 1);
+
+        // Act
+        List<decimal?> bodyWeights = await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters);
+
+        // Assert
+        bodyWeights.ShouldBe([null, null]);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsPublic_OnceAnotherLifterOfTheSessionIsCalled()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await WeighedInMeetAsync(groups: 2);
+        List<decimal?> stored = await BodyWeightsAsync(_authorizedHttpClient, meet, lifters);
+
+        // Act
+        await CallCurrentLifterAsync(meet, lifters[0]);
+
+        // Assert
+        stored.ShouldAllBe(w => w > 0m);
+        (await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters)).ShouldBe(stored);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsWithheldAgain_WhenTheOnlyCallIsUndone()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await WeighedInMeetAsync(groups: 1);
+        await CallCurrentLifterAsync(meet, lifters[0]);
+
+        // Act
+        (await _meetOperator.PostAsync($"/meets/{meet}/platforms/1/undo", null, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Assert
+        (await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters)).ShouldBe([null, null]);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsWithheldForALaterSession_WhileTheFirstLifts()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await WeighedInMeetAsync(groups: 2);
+        PreparationGroup second = (await PreparationTestApi.ReadAsync(_meetOperator, meet)).Sessions.Single().Groups[1];
+        (await PreparationTestApi.ChangeGroupAsync(_meetOperator, meet, second.GroupId, second.PlatformId, sessionId: null)).EnsureSuccessStatusCode();
+
+        // Act
+        await CallCurrentLifterAsync(meet, lifters[0]);
+
+        // Assert
+        List<decimal?> bodyWeights = await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters);
+        bodyWeights[0].ShouldNotBeNull();
+        bodyWeights[1].ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsWithheldForAnotherPlatformOfTheSession_WhileTheFirstLifts()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await WeighedInMeetAsync(groups: 2);
+        PreparationSession session = (await PreparationTestApi.ReadAsync(_meetOperator, meet)).Sessions.Single();
+        int platformId = await PreparationTestApi.AddPlatformAsync(_meetOperator, meet);
+        (await PreparationTestApi.ChangeGroupAsync(_meetOperator, meet, session.Groups[1].GroupId, platformId, session.SessionId)).EnsureSuccessStatusCode();
+
+        // Act
+        await CallCurrentLifterAsync(meet, lifters[0]);
+
+        // Assert
+        List<decimal?> bodyWeights = await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters);
+        bodyWeights[0].ShouldNotBeNull();
+        bodyWeights[1].ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsWithheldWithoutAGroup_UntilTheLiftersOwnFirstAttempt()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await WeighedInMeetAsync(groups: 1);
+        (await _meetOperator.PutAsJsonAsync(
+            $"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[1].Slug], GroupId: null), CancellationToken.None)).EnsureSuccessStatusCode();
+        await CallCurrentLifterAsync(meet, lifters[0]);
+        List<decimal?> whileOthersLift = await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters);
+
+        // Act
+        await RecordAttemptAtAsync(meet, lifters[1].ParticipationId, good: true);
+
+        // Assert
+        whileOthersLift[0].ShouldNotBeNull();
+        whileOthersLift[1].ShouldBeNull();
+        (await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters))[1].ShouldNotBeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BodyWeight_IsWithheldInAMeetWithoutGroups_UntilTheLiftersOwnFirstAttempt(bool good)
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await MeetWithoutGroupsAsync();
+        List<decimal?> beforeLifting = await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters);
+
+        // Act
+        await RecordAttemptAtAsync(meet, lifters[0].ParticipationId, good);
+
+        // Assert
+        beforeLifting.ShouldBe([null, null]);
+        (await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters)).ShouldBe([80m, null]);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsWithheldUntilTheMeetsLastDayHasPassed()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await MeetWithoutGroupsAsync();
+        DateOnly today = NominationTestApi.Today;
+        await PreparationTestApi.MoveMeetAsync(_authorizedHttpClient, meet, today.AddDays(-1), today);
+        List<decimal?> onTheLastDay = await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters);
+
+        // Act
+        await PreparationTestApi.MoveMeetAsync(_authorizedHttpClient, meet, today.AddDays(-2), today.AddDays(-1));
+
+        // Assert
+        onTheLastDay.ShouldBe([null, null]);
+        (await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters)).ShouldBe([80m, 81m]);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsReturned_ForAFinishedMeetWithUnknownBodyWeights()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await MeetWithoutGroupsAsync(startsInDays: -1);
+
+        // Act
+        await fixture.ExecuteSqlAsync($"UPDATE Meets SET ShowBodyWeight = 0 WHERE Slug = {meet}");
+
+        // Assert
+        (await BodyWeightsAsync(_unauthorizedHttpClient, meet, lifters)).ShouldBe([80m, 81m]);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsReturnedToThoseWhoManageTheMeet_BeforeAndAfterItsLastDay()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await MeetWithoutGroupsAsync();
+        List<decimal?> adminBefore = await BodyWeightsAsync(_authorizedHttpClient, meet, lifters);
+        List<decimal?> operatorBefore = await BodyWeightsAsync(_meetOperator, meet, lifters);
+
+        // Act
+        await NominationTestApi.MoveMeetAsync(_authorizedHttpClient, meet, startsInDays: -1);
+
+        // Assert
+        adminBefore.ShouldBe([80m, 81m]);
+        operatorBefore.ShouldBe([80m, 81m]);
+        (await BodyWeightsAsync(_authorizedHttpClient, meet, lifters)).ShouldBe([80m, 81m]);
+        (await BodyWeightsAsync(_meetOperator, meet, lifters)).ShouldBe([80m, 81m]);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsWithheldFromASignedInUserWhoDoesNotManageMeets()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await MeetWithoutGroupsAsync();
+
+        // Act
+        List<decimal?> bodyWeights = await BodyWeightsAsync(_signedInUser, meet, lifters);
+
+        // Assert
+        bodyWeights.ShouldBe([null, null]);
+    }
+
+    private static async Task<List<decimal?>> BodyWeightsAsync(HttpClient client, string meet, List<LiveLifter> lifters)
+    {
+        List<MeetParticipation>? participations = await client.GetFromJsonAsync<List<MeetParticipation>>(
+            $"/meets/{meet}/participations", CancellationToken.None);
+
+        return [.. lifters.Select(l => participations.ShouldNotBeNull().Single(p => p.ParticipationId == l.ParticipationId).BodyWeight)];
+    }
+
+    // A meet ongoing today with two lifters weighed in under "Vigtun"; the first is called first.
+    private Task<(string Meet, List<LiveLifter> Lifters)> WeighedInMeetAsync(int groups) =>
+        LivePlatformTestApi.RunningMeetAsync(_authorizedHttpClient, _meetOperator, [[100m, 60m, 120m], [110m, 65m, 130m]], groups);
+
+    // Two lifters weighed in on the results page at 80 and 81 kg.
+    private async Task<(string Meet, List<LiveLifter> Lifters)> MeetWithoutGroupsAsync(int startsInDays = 0)
+    {
+        int clubId = await ClubAdminTestApi.CreateClubAsync(_authorizedHttpClient);
+        string meet = await NominationTestApi.CreateMeetAsync(_authorizedHttpClient, startsInDays, opensInDays: null);
+        List<LiveLifter> lifters = [];
+
+        foreach (decimal bodyWeight in new[] { 80m, 81m })
+        {
+            string slug = await NominationTestApi.CreateLifterAsync(_authorizedHttpClient, clubId);
+            HttpResponseMessage response = await NominationTestApi.WeighInAsync(_authorizedHttpClient, meet, slug, bodyWeight, "open");
+            response.EnsureSuccessStatusCode();
+            AddParticipantResponse? added = await response.Content.ReadFromJsonAsync<AddParticipantResponse>(CancellationToken.None);
+            lifters.Add(new LiveLifter(slug, added!.ParticipationId));
+        }
+
+        return (meet, lifters);
+    }
+
+    // "Stöng tilbúin" for the first lifter of platform 1.
+    private async Task CallCurrentLifterAsync(string meet, LiveLifter expected)
+    {
+        PlatformState state = (await _meetOperator.GetFromJsonAsync<PlatformState>($"/meets/{meet}/platforms/1/", CancellationToken.None))!;
+        state.Current.ShouldNotBeNull().ParticipationId.ShouldBe(expected.ParticipationId);
+        LiftCommand command = new(expected.ParticipationId, state.Position!.Discipline, state.Position.Round);
+        (await _meetOperator.PostAsJsonAsync($"/meets/{meet}/platforms/1/bar-ready", command, CancellationToken.None)).EnsureSuccessStatusCode();
+    }
+
+    private async Task RecordAttemptAtAsync(string meet, int participationId, bool good)
+    {
+        int meetId = await NominationTestApi.MeetIdAsync(_authorizedHttpClient, meet);
+        (await _authorizedHttpClient.PutAsJsonAsync(
+            $"/meets/{meetId}/participants/{participationId}/attempts/{(int)Discipline.Squat}/1",
+            new RecordAttemptCommandBuilder().WithWeight(100m).WithGood(good).Build(),
+            CancellationToken.None)).EnsureSuccessStatusCode();
     }
 
     private async Task<int> AddNorwegianParticipantForIcelandicClubAsync()

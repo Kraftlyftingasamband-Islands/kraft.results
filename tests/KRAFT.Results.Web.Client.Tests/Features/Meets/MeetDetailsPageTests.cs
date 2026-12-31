@@ -1548,6 +1548,26 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsOnlyYearOfBirthUnderName_ForALifterWhoseBodyWeightIsWithheld()
+    {
+        // Arrange
+        List<MeetParticipation> participations =
+        [
+            MakeParticipation(participationId: 1, athlete: "Jón Jónsson", rank: 1),
+            MakeParticipation(participationId: 2, athlete: "Páll Pálsson", rank: 2) with { BodyWeight = null },
+        ];
+        RegisterHttpClient(participations: participations);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".results-table").ShouldNotBeNull());
+        cut.FindAll(".results-table .result-meta").Select(m => m.TextContent).ShouldBe(["1990 · 82,50 kg", "1990"]);
+        cut.FindAll(".results-list .result-meta").Select(m => m.TextContent).ShouldBe(["1990 · 82,50 kg", "1990"]);
+    }
+
+    [Fact]
     public void ShowsYearOfBirthAndBodyWeightUnderName_WhenMeetShowsBodyWeight()
     {
         // Arrange
@@ -1786,6 +1806,7 @@ public sealed class MeetDetailsPageTests : IDisposable
             Disqualified: disqualified,
             Attempts: attempts ?? [])
         {
+            WeightCategoryMaxWeight = WeightClassLimit.For(weightCategory),
             PointsRank = pointsRank,
             HasRecord = hasRecord,
             AgeCategoryPlace = ageCategoryPlace,

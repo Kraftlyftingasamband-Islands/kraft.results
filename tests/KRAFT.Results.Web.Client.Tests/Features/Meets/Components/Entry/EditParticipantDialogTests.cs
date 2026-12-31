@@ -52,6 +52,17 @@ public sealed class EditParticipantDialogTests : IDisposable
         BodyWeightInput(cut).GetAttribute("value").ShouldBe("82,50");
     }
 
+    [Fact]
+    public async Task OpensWithAnEmptyBodyWeight_WhenThereIsNone()
+    {
+        // Arrange
+        IRenderedComponent<EditParticipantDialog> cut = await OpenAsync(MakeParticipation() with { BodyWeight = null });
+
+        // Assert
+        BodyWeightInput(cut).GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.Find("button[type=submit]").HasAttribute("disabled").ShouldBeTrue();
+    }
+
     [Theory]
     [InlineData(",")]
     [InlineData(".")]
@@ -346,6 +357,7 @@ public sealed class EditParticipantDialogTests : IDisposable
             Disqualified: false,
             Attempts: [])
         {
+            WeightCategoryMaxWeight = 83m,
             EligibleAgeCategorySlugs = ["open"],
         };
 

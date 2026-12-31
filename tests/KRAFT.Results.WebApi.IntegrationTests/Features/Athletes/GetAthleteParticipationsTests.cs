@@ -3,9 +3,12 @@ using System.Net.Http.Json;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Platforms;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Shouldly;
@@ -180,6 +183,93 @@ public sealed class GetAthleteParticipationsTests(CollectionFixture fixture) : I
         participations.Select(p => p.Date)
             .ShouldBe([EquippedMeetDate, ClassicMeetDate, ClassicBenchMeetDate]);
     }
+
+    [Fact]
+    public async Task BodyWeight_IsWithheldFromEveryone_BeforeTheSessionStarts()
+    {
+        // Arrange
+        using HttpClient meetOperator = await SignedInOperatorAsync();
+        (string _, List<LiveLifter> lifters) = await WeighedInMeetAsync(meetOperator);
+
+        // Act
+        decimal? anonymous = await SingleBodyWeightAsync(_httpClient, lifters[1]);
+        decimal? admin = await SingleBodyWeightAsync(_authorizedHttpClient, lifters[1]);
+        decimal? forOperator = await SingleBodyWeightAsync(meetOperator, lifters[1]);
+
+        // Assert
+        anonymous.ShouldBeNull();
+        admin.ShouldBeNull();
+        forOperator.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsPublic_OnceTheSessionHasStarted()
+    {
+        // Arrange
+        using HttpClient meetOperator = await SignedInOperatorAsync();
+        (string meet, List<LiveLifter> lifters) = await WeighedInMeetAsync(meetOperator);
+        PlatformState state = (await meetOperator.GetFromJsonAsync<PlatformState>($"/meets/{meet}/platforms/1/", TestContext.Current.CancellationToken))!;
+        LiftCommand command = new(lifters[0].ParticipationId, state.Position!.Discipline, state.Position.Round);
+
+        // Act
+        (await meetOperator.PostAsJsonAsync($"/meets/{meet}/platforms/1/bar-ready", command, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+
+        // Assert
+        (await SingleBodyWeightAsync(_httpClient, lifters[1])).ShouldNotBeNull().ShouldBeGreaterThan(0m);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsPublic_AfterTheMeetsLastDay()
+    {
+        // Arrange
+        using HttpClient meetOperator = await SignedInOperatorAsync();
+        (string meet, List<LiveLifter> lifters) = await WeighedInMeetAsync(meetOperator);
+
+        // Act
+        await NominationTestApi.MoveMeetAsync(_authorizedHttpClient, meet, startsInDays: -1);
+
+        // Assert
+        (await SingleBodyWeightAsync(_httpClient, lifters[1])).ShouldNotBeNull().ShouldBeGreaterThan(0m);
+    }
+
+    [Fact]
+    public async Task BodyWeight_IsPublic_OnlyForMeetsWhereItMayBeShown()
+    {
+        // Arrange
+        string lifter = await CreateAthleteAsync("PartNow");
+        int finishedMeetId = await CreateMeetAndGetIdAsync(new DateOnly(2025, 5, 1), isRaw: true);
+        int withAttemptMeetId = await CreateMeetAndGetIdAsync(NominationTestApi.Today.AddDays(1), isRaw: true);
+        int upcomingMeetId = await CreateMeetAndGetIdAsync(NominationTestApi.Today.AddDays(2), isRaw: true);
+        await AddParticipantAsync(finishedMeetId, lifter, 80.5m);
+        int withAttemptId = await AddParticipantAsync(withAttemptMeetId, lifter, 81.5m);
+        await AddParticipantAsync(upcomingMeetId, lifter, 82.5m);
+
+        // Act
+        await RecordAttemptAsync(withAttemptMeetId, withAttemptId, Discipline.Squat, 100m, good: false);
+
+        // Assert
+        List<AthleteParticipation> participations = await GetParticipationsAsync(lifter);
+        participations.Select(p => p.BodyWeight).ShouldBe([null, 81.5m, 80.5m]);
+    }
+
+    private static async Task<decimal?> SingleBodyWeightAsync(HttpClient client, LiveLifter lifter)
+    {
+        List<AthleteParticipation>? participations = await client.GetFromJsonAsync<List<AthleteParticipation>>(
+            $"/athletes/{lifter.Slug}/participations", TestContext.Current.CancellationToken);
+
+        return participations.ShouldNotBeNull().ShouldHaveSingleItem().BodyWeight;
+    }
+
+    private async Task<HttpClient> SignedInOperatorAsync()
+    {
+        HttpClient client = fixture.Factory!.CreateClient();
+        await PreparationTestApi.SignInAsOperatorAsync(client);
+        return client;
+    }
+
+    // A meet ongoing today with two lifters of one session weighed in; the first is called first.
+    private Task<(string Meet, List<LiveLifter> Lifters)> WeighedInMeetAsync(HttpClient meetOperator) =>
+        LivePlatformTestApi.RunningMeetAsync(_authorizedHttpClient, meetOperator, [[100m, 60m, 120m], [110m, 65m, 130m]], groups: 1);
 
     // Holds every equipped open 83 kg slot, the classic powerlifting slots except the
     // classic single-lift bench, and that single-lift bench slot from a bench-only meet.

@@ -7,7 +7,8 @@
 // open for registration, which shows visitors no lifters and global admins its registered lifters (the stub checks
 // no roles; the page asks only for the Admin role), and a domestic meet whose registration has closed,
 // which lists its registered lifters, and one whose published schedule ("Dagskrá") replaces that list.
-// Last an international meet without automatic places, whose results entry page has a field for each place.
+// Then an international meet without automatic places, whose results entry page has a field for each place.
+// Last a meet where only the women's session has started, so the men's body weights are withheld.
 // The gallery serves many photos for the domestic meet, three for the international meet and
 // none for the old meet; /images stands in for the external image host.
 (string Slug, string Fixture, string Participations, string RegisteredLifters)[] meets =
@@ -23,6 +24,7 @@
     ("visual-review-masters", "meet-masters.json", "participations-masters.json", "participations-empty.json"),
     ("visual-review-unpublished", "meet-unpublished.json", "participations.json", "participations-empty.json"),
     ("visual-review-typed-places", "meet-typed-places.json", "participations-typed-places.json", "participations-empty.json"),
+    ("visual-review-withheld-body-weights", "meet-withheld-body-weights.json", "participations-withheld-body-weights.json", "participations-empty.json"),
 ];
 
 (string Slug, string Photos)[] galleries =

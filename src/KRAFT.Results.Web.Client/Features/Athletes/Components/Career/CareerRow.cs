@@ -100,9 +100,9 @@ public sealed record CareerRow(
             parts.Add(participation.AgeCategory);
         }
 
-        if (participation.BodyWeight > 0)
+        if (participation.BodyWeight is decimal bodyWeight and > 0)
         {
-            parts.Add($"{DisplayFormat.BodyWeight(participation.BodyWeight)} kg");
+            parts.Add($"{DisplayFormat.BodyWeight(bodyWeight)} kg");
         }
 
         return string.Join(" · ", parts);

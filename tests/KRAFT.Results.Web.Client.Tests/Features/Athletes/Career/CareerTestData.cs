@@ -20,7 +20,7 @@ internal static class CareerTestData
         decimal? ipfPoints = 90.01m,
         string weightCategory = "-83",
         string ageCategory = "Opinn flokkur",
-        decimal bodyWeight = 82.50m,
+        decimal? bodyWeight = 82.50m,
         IReadOnlyList<Discipline>? recordDisciplines = null) =>
         new(
             Date: date ?? new DateOnly(2024, 3, 15),

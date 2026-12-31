@@ -3,6 +3,7 @@ using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.ValueObjects;
 
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Athletes.GetParticipations;
 
-internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext)
+internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext, TimeProvider timeProvider)
 {
     public async Task<List<AthleteParticipation>> Handle(string slug, CancellationToken cancellationToken)
     {
@@ -24,6 +25,9 @@ internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext
                 p.ParticipationId,
                 p.AgeCategory != null && p.AgeCategory.TitleShort != null ? p.AgeCategory.Slug : null,
                 p.Athlete.Gender,
+                p.Meet,
+                p.LiftingGroupId,
+                p.Attempts.Count != 0,
                 new AthleteParticipation(
                     DateOnly.FromDateTime(p.Meet.StartDate),
                     $"{p.Meet.Title} {p.Meet.StartDate.Year}",
@@ -46,11 +50,19 @@ internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext
                     Array.Empty<Discipline>())))
             .ToListAsync(cancellationToken);
 
+        Dictionary<int, BodyWeightPrivacy> bodyWeightPrivacy = [];
+
+        foreach (Meet meet in rows.Select(r => r.Meet).DistinctBy(m => m.MeetId))
+        {
+            bodyWeightPrivacy[meet.MeetId] = await BodyWeightPrivacy.LoadAsync(dbContext, meet, timeProvider, cancellationToken);
+        }
+
         ILookup<int, Discipline> recordDisciplines = await LoadCurrentRecordDisciplinesAsync(slug, cancellationToken);
 
         return rows
             .Select(row => row.Participation with
             {
+                BodyWeight = bodyWeightPrivacy[row.Meet.MeetId].IsPublic(row.LiftingGroupId, row.HasAttempt) ? row.Participation.BodyWeight : null,
                 AgeCategory = row.AgeCategorySlug?.ToAgeCategoryLabel(row.Gender) ?? string.Empty,
                 CurrentRecordDisciplines = recordDisciplines[row.ParticipationId]
                     .Distinct()
@@ -94,5 +106,8 @@ internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext
         int ParticipationId,
         string? AgeCategorySlug,
         Gender Gender,
+        Meet Meet,
+        int? LiftingGroupId,
+        bool HasAttempt,
         AthleteParticipation Participation);
 }

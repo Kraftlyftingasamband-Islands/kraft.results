@@ -49,6 +49,7 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
             .Where(p => !p.Disqualified)
             .Where(p => p.Meet.PublishedResults)
             .Where(p => p.Meet.Category == MeetCategory.Powerlifting)
+            .Where(p => p.Total > 0)
             .GroupBy(p => new
             {
                 Category = (int)p.Meet.Category,

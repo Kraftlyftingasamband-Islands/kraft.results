@@ -10,6 +10,7 @@
     "ageCategory": "Öldungaflokkur 1",
     "ageCategorySlug": "masters1",
     "weightCategory": "69 kg",
+    "weightCategoryMaxWeight": 69,
     "club": "Kf. Hvönn",
     "clubSlug": "kf-hvonn",
     "clubLogoImageFilename": null,
