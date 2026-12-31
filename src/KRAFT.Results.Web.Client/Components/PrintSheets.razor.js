@@ -41,21 +41,37 @@ function rules(orientation, margin) {
 }
 
 export function attach(sheets) {
+    let button = null;
+    let press = null;
+
+    function print(orientation, margin) {
+        clear();
+
+        const style = document.createElement("style");
+        style.dataset.printSheets = "";
+        style.textContent = rules(orientation, margin);
+        document.head.appendChild(style);
+        sheets.setAttribute("data-printing", "");
+        printed = { sheets, style };
+        window.addEventListener("afterprint", clear);
+
+        window.print();
+    }
+
+    // A press of the button prints here in the browser, so it works while the server cannot be reached.
+    function listen(next, orientation, margin) {
+        button?.removeEventListener("click", press);
+        button = next;
+        press = () => print(orientation, margin);
+        button?.addEventListener("click", press);
+    }
+
     return {
-        print(orientation, margin) {
-            clear();
-
-            const style = document.createElement("style");
-            style.dataset.printSheets = "";
-            style.textContent = rules(orientation, margin);
-            document.head.appendChild(style);
-            sheets.setAttribute("data-printing", "");
-            printed = { sheets, style };
-            window.addEventListener("afterprint", clear);
-
-            window.print();
-        },
+        print,
+        listen,
         dispose() {
+            listen(null);
+
             if (printed?.sheets === sheets) {
                 clear();
             }

@@ -207,7 +207,8 @@ internal sealed class LivePlatform
             Disciplines,
             now,
             Wait(sessionStart, now),
-            ActionToUndo(now) is PlatformAction action ? ToUndoAction(action) : null);
+            ActionToUndo(now) is PlatformAction action ? ToUndoAction(action) : null,
+            position is null ? [] : CurrentSessionGroups(position));
     }
 
     // What the venue's displays show (DOMAIN.md § Displays). The record and the place a good lift would give are worked
@@ -392,11 +393,7 @@ internal sealed class LivePlatform
         new(entry.Lifter.ParticipationId, entry.Lifter.Name, Lot(entry.Lifter.LotNo), entry.Weight, entry.IsGiven, SettingsOf(_participations[entry.Lifter.ParticipationId]));
 
     private List<PlatformTableRow> Rows(int groupId, Discipline discipline, OrderPosition? position) =>
-        _participations.Values
-            .Where(p => p.LiftingGroupId == groupId)
-            .OrderBy(p => p.LotNo > 0 ? 0 : 1)
-            .ThenBy(p => p.LotNo)
-            .ThenBy(p => p.ParticipationId)
+        ByLot(groupId)
             .Select(p => new PlatformTableRow(
                 p.ParticipationId,
                 Lot(p.LotNo),
@@ -441,6 +438,31 @@ internal sealed class LivePlatform
                 return new PlatformOtherGroup(g.Number, _sessions[g.LiftingSessionId].Number, lift, Rows(g.LiftingGroupId, lift, position));
             })
             .ToList();
+
+    // The current session's groups with a lifter, for the printed order sheets.
+    private List<PlatformSessionGroup> CurrentSessionGroups(OrderPosition position) =>
+        SessionGroups(GroupOf(position.Group.GroupId).LiftingSessionId)
+            .Select(g => new PlatformSessionGroup(g.Number, SessionLifters(g.LiftingGroupId)))
+            .Where(g => g.Lifters.Count > 0)
+            .ToList();
+
+    private List<PlatformSessionLifter> SessionLifters(int groupId) =>
+        ByLot(groupId)
+            .Select(p => new PlatformSessionLifter(
+                p.ParticipationId,
+                Lot(p.LotNo),
+                NameOf(p),
+                SettingsOf(p),
+                IsWithdrawn(p.ParticipationId),
+                [.. Disciplines.Order().Select(d => new PlatformSessionLift(d, Cells(p, d)))]))
+            .ToList();
+
+    private IEnumerable<Participation> ByLot(int groupId) =>
+        _participations.Values
+            .Where(p => p.LiftingGroupId == groupId)
+            .OrderBy(p => p.LotNo > 0 ? 0 : 1)
+            .ThenBy(p => p.LotNo)
+            .ThenBy(p => p.ParticipationId);
 
     // What the platform waits for before a lift begins: round 1 of the lift for the first group of its session, until
     // somebody lifts or skips in it or the bar is made ready (DOMAIN.md § Running a platform). Of the current time only

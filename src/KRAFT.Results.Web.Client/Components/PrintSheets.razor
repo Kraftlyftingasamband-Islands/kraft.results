@@ -2,8 +2,8 @@
 
 @inject IJSRuntime JSRuntime
 
-@* Sheets that only Print puts on paper, on A4: each element of the child content is one sheet and starts a new page. They
-   never show on screen. The page rules are in PrintSheets.razor.js. *@
+@* Sheets that only Print, or a press of Button, puts on paper, on A4: each element of the child content is one sheet and
+   starts a new page. They never show on screen. The page rules are in PrintSheets.razor.js. *@
 <div class="print-sheets" @ref="_sheets">
     @ChildContent
 </div>
@@ -12,6 +12,10 @@
     private ElementReference _sheets;
     private IJSObjectReference? _module;
     private IJSObjectReference? _handle;
+    private Task<IJSObjectReference?>? _attaching;
+
+    // The id of the button the script listens to.
+    private string? _listened;
     private bool _requested;
     private bool _disposed;
 
@@ -23,6 +27,13 @@
 
     [Parameter, EditorRequired]
     public int MarginMillimetres { get; set; }
+
+    // A button that prints without the server: the script listens for its click from when it appears. It is asked for
+    // after each render, as an element reference exists only then; null while there is no button.
+    [Parameter]
+    public Func<ElementReference?>? Button { get; set; }
+
+    private string OrientationName => Orientation == PaperOrientation.Landscape ? "landscape" : "portrait";
 
     // Prints after the next render, so sheets built from data the caller has just read are in the document.
     public void Print()
@@ -39,12 +50,47 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_requested)
+        bool print = _requested;
+        _requested = false;
+
+        if (!print && Button?.Invoke()?.Id == _listened)
         {
             return;
         }
 
-        _requested = false;
+        try
+        {
+            // Renders that come while the script loads wait for the same load.
+            IJSObjectReference? handle = await (_attaching ??= AttachAsync());
+
+            if (handle is null || _disposed)
+            {
+                return;
+            }
+
+            ElementReference? button = Button?.Invoke();
+
+            if (button?.Id != _listened)
+            {
+                _listened = button?.Id;
+                await handle.InvokeVoidAsync("listen", button, OrientationName, MarginMillimetres);
+            }
+
+            if (print)
+            {
+                await handle.InvokeVoidAsync("print", OrientationName, MarginMillimetres);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // Tried again after the next render, in case the connection comes back.
+            _listened = null;
+            _attaching = _handle is null ? null : _attaching;
+        }
+    }
+
+    private async Task<IJSObjectReference?> AttachAsync()
+    {
         _module ??= await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./Components/PrintSheets.razor.js");
 
         if (!_disposed)
@@ -53,13 +99,12 @@
         }
 
         // Disposed while the script was still loading.
-        if (_disposed || _handle is null)
+        if (_disposed)
         {
             await ReleaseAsync();
-            return;
         }
 
-        await _handle.InvokeVoidAsync("print", Orientation == PaperOrientation.Landscape ? "landscape" : "portrait", MarginMillimetres);
+        return _handle;
     }
 
     private async Task ReleaseAsync()
