@@ -27,8 +27,22 @@ At startup it also hashes any stored passwords that are still plain text, before
 A failed migration stops the API from starting.
 The API container reports healthy only when `/healthz` returns 200, which needs the database to be reachable.
 After starting the containers, `deploy.sh` waits up to 5 minutes for `kraft-api` to turn healthy before it records the deployed commit in `.last-deployed-commit` and prints "Deploy complete".
-Otherwise it prints why, with the last health check result, exits non-zero and leaves `.last-deployed-commit` unchanged, so the next run deploys again.
+Otherwise it prints why, with the last health check result, starts the previous version again when it can (see below), exits non-zero and leaves `.last-deployed-commit` unchanged.
 A migration that takes longer than 5 minutes therefore counts as a failed deploy until a later run finds the API healthy.
+
+Before each build, `deploy.sh` tags the images of the existing `kraft-api` and `kraft-web` containers as `kraft-api:previous` and `kraft-web:previous`.
+When the new version does not start or `kraft-api` does not turn healthy, it starts those images again, with the `docker-compose.yml` of the commit in `.last-deployed-commit`, and waits up to 5 minutes for `kraft-api` again.
+The checkout and `.env` stay as they are.
+It does this only when all of these hold; otherwise it leaves the containers as they are and prints a "No rollback" line for each one that does not:
+
+- `kraft-api` was healthy and `kraft-web` existed before the build, and their images could be tagged.
+- `.last-deployed-commit` names a commit that exists in the checkout.
+- `src/KRAFT.Results.WebApi/Migrations` in the checkout, uncommitted files included, is the same as in that commit. An older build is not known to work with a newer schema.
+
+After a rollback the failed commit is written to `.failed-commit`, and scheduled runs leave the site alone while `origin/main` is at that commit.
+A newer commit on `origin/main` is deployed as usual, and `deploy.sh --build` ignores the file, so use it to try the same commit again.
+A successful deploy deletes the file.
+When there is no rollback, or the previous version does not turn healthy either ("Rollback failed"), the commit is not marked and the next scheduled run deploys it again.
 
 Without arguments, as on a schedule, `deploy.sh` deploys the newest commit on `origin/main`, and only when a `build` check from GitHub Actions has succeeded for that commit.
 One successful check is enough when the commit has several, for example from the push and from the nightly run.
