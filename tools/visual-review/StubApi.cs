@@ -1,4 +1,5 @@
 ﻿#:sdk Microsoft.NET.Sdk.Web
+#:property RunAnalyzers=false
 
 // The first four meets serve the same participations: a domestic meet with results, an international
 // meet with results, an upcoming international meet with registered lifters and an old domestic
