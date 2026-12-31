@@ -302,6 +302,34 @@ internal sealed class Participation : AggregateRoot
         TeamPoints = ranking.TeamPoints;
     }
 
+    // Reads Meet: callers must have loaded it. A place feeds no total, record or point, so no event is raised.
+    internal Result SetPlace(TypedPlace place, string modifiedBy)
+    {
+        if (Meet.CalcPlaces)
+        {
+            return MeetErrors.PlaceIsAutomatic;
+        }
+
+        StoreTypedPlace(place.Value, modifiedBy);
+        return Result.Success();
+    }
+
+    // Reads Meet: callers must have loaded it.
+    internal Result RemovePlace(string modifiedBy)
+    {
+        if (Meet.CalcPlaces)
+        {
+            return MeetErrors.PlaceIsAutomatic;
+        }
+
+        if (Place != 0)
+        {
+            StoreTypedPlace(0, modifiedBy);
+        }
+
+        return Result.Success();
+    }
+
     internal void ApplyResultInputs(ResultInputs inputs)
     {
         decimal bestSquat = BestGoodLift(Discipline.Squat);
@@ -337,6 +365,14 @@ internal sealed class Participation : AggregateRoot
         PlaceOrder.TotalCompletedAt(
             requiredDisciplines,
             Attempts.Select(a => (a.Discipline, a.Round, a.Weight, a.Good, a.JudgedAt)).ToList());
+
+    private void StoreTypedPlace(int place, string modifiedBy)
+    {
+        Place = place;
+        TeamPoints = null;
+        ModifiedOn = DateTime.UtcNow;
+        ModifiedBy = modifiedBy;
+    }
 
     private bool IsInAttemptOrder(Discipline discipline, short round, decimal weight)
     {

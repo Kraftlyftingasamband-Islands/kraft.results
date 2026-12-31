@@ -2,6 +2,7 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.AgeCategories;
+using KRAFT.Results.WebApi.Features.Participations;
 
 namespace KRAFT.Results.WebApi.Features.Meets;
 
@@ -17,6 +18,8 @@ internal static class MeetErrors
     internal const string MeetHasNominationsCode = ErrorCodes.MeetsHasNominations;
 
     internal const string ParticipationNotFoundCode = "Meets.ParticipationNotFound";
+
+    internal const string PlaceIsAutomaticCode = "Meets.PlaceIsAutomatic";
 
     internal const string AthleteAlreadyRegisteredCode = "Meets.AthleteAlreadyRegistered";
 
@@ -73,6 +76,14 @@ internal static class MeetErrors
     internal static readonly Error ParticipationNotFound = new(
         ParticipationNotFoundCode,
         "Participation not found.");
+
+    internal static readonly Error PlaceOutOfRange = new(
+        "Meets.PlaceOutOfRange",
+        $"Place must be between {TypedPlace.Min} and {TypedPlace.Max}.");
+
+    internal static readonly Error PlaceIsAutomatic = new(
+        PlaceIsAutomaticCode,
+        "The meet calculates places automatically.");
 
     internal static readonly Error AthleteAlreadyRegistered = new(
         AthleteAlreadyRegisteredCode,

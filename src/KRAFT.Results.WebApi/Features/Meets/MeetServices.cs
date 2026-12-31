@@ -19,6 +19,8 @@ using KRAFT.Results.WebApi.Features.Meets.GetYears;
 using KRAFT.Results.WebApi.Features.Meets.PublishResults;
 using KRAFT.Results.WebApi.Features.Meets.RecordAttempt;
 using KRAFT.Results.WebApi.Features.Meets.RemoveParticipant;
+using KRAFT.Results.WebApi.Features.Meets.RemovePlace;
+using KRAFT.Results.WebApi.Features.Meets.SetPlace;
 using KRAFT.Results.WebApi.Features.Meets.Update;
 using KRAFT.Results.WebApi.Features.Meets.UpdateParticipation;
 
@@ -53,6 +55,8 @@ internal static class MeetServices
         services.AddScoped<ParticipantAdmission>();
         services.AddScoped<PublishResultsHandler>();
         services.AddScoped<RemoveParticipantHandler>();
+        services.AddScoped<RemovePlaceHandler>();
+        services.AddScoped<SetPlaceHandler>();
         services.AddScoped<UpdateMeetHandler>();
         services.AddScoped<UpdateParticipationHandler>();
 

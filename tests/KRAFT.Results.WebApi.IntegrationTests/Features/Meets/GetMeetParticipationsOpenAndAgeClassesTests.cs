@@ -194,9 +194,15 @@ public sealed class GetMeetParticipationsOpenAndAgeClassesTests(CollectionFixtur
         return added.ParticipationId;
     }
 
-    // Place has no write endpoint at a meet with CalcPlaces off.
-    private Task SetPlaceAsync(int participationId, int place) =>
-        fixture.ExecuteSqlAsync($"UPDATE Participations SET Place = {place} WHERE ParticipationId = {participationId}");
+    private async Task SetPlaceAsync(int participationId, int place)
+    {
+        HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync(
+            $"/meets/{_meetId}/participants/{participationId}/place",
+            new SetPlaceCommand(place),
+            CancellationToken.None);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
 
     private async Task RecordFullTotalAsync(int participationId, decimal squat, decimal bench, decimal deadlift)
     {
