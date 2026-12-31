@@ -559,6 +559,23 @@ public sealed class MeetRacksTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Get_GivesEachGroupTheNumberOfItsPlatform()
+    {
+        // Arrange
+        (string meet, _) = await ClosedMeetWithLiftersAsync(1);
+        int firstPlatform = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        int secondPlatform = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        await PreparationTestApi.AddGroupAsync(_operator, meet, firstPlatform);
+        await PreparationTestApi.AddGroupAsync(_operator, meet, secondPlatform);
+
+        // Act
+        MeetRacks racks = await RackTestApi.ReadAsync(_operator, meet);
+
+        // Assert
+        racks.Groups.OrderBy(g => g.Number).Select(g => g.PlatformNumber).ShouldBe([1, 2]);
+    }
+
+    [Fact]
     public async Task Change_ReachesTheLoadersScreenThroughTheStream_AndUndoLeavesIt()
     {
         // Arrange

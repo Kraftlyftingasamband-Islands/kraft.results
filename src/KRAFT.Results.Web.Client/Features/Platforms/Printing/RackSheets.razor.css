@@ -1,0 +1,121 @@
+/* A4 landscape, on paper only. A full group of 14, or of 20 in a bench press meet, leaves room at the bottom for a
+   printer with wider margins. */
+.rs-sheet {
+    color: var(--color-black);
+    font-family: var(--font-body);
+    line-height: 1.25;
+}
+
+.rs-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 20pt;
+}
+
+.rs-group {
+    margin: 1mm 0 2mm;
+    font-size: 13pt;
+}
+
+.rs-lifters {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-variant-numeric: tabular-nums;
+}
+
+.rs-lot-column {
+    width: 10mm;
+}
+
+.rs-squat-height-column {
+    width: 14mm;
+}
+
+.rs-position-column {
+    width: 45mm;
+}
+
+.rs-squat-note-column {
+    width: 25mm;
+}
+
+.rs-height-column {
+    width: 14mm;
+}
+
+.rs-safety-column {
+    width: 15mm;
+}
+
+.rs-blocks-column {
+    width: 16mm;
+}
+
+.rs-lift-off-column {
+    width: 18mm;
+}
+
+.rs-bench-note-column {
+    width: 25mm;
+}
+
+.rs-signature-column {
+    width: 36mm;
+}
+
+/* Without the squat its width goes to the boxes of the bench press. */
+.rs-lifters--bench-only .rs-height-column,
+.rs-lifters--bench-only .rs-safety-column,
+.rs-lifters--bench-only .rs-blocks-column {
+    width: 20mm;
+}
+
+.rs-lifters--bench-only .rs-lift-off-column {
+    width: 24mm;
+}
+
+.rs-lifters--bench-only .rs-bench-note-column {
+    width: 48mm;
+}
+
+.rs-lifters--bench-only .rs-signature-column {
+    width: 55mm;
+}
+
+/* The browser repeats the column headings on each page only when they are not split. */
+.rs-lifters thead,
+.rs-lifters tr {
+    break-inside: avoid;
+}
+
+.rs-lifters th,
+.rs-lifters td {
+    padding: 0 1.2mm;
+    border: 1px solid var(--color-black);
+    font-size: 9.5pt;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+.rs-lifters--squat td {
+    height: 10mm;
+}
+
+.rs-lifters--bench-only td {
+    height: 7mm;
+}
+
+.rs-lifters td.rs-lot {
+    font-weight: 700;
+}
+
+.rs-lifters td.rs-choice {
+    font-size: 8.5pt;
+    white-space: nowrap;
+}
+
+.rs-instruction {
+    margin: 1mm 0;
+    font-size: 9pt;
+}
