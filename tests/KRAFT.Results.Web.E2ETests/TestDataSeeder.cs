@@ -24,6 +24,10 @@ internal static class TestDataSeeder
 
     // A past meet whose results are not published, so a visitor sees only its header.
     public const string UnpublishedMeetSlug = "unpublished-meet-2017";
+
+    // A meet without automatic places, with the seeded athlete and the second lifter in it and no attempts, so the
+    // results entry page shows a place field for both.
+    public const string TypedPlacesMeetSlug = "typed-places-meet-2017";
     public const string NonAdminUsername = "e2e-reader";
     public const string NonAdminPassword = "e2e-reader-password";
 
@@ -173,6 +177,17 @@ internal static class TestDataSeeder
             cancellationToken,
             publishedResults: false);
 
+        string typedPlacesSlug = await CreateMeetAsync(
+            httpClient,
+            "Typed Places Meet",
+            new DateOnly(2017, 10, 14),
+            isRaw: false,
+            cancellationToken,
+            calcPlaces: false);
+        int typedPlacesMeetId = await GetMeetIdAsync(httpClient, typedPlacesSlug, cancellationToken);
+        await AddParticipantAsync(httpClient, typedPlacesMeetId, cancellationToken);
+        await AddParticipantAsync(httpClient, typedPlacesMeetId, SecondLifterSlug, cancellationToken);
+
         await WaitForRecordsAsync(httpClient, "equipped", cancellationToken);
         await WaitForRecordsAsync(httpClient, "classic", cancellationToken);
     }
@@ -260,14 +275,15 @@ internal static class TestDataSeeder
         DateOnly startDate,
         bool isRaw,
         CancellationToken cancellationToken,
-        bool publishedResults = true)
+        bool publishedResults = true,
+        bool calcPlaces = true)
     {
         CreateMeetCommand command = new(
             Title: title,
             StartDate: startDate,
             MeetTypeId: DefaultMeetTypeId,
             EndDate: startDate,
-            CalcPlaces: true,
+            CalcPlaces: calcPlaces,
             Text: null,
             Location: null,
             PublishedResults: publishedResults,

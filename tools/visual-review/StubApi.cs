@@ -7,6 +7,7 @@
 // open for registration, which shows visitors no lifters and global admins its registered lifters (the stub checks
 // no roles; the page asks only for the Admin role), and a domestic meet whose registration has closed,
 // which lists its registered lifters, and one whose published schedule ("Dagskrá") replaces that list.
+// Last an international meet without automatic places, whose results entry page has a field for each place.
 // The gallery serves many photos for the domestic meet, three for the international meet and
 // none for the old meet; /images stands in for the external image host.
 (string Slug, string Fixture, string Participations, string RegisteredLifters)[] meets =
@@ -21,6 +22,7 @@
     ("visual-review-schedule", "meet-schedule.json", "participations-empty.json", "registered-lifters-schedule.json"),
     ("visual-review-masters", "meet-masters.json", "participations-masters.json", "participations-empty.json"),
     ("visual-review-unpublished", "meet-unpublished.json", "participations.json", "participations-empty.json"),
+    ("visual-review-typed-places", "meet-typed-places.json", "participations-typed-places.json", "participations-empty.json"),
 ];
 
 (string Slug, string Photos)[] galleries =
@@ -1582,6 +1584,10 @@ app.MapPost("/meets/{meetId:int}/participants", async (int meetId, HttpRequest r
         ? Results.Text("{\"code\":\"Meets.OutsideRegisteredWeightClass\",\"description\":\"error\"}", "application/json", statusCode: StatusCodes.Status409Conflict)
         : Results.Text("{\"participationId\":999}", "application/json", statusCode: StatusCodes.Status201Created);
 });
+
+// A typed place on the results entry page saves whatever it is; the page has checked it before it is sent.
+app.MapPut("/meets/{meetId:int}/participants/{participationId:int}/place", (int meetId, int participationId) => Results.NoContent());
+app.MapDelete("/meets/{meetId:int}/participants/{participationId:int}/place", (int meetId, int participationId) => Results.NoContent());
 
 // "Bæta við nýjum keppanda" on the registration page: a kennitala starting 030303 belongs to a lifter in another
 // club, any other is added. "Leiðrétta dagsetningu" for Hildur Björnsdóttir saves.

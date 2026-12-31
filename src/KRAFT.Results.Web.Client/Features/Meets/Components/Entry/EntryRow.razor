@@ -9,13 +9,28 @@
 @inject ILogger<EntryRow> Logger
 @inject TimeProvider TimeProvider
 
-<tr class="entry-row @(Highlighted ? "is-new" : "")">
+<tr class="entry-row @(HasTypedPlaces ? "has-typed-place" : null) @(Highlighted ? "is-new" : null)">
     @if (ClassRowCount > 0)
     {
         <th scope="rowgroup" rowspan="@ClassRowCount" class="entry-class">@WeightClass kg</th>
     }
     <td class="entry-place">
-        @if (Place is int place and >= 1 and <= 3)
+        @if (HasTypedPlaces)
+        {
+            <span class="place-label" aria-hidden="true">Sæti</span>
+        }
+
+        @if (HasTypedPlaces && !IsOut)
+        {
+            <PlaceField Id="@($"place-{_participation.ParticipationId}")"
+                        Label="@($"{_participation.Athlete}, sæti")"
+                        Text="@_place.Text"
+                        Invalid="@(_place.Error is not null)"
+                        Unsaved="@(_place.UnsavedFailure is not null)"
+                        Message="@PlaceMessage"
+                        OnCommit="CommitPlaceAsync" />
+        }
+        else if (Place is int place and >= 1 and <= 3)
         {
             <MedalBadge Rank="place" />
         }
@@ -96,13 +111,20 @@
 </tr>
 
 @code {
+    // One field's way to the server. NextRequest is null when the field has nothing to send now.
+    private sealed record SaveTarget(SaveSlot Slot, Func<SaveRequest?> NextRequest, Action EnqueueFollowing, Action<string?> LogLost);
+
+    // One value as it was when sent; Store keeps it as saved once the server has it.
+    private sealed record SaveRequest(Func<CancellationToken, Task<HttpResponseMessage>> Send, Action Store);
+
     private const string EditError = "Villa kom upp. Reyndu aftur síðar.";
     private const string OutOfOrderMessage = "Tilraunin er ekki í réttri röð";
     private const string RejectedMessage = "Villa kom upp. Reyndu aftur síðar.";
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Dictionary<(Discipline, short), EntrySlot> _slots = [];
-    private readonly HashSet<(Discipline, short)> _queued = [];
+    private readonly PlaceSlot _place = new();
+    private readonly HashSet<SaveSlot> _queued = [];
     private readonly SerialWorkQueue _saves = new();
     private readonly CancellationTokenSource _disposeCts = new();
     private MeetParticipation _participation = null!;
@@ -128,6 +150,10 @@
     [Parameter, EditorRequired]
     public required string WeightClass { get; init; }
 
+    // At a meet without automatic places the place is a field.
+    [Parameter]
+    public bool HasTypedPlaces { get; init; }
+
     // The number of rows in the weight class on its first row, which carries the class label; zero on the others.
     [Parameter]
     public int ClassRowCount { get; init; }
@@ -142,17 +168,14 @@
     [Parameter]
     public EventCallback<MeetParticipation> OnAttemptSaved { get; init; }
 
-    private int? Place => !_participation.Disqualified && _participation.Rank > 0 && _participation.Rank < int.MaxValue - 1
-        ? _participation.Rank
-        : null;
+    // The calculated place; a typed one shows in its field, and not at all for a lifter who is out.
+    private int? Place => HasTypedPlaces || _participation.Disqualified ? null : LifterStatus.StoredPlace(_participation);
+
+    private string? PlaceMessage => _place.Error ?? (_place.UnsavedFailure as SaveFailure.Rejected)?.Message;
 
     private bool ShowsTotal => !_participation.Disqualified && _participation.Total > 0;
 
-    // DOMAIN.md § Results entry: a ban on the meet date, or three saved failed rounds in one discipline.
-    // Disqualified alone also covers a lifter who has not lifted yet, so it does not count.
-    private bool IsOut =>
-        _participation.BannedOnMeetDate
-        || Disciplines.Any(d => Enumerable.Range(1, 3).All(r => _slots[(d, (short)r)].Saved is { Good: false, Weight: > 0 }));
+    private bool IsOut => LifterStatus.IsOut(_participation, Disciplines);
 
     protected override void OnParametersSet()
     {
@@ -182,6 +205,22 @@
                     slot.Saved = saved;
                 }
             }
+        }
+
+        if (HasTypedPlaces)
+        {
+            int? savedPlace = LifterStatus.StoredPlace(Participation);
+
+            if (_place.IsSaved)
+            {
+                _place.Show(savedPlace);
+            }
+            else
+            {
+                _place.Saved = savedPlace;
+            }
+
+            DropHiddenPlace();
         }
 
         ReportSaves();
@@ -266,14 +305,46 @@
         for (short r = 1; r <= 3; r++)
         {
             short round = r;
-            if (!_queued.Contains((discipline, round)) && IsReadyToSave(discipline, round))
+            if (IsReadyToSave(discipline, round) && _queued.Add(_slots[(discipline, round)]))
             {
-                _queued.Add((discipline, round));
-                saves.Add(EnqueueSave(discipline, round, SaveRetrySchedule.MaxRetries));
+                saves.Add(EnqueueSave(AttemptTarget(discipline, round), SaveRetrySchedule.MaxRetries));
             }
         }
 
         return saves;
+    }
+
+    private async Task CommitPlaceAsync(string text)
+    {
+        _place.Type(text);
+
+        if (_place.Failure is not SaveFailure.Retrying)
+        {
+            _place.Failure = null;
+        }
+
+        Task save = EnqueueReadyPlace();
+        ReportSaves();
+        await save;
+    }
+
+    private Task EnqueueReadyPlace() =>
+        IsPlaceReadyToSave() && _queued.Add(_place)
+            ? EnqueueSave(PlaceTarget(), SaveRetrySchedule.MaxRetries)
+            : Task.CompletedTask;
+
+    private bool IsPlaceReadyToSave() => HasTypedPlaces && !_place.IsSaved && _place.TryGetValue(out _);
+
+    // The field of a lifter who is out does not show, so a place that cannot be saved could not be corrected and would
+    // keep the page unsaved. A place that is still to be sent stays.
+    private void DropHiddenPlace()
+    {
+        bool cannotBeSaved = _place.Error is not null || _place.UnsavedFailure is SaveFailure.Rejected;
+
+        if (cannotBeSaved && IsOut && !_queued.Contains(_place))
+        {
+            _place.Show(_place.Saved);
+        }
     }
 
     // A round the server would refuse against the rounds it holds waits, without a message, until they are saved.
@@ -292,10 +363,15 @@
         List<Task> saves = [];
         foreach ((Discipline discipline, short round) in _slots.Keys)
         {
-            if (CanRetry(discipline, round) && _queued.Add((discipline, round)))
+            if (CanRetry(discipline, round) && _queued.Add(_slots[(discipline, round)]))
             {
-                saves.Add(EnqueueSave(discipline, round, retries: 0));
+                saves.Add(EnqueueSave(AttemptTarget(discipline, round), retries: 0));
             }
+        }
+
+        if (CanRetryPlace() && _queued.Add(_place))
+        {
+            saves.Add(EnqueueSave(PlaceTarget(), retries: 0));
         }
 
         return Task.WhenAll(saves);
@@ -305,33 +381,98 @@
     private bool CanRetry(Discipline discipline, short round) =>
         _slots[(discipline, round)].UnsavedFailure is SaveFailure.RetriesUsedUp && IsReadyToSave(discipline, round);
 
-    private Task EnqueueSave(Discipline discipline, short round, int retries) =>
-        _saves.EnqueueAsync(() => _currentSave = SaveAsync(discipline, round, retries));
+    private bool CanRetryPlace() => _place.UnsavedFailure is SaveFailure.RetriesUsedUp && IsPlaceReadyToSave();
+
+    private SaveTarget AttemptTarget(Discipline discipline, short round) =>
+        new(
+            _slots[(discipline, round)],
+            () => AttemptRequest(discipline, round),
+            () => _ = EnqueueReadySaves(discipline),
+            kind => Logger.LogWarning(
+                "The save of attempt {Discipline} {Round} of participation {ParticipationId} failed after its row was removed: {Failure}",
+                discipline,
+                round,
+                _participation.ParticipationId,
+                kind));
+
+    private SaveRequest? AttemptRequest(Discipline discipline, short round)
+    {
+        if (!IsReadyToSave(discipline, round))
+        {
+            return null;
+        }
+
+        EntrySlot slot = _slots[(discipline, round)];
+        slot.TryGetValue(out AttemptValue? value);
+        string path = $"/meets/{_participation.MeetId}/participants/{_participation.ParticipationId}/attempts/{(int)discipline}/{round}";
+
+        return new SaveRequest(
+            cancellationToken => value is { } attempt
+                ? HttpClient.PutAsJsonAsync(path, new RecordAttemptCommand(attempt.Weight, attempt.Good), cancellationToken)
+                : HttpClient.DeleteAsync(path, cancellationToken),
+            () =>
+            {
+                slot.Saved = value;
+                _participation = WithAttempt(_participation, discipline, round, value);
+            });
+    }
+
+    private SaveTarget PlaceTarget() =>
+        new(
+            _place,
+            PlaceRequest,
+            () => _ = EnqueueReadyPlace(),
+            kind => Logger.LogWarning(
+                "The save of the place of participation {ParticipationId} failed after its row was removed: {Failure}",
+                _participation.ParticipationId,
+                kind));
+
+    private SaveRequest? PlaceRequest()
+    {
+        if (!IsPlaceReadyToSave())
+        {
+            return null;
+        }
+
+        _place.TryGetValue(out int? value);
+        string path = $"/meets/{_participation.MeetId}/participants/{_participation.ParticipationId}/place";
+
+        return new SaveRequest(
+            cancellationToken => value is int place
+                ? HttpClient.PutAsJsonAsync(path, new SetPlaceCommand(place), cancellationToken)
+                : HttpClient.DeleteAsync(path, cancellationToken),
+            () =>
+            {
+                _place.Saved = value;
+                _participation = _participation with { Rank = value ?? 0 };
+            });
+    }
+
+    private Task EnqueueSave(SaveTarget target, int retries) =>
+        _saves.EnqueueAsync(() => _currentSave = SaveAsync(target, retries));
 
     // The retries wait inside the lifter's queue, so a later save of this lifter never overtakes a failed one.
-    private async Task SaveAsync(Discipline discipline, short round, int retries)
+    private async Task SaveAsync(SaveTarget target, int retries)
     {
-        _queued.Remove((discipline, round));
-        EntrySlot slot = _slots[(discipline, round)];
+        SaveSlot slot = target.Slot;
+        _queued.Remove(slot);
 
         int retry = 0;
 
         while (true)
         {
             // Each try sends what the field holds now, so a retry carries a value typed while it waited.
-            if (_disposeCts.IsCancellationRequested || !IsReadyToSave(discipline, round))
+            if (_disposeCts.IsCancellationRequested || target.NextRequest() is not { } request)
             {
                 return;
             }
 
-            slot.TryGetValue(out AttemptValue? value);
-            (SaveFailure? failure, string? kind) = await SendAsync(discipline, round, value);
+            (SaveFailure? failure, string? kind) = await SendAsync(request);
 
             if (failure is null)
             {
-                slot.Saved = value;
                 slot.Failure = null;
-                _participation = WithAttempt(_participation, discipline, round, value);
+                request.Store();
 
                 if (!_disposeCts.IsCancellationRequested)
                 {
@@ -346,7 +487,8 @@
                 }
 
                 // Runs after this save in the lifter's queue, so it is not awaited here.
-                _ = EnqueueReadySaves(discipline);
+                target.EnqueueFollowing();
+                DropHiddenPlace();
                 ReportSaves();
                 await OnAttemptSaved.InvokeAsync(_participation);
                 StateHasChanged();
@@ -356,18 +498,14 @@
             // Nobody sees the field any more, so the log is the only trace of the lost value.
             if (_disposeCts.IsCancellationRequested)
             {
-                Logger.LogWarning(
-                    "The save of attempt {Discipline} {Round} of participation {ParticipationId} failed after its row was removed: {Failure}",
-                    discipline,
-                    round,
-                    _participation.ParticipationId,
-                    kind);
+                target.LogLost(kind);
                 return;
             }
 
             if (failure is not SaveFailure.Retrying || retry >= retries)
             {
                 slot.Failure = failure is SaveFailure.Retrying ? new SaveFailure.RetriesUsedUp() : failure;
+                DropHiddenPlace();
                 ReportSaves();
                 StateHasChanged();
                 return;
@@ -394,20 +532,17 @@
     }
 
     // No failure when the server saved the value; otherwise Kind names what went wrong, for the log. PUT and DELETE of
-    // one attempt give the same result when repeated, so a request that timed out after reaching the server is safe to
-    // send again. The request is not cancelled with the row: a save that has been sent finishes.
-    private async Task<(SaveFailure? Failure, string? Kind)> SendAsync(Discipline discipline, short round, AttemptValue? value)
+    // one attempt or place give the same result when repeated, so a request that timed out after reaching the server is
+    // safe to send again. The request is not cancelled with the row: a save that has been sent finishes.
+    private async Task<(SaveFailure? Failure, string? Kind)> SendAsync(SaveRequest request)
     {
-        string path = $"/meets/{_participation.MeetId}/participants/{_participation.ParticipationId}/attempts/{(int)discipline}/{round}";
         using CancellationTokenSource timeout = new(RequestTimeout);
         _sending++;
         ReportSaves();
 
         try
         {
-            using HttpResponseMessage response = value is { } attempt
-                ? await HttpClient.PutAsJsonAsync(path, new RecordAttemptCommand(attempt.Weight, attempt.Good), timeout.Token)
-                : await HttpClient.DeleteAsync(path, timeout.Token);
+            using HttpResponseMessage response = await request.Send(timeout.Token);
 
             if (response.IsSuccessStatusCode)
             {
@@ -461,9 +596,9 @@
         SaveTracker?.Report(
             this,
             new EntrySaveCounts(
-                Unsaved: _slots.Values.Count(s => !s.IsSaved),
+                Unsaved: _slots.Values.Count(s => !s.IsSaved) + (_place.IsSaved ? 0 : 1),
                 Sending: _sending,
-                RetriesUsedUp: _slots.Keys.Count(k => CanRetry(k.Item1, k.Item2))),
+                RetriesUsedUp: _slots.Keys.Count(k => CanRetry(k.Item1, k.Item2)) + (CanRetryPlace() ? 1 : 0)),
             RetryAsync);
 
     public async ValueTask DisposeAsync()
@@ -497,7 +632,7 @@
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JSDisconnectedException)
         {
-            // The saved attempt stands; place and total catch up on the next save.
+            // The saved value stands; place and total catch up on the next save.
         }
     }
 

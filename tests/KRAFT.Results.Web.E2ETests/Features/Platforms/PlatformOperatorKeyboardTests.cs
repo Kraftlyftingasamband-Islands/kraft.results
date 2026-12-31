@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
@@ -383,6 +384,34 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     }
 
     [Fact]
+    public async Task RackFields_KeepEveryDigit_WhenTheServersAnswersAreLate()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await DelayServerMessagesAsync(page, TimeSpan.FromMilliseconds(300));
+        await OpenPlatformAsync(page);
+        await page.Locator(".op-table .op-link").First.ClickAsync();
+        ILocator rack = page.Locator(".op-dialog-rack");
+        await rack.GetByLabel("Grein").SelectOptionAsync(nameof(Discipline.Bench));
+        ILocator height = rack.GetByLabel("Hæð");
+        ILocator safety = rack.GetByLabel("Öryggi");
+        ILocator blocks = rack.GetByLabel("Blokkir");
+        await Expect(blocks).ToBeVisibleAsync();
+
+        // Act: enough digits that the answers to the first ones arrive while the rest are typed.
+        await height.PressSequentiallyAsync("12345678", new LocatorPressSequentiallyOptions { Delay = 100 });
+        await safety.PressSequentiallyAsync("23456789", new LocatorPressSequentiallyOptions { Delay = 100 });
+        await blocks.PressSequentiallyAsync("34567891", new LocatorPressSequentiallyOptions { Delay = 100 });
+        await page.WaitForTimeoutAsync(1500);
+
+        // Assert
+        string[] typed = [await height.InputValueAsync(), await safety.InputValueAsync(), await blocks.InputValueAsync()];
+        typed.ShouldBe(["12345678", "23456789", "34567891"]);
+    }
+
+    [Fact]
     public async Task PositionKeys_DoNothing_WhileThePagesConnectionIsDown()
     {
         // Arrange
@@ -492,6 +521,29 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         }
 
         throw new TimeoutException("The position keys did not start.");
+    }
+
+    // Every message from the server reaches the page late, in the order it was sent.
+    private static Task DelayServerMessagesAsync(IPage page, TimeSpan delay) =>
+        page.RouteWebSocketAsync(new Regex("/_blazor"), socket =>
+        {
+            IWebSocketRoute server = socket.ConnectToServer();
+            Task previous = Task.CompletedTask;
+            server.OnMessage(frame => previous = SendLateAsync(socket, frame, previous, delay));
+        });
+
+    private static async Task SendLateAsync(IWebSocketRoute socket, IWebSocketFrame frame, Task previous, TimeSpan delay)
+    {
+        await Task.WhenAll(previous, Task.Delay(delay));
+
+        if (frame.Text is string text)
+        {
+            socket.Send(text);
+        }
+        else
+        {
+            socket.Send(frame.Binary!);
+        }
     }
 
     private static async Task BarReadyAsync(IPage page)

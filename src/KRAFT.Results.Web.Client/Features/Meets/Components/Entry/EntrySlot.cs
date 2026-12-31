@@ -1,22 +1,13 @@
 namespace KRAFT.Results.Web.Client.Features.Meets.Components.Entry;
 
 // One attempt field: what is typed in it and what the server last confirmed.
-internal sealed class EntrySlot
+internal sealed class EntrySlot : SaveSlot
 {
-    internal string Text { get; set; } = string.Empty;
-
     internal bool Good { get; set; } = true;
 
     internal AttemptValue? Saved { get; set; }
 
-    internal SaveFailure? Failure { get; set; }
-
-    // A failure only matters while the field still holds a value the server has not confirmed.
-    internal SaveFailure? UnsavedFailure => IsSaved ? null : Failure;
-
-    internal bool IsEmpty => string.IsNullOrWhiteSpace(Text);
-
-    internal bool IsSaved => TryGetValue(out AttemptValue? value) && value == Saved;
+    internal override bool IsSaved => TryGetValue(out AttemptValue? value) && value == Saved;
 
     // False when the text is not a weight; an empty field is the value null, which deletes the attempt.
     internal bool TryGetValue(out AttemptValue? value)

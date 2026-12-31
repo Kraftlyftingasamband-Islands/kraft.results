@@ -1083,6 +1083,359 @@ public sealed class EntryTableTests : IDisposable
         _changes.ShouldBe(0);
     }
 
+    [Fact]
+    public void ShowsThePlaceAsANumericField_WhenPlacesAreTyped()
+    {
+        // Act
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 1, total: 500m), Lifter(2, "Ari Arason")], hasTypedPlaces: true);
+
+        // Assert
+        IElement filled = PlaceField(cut);
+        filled.GetAttribute("inputmode").ShouldBe("numeric");
+        filled.GetAttribute("value").ShouldBe("1");
+        filled.GetAttribute("aria-label").ShouldBe("Jón Jónsson, sæti");
+        IElement empty = PlaceField(cut, participationId: 2);
+        empty.GetAttribute("value").ShouldBe(string.Empty);
+        empty.ClassList.ShouldContain("is-empty");
+        cut.FindAll(".medal-badge").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsNoPlaceField_WhenPlacesAreAutomatic()
+    {
+        // Act
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 1, total: 500m), Lifter(2, "Ari Arason", rank: 2, disqualified: true)]);
+
+        // Assert
+        cut.FindAll("input.place-input").ShouldBeEmpty();
+        cut.FindAll(".place-label").ShouldBeEmpty();
+        cut.FindAll(".entry-row").Select(r => r.QuerySelector(".entry-place")!.TextContent.Trim()).ShouldBe(["–", "1"]);
+        cut.FindAll(".medal-badge").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ShowsTheStoredPlace_WhenTheLifterIsDisqualifiedButNotOut()
+    {
+        // Act
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 7, disqualified: true)], hasTypedPlaces: true);
+
+        // Assert
+        PlaceField(cut).GetAttribute("value").ShouldBe("7");
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(-1, "")]
+    [InlineData(int.MaxValue - 1, "")]
+    [InlineData(int.MaxValue, "")]
+    [InlineData(99, "99")]
+    [InlineData(150, "150")]
+    public void ShowsAStoredPlaceWithoutAMessage_OrAnEmptyFieldWhenItIsNoPlace(int stored, string shown)
+    {
+        // Act
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: stored)], hasTypedPlaces: true);
+
+        // Assert
+        PlaceField(cut).GetAttribute("value").ShouldBe(shown);
+        cut.FindAll(".place-message").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowsADashAndNoField_WhenTheLifterIsOutAtAMeetWithTypedPlaces()
+    {
+        // Act
+        IRenderedComponent<EntryTable> cut = Render(
+            [Lifter(1, "Jón Jónsson", rank: 4, attempts: FailedSquats(3)), Lifter(2, "Þór Þórsson", rank: 5) with { BannedOnMeetDate = true }],
+            hasTypedPlaces: true);
+
+        // Assert
+        cut.FindAll("input.place-input").ShouldBeEmpty();
+        cut.FindAll(".entry-place").Select(c => c.LastChild!.TextContent.Trim()).ShouldBe(["–", "–"]);
+    }
+
+    [Fact]
+    public async Task ShowsTheStoredPlaceAgain_WhenAnAttemptOfALifterWhoIsOutIsCorrected()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 4, attempts: FailedSquats(3))], hasTypedPlaces: true);
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 3, "200", good: true);
+
+        // Assert
+        PlaceField(cut).GetAttribute("value").ShouldBe("4");
+    }
+
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("99", 99)]
+    [InlineData(" 07 ", 7)]
+    public async Task SavesThePlace_WhenItIsAWholeNumberFrom1To99(string typed, int saved)
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")], hasTypedPlaces: true);
+
+        // Act
+        await CommitPlaceAsync(cut, typed);
+
+        // Assert
+        _http.Writes.ShouldBe([$"PUT /meets/1/participants/1/place {saved}"]);
+        PlaceField(cut).GetAttribute("value").ShouldBe(saved.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        _savedLifters.ShouldHaveSingleItem().Rank.ShouldBe(saved);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task RemovesThePlace_WhenAFilledPlaceIsEmptied(string typed)
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 7)], hasTypedPlaces: true);
+
+        // Act
+        await CommitPlaceAsync(cut, typed);
+
+        // Assert
+        _http.Writes.ShouldBe(["DELETE /meets/1/participants/1/place"]);
+        PlaceField(cut).ClassList.ShouldContain("is-empty");
+        _savedLifters.ShouldHaveSingleItem().Rank.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("82,5")]
+    [InlineData("0")]
+    [InlineData("100")]
+    [InlineData("-5")]
+    [InlineData("+5")]
+    [InlineData("1a")]
+    [InlineData("99999999999999999999")]
+    public async Task ShowsInvalidPlaceMessageAndSendsNothing_WhenTheValueIsNoPlace(string typed)
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 7)], hasTypedPlaces: true);
+
+        // Act
+        await CommitPlaceAsync(cut, typed);
+
+        // Assert
+        _http.Writes.ShouldBeEmpty();
+        IElement field = PlaceField(cut);
+        field.GetAttribute("value").ShouldBe(typed);
+        field.GetAttribute("aria-invalid").ShouldBe("true");
+        field.ClassList.ShouldContain("is-invalid");
+        cut.Find($"#{field.GetAttribute("aria-describedby")}").TextContent.ShouldBe("Ekki gilt sæti");
+    }
+
+    [Theory]
+    [InlineData(7, "07")]
+    [InlineData(150, "150")]
+    public async Task SendsNothing_WhenTheNumberEqualsTheStoredPlace(int stored, string typed)
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: stored)], hasTypedPlaces: true);
+
+        // Act
+        await CommitPlaceAsync(cut, typed);
+
+        // Assert
+        _http.Writes.ShouldBeEmpty();
+        cut.FindAll(".place-message").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SendsThePlaceAfterTheAttemptBeforeIt_WhileTheAttemptWaitsForItsRetry()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")], hasTypedPlaces: true);
+        _http.FailNextWrites = 1;
+        _ = CommitAsync(cut, Discipline.Squat, 1, "200", good: true);
+        await WaitForRetryTimerAsync(cut);
+
+        // Act
+        await CommitPlaceAsync(cut, "7");
+        List<string> whileRetryWaits = [.. _http.Writes];
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        whileRetryWaits.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1 200 True"]);
+        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        [
+            "PUT /meets/1/participants/1/attempts/1/1 200 True",
+            "PUT /meets/1/participants/1/attempts/1/1 200 True",
+            "PUT /meets/1/participants/1/place 7",
+        ]));
+    }
+
+    [Fact]
+    public async Task MarksThePlaceUnsavedAndRetriesIt_WhenItsSaveFails()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")], hasTypedPlaces: true);
+        _http.FailNextWrites = 1;
+        _ = CommitPlaceAsync(cut, "7");
+        await WaitForRetryTimerAsync(cut);
+        await cut.WaitForAssertionAsync(() => PlaceField(cut).GetAttribute("data-unsaved").ShouldBe("Ekki vistað enn"));
+        PlaceField(cut).ClassList.ShouldContain("is-unsaved");
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => PlaceField(cut).ClassList.ShouldNotContain("is-unsaved"));
+        _http.Writes.ShouldBe(["PUT /meets/1/participants/1/place 7", "PUT /meets/1/participants/1/place 7"]);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Conflict)]
+    public async Task ShowsGeneralMessageUnderThePlaceAndDoesNotRetry_WhenTheServerRefusesIt(HttpStatusCode status)
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")], hasTypedPlaces: true);
+        _http.WriteStatus = status;
+
+        // Act
+        await CommitPlaceAsync(cut, "7");
+
+        // Assert
+        IElement field = PlaceField(cut);
+        cut.Find($"#{field.GetAttribute("aria-describedby")}").TextContent.ShouldBe("Villa kom upp. Reyndu aftur síðar.");
+        field.ClassList.ShouldContain("is-unsaved");
+        _http.Writes.Count.ShouldBe(1);
+        _time.ActiveTimerCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ShowsNoMessageUnderThePlace_WhenTheSessionHasExpired()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")], hasTypedPlaces: true);
+        _http.WriteStatus = HttpStatusCode.Unauthorized;
+
+        // Act
+        await CommitPlaceAsync(cut, "7");
+
+        // Assert
+        cut.FindAll(".place-message").ShouldBeEmpty();
+        PlaceField(cut).ClassList.ShouldContain("is-unsaved");
+        _time.ActiveTimerCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task KeepsTheUnsavedPlace_WhenTheLifterIsReloadedAfterAnAttemptIsSaved()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 7)], hasTypedPlaces: true);
+        await CommitPlaceAsync(cut, "82,5");
+        _http.Refreshed = Lifter(1, "Jón Jónsson", rank: 7, attempts: SavedSquats(200m));
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 1, "200", good: true);
+        cut.Render(p => p.Add(c => c.Participations, [_savedLifters.ShouldHaveSingleItem()]));
+
+        // Assert
+        PlaceField(cut).GetAttribute("value").ShouldBe("82,5");
+    }
+
+    [Fact]
+    public async Task ShowsTheReloadedPlace_WhenThePlaceHasNoChangeToSave()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 7)], hasTypedPlaces: true);
+
+        // Act
+        cut.Render(p => p.Add(c => c.Participations, [Lifter(1, "Jón Jónsson", rank: 8)]));
+
+        // Assert
+        PlaceField(cut).GetAttribute("value").ShouldBe("8");
+        await CommitPlaceAsync(cut, "8");
+        _http.Writes.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SendsTheOldPlaceAgain_WhenItIsTypedBackWhileAnotherPlaceIsOnItsWay()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 7)], hasTypedPlaces: true);
+        TaskCompletionSource answer = HoldNextWrite();
+        Task first = CommitPlaceAsync(cut, "8");
+        await CommitPlaceAsync(cut, "7");
+
+        // Act
+        answer.SetResult();
+        await first;
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        [
+            "PUT /meets/1/participants/1/place 8",
+            "PUT /meets/1/participants/1/place 7",
+        ]));
+    }
+
+    [Fact]
+    public async Task StillSendsAValidPlace_WhenTheLifterGoesOutBeforeItIsSaved()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: FailedSquats(2))], hasTypedPlaces: true);
+        TaskCompletionSource answer = HoldNextWrite();
+        Task attempt = CommitAsync(cut, Discipline.Squat, 3, "200", good: false);
+        await CommitPlaceAsync(cut, "7");
+
+        // Act
+        answer.SetResult();
+        await attempt;
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => _http.Writes[^1].ShouldBe("PUT /meets/1/participants/1/place 7"));
+        cut.FindAll("input.place-input").ShouldBeEmpty();
+        await cut.WaitForAssertionAsync(() => _savedLifters[^1].Rank.ShouldBe(7));
+    }
+
+    [Theory]
+    [InlineData("abc", HttpStatusCode.NoContent)]
+    [InlineData("8", HttpStatusCode.Conflict)]
+    public async Task GoesBackToTheStoredPlace_WhenTheLifterGoesOutWithAPlaceThatCannotBeSaved(string typed, HttpStatusCode placeStatus)
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", rank: 4, attempts: FailedSquats(2))], hasTypedPlaces: true);
+        _http.WriteStatus = placeStatus;
+        await CommitPlaceAsync(cut, typed);
+        _http.WriteStatus = HttpStatusCode.NoContent;
+        await CommitAsync(cut, Discipline.Squat, 3, "200", good: false);
+        cut.FindAll("input.place-input").ShouldBeEmpty();
+
+        // Act
+        await CommitAsync(cut, Discipline.Squat, 3, "200", good: true);
+
+        // Assert
+        PlaceField(cut).GetAttribute("value").ShouldBe("4");
+        cut.FindAll(".place-message").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task LogsTheLostPlace_WhenTheTableIsRemovedBeforeTheServerRefusesIt()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(5, "Jón Jónsson")], hasTypedPlaces: true);
+        TaskCompletionSource answer = HoldNextWrite();
+        _http.WriteStatus = HttpStatusCode.Conflict;
+        Task commit = CommitPlaceAsync(cut, "7", participationId: 5);
+        Task disposal = _context.DisposeComponentsAsync();
+
+        // Act
+        answer.SetResult();
+        await commit;
+        await disposal;
+
+        // Assert
+        (LogLevel level, Dictionary<string, object?> values) = _logger.Entries.ShouldHaveSingleItem();
+        level.ShouldBe(LogLevel.Warning);
+        values["ParticipationId"].ShouldBe(5);
+        values["Failure"].ShouldBe("409");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -1096,6 +1449,16 @@ public sealed class EntryTableTests : IDisposable
     private static Task CommitAsync(IRenderedComponent<EntryTable> cut, Discipline discipline, int round, string value, bool good, int participationId = 1) =>
         cut.InvokeAsync(() => Field(cut, discipline, round, participationId)
             .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value, Good = good }));
+
+    private static IElement PlaceField(IRenderedComponent<EntryTable> cut, int participationId = 1) =>
+        cut.Find($"#place-{participationId}");
+
+    private static Task CommitPlaceAsync(IRenderedComponent<EntryTable> cut, string value, int participationId = 1) =>
+        cut.InvokeAsync(() => PlaceField(cut, participationId)
+            .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value }));
+
+    private static IEnumerable<MeetAttempt> FailedSquats(int rounds) =>
+        Enumerable.Range(1, rounds).Select(r => new MeetAttempt(Discipline.Squat, (short)r, 200m, false));
 
     private static IEnumerable<MeetAttempt> SavedSquats(params decimal[] weights) =>
         weights.Select((w, i) => new MeetAttempt(Discipline.Squat, (short)(i + 1), w, true));
@@ -1151,11 +1514,13 @@ public sealed class EntryTableTests : IDisposable
     private IRenderedComponent<EntryTable> Render(
         List<MeetParticipation> lifters,
         bool isInternational = false,
-        IReadOnlyList<Discipline>? disciplines = null) =>
+        IReadOnlyList<Discipline>? disciplines = null,
+        bool hasTypedPlaces = false) =>
         _context.Render<EntryTable>(p => p
             .Add(c => c.Participations, lifters)
             .Add(c => c.Disciplines, disciplines ?? Powerlifting)
             .Add(c => c.IsInternational, isInternational)
+            .Add(c => c.HasTypedPlaces, hasTypedPlaces)
             .Add(c => c.OnParticipantChanged, () => _changes++)
             .Add(c => c.OnAttemptSaved, _savedLifters.Add));
 
@@ -1219,6 +1584,11 @@ public sealed class EntryTableTests : IDisposable
             {
                 RecordAttemptCommand? command = await request.Content.ReadFromJsonAsync<RecordAttemptCommand>(cancellationToken);
                 body = $" {command!.Weight.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} {command.Good}";
+            }
+            else if (request.Content is not null && path.EndsWith("/place", StringComparison.Ordinal))
+            {
+                SetPlaceCommand? command = await request.Content.ReadFromJsonAsync<SetPlaceCommand>(cancellationToken);
+                body = $" {command!.Place}";
             }
 
             Writes.Add($"{request.Method} {path}{body}");

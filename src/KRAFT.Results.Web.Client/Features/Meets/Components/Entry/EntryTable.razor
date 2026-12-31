@@ -1,7 +1,7 @@
 @using KRAFT.Results.Contracts
 @using KRAFT.Results.Contracts.Meets
 
-<table class="entry-table">
+<table class="entry-table @(HasTypedPlaces ? "has-typed-places" : null)">
     <colgroup>
         <col class="entry-col-class" />
         <col class="entry-col-place" />
@@ -40,6 +40,7 @@
                           Participation="lifter"
                           Disciplines="Disciplines"
                           IsInternational="IsInternational"
+                          HasTypedPlaces="HasTypedPlaces"
                           WeightClass="@weightClass"
                           Highlighted="@(lifter.ParticipationId == HighlightedParticipationId)"
                           ClassRowCount="@(i == 0 ? lifters.Count : 0)"
@@ -61,6 +62,10 @@
 
     [Parameter]
     public bool IsInternational { get; init; }
+
+    // At a meet without automatic places the admin types them.
+    [Parameter]
+    public bool HasTypedPlaces { get; init; }
 
     [Parameter]
     public int? HighlightedParticipationId { get; init; }

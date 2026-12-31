@@ -95,6 +95,7 @@
                         <EntryTable Participations="group"
                                     Disciplines="Disciplines"
                                     IsInternational="Meet?.IsInternational ?? false"
+                                    HasTypedPlaces="HasTypedPlaces"
                                     HighlightedParticipationId="_highlightedId"
                                     OnParticipantChanged="ReloadParticipations"
                                     OnAttemptSaved="OnAttemptSaved" />
@@ -120,8 +121,8 @@
     private HashSet<int>? _blankSnapshot;
     private int? _highlightedId;
 
-    // Where the cursor goes once the page has rendered: a lifter's attempts, or back to the search.
-    private int? _focusAttemptsOf;
+    // Where the cursor goes once the page has rendered: a lifter's fields, or back to the search.
+    private int? _focusFieldsOf;
     private bool _focusSearch;
 
     [Parameter]
@@ -142,9 +143,10 @@
         ? Participations
         : Participations.Where(p => _blankSnapshot.Contains(p.ParticipationId));
 
+    private bool HasTypedPlaces => Meet is { CalculatePlaces: false };
+
     private bool IsComplete(MeetParticipation participation) =>
-        Disciplines.All(d => Enumerable.Range(1, 3).All(r =>
-            participation.Attempts.Any(a => a.Discipline == d && a.Round == r && a.Weight > 0)));
+        LifterStatus.IsComplete(participation, Disciplines, HasTypedPlaces);
 
     private void ToggleBlankFilter() =>
         _blankSnapshot = _blankSnapshot is null
@@ -159,7 +161,7 @@
         // Without the reload the new lifter has no fields to go to.
         if (reloaded)
         {
-            _focusAttemptsOf = participationId;
+            _focusFieldsOf = participationId;
         }
         else
         {
@@ -167,11 +169,11 @@
         }
     }
 
-    // The lifter is in the meet already: nothing is sent, the cursor goes to their attempts, shown even under the filter.
+    // The lifter is in the meet already: nothing is sent, the cursor goes to their fields, shown even under the filter.
     private void OnParticipantPicked(int participationId)
     {
         _blankSnapshot?.Add(participationId);
-        _focusAttemptsOf = participationId;
+        _focusFieldsOf = participationId;
     }
 
     // "Bíða vigtunar" moves the cursor itself, to the next lifter waiting.
@@ -183,9 +185,9 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_focusAttemptsOf is int participationId)
+        if (_focusFieldsOf is int participationId)
         {
-            _focusAttemptsOf = null;
+            _focusFieldsOf = null;
             await JS.InvokeVoidAsync("Kraftresults.focusAttempt", participationId);
         }
 
