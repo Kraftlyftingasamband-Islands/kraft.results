@@ -85,5 +85,12 @@ The tests for the shell scripts in the repository root are in `tests/scripts`. R
 - `curl-failure`: the exit status and error text `curl` fails with.
 - `during-curl`: commands to run while `curl` is called, for something that changes during the call.
 - `platform-running`: when it exists, `docker exec` answers that a platform is running at a meet.
+- `health-before-build`, `health-after-deploy`, `health-after-rollback`: the health `docker inspect` answers in that phase, `healthy` without the file. The phase follows from the `docker-compose up` calls recorded so far, so call `forget_stub_calls` between two deploys in one test.
+- `missing-<container>`: when it exists, `docker inspect` answers that there is no such container. A container that exists has the image id `sha256:running-<container>` and the Compose tag `host_api` or `host_web`.
+- `tag-failure`: the image name that `docker tag` fails to create.
+- `build-failure`, `up-failure`, `rollback-up-failure`: when it exists, that `docker-compose` call fails. The rollback's `up` is the one with `--no-build`.
+- `during-up`: commands to run while `docker-compose up` is called.
+
+`docker-compose -f <file>` copies the file to `$STUB_STATE/rollback-compose-file`, because `deploy.sh` removes it afterwards.
 
 `uninstall_command curl` takes a command off `PATH`, to test a machine without it. A new stub is a file in `stubs/` that sources `$STUB_STATE/record.sh`.

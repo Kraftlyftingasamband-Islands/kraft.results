@@ -20,6 +20,7 @@ cd "$(dirname "$0")"
 
 GITHUB_REPO="Kraftlyftingasamband-Islands/kraft.results"
 DEPLOYED_COMMIT_FILE=".last-deployed-commit"
+FAILED_COMMIT_FILE=".failed-commit"
 MIN_FREE_MB=5000
 
 docker_free_mb() {
@@ -43,6 +44,7 @@ ensure_build_space() {
 }
 
 API_CONTAINER="kraft-api"
+WEB_CONTAINER="kraft-web"
 HEALTH_WAIT_SECONDS=300
 HEALTH_POLL_SECONDS=5
 
@@ -55,6 +57,7 @@ last_health_check() {
     docker inspect -f '{{if .State.Health}}{{range .State.Health.Log}}{{.End}} exit {{.ExitCode}} {{json .Output}}{{"\n"}}{{end}}{{end}}' "$API_CONTAINER" 2>/dev/null | grep -v '^$' | tail -n 1 || true
 }
 
+# The first argument starts the message for an API that does not turn healthy.
 wait_for_healthy_api() {
     local waited=0
     local status
@@ -66,10 +69,89 @@ wait_for_healthy_api() {
     done
 
     if [ "$status" != "healthy" ]; then
-        echo "$(date): Deploy failed, $API_CONTAINER is ${status:-unknown} after $((HEALTH_WAIT_SECONDS / 60)) minutes" >&2
+        echo "$(date): $1, $API_CONTAINER is ${status:-unknown} after $((HEALTH_WAIT_SECONDS / 60)) minutes" >&2
         last_health_check | sed 's/^/Last health check: /' >&2
         return 1
     fi
+}
+
+MIGRATIONS_DIR="src/KRAFT.Results.WebApi/Migrations"
+ROLLBACK_COMPOSE_FILE=".rollback-compose.yml"
+ROLLBACK_BLOCKERS=()
+declare -A COMPOSE_TAGS
+
+# A build moves the Compose tag to the new image, and the prune after a deploy removes images without a tag.
+keep_previous_image() {
+    local container=$1
+    local image_id compose_tag
+    read -r image_id compose_tag < <(docker inspect --type container -f '{{.Image}} {{.Config.Image}}' "$container" 2>/dev/null) || true
+    if [ -z "$image_id" ]; then
+        ROLLBACK_BLOCKERS+=("$container did not exist before the build")
+    elif ! docker tag "$image_id" "$container:previous"; then
+        ROLLBACK_BLOCKERS+=("the image of $container could not be tagged as $container:previous")
+    fi
+    COMPOSE_TAGS[$container]=$compose_tag
+}
+
+# Compares with the files in the checkout, because those are what the images are built from. Untracked files include
+# ignored ones for the same reason. A missing folder has moved, and comparing its old path would find no difference.
+migrations_unchanged_since() {
+    local untracked
+    [ -d "$MIGRATIONS_DIR" ] &&
+        git diff --quiet "$1" -- "$MIGRATIONS_DIR" &&
+        untracked=$(git ls-files --others -- "$MIGRATIONS_DIR") &&
+        [ -z "$untracked" ]
+}
+
+# Has to run before the build. Fills ROLLBACK_BLOCKERS with every reason why the running version cannot be started again.
+keep_previous_version() {
+    if [ "$(api_health)" != "healthy" ]; then
+        ROLLBACK_BLOCKERS+=("$API_CONTAINER was not healthy before the build")
+    fi
+    keep_previous_image "$API_CONTAINER"
+    keep_previous_image "$WEB_CONTAINER"
+
+    if ! git cat-file -e "$DEPLOYED^{commit}" 2>/dev/null; then
+        ROLLBACK_BLOCKERS+=("$DEPLOYED_COMMIT_FILE names no commit in the checkout")
+    elif ! migrations_unchanged_since "$DEPLOYED"; then
+        ROLLBACK_BLOCKERS+=("$MIGRATIONS_DIR is not the same as in commit $DEPLOYED")
+    fi
+}
+
+# The steps are chained because "set -e" has no effect in a function called from an "if".
+start_previous_version() {
+    trap 'rm -f "$ROLLBACK_COMPOSE_FILE"' EXIT
+    git show "$DEPLOYED:docker-compose.yml" > "$ROLLBACK_COMPOSE_FILE" &&
+        docker tag "$API_CONTAINER:previous" "${COMPOSE_TAGS[$API_CONTAINER]}" &&
+        docker tag "$WEB_CONTAINER:previous" "${COMPOSE_TAGS[$WEB_CONTAINER]}" &&
+        $COMPOSE -f "$ROLLBACK_COMPOSE_FILE" --project-directory . up -d --no-build api web
+}
+
+# Takes the commit that failed. An older build is not known to work with a newer schema, so a deploy that changes the
+# migrations is never rolled back.
+roll_back() {
+    if [ "${#ROLLBACK_BLOCKERS[@]}" -gt 0 ]; then
+        printf 'No rollback: %s\n' "${ROLLBACK_BLOCKERS[@]}" >&2
+        return
+    fi
+
+    echo "$(date): Starting the previous version again..." >&2
+    if ! start_previous_version; then
+        echo "$(date): Rollback failed, the previous version could not be started" >&2
+        return
+    fi
+    if wait_for_healthy_api "Rollback failed"; then
+        echo "$1" > "$FAILED_COMMIT_FILE"
+        echo "$(date): Commit $1 failed, commit $DEPLOYED is running again" >&2
+    fi
+}
+
+start_new_version() {
+    if ! $COMPOSE up -d api web; then
+        echo "$(date): Deploy failed, the containers could not be started" >&2
+        return 1
+    fi
+    wait_for_healthy_api "Deploy failed"
 }
 
 # A restart freezes every screen at the venue for a moment, so the automatic deploy waits while a meet is being run.
@@ -99,16 +181,21 @@ build_check_passed() {
     fi
 }
 
+DEPLOYED=$(cat "$DEPLOYED_COMMIT_FILE" 2>/dev/null || true)
+
 if [ "$1" = "--build" ]; then
     ensure_build_space
+    COMMIT=$(git rev-parse HEAD)
+    keep_previous_version
     echo "$(date): Building and starting containers..."
     $COMPOSE build api
     $COMPOSE build web
-    $COMPOSE up -d api web
-    if ! wait_for_healthy_api; then
+    if ! start_new_version; then
+        roll_back "$COMMIT"
         exit 1
     fi
-    git rev-parse HEAD > "$DEPLOYED_COMMIT_FILE"
+    echo "$COMMIT" > "$DEPLOYED_COMMIT_FILE"
+    rm -f "$FAILED_COMMIT_FILE"
     docker image prune -f > /dev/null
     docker builder prune -af > /dev/null || true
     echo "$(date): Deploy complete"
@@ -116,7 +203,10 @@ if [ "$1" = "--build" ]; then
 fi
 git fetch origin main
 REMOTE=$(git rev-parse origin/main)
-DEPLOYED=$(cat "$DEPLOYED_COMMIT_FILE" 2>/dev/null || true)
+if [ "$(cat "$FAILED_COMMIT_FILE" 2>/dev/null || true)" = "$REMOTE" ]; then
+    echo "$(date): Commit $REMOTE failed to deploy and was rolled back, waiting for a newer commit (run deploy.sh --build to deploy anyway)"
+    exit 0
+fi
 if [ "$DEPLOYED" != "$REMOTE" ]; then
     if platform_running; then
         echo "$(date): A platform is running at a meet, waiting with the deploy (run deploy.sh --build to deploy anyway)"
@@ -135,6 +225,6 @@ if [ "$DEPLOYED" != "$REMOTE" ]; then
     esac
     echo "$(date): Changes detected, deploying..."
     git reset --hard "$REMOTE"
-    git clean -fd -e "$DEPLOYED_COMMIT_FILE"
+    git clean -fd -e "$DEPLOYED_COMMIT_FILE" -e "$FAILED_COMMIT_FILE"
     exec "$0" --build
 fi

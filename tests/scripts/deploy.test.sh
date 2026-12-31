@@ -5,6 +5,8 @@
 # commit 4c732c66941a48d99a73108d24bb7af1868d2a90 and cancelled from 75ff631951f679ce9fc7d3f3a0cfa546a62a1de3.
 # failure-and-success joins two of them. none is the answer for actions/checkout with a check_name no check has.
 
+MIGRATIONS="src/KRAFT.Results.WebApi/Migrations"
+
 # The deployed checkout is $HOST, and new commits reach its origin through $AUTHOR.
 set_up_deployed_host() {
     create_temp_dir
@@ -19,6 +21,9 @@ set_up_deployed_host() {
     git -C "$AUTHOR" remote add origin "$TEST_DIR/origin.git"
     cp "$REPO_DIR/deploy.sh" "$AUTHOR/deploy.sh"
     chmod +x "$AUTHOR/deploy.sh"
+    echo "compose file of first" > "$AUTHOR/docker-compose.yml"
+    mkdir -p "$AUTHOR/$MIGRATIONS"
+    echo "first migration" > "$AUTHOR/$MIGRATIONS/First.cs"
     push_commit first
     git clone -q "$TEST_DIR/origin.git" "$HOST"
 
@@ -45,13 +50,23 @@ fail_build_check() {
     echo "$1" > "$STUB_STATE/curl-failure"
 }
 
-# Sets STDOUT and STDERR. The script must exit 0.
-run_deploy() {
+# Sets STDOUT and STDERR. The script must exit with the status given first.
+run_deploy_expecting() {
+    local expected=$1
     local status=0
+    shift
     "$HOST/deploy.sh" "$@" > "$TEST_DIR/stdout" 2> "$TEST_DIR/stderr" || status=$?
     STDOUT=$(cat "$TEST_DIR/stdout")
     STDERR=$(cat "$TEST_DIR/stderr")
-    assert_equal 0 "$status" "Exit status of deploy.sh with output '$STDOUT $STDERR'"
+    assert_equal "$expected" "$status" "Exit status of deploy.sh with output '$STDOUT $STDERR'"
+}
+
+run_deploy() {
+    run_deploy_expecting 0 "$@"
+}
+
+run_failing_deploy() {
+    run_deploy_expecting 1 "$@"
 }
 
 deployed_commit() {
@@ -265,4 +280,368 @@ test_build_option_deploys_the_checkout_without_asking_github() {
 
     assert_deployed "$PUSHED_SHA"
     assert_github_not_asked
+}
+
+# Pushes a commit whose build check succeeded, with a compose file of its own.
+push_deployable_commit() {
+    echo "compose file of $1" > "$AUTHOR/docker-compose.yml"
+    push_commit "$1"
+    answer_build_check "$PUSHED_SHA" success
+}
+
+answer_health() {
+    echo "$2" > "$STUB_STATE/health-$1"
+}
+
+# Leaves the host on the first commit with the second one, PUSHED_SHA, marked as failed.
+set_up_rolled_back_host() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_health after-deploy unhealthy
+    run_failing_deploy
+    assert_equal "$PUSHED_SHA" "$(failed_commit)" "Commit marked as failed by the setup"
+    rm "$STUB_STATE/health-after-deploy"
+    forget_stub_calls
+}
+
+failed_commit() {
+    cat "$HOST/.failed-commit"
+}
+
+compose_changes() {
+    stub_calls docker-compose | grep -v ' version$' || true
+}
+
+ROLLBACK_UP="docker-compose -f .rollback-compose.yml --project-directory . up -d --no-build api web"
+
+# The images are tagged before the build and tagged back before the previous version starts.
+assert_previous_version_started() {
+    local expected="docker tag sha256:running-kraft-api kraft-api:previous
+docker tag sha256:running-kraft-web kraft-web:previous
+docker-compose build api
+docker-compose build web
+docker-compose up -d api web
+docker tag kraft-api:previous host_api
+docker tag kraft-web:previous host_web
+$ROLLBACK_UP"
+    assert_equal "$expected" "$(grep -E '^docker tag |^docker-compose .*(build|up) ' "$STUB_STATE/calls")" \
+        "Images and containers changed"
+    assert_equal "compose file of first" "$(cat "$STUB_STATE/rollback-compose-file")" "Compose file of the rollback"
+}
+
+assert_rolled_back() {
+    assert_previous_version_started
+    assert_equal "$DEPLOYED_SHA" "$(deployed_commit)" "Last deployed commit"
+    assert_equal "$PUSHED_SHA" "$(failed_commit)" "Failed commit"
+    assert_contains "$STDERR" "Commit $PUSHED_SHA failed, commit $DEPLOYED_SHA is running again"
+    assert_no_rollback_file_left
+}
+
+assert_rollback_failed() {
+    assert_contains "$STDERR" "Rollback failed"
+    [[ "$STDERR" != *"is running again"* ]] || fail "The rollback was reported as done: $STDERR"
+    assert_equal "$DEPLOYED_SHA" "$(deployed_commit)" "Last deployed commit"
+    assert_not_marked_as_failed
+    assert_no_rollback_file_left
+}
+
+assert_no_rollback_file_left() {
+    [ ! -e "$HOST/.rollback-compose.yml" ] || fail "The temporary compose file was left behind"
+}
+
+assert_not_marked_as_failed() {
+    [ ! -e "$HOST/.failed-commit" ] || fail "The commit was marked as failed"
+}
+
+# Expects the given reasons and no others.
+assert_not_rolled_back() {
+    local expected
+    expected=$(printf '%s\n' "$@")
+    assert_equal "$expected" "$(sed -n 's/^No rollback: //p' "$TEST_DIR/stderr")" "Reasons for no rollback"
+    assert_equal "docker-compose up -d api web" "$(compose_changes | grep ' up ')" "Containers started"
+    assert_equal "$DEPLOYED_SHA" "$(deployed_commit)" "Last deployed commit"
+    assert_not_marked_as_failed
+}
+
+run_unhealthy_deploy() {
+    answer_health after-deploy unhealthy
+    run_failing_deploy "$@"
+}
+
+test_unhealthy_deploy_starts_the_previous_images_with_their_compose_file() {
+    set_up_deployed_host
+    push_deployable_commit second
+
+    run_unhealthy_deploy
+
+    assert_rolled_back
+    assert_contains "$STDERR" "Deploy failed, kraft-api is unhealthy after 5 minutes"
+    assert_equal 60 "$(stub_calls sleep | wc -l)" "Polls before the rollback"
+}
+
+test_failing_up_starts_the_previous_version() {
+    set_up_deployed_host
+    push_deployable_commit second
+    touch "$STUB_STATE/up-failure"
+
+    run_failing_deploy
+
+    assert_rolled_back
+    assert_contains "$STDERR" "Deploy failed, the containers could not be started"
+    assert_equal "" "$(stub_calls sleep)" "Polls for a version that did not start"
+}
+
+test_changed_migration_prevents_the_rollback() {
+    set_up_deployed_host
+    echo "second migration" > "$AUTHOR/$MIGRATIONS/Second.cs"
+    push_deployable_commit second
+
+    run_unhealthy_deploy
+
+    assert_not_rolled_back "$MIGRATIONS is not the same as in commit $DEPLOYED_SHA"
+}
+
+test_uncommitted_migration_change_prevents_the_rollback() {
+    set_up_deployed_host
+    echo "edited" > "$HOST/$MIGRATIONS/First.cs"
+
+    run_unhealthy_deploy --build
+
+    assert_not_rolled_back "$MIGRATIONS is not the same as in commit $DEPLOYED_SHA"
+}
+
+test_untracked_migration_prevents_the_rollback() {
+    set_up_deployed_host
+    echo "untracked" > "$HOST/$MIGRATIONS/Untracked.cs"
+
+    run_unhealthy_deploy --build
+
+    assert_not_rolled_back "$MIGRATIONS is not the same as in commit $DEPLOYED_SHA"
+}
+
+test_moved_migrations_folder_prevents_the_rollback() {
+    set_up_deployed_host
+    git -C "$AUTHOR" mv "$MIGRATIONS" "src/Moved"
+    push_deployable_commit second
+    run_deploy
+    DEPLOYED_SHA=$PUSHED_SHA
+    push_deployable_commit third
+    forget_stub_calls
+
+    run_unhealthy_deploy
+
+    assert_not_rolled_back "$MIGRATIONS is not the same as in commit $DEPLOYED_SHA"
+}
+
+test_unhealthy_api_before_the_build_prevents_the_rollback() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_health before-build unhealthy
+
+    run_unhealthy_deploy
+
+    assert_not_rolled_back "kraft-api was not healthy before the build"
+    assert_contains "$(stub_calls docker)" "docker tag sha256:running-kraft-api kraft-api:previous"
+}
+
+test_missing_web_before_the_build_prevents_the_rollback() {
+    set_up_deployed_host
+    push_deployable_commit second
+    touch "$STUB_STATE/missing-kraft-web"
+
+    run_unhealthy_deploy
+
+    assert_not_rolled_back "kraft-web did not exist before the build"
+}
+
+test_image_that_cannot_be_kept_prevents_the_rollback() {
+    set_up_deployed_host
+    push_deployable_commit second
+    echo "kraft-web:previous" > "$STUB_STATE/tag-failure"
+
+    run_unhealthy_deploy
+
+    assert_not_rolled_back "the image of kraft-web could not be tagged as kraft-web:previous"
+}
+
+test_missing_deployed_commit_prevents_the_rollback() {
+    set_up_deployed_host
+    push_deployable_commit second
+    rm "$HOST/.last-deployed-commit"
+
+    run_unhealthy_deploy
+
+    assert_contains "$STDERR" "No rollback: .last-deployed-commit names no commit in the checkout"
+    assert_equal "docker-compose up -d api web" "$(compose_changes | grep ' up ')" "Containers started"
+    [ ! -e "$HOST/.last-deployed-commit" ] || fail "A deploy was recorded"
+    assert_not_marked_as_failed
+}
+
+test_every_missing_rollback_condition_is_named() {
+    set_up_deployed_host
+    push_deployable_commit second
+    DEPLOYED_SHA=1111111111111111111111111111111111111111
+    echo "$DEPLOYED_SHA" > "$HOST/.last-deployed-commit"
+    answer_health before-build unhealthy
+    touch "$STUB_STATE/missing-kraft-web"
+
+    run_unhealthy_deploy
+
+    assert_not_rolled_back \
+        "kraft-api was not healthy before the build" \
+        "kraft-web did not exist before the build" \
+        ".last-deployed-commit names no commit in the checkout"
+}
+
+test_rollback_that_does_not_turn_healthy_is_tried_again() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_health after-rollback unhealthy
+
+    run_unhealthy_deploy
+
+    assert_previous_version_started
+    assert_rollback_failed
+    assert_contains "$STDERR" "Rollback failed, kraft-api is unhealthy after 5 minutes"
+    assert_equal 120 "$(stub_calls sleep | wc -l)" "Polls for both versions"
+
+    forget_stub_calls
+    rm "$STUB_STATE"/health-*
+    run_deploy
+    assert_deployed "$PUSHED_SHA"
+}
+
+test_failing_up_of_the_rollback_fails_it_without_a_wait() {
+    set_up_deployed_host
+    push_deployable_commit second
+    touch "$STUB_STATE/up-failure" "$STUB_STATE/rollback-up-failure"
+
+    run_failing_deploy
+
+    assert_previous_version_started
+    assert_rollback_failed
+    assert_equal "" "$(stub_calls sleep)" "Polls for a version that did not start"
+}
+
+test_failing_tag_fails_the_rollback_before_containers_start() {
+    set_up_deployed_host
+    push_deployable_commit second
+    echo "host_api" > "$STUB_STATE/tag-failure"
+
+    run_unhealthy_deploy
+
+    assert_rollback_failed
+    assert_equal "docker-compose up -d api web" "$(compose_changes | grep ' up ')" "Containers started"
+}
+
+test_missing_previous_compose_file_fails_the_rollback_before_containers_start() {
+    set_up_deployed_host
+    git -C "$AUTHOR" rm -q docker-compose.yml
+    push_commit second
+    git -C "$HOST" pull -q origin main
+    run_deploy --build
+    DEPLOYED_SHA=$PUSHED_SHA
+    push_deployable_commit third
+    forget_stub_calls
+
+    run_unhealthy_deploy
+
+    assert_rollback_failed
+    assert_equal "docker-compose up -d api web" "$(compose_changes | grep ' up ')" "Containers started"
+}
+
+test_failed_build_starts_no_rollback() {
+    set_up_deployed_host
+    push_deployable_commit second
+    touch "$STUB_STATE/build-failure"
+
+    run_failing_deploy
+
+    assert_equal "docker-compose build api" "$(compose_changes)" "Compose calls that change something"
+    assert_equal "$DEPLOYED_SHA" "$(deployed_commit)" "Last deployed commit"
+    assert_not_marked_as_failed
+}
+
+test_first_deploy_works_without_containers() {
+    set_up_deployed_host
+    push_deployable_commit second
+    rm "$HOST/.last-deployed-commit"
+    touch "$STUB_STATE/missing-kraft-api" "$STUB_STATE/missing-kraft-web"
+    # The containers exist once they are started.
+    cat > "$STUB_STATE/during-up" <<HOOK
+rm "$STUB_STATE/missing-kraft-api" "$STUB_STATE/missing-kraft-web"
+HOOK
+
+    run_deploy
+
+    assert_deployed "$PUSHED_SHA"
+    assert_equal "" "$(stub_calls 'docker tag')" "Images tagged"
+}
+
+test_scheduled_run_skips_the_failed_commit() {
+    set_up_rolled_back_host
+    touch "$HOST/untracked"
+
+    run_deploy
+
+    assert_equal 1 "$(wc -l < "$TEST_DIR/stdout")" "Lines printed"
+    assert_contains "$STDOUT" "Commit $PUSHED_SHA failed to deploy"
+    assert_contains "$STDOUT" "deploy.sh --build"
+    assert_equal "" "$(compose_changes)" "Compose calls that change something"
+    assert_equal "" "$(stub_calls docker)" "Docker calls"
+    assert_github_not_asked
+    assert_equal "$DEPLOYED_SHA" "$(deployed_commit)" "Last deployed commit"
+    assert_equal "$PUSHED_SHA" "$(failed_commit)" "Failed commit"
+    [ -e "$HOST/untracked" ] || fail "The checkout was cleaned"
+}
+
+test_scheduled_run_names_the_failed_commit_when_it_is_also_the_deployed_one() {
+    set_up_deployed_host
+    run_unhealthy_deploy --build
+    forget_stub_calls
+
+    run_deploy
+
+    assert_contains "$STDOUT" "Commit $DEPLOYED_SHA failed to deploy"
+    assert_equal "" "$(compose_changes)" "Compose calls that change something"
+}
+
+test_newer_commit_is_deployed_after_a_failed_one() {
+    set_up_rolled_back_host
+    push_deployable_commit third
+
+    run_deploy
+
+    assert_deployed "$PUSHED_SHA"
+    assert_not_marked_as_failed
+}
+
+test_failed_commit_is_kept_when_the_build_of_a_newer_one_fails() {
+    set_up_rolled_back_host
+    local failed=$PUSHED_SHA
+    push_deployable_commit third
+    touch "$STUB_STATE/build-failure"
+
+    run_failing_deploy
+
+    assert_equal "$PUSHED_SHA" "$(git -C "$HOST" rev-parse HEAD)" "Commit checked out"
+    assert_equal "$failed" "$(failed_commit)" "Failed commit"
+}
+
+test_newer_failed_commit_replaces_the_older_one() {
+    set_up_rolled_back_host
+    push_deployable_commit third
+
+    run_unhealthy_deploy
+
+    assert_rolled_back
+}
+
+test_build_option_deploys_the_failed_commit() {
+    set_up_rolled_back_host
+
+    run_deploy --build
+
+    assert_deployed "$PUSHED_SHA"
+    assert_not_marked_as_failed
 }
