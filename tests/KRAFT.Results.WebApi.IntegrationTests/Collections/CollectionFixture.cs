@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
 
 using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
@@ -7,7 +6,6 @@ using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -15,7 +13,6 @@ using Microsoft.Extensions.Hosting;
 
 namespace KRAFT.Results.WebApi.IntegrationTests.Collections;
 
-[SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "SQL is composed from compile-time constants (BaseSeedSql, local consts) and a GUID-derived database name containing only hex characters")]
 public sealed class CollectionFixture : IAsyncLifetime
 {
     private readonly SqlServerFixture _sqlServer;
@@ -26,8 +23,6 @@ public sealed class CollectionFixture : IAsyncLifetime
     private readonly Lazy<WebApplicationFactory<Program>> _nonAdminHost;
     private readonly Lazy<WebApplicationFactory<Program>> _noNameClaimHost;
     private readonly Lazy<WebApplicationFactory<Program>> _recordComputationHost;
-
-    private string _databaseConnectionString = string.Empty;
 
     public CollectionFixture(SqlServerFixture sqlServer)
     {
@@ -135,37 +130,17 @@ public sealed class CollectionFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        string masterConnectionString = new SqlConnectionStringBuilder(_sqlServer.ConnectionString)
-        {
-            InitialCatalog = "master",
-        }.ConnectionString;
-
-        string databaseName = $"kraft_test_{Guid.NewGuid():N}";
-
-        await using (SqlConnection masterConnection = new(masterConnectionString))
-        {
-            await masterConnection.OpenAsync();
-
-            await using SqlCommand createCommand = new($"CREATE DATABASE [{databaseName}]", masterConnection);
-            await createCommand.ExecuteNonQueryAsync();
-        }
-
-        _databaseConnectionString = new SqlConnectionStringBuilder(_sqlServer.ConnectionString)
-        {
-            InitialCatalog = databaseName,
-        }.ConnectionString;
+        string connectionString = await _sqlServer.CreateMigratedDatabaseAsync();
 
         DbContextOptions<ResultsDbContext> options = new DbContextOptionsBuilder<ResultsDbContext>()
-            .UseSqlServer(_databaseConnectionString)
+            .UseSqlServer(connectionString)
             .Options;
 
         await using ResultsDbContext dbContext = new(options);
 
-        await dbContext.Database.MigrateAsync();
-
         await SeedBaseDataAsync(dbContext);
 
-        Factory = new IntegrationTestFactory(_databaseConnectionString);
+        Factory = new IntegrationTestFactory(connectionString);
     }
 
     // internal: RecordComputationChannel is internal, so the return type cannot be public
