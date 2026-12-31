@@ -198,6 +198,45 @@ public sealed class CalcPlacesToggleTests(CollectionFixture fixture) : IAsyncLif
         p2.Rank.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task ReplacesTypedPlacesWithCalculatedOnes_WhenToggledFromFalseToTrue()
+    {
+        // Arrange
+        (int meetId, string meetSlug) = await CreateMeetAsync(calcPlaces: false);
+
+        string athleteSlug = await CreateAthleteAsync();
+        int rankedId = await AddParticipantAsync(meetId, athleteSlug, bodyWeight: 80.5m);
+        await RecordFullTotalAsync(meetId, rankedId, squat: 200.0m, bench: 130.0m, deadlift: 250.0m);
+
+        string withoutTotalSlug = await CreateAthleteAsync();
+        int withoutTotalId = await AddParticipantAsync(meetId, withoutTotalSlug, bodyWeight: 80.5m);
+
+        await SetPlaceAsync(meetId, rankedId, 8);
+        await SetPlaceAsync(meetId, withoutTotalId, 9);
+
+        // Act
+        UpdateMeetCommand updateCommand = new UpdateMeetCommandBuilder()
+            .WithCalcPlaces(true)
+            .Build();
+
+        HttpResponseMessage updateResponse = await _authorizedHttpClient.PutAsJsonAsync(
+            $"/meets/{meetSlug}",
+            updateCommand,
+            CancellationToken.None);
+
+        updateResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Assert
+        List<MeetParticipation>? participations = await _authorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
+            $"/meets/{meetSlug}/participations",
+            CancellationToken.None);
+
+        participations.ShouldNotBeNull();
+        participations.ShouldSatisfyAllConditions(
+            () => participations.Single(p => p.ParticipationId == rankedId).Rank.ShouldBe(1),
+            () => participations.Single(p => p.ParticipationId == withoutTotalId).Rank.ShouldBe(0));
+    }
+
     private async Task<(int MeetId, string MeetSlug)> CreateMeetAsync(bool calcPlaces)
     {
         CreateMeetCommand command = new CreateMeetCommandBuilder()
@@ -260,6 +299,16 @@ public sealed class CalcPlacesToggleTests(CollectionFixture fixture) : IAsyncLif
         int participationId = result!.ParticipationId;
         _participations.Add((meetId, participationId));
         return participationId;
+    }
+
+    private async Task SetPlaceAsync(int meetId, int participationId, int place)
+    {
+        HttpResponseMessage response = await _authorizedHttpClient.PutAsJsonAsync(
+            $"/meets/{meetId}/participants/{participationId}/place",
+            new SetPlaceCommand(place),
+            CancellationToken.None);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     private async Task RecordFullTotalAsync(int meetId, int participationId, decimal squat, decimal bench, decimal deadlift)

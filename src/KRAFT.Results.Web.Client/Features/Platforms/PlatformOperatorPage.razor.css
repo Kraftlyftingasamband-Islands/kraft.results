@@ -205,6 +205,11 @@ kbd {
     opacity: 0.75;
 }
 
+/* Keeps its place, so the button does not move under the pointer. */
+.op-key--off {
+    visibility: hidden;
+}
+
 .op-next {
     display: grid;
     grid-template-columns: 1fr auto auto auto;
