@@ -246,6 +246,26 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     }
 
     [Fact]
+    public async Task SkippingFromTheDialog_FocusesTheLiftersNextWeightField_WithItsTextSelected()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        await page.Locator(".op-table .op-link").First.ClickAsync();
+
+        // Act
+        await page.Locator(".op-dialog-actions button", new PageLocatorOptions { HasTextString = "Sleppa tilraun" }).ClickAsync();
+
+        // Assert
+        ILocator field = page.Locator("section[aria-label='Næsta þyngd'] input[data-weight]");
+        await Expect(field).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        (await field.EvaluateAsync<string>("input => input.value.substring(input.selectionStart, input.selectionEnd)")).ShouldBe("100,0");
+        await Expect(page.Locator("dialog[open]")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task Enter_InAnAttemptFieldOfTheDialog_SavesThatFieldOnly()
     {
         // Arrange

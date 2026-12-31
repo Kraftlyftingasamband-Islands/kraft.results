@@ -48,7 +48,10 @@ public sealed partial class PlatformOperatorPage
     private bool _busy;
     private string? _error;
     private string? _refusal;
-    private int? _focusParticipationId;
+
+    // A lift just marked or skipped, whose next round's weight field takes the focus once a state shows it.
+    private LiftCommand? _awaitedField;
+
     private IJSObjectReference? _keys;
     private DotNetObjectReference<PlatformOperatorPage>? _self;
     private PeriodicTimer? _ticker;
@@ -220,11 +223,19 @@ public sealed partial class PlatformOperatorPage
             await _keys.InvokeVoidAsync("focusCell", cellKey);
         }
 
-        if (_focusParticipationId is int participationId && _keys is not null
-            && _state?.PendingWeights.Any(p => p.ParticipationId == participationId) == true)
+        if (_keys is not null && _awaitedField is LiftCommand finished && _state is PlatformState state)
         {
-            _focusParticipationId = null;
-            await _keys.InvokeVoidAsync("focusWeight", $"{participationId}:");
+            string key = WeightKey(finished.ParticipationId, finished.Discipline, (short)(finished.Round + 1));
+
+            if (NextWeightKeys(state).Contains(key))
+            {
+                _awaitedField = null;
+                await _keys.InvokeVoidAsync("focusWeight", key);
+            }
+            else if (!IsStillOpen(state, finished))
+            {
+                _awaitedField = null;
+            }
         }
     }
 
@@ -233,6 +244,25 @@ public sealed partial class PlatformOperatorPage
 
     private static bool IsChangeable(PlatformTableRow row, PlatformAttemptCell cell) =>
         !row.Withdrawn && !cell.Skipped && cell.Weight is not null && cell.Good is null;
+
+    // The fields on the pending and the missing cards.
+    private static HashSet<string> NextWeightKeys(PlatformState state)
+    {
+        HashSet<string> keys = [.. state.PendingWeights.Select(p => WeightKey(p.ParticipationId, p.Discipline, p.Round))];
+
+        if (state.Position is PlatformPosition position)
+        {
+            keys.UnionWith(state.MissingOpeners.Select(m => WeightKey(m.ParticipationId, position.Discipline, m.Round)));
+        }
+
+        return keys;
+    }
+
+    // Whether the lift is neither marked nor skipped in the state, so its field may still come.
+    private static bool IsStillOpen(PlatformState state, LiftCommand lift) =>
+        state.Position?.Discipline == lift.Discipline
+        && state.Table.FirstOrDefault(r => r.ParticipationId == lift.ParticipationId) is PlatformTableRow row
+        && row.Attempts[lift.Round - 1] is { Skipped: false, Good: null };
 
     private static string SavedText(decimal? saved) => saved is decimal weight ? DisplayFormat.AttemptWeight(weight) : string.Empty;
 
@@ -398,7 +428,7 @@ public sealed partial class PlatformOperatorPage
         _refusal = null;
         _connected = false;
         _busy = false;
-        _focusParticipationId = null;
+        _awaitedField = null;
     }
 
     private Task OnFeedAsync(int generation, PlatformFeedEvent feedEvent) => InvokeAsync(() =>
@@ -440,7 +470,7 @@ public sealed partial class PlatformOperatorPage
             // A waiting group that starts lifting turns its missing opener into the "vantar opnun" card of the same key,
             // which keeps what was typed.
             bool becameCard = state.Position is PlatformPosition lifting
-                && state.MissingOpeners.Any(m => WeightKey(m.ParticipationId, lifting.Discipline, 1) == edited);
+                && state.MissingOpeners.Any(m => WeightKey(m.ParticipationId, lifting.Discipline, m.Round) == edited);
 
             if (becameCard)
             {
@@ -452,12 +482,7 @@ public sealed partial class PlatformOperatorPage
             }
         }
 
-        HashSet<string> open = [.. state.PendingWeights.Select(p => WeightKey(p.ParticipationId, p.Discipline, p.Round))];
-
-        if (state.Position is PlatformPosition position)
-        {
-            open.UnionWith(state.MissingOpeners.Select(m => WeightKey(m.ParticipationId, position.Discipline, 1)));
-        }
+        HashSet<string> open = NextWeightKeys(state);
 
         if (_tableEdit is not null)
         {
@@ -504,7 +529,7 @@ public sealed partial class PlatformOperatorPage
 
         if (await SendAsync("marks", new MarkLiftCommand(slot.ParticipationId, slot.Discipline, slot.Round, good)) && slot.Round < 3)
         {
-            _focusParticipationId = slot.ParticipationId;
+            _awaitedField = slot;
         }
     }
 
@@ -651,13 +676,30 @@ public sealed partial class PlatformOperatorPage
     }
 
     private Task ExtraAttemptAsync(PlatformTableRow row, PlatformMarkedAttempt marked) =>
-        SendFromDialogAsync("extra-attempts", new LiftCommand(row.ParticipationId, marked.Discipline, marked.Round), close: true);
+        SendFromDialogAsync("extra-attempts", new LiftCommand(row.ParticipationId, marked.Discipline, marked.Round));
 
-    private Task SkipAsync(PlatformTableRow row) =>
-        SendFromDialogAsync("skips", new LiftCommand(row.ParticipationId, _state!.Position!.Discipline, _state.Position.Round), close: true);
+    // The focus is asked for after the dialog has closed, as closing puts it back on the button that opened the dialog.
+    private async Task SkipAsync(PlatformTableRow row)
+    {
+        LiftCommand skip = new(row.ParticipationId, _state!.Position!.Discipline, _state.Position.Round);
+        int generation = _generation;
+
+        if (!await SendAsync("skips", skip))
+        {
+            return;
+        }
+
+        await CloseCorrectionAsync();
+
+        if (generation == _generation && skip.Round < 3)
+        {
+            _awaitedField = skip;
+            StateHasChanged();
+        }
+    }
 
     private Task WithdrawAsync(PlatformTableRow row, bool withdraw) =>
-        SendFromDialogAsync(withdraw ? "withdrawals" : "resumptions", new ParticipantCommand(row.ParticipationId), close: true);
+        SendFromDialogAsync(withdraw ? "withdrawals" : "resumptions", new ParticipantCommand(row.ParticipationId));
 
     private void ChooseRackLift(PlatformTableRow row, object? value)
     {
@@ -694,9 +736,9 @@ public sealed partial class PlatformOperatorPage
         }
     }
 
-    private async Task SendFromDialogAsync<TCommand>(string action, TCommand command, bool close)
+    private async Task SendFromDialogAsync<TCommand>(string action, TCommand command)
     {
-        if (await SendAsync(action, command) && close)
+        if (await SendAsync(action, command))
         {
             await CloseCorrectionAsync();
         }

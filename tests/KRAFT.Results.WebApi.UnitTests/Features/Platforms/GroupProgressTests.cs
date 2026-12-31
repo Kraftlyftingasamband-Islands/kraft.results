@@ -50,7 +50,7 @@ public sealed class GroupProgressTests
     {
         // Arrange
         OrderLifter[] lifters = [new(1, GroupOne.GroupId, 1, "A")];
-        OrderActions actions = new([new OrderSkip(1, Discipline.Squat, 2, 100m)], [], new HashSet<int>());
+        OrderActions actions = new([new OrderSkip(1, Discipline.Squat, 2, 100m, DateTime.UnixEpoch)], [], new HashSet<int>());
 
         // Act
         int left = GroupProgress.LiftsLeft(GroupOne.GroupId, Discipline.Squat, lifters, [Judged(1, 1)], actions);

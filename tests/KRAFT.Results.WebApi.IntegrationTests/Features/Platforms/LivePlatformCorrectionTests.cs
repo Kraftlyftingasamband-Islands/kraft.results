@@ -1263,6 +1263,75 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task Skip_ThenSavingThePendingWeight_OrdersTheNextRoundByIt()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+        PendingNextWeight pending = (await ReadAsync(meet)).PendingWeights.ShouldHaveSingleItem();
+
+        // Act
+        (await RequestWeightAsync(meet, new RequestWeightCommand(pending.ParticipationId, pending.Discipline, pending.Round, 125m))).EnsureSuccessStatusCode();
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        PlatformState second = await ReadAsync(meet);
+
+        // Assert
+        second.Position!.Round.ShouldBe((short)2);
+        second.Current!.ParticipationId.ShouldBe(lifters[1].ParticipationId);
+        second.Next.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+            n => n.ParticipationId.ShouldBe(lifters[0].ParticipationId),
+            n => n.Weight.ShouldBe(125m));
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesAWeightLighterThanTheSkippedOne_WithoutAWarning()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 95m));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Skip_ThenSavingTheMissingWeight_MakesTheLifterCurrent()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[]], groups: 1);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+        PlatformState skipped = await ReadAsync(meet);
+        MissingOpener missing = skipped.MissingOpeners.ShouldHaveSingleItem();
+
+        // Act
+        (await RequestWeightAsync(meet, new RequestWeightCommand(missing.ParticipationId, Discipline.Squat, missing.Round, 100m))).EnsureSuccessStatusCode();
+        PlatformState saved = await ReadAsync(meet);
+
+        // Assert
+        skipped.PendingWeights.ShouldBeEmpty();
+        missing.Round.ShouldBe((short)2);
+        saved.Current.ShouldNotBeNull().ParticipationId.ShouldBe(lifters[0].ParticipationId);
+    }
+
+    [Fact]
+    public async Task Undo_OfASkip_ClosesThePendingWeight()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+        (await ReadAsync(meet)).PendingWeights.ShouldHaveSingleItem();
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+
+        // Assert
+        (await ReadAsync(meet)).PendingWeights.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Undo_OfAWithdrawalAndAResumption_TakesBackEach()
     {
         // Arrange

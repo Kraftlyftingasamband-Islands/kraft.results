@@ -52,6 +52,19 @@ internal static class OperatorText
             : $"{openers} læsast kl. {DisplayFormat.Time(wait.OpenersLockAt)}";
     }
 
+    // Under the name on a next-weight card: how the round before the one asked for went.
+    internal static string LastRound(PendingNextWeight pending)
+    {
+        string last = pending switch
+        {
+            { LastWeight: decimal weight, LastGood: bool good } => $"{DisplayFormat.Weight(weight)} var {(good ? "gild" : "ógild")}",
+            { LastWeight: decimal weight } => $"{DisplayFormat.Weight(weight)} var sleppt",
+            _ => $"{(pending.Round - 1).ToString(CultureInfo.InvariantCulture)}. tilraun var sleppt",
+        };
+
+        return $"{pending.Round.ToString(CultureInfo.InvariantCulture)}. tilraun, {last}";
+    }
+
     internal static string Lot(int? lotNo) => lotNo?.ToString(CultureInfo.InvariantCulture) ?? "–";
 
     internal static string LiftOff(bool liftOff) => liftOff ? "Já" : "Nei";
