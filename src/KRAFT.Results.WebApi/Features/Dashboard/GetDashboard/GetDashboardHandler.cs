@@ -137,13 +137,7 @@ internal sealed class GetDashboardHandler(ResultsDbContext dbContext)
         string gender, int year, CancellationToken cancellationToken)
     {
         List<RankingRow> rows = await dbContext.Set<Participation>()
-            .Where(p => !p.Disqualified)
-            .Where(p => p.Athlete.Country == Country.Iceland)
-            .Where(p => p.Meet.IsRaw)
-            .Where(p => p.Meet.Category == MeetCategory.Powerlifting)
-            .Where(p => p.Meet.StartDate.Year == year)
-            .Where(p => p.Total > 0)
-            .Where(p => p.Athlete.Gender == Gender.Parse(gender))
+            .Ranked(RankingDiscipline.Total, year, "classic", gender)
             .ToRankingRowsAsync(cancellationToken);
 
         return rows
