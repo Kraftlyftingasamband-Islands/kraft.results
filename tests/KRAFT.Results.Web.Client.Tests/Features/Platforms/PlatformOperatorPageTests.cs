@@ -1321,6 +1321,137 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.FindAll(".op-good kbd, .op-bad kbd").Select(k => k.ClassList.Contains("op-key--off")).ShouldBe([false, false]);
     }
 
+    [Theory]
+    [InlineData(PlatformActionKind.Mark, 2, 200.0, true, "Gild, Jón 200,0")]
+    [InlineData(PlatformActionKind.Mark, 1, 202.25, false, "Ógild, Jón 202,3")]
+    [InlineData(PlatformActionKind.Weight, 1, 102.5, null, "Opnun, Jón 102,5")]
+    [InlineData(PlatformActionKind.Weight, 2, 102.5, null, "Þyngd, Jón 102,5")]
+    [InlineData(PlatformActionKind.Weight, 3, 102.5, null, "Þyngd, Jón 102,5")]
+    [InlineData(PlatformActionKind.BarReady, 1, null, null, "Stöng tilbúin, Jón")]
+    [InlineData(PlatformActionKind.LiftStarted, 1, null, null, "Lyfta hafin, Jón")]
+    [InlineData(PlatformActionKind.Skip, 1, null, null, "Sleppa tilraun, Jón")]
+    [InlineData(PlatformActionKind.Withdraw, null, null, null, "Hættir keppni, Jón")]
+    [InlineData(PlatformActionKind.Resume, null, null, null, "Heldur áfram keppni, Jón")]
+    [InlineData(PlatformActionKind.ExtraAttempt, 1, null, null, "Aukatilraun, Jón")]
+    [InlineData(PlatformActionKind.CorrectAttempt, 1, 105.0, true, "Breytt tilraun, Jón 105,0")]
+    [InlineData(PlatformActionKind.CorrectRack, null, null, null, "Statíf, Jón")]
+    public void NamesTheActionTheUndoButtonTakesBack(PlatformActionKind kind, int? round, double? weight, bool? good, string label)
+    {
+        // Arrange & Act
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(new PlatformUndoAction(7, kind, "Jón", (short?)round, (decimal?)weight, good));
+
+        // Assert
+        IElement button = cut.Find(".op-undo");
+        button.QuerySelector(".op-undo-label")!.TextContent.ShouldBe($"Afturkalla: {label}");
+        button.QuerySelector(".op-undo-name")!.TextContent.ShouldBe("Jón");
+        button.GetAttribute("title").ShouldBe($"Afturkalla: {label}");
+        button.HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task DisablesTheUndoButton_AndSendsNothingForTheKey_WithNothingToUndo()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(null);
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Assert
+        cut.Find(".op-undo-label").TextContent.ShouldBe("Afturkalla");
+        cut.Find(".op-undo").HasAttribute("disabled").ShouldBeTrue();
+        _api.Posts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SendsTheShownActionsId_ForTheUndoButton()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+
+        // Act
+        cut.Find(".op-undo").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => SentUndos().ShouldBe([7]), Patience);
+    }
+
+    [Fact]
+    public async Task SendsTheShownActionsId_ForTheUndoKey()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Assert
+        SentUndos().ShouldBe([7]);
+    }
+
+    [Fact]
+    public async Task SendsNoSecondUndo_UntilAStateWithAnotherActionArrives()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+        List<int> beforeTheState = SentUndos();
+        bool disabledBeforeTheState = cut.Find(".op-undo").HasAttribute("disabled");
+        _api.Push(_api.Current! with { Undo = Undoable(6) });
+        await cut.WaitForAssertionAsync(() => cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Assert
+        beforeTheState.ShouldBe([7]);
+        disabledBeforeTheState.ShouldBeTrue();
+        SentUndos().ShouldBe([7, 6]);
+    }
+
+    [Fact]
+    public async Task EnablesTheUndoButton_WhenTheNewStateArrivedBeforeTheAnswer()
+    {
+        // Arrange
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _api.PostAnswer = async () =>
+        {
+            await answer.Task;
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        };
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+        Task press = cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+        _api.Push(_api.Current! with { Undo = Undoable(6) with { Name = "Páll" } });
+        await cut.WaitForAssertionAsync(() => cut.Find(".op-undo-name").TextContent.ShouldBe("Páll"), Patience);
+        bool disabledWhileSent = cut.Find(".op-undo").HasAttribute("disabled");
+
+        // Act
+        answer.SetResult();
+        await press;
+
+        // Assert
+        disabledWhileSent.ShouldBeTrue();
+        cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SaysNothingWasUndone_AndKeepsTheButtonOn_WhenTheActionIsNoLongerTheNewest()
+    {
+        // Arrange
+        _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsUndoNotNewest));
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Assert
+        cut.Find(".op-error").TextContent.ShouldBe("Staðan hefur breyst. Ekkert var afturkallað.");
+        cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    private static PlatformUndoAction Undoable(int id) => new(id, PlatformActionKind.BarReady, "Jón", 1, null, null);
+
     private static PlatformWait Wait(PlatformWaitKind kind, int? session)
     {
         DateTime now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -1363,7 +1494,8 @@ public sealed class PlatformOperatorPageTests : IDisposable
             [],
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            Wait: null);
+            Wait: null,
+            Undo: null);
     }
 
     private static AttemptClock Clock(bool stopped)
@@ -1404,7 +1536,8 @@ public sealed class PlatformOperatorPageTests : IDisposable
             waiting is null ? [new PlatformOtherGroup(1, 1, Discipline.Squat, [finished])] : [new PlatformOtherGroup(1, 1, Discipline.Squat, [finished]), waiting],
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            Wait: null);
+            Wait: null,
+            Undo: null);
     }
 
     private static PendingNextWeight Pending(short round, decimal? lastWeight, bool? lastGood) =>
@@ -1450,6 +1583,20 @@ public sealed class PlatformOperatorPageTests : IDisposable
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
         return cut;
+    }
+
+    private IRenderedComponent<PlatformOperatorPage> RenderWithUndo(PlatformUndoAction? undo)
+    {
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { Undo = undo };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        return cut;
+    }
+
+    private List<int> SentUndos()
+    {
+        _api.Posts.ShouldAllBe(p => p.Action == $"/meets/{Slug}/platforms/1/undo");
+        return [.. _api.Posts.Select(p => JsonSerializer.Deserialize<UndoCommand>(p.Body, JsonSerializerOptions.Web)!.PlatformActionId)];
     }
 
     private void ShouldHavePostedMark(bool good)

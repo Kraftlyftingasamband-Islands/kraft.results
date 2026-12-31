@@ -504,7 +504,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
             ? await MarkAsync(meet, before, good: true)
             : await PostAsync(meet, action, Slot(before));
         PlatformState ended = await ReadAsync(meet);
-        (await _operator.PostAsync(Url(meet, "undo"), null, CancellationToken.None)).EnsureSuccessStatusCode();
+        (await LivePlatformTestApi.UndoAsync(_operator, meet)).EnsureSuccessStatusCode();
         PlatformState undone = await ReadAsync(meet);
 
         // Assert

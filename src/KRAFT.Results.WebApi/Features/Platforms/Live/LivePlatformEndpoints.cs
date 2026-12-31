@@ -67,16 +67,18 @@ internal static class LivePlatformEndpoints
         group.MapPost("/undo", static async (
             [FromRoute] string slug,
             [FromRoute] int number,
+            [FromBody] UndoCommand command,
             [FromServices] LivePlatformCommands commands,
             CancellationToken cancellationToken) =>
         {
-            Result result = await commands.UndoAsync(slug, number, cancellationToken);
+            Result result = await commands.UndoAsync(slug, number, command, cancellationToken);
             return result.Match(success: () => TypedResults.NoContent(), failure: ToHttpResult);
         })
         .WithName("UndoPlatformAction")
         .WithSummary("\"Afturkalla\": takes back the platform's newest action of the day not yet undone.")
-        .WithDescription("Answers 409 Platforms.NothingToUndo when no action of the day is left. " + Access)
+        .WithDescription("The request names the action, PlatformState.Undo. Answers 409 Platforms.UndoNotNewest and saves nothing when another action is the newest, and 409 Platforms.NothingToUndo when no action of the day is left. " + Access)
         .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);

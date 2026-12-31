@@ -477,6 +477,38 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     }
 
     [Fact]
+    public async Task TheUndoButton_ShortensOnlyTheName_AndStaysWithinTheHeader_OnAPhone()
+    {
+        // Arrange
+        _meetSlug = await TodayMeetAsync(lifters: 1, lastName: $"Lyftari{Letters(32)}");
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await page.SetViewportSizeAsync(360, 800);
+        await OpenPlatformAsync(page);
+        ILocator button = page.Locator(".op-undo");
+        float emptyHeight = (await button.BoundingBoxAsync())!.Height;
+
+        // Act
+        await page.Locator(".op-good").ClickAsync();
+        ILocator parts = button.Locator(".op-undo-label > span");
+        await Expect(parts.Last).ToHaveTextAsync("100,0", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // Assert
+        LocatorBoundingBoxResult header = (await page.Locator(".op-header").BoundingBoxAsync())!;
+        LocatorBoundingBoxResult box = (await button.BoundingBoxAsync())!;
+        LocatorBoundingBoxResult action = (await parts.First.BoundingBoxAsync())!;
+        LocatorBoundingBoxResult weight = (await parts.Last.BoundingBoxAsync())!;
+        box.Height.ShouldBe(emptyHeight, 1);
+        box.X.ShouldBeGreaterThanOrEqualTo(header.X);
+        (box.X + box.Width).ShouldBeLessThanOrEqualTo(header.X + header.Width + 0.5f);
+        action.X.ShouldBeGreaterThan(box.X);
+        (weight.X + weight.Width).ShouldBeLessThan(box.X + box.Width);
+        (await button.Locator(".op-undo-name").EvaluateAsync<bool>("name => name.scrollWidth > name.clientWidth")).ShouldBeTrue();
+        await Expect(button.Locator("kbd")).ToBeHiddenAsync();
+    }
+
+    [Fact]
     public async Task TheGroupsTable_FitsBesideTheLists_AtALaptopsWidth()
     {
         // Arrange
@@ -610,7 +642,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
 
     // Registers the lifters while registration is open, closes it, draws lots, proposes groups and platforms, then moves
     // the meet to today and weighs the lifters in with squat openers of 100, 110 and so on.
-    private async Task<string> TodayMeetAsync(int lifters)
+    private async Task<string> TodayMeetAsync(int lifters, string? lastName = null)
     {
         HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
         await EnsureAsync(club);
@@ -629,7 +661,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         List<(string Slug, decimal Limit)> registered = [];
         for (int i = 0; i < lifters; i++)
         {
-            string slug = await CreateLifterAsync(clubId);
+            string slug = await CreateLifterAsync(clubId, lastName ?? $"Lyftari{Letters(6)}");
             NominationCandidateCheck check = (await _api.GetFromJsonAsync<NominationCandidateCheck>($"/meets/{meet}/nominations/check?athlete={slug}"))!;
             NominationWeightCategoryOption weightCategory = check.Options.Single(o => o.Slug == "open").WeightCategories[0];
             await EnsureAsync(await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId)));
@@ -666,11 +698,10 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     }
 
     // An adult lifter of the club for two years, with a kennitala that matches the date of birth.
-    private async Task<string> CreateLifterAsync(int clubId)
+    private async Task<string> CreateLifterAsync(int clubId, string lastName)
     {
         DateOnly born = new DateOnly(1970, 1, 1).AddDays(RandomNumberGenerator.GetInt32(0, 25 * 365));
         string firstName = $"Pall{Letters(6)}";
-        string lastName = $"Lyftari{Letters(6)}";
         CreateAthleteCommand command = new(firstName, lastName, TestSeedConstants.Country.Code, clubId, born, "m", Today.AddYears(-2));
         await EnsureAsync(await _api.PostAsJsonAsync("/athletes", command));
         List<AthleteSummary> athletes = (await _api.GetFromJsonAsync<List<AthleteSummary>>("/athletes"))!;

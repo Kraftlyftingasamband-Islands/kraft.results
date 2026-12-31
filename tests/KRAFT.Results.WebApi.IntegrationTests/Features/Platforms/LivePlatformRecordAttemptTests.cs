@@ -124,7 +124,7 @@ public sealed class LivePlatformRecordAttemptTests(CollectionFixture fixture) : 
         (await RecordCountAsync(attemptId)).ShouldBeGreaterThan(0);
 
         // Act
-        HttpResponseMessage response = await _admin.PostAsync(Url(meet, "undo"), null, CancellationToken.None);
+        HttpResponseMessage response = await LivePlatformTestApi.UndoAsync(_admin, meet);
         await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 
         // Assert

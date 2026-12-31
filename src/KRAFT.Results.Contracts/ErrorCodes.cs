@@ -79,6 +79,7 @@ public static class ErrorCodes
     public const string PlatformsRoundUnknown = "Platforms.RoundUnknown";
     public const string PlatformsWeightBreaksRule = "Platforms.WeightBreaksRule";
     public const string PlatformsNothingToUndo = "Platforms.NothingToUndo";
+    public const string PlatformsUndoNotNewest = "Platforms.UndoNotNewest";
     public const string PlatformsAttemptNotMarked = "Platforms.AttemptNotMarked";
     public const string PlatformsExtraAttemptNotAllowed = "Platforms.ExtraAttemptNotAllowed";
     public const string PlatformsSkipNotAllowed = "Platforms.SkipNotAllowed";

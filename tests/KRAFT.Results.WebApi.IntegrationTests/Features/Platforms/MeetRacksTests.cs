@@ -587,7 +587,7 @@ public sealed class MeetRacksTests(CollectionFixture fixture) : IAsyncLifetime
         // Act
         (await RackTestApi.ChangeAsync(_operator, meet, lifters[0].Slug, RackSetting.SquatRackHeight, FullSettings)).EnsureSuccessStatusCode();
         DisplayState? state = await stream.NextAsync();
-        HttpResponseMessage undo = await _operator.PostAsync($"/meets/{meet}/platforms/1/undo", null, CancellationToken.None);
+        HttpResponseMessage undo = await LivePlatformTestApi.UndoAsync(_operator, meet);
 
         // Assert
         state.ShouldNotBeNull().Current.ShouldNotBeNull().Settings.SquatRackHeight.ShouldBe(8);

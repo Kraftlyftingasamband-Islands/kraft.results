@@ -551,5 +551,13 @@
     2,
     3
   ],
-  "serverNow": "__NOW__"
+  "serverNow": "__NOW__",
+  "undo": {
+    "platformActionId": 41,
+    "kind": 2,
+    "name": "Birkir Hauksson",
+    "round": 2,
+    "weight": null,
+    "good": null
+  }
 }

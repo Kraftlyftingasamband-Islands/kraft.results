@@ -272,7 +272,10 @@ app.MapPost("/meets/visual-review-meet/preparation/groups/proposal", () => Resul
 // POST /visual-review/platform/wait/break shows the break before the bench press (9:42 left, openers locking in 6:42),
 // /wait/session the wait before session 2 (start 16:00, the server's clock at 15:00), /wait/late the same with the start
 // moved to 16:35, /wait/late-estimate while it can still move, and /wait/none the lift again.
+// POST /visual-review/platform/undo/long makes the action "Afturkalla" names a corrected attempt of a lifter with a very
+// long name, /undo/none leaves nothing to undo, and /undo/short brings back Birkir's "Stöng tilbúin".
 string platformWait = "none";
+string platformUndo = "short";
 bool platformOffline = false;
 int platformGroup = 1;
 
@@ -290,6 +293,17 @@ string PlatformState(int number = 1)
     if (platformWait != "none")
     {
         ApplyPlatformWait(root, platformWait, now);
+    }
+
+    if (platformUndo == "none")
+    {
+        root["undo"] = null;
+    }
+    else if (platformUndo == "long")
+    {
+        root["undo"] = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"platformActionId":42,"kind":8,"name":"Aðalheiður Guðbjörg Steinunn Vilhjálmsdóttir von Brandenburg-Schwerin","round":1,"weight":187.5,"good":true}
+            """);
     }
 
     if (platformGroup == 1)
@@ -450,6 +464,11 @@ static void ApplyPlatformWait(System.Text.Json.Nodes.JsonNode root, string state
 app.MapPost("/visual-review/platform/wait/{state}", (string state) =>
 {
     platformWait = state;
+    return Results.NoContent();
+});
+app.MapPost("/visual-review/platform/undo/{action}", (string action) =>
+{
+    platformUndo = action;
     return Results.NoContent();
 });
 app.MapPost("/visual-review/platform/offline/{offline}", (bool offline) =>

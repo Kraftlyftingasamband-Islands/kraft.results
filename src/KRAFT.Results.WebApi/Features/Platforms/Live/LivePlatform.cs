@@ -157,6 +157,24 @@ internal sealed class LivePlatform
         return now > LiftStartsAt(session, lifting.Count, liftIndex, sessionStart?.At) - OpenerLockTime;
     }
 
+    // The action "Afturkalla" takes back: the newest made on the current UTC date that can still be undone.
+    internal PlatformAction? ActionToUndo(DateTime now) => Actions.LastOrDefault(a => a.CreatedAt >= now.Date && CanUndo(a));
+
+    // What undo of a rack correction saves, or null when it restores nothing or no longer passes the weigh-in's checks.
+    internal LifterRackSettings? RackBefore(PlatformAction action, Participation participation)
+    {
+        RackSettings current = SettingsOf(participation);
+        RackSettings undone = RackCorrection.Of(action).UndoneIn(current);
+
+        if (undone == current)
+        {
+            return null;
+        }
+
+        Result<LifterRackSettings> settings = LifterRackSettings.Create(undone, [.. Disciplines]);
+        return settings.IsSuccess ? settings.FromResult() : null;
+    }
+
     // The press must name the current lifter, lift and round, so two screens cannot act on the same lift twice.
     internal Result<RoundEntry> Current(int participationId, Discipline discipline, short round)
     {
@@ -188,7 +206,8 @@ internal sealed class LivePlatform
             OtherGroups(position),
             Disciplines,
             now,
-            Wait(sessionStart, now));
+            Wait(sessionStart, now),
+            ActionToUndo(now) is PlatformAction action ? ToUndoAction(action) : null);
     }
 
     // What the venue's displays show (DOMAIN.md § Displays). The record and the place a good lift would give are worked
@@ -262,6 +281,32 @@ internal sealed class LivePlatform
             currentRecord,
             placeIfGood,
             SettingsOf(participation));
+    }
+
+    // An action of a lifter since moved out of the platform's groups, or whose attempt was since deleted or typed on the
+    // results page, no longer bears on the platform and is passed over, so undo is never blocked by it. So is a rack
+    // correction with nothing left to restore.
+    private bool CanUndo(PlatformAction action)
+    {
+        if (action.ParticipationId is not int id || Find(id) is not Participation participation)
+        {
+            return false;
+        }
+
+        return action switch
+        {
+            { Kind: PlatformActionKind.CorrectAttempt, Discipline: Discipline discipline, Round: short round } => AttemptAt(id, discipline, round) is not null,
+            { Kind: PlatformActionKind.ExtraAttempt, Discipline: Discipline discipline, Round: short round } => AttemptAt(id, discipline, round) is null,
+            { Kind: PlatformActionKind.CorrectRack } => RackBefore(action, participation) is not null,
+            _ => true,
+        };
+    }
+
+    private PlatformUndoAction ToUndoAction(PlatformAction action)
+    {
+        AttemptValue? attempt = action.Kind is PlatformActionKind.Mark or PlatformActionKind.CorrectAttempt ? action.New<AttemptValue>() : null;
+        decimal? weight = action.Kind == PlatformActionKind.Weight ? action.New<WeightValue>().Weight : attempt?.Weight;
+        return new PlatformUndoAction(action.PlatformActionId, action.Kind, NameOf(_participations[action.ParticipationId!.Value]), action.Round, weight, attempt?.Good);
     }
 
     // The group's lifters by ranking group (DOMAIN.md § Result modes), in weight class order, then by stored place;

@@ -473,8 +473,8 @@ public sealed class CreateMeetPageTests : IDisposable
         navigation.NavigateTo("/meets");
 
         // Assert
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/meets"));
         cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
-        navigation.Uri.ShouldBe("http://localhost/meets");
         _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
     }
 
