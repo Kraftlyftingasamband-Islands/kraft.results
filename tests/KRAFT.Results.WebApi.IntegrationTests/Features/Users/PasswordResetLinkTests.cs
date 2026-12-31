@@ -419,7 +419,7 @@ public sealed class PasswordResetLinkTests(CollectionFixture fixture) : IAsyncDi
     public async Task CheckReturnsTooManyRequests_OnThirtyFirstAttemptFromOneAddress()
     {
         // Arrange
-        using HttpClient client = fixture.CreateClientWithProductionLoginLimits();
+        using HttpClient client = fixture.CreateOwnHostClientWithProductionLoginLimits();
         for (int i = 0; i < 30; i++)
         {
             await CheckAsync(client, "unknown", "10.0.2.1");
@@ -436,7 +436,7 @@ public sealed class PasswordResetLinkTests(CollectionFixture fixture) : IAsyncDi
     public async Task ResetReturnsTooManyRequests_OnThirtyFirstAttemptFromOneAddress()
     {
         // Arrange
-        using HttpClient client = fixture.CreateClientWithProductionLoginLimits();
+        using HttpClient client = fixture.CreateOwnHostClientWithProductionLoginLimits();
         for (int i = 0; i < 30; i++)
         {
             await ResetAsync(client, "unknown", NewPassword, NewPassword, "10.0.2.2");

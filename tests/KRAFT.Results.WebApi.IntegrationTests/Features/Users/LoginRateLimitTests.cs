@@ -16,7 +16,7 @@ public sealed class LoginRateLimitTests(CollectionFixture fixture)
     private const int AccountLimit = 5;
     private const int AddressLimit = 30;
 
-    private readonly HttpClient _client = fixture.CreateClientWithProductionLoginLimits();
+    private readonly HttpClient _client = fixture.CreateOwnHostClientWithProductionLoginLimits();
 
     [Fact]
     public async Task ReturnsTooManyRequests_OnSixthAttemptForOneAccountFromOneAddress()

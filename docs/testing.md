@@ -2,9 +2,31 @@
 
 **xUnit 3 + Shouldly + Testcontainers.MsSql**. Integration tests only — they hit a real SQL Server container.
 
-- `DatabaseFixture` — spins up SQL Server, runs migrations, seeds immutable infrastructure (countries, eras, weight/age categories, users/roles)
+- `SqlServerFixture` — spins up one SQL Server container for the test run
+- `CollectionFixture` — creates one database per test collection, runs migrations, seeds base data (users/roles, a club, an athlete, age and weight categories, eras, a meet and its participations) and hands out HTTP clients
 - `IntegrationTestFactory` — `WebApplicationFactory<Program>` with test DB
 - `Builders/` — builder pattern for commands (e.g. `CreateAthleteCommandBuilder`)
+
+## API hosts
+
+Starting a host is slow, so `CollectionFixture` starts at most one for each of these variants, when a test first needs it, and reuses it until the collection ends:
+
+| Signed in as | Get a client with |
+| --- | --- |
+| nobody (`Factory`) | `Factory.CreateClient()` |
+| admin | `CreateAuthorizedHttpClient()` |
+| user without admin rights | `CreateNonAdminAuthorizedHttpClient()` |
+| user without a name claim | `CreateNoNameClaimHttpClient()` |
+| admin, with record computation | `CreateAuthorizedHttpClientWithRecordComputation()`, or `CreateAuthorizedFactoryWithRecordComputation()` for the host |
+
+Every call returns a new `HttpClient`, so default headers and disposal affect only that client. The hosts themselves are shared: only the fixture disposes them, and no test may dispose or reconfigure one.
+
+A test needs a host of its own when it changes configuration or services, or when what the host keeps in memory, such as rate limiter counts, must start empty:
+
+- For the production rate limits or an unreachable database, call one of the `CreateOwnHostClientWith…` methods. Each call starts a host, which the fixture disposes.
+- For anything else, such as a clock, an interceptor or a log provider, build one with `WithWebHostBuilder` on `Factory` or on `CreateAuthorizedFactoryWithRecordComputation()`, and dispose it in the test.
+
+## SQL logging
 
 The integration tests do not log SQL. To see it, set `Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command` to `Information` in `IntegrationTestFactory.ConfigureWebHost`, or with `builder.UseSetting` in a factory made with `WithWebHostBuilder` for one test.
 
