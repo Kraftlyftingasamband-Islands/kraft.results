@@ -166,13 +166,15 @@
           "discipline": 1,
           "round": 1,
           "weight": 175,
-          "good": true
+          "good": true,
+          "extraAttemptOffered": false
         },
         {
           "discipline": 1,
           "round": 2,
           "weight": 182.5,
-          "good": true
+          "good": true,
+          "extraAttemptOffered": true
         }
       ],
       "openers": [
@@ -223,13 +225,15 @@
           "discipline": 1,
           "round": 1,
           "weight": 180,
-          "good": true
+          "good": true,
+          "extraAttemptOffered": false
         },
         {
           "discipline": 1,
           "round": 2,
           "weight": 190,
-          "good": false
+          "good": false,
+          "extraAttemptOffered": true
         }
       ],
       "openers": [
@@ -280,7 +284,8 @@
           "discipline": 1,
           "round": 1,
           "weight": 190,
-          "good": true
+          "good": true,
+          "extraAttemptOffered": false
         }
       ],
       "openers": [
@@ -331,7 +336,8 @@
           "discipline": 1,
           "round": 1,
           "weight": 202.5,
-          "good": false
+          "good": false,
+          "extraAttemptOffered": false
         }
       ],
       "openers": [
@@ -382,7 +388,8 @@
           "discipline": 1,
           "round": 1,
           "weight": 197.5,
-          "good": true
+          "good": true,
+          "extraAttemptOffered": false
         }
       ],
       "openers": [
@@ -434,7 +441,8 @@
           "discipline": 1,
           "round": 1,
           "weight": 200,
-          "good": true
+          "good": true,
+          "extraAttemptOffered": false
         }
       ],
       "openers": [
@@ -530,7 +538,8 @@
           "discipline": 1,
           "round": 1,
           "weight": 212.5,
-          "good": true
+          "good": true,
+          "extraAttemptOffered": false
         }
       ],
       "openers": [

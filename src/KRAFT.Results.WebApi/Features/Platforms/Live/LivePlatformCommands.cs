@@ -106,26 +106,6 @@ internal sealed class LivePlatformCommands(
         slot.Round == LastRound
         && (slot.Discipline == Discipline.Deadlift || (slot.Discipline == Discipline.Bench && live.Key.Meet.Category == MeetCategory.Benchpress));
 
-    // Offered in the current group's current lift, for the current round, or for the round just finished while the
-    // next has no mark yet. Once a group's last lift of round 3 is marked the platform moves on, so that round stays
-    // open until the next mark on the platform.
-    private static bool IsExtraAttemptOffered(LivePlatform live, Participation participation, LiftCommand command)
-    {
-        if (live.Order.Position is OrderPosition position
-            && position.Discipline == command.Discipline
-            && position.Group.GroupId == participation.LiftingGroupId)
-        {
-            return command.Round == position.Round
-                || (command.Round + 1 == position.Round && live.LastOnTheBar(position) is null);
-        }
-
-        return command.Round == LastRound
-            && live.LastMark() is Attempt last
-            && last.Discipline == command.Discipline
-            && last.Round == LastRound
-            && live.Find(last.ParticipationId)?.LiftingGroupId == participation.LiftingGroupId;
-    }
-
     private static Attempt? LatestBefore(Participation participation, Discipline discipline, short round) =>
         participation.Attempts.Where(a => a.Discipline == discipline && a.Round < round).MaxBy(a => a.Round);
 
@@ -421,7 +401,7 @@ internal sealed class LivePlatformCommands(
             return LivePlatformErrors.AttemptNotMarked;
         }
 
-        if (!IsExtraAttemptOffered(live, participation, command))
+        if (!live.IsExtraAttemptOffered(participation, command.Discipline, command.Round))
         {
             return LivePlatformErrors.ExtraAttemptNotAllowed;
         }

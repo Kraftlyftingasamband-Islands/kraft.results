@@ -175,6 +175,26 @@ internal sealed class LivePlatform
         return settings.IsSuccess ? settings.FromResult() : null;
     }
 
+    // Offered in the current group's current lift, for the current round, or for the round just finished while the
+    // next has no mark yet. Once a group's last lift of round 3 is marked the platform moves on, so that round stays
+    // open until the next mark on the platform.
+    internal bool IsExtraAttemptOffered(Participation participation, Discipline discipline, short round)
+    {
+        if (Order.Position is OrderPosition position
+            && position.Discipline == discipline
+            && position.Group.GroupId == participation.LiftingGroupId)
+        {
+            return round == position.Round
+                || (round + 1 == position.Round && LastOnTheBar(position) is null);
+        }
+
+        return round == LiftingOrder.LastRound
+            && LastMark() is Attempt last
+            && last.Discipline == discipline
+            && last.Round == LiftingOrder.LastRound
+            && Find(last.ParticipationId)?.LiftingGroupId == participation.LiftingGroupId;
+    }
+
     // The press must name the current lifter, lift and round, so two screens cannot act on the same lift twice.
     internal Result<RoundEntry> Current(int participationId, Discipline discipline, short round)
     {
@@ -401,7 +421,7 @@ internal sealed class LivePlatform
                 Cells(p, discipline),
                 SettingsOf(p),
                 IsWithdrawn(p.ParticipationId),
-                [.. p.Attempts.OrderBy(a => a.Discipline).ThenBy(a => a.Round).Select(a => new PlatformMarkedAttempt(a.Discipline, a.Round, a.Weight, a.Good))],
+                [.. p.Attempts.OrderBy(a => a.Discipline).ThenBy(a => a.Round).Select(a => new PlatformMarkedAttempt(a.Discipline, a.Round, a.Weight, a.Good, IsExtraAttemptOffered(p, a.Discipline, a.Round)))],
                 OpenersOf(p, position)))
             .ToList();
 

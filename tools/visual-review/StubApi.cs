@@ -276,9 +276,13 @@ app.MapPost("/meets/visual-review-meet/preparation/groups/proposal", () => Resul
 // moved to 16:35, /wait/late-estimate while it can still move, and /wait/none the lift again.
 // POST /visual-review/platform/undo/long makes the action "Afturkalla" names a corrected attempt of a lifter with a very
 // long name, /undo/none leaves nothing to undo, and /undo/short brings back Birkir's "Stöng tilbúin".
+// POST /visual-review/platform/finished/true finishes the platform: holl 1 is listed with its third round open to
+// "Aukatilraun", and "Afturkalla" names the last lifter's third mark (/undo/long and /undo/none still apply); /false
+// brings the running platform back.
 string platformWait = "none";
 string platformUndo = "short";
 bool platformOffline = false;
+bool platformFinished = false;
 int platformGroup = 1;
 
 string PlatformState(int number = 1)
@@ -297,6 +301,11 @@ string PlatformState(int number = 1)
         ApplyPlatformWait(root, platformWait, now);
     }
 
+    if (platformFinished)
+    {
+        ApplyPlatformFinished(root, System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "platform-other-groups.json")))!);
+    }
+
     if (platformUndo == "none")
     {
         root["undo"] = null;
@@ -306,6 +315,11 @@ string PlatformState(int number = 1)
         root["undo"] = System.Text.Json.Nodes.JsonNode.Parse("""
             {"platformActionId":42,"kind":8,"name":"Aðalheiður Guðbjörg Steinunn Vilhjálmsdóttir von Brandenburg-Schwerin","round":1,"weight":187.5,"good":true}
             """);
+    }
+
+    if (platformFinished)
+    {
+        return root.ToJsonString();
     }
 
     if (platformGroup == 1)
@@ -428,6 +442,11 @@ static void ApplyPlatformWait(System.Text.Json.Nodes.JsonNode root, string state
 
     foreach (System.Text.Json.Nodes.JsonNode? row in root["table"]!.AsArray())
     {
+        foreach (System.Text.Json.Nodes.JsonNode? marked in row!["marked"]!.AsArray())
+        {
+            marked!["extraAttemptOffered"] = false;
+        }
+
         System.Text.Json.Nodes.JsonArray cells = row!["attempts"]!.AsArray();
 
         for (int i = 0; i < cells.Count; i++)
@@ -463,6 +482,50 @@ static void ApplyPlatformWait(System.Text.Json.Nodes.JsonNode root, string state
     root["next"] = new System.Text.Json.Nodes.JsonArray([.. order.Skip(1)]);
 }
 
+// Every lift is done: nobody is on the platform, and only the third round can still be repeated.
+static void ApplyPlatformFinished(System.Text.Json.Nodes.JsonNode root, System.Text.Json.Nodes.JsonNode otherGroups)
+{
+    foreach (string property in new[] { "position", "current", "clock", "wait" })
+    {
+        root[property] = null;
+    }
+
+    foreach (string property in new[] { "next", "nextRound", "missingOpeners", "pendingWeights", "table", "sessionGroups" })
+    {
+        root[property] = new System.Text.Json.Nodes.JsonArray();
+    }
+
+    System.Text.Json.Nodes.JsonNode[] rows = [.. otherGroups.AsArray().SelectMany(group => group!["rows"]!.AsArray()).Select(row => row!)];
+
+    foreach (System.Text.Json.Nodes.JsonNode row in rows)
+    {
+        row["openers"] = new System.Text.Json.Nodes.JsonArray();
+
+        foreach (System.Text.Json.Nodes.JsonNode? marked in row["marked"]!.AsArray())
+        {
+            marked!["extraAttemptOffered"] = (int)marked["round"]! == 3;
+        }
+    }
+
+    root["otherGroups"] = otherGroups;
+
+    System.Text.Json.Nodes.JsonNode last = rows[^1]["marked"]!.AsArray()[^1]!;
+    root["undo"] = new System.Text.Json.Nodes.JsonObject
+    {
+        ["platformActionId"] = 43,
+        ["kind"] = 0,
+        ["name"] = rows[^1]["name"]!.DeepClone(),
+        ["round"] = last["round"]!.DeepClone(),
+        ["weight"] = last["weight"]!.DeepClone(),
+        ["good"] = last["good"]!.DeepClone(),
+    };
+}
+
+app.MapPost("/visual-review/platform/finished/{finished}", (bool finished) =>
+{
+    platformFinished = finished;
+    return Results.NoContent();
+});
 app.MapPost("/visual-review/platform/wait/{state}", (string state) =>
 {
     platformWait = state;

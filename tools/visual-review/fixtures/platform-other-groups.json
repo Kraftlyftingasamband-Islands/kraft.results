@@ -44,19 +44,22 @@
             "discipline": 1,
             "round": 1,
             "weight": 150,
-            "good": true
+            "good": true,
+            "extraAttemptOffered": false
           },
           {
             "discipline": 1,
             "round": 2,
             "weight": 157.5,
-            "good": true
+            "good": true,
+            "extraAttemptOffered": false
           },
           {
             "discipline": 1,
             "round": 3,
             "weight": 162.5,
-            "good": false
+            "good": false,
+            "extraAttemptOffered": false
           }
         ],
         "openers": []
@@ -101,19 +104,22 @@
             "discipline": 1,
             "round": 1,
             "weight": 165,
-            "good": true
+            "good": true,
+            "extraAttemptOffered": false
           },
           {
             "discipline": 1,
             "round": 2,
             "weight": 172.5,
-            "good": false
+            "good": false,
+            "extraAttemptOffered": false
           },
           {
             "discipline": 1,
             "round": 3,
             "weight": 177.5,
-            "good": true
+            "good": true,
+            "extraAttemptOffered": false
           }
         ],
         "openers": []
@@ -158,19 +164,22 @@
             "discipline": 1,
             "round": 1,
             "weight": 140,
-            "good": true
+            "good": true,
+            "extraAttemptOffered": false
           },
           {
             "discipline": 1,
             "round": 2,
             "weight": 145,
-            "good": true
+            "good": true,
+            "extraAttemptOffered": false
           },
           {
             "discipline": 1,
             "round": 3,
             "weight": 150,
-            "good": true
+            "good": true,
+            "extraAttemptOffered": false
           }
         ],
         "openers": []
@@ -215,19 +224,22 @@
             "discipline": 1,
             "round": 1,
             "weight": 180,
-            "good": false
+            "good": false,
+            "extraAttemptOffered": false
           },
           {
             "discipline": 1,
             "round": 2,
             "weight": 187.5,
-            "good": true
+            "good": true,
+            "extraAttemptOffered": false
           },
           {
             "discipline": 1,
             "round": 3,
             "weight": 187.5,
-            "good": false
+            "good": false,
+            "extraAttemptOffered": false
           }
         ],
         "openers": []
