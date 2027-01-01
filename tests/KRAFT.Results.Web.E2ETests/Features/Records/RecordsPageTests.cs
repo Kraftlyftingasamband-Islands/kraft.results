@@ -124,6 +124,27 @@ public class RecordsPageTests(PlaywrightFixture fixture)
     }
 
     [Fact]
+    public async Task NarrowPhone_ShowsBothSwitchesInFull()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await page.SetViewportSizeAsync(320, 700);
+
+        // Act
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/records");
+
+        // Assert
+        ILocator buttons = page.Locator(".board-controls button");
+        await Expect(buttons).ToHaveCountAsync(4, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        foreach (ILocator button in await buttons.AllAsync())
+        {
+            await Expect(button).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Ratio = 1, Timeout = PageConstants.DefaultTimeoutMs });
+        }
+    }
+
+    [Fact]
     public async Task Phone_LiftTab_IsKeptInTheAddress()
     {
         // Arrange

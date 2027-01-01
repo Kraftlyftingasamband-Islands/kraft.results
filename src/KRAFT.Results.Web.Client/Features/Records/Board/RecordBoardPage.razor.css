@@ -106,7 +106,6 @@
 
 @container (max-width: 680px) {
     .board-controls {
-        flex-wrap: nowrap;
         justify-content: space-between;
         gap: 0.375rem;
     }
