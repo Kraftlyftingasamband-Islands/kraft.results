@@ -1824,7 +1824,9 @@ internal static class SessionArrangement
         if (inFirst < groups.Count)
         {
             DateTime firstEnd = (DateTime)firstSession["expectedEnd"]!;
-            DateTime second = twoDays ? first.AddDays(1) : firstEnd.AddMinutes(30 - (firstEnd.Minute % 30)).AddHours(-2);
+            // The first hour or half hour at or after the end plus 30 minutes for awards.
+            DateTime awardsOver = firstEnd.AddMinutes(30);
+            DateTime second = twoDays ? first.AddDays(1) : awardsOver.AddMinutes((30 - (awardsOver.Minute % 30)) % 30).AddHours(-2);
             sessions.Add(Session(2, second, !twoDays, groups[inFirst..]));
         }
 
