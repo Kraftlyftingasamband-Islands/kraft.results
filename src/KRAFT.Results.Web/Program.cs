@@ -150,6 +150,7 @@ app.UseLegacyRedirects();
 
 app.UseAntiforgery();
 
+app.MapHealthChecks("/healthz");
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()

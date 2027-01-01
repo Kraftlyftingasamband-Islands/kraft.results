@@ -48,31 +48,50 @@ WEB_CONTAINER="kraft-web"
 HEALTH_WAIT_SECONDS=300
 HEALTH_POLL_SECONDS=5
 
-api_health() {
-    docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$API_CONTAINER" 2>/dev/null || true
+# Without a health check, as in an older docker-compose.yml, the container's status takes the place of its health.
+container_health() {
+    docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$1" 2>/dev/null || true
+}
+
+is_healthy() {
+    [ "$1" = "healthy" ] || [ "$1" = "running" ]
 }
 
 # Each entry's output is printed as JSON so a multi-line output stays on one line.
 last_health_check() {
-    docker inspect -f '{{if .State.Health}}{{range .State.Health.Log}}{{.End}} exit {{.ExitCode}} {{json .Output}}{{"\n"}}{{end}}{{end}}' "$API_CONTAINER" 2>/dev/null | grep -v '^$' | tail -n 1 || true
+    docker inspect -f '{{if .State.Health}}{{range .State.Health.Log}}{{.End}} exit {{.ExitCode}} {{json .Output}}{{"\n"}}{{end}}{{end}}' "$1" 2>/dev/null | grep -v '^$' | tail -n 1 || true
 }
 
-# The first argument starts the message for an API that does not turn healthy.
-wait_for_healthy_api() {
+# Takes the start of the message, the container and its health.
+report_unless_healthy() {
+    if is_healthy "$3"; then
+        return
+    fi
+    echo "$(date): $1, $2 is ${3:-unknown} after $((HEALTH_WAIT_SECONDS / 60)) minutes" >&2
+    last_health_check "$2" | sed 's/^/Last health check: /' >&2
+}
+
+# Both containers have to be healthy in the same poll, because one can stop while the other is still starting.
+# The first argument starts the message for each container that does not turn healthy.
+wait_for_healthy_containers() {
     local waited=0
-    local status
-    status=$(api_health)
-    while [ "$status" != "healthy" ] && [ "$waited" -lt "$HEALTH_WAIT_SECONDS" ]; do
+    local api_health web_health
+    while true; do
+        api_health=$(container_health "$API_CONTAINER")
+        web_health=$(container_health "$WEB_CONTAINER")
+        if is_healthy "$api_health" && is_healthy "$web_health"; then
+            return 0
+        fi
+        if [ "$waited" -ge "$HEALTH_WAIT_SECONDS" ]; then
+            break
+        fi
         sleep "$HEALTH_POLL_SECONDS"
         waited=$((waited + HEALTH_POLL_SECONDS))
-        status=$(api_health)
     done
 
-    if [ "$status" != "healthy" ]; then
-        echo "$(date): $1, $API_CONTAINER is ${status:-unknown} after $((HEALTH_WAIT_SECONDS / 60)) minutes" >&2
-        last_health_check | sed 's/^/Last health check: /' >&2
-        return 1
-    fi
+    report_unless_healthy "$1" "$API_CONTAINER" "$api_health"
+    report_unless_healthy "$1" "$WEB_CONTAINER" "$web_health"
+    return 1
 }
 
 MIGRATIONS_DIR="src/KRAFT.Results.WebApi/Migrations"
@@ -105,8 +124,14 @@ migrations_unchanged_since() {
 
 # Has to run before the build. Fills ROLLBACK_BLOCKERS with every reason why the running version cannot be started again.
 keep_previous_version() {
-    if [ "$(api_health)" != "healthy" ]; then
+    if ! is_healthy "$(container_health "$API_CONTAINER")"; then
         ROLLBACK_BLOCKERS+=("$API_CONTAINER was not healthy before the build")
+    fi
+    local web_health
+    web_health=$(container_health "$WEB_CONTAINER")
+    # No health means no container, which keep_previous_image reports.
+    if [ -n "$web_health" ] && ! is_healthy "$web_health"; then
+        ROLLBACK_BLOCKERS+=("$WEB_CONTAINER was not healthy before the build")
     fi
     keep_previous_image "$API_CONTAINER"
     keep_previous_image "$WEB_CONTAINER"
@@ -140,7 +165,7 @@ roll_back() {
         echo "$(date): Rollback failed, the previous version could not be started" >&2
         return
     fi
-    if wait_for_healthy_api "Rollback failed"; then
+    if wait_for_healthy_containers "Rollback failed"; then
         echo "$1" > "$FAILED_COMMIT_FILE"
         echo "$(date): Commit $1 failed, commit $DEPLOYED is running again" >&2
     fi
@@ -151,7 +176,7 @@ start_new_version() {
         echo "$(date): Deploy failed, the containers could not be started" >&2
         return 1
     fi
-    wait_for_healthy_api "Deploy failed"
+    wait_for_healthy_containers "Deploy failed"
 }
 
 # A restart freezes every screen at the venue for a moment, so the automatic deploy waits while a meet is being run.

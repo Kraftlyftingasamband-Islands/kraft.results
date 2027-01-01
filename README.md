@@ -34,16 +34,18 @@ The API applies any pending EF migrations at startup, before it serves requests,
 At startup it also hashes any stored passwords that are still plain text, before it serves requests.
 A failed migration stops the API from starting.
 The API container reports healthy only when `/healthz` returns 200, which needs the database to be reachable.
-After starting the containers, `deploy.sh` waits up to 5 minutes for `kraft-api` to turn healthy before it records the deployed commit in `.last-deployed-commit` and prints "Deploy complete".
-Otherwise it prints why, with the last health check result, starts the previous version again when it can (see below), exits non-zero and leaves `.last-deployed-commit` unchanged.
-A migration that takes longer than 5 minutes therefore counts as a failed deploy until a later run finds the API healthy.
+The web container reports healthy when its own `/healthz` returns 200, which asks neither the API nor the database.
+After starting the containers, `deploy.sh` waits up to 5 minutes for both `kraft-api` and `kraft-web` to be healthy before it records the deployed commit in `.last-deployed-commit` and prints "Deploy complete".
+Otherwise it prints why, with the last health check result of each container that is not healthy, starts the previous version again when it can (see below), exits non-zero and leaves `.last-deployed-commit` unchanged.
+A migration that takes longer than 5 minutes therefore counts as a failed deploy until a later run finds both containers healthy.
+A container without a health check counts as healthy while it is running, because the `docker-compose.yml` of an older version may have none for `kraft-web`.
 
 Before each build, `deploy.sh` tags the images of the existing `kraft-api` and `kraft-web` containers as `kraft-api:previous` and `kraft-web:previous`.
-When the new version does not start or `kraft-api` does not turn healthy, it starts those images again, with the `docker-compose.yml` of the commit in `.last-deployed-commit`, and waits up to 5 minutes for `kraft-api` again.
+When the new version does not start or one of the two containers does not turn healthy, it starts those images again, with the `docker-compose.yml` of the commit in `.last-deployed-commit`, and waits up to 5 minutes for both containers again.
 The checkout and `.env` stay as they are.
 It does this only when all of these hold; otherwise it leaves the containers as they are and prints a "No rollback" line for each one that does not:
 
-- `kraft-api` was healthy and `kraft-web` existed before the build, and their images could be tagged.
+- `kraft-api` and `kraft-web` existed and were healthy before the build, and their images could be tagged.
 - `.last-deployed-commit` names a commit that exists in the checkout.
 - `src/KRAFT.Results.WebApi/Migrations` in the checkout, uncommitted files included, is the same as in that commit. An older build is not known to work with a newer schema.
 

@@ -96,7 +96,10 @@ The tests for the shell scripts in the repository root are in `tests/scripts`. R
 - `curl-failure`: the exit status and error text `curl` fails with.
 - `during-curl`: commands to run while `curl` is called, for something that changes during the call.
 - `platform-running`: when it exists, `docker exec` answers that a platform is running at a meet.
-- `health-before-build`, `health-after-deploy`, `health-after-rollback`: the health `docker inspect` answers in that phase, `healthy` without the file. The phase follows from the `docker-compose up` calls recorded so far, so call `forget_stub_calls` between two deploys in one test.
+- `health-before-build`, `health-after-deploy`, `health-after-rollback`: the health `docker inspect` answers for `kraft-api` in that phase, `healthy` without the file. The phase follows from the `docker-compose up` calls recorded so far, so call `forget_stub_calls` between two deploys in one test.
+- `health-before-build-kraft-web`, `health-after-deploy-kraft-web`, `health-after-rollback-kraft-web`: the same for `kraft-web`, also `healthy` without the file. For a container without a health check, write the status Docker would print instead, such as `running`, `restarting` or `exited`.
+- `health-log-<container>`: the health check results `docker inspect` lists for that container, one per line with the newest last, none without the file.
+- `during-sleep`: commands to run while `sleep` is called, for something that changes between two polls. The stub does not wait.
 - `missing-<container>`: when it exists, `docker inspect` answers that there is no such container. A container that exists has the image id `sha256:running-<container>` and the Compose tag `host_api` or `host_web`.
 - `tag-failure`: the image name that `docker tag` fails to create.
 - `build-failure`, `up-failure`, `rollback-up-failure`: when it exists, that `docker-compose` call fails. The rollback's `up` is the one with `--no-build`.
