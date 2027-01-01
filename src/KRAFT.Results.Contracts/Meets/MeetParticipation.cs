@@ -43,7 +43,8 @@ public sealed record class MeetParticipation(
     public int? ClubId { get; init; }
 
     // True when the athlete has a ban covering the meet date. Disqualified is also true for a lifter without a good
-    // lift in a discipline, so it cannot tell the two apart.
+    // lift in a discipline, so it cannot tell the two apart. A ban is not public (DOMAIN.md § Who may see a ban), so
+    // the list of a meet's participations fills this for admins only.
     public bool BannedOnMeetDate { get; init; }
 
     // The age categories the lifter may be moved to at this meet, by DOMAIN.md § Correcting a participation.

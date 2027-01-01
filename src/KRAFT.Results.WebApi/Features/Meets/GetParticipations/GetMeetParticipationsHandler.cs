@@ -22,7 +22,9 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
             .AsNoTracking()
             .FirstOrDefaultAsync(m => m.Slug == slug, cancellationToken);
 
-        if (meet is null || meet.WithholdsResultsFrom(httpContextService.IsInRole("Admin"), DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)))
+        bool isAdmin = httpContextService.IsInRole("Admin");
+
+        if (meet is null || meet.WithholdsResultsFrom(isAdmin, DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)))
         {
             return [];
         }
@@ -171,7 +173,7 @@ internal sealed class GetMeetParticipationsHandler(ResultsDbContext dbContext, I
                     AgeCategoryPlace = ageCategoryPlaces.TryGetValue(r.ParticipationId, out int ageCategoryPlace) ? ageCategoryPlace : null,
                     HasRecord = r.HasRecord,
                     ClubId = r.ClubId,
-                    BannedOnMeetDate = r.BannedOnMeetDate,
+                    BannedOnMeetDate = isAdmin && r.BannedOnMeetDate,
                     RegisteredWeightCategory = r.RegisteredWeightCategory,
                     EligibleAgeCategorySlugs = AgeCategory.ResolveAllowedSlugs(r.AthleteDoB, meetDate, meet.AgeGroups),
                 };

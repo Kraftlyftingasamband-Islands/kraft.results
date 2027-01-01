@@ -808,6 +808,10 @@ A **Ban** is a period during which an athlete is prohibited from competing. It i
 
 A ban is **active** on a given date when that date falls within `[FromDate, ToDate]` inclusive. Multiple bans may overlap — removing one does not clear the active status if another covers the same date.
 
+### Who may see a ban
+
+Global admins see a ban. The lifter and the club's admins see it as the reason a registration is refused, or why a registered lifter is "Ekki lengur hlutgengur". Everyone else sees only the result "Úr leik".
+
 ### Meet date used for ban checks
 
 The meet's start date is used as the reference date when evaluating whether an athlete has an active ban. This is a pragmatic approximation (see WADA note below).
