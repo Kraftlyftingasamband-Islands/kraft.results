@@ -230,6 +230,139 @@ public sealed class PlatformOperatorPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheTitleAndUndoInOneHeader_WithTheNoticeUnderIt_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        _api.Current = State(position: null);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-header"), Patience);
+        IElement header = cut.Find(".op-header");
+        header.QuerySelector("h1.op-title")!.TextContent.ShouldBe("Running Meet");
+        header.QuerySelector(".op-spacer").ShouldNotBeNull();
+        header.QuerySelectorAll("button").ShouldHaveSingleItem().ClassList.ShouldContain("op-undo");
+        header.NextElementSibling!.TextContent.ShouldBe("Pallur 1: öllum lyftum er lokið.");
+    }
+
+    [Fact]
+    public void NamesTheLastMarkOnUndo_AndSendsItsId_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        _api.Current = State(position: null) with { Undo = new PlatformUndoAction(7, PlatformActionKind.Mark, "Jón", 3, 200m, true) };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        IElement button = cut.Find(".op-undo");
+        button.QuerySelector(".op-undo-label")!.TextContent.ShouldBe("Afturkalla: Gild, Jón 200,0");
+        button.GetAttribute("title").ShouldBe("Afturkalla: Gild, Jón 200,0");
+        button.QuerySelector("kbd")!.TextContent.ShouldBe("Ctrl Z");
+
+        // Act
+        button.Click();
+
+        // Assert
+        Eventually.Assert(() => SentUndos().ShouldBe([7]));
+    }
+
+    [Fact]
+    public void DisablesUndo_WithNothingToUndo_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        _api.Current = State(position: null);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-undo"), Patience);
+        cut.Find(".op-undo-label").TextContent.ShouldBe("Afturkalla");
+        cut.Find(".op-undo").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ShowsTheErrorUnderTheHeader_WhenAPressFails_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsUndoNotNewest));
+        _api.Current = State(position: null) with { Undo = Undoable(7) };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        await cut.WaitForAssertionAsync(() => cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse(), Patience);
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Assert
+        cut.Find(".op-header + .op-error").TextContent.ShouldBe("Staðan hefur breyst. Ekkert var afturkallað.");
+    }
+
+    [Fact]
+    public void ShowsTheRunningPlatformAgain_WhenTheLastMarkIsTakenBack()
+    {
+        // Arrange
+        _api.Current = State(position: null) with { Undo = Undoable(7) };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse(), Patience);
+
+        // Act
+        _api.Push(State(new PlatformPosition(1, 1, Discipline.Deadlift, 3)));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Bergdís"), Patience);
+        cut.Find(".op-header h2").TextContent.ShouldBe("Réttstöðulyfta, 3. umferð");
+        cut.FindAll(".op-title").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("current group")]
+    [InlineData("another group")]
+    [InlineData("finished platform")]
+    public void OffersAnExtraAttempt_OnlyOnTheAttemptsTheStateFlags(string where)
+    {
+        // Arrange
+        PlatformState state = State(where == "finished platform" ? null : new PlatformPosition(2, 1, Discipline.Squat, 3));
+        PlatformTableRow row = state.OtherGroups[0].Rows[0] with
+        {
+            Marked = [new(Discipline.Squat, 1, 100m, true), new(Discipline.Squat, 2, 105m, true), new(Discipline.Squat, 3, 107.5m, false, ExtraAttemptOffered: true)],
+        };
+        _api.Current = where == "current group"
+            ? state with { Table = [row], OtherGroups = [] }
+            : state with { Table = [], OtherGroups = [state.OtherGroups[0] with { Rows = [row] }] };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-link").HasAttribute("disabled").ShouldBeFalse(), Patience);
+
+        // Act
+        cut.Find(".op-link").Click();
+
+        // Assert
+        cut.FindAll(".op-dialog-attempt:not(.op-dialog-opener)")
+            .Select(a => a.QuerySelectorAll("button").Any(b => b.TextContent == "Aukatilraun"))
+            .ShouldBe([false, false, true]);
+    }
+
+    [Fact]
+    public void SendsTheExtraAttempt_ForAFinishedPlatformsLastAttempt()
+    {
+        // Arrange
+        PlatformState state = State(position: null);
+        PlatformTableRow row = state.OtherGroups[0].Rows[0] with { Marked = [new(Discipline.Deadlift, 3, 200m, true, ExtraAttemptOffered: true)] };
+        _api.Current = state with { OtherGroups = [state.OtherGroups[0] with { Rows = [row] }] };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-others .op-link").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find(".op-others .op-link").Click();
+
+        // Act
+        cut.FindAll(".op-dialog-attempt button").Single(b => b.TextContent == "Aukatilraun").Click();
+
+        // Assert
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
+        (string action, string body) = _api.Posts.Single();
+        action.ShouldBe($"/meets/{Slug}/platforms/1/extra-attempts");
+        JsonSerializer.Deserialize<LiftCommand>(body, JsonSerializerOptions.Web).ShouldBe(new LiftCommand(11, Discipline.Deadlift, 3));
+    }
+
+    [Fact]
     public void OrdersTheSheets_FromWhatIsLifting_ThenToCome_ThenFinished()
     {
         // Arrange

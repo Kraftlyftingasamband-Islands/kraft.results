@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
+using System.Text.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
@@ -1152,6 +1154,26 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task ExtraAttempt_BringsTheLifterBack_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[60m]], groups: 1, MeetCategory.Benchpress);
+        for (int i = 0; i < 3; i++)
+        {
+            (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        }
+
+        // Act
+        HttpResponseMessage response = await PostAsync(meet, "extra-attempts", new LiftCommand(lifters[0].ParticipationId, Discipline.Bench, 3));
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        state.Current!.ParticipationId.ShouldBe(lifters[0].ParticipationId);
+        state.Position!.Round.ShouldBe((short)3);
+    }
+
+    [Fact]
     public async Task Skip_LeavesTheRoundWithoutAnAttempt_AndGivesTheNextRoundTheSameWeight()
     {
         // Arrange
@@ -1775,10 +1797,119 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         (await ReadAsync(meet)).Clock.ShouldNotBeNull();
     }
 
+    [Fact]
+    public async Task State_OffersAnExtraAttempt_InTheCurrentRound()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 130m]], groups: 1);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+
+        // Act
+        PlatformState state = await ReadFromStreamAsync(meet);
+
+        // Assert
+        ExtraAttempts(state).ShouldBe([(Discipline.Squat, 1, true)]);
+    }
+
+    [Fact]
+    public async Task State_OffersAnExtraAttempt_InTheRoundJustFinished_BeforeTheNextHasAMark()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 130m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Squat, 2);
+
+        // Act
+        PlatformState state = await ReadFromStreamAsync(meet);
+
+        // Assert
+        ExtraAttempts(state).ShouldBe([(Discipline.Squat, 1, true), (Discipline.Squat, 1, true)]);
+    }
+
+    [Fact]
+    public async Task State_NoLongerOffersAnExtraAttempt_InTheRoundFinished_OnceTheNextHasAMark()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 130m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Squat, 2);
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+
+        // Act
+        PlatformState state = await ReadFromStreamAsync(meet);
+
+        // Assert
+        ExtraAttempts(state).ShouldBe([(Discipline.Squat, 1, false), (Discipline.Squat, 2, true), (Discipline.Squat, 1, false)]);
+    }
+
+    [Fact]
+    public async Task State_OffersAnExtraAttempt_InTheLastRoundOfALift_BeforeTheNextLiftHasAMark()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Bench, 1);
+
+        // Act
+        PlatformState state = await ReadFromStreamAsync(meet);
+
+        // Assert
+        ExtraAttempts(state).ShouldBe([(Discipline.Squat, 1, false), (Discipline.Squat, 2, false), (Discipline.Squat, 3, true)]);
+    }
+
+    [Fact]
+    public async Task State_NoLongerOffersAnExtraAttempt_InTheLastRoundOfALift_OnceTheNextLiftHasAMark()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Bench, 2);
+
+        // Act
+        PlatformState state = await ReadFromStreamAsync(meet);
+
+        // Assert
+        ExtraAttempts(state).Where(a => a.Discipline == Discipline.Squat).Select(a => a.Offered).ShouldBe([false, false, false]);
+    }
+
+    [Fact]
+    public async Task State_OffersNoExtraAttempt_InAnEarlierLift()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        await MarkUntilAsync(meet, Discipline.Deadlift, 2);
+
+        // Act
+        PlatformState state = await ReadFromStreamAsync(meet);
+
+        // Assert
+        ExtraAttempts(state).Where(a => a.Discipline != Discipline.Deadlift).Select(a => a.Offered).ShouldBe([false, false, false, false, false, false]);
+    }
+
+    [Fact]
+    public async Task State_OffersAnExtraAttempt_InTheLastRound_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[60m]], groups: 1, MeetCategory.Benchpress);
+        for (int i = 0; i < 3; i++)
+        {
+            (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        }
+
+        // Act
+        PlatformState state = await ReadFromStreamAsync(meet);
+
+        // Assert
+        state.Position.ShouldBeNull();
+        ExtraAttempts(state).ShouldBe([(Discipline.Bench, 1, false), (Discipline.Bench, 2, false), (Discipline.Bench, 3, true)]);
+    }
+
     private static string Url(string meet, string action) => $"/meets/{meet}/platforms/1/{action}";
 
     private static LiftCommand Slot(PlatformState state) =>
         new(state.Current!.ParticipationId, state.Position!.Discipline, state.Position.Round);
+
+    // Every marked attempt on the platform, lifter by lifter in lifting group and lot order.
+    private static IEnumerable<(Discipline Discipline, int Round, bool Offered)> ExtraAttempts(PlatformState state) =>
+        state.Table.Concat(state.OtherGroups.SelectMany(g => g.Rows))
+            .SelectMany(r => r.Marked)
+            .Select(a => (a.Discipline, (int)a.Round, a.ExtraAttemptOffered));
 
     private static async Task ShouldWarnAsync(HttpResponseMessage response, string message)
     {
@@ -1898,6 +2029,18 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         HttpResponseMessage response = await _operator.GetAsync(Url(meet, string.Empty), CancellationToken.None);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<PlatformState>(CancellationToken.None))!;
+    }
+
+    private async Task<PlatformState> ReadFromStreamAsync(string meet)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        using HttpRequestMessage request = new(HttpMethod.Get, Url(meet, "stream"));
+        using HttpResponseMessage response = await _operator.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        response.EnsureSuccessStatusCode();
+        await using Stream body = await response.Content.ReadAsStreamAsync(timeout.Token);
+        await using IAsyncEnumerator<SseItem<string>> events = SseParser.Create(body).EnumerateAsync(timeout.Token).GetAsyncEnumerator(timeout.Token);
+        (await events.MoveNextAsync()).ShouldBeTrue();
+        return JsonSerializer.Deserialize<PlatformState>(events.Current.Data, JsonSerializerOptions.Web)!;
     }
 
     private async Task<Attempt> AttemptAsync(int participationId, Discipline discipline, short round)

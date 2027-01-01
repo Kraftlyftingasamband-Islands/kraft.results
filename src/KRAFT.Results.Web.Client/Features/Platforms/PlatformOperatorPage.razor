@@ -34,27 +34,28 @@
     }
     else if (_state.Position is not PlatformPosition position)
     {
-        <h1 class="op-title">@_state.MeetTitle</h1>
+        <div class="op-header">
+            <h1 class="op-title">@_state.MeetTitle</h1>
+            <span class="op-spacer"></span>
+            @UndoButton(OperatorText.Undo(_state.Undo))
+        </div>
+
+        @ErrorLine()
+
         <p class="op-muted">Pallur @_state.PlatformNumber: öllum lyftum er lokið.</p>
     }
     else
     {
-        UndoLabel undo = OperatorText.Undo(_state.Undo);
         <div class="op-header">
             <h2>@OperatorText.LiftName(position.Discipline), @position.Round. umferð</h2>
             <span class="op-muted">Pallur @_state.PlatformNumber, holl @position.GroupNumber</span>
             <span class="op-spacer"></span>
-            <button type="button" class="op-btn op-btn--quiet op-undo" title="@undo" disabled="@(Offline || _busy || ActionToUndo is null)" @onclick="UndoAsync">
-                <span class="op-undo-label"><span>@undo.Before</span><span class="op-undo-name">@undo.Name</span><span>@undo.After</span></span> <kbd>Ctrl Z</kbd>
-            </button>
+            @UndoButton(OperatorText.Undo(_state.Undo))
             @* PrintSheets listens for the press in the browser, so it prints while the server cannot be reached. *@
             <button type="button" class="op-btn op-btn--quiet op-print-button" @ref="_printButton">Prenta röð</button>
         </div>
 
-        @if (_error is not null)
-        {
-            <p class="op-error" role="alert">@_error</p>
-        }
+        @ErrorLine()
 
         <div class="op-grid">
             <div class="op-main">
@@ -332,7 +333,7 @@
                                 <option value="false" selected="@(!CorrectionGood(key, marked.Good))">Ógild</option>
                             </select>
                             <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => CorrectAttemptAsync(editing, marked)">@SaveLabel(key, "Vista")</button>
-                            @if (marked.Discipline == _state.Position?.Discipline)
+                            @if (marked.ExtraAttemptOffered)
                             {
                                 <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="() => ExtraAttemptAsync(editing, marked)">Aukatilraun</button>
                             }
@@ -479,6 +480,19 @@
 </div>
 
 @code {
+    private RenderFragment UndoButton(UndoLabel undo) =>
+        @<button type="button" class="op-btn op-btn--quiet op-undo" title="@undo" disabled="@(Offline || _busy || ActionToUndo is null)" @onclick="UndoAsync">
+            <span class="op-undo-label"><span>@undo.Before</span><span class="op-undo-name">@undo.Name</span><span>@undo.After</span></span> <kbd>Ctrl Z</kbd>
+        </button>;
+
+    private RenderFragment ErrorLine() =>
+        @<text>
+            @if (_error is not null)
+            {
+                <p class="op-error" role="alert">@_error</p>
+            }
+        </text>;
+
     // The line under a row whose weight is open as a field: the broken rule or which weight it is, and the field's buttons.
     private RenderFragment EditLine(string key, string name, int columns) =>
         @<tr class="op-edit">
