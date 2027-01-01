@@ -5,7 +5,7 @@ using Microsoft.Playwright;
 
 using Shouldly;
 
-namespace KRAFT.Results.Web.E2ETests.Features.Platforms;
+namespace KRAFT.Results.Web.E2ETests;
 
 // The page's connection to its Blazor circuit, routed through Playwright so that a test can cut it.
 internal sealed partial class CircuitConnection
