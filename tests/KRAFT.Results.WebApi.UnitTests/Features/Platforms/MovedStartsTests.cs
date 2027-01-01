@@ -556,6 +556,19 @@ public sealed class MovedStartsTests
     }
 
     [Fact]
+    public void ForecastsNothing_ForASessionWithoutAStart()
+    {
+        // Arrange
+        Group(Session(1, weighIn: null));
+
+        // Act
+        IReadOnlyDictionary<int, SessionForecast> forecasts = Forecast(Day);
+
+        // Assert
+        forecasts.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void ForecastsThePlan_ForASessionOnALaterDay()
     {
         // Arrange
