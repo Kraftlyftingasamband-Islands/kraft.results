@@ -9,6 +9,8 @@ using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Web.Client.Features.Clubs;
 
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -89,6 +91,26 @@ public sealed class ClubDetailsPageTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             cut.Find("h1").TextContent.ShouldContain("Þór IF");
+        });
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(2024)]
+    public void SetsBrowserTabTitle_ToTheFullTitle(int? year)
+    {
+        // Arrange
+        RegisterHttpClient(new ClubDetails("thor", "Þór", "ÞÓR", "Íþróttafélagið Þór", "ISL", null, 2025, [], []));
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
+            p => p.Add(c => c.Slug, "thor").Add(c => c.Year, year));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            RenderFragment title = cut.FindComponent<PageTitle>().Instance.ChildContent!;
+            WebUtility.HtmlDecode(_context.Render(title).Markup).ShouldBe("Íþróttafélagið Þór");
         });
     }
 

@@ -7,6 +7,8 @@
 @inject HttpClient HttpClient
 @inject NavigationManager NavigationManager
 
+<PageTitle>@(IsOverview ? "Mót" : $"Mót {Year}")</PageTitle>
+
 <PageHeader ActionHref="/meets/create" ActionLabel="Nýtt mót">
     <TitleContent>
         @if (IsOverview)

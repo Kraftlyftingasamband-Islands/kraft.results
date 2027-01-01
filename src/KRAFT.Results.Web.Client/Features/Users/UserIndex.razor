@@ -12,6 +12,8 @@
 
 @inject HttpClient HttpClient;
 
+<PageTitle>Notendur</PageTitle>
+
 <PageHeader Title="Notendur" ActionHref="/users/create" ActionLabel="Stofna notanda" />
 
 <DataLoader T="IReadOnlyCollection<UserSummary>" Loader="LoadAsync" Noun="notendur">

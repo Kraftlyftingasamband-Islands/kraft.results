@@ -96,6 +96,18 @@ public sealed partial class LinkPreviewTagsTests(PlaywrightFixture fixture)
         MetaTag().IsMatch(html).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData($"/meets/{TestSeedConstants.Meet.Slug}", TestSeedConstants.Meet.Title)]
+    [InlineData("/meets/no-such-meet-1999", "KRAFT Results")]
+    public async Task MeetPage_HasOneTitle_InTheHeadOfTheFirstHtml(string path, string expected)
+    {
+        // Act
+        string html = await GetHtmlAsync(path);
+
+        // Assert
+        Titles(html).ShouldBe([expected]);
+    }
+
     private static string? Name(string html, string name) => Content(html, "name", name);
 
     private static string? Property(string html, string property) => Content(html, "property", property);
@@ -113,6 +125,17 @@ public sealed partial class LinkPreviewTagsTests(PlaywrightFixture fixture)
 
     [GeneratedRegex("<meta (name=\"description\"|property=\"og:)", RegexOptions.CultureInvariant)]
     private static partial Regex MetaTag();
+
+    private static List<string> Titles(string html) =>
+        TitleElement().Matches(Head().Match(html).Value)
+            .Select(match => WebUtility.HtmlDecode(match.Groups["title"].Value))
+            .ToList();
+
+    [GeneratedRegex("<head[ >].*?</head>", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex Head();
+
+    [GeneratedRegex("<title>(?<title>.*?)</title>", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex TitleElement();
 
     private string AbsoluteUrl(string path) => $"{_fixture.BaseUrl}{path}";
 

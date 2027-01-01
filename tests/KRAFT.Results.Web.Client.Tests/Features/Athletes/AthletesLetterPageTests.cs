@@ -7,6 +7,8 @@ using Bunit.TestDoubles;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Web.Client.Features.Athletes;
 
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -61,6 +63,24 @@ public sealed class AthletesLetterPageTests : IDisposable
             cut.Find("h1 > button").TextContent.Trim().ShouldBe("Keppendur á Þ");
             cut.FindAll(".athlete-row").Count.ShouldBe(1);
             _requests.ShouldContain("/athletes?letter=%C3%9E");
+        });
+    }
+
+    [Fact]
+    public void SetsBrowserTabTitle_WithTheLetterInUpperCase()
+    {
+        // Arrange
+        RegisterApi(new() { ["Þ"] = [Summary("thor", "Þór")] });
+
+        // Act
+        IRenderedComponent<AthletesLetterPage> cut = _context.Render<AthletesLetterPage>(
+            p => p.Add(c => c.Letter, "þ"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            RenderFragment title = cut.FindComponent<PageTitle>().Instance.ChildContent!;
+            WebUtility.HtmlDecode(_context.Render(title).Markup).ShouldBe("Keppendur á Þ");
         });
     }
 

@@ -8,6 +8,7 @@ using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Web.Client.Features.Meets;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -74,6 +75,41 @@ public sealed class MeetIndexTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             cut.Find("h2.meet-month-heading").TextContent.Trim().ShouldBe("Mars");
+        });
+    }
+
+    [Fact]
+    public void SetsBrowserTabTitle_ToMot_WithoutAYear()
+    {
+        // Arrange
+        RegisterHttpClient([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>();
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            RenderFragment title = cut.FindComponent<PageTitle>().Instance.ChildContent!;
+            WebUtility.HtmlDecode(_context.Render(title).Markup).ShouldBe("Mót");
+        });
+    }
+
+    [Fact]
+    public void SetsBrowserTabTitle_WithTheYear()
+    {
+        // Arrange
+        RegisterHttpClient([]);
+
+        // Act
+        IRenderedComponent<MeetIndex> cut = _context.Render<MeetIndex>(
+            p => p.Add(c => c.Year, 2024));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            RenderFragment title = cut.FindComponent<PageTitle>().Instance.ChildContent!;
+            WebUtility.HtmlDecode(_context.Render(title).Markup).ShouldBe("Mót 2024");
         });
     }
 
