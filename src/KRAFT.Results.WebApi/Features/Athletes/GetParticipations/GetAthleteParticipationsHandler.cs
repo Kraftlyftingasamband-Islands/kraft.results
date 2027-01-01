@@ -1,6 +1,7 @@
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Enums;
+using KRAFT.Results.WebApi.Features.Eras;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Platforms;
@@ -86,12 +87,15 @@ internal sealed class GetAthleteParticipationsHandler(ResultsDbContext dbContext
         string slug,
         CancellationToken cancellationToken)
     {
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        int? currentEraId = (await dbContext.FindCurrentEraAsync(today, cancellationToken))?.EraId;
+
         var records = await dbContext.Set<Record>()
             .AsNoTracking()
             .Where(r => r.Attempt!.Participation.Athlete.Slug == slug)
             .Where(r => !r.Attempt!.Participation.Disqualified)
             .Where(r => r.IsCurrent)
-            .Where(r => r.Era.EndDate.Year > DateTime.UtcNow.Year)
+            .Where(r => r.EraId == currentEraId)
             .Select(r => new { r.Attempt!.ParticipationId, r.RecordCategoryId })
             .Distinct()
             .ToListAsync(cancellationToken);

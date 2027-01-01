@@ -38,7 +38,7 @@ public sealed class GetRecordsByEraTests(CollectionFixture fixture) : IAsyncLife
     // The current-era meets and the 0 kg standard are dated so that these clocks fall inside or just outside three months
     private const string TestCreatedBy = "records-by-era-test";
     private static readonly DateOnly CurrentMeetDate = new(2025, 3, 15);
-    private static readonly DateOnly HistoricalMeet105Date = new(2018, 3, 10);
+    private static readonly DateOnly HistoricalMeet105Date = new(2018, 12, 10);
     private static readonly DateOnly ZeroKgStandardDate = new(2025, 5, 1);
 
     private readonly HttpClient _httpClient = fixture.Factory!.CreateClient();
@@ -273,7 +273,7 @@ public sealed class GetRecordsByEraTests(CollectionFixture fixture) : IAsyncLife
     public async Task DoesNotMarkRecordAsNew_InAnOlderEra()
     {
         // Arrange
-        DateOnly today = HistoricalMeet105Date.AddDays(14);
+        DateOnly today = HistoricalMeet105Date.AddDays(30);
 
         // Act
         RecordEntry squat = await GetSquatAsync(today, "gender=m&ageCategory=open&equipmentType=equipped&era=historical-era", "105");

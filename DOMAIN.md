@@ -933,7 +933,9 @@ An athlete's **kennitala** is the Icelandic national id. It is optional, stored 
 
 ### Record slot
 
-A **record slot** is one current-record position keyed by equipment era × discipline (record category) × age category × weight category. `IsCurrent` marks the row holding the slot; superseded rows are retained as history. The athlete details page shows only current-era slots (`Era.EndDate` in the future) the athlete currently holds.
+A **record slot** is one current-record position keyed by equipment era × discipline (record category) × age category × weight category. `IsCurrent` marks the row holding the slot; superseded rows are retained as history. The athlete details page shows only current-era slots the athlete currently holds.
+
+The **current era** is the era with the latest `StartDate` that is not after today (UTC, which is Icelandic time all year). An era therefore stays current after its `EndDate` until a later one starts, and an era entered ahead of time becomes current on its start date. No era is current before the first one starts. `GET /eras` marks the current era (`IsCurrent`), lists it even without records, lists other started eras that have a current record, and leaves out eras that have not started.
 
 ### Record standard
 
@@ -941,7 +943,7 @@ A **record standard** (`Record.IsStandard`) is the weight a lift in that record 
 
 ### Record page
 
-A **record page** shows one record slot at a lasting address, `/records/{gender}/{ageCategory}/{weightClass}/{lift}` with `equipmentType` and `era` (omitted for the current era), where `{weightClass}` is the `WeightCategory.Slug` and `{lift}` is `squat`, `bench`, `deadlift`, `total`, `bench-single` or `deadlift-single`. It shows the record the board shows for the slot (heaviest row, then latest `RecordId`) and every row above 0 kg, ordered by date, then weight. The address never uses a `RecordId`, because record recomputation can delete rows.
+A **record page** shows one record slot at a lasting address, `/records/{gender}/{ageCategory}/{weightClass}/{lift}` with `equipmentType` and `era` (omitted for the current era, the one with the latest `StartDate` that is not after today (UTC), § Record slot), where `{weightClass}` is the `WeightCategory.Slug` and `{lift}` is `squat`, `bench`, `deadlift`, `total`, `bench-single` or `deadlift-single`. It shows the record the board shows for the slot (heaviest row, then latest `RecordId`) and every row above 0 kg, ordered by date, then weight. The address never uses a `RecordId`, because record recomputation can delete rows.
 
 ### Record cascade
 

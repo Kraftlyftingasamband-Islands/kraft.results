@@ -19,8 +19,9 @@ namespace KRAFT.Results.Web.Client.Tests.Features.Records.Board;
 
 public sealed class RecordBoardPageTests : IDisposable
 {
-    private static readonly EraSummary OlderEra = new(1, "Fyrir ÍSÍ", "fyrir-isi", new DateOnly(2000, 1, 1), new DateOnly(2009, 12, 31), false, true);
-    private static readonly EraSummary CurrentEra = new(2, "ÍSÍ", "isi", new DateOnly(2011, 1, 1), new DateOnly(2099, 12, 31), true, true);
+    private static readonly EraSummary OlderEra = new(1, "Fyrir ÍSÍ", "fyrir-isi", new DateOnly(2000, 1, 1), new DateOnly(2009, 12, 31), false, true, false);
+    private static readonly EraSummary CurrentEra = new(2, "ÍSÍ", "isi", new DateOnly(2011, 1, 1), new DateOnly(2099, 12, 31), true, true, true);
+    private static readonly EraSummary LaterEra = new(3, "Næsta", "naesta", new DateOnly(2030, 1, 1), new DateOnly(2099, 12, 31), false, true, false);
 
     private readonly BunitContext _context = new();
     private BoardMockHandler? _handler;
@@ -249,6 +250,92 @@ public sealed class RecordBoardPageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void OpensOnTheEraMarkedCurrent_WhenItIsNotLast()
+    {
+        // Arrange
+        Register(eras: [OlderEra, CurrentEra, LaterEra]);
+
+        // Act
+        IRenderedComponent<RecordBoardPage> cut = RenderAt("/records");
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".board-era").GetAttribute("value").ShouldBe("isi");
+            cut.FindAll(".board-old").ShouldBeEmpty();
+            _handler!.LastRecordsRequest.ShouldBe("/records?gender=m&ageCategory=open&equipmentType=classic");
+        });
+    }
+
+    [Fact]
+    public void EraMenu_LeavesOnlyTheCurrentErasEndOpen()
+    {
+        // Arrange
+        Register(eras: [OlderEra, CurrentEra, LaterEra]);
+
+        // Act
+        IRenderedComponent<RecordBoardPage> cut = RenderAt("/records");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".board-era option")
+            .Select(o => o.TextContent)
+            .ShouldBe(["Fyrir ÍSÍ, 2000–2009", "ÍSÍ, 2011–", "Næsta, 2030–2099"]));
+    }
+
+    [Theory]
+    [InlineData("naesta", "/records/m/open?equipmentType=equipped&era=naesta")]
+    [InlineData("isi", "/records/m/open?equipmentType=equipped")]
+    public void EraMenu_NamesTheEraInTheAddress_UnlessItIsCurrent(string slug, string expected)
+    {
+        // Arrange
+        Register(eras: [OlderEra, CurrentEra, LaterEra]);
+        IRenderedComponent<RecordBoardPage> cut = RenderAt("/records/m/open?equipmentType=equipped&era=fyrir-isi", gender: "m", ageCategory: "open");
+        cut.WaitForAssertion(() => cut.Find(".board-era"));
+
+        // Act
+        cut.Find(".board-era").Change(slug);
+
+        // Assert
+        AssertReplacedWith(expected);
+    }
+
+    [Fact]
+    public void ShowCurrentRecords_TakesTheEquipmentOfTheEraMarkedCurrent()
+    {
+        // Arrange
+        EraSummary classicOnly = CurrentEra with { HasEquippedRecords = false };
+        Register(eras: [OlderEra, classicOnly, LaterEra]);
+        IRenderedComponent<RecordBoardPage> cut = RenderAt("/records/m/open?equipmentType=equipped&era=fyrir-isi", gender: "m", ageCategory: "open");
+        cut.WaitForAssertion(() => cut.Find(".board-old"));
+
+        // Act
+        cut.Find(".board-old button").Click();
+
+        // Assert
+        AssertReplacedWith("/records/m/open?equipmentType=classic");
+    }
+
+    [Fact]
+    public void CurrentEraWithoutRecords_ListsItsWeightClassesAsWithoutRecord()
+    {
+        // Arrange
+        EraSummary empty = CurrentEra with { HasClassicRecords = false, HasEquippedRecords = false };
+        RecordEntry none = new(0, "83", "83-m", null, null, null, null, 0m, default, null, false, false);
+        Register(eras: [OlderEra, empty], groups: [new("Samtala", "total", [none])]);
+
+        // Act
+        IRenderedComponent<RecordBoardPage> cut = RenderAt("/records");
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".board-table").TextContent.ShouldContain("83");
+            cut.Find(".board-table").TextContent.ShouldContain("Ekkert met");
+            Pressed(cut, "Tegund búnaðar").ShouldBe("Án búnaðar");
+        });
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -290,9 +377,14 @@ public sealed class RecordBoardPageTests : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
-    private void Register(bool delayRecords = false, bool failRecords = false, bool failEras = false)
+    private void Register(
+        bool delayRecords = false,
+        bool failRecords = false,
+        bool failEras = false,
+        List<EraSummary>? eras = null,
+        List<RecordGroup>? groups = null)
     {
-        _handler = new BoardMockHandler([OlderEra, CurrentEra], MakeGroups(), delayRecords, failRecords, failEras);
+        _handler = new BoardMockHandler(eras ?? [OlderEra, CurrentEra], groups ?? MakeGroups(), delayRecords, failRecords, failEras);
         HttpClient httpClient = new(_handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
         _context.AddAuthorization();

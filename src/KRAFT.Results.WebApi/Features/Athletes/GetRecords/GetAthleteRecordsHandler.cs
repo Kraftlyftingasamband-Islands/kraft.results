@@ -1,6 +1,7 @@
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Enums;
+using KRAFT.Results.WebApi.Features.Eras;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Records;
 
@@ -8,15 +9,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Athletes.GetRecords;
 
-internal sealed class GetAthleteRecordsHandler(ResultsDbContext dbContext)
+internal sealed class GetAthleteRecordsHandler(ResultsDbContext dbContext, TimeProvider timeProvider)
 {
     public async Task<List<AthleteRecord>> Handle(string slug, CancellationToken cancellationToken)
     {
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        int? currentEraId = (await dbContext.FindCurrentEraAsync(today, cancellationToken))?.EraId;
+
         var rows = await dbContext.Set<Record>()
             .AsNoTracking()
             .Where(x => x.Attempt!.Participation.Athlete.Slug == slug)
             .Where(x => x.IsCurrent)
-            .Where(x => x.Era.EndDate.Year > DateTime.UtcNow.Year)
+            .Where(x => x.EraId == currentEraId)
             .OrderByDescending(x => x.Attempt!.Participation.Meet.StartDate)
             .ThenBy(x => x.WeightCategoryId)
             .ThenBy(x => x.AgeCategory.AgeCategoryId)

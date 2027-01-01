@@ -468,39 +468,39 @@ public sealed class PlatformOperatorPageTests : IDisposable
     }
 
     [Fact]
-    public void LeavesOutASettingChangedElsewhere_WhileTheDialogWasOpen()
+    public async Task LeavesOutASettingChangedElsewhere_WhileTheDialogWasOpen()
     {
         // Arrange
         RackSettings stored = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 };
         IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, stored);
         _api.Push(State(new PlatformPosition(1, 1, Discipline.Bench, 1), stored with { BenchSafetyHeight = 6 }));
-        cut.WaitForAssertion(() => Cells(cut.Find(".op-print tbody tr"))[3].ShouldBe("6"), Patience);
-        cut.FindAll(".op-dialog-rack .op-input")[0].Input("9");
+        await cut.WaitForAssertionAsync(() => Cells(cut.Find(".op-print tbody tr"))[3].ShouldBe("6"), Patience);
+        await cut.FindAll(".op-dialog-rack .op-input")[0].InputAsync(new ChangeEventArgs { Value = "9" });
 
         // Act
         SaveRack(cut);
 
         // Assert
-        Eventually.Assert(() => SentChanges().ShouldBe([RackSetting.BenchRackHeight]));
+        await Eventually.AssertAsync(() => SentChanges().ShouldBe([RackSetting.BenchRackHeight]));
     }
 
     [Fact]
-    public void ComparesTheNextSave_WithWhatWasJustSaved()
+    public async Task ComparesTheNextSave_WithWhatWasJustSaved()
     {
         // Arrange
         RackSettings stored = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 };
         IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, stored);
-        cut.FindAll(".op-dialog-rack .op-input")[0].Input("9");
+        await cut.FindAll(".op-dialog-rack .op-input")[0].InputAsync(new ChangeEventArgs { Value = "9" });
         SaveRack(cut);
-        Eventually.Assert(() => _api.Posts.Count.ShouldBe(1));
-        cut.WaitForAssertion(() => cut.FindAll(".op-dialog-rack button").Single(b => b.TextContent == "Vista statíf").HasAttribute("disabled").ShouldBeFalse(), Patience);
-        cut.FindAll(".op-dialog-rack .op-input")[1].Input("5");
+        await Eventually.AssertAsync(() => _api.Posts.Count.ShouldBe(1));
+        await cut.WaitForAssertionAsync(() => cut.FindAll(".op-dialog-rack button").Single(b => b.TextContent == "Vista statíf").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        await cut.FindAll(".op-dialog-rack .op-input")[1].InputAsync(new ChangeEventArgs { Value = "5" });
 
         // Act
         SaveRack(cut);
 
         // Assert
-        Eventually.Assert(() => SentCorrections().Select(c => c.Changed.ShouldHaveSingleItem()).ShouldBe([RackSetting.BenchRackHeight, RackSetting.BenchSafetyHeight]));
+        await Eventually.AssertAsync(() => SentCorrections().Select(c => c.Changed.ShouldHaveSingleItem()).ShouldBe([RackSetting.BenchRackHeight, RackSetting.BenchSafetyHeight]));
     }
 
     [Fact]

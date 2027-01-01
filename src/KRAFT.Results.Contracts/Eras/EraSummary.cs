@@ -7,4 +7,5 @@ public sealed record class EraSummary(
     DateOnly StartDate,
     DateOnly EndDate,
     bool HasClassicRecords,
-    bool HasEquippedRecords);
+    bool HasEquippedRecords,
+    bool IsCurrent);

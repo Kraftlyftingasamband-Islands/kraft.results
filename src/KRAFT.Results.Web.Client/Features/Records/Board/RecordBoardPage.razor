@@ -149,6 +149,8 @@
         }
     }
 
+    private EraSummary? CurrentEra => _eras?.Find(e => e.IsCurrent);
+
     private string EquipmentLabelLower =>
         DisplayNames.EquipmentType(_equipmentType == ClassicEquipment).ToLower(CultureInfo.CurrentCulture);
 
@@ -187,7 +189,7 @@
         _gender = Gender ?? "m";
         _ageCategory = AgeCategory ?? "open";
 
-        EraSummary? currentEra = _eras is { Count: > 0 } ? _eras[^1] : null;
+        EraSummary? currentEra = CurrentEra;
         _isCurrentEra = Era is null || Era == currentEra?.Slug;
         _selectedEra = _isCurrentEra ? currentEra : _eras?.Find(e => e.Slug == Era);
 
@@ -213,13 +215,9 @@
         _ => null,
     };
 
-    private string EraLabel(EraSummary era)
-    {
-        bool isCurrent = era == _eras![^1];
-        return isCurrent
-            ? $"{era.Title}, {era.StartDate.Year}–"
-            : $"{era.Title}, {era.StartDate.Year}–{era.EndDate.Year}";
-    }
+    private static string EraLabel(EraSummary era) => era.IsCurrent
+        ? $"{era.Title}, {era.StartDate.Year}–"
+        : $"{era.Title}, {era.StartDate.Year}–{era.EndDate.Year}";
 
     private void SelectEra(ChangeEventArgs args)
     {
@@ -231,18 +229,16 @@
             return;
         }
 
-        bool isCurrent = era == _eras![^1];
         Go(_address with
         {
-            Era = isCurrent ? null : era.Slug,
+            Era = era.IsCurrent ? null : era.Slug,
             EquipmentType = ForcedEquipment(era) ?? _equipmentType,
         });
     }
 
     private void ShowCurrentEra()
     {
-        EraSummary? currentEra = _eras is { Count: > 0 } ? _eras[^1] : null;
-        Go(_address with { Era = null, EquipmentType = ForcedEquipment(currentEra) ?? _equipmentType });
+        Go(_address with { Era = null, EquipmentType = ForcedEquipment(CurrentEra) ?? _equipmentType });
     }
 
     private void Go(RecordBoardAddress address) => NavigationManager.NavigateTo(address.Href, replace: true);
