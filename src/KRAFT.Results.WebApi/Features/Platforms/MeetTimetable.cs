@@ -10,6 +10,9 @@ internal sealed class MeetTimetable
     private static readonly TimeSpan FromWeighInToStart = TimeSpan.FromHours(2);
     private static readonly TimeSpan SuggestedStartStep = TimeSpan.FromMinutes(30);
 
+    // Time for awards and clearing up.
+    private static readonly TimeSpan AwardsAllowance = TimeSpan.FromMinutes(30);
+
     private readonly Dictionary<int, SessionTimes> _times = [];
 
     internal MeetTimetable(IEnumerable<LiftingSession> sessions, IReadOnlyList<LiftingGroup> groups, IReadOnlyDictionary<int, int> liftersByGroup, int lifts)
@@ -20,7 +23,12 @@ internal sealed class MeetTimetable
         foreach (LiftingSession session in sessions.OrderBy(s => s.Number))
         {
             DateTime? endBefore = before is not null && before.Day == session.Day ? For(before)?.ExpectedEnd : null;
-            DateTime? weighInFrom = session.TypedWeighInFrom ?? SuggestedWeighInFrom(endBefore);
+
+            // A meet of one lift needs no allowance: its factor per attempt already leaves the time.
+            bool allowsForAwards = lifts > 1
+                && before is not null
+                && groupsBySession[before.LiftingSessionId].Any(g => liftersByGroup.GetValueOrDefault(g.LiftingGroupId) > 0);
+            DateTime? weighInFrom = session.TypedWeighInFrom ?? SuggestedWeighInFrom(endBefore, allowsForAwards);
             before = session;
 
             if (weighInFrom is DateTime from)
@@ -58,11 +66,20 @@ internal sealed class MeetTimetable
 
     internal SessionTimes? For(int liftingSessionId) => _times.GetValueOrDefault(liftingSessionId);
 
-    // Lifting starts on the first hour or half hour strictly after the session before is expected to end.
-    private static DateTime? SuggestedWeighInFrom(DateTime? endBefore) =>
-        endBefore is DateTime end
-            ? end.AddTicks(SuggestedStartStep.Ticks - (end.Ticks % SuggestedStartStep.Ticks)) - FromWeighInToStart
-            : null;
+    // Lifting starts on the first hour or half hour at or after the expected end of the session before plus the awards
+    // allowance, and without an allowance strictly after that end.
+    private static DateTime? SuggestedWeighInFrom(DateTime? endBefore, bool allowsForAwards)
+    {
+        if (endBefore is not DateTime end)
+        {
+            return null;
+        }
+
+        DateTime earliest = allowsForAwards ? end + AwardsAllowance : end.AddTicks(1);
+        long toNextStep = (SuggestedStartStep.Ticks - (earliest.Ticks % SuggestedStartStep.Ticks)) % SuggestedStartStep.Ticks;
+
+        return earliest.AddTicks(toNextStep) - FromWeighInToStart;
+    }
 
     private static SessionTimes Times(
         DateTime weighInFrom,

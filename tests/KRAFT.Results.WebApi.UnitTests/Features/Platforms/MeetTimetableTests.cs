@@ -64,7 +64,7 @@ public sealed class MeetTimetableTests
     [InlineData(15, 30, 16, 0)]
     [InlineData(15, 50, 16, 0)]
     [InlineData(16, 0, 16, 30)]
-    public void SuggestsAStartOnTheFirstHourOrHalfHourAfterTheExpectedEndBefore(int endHour, int endMinute, int startHour, int startMinute)
+    public void SuggestsAStartStrictlyAfterTheExpectedEnd_AfterASessionWithoutLifters(int endHour, int endMinute, int startHour, int startMinute)
     {
         // Arrange: a session with no lifters ends when it starts, 2 hours after its weigh-in starts.
         LiftingSession before = Session(id: 1);
@@ -97,7 +97,65 @@ public sealed class MeetTimetableTests
 
         // Assert
         times.ShouldNotBeNull();
-        (times.WeighInFrom, times.StartsAt).ShouldBe((At(11, 30), At(13, 30)));
+        (times.WeighInFrom, times.StartsAt).ShouldBe((At(12, 0), At(14, 0)));
+    }
+
+    [Theory]
+    [InlineData(15, 25, 16, 0)]
+    [InlineData(15, 30, 16, 0)]
+    [InlineData(15, 50, 16, 30)]
+    [InlineData(16, 0, 16, 30)]
+    public void LeavesThirtyMinutesAfterTheExpectedEnd_InAMeetOfThreeLifts(int endHour, int endMinute, int startHour, int startMinute)
+    {
+        // Arrange: one lifter takes 1 hour and 10 minutes, after a start 2 hours after the weigh-in starts.
+        TimeOnly weighIn = new TimeOnly(endHour, endMinute).AddHours(-2).AddMinutes(-70);
+
+        // Act
+        SessionTimes times = SuggestedAfterOneLifter(weighIn, lifts: 3);
+
+        // Assert
+        (times.WeighInFrom, times.StartsAt).ShouldBe((At(startHour, startMinute).AddHours(-2), At(startHour, startMinute)));
+    }
+
+    [Fact]
+    public void LeavesThirtyMinutesAfterTheExpectedEnd_InAMeetOfTwoLifts()
+    {
+        // Arrange: one lifter takes 40 minutes, so the session with its weigh-in from 9:00 ends 11:40.
+        TimeOnly weighIn = new(9, 0);
+
+        // Act
+        SessionTimes times = SuggestedAfterOneLifter(weighIn, lifts: 2);
+
+        // Assert
+        times.StartsAt.ShouldBe(At(12, 30));
+    }
+
+    [Theory]
+    [InlineData(15, 50, 16, 0)]
+    [InlineData(16, 0, 16, 30)]
+    public void SuggestsAStartStrictlyAfterTheExpectedEnd_InAMeetOfOneLift(int endHour, int endMinute, int startHour, int startMinute)
+    {
+        // Arrange: one lifter takes 15 minutes, after a start 2 hours after the weigh-in starts.
+        TimeOnly weighIn = new TimeOnly(endHour, endMinute).AddHours(-2).AddMinutes(-15);
+
+        // Act
+        SessionTimes times = SuggestedAfterOneLifter(weighIn, lifts: 1);
+
+        // Assert
+        times.StartsAt.ShouldBe(At(startHour, startMinute));
+    }
+
+    // The times of the session after one with a single lifter.
+    private static SessionTimes SuggestedAfterOneLifter(TimeOnly weighInBefore, int lifts)
+    {
+        LiftingSession before = Session(id: 1);
+        before.WeighInAt(weighInBefore);
+        LiftingSession session = Session(id: 2);
+        LiftingGroup group = LiftingGroup.Create(platformId: 1, before, number: 1);
+        ParticipationTestHelper.SetProperty(group, nameof(LiftingGroup.LiftingSessionId), before.LiftingSessionId);
+        Dictionary<int, int> liftersByGroup = new() { [group.LiftingGroupId] = 1 };
+
+        return new MeetTimetable([before, session], [group], liftersByGroup, lifts).For(session).ShouldNotBeNull();
     }
 
     private static LiftingSession Session(int id)

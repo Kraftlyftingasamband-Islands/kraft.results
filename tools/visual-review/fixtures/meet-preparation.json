@@ -167,11 +167,11 @@
       "sessionId": 2,
       "number": 2,
       "day": "2025-03-15",
-      "weighInFrom": "2025-03-15T12:30:00",
+      "weighInFrom": "2025-03-15T13:00:00",
       "isWeighInSuggested": true,
-      "weighInTo": "2025-03-15T14:00:00",
-      "startsAt": "2025-03-15T14:30:00",
-      "expectedEnd": "2025-03-15T16:40:00",
+      "weighInTo": "2025-03-15T14:30:00",
+      "startsAt": "2025-03-15T15:00:00",
+      "expectedEnd": "2025-03-15T17:10:00",
       "groups": [
         {
           "groupId": 3,
@@ -262,5 +262,5 @@
   ],
   "schedulePublishedAt": null,
   "scheduleUpdatedAt": null,
-  "expectedEnd": "2025-03-15T16:40:00"
+  "expectedEnd": "2025-03-15T17:10:00"
 }

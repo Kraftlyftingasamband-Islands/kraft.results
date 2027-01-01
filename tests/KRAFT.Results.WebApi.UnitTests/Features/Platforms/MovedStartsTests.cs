@@ -250,16 +250,16 @@ public sealed class MovedStartsTests
     [Fact]
     public void MovesASuggestedStart()
     {
-        // Arrange: session 2 is suggested to start at 13:00, 20 minutes after 12:40.
+        // Arrange: session 2 is suggested to start at 13:30, 50 minutes after 12:40, of which 30 are kept.
         LiftingGroup first = Group(Session(1, weighIn: new TimeOnly(9, 0)));
         Group(Session(2, weighIn: null));
-        Done(first, LiftsOfAGroup * 3, At(13, 0));
+        Done(first, LiftsOfAGroup * 3, At(13, 10));
 
         // Act
         MovedStart? moved = MovedStartOf(2);
 
         // Assert
-        moved.ShouldBe(new MovedStart(At(13, 20), IsEstimate: false));
+        moved.ShouldBe(new MovedStart(At(13, 40), IsEstimate: false));
     }
 
     [Fact]

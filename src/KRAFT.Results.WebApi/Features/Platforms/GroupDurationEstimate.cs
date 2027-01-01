@@ -1,8 +1,8 @@
 namespace KRAFT.Results.WebApi.Features.Platforms;
 
-// How long one lift of one group takes (DOMAIN.md § Schedule). The factors come from KRAFT's streams set against its
-// timetables: about 1.1 minutes per attempt in a meet of several lifts, 1.4 in a meet of one. Small groups lose time
-// waiting between rounds, so 5, 4 and at most 3 lifters add 1, 2 or 3 minutes per round.
+// How long one lift of one group takes (DOMAIN.md § Schedule): about 1.1 minutes per attempt in a meet of several
+// lifts, 1.4 in a meet of one. Small groups lose time waiting between rounds, so 5, 4 and at most 3 lifters add 1, 2 or
+// 3 minutes per round.
 internal static class GroupDurationEstimate
 {
     internal const int Rounds = 3;
