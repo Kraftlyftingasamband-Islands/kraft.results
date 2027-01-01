@@ -355,6 +355,31 @@ public sealed class EntryTableTests : IDisposable
     }
 
     [Fact]
+    public async Task SavesTheAttemptWithARetry_WhenAnotherRequestStoredItAtTheSameTime()
+    {
+        // Arrange
+        IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
+        _http.WriteStatus = HttpStatusCode.Conflict;
+        _http.WriteError = new ErrorResponse(ErrorCodes.MeetsAttemptChanged, "Another request stored the attempt at the same time.");
+        _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
+        await WaitForRetryTimerAsync(cut);
+        bool hadMessage = cut.FindAll(".entry-message").Any(m => m.TextContent == "Villa kom upp. Reyndu aftur síðar.");
+        _http.WriteStatus = HttpStatusCode.NoContent;
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => Field(cut, Discipline.Squat, 1).ClassList.ShouldNotContain("is-unsaved"));
+        hadMessage.ShouldBeFalse();
+        _http.Writes.ShouldBe(
+        [
+            "PUT /meets/1/participants/1/attempts/1/1 205 True",
+            "PUT /meets/1/participants/1/attempts/1/1 205 True",
+        ]);
+    }
+
+    [Fact]
     public async Task RetriesAFailedDelete()
     {
         // Arrange

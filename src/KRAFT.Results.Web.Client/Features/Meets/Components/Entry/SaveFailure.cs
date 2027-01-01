@@ -7,7 +7,7 @@ internal abstract record SaveFailure
     {
     }
 
-    // The server could not be reached or answered 5xx; the save is tried again after a delay.
+    // The server could not be reached, answered 5xx or stored the same attempt for another request; the save is tried again after a delay.
     internal sealed record Retrying : SaveFailure;
 
     // The automatic retries are used up; "Reyna aftur" sends it once more.

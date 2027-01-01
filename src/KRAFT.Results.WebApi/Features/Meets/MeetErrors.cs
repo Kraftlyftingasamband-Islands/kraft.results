@@ -117,6 +117,10 @@ internal static class MeetErrors
         "Meets.AttemptOutOfOrder",
         "Attempt weight must not decrease from a previous round or increase beyond a later round.");
 
+    internal static readonly Error AttemptChanged = new(
+        ErrorCodes.MeetsAttemptChanged,
+        "Another request stored the attempt at the same time. Nothing was saved.");
+
     internal static readonly Error EndDateBeforeStartDate = new(
         ErrorCodes.MeetsEndDateBeforeStartDate,
         "End date cannot be before start date.");

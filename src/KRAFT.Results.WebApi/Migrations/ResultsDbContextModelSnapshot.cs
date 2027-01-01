@@ -385,6 +385,9 @@ namespace KRAFT.Results.WebApi.Migrations
 
                     b.HasKey("AttemptId");
 
+                    b.HasIndex(new[] { "ParticipationId", "Discipline", "Round" }, "IX_Attempts_ParticipationId_DisciplineId_Round")
+                        .IsUnique();
+
                     b.HasIndex(new[] { "ParticipationId" }, "_dta_index_Attempts_20_565577053__K2_1_3_4_5_6_7_8_9_10");
 
                     b.ToTable("Attempts", "dbo");
