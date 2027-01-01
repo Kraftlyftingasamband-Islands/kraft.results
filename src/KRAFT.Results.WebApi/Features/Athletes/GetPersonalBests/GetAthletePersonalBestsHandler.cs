@@ -1,6 +1,7 @@
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.WebApi.Features.Attempts;
+using KRAFT.Results.WebApi.Features.Eras;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
 
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Athletes.GetPersonalBests;
 
-internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
+internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext, TimeProvider timeProvider)
 {
     public async Task<List<AthletePersonalBest>> Handle(string slug, CancellationToken cancellationToken)
     {
@@ -86,11 +87,14 @@ internal sealed class GetAthletePersonalBestsHandler(ResultsDbContext dbContext)
             .Select(x => x.SourceParticipationId!.Value)
             .ToList();
 
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        int? currentEraId = (await dbContext.FindCurrentEraAsync(today, cancellationToken))?.EraId;
+
         ILookup<int, AthleteRecordMatch> liftMatchesByAttemptId =
-            await dbContext.LoadLiftMatchesByAttemptIdAsync(liftAttemptIds, cancellationToken);
+            await dbContext.LoadLiftMatchesByAttemptIdAsync(liftAttemptIds, currentEraId, cancellationToken);
 
         ILookup<int, AthleteRecordMatch> totalMatchesByParticipationId =
-            await dbContext.LoadTotalMatchesByParticipationIdAsync(totalParticipationIds, cancellationToken);
+            await dbContext.LoadTotalMatchesByParticipationIdAsync(totalParticipationIds, currentEraId, cancellationToken);
 
         ILookup<ResultGroup, ResultOnMeetDate> resultHistory =
             await dbContext.LoadResultHistoryAsync(slug, cancellationToken);

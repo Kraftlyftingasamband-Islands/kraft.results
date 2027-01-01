@@ -1,13 +1,14 @@
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.WebApi.Enums;
+using KRAFT.Results.WebApi.Features.Eras;
 using KRAFT.Results.WebApi.Features.Records;
 
 using Microsoft.EntityFrameworkCore;
 
 namespace KRAFT.Results.WebApi.Features.Clubs.GetRecords;
 
-internal sealed class GetClubRecordsHandler(ResultsDbContext dbContext)
+internal sealed class GetClubRecordsHandler(ResultsDbContext dbContext, TimeProvider timeProvider)
 {
     public async Task<ClubRecords?> Handle(string slug, CancellationToken cancellationToken)
     {
@@ -18,13 +19,14 @@ internal sealed class GetClubRecordsHandler(ResultsDbContext dbContext)
             return null;
         }
 
-        int currentYear = DateTime.UtcNow.Year;
+        DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        int? currentEraId = (await dbContext.FindCurrentEraAsync(today, cancellationToken))?.EraId;
 
         var rows = await dbContext.Set<Record>()
             .AsNoTracking()
             .Where(r => r.Attempt != null && r.Attempt.Participation.Club != null && r.Attempt.Participation.Club.Slug == slug)
             .Where(r => r.IsCurrent)
-            .Where(r => r.Era.EndDate.Year > currentYear)
+            .Where(r => r.EraId == currentEraId)
             .Where(r => r.RecordCategoryId != RecordCategory.TotalWilks && r.RecordCategoryId != RecordCategory.TotalIpfPoints)
             .Select(r => new
             {

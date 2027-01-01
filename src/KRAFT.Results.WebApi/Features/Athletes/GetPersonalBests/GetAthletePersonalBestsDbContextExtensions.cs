@@ -16,6 +16,7 @@ internal static class GetAthletePersonalBestsDbContextExtensions
     internal static async Task<ILookup<int, AthleteRecordMatch>> LoadLiftMatchesByAttemptIdAsync(
         this ResultsDbContext dbContext,
         IReadOnlyList<int> attemptIds,
+        int? currentEraId,
         CancellationToken cancellationToken)
     {
         if (attemptIds.Count == 0)
@@ -30,7 +31,7 @@ internal static class GetAthletePersonalBestsDbContextExtensions
             .Where(r => r.AttemptId != null)
             .Where(r => attemptIds.Contains(r.AttemptId!.Value))
             .Where(r => r.IsCurrent)
-            .Where(r => r.Era.EndDate.Year > DateTime.UtcNow.Year)
+            .Where(r => r.EraId == currentEraId)
             .Select(r => new LiftMatchRow(
                 r.AttemptId!.Value,
                 r.AgeCategory.Slug,
@@ -47,6 +48,7 @@ internal static class GetAthletePersonalBestsDbContextExtensions
     internal static async Task<ILookup<int, AthleteRecordMatch>> LoadTotalMatchesByParticipationIdAsync(
         this ResultsDbContext dbContext,
         IReadOnlyList<int> participationIds,
+        int? currentEraId,
         CancellationToken cancellationToken)
     {
         if (participationIds.Count == 0)
@@ -62,7 +64,7 @@ internal static class GetAthletePersonalBestsDbContextExtensions
             .Where(r => participationIds.Contains(r.Attempt!.ParticipationId))
             .Where(r => r.RecordCategoryId == RecordCategory.Total)
             .Where(r => r.IsCurrent)
-            .Where(r => r.Era.EndDate.Year > DateTime.UtcNow.Year)
+            .Where(r => r.EraId == currentEraId)
             .Select(r => new TotalMatchRow(
                 r.Attempt!.ParticipationId,
                 r.AgeCategory.Slug,

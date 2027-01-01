@@ -20,8 +20,8 @@ internal static class GetErasEndpoint
             return TypedResults.Ok(eras);
         })
         .WithName(Name)
-        .WithSummary("Gets all eras")
-        .WithDescription("Gets all eras ordered by start date")
+        .WithSummary("Gets the eras")
+        .WithDescription("Gets the current era and the started eras with records, ordered by start date")
         .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         return endpoints;
