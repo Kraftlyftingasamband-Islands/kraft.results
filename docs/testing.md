@@ -101,6 +101,7 @@ The app prerenders every page and answers clicks and keys a moment later, when t
 - A test opens a page only through `InteractivePage.OpenInteractiveAsync`, and reloads it only through `InteractivePage.ReloadInteractiveAsync`. Both wait for the mark, so a test acts once and does not retry. Only tests of the state before or without the mark call Playwright's own navigation.
 - The mark says that the page answers, not that its data has loaded. A test still waits for the element it uses.
 - After an in-app navigation the mark is already there, so a test waits for an element of the new page.
+- A test creates a club only through `TestClubs.CreateAsync`, because a club's short name is three characters and unique.
 
 ## Shell script tests
 

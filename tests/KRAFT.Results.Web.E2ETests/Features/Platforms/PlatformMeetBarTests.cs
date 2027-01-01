@@ -156,9 +156,7 @@ public sealed class PlatformMeetBarTests(PlaywrightFixture fixture) : IAsyncLife
     // in a group of a second platform, then moves the meet to today and weighs both in.
     private async Task<string> TodayMeetWithTwoPlatformsAsync()
     {
-        HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
-        await EnsureAsync(club);
-        int clubId = int.Parse(club.Headers.Location!.ToString().TrimStart('/'), CultureInfo.InvariantCulture);
+        int clubId = await TestClubs.CreateAsync(_api, "Pallfélag");
 
         HttpResponseMessage created = await _api.PostAsJsonAsync("/meets", new CreateMeetCommand(
             $"Pallmót {Letters(8)}",

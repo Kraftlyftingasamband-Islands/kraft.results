@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Claims;
-using KRAFT.Results.Contracts.Clubs;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.Contracts.Users;
@@ -65,8 +64,7 @@ public sealed class RegistrationDialogsEnterTests(PlaywrightFixture fixture) : I
         AuthenticatedResponse auth = (await login.Content.ReadFromJsonAsync<AuthenticatedResponse>())!;
         _api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
 
-        HttpResponseMessage club = await EnsureAsync(_api.PostAsJsonAsync("/teams", new CreateClubCommand($"Enterfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Enterfélag {Letters(8)}", TestSeedConstants.Country.Code)));
-        _clubId = int.Parse(club.Headers.Location!.ToString().TrimStart('/'), CultureInfo.InvariantCulture);
+        _clubId = await TestClubs.CreateAsync(_api, "Enterfélag");
 
         HttpResponseMessage meet = await EnsureAsync(_api.PostAsJsonAsync("/meets", new CreateMeetCommand(
             $"Entermót {Letters(8)}",
