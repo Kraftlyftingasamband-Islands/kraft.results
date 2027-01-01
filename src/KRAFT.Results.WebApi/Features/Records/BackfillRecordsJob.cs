@@ -8,6 +8,7 @@ using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Eras;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
+using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
@@ -74,28 +75,6 @@ internal sealed class BackfillRecordsJob(
 
         foreach (IGrouping<(int WeightCategoryId, bool IsRaw), DivisionKey> group in groups)
         {
-            List<Attempt> allAttempts = await dbContext.Set<Attempt>()
-                .AsNoTracking()
-                .Include(a => a.Participation)
-                    .ThenInclude(p => p.Meet)
-                .Include(a => a.Participation)
-                    .ThenInclude(p => p.Athlete)
-                        .ThenInclude(a => a.Bans)
-                .Include(a => a.Participation)
-                    .ThenInclude(p => p.AgeCategory)
-                .Where(a => a.Good)
-                .Where(a => a.Weight > 0)
-                .Where(a => a.Participation.Athlete.Country == Country.Iceland)
-                .Where(a => a.Participation.Meet.RecordsPossible && a.Participation.Meet.PublishedResults)
-                .Where(a => a.Participation.Meet.IsRaw == group.Key.IsRaw)
-                .Where(a => a.Participation.WeightCategoryId == group.Key.WeightCategoryId)
-                .ToListAsync(stoppingToken);
-
-            List<SlotAttempt> disciplineSlotAttempts =
-                BuildSlotAttempts(allAttempts, eras, slugToIdMap);
-            List<SlotAttempt> totalSlotAttempts =
-                BuildTotalSlotAttempts(allAttempts, eras, slugToIdMap);
-
             IExecutionStrategy strategy = dbContext.Database.CreateExecutionStrategy();
             int groupDivisionsProcessed = 0;
             int groupRecordsCreated = 0;
@@ -112,6 +91,31 @@ internal sealed class BackfillRecordsJob(
                     await dbContext.Database.BeginTransactionAsync(
                         IsolationLevel.RepeatableRead,
                         stoppingToken);
+
+                // Attempts are read under the lock so an edit cannot make them outdated before the rebuilt records are committed.
+                await RecordWriteLock.AcquireAsync(dbContext, stoppingToken);
+
+                List<Attempt> allAttempts = await dbContext.Set<Attempt>()
+                    .AsNoTracking()
+                    .Include(a => a.Participation)
+                        .ThenInclude(p => p.Meet)
+                    .Include(a => a.Participation)
+                        .ThenInclude(p => p.Athlete)
+                            .ThenInclude(a => a.Bans)
+                    .Include(a => a.Participation)
+                        .ThenInclude(p => p.AgeCategory)
+                    .Where(a => a.Good)
+                    .Where(a => a.Weight > 0)
+                    .Where(a => a.Participation.Athlete.Country == Country.Iceland)
+                    .Where(a => a.Participation.Meet.RecordsPossible && a.Participation.Meet.PublishedResults)
+                    .Where(a => a.Participation.Meet.IsRaw == group.Key.IsRaw)
+                    .Where(a => a.Participation.WeightCategoryId == group.Key.WeightCategoryId)
+                    .ToListAsync(stoppingToken);
+
+                List<SlotAttempt> disciplineSlotAttempts =
+                    BuildSlotAttempts(allAttempts, eras, slugToIdMap);
+                List<SlotAttempt> totalSlotAttempts =
+                    BuildTotalSlotAttempts(allAttempts, eras, slugToIdMap);
 
                 foreach (DivisionKey division in group)
                 {

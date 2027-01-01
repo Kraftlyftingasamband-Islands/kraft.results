@@ -11,10 +11,12 @@ using KRAFT.Results.WebApi.Features.Records;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
+using KRAFT.Results.WebApi.IntegrationTests.Features.Platforms;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -1192,6 +1194,71 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
         slotRecords[0].AttemptId.ShouldBe(squatAttemptId);
         slotRecords[0].Weight.ShouldBe(150.0m);
         slotRecords[0].IsCurrent.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task WhenAttemptIsFailedWhileBackfillWaitsForRecordWriteLock_NoRecordPointsAtIt()
+    {
+        // Arrange — the lifter has a total, without which the squat would set no record.
+        string athleteSlug = await CreateAthleteAsync("BkfLock", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, HeavyBodyWeight);
+
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Squat, 1, 200.0m);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Bench, 1, 130.0m);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Deadlift, 1, 250.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope editScope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext editDb = editScope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+        int squatAttemptId = await GetAttemptIdByRoundAsync(
+            editDb, participationId, Discipline.Squat, 1, TestContext.Current.CancellationToken);
+        int benchAttemptId = await GetAttemptIdByRoundAsync(
+            editDb, participationId, Discipline.Bench, 1, TestContext.Current.CancellationToken);
+
+        // The job takes the groups of existing records first. With records in this weight class only, it is this
+        // attempt's group that waits for the lock, and not one before it.
+        await editDb.Set<RecordEntity>().ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+        await InsertOrphanRecordsAsync(TestSeedConstants.AgeCategory.JuniorId, TestSeedConstants.WeightCategory.Id105Kg);
+
+        CapturingLogger logger = new();
+        using BackfillRecordsJob job = new(
+            fixture.Factory.Services.GetRequiredService<IServiceScopeFactory>(), logger);
+
+        await using IDbContextTransaction edit = await editDb.Database.BeginTransactionAsync(CancellationToken.None);
+        await RecordWriteLock.AcquireAsync(editDb, CancellationToken.None);
+
+        // Act
+        await job.StartAsync(CancellationToken.None);
+        await RegistrationRace.WaitUntilBlockingAsync(editDb);
+
+        List<RecordEntity> recordsWhileLocked = await editDb.Set<RecordEntity>()
+            .AsNoTracking()
+            .Where(r => r.EraId == TestSeedConstants.Era.CurrentId)
+            .Where(r => r.AgeCategoryId == TestSeedConstants.AgeCategory.Masters4Id)
+            .Where(r => r.WeightCategoryId == TestSeedConstants.WeightCategory.Id105Kg)
+            .Where(r => r.IsRaw)
+            .Where(r => !r.IsStandard)
+            .ToListAsync(CancellationToken.None);
+
+        // The attempt changes only once the job waits for the lock: the job lists its slots from the attempts first,
+        // and would wait for the changed row there instead.
+        Attempt squat = await editDb.Set<Attempt>().SingleAsync(a => a.AttemptId == squatAttemptId, CancellationToken.None);
+        squat.Update(squat.Weight, good: false, "backfill-test");
+        await editDb.SaveChangesAsync(CancellationToken.None);
+        await edit.CommitAsync(CancellationToken.None);
+        await job.ExecuteTask!;
+
+        // Assert
+        recordsWhileLocked.ShouldBeEmpty();
+        logger.Entries.ShouldNotContain(e => e.Level == LogLevel.Error);
+
+        List<int?> recordAttemptIds = await editDb.Set<RecordEntity>()
+            .Where(r => r.AttemptId == squatAttemptId || r.AttemptId == benchAttemptId)
+            .Select(r => r.AttemptId)
+            .ToListAsync(CancellationToken.None);
+
+        recordAttemptIds.ShouldNotContain(squatAttemptId);
+        recordAttemptIds.ShouldContain(benchAttemptId, "the backfill should still write the records that are true");
     }
 
     [Fact]
