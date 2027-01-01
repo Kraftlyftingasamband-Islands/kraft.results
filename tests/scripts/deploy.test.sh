@@ -293,6 +293,21 @@ answer_health() {
     echo "$2" > "$STUB_STATE/health-$1"
 }
 
+# Answers the health of kraft-web, as Docker prints it: the health status, or the container's status when it has no
+# health check.
+answer_web_health() {
+    echo "$2" > "$STUB_STATE/health-$1-kraft-web"
+}
+
+# Changes the answers when the poll with the given number starts to wait.
+run_during_poll() {
+    cat > "$STUB_STATE/during-sleep" <<HOOK
+if [ "\$(grep -c '^sleep ' "$STUB_STATE/calls")" -eq $1 ]; then
+    $2
+fi
+HOOK
+}
+
 # Leaves the host on the first commit with the second one, PUSHED_SHA, marked as failed.
 set_up_rolled_back_host() {
     set_up_deployed_host
@@ -379,6 +394,96 @@ test_unhealthy_deploy_starts_the_previous_images_with_their_compose_file() {
     assert_equal 60 "$(stub_calls sleep | wc -l)" "Polls before the rollback"
 }
 
+# Prints the lines about containers that are not healthy, without the date.
+failures_printed() {
+    grep -E ' failed, kraft-|^Last health check: ' "$TEST_DIR/stderr" | sed 's/^.*: \(Deploy\|Rollback\) failed/\1 failed/'
+}
+
+test_deploy_is_recorded_once_both_containers_are_healthy() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_health after-deploy starting
+    answer_web_health after-deploy starting
+    run_during_poll 20 "echo healthy > '$STUB_STATE/health-after-deploy'"
+    cat >> "$STUB_STATE/during-sleep" <<HOOK
+if [ "\$(grep -c '^sleep ' "$STUB_STATE/calls")" -eq 60 ]; then
+    echo healthy > "$STUB_STATE/health-after-deploy-kraft-web"
+fi
+HOOK
+
+    run_deploy
+
+    assert_deployed "$PUSHED_SHA"
+    assert_equal 60 "$(stub_calls sleep | wc -l)" "Polls until both were healthy"
+}
+
+test_unhealthy_web_starts_the_previous_version() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_web_health after-deploy unhealthy
+    echo "older web probe
+newest web probe" > "$STUB_STATE/health-log-kraft-web"
+    echo "api probe" > "$STUB_STATE/health-log-kraft-api"
+
+    run_failing_deploy
+
+    assert_rolled_back
+    assert_equal "Deploy failed, kraft-web is unhealthy after 5 minutes
+Last health check: newest web probe" "$(failures_printed)" "Failures printed"
+}
+
+test_both_containers_share_one_time_limit() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_health after-deploy starting
+    answer_web_health after-deploy unhealthy
+    run_during_poll 40 "echo healthy > '$STUB_STATE/health-after-deploy'"
+
+    run_failing_deploy
+
+    assert_rolled_back
+    assert_equal 60 "$(stub_calls sleep | wc -l)" "Polls before the rollback"
+}
+
+test_every_unhealthy_container_is_named_with_its_last_health_check() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_web_health after-deploy starting
+    echo "api probe" > "$STUB_STATE/health-log-kraft-api"
+    echo "web probe" > "$STUB_STATE/health-log-kraft-web"
+
+    run_unhealthy_deploy
+
+    assert_rolled_back
+    assert_equal "Deploy failed, kraft-api is unhealthy after 5 minutes
+Last health check: api probe
+Deploy failed, kraft-web is starting after 5 minutes
+Last health check: web probe" "$(failures_printed)" "Failures printed"
+}
+
+test_web_that_stops_while_the_api_starts_fails_the_deploy() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_health after-deploy starting
+    run_during_poll 10 "echo healthy > '$STUB_STATE/health-after-deploy'
+    echo unhealthy > '$STUB_STATE/health-after-deploy-kraft-web'"
+
+    run_failing_deploy
+
+    assert_rolled_back
+    assert_equal "Deploy failed, kraft-web is unhealthy after 5 minutes" "$(failures_printed)" "Failures printed"
+}
+
+test_web_that_does_not_exist_after_the_start_fails_the_deploy() {
+    set_up_deployed_host
+    push_deployable_commit second
+    echo "touch '$STUB_STATE/missing-kraft-web'" > "$STUB_STATE/during-up"
+
+    run_failing_deploy
+
+    assert_contains "$STDERR" "Deploy failed, kraft-web is unknown after 5 minutes"
+}
+
 test_failing_up_starts_the_previous_version() {
     set_up_deployed_host
     push_deployable_commit second
@@ -444,6 +549,36 @@ test_unhealthy_api_before_the_build_prevents_the_rollback() {
     assert_contains "$(stub_calls docker)" "docker tag sha256:running-kraft-api kraft-api:previous"
 }
 
+test_unhealthy_web_before_the_build_prevents_the_rollback() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_web_health before-build starting
+
+    run_unhealthy_deploy
+
+    assert_not_rolled_back "kraft-web was not healthy before the build"
+}
+
+test_web_without_health_check_that_is_not_running_prevents_the_rollback() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_web_health before-build exited
+
+    run_unhealthy_deploy
+
+    assert_not_rolled_back "kraft-web was not healthy before the build"
+}
+
+test_running_web_without_health_check_before_the_build_allows_the_rollback() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_web_health before-build running
+
+    run_unhealthy_deploy
+
+    assert_rolled_back
+}
+
 test_missing_web_before_the_build_prevents_the_rollback() {
     set_up_deployed_host
     push_deployable_commit second
@@ -452,6 +587,21 @@ test_missing_web_before_the_build_prevents_the_rollback() {
     run_unhealthy_deploy
 
     assert_not_rolled_back "kraft-web did not exist before the build"
+}
+
+test_unhealthy_containers_are_named_before_an_image_that_cannot_be_kept() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_health before-build unhealthy
+    answer_web_health before-build unhealthy
+    echo "kraft-api:previous" > "$STUB_STATE/tag-failure"
+
+    run_unhealthy_deploy
+
+    assert_not_rolled_back \
+        "kraft-api was not healthy before the build" \
+        "kraft-web was not healthy before the build" \
+        "the image of kraft-api could not be tagged as kraft-api:previous"
 }
 
 test_image_that_cannot_be_kept_prevents_the_rollback() {
@@ -509,6 +659,41 @@ test_rollback_that_does_not_turn_healthy_is_tried_again() {
     rm "$STUB_STATE"/health-*
     run_deploy
     assert_deployed "$PUSHED_SHA"
+}
+
+test_rollback_whose_web_does_not_turn_healthy_fails() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_web_health after-rollback unhealthy
+
+    run_unhealthy_deploy
+
+    assert_previous_version_started
+    assert_rollback_failed
+    assert_contains "$STDERR" "Rollback failed, kraft-web is unhealthy after 5 minutes"
+    [[ "$STDERR" != *"Rollback failed, kraft-api"* ]] || fail "The healthy API was named: $STDERR"
+}
+
+test_rollback_to_a_running_web_without_health_check_succeeds() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_web_health after-rollback running
+
+    run_unhealthy_deploy
+
+    assert_rolled_back
+    assert_equal 60 "$(stub_calls sleep | wc -l)" "Polls before the rollback"
+}
+
+test_rollback_to_a_restarting_web_without_health_check_fails() {
+    set_up_deployed_host
+    push_deployable_commit second
+    answer_web_health after-rollback restarting
+
+    run_unhealthy_deploy
+
+    assert_rollback_failed
+    assert_contains "$STDERR" "Rollback failed, kraft-web is restarting after 5 minutes"
 }
 
 test_failing_up_of_the_rollback_fails_it_without_a_wait() {

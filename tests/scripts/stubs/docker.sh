@@ -2,13 +2,18 @@
 . "$STUB_STATE/record.sh"
 
 health() {
+    local container=$1
     local phase="before-build"
     if grep -q '^docker-compose .*up .*--no-build' "$STUB_STATE/calls"; then
         phase="after-rollback"
     elif grep -q '^docker-compose up ' "$STUB_STATE/calls"; then
         phase="after-deploy"
     fi
-    cat "$STUB_STATE/health-$phase" 2>/dev/null || echo "healthy"
+    local answer="health-$phase"
+    if [ "$container" != "kraft-api" ]; then
+        answer="$answer-$container"
+    fi
+    cat "$STUB_STATE/$answer" 2>/dev/null || echo "healthy"
 }
 
 inspect() {
@@ -24,7 +29,8 @@ inspect() {
         *.State.Running*) cat "$STUB_STATE/running-$container" 2>/dev/null || echo "true" ;;
         *.IPAddress*) echo "172.18.0.2 " ;;
         *.Config.Image*) echo "sha256:running-$container host_${container#kraft-}" ;;
-        *) health ;;
+        *.State.Health.Log*) cat "$STUB_STATE/health-log-$container" 2>/dev/null || true ;;
+        *) health "$container" ;;
     esac
 }
 
