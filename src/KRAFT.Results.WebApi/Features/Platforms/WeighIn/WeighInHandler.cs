@@ -106,11 +106,21 @@ internal sealed class WeighInHandler(
             (locked, lifted) = await LoadLockedOpenersAsync(meet, participation, cancellationToken);
         }
 
+        // Compared before the openers sent replace the saved ones, and refused after a changed locked opener.
+        bool isStale = command.Seen is WeighInSeen seen
+            && Saved(participation, isSaved: participationId is not null, [.. contested.Except(locked)])
+                .Refuses(seen, bodyWeightResult.FromResult(), openersResult.FromResult());
+
         Result requested = participation.RequestOpeners(openersResult.FromResult(), locked, user.Username);
 
         if (requested.IsFailure)
         {
             return requested;
+        }
+
+        if (isStale)
+        {
+            return WeighInErrors.Changed;
         }
 
         if (!command.Confirmed)
@@ -188,6 +198,12 @@ internal sealed class WeighInHandler(
 
         return (locked, lifted);
     }
+
+    // The body weight sent is already on the participation, so the saved one is the value it was read with.
+    private StaleWeighIn Saved(Participation participation, bool isSaved, IReadOnlyCollection<Discipline> compared) => new(
+        isSaved ? dbContext.Entry(participation).Property(p => p.Weight).OriginalValue.Value : null,
+        participation.RequestedWeights.Where(r => r.Round == PlatformStart.OpeningRound).Select(r => new Opener(r.Discipline, r.Weight)),
+        compared);
 
     private bool ChangesASavedOpener() =>
         dbContext.ChangeTracker.Entries<RequestedWeight>().Any(e => e.State is EntityState.Modified or EntityState.Deleted);

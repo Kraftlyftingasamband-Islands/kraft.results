@@ -1147,6 +1147,223 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
         await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.WeighInOpenersLocked);
     }
 
+    [Theory]
+    [InlineData(-2, 100, 60, 120)]
+    [InlineData(-1, 102.5, 60, 120)]
+    [InlineData(-1, 100, null, 120)]
+    [InlineData(-1, 100, 60, null)]
+    public async Task WeighIn_RefusesAStaleForm_WhenTheSavedBodyWeightOrAnOpenerHasChanged(int overLimit, double squat, double? bench, double? deadlift)
+    {
+        // Arrange
+        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
+        (string slug, decimal limit) = lifters[0];
+        (await WeighInAsync(_operator, meet, slug, Openers(limit - 1m, 100m, 60m, 120m))).EnsureSuccessStatusCode();
+        WeighInSeen seen = Seen(await OnlyLifterAsync(meet));
+        List<Opener> changed = [new(Discipline.Squat, (decimal)squat)];
+
+        if (bench is double b)
+        {
+            changed.Add(new(Discipline.Bench, (decimal)b));
+        }
+
+        if (deadlift is double d)
+        {
+            changed.Add(new(Discipline.Deadlift, (decimal)d));
+        }
+
+        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit + overLimit, changed))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, Openers(limit - 3m, 110m, 70m, 130m) with { Seen = seen });
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.WeighInChanged);
+        WeighInLifter after = await OnlyLifterAsync(meet);
+        after.BodyWeight.ShouldBe(limit + overLimit);
+        after.Openers.ShouldBe(changed);
+    }
+
+    [Fact]
+    public async Task WeighIn_RefusesAStaleForm_WhenAMissingOpenerHasBeenSaved()
+    {
+        // Arrange
+        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
+        (string slug, decimal limit) = lifters[0];
+        (await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [new(Discipline.Squat, 100m)]))).EnsureSuccessStatusCode();
+        WeighInSeen seen = Seen(await OnlyLifterAsync(meet));
+        (await WeighInAsync(_operator, meet, slug, Openers(limit - 1m, 100m, 60m, 120m))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, [new(Discipline.Squat, 105m)], Seen: seen));
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.WeighInChanged);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WeighIn_RefusesAStaleForm_WhenTheLifterWasFirstWeighedInElsewhere(bool onTheResultsPage)
+    {
+        // Arrange
+        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
+        (string slug, decimal limit) = lifters[0];
+        WeighInSeen seen = Seen(await OnlyLifterAsync(meet));
+        HttpResponseMessage elsewhere = onTheResultsPage
+            ? await NominationTestApi.WeighInAsync(_admin, meet, slug, limit - 1m)
+            : await WeighInAsync(_operator, meet, slug, new WeighInCommand(limit - 1m, []));
+        elsewhere.EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, Openers(limit - 2m, 100m, 60m, 120m) with { Seen = seen });
+
+        // Assert
+        seen.BodyWeight.ShouldBeNull();
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.WeighInChanged);
+        WeighInLifter after = await OnlyLifterAsync(meet);
+        after.BodyWeight.ShouldBe(limit - 1m);
+        after.Openers.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task WeighIn_RefusesAStaleForm_WhenTheLifterIsNoLongerWeighedIn()
+    {
+        // Arrange
+        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
+        (string slug, decimal limit) = lifters[0];
+        WeighInCommand command = Openers(limit - 1m, 100m, 60m, 120m);
+        (await WeighInAsync(_operator, meet, slug, command)).EnsureSuccessStatusCode();
+        WeighInLifter weighed = await OnlyLifterAsync(meet);
+        int meetId = await NominationTestApi.MeetIdAsync(_admin, meet);
+        (await _admin.DeleteAsync($"/meets/{meetId}/participants/{weighed.ParticipationId}", CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, command with { Seen = Seen(weighed) });
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, ErrorCodes.WeighInChanged);
+        (await OnlyLifterAsync(meet)).ParticipationId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task WeighIn_Saves_WhenTheWeighInIsAsTheFormReadIt_WhateverTheOrderOfTheOpeners()
+    {
+        // Arrange
+        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
+        (string slug, decimal limit) = lifters[0];
+        (await WeighInAsync(_operator, meet, slug, Openers(limit - 1m, 100m, 60m, 120m))).EnsureSuccessStatusCode();
+        WeighInLifter before = await OnlyLifterAsync(meet);
+        WeighInSeen seen = new(before.BodyWeight, [.. before.Openers.Reverse()]);
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(_operator, meet, slug, Openers(limit - 2m, 105m, 65m, 125m) with { Seen = seen });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        WeighInLifter after = await OnlyLifterAsync(meet);
+        after.BodyWeight.ShouldBe(limit - 2m);
+        after.Openers.ShouldBe([new(Discipline.Squat, 105m), new(Discipline.Bench, 65m), new(Discipline.Deadlift, 125m)]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.004)]
+    [InlineData(0.005)]
+    public async Task WeighIn_AcceptsARepeatedSave_WhenTheAnswerToTheFirstWasLost(double beyondTwoDecimals)
+    {
+        // Arrange: body weights are stored with two decimals.
+        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
+        (string slug, decimal limit) = lifters[0];
+        WeighInCommand command = Openers(limit - 1m + (decimal)beyondTwoDecimals, 100m, 60m, 120m) with { Seen = Seen(await OnlyLifterAsync(meet)) };
+        (await SendWeighInAsync(_operator, meet, slug, command)).EnsureSuccessStatusCode();
+        WeighInLifter saved = await OnlyLifterAsync(meet);
+
+        // Act
+        HttpResponseMessage response = await SendWeighInAsync(_operator, meet, slug, command);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        WeighInLifter after = await OnlyLifterAsync(meet);
+        after.ParticipationId.ShouldBe(saved.ParticipationId);
+        after.BodyWeight.ShouldBe(saved.BodyWeight);
+        after.Openers.ShouldBe(saved.Openers);
+    }
+
+    [Fact]
+    public async Task WeighIn_StillWarns_WhenARepeatedSaveIsNotConfirmed()
+    {
+        // Arrange
+        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
+        (string slug, decimal limit) = lifters[0];
+        WeighInCommand command = new(limit - 1m, [new(Discipline.Squat, 100m), new(Discipline.Bench, 60m)], Seen: Seen(await OnlyLifterAsync(meet)));
+        (await WeighInAsync(_operator, meet, slug, command)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await SendWeighInAsync(_operator, meet, slug, command);
+
+        // Assert
+        (await ShouldWarnAsync(response)).ShouldBe("Réttstöðulyfta: opnun vantar.");
+    }
+
+    [Fact]
+    public async Task WeighIn_SavesOverAChangedWeighIn_WithoutSeen()
+    {
+        // Arrange
+        (string meet, List<(string Slug, decimal Limit)> lifters) = await ClosedMeetWithLiftersAsync(1);
+        (string slug, decimal limit) = lifters[0];
+        (await SendWeighInAsync(_operator, meet, slug, Openers(limit - 1m, 100m, 60m, 120m))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await SendWeighInAsync(_operator, meet, slug, Openers(limit - 2m, 105m, 60m, 120m) with { Seen = null });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await OnlyLifterAsync(meet)).BodyWeight.ShouldBe(limit - 2m);
+    }
+
+    [Fact]
+    public async Task WeighIn_IgnoresALockedOpenerChangedOnTheOperatorScreen_WhenItIsLeftOut()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1, [100m, 60m]);
+        await PressAsync(meet, "bar-ready");
+        WeighInLifter before = await LifterAsync(meet, lifters[0]);
+        await PostAsync(meet, "requested-weights", new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Bench, 1, 65m, Confirmed: true));
+
+        // Act
+        HttpResponseMessage response = await WeighInAsync(
+            _operator,
+            meet,
+            lifters[0].Slug,
+            new WeighInCommand(before.BodyWeight!.Value - 0.5m, [new(Discipline.Deadlift, 120m)], Seen: Seen(before)));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        WeighInLifter after = await LifterAsync(meet, lifters[0]);
+        after.BodyWeight.ShouldBe(before.BodyWeight.Value - 0.5m);
+        after.Openers.ShouldBe([new(Discipline.Squat, 100m), new(Discipline.Bench, 65m), new(Discipline.Deadlift, 120m)]);
+    }
+
+    [Theory]
+    [InlineData(6, 105, ErrorCodes.MeetsOutsideRegisteredWeightClass)]
+    [InlineData(0, 105, ErrorCodes.WeighInOpenersLocked)]
+    [InlineData(0, 100, ErrorCodes.WeighInChanged)]
+    public async Task WeighIn_RefusesInOrder_BodyWeightThenLockedOpenersThenChangedThenWarnings(int moreBodyWeight, int squat, string code)
+    {
+        // Arrange: the squat and bench openers are locked, the deadlift opener is missing and the body weight was read before it changed.
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync(groups: 1, [100m, 60m]);
+        WeighInLifter seen = await LifterAsync(meet, lifters[0]);
+        (await WeighInAsync(_operator, meet, lifters[0].Slug, new WeighInCommand(seen.BodyWeight!.Value - 1m, seen.Openers))).EnsureSuccessStatusCode();
+        await PressAsync(meet, "bar-ready");
+        WeighInCommand command = new(seen.BodyWeight.Value + moreBodyWeight, [new(Discipline.Squat, squat)], Seen: Seen(seen));
+
+        // Act
+        HttpResponseMessage response = await SendWeighInAsync(_operator, meet, lifters[0].Slug, command);
+
+        // Assert
+        await PreparationTestApi.ShouldFailAsync(response, HttpStatusCode.Conflict, code);
+    }
+
     // Confirmed, so an opener the weigh-in warns about does not stop a save that is not about the warning.
     private static Task<HttpResponseMessage> WeighInAsync(HttpClient client, string meet, string athleteSlug, WeighInCommand command) =>
         SendWeighInAsync(client, meet, athleteSlug, command with { Confirmed = true });
@@ -1164,6 +1381,8 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
 
     private static WeighInCommand Openers(decimal bodyWeight, decimal squat, decimal bench, decimal deadlift) =>
         new(bodyWeight, [new(Discipline.Squat, squat), new(Discipline.Bench, bench), new(Discipline.Deadlift, deadlift)]);
+
+    private static WeighInSeen Seen(WeighInLifter lifter) => new(lifter.BodyWeight, lifter.Openers);
 
     private static async Task<MeetWeighIn> ReadAsync(HttpClient client, string meet)
     {
@@ -1196,6 +1415,9 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
 
     private async Task<(string Meet, List<LiveLifter> Lifters)> RunningMeetAsync(int groups, decimal[]? firstOpeners = null) =>
         await LivePlatformTestApi.RunningMeetAsync(_admin, _operator, [firstOpeners ?? [100m, 60m, 120m], [110m, 65m, 130m]], groups);
+
+    private async Task<WeighInLifter> OnlyLifterAsync(string meet) =>
+        (await ReadAsync(_operator, meet)).Unplaced.ShouldHaveSingleItem();
 
     private async Task<WeighInLifter> LifterAsync(string meet, LiveLifter lifter)
     {

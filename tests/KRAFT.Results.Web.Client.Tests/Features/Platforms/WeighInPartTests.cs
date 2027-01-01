@@ -41,6 +41,9 @@ public sealed class WeighInPartTests : IDisposable
         _context.Services.AddSingleton(_httpClient);
     }
 
+    private static WeighInLifter ChangedElsewhere =>
+        Weighed("a", "Ari", 1, "Karlar 83 kg", 73.4m, new Opener(Discipline.Squat, 197.5m), new Opener(Discipline.Bench, 120m));
+
     [Fact]
     public void ListsTheFirstGroupInTheOrderGiven_WithHowManyAreWeighed()
     {
@@ -821,6 +824,178 @@ public sealed class WeighInPartTests : IDisposable
     }
 
     [Fact]
+    public void SendsTheWeighInTheFormWasOpenedWith_LockedOpenersIncluded()
+    {
+        // Arrange
+        Opener[] saved = [new(Discipline.Squat, 120m), new(Discipline.Bench, 60m)];
+        _api.Current = OneGroup(Locked("a", "Ari", platform: 1, [Discipline.Squat], saved));
+        IRenderedComponent<WeighInPart> cut = RenderBreyta("Ari");
+        Field(cut, "Bekkpressa, opnun").Change("65");
+
+        // Act
+        Save(cut, "81,5");
+
+        // Assert
+        Eventually.Assert(() => _api.Sent.ShouldHaveSingleItem());
+        ShouldHaveSeen(_api.Sent[0], 80m, saved);
+    }
+
+    [Fact]
+    public void SendsThatNothingWasSaved_ForALifterNotWeighedIn_AlsoAfterAWarning()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("a", "Ari", 1));
+        IRenderedComponent<WeighInPart> cut = Warned();
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        Eventually.Assert(() => _api.Sent.Count.ShouldBe(2));
+        ShouldHaveSeen(_api.Sent[0], null);
+        ShouldHaveSeen(_api.Sent[1], null);
+    }
+
+    [Fact]
+    public void ShowsWhatIsSavedNow_KeepingWhatWasTyped_WithTheCursorInBodyWeight_WhenTheWeighInHasChanged()
+    {
+        // Act
+        IRenderedComponent<WeighInPart> cut = RefusedAsChanged(ChangedElsewhere);
+
+        // Assert
+        ShouldBeAboveTheButtons(cut);
+        cut.Find("[role=alert]").TextContent.ShouldBe("Vigtuninni var breytt á meðan formið var opið og ekkert var vistað. Skráð núna: 73,40 kg, opnar á 197,5 / 120,0 / –.");
+        ShouldHoldWhatWasTyped(cut);
+        SubmitText(cut).ShouldBe("Skrá vigtun");
+        Eventually.Assert(() => FocusCalls().ShouldBe([("focusField", "BodyWeight"), ("focusField", "BodyWeight")]));
+    }
+
+    [Fact]
+    public void SaysThatNoWeighInIsSaved_WhenTheLifterIsNoLongerWeighedIn()
+    {
+        // Act
+        IRenderedComponent<WeighInPart> cut = RefusedAsChanged(Waiting("a", "Ari", 1));
+
+        // Assert
+        ShouldBeAboveTheButtons(cut);
+        cut.Find("[role=alert]").TextContent.ShouldBe("Vigtuninni var breytt á meðan formið var opið og ekkert var vistað. Engin vigtun er skráð núna.");
+        ShouldHoldWhatWasTyped(cut);
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        Eventually.Assert(() => _api.Sent.Count.ShouldBe(2));
+        ShouldHaveSeen(_api.Sent[1], null);
+    }
+
+    [Fact]
+    public void ComparesAgainstTheSameWeighIn_WhenTheListCannotBeReadAfterItChanged()
+    {
+        // Act
+        IRenderedComponent<WeighInPart> cut = RefusedAsChanged(ChangedElsewhere, readFails: true);
+
+        // Assert
+        ShouldBeAboveTheButtons(cut);
+        cut.Find("[role=alert]").TextContent.ShouldBe("Vigtuninni var breytt á meðan formið var opið og ekkert var vistað.");
+        ShouldHoldWhatWasTyped(cut);
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        Eventually.Assert(() => _api.Sent.Count.ShouldBe(2));
+        ShouldHaveSeen(_api.Sent[0], 80m, new Opener(Discipline.Squat, 120m));
+        ShouldHaveSeen(_api.Sent[1], 80m, new Opener(Discipline.Squat, 120m));
+    }
+
+    [Fact]
+    public void SavesWhatIsTyped_WhenSavedAgainAfterTheMessage()
+    {
+        // Arrange
+        IRenderedComponent<WeighInPart> cut = RefusedAsChanged(ChangedElsewhere);
+        _api.SaveError = null;
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("form").ShouldBeEmpty());
+        WeighInCommand command = _api.Saved.ShouldHaveSingleItem().Command;
+        command.BodyWeight.ShouldBe(81.5m);
+        command.Openers.ShouldBe([new Opener(Discipline.Squat, 125m), new Opener(Discipline.Deadlift, 150m)]);
+        ShouldHaveSeen(command, 73.4m, [.. ChangedElsewhere.Openers]);
+    }
+
+    [Fact]
+    public void OpensTheNextUnweighedLifter_AfterTheSecondSaveOfAFirstWeighInMadeElsewhereToo()
+    {
+        // Arrange
+        WeighInLifter next = Waiting("b", "Bjarni", 2);
+        _api.Current = OneGroup(Waiting("a", "Ari", 1), next);
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Ari");
+        _api.Current = OneGroup(ChangedElsewhere, next);
+        _api.SaveError = ErrorCodes.WeighInChanged;
+        Save(cut, "81,5");
+        cut.WaitForAssertion(() => cut.Find("[role=alert]"));
+        _api.SaveError = null;
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        cut.WaitForAssertion(() => OpenName(cut).ShouldBe("Bjarni"));
+    }
+
+    [Fact]
+    public void FollowsTheLifterAndTakesOverTheLocks_WhenTheWeighInHasChanged()
+    {
+        // Arrange
+        WeighInLifter before = Locked("a", "Ari", platform: 1, [Discipline.Bench], new Opener(Discipline.Squat, 120m), new Opener(Discipline.Bench, 60m));
+        _api.Current = Meet([Group(11, 1, before), Group(12, 2)], []);
+        IRenderedComponent<WeighInPart> cut = RenderBreyta("Ari");
+        Field(cut, "Réttstöðulyfta, opnun").Change("150");
+        WeighInLifter moved = before with { Openers = [new Opener(Discipline.Squat, 122.5m), new Opener(Discipline.Bench, 62.5m)], LockedOpeners = [Discipline.Squat] };
+        _api.Current = Meet([Group(11, 1), Group(12, 2, moved)], []);
+        _api.SaveError = ErrorCodes.WeighInChanged;
+
+        // Act
+        Save(cut, "81,5");
+
+        // Assert
+        cut.WaitForAssertion(() => LockedTexts(cut).ShouldBe([("Hnébeygja, opnun", "122,5")]));
+        GroupButton(cut, "Holl 2").GetAttribute("aria-pressed").ShouldBe("true");
+        Field(cut, "Bekkpressa, opnun").GetAttribute("value").ShouldBe("62,5");
+        Field(cut, "Réttstöðulyfta, opnun").GetAttribute("value").ShouldBe("150");
+        cut.Find("[role=alert]").TextContent.ShouldEndWith("Skráð núna: 80,00 kg, opnar á 122,5 / 62,5 / –.");
+    }
+
+    [Fact]
+    public void ComparesAgainstWhatWasReadBefore_ExceptAnOpenerFreedSince_AfterTheOpenersLocked()
+    {
+        // Arrange
+        WeighInLifter before = Locked("a", "Ari", platform: 1, [Discipline.Squat], new Opener(Discipline.Squat, 120m), new Opener(Discipline.Bench, 60m));
+        _api.Current = OneGroup(before);
+        IRenderedComponent<WeighInPart> cut = RenderBreyta("Ari");
+        _api.SaveError = ErrorCodes.WeighInOpenersLocked;
+        _api.Current = OneGroup(before with
+        {
+            BodyWeight = 79m,
+            Openers = [new Opener(Discipline.Squat, 122.5m), new Opener(Discipline.Bench, 65m), new Opener(Discipline.Deadlift, 140m)],
+            LockedOpeners = [Discipline.Bench],
+        });
+        Save(cut, "81,5");
+        cut.WaitForAssertion(() => Field(cut, "Hnébeygja, opnun").GetAttribute("value").ShouldBe("122,5"));
+
+        // Act
+        cut.Find("form.wi-form").Submit();
+
+        // Assert
+        Eventually.Assert(() => _api.Sent.Count.ShouldBe(2));
+        ShouldHaveSeen(_api.Sent[1], 80m, new Opener(Discipline.Bench, 60m), new Opener(Discipline.Squat, 122.5m));
+    }
+
+    [Fact]
     public void PutsThePrintButtonAfterTheCounter()
     {
         // Arrange
@@ -1300,6 +1475,21 @@ public sealed class WeighInPartTests : IDisposable
     private static AngleSharp.Dom.IElement Field(IRenderedComponent<WeighInPart> cut, string label) =>
         cut.Find($"input[aria-label='{label}']");
 
+    private static void ShouldHaveSeen(WeighInCommand command, decimal? bodyWeight, params Opener[] openers)
+    {
+        WeighInSeen seen = command.Seen.ShouldNotBeNull();
+        seen.BodyWeight.ShouldBe(bodyWeight);
+        seen.Openers.ShouldBe(openers, ignoreOrder: true);
+    }
+
+    private static void ShouldHoldWhatWasTyped(IRenderedComponent<WeighInPart> cut)
+    {
+        Field(cut, "Líkamsþyngd").GetAttribute("value").ShouldBe("81,5");
+        Field(cut, "Hnébeygja, opnun").GetAttribute("value").ShouldBe("125");
+        Field(cut, "Bekkpressa, opnun").GetAttribute("value").ShouldBeNullOrEmpty();
+        Field(cut, "Réttstöðulyfta, opnun").GetAttribute("value").ShouldBe("150");
+    }
+
     // Ari's weigh-in with a squat opener alone, saved once and answered with the warning.
     private IRenderedComponent<WeighInPart> Warned()
     {
@@ -1339,6 +1529,23 @@ public sealed class WeighInPartTests : IDisposable
         Field(cut, "Réttstöðulyfta, opnun").Change("150");
         _api.Current = OneGroup(free with { LockedOpeners = [Discipline.Squat, Discipline.Bench], StartedPlatform = 1 });
         _api.SaveError = ErrorCodes.WeighInOpenersLocked;
+        _api.LoadFails = readFails;
+
+        Save(cut, "81,5");
+        cut.WaitForAssertion(() => cut.Find("[role=alert]"));
+        return cut;
+    }
+
+    // Ari, weighed in at 80 kg with a squat opener, is open with other text in the fields when someone else saves, and is
+    // then saved and refused.
+    private IRenderedComponent<WeighInPart> RefusedAsChanged(WeighInLifter savedNow, bool readFails = false)
+    {
+        _api.Current = OneGroup(Weighed("a", "Ari", 1, "Karlar 83 kg", 80m, new Opener(Discipline.Squat, 120m)));
+        IRenderedComponent<WeighInPart> cut = RenderBreyta("Ari");
+        Field(cut, "Hnébeygja, opnun").Change("125");
+        Field(cut, "Réttstöðulyfta, opnun").Change("150");
+        _api.Current = OneGroup(savedNow);
+        _api.SaveError = ErrorCodes.WeighInChanged;
         _api.LoadFails = readFails;
 
         Save(cut, "81,5");
