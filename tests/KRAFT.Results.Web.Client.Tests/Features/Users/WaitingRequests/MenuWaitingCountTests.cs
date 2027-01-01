@@ -58,7 +58,7 @@ public sealed class MenuWaitingCountTests : IDisposable
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
+        Eventually.Assert(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
     }
 
@@ -72,7 +72,7 @@ public sealed class MenuWaitingCountTests : IDisposable
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
+        Eventually.Assert(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
     }
 
@@ -86,7 +86,7 @@ public sealed class MenuWaitingCountTests : IDisposable
         IRenderedComponent<MenuWaitingCount> cut = RenderCount(WaitingRequestKind.Club);
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
+        Eventually.Assert(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
     }
 

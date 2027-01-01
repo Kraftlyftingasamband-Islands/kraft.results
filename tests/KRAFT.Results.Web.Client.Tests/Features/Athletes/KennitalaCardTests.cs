@@ -120,7 +120,7 @@ public sealed class KennitalaCardTests : IDisposable
         IRenderedComponent<AthleteDetailsPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.RequestedPaths.ShouldContain($"/athletes/{Slug}/claim"));
+        Eventually.Assert(() => _handler!.RequestedPaths.ShouldContain($"/athletes/{Slug}/claim"));
         cut.WaitForAssertion(() => cut.Find("h1").TextContent.ShouldContain("Sigríður"));
         cut.FindAll(".kennitala-card").ShouldBeEmpty();
         _handler!.RequestedPaths.ShouldNotContain($"/athletes/{Slug}/kennitala");

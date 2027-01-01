@@ -138,7 +138,7 @@ public sealed class ClubRecordSectionTests : IDisposable
         IRenderedComponent<ClubRecordSection> cut = Render(new ClubRecords([]), r => loaded = r);
 
         // Assert
-        cut.WaitForAssertion(() => loaded.ShouldNotBeNull());
+        Eventually.Assert(() => loaded.ShouldNotBeNull());
         cut.FindAll("#islandsmet").Count.ShouldBe(0);
     }
 

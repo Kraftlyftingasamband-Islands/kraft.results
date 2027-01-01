@@ -141,7 +141,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find(".nomination-request-approve").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             [$"POST /meets/{MeetSlug}/nominations/12/approval {{\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3,\"requestedAgeCategorySlug\":\"junior\",\"requestedWeightCategoryId\":4}}"]));
     }
 
@@ -187,7 +187,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find(".nomination-request-approve").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
+        Eventually.Assert(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#decline-nomination-request-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
+        Eventually.Assert(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#decline-nomination-request-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             [$"POST /meets/{MeetSlug}/nominations/12/decline {{\"reason\":\"Of seint\"}}"]));
     }
 
@@ -371,9 +371,9 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             [$"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"open\",\"weightCategoryId\":4}}"]));
-        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        Eventually.Assert(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
     }
 
     [Fact]
@@ -462,7 +462,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             [$"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"open\",\"weightCategoryId\":4}}"]));
     }
 
@@ -616,7 +616,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             [$"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"junior\",\"weightCategoryId\":4}}"]));
     }
 
@@ -635,12 +635,12 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
         [
             "PUT /athletes/katrin/kennitala {\"kennitala\":\"0505052390\"}",
             $"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"junior\",\"weightCategoryId\":4}}",
         ]));
-        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        Eventually.Assert(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
     }
 
     [Fact]
@@ -657,7 +657,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        Eventually.Assert(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
         _handler!.Sent.ShouldBe(["PUT /athletes/katrin/kennitala {\"kennitala\":\"0505052390\"}"]);
     }
 
@@ -720,7 +720,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        Eventually.Assert(() => _handler.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
         _handler.Sent.Count(r => r.StartsWith("PUT /athletes/katrin/kennitala", StringComparison.Ordinal)).ShouldBe(2);
         _handler.Sent.Count(r => r.StartsWith($"PUT /meets/{MeetSlug}/nominations/7", StringComparison.Ordinal)).ShouldBe(2);
     }
@@ -754,7 +754,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        Eventually.Assert(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
         _handler!.Sent.ShouldBe(["PUT /athletes/katrin/kennitala {\"kennitala\":\"0505052390\"}"]);
     }
 
@@ -804,7 +804,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find(".club-lifter .claim-btn--primary").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             [$"POST /meets/{MeetSlug}/nominations {{\"athleteSlug\":\"eva\",\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3,\"hasBoardExemption\":false}}"]));
     }
 
@@ -822,7 +822,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find(".club-lifter .claim-btn--primary").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             [$"POST /meets/{MeetSlug}/nominations {{\"athleteSlug\":\"eva\",\"ageCategorySlug\":\"junior\",\"weightCategoryId\":4,\"hasBoardExemption\":false}}"]));
     }
 
@@ -872,7 +872,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find(".club-lifter .claim-btn--primary").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             [$"POST /meets/{MeetSlug}/nominations {{\"athleteSlug\":\"eva\",\"ageCategorySlug\":\"open\",\"weightCategoryId\":3,\"hasBoardExemption\":false}}"]));
     }
 
@@ -1212,8 +1212,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find(".kennitala-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(["PUT /athletes/freyja/kennitala {\"kennitala\":\"0606062390\"}"]));
-        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(["PUT /athletes/freyja/kennitala {\"kennitala\":\"0606062390\"}"]));
+        Eventually.Assert(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
     }
 
     [Theory]
@@ -1246,7 +1246,7 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#withdraw-nomination-dialog .btn-confirm").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe([$"DELETE /meets/{MeetSlug}/nominations/7"]));
+        Eventually.Assert(() => _handler!.Sent.ShouldBe([$"DELETE /meets/{MeetSlug}/nominations/7"]));
     }
 
     [Theory]
@@ -1325,9 +1325,9 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#new-club-lifter-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             ["POST /teams/stjarnan/athletes {\"kennitala\":\"0909092340\",\"firstName\":\"Nanna\",\"lastName\":\"N\\u00FDli\\u00F0ad\\u00F3ttir\",\"gender\":\"f\",\"countryCode\":\"ISL\",\"clubStartDate\":\"2026-09-01\"}"]));
-        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        Eventually.Assert(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
     }
 
     [Theory]
@@ -1410,8 +1410,8 @@ public sealed class ClubRegistrationsPageTests : IDisposable
         cut.Find("#correct-joining-date-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(["PUT /athletes/hildur/clubhistory/41 {\"clubId\":5,\"startDate\":\"2026-09-01\"}"]));
-        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(["PUT /athletes/hildur/clubhistory/41 {\"clubId\":5,\"startDate\":\"2026-09-01\"}"]));
+        Eventually.Assert(() => _handler!.Requested.Count(r => r.StartsWith($"/meets/{MeetSlug}/nominations", StringComparison.Ordinal)).ShouldBe(2));
     }
 
     public void Dispose()

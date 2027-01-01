@@ -27,10 +27,10 @@ public sealed class RecordPageTests : IDisposable
         Register(HttpStatusCode.OK, MakeResponse());
 
         // Act
-        IRenderedComponent<RecordPage> cut = RenderPage("bench-single", equipmentType: "equipped", era: "fyrir-isi");
+        RenderPage("bench-single", equipmentType: "equipped", era: "fyrir-isi");
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.LastPathAndQuery
+        Eventually.Assert(() => _handler!.LastPathAndQuery
             .ShouldBe("/records/m/open/83-m/bench-single/history?equipmentType=equipped&era=fyrir-isi"));
     }
 

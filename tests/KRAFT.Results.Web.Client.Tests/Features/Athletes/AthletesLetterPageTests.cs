@@ -27,10 +27,10 @@ public sealed class AthletesLetterPageTests : IDisposable
         RegisterApi(new() { ["Þ"] = [Summary("thor", "Þór")] });
 
         // Act
-        IRenderedComponent<AthletesLetterPage> cut = Render("Þ");
+        Render("Þ");
 
         // Assert
-        cut.WaitForAssertion(() => _requests.Order(StringComparer.Ordinal).ShouldBe(["/athletes/overview", "/athletes?letter=%C3%9E"]));
+        Eventually.Assert(() => _requests.Order(StringComparer.Ordinal).ShouldBe(["/athletes/overview", "/athletes?letter=%C3%9E"]));
     }
 
     [Fact]

@@ -76,10 +76,10 @@ public sealed class ResetPasswordPageTests : IDisposable
         UseApi(checkStatus: HttpStatusCode.OK);
 
         // Act
-        IRenderedComponent<ResetPasswordPage> cut = Render();
+        Render();
 
         // Assert
-        cut.WaitForAssertion(() => _requests.ShouldHaveSingleItem());
+        Eventually.Assert(() => _requests.ShouldHaveSingleItem());
         _requests[0].Path.ShouldBe("/users/password-reset/check");
         _requests[0].Body.ShouldContain(Token);
     }
@@ -97,7 +97,7 @@ public sealed class ResetPasswordPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _requests.Count.ShouldBe(2));
+        Eventually.Assert(() => _requests.Count.ShouldBe(2));
         _requests[1].Path.ShouldBe("/users/password-reset");
         _requests[1].Body.ShouldBe("""{"token":"q7Vt2mXc9Lk4Rz8N","newPassword":"nytt-lykilord","confirmNewPassword":"nytt-lykilord"}""");
     }
@@ -116,7 +116,7 @@ public sealed class ResetPasswordPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/login?reason=password-changed"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/login?reason=password-changed"));
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class ResetPasswordPageTests : IDisposable
         await cut.Find("form").SubmitAsync();
 
         // Assert
-        await cut.WaitForAssertionAsync(() => navigation.Uri.ShouldEndWith("/login?reason=password-changed"));
+        await Eventually.AssertAsync(() => navigation.Uri.ShouldEndWith("/login?reason=password-changed"));
         AuthenticationState state = await auth.GetAuthenticationStateAsync();
         state.User.Identity!.IsAuthenticated.ShouldBeFalse();
     }

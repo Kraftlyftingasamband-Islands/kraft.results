@@ -120,8 +120,8 @@ public sealed class MeetRequestCardTests : IDisposable
         cut.Find("#request-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Changed.ShouldHaveSingleItem().ShouldBe(($"/meets/{MeetSlug}/nominations/requests/7", new ChangeNominationRequestCommand("open", 3))));
-        cut.WaitForAssertion(() => _handler.Requested.Count(p => p == "/users/me/nominations").ShouldBe(loads + 1));
+        Eventually.Assert(() => _handler.Changed.ShouldHaveSingleItem().ShouldBe(($"/meets/{MeetSlug}/nominations/requests/7", new ChangeNominationRequestCommand("open", 3))));
+        Eventually.Assert(() => _handler.Requested.Count(p => p == "/users/me/nominations").ShouldBe(loads + 1));
     }
 
     [Theory]
@@ -142,7 +142,7 @@ public sealed class MeetRequestCardTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("#request-nomination-dialog .nomination-dialog-error").TextContent.ShouldBe("Villa kom upp. Reyndu aftur síðar."));
-        cut.WaitForAssertion(() => _handler.Requested.Count(p => p == "/users/me/nominations").ShouldBe(loads + 1));
+        Eventually.Assert(() => _handler.Requested.Count(p => p == "/users/me/nominations").ShouldBe(loads + 1));
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class MeetRequestCardTests : IDisposable
         cut.Find(".meet-request-withdraw").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Deleted.ShouldContain($"/meets/{MeetSlug}/nominations/requests/7"));
+        Eventually.Assert(() => _handler!.Deleted.ShouldContain($"/meets/{MeetSlug}/nominations/requests/7"));
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class MeetRequestCardTests : IDisposable
         IRenderedComponent<MeetRequestCard> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain("/users/me"));
+        Eventually.Assert(() => _handler!.Requested.ShouldContain("/users/me"));
         cut.FindAll(".meet-request-card").ShouldBeEmpty();
         _handler!.Requested.ShouldNotContain("/users/me/nominations");
     }
@@ -190,7 +190,7 @@ public sealed class MeetRequestCardTests : IDisposable
         cut.Find("#request-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldHaveSingleItem().ShouldBe(new RequestNominationCommand("open", 4, "010190-2939")));
+        Eventually.Assert(() => _handler!.Sent.ShouldHaveSingleItem().ShouldBe(new RequestNominationCommand("open", 4, "010190-2939")));
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class MeetRequestCardTests : IDisposable
 
         // Assert
         cut.FindAll(".request-nomination-suggested").ShouldBeEmpty();
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldHaveSingleItem().ShouldBe(new RequestNominationCommand("open", 3, null)));
+        Eventually.Assert(() => _handler!.Sent.ShouldHaveSingleItem().ShouldBe(new RequestNominationCommand("open", 3, null)));
     }
 
     [Fact]
@@ -324,7 +324,7 @@ public sealed class MeetRequestCardTests : IDisposable
         IRenderedComponent<MeetRequestCard> cut = Render(OpenMeet() with { IsInternational = true });
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain("/users/me"));
+        Eventually.Assert(() => _handler!.Requested.ShouldContain("/users/me"));
         cut.FindAll(".meet-request-card").ShouldBeEmpty();
     }
 
@@ -440,7 +440,7 @@ public sealed class MeetRequestCardTests : IDisposable
         cut.Find("#meet-claim-dialog .btn-confirm").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Claimed.ShouldBe(["/athletes/sigridur-jonsdottir/claims"]));
+        Eventually.Assert(() => _handler!.Claimed.ShouldBe(["/athletes/sigridur-jonsdottir/claims"]));
         cut.WaitForAssertion(() => cut.Find(".meet-request-card .claim-row-meta").TextContent.ShouldBe("Félagið þitt þarf fyrst að samþykkja að þú sért Sigríður Jónsdóttir."));
     }
 
@@ -490,7 +490,7 @@ public sealed class MeetRequestCardTests : IDisposable
         IRenderedComponent<MeetRequestCard> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain("/users/me"));
+        Eventually.Assert(() => _handler!.Requested.ShouldContain("/users/me"));
         cut.FindAll(".meet-request-card").ShouldBeEmpty();
     }
 

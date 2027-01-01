@@ -236,7 +236,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.Find("#change-nomination-dialog-locked").TextContent.ShouldBe("Keppandinn er þegar skráður í úrslit mótsins");
         cut.Find("#change-nomination-dialog select[aria-label=Aldursflokkur]").HasAttribute("disabled").ShouldBeTrue();
         cut.Find("#change-nomination-dialog select[aria-label=Þyngdarflokkur]").HasAttribute("disabled").ShouldBeTrue();
-        cut.WaitForAssertion(() => _handler!.Requested.Count(r => r == $"/meets/{MeetSlug}/nominations/all").ShouldBe(2));
+        Eventually.Assert(() => _handler!.Requested.Count(r => r == $"/meets/{MeetSlug}/nominations/all").ShouldBe(2));
         _handler!.Sent.ShouldBe(["PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}"]);
     }
 
@@ -284,7 +284,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
         [
             "PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}",
             $"PUT /meets/{MeetSlug}/nominations/8 {{\"ageCategorySlug\":\"open\",\"weightCategoryId\":4}}",
@@ -303,7 +303,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(["PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}"]));
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(["PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}"]));
     }
 
     [Fact]
@@ -318,7 +318,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.Find("#change-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(["PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}"]));
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(["PUT /athletes/emma/kennitala {\"kennitala\":\"0808082390\"}"]));
     }
 
     [Fact]
@@ -365,7 +365,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         hold.SetResult();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Requested.Count(r => r == $"/meets/{MeetSlug}/nominations/all").ShouldBe(2));
+        Eventually.Assert(() => _handler.Requested.Count(r => r == $"/meets/{MeetSlug}/nominations/all").ShouldBe(2));
         _handler.Sent.ShouldBe([$"PUT /meets/{MeetSlug}/nominations/7 {{\"ageCategorySlug\":\"open\",\"weightCategoryId\":4}}"]);
     }
 
@@ -516,7 +516,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
         cut.Find("#remove-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(
             [$"POST /meets/{MeetSlug}/nominations/7/removal {{\"reason\":\"\\u00CD keppnisbanni\"}}"]));
     }
 
@@ -560,7 +560,7 @@ public sealed class AllRegistrationsViewTests : IDisposable
 
         // Assert
         cut.Find("#register-lifter-dialog-title").TextContent.ShouldBe("Skrá keppanda eftir frest");
-        cut.WaitForAssertion(() => _handler.Sent.ShouldBe(
+        Eventually.Assert(() => _handler.Sent.ShouldBe(
             [$"POST /meets/{MeetSlug}/nominations {{\"athleteSlug\":\"rakel\",\"ageCategorySlug\":\"open\",\"weightCategoryId\":3,\"hasBoardExemption\":true}}"]));
     }
 

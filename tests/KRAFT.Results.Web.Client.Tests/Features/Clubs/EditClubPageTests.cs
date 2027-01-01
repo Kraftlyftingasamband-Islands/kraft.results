@@ -157,7 +157,7 @@ public sealed class EditClubPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/teams/thor"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/teams/thor"));
         _context.JSInterop.VerifyNotInvoke("confirm");
     }
 

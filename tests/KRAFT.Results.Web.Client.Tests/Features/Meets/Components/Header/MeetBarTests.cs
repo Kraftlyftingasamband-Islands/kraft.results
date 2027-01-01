@@ -136,7 +136,7 @@ public sealed class MeetBarTests : IDisposable
         IRenderedComponent<MeetBar> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.ShouldBe([$"/meets/{Slug}/management"]));
+        Eventually.Assert(() => _api.Requests.ShouldBe([$"/meets/{Slug}/management"]));
         cut.FindAll("nav").ShouldBeEmpty();
     }
 
@@ -152,7 +152,7 @@ public sealed class MeetBarTests : IDisposable
         IRenderedComponent<MeetBar> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        Eventually.Assert(() => _api.Requests.Count.ShouldBe(1));
         cut.FindAll("nav").ShouldBeEmpty();
     }
 
@@ -167,7 +167,7 @@ public sealed class MeetBarTests : IDisposable
         IRenderedComponent<MeetBar> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        Eventually.Assert(() => _api.Requests.Count.ShouldBe(1));
         cut.FindAll("nav").ShouldBeEmpty();
     }
 
@@ -198,7 +198,7 @@ public sealed class MeetBarTests : IDisposable
         IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        Eventually.Assert(() => _api.Requests.Count.ShouldBe(1));
         cut.FindAll("nav.meet-bar a").Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe([("Mótssíða", $"/meets/{Slug}")]);
     }
 
@@ -213,7 +213,7 @@ public sealed class MeetBarTests : IDisposable
         IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        Eventually.Assert(() => _api.Requests.Count.ShouldBe(1));
         cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða"]);
     }
 
@@ -228,7 +228,7 @@ public sealed class MeetBarTests : IDisposable
         IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        Eventually.Assert(() => _api.Requests.Count.ShouldBe(1));
         cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða"]);
         cut.FindAll("nav.meet-bar a[aria-current]").ShouldBeEmpty();
     }
@@ -276,10 +276,10 @@ public sealed class MeetBarTests : IDisposable
         BunitJSModuleInterop module = _context.JSInterop.SetupModule("./Features/Meets/Components/Header/MeetBar.razor.js");
 
         // Act
-        IRenderedComponent<MeetBar> cut = RenderOnWorkPage();
+        RenderOnWorkPage();
 
         // Assert
-        cut.WaitForAssertion(() => module.VerifyInvoke("scrollToCurrent"));
+        Eventually.Assert(() => module.VerifyInvoke("scrollToCurrent"));
     }
 
     private IRenderedComponent<MeetBar> RenderOnWorkPage() =>

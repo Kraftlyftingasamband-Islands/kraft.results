@@ -43,7 +43,7 @@ public sealed class MyAthleteLinkTests : IDisposable
         IRenderedComponent<MyAthleteLink> cut = RenderLink();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requests.ShouldBe(1));
+        Eventually.Assert(() => _handler!.Requests.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
     }
 

@@ -1,6 +1,18 @@
 # Testing
 
-**xUnit 3 + Shouldly + Testcontainers.MsSql**. Integration tests only — they hit a real SQL Server container. Shell scripts have [their own tests](#shell-script-tests).
+**xUnit 3 + Shouldly**. Pick the test project by what the test needs:
+
+| Tests | Use for | Needs Docker |
+| --- | --- | --- |
+| `KRAFT.Results.WebApi.UnitTests` | rules and value objects of the API that need no database | no |
+| `KRAFT.Results.WebApi.IntegrationTests` | endpoints, queries, migrations and anything else that needs SQL Server | yes |
+| `KRAFT.Results.Web.Client.Tests` | components and client code, with bUnit and a fake HTTP handler ([component tests](#component-tests)) | no |
+| `KRAFT.Results.Web.E2ETests` | what only a browser shows, such as focus, keys, printing and reconnecting ([E2E tests](#e2e-tests)) | yes |
+| `tests/scripts` | the shell scripts ([shell script tests](#shell-script-tests)) | no |
+
+## Integration tests
+
+They use Testcontainers.MsSql and hit a real SQL Server container.
 
 - `SqlServerFixture` — spins up one SQL Server container for the test run
 - `CollectionFixture` — gets one migrated database per test collection, seeds base data (users/roles, a club, an athlete, age and weight categories, eras, a meet and its participations) and hands out HTTP clients
@@ -68,6 +80,17 @@ Use tracked lists (`_participations`, `_meetSlugs`, `_athleteSlugs`) populated d
 ### Reference implementation
 
 `GetRecordsTests.cs` is the canonical example of a fully migrated test — use it as the pattern for all remaining migrations.
+
+## Component tests
+
+How a test waits depends on what it waits for:
+
+- Something on the page: `cut.WaitForAssertion`, or `cut.WaitForAssertionAsync` in an async test.
+- Anything else, such as sent requests, script calls, the address or a counter in a fake: `Eventually.Assert`, or `Eventually.AssertAsync` in an async test.
+
+bUnit's `WaitForAssertion` checks once and then again only when the component renders. A request or a script call that comes after the last render is never looked for again, so the test fails. `Eventually` polls for up to 5 seconds and retries after any exception, such as a list that changes while it is read.
+
+`Eventually` can return before the page has handled the answer. Before a test reads or clicks something that appears only then, it waits for that element with `cut.WaitForAssertion`.
 
 ## E2E tests
 

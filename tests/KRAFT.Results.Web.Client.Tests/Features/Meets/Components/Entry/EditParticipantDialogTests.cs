@@ -255,7 +255,7 @@ public sealed class EditParticipantDialogTests : IDisposable
         await BodyWeightInput(cut).InputAsync(new ChangeEventArgs { Value = "81" });
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _httpHandler.Requests.ShouldNotBeEmpty());
+        await Eventually.AssertAsync(() => _httpHandler.Requests.ShouldNotBeEmpty());
         cut.FindAll(".edit-dialog-move").ShouldBeEmpty();
     }
 

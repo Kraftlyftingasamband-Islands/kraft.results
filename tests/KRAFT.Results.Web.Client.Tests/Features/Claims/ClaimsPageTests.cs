@@ -119,7 +119,7 @@ public sealed class ClaimsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".nomination-request").ShouldBeEmpty());
         _handler.Posted.ShouldBe(["/meets/islandsmot-bekkpressa/nominations/5/decline"]);
-        cut.WaitForAssertion(() => _handler.Requested.Count(r => r == "/users/me/waiting-requests").ShouldBeGreaterThan(countReads));
+        Eventually.Assert(() => _handler.Requested.Count(r => r == "/users/me/waiting-requests").ShouldBeGreaterThan(countReads));
     }
 
     [Fact]
@@ -410,13 +410,13 @@ public sealed class ClaimsPageTests : IDisposable
         cut.WaitForAssertion(() => cut.FindAll(".waiting-claim").Count.ShouldBe(1));
         WaitingRequestsState state = _context.Services.GetRequiredService<WaitingRequestsState>();
         _ = state.EnsureLoadedAsync();
-        cut.WaitForAssertion(() => state.Count(WaitingRequestKind.Kraft).ShouldBe(1));
+        Eventually.Assert(() => state.Count(WaitingRequestKind.Kraft).ShouldBe(1));
 
         // Act
         cut.Find(".waiting-claim .claim-btn--primary").Click();
 
         // Assert
-        cut.WaitForAssertion(() => state.Count(WaitingRequestKind.Kraft).ShouldBe(0));
+        Eventually.Assert(() => state.Count(WaitingRequestKind.Kraft).ShouldBe(0));
     }
 
     [Fact]
@@ -496,7 +496,7 @@ public sealed class ClaimsPageTests : IDisposable
         cut.Find("#undo-claim-dialog .btn-confirm").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Posted.ShouldBe(["/claims/4/undo"]));
+        Eventually.Assert(() => _handler.Posted.ShouldBe(["/claims/4/undo"]));
     }
 
     [Fact]

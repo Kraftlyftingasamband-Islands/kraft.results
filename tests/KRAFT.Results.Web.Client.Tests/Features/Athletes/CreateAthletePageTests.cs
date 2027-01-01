@@ -294,7 +294,7 @@ public sealed class CreateAthletePageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _postBody.ShouldNotBeNull());
+        Eventually.Assert(() => _postBody.ShouldNotBeNull());
         _postBody!.ShouldContain("\"clubStartDate\":\"2031-03-15\"");
     }
 

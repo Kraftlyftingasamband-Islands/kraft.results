@@ -93,7 +93,7 @@ public sealed class RegisterTests : IDisposable
         await cut.Find("form").SubmitAsync();
 
         // Assert
-        await cut.WaitForAssertionAsync(() => NavigationManager.Uri.ShouldBe(NavigationManager.BaseUri + "meets"));
+        await Eventually.AssertAsync(() => NavigationManager.Uri.ShouldBe(NavigationManager.BaseUri + "meets"));
         AuthenticationStateIsAuthenticated().ShouldBeTrue();
     }
 
@@ -111,7 +111,7 @@ public sealed class RegisterTests : IDisposable
         await cut.Find("form").SubmitAsync();
 
         // Assert
-        await cut.WaitForAssertionAsync(() => log.Path.ShouldBe("/users/register"));
+        await Eventually.AssertAsync(() => log.Path.ShouldBe("/users/register"));
         log.Body.ShouldBe(new RegisterUserCommand("sigga", "Sigríður", "Jónsdóttir", "sigga@example.com", "long-enough"));
     }
 
@@ -133,7 +133,7 @@ public sealed class RegisterTests : IDisposable
         await cut.Find("form").SubmitAsync();
 
         // Assert
-        await cut.WaitForAssertionAsync(() => new Uri(NavigationManager.Uri).AbsolutePath.ShouldBe(expectedPath));
+        await Eventually.AssertAsync(() => new Uri(NavigationManager.Uri).AbsolutePath.ShouldBe(expectedPath));
         new Uri(NavigationManager.Uri).Host.ShouldBe(new Uri(NavigationManager.BaseUri).Host);
     }
 

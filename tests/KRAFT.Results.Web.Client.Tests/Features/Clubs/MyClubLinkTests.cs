@@ -44,7 +44,7 @@ public sealed class MyClubLinkTests : IDisposable
         IRenderedComponent<MyClubLink> cut = RenderLink();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requests.ShouldBe(1));
+        Eventually.Assert(() => _handler!.Requests.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
     }
 

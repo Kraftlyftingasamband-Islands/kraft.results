@@ -79,10 +79,10 @@ public sealed class MyRegistrationsTests : IDisposable
         _handler!.Answers = [Answer(UnseenAnswerKind.Registered)];
 
         // Act
-        IRenderedComponent<AthleteDetailsPage> cut = Render();
+        Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.AnswersSeenPosted.ShouldBe(1));
+        Eventually.Assert(() => _handler.AnswersSeenPosted.ShouldBe(1));
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class MyRegistrationsTests : IDisposable
         IRenderedComponent<AthleteDetailsPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.RequestedPaths.ShouldContain("/users/me/waiting-requests"));
+        Eventually.Assert(() => _handler!.RequestedPaths.ShouldContain("/users/me/waiting-requests"));
         cut.WaitForAssertion(() => cut.Find(".my-registrations"));
         _handler!.AnswersSeenPosted.ShouldBe(0);
     }
@@ -108,10 +108,10 @@ public sealed class MyRegistrationsTests : IDisposable
         _handler!.Answers = [Answer(UnseenAnswerKind.ClaimRejected)];
 
         // Act
-        IRenderedComponent<AthleteDetailsPage> cut = Render();
+        Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.AnswersSeenPosted.ShouldBe(1));
+        Eventually.Assert(() => _handler.AnswersSeenPosted.ShouldBe(1));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class MyRegistrationsTests : IDisposable
         IRenderedComponent<AthleteDetailsPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.RequestedPaths.ShouldContain("/users/me/waiting-requests"));
+        Eventually.Assert(() => _handler.RequestedPaths.ShouldContain("/users/me/waiting-requests"));
         cut.WaitForAssertion(() => cut.Find(".hero"));
         _handler.AnswersSeenPosted.ShouldBe(0);
     }
@@ -140,7 +140,7 @@ public sealed class MyRegistrationsTests : IDisposable
         IRenderedComponent<AthleteDetailsPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.RequestedPaths.ShouldContain($"/athletes/{Slug}/claim"));
+        Eventually.Assert(() => _handler!.RequestedPaths.ShouldContain($"/athletes/{Slug}/claim"));
         cut.WaitForAssertion(() => cut.Find("h1").TextContent.ShouldContain("Sigríður"));
         cut.FindAll(".my-registrations").ShouldBeEmpty();
         _handler!.RequestedPaths.ShouldNotContain(MyRegistrationsPath);
@@ -236,7 +236,7 @@ public sealed class MyRegistrationsTests : IDisposable
         cut.Find("#request-nomination-dialog form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Changes.ShouldBe(["/meets/bikarmeistaramot/nominations/requests/1 {\"ageCategorySlug\":\"open\",\"weightCategoryId\":3}"]));
+        Eventually.Assert(() => _handler!.Changes.ShouldBe(["/meets/bikarmeistaramot/nominations/requests/1 {\"ageCategorySlug\":\"open\",\"weightCategoryId\":3}"]));
     }
 
     [Fact]

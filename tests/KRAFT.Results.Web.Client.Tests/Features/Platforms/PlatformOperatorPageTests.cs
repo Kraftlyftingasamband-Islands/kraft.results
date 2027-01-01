@@ -174,7 +174,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".print-sheets > .op-print"), Patience);
 
         // Assert
-        cut.WaitForAssertion(() => print.VerifyInvoke("listen").Arguments.Skip(1).ShouldBe(["portrait", 15]), Patience);
+        Eventually.Assert(() => print.VerifyInvoke("listen").Arguments.Skip(1).ShouldBe(["portrait", 15]));
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         IRenderedComponent<PlatformOperatorPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => print.VerifyInvoke("listen").Arguments[0].ShouldBeOfType<ElementReference>(), Patience);
+        Eventually.Assert(() => print.VerifyInvoke("listen").Arguments[0].ShouldBeOfType<ElementReference>());
         Should.Throw<MissingEventHandlerException>(() => cut.Find(".op-print-button").Click());
         print.Invocations["print"].ShouldBeEmpty();
     }
@@ -347,7 +347,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.FindAll(".op-dialog-rack button").Single(b => b.TextContent == "Vista statíf").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         (string action, string body) = _api.Posts.Single();
         action.ShouldBe($"/meets/{Slug}/platforms/1/corrections/rack");
         JsonSerializer.Deserialize<CorrectRackCommand>(body, JsonSerializerOptions.Web)!.Settings.SquatRackPosition.ShouldBe(SquatRackPosition.LeftIn);
@@ -412,7 +412,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         SaveRack(cut);
 
         // Assert
-        cut.WaitForAssertion(() => SentSettings().ShouldBe(stored with { BenchLiftOff = chosen }), Patience);
+        Eventually.Assert(() => SentSettings().ShouldBe(stored with { BenchLiftOff = chosen }));
     }
 
     [Fact]
@@ -428,7 +428,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         SaveRack(cut);
 
         // Assert
-        cut.WaitForAssertion(() => SentSettings().ShouldBe(stored with { SquatRackHeight = 12 }), Patience);
+        Eventually.Assert(() => SentSettings().ShouldBe(stored with { SquatRackHeight = 12 }));
     }
 
     [Fact]
@@ -444,7 +444,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         SaveRack(cut);
 
         // Assert
-        cut.WaitForAssertion(() => SentChanges().ShouldBe([RackSetting.BenchRackHeight, RackSetting.BenchLiftOff], ignoreOrder: true), Patience);
+        Eventually.Assert(() => SentChanges().ShouldBe([RackSetting.BenchRackHeight, RackSetting.BenchLiftOff], ignoreOrder: true));
     }
 
     [Fact]
@@ -463,7 +463,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         // The next save shows that the first was not merely slow.
         cut.Find(".op-dialog-rack .op-input").Input("12");
         SaveRack(cut);
-        cut.WaitForAssertion(() => SentChanges().ShouldBe([RackSetting.SquatRackHeight]), Patience);
+        Eventually.Assert(() => SentChanges().ShouldBe([RackSetting.SquatRackHeight]));
     }
 
     [Fact]
@@ -480,7 +480,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         SaveRack(cut);
 
         // Assert
-        cut.WaitForAssertion(() => SentChanges().ShouldBe([RackSetting.BenchRackHeight]), Patience);
+        Eventually.Assert(() => SentChanges().ShouldBe([RackSetting.BenchRackHeight]));
     }
 
     [Fact]
@@ -491,7 +491,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, stored);
         cut.FindAll(".op-dialog-rack .op-input")[0].Input("9");
         SaveRack(cut);
-        cut.WaitForAssertion(() => _api.Posts.Count.ShouldBe(1), Patience);
+        Eventually.Assert(() => _api.Posts.Count.ShouldBe(1));
         cut.WaitForAssertion(() => cut.FindAll(".op-dialog-rack button").Single(b => b.TextContent == "Vista statíf").HasAttribute("disabled").ShouldBeFalse(), Patience);
         cut.FindAll(".op-dialog-rack .op-input")[1].Input("5");
 
@@ -499,7 +499,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         SaveRack(cut);
 
         // Assert
-        cut.WaitForAssertion(() => SentCorrections().Select(c => c.Changed.ShouldHaveSingleItem()).ShouldBe([RackSetting.BenchRackHeight, RackSetting.BenchSafetyHeight]), Patience);
+        Eventually.Assert(() => SentCorrections().Select(c => c.Changed.ShouldHaveSingleItem()).ShouldBe([RackSetting.BenchRackHeight, RackSetting.BenchSafetyHeight]));
     }
 
     [Fact]
@@ -530,7 +530,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.FindAll(".op-dialog-attempt")[1].QuerySelector("button")!.Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         (string action, string body) = _api.Posts.Single();
         action.ShouldBe($"/meets/{Slug}/platforms/1/corrections/attempts");
         CorrectAttemptCommand command = JsonSerializer.Deserialize<CorrectAttemptCommand>(body, JsonSerializerOptions.Web)!;
@@ -581,7 +581,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".op-refused"), Patience);
-        cut.WaitForAssertion(() => _api.ManagementReads.ShouldBe(1), Patience);
+        Eventually.Assert(() => _api.ManagementReads.ShouldBe(1));
         cut.FindAll("nav.meet-bar a").Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe([("Mótssíða", $"/meets/{Slug}")]);
         cut.FindAll("a").ShouldNotContain(a => a.TextContent == "Til baka á mótssíðu");
     }
@@ -603,7 +603,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-good").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         (string action, string body) = _api.Posts.Single();
         action.ShouldBe($"/meets/{Slug}/platforms/2/marks");
         JsonSerializer.Deserialize<MarkLiftCommand>(body, JsonSerializerOptions.Web).ShouldBe(new MarkLiftCommand(22, Discipline.Bench, 1, Good: true));
@@ -619,7 +619,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
         _api.Second = SecondPlatformState();
         IRenderedComponent<PlatformOperatorPage> cut = Render();
-        cut.WaitForAssertion(() => keys.VerifyInvoke("attach"), Patience);
+        Eventually.Assert(() => keys.VerifyInvoke("attach"));
         keys.Invocations.Select(i => i.Identifier).ShouldNotContain("leaveBar");
 
         // Act
@@ -627,7 +627,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Dagný"), Patience);
-        cut.WaitForAssertion(() => keys.VerifyInvoke("leaveBar"), Patience);
+        Eventually.Assert(() => keys.VerifyInvoke("leaveBar"));
     }
 
     [Fact]
@@ -659,12 +659,12 @@ public sealed class PlatformOperatorPageTests : IDisposable
         TaskCompletionSource late = _api.HoldStream(1);
         TaskCompletionSource second = _api.HoldStream(2);
         IRenderedComponent<PlatformOperatorPage> cut = Render();
-        cut.WaitForAssertion(() => _api.StreamRequests.ShouldBe([1]), Patience);
+        Eventually.Assert(() => _api.StreamRequests.ShouldBe([1]));
         cut.Render(parameters => parameters.Add(p => p.Number, 2));
 
         // Act
         late.SetResult();
-        cut.WaitForAssertion(() => _api.StreamRequests.ShouldBe([1, 2]), Patience);
+        Eventually.Assert(() => _api.StreamRequests.ShouldBe([1, 2]));
 
         // Assert
         cut.FindAll(".op-name").ShouldBeEmpty();
@@ -684,7 +684,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
         cut.Find(".op-good").Click();
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         cut.Render(parameters => parameters.Add(p => p.Number, 2));
         cut.WaitForAssertion(() => cut.Find(".op-name").TextContent.ShouldBe("Dagný"), Patience);
 
@@ -751,7 +751,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-edit-actions button").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         (string action, string body) = _api.Posts.Single();
         action.ShouldBe($"/meets/{Slug}/platforms/1/requested-weights");
         JsonSerializer.Deserialize<RequestWeightCommand>(body, JsonSerializerOptions.Web).ShouldBe(new RequestWeightCommand(12, Discipline.Squat, 1, 82.5m));
@@ -809,7 +809,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-edit-actions button").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         JsonSerializer.Deserialize<RequestWeightCommand>(_api.Posts.Single().Body, JsonSerializerOptions.Web)!.Weight.ShouldBe(102.3m);
     }
 
@@ -832,7 +832,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-edit-actions button").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Posts.Count.ShouldBe(2), Patience);
+        Eventually.Assert(() => _api.Posts.Count.ShouldBe(2));
         JsonSerializer.Deserialize<RequestWeightCommand>(_api.Posts.Last().Body, JsonSerializerOptions.Web).ShouldBe(new RequestWeightCommand(12, Discipline.Squat, 1, 81m, Confirmed: true));
     }
 
@@ -911,7 +911,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         field.GetAttribute("value").ShouldBe("102,25");
         field.Input("105");
         cut.Find(".op-edit-actions button").Click();
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         (string action, string body) = _api.Posts.Single();
         action.ShouldBe($"/meets/{Slug}/platforms/1/requested-weights");
         JsonSerializer.Deserialize<RequestWeightCommand>(body, JsonSerializerOptions.Web)!.ShouldBe(new RequestWeightCommand(31, Discipline.Squat, 1, 105m, Confirmed: false));
@@ -934,7 +934,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.FindAll(".op-dialog-heading").Select(h => h.TextContent).ShouldContain("Opnunarþyngdir");
         cut.Find("input[aria-label='Hnébeygja, opnun']").GetAttribute("value").ShouldBe("102,25");
         cut.FindAll(".op-dialog-actions button").Select(b => b.TextContent).ShouldNotContain("Sleppa tilraun");
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         JsonSerializer.Deserialize<RequestWeightCommand>(_api.Posts.Single().Body, JsonSerializerOptions.Web)!.ShouldBe(new RequestWeightCommand(31, Discipline.Bench, 1, 57.5m, Confirmed: false));
     }
 
@@ -975,7 +975,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find("input[aria-label='Bekkpressa, opnun'] + button").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Posts.Count.ShouldBe(2), Patience);
+        Eventually.Assert(() => _api.Posts.Count.ShouldBe(2));
         JsonSerializer.Deserialize<RequestWeightCommand>(_api.Posts.Last().Body, JsonSerializerOptions.Web)!.Confirmed.ShouldBeTrue();
     }
 
@@ -994,7 +994,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-dialog-attempt button").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         JsonSerializer.Deserialize<CorrectAttemptCommand>(_api.Posts.Single().Body, JsonSerializerOptions.Web)!.Weight.ShouldBe(102.25m);
     }
 
@@ -1169,7 +1169,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-next button").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         JsonSerializer.Deserialize<RequestWeightCommand>(_api.Posts.Single().Body, JsonSerializerOptions.Web)
             .ShouldBe(new RequestWeightCommand(31, Discipline.Squat, 2, 95m, Confirmed: false));
     }
@@ -1246,7 +1246,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         JSRuntimeInvocationHandler close = _context.JSInterop.SetupVoid("Kraftresults.closeDialog", "op-correct");
         IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(1);
         ClickSkip(cut);
-        cut.WaitForAssertion(() => close.VerifyInvoke("Kraftresults.closeDialog"), Patience);
+        Eventually.Assert(() => close.VerifyInvoke("Kraftresults.closeDialog"));
         _api.Push(SkippedState(1) with { PendingWeights = [Pending(2, 80m, lastGood: null)] });
         cut.WaitForAssertion(() => cut.Find(".op-next input"), Patience);
         FocusedFields(keys).ShouldBeEmpty();
@@ -1430,7 +1430,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(button).Click();
 
         // Assert
-        cut.WaitForAssertion(() => ShouldHavePostedMark(good), Patience);
+        Eventually.Assert(() => ShouldHavePostedMark(good));
     }
 
     [Fact]
@@ -1444,7 +1444,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         _api.NeverAnswersPosts = true;
         IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
         cut.Find(".op-good").Click();
-        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
         cut.Find(".op-good").HasAttribute("disabled").ShouldBeTrue();
 
         // Act
@@ -1529,7 +1529,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-undo").Click();
 
         // Assert
-        cut.WaitForAssertion(() => SentUndos().ShouldBe([7]), Patience);
+        Eventually.Assert(() => SentUndos().ShouldBe([7]));
     }
 
     [Fact]

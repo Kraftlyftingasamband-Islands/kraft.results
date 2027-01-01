@@ -249,7 +249,7 @@ public sealed class EntryTableTests : IDisposable
 
         // Assert
         whileFirstRuns.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1 200 True"]);
-        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        await Eventually.AssertAsync(() => _http.Writes.ShouldBe(
         [
             "PUT /meets/1/participants/1/attempts/1/1 200 True",
             "PUT /meets/1/participants/1/attempts/1/2 210 True",
@@ -297,11 +297,11 @@ public sealed class EntryTableTests : IDisposable
 
         // Act
         _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
         _time.Advance(TimeSpan.FromSeconds(5));
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _http.Writes.Count.ShouldBe(2));
+        await Eventually.AssertAsync(() => _http.Writes.Count.ShouldBe(2));
         await cut.WaitForAssertionAsync(() => Field(cut, Discipline.Squat, 1).ClassList.ShouldNotContain("is-unsaved"));
     }
 
@@ -317,18 +317,18 @@ public sealed class EntryTableTests : IDisposable
         // Act: each delay is its base of 1, 2 or 4 seconds, give or take 20 %.
         foreach (double seconds in new[] { 1d, 2d, 4d })
         {
-            await WaitForRetryTimerAsync(cut);
+            await WaitForRetryTimerAsync();
             int before = _http.Writes.Count;
             _time.Advance(TimeSpan.FromSeconds(seconds * 0.79));
             writesBeforeEachDelayEnds.Add(_http.Writes.Count - before);
             _time.Advance(TimeSpan.FromSeconds(seconds * 0.42));
-            await cut.WaitForAssertionAsync(() => _http.Writes.Count.ShouldBe(before + 1));
+            await Eventually.AssertAsync(() => _http.Writes.Count.ShouldBe(before + 1));
         }
 
         // Assert
         writesBeforeEachDelayEnds.ShouldBe([0, 0, 0]);
-        await cut.WaitForAssertionAsync(() => _http.Writes.Count.ShouldBe(4));
-        await cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(0));
+        await Eventually.AssertAsync(() => _http.Writes.Count.ShouldBe(4));
+        await Eventually.AssertAsync(() => _time.ActiveTimerCount.ShouldBe(0));
         Field(cut, Discipline.Squat, 1).ClassList.ShouldContain("is-unsaved");
     }
 
@@ -339,7 +339,7 @@ public sealed class EntryTableTests : IDisposable
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
         _http.FailNextWrites = 1;
         _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
 
         // Act
         _time.Advance(TimeSpan.FromSeconds(5));
@@ -361,13 +361,13 @@ public sealed class EntryTableTests : IDisposable
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson", attempts: [new MeetAttempt(Discipline.Squat, 1, 200m, true)])]);
         _http.FailNextWrites = 1;
         _ = CommitAsync(cut, Discipline.Squat, 1, string.Empty, good: true);
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
 
         // Act
         _time.Advance(TimeSpan.FromSeconds(5));
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        await Eventually.AssertAsync(() => _http.Writes.ShouldBe(
         [
             "DELETE /meets/1/participants/1/attempts/1/1",
             "DELETE /meets/1/participants/1/attempts/1/1",
@@ -382,7 +382,7 @@ public sealed class EntryTableTests : IDisposable
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
         _http.FailNextWrites = 1;
         _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
 
         // Act
         await CommitAsync(cut, Discipline.Squat, 1, "207,5", good: true);
@@ -404,7 +404,7 @@ public sealed class EntryTableTests : IDisposable
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
         _http.FailNextWrites = 1;
         _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
 
         // Act
         await CommitAsync(cut, Discipline.Squat, 1, "207,5", good: true);
@@ -421,7 +421,7 @@ public sealed class EntryTableTests : IDisposable
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
         _http.FailNextWrites = 1;
         _ = CommitAsync(cut, Discipline.Squat, 1, "200", good: true);
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
 
         // Act
         await CommitAsync(cut, Discipline.Squat, 2, "210", good: true);
@@ -430,7 +430,7 @@ public sealed class EntryTableTests : IDisposable
 
         // Assert
         whileRetryWaits.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1 200 True"]);
-        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        await Eventually.AssertAsync(() => _http.Writes.ShouldBe(
         [
             "PUT /meets/1/participants/1/attempts/1/1 200 True",
             "PUT /meets/1/participants/1/attempts/1/1 200 True",
@@ -533,7 +533,7 @@ public sealed class EntryTableTests : IDisposable
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")]);
         _http.WriteStatus = HttpStatusCode.InternalServerError;
         _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
 
         // Act
         await _context.DisposeComponentsAsync();
@@ -589,7 +589,7 @@ public sealed class EntryTableTests : IDisposable
         TaskCompletionSource neverAnswered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _http.HoldNextRead = neverAnswered.Task;
         _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
-        await cut.WaitForAssertionAsync(() => _http.Reads.ShouldBe(1));
+        await Eventually.AssertAsync(() => _http.Reads.ShouldBe(1));
 
         // Act
         await _context.DisposeComponentsAsync();
@@ -792,7 +792,7 @@ public sealed class EntryTableTests : IDisposable
         await CommitAsync(cut, Discipline.Squat, 2, "220", good: true);
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        await Eventually.AssertAsync(() => _http.Writes.ShouldBe(
         [
             "PUT /meets/1/participants/1/attempts/1/2 220 True",
             "PUT /meets/1/participants/1/attempts/1/1 215 True",
@@ -812,7 +812,7 @@ public sealed class EntryTableTests : IDisposable
         await CommitAsync(cut, Discipline.Squat, 2, string.Empty, good: true);
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        await Eventually.AssertAsync(() => _http.Writes.ShouldBe(
         [
             "DELETE /meets/1/participants/1/attempts/1/2",
             "PUT /meets/1/participants/1/attempts/1/1 215 True",
@@ -852,7 +852,7 @@ public sealed class EntryTableTests : IDisposable
         await CommitAsync(cut, Discipline.Squat, 3, "230", good: true);
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        await Eventually.AssertAsync(() => _http.Writes.ShouldBe(
         [
             "PUT /meets/1/participants/1/attempts/1/3 230 True",
             "PUT /meets/1/participants/1/attempts/1/2 225 True",
@@ -874,13 +874,13 @@ public sealed class EntryTableTests : IDisposable
         _ = CommitAsync(cut, Discipline.Squat, 2, "220", good: true);
         for (int retry = 0; retry < 3; retry++)
         {
-            await WaitForRetryTimerAsync(cut);
+            await WaitForRetryTimerAsync();
             _time.Advance(TimeSpan.FromSeconds(5));
         }
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _http.Writes.Count.ShouldBe(4));
-        await cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(0));
+        await Eventually.AssertAsync(() => _http.Writes.Count.ShouldBe(4));
+        await Eventually.AssertAsync(() => _time.ActiveTimerCount.ShouldBe(0));
         _http.Writes.ShouldAllBe(w => w == "PUT /meets/1/participants/1/attempts/1/2 220 True");
         Field(cut, Discipline.Squat, 1).ClassList.ShouldNotContain("is-unsaved");
         Field(cut, Discipline.Squat, 2).ClassList.ShouldContain("is-unsaved");
@@ -1249,7 +1249,7 @@ public sealed class EntryTableTests : IDisposable
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")], hasTypedPlaces: true);
         _http.FailNextWrites = 1;
         _ = CommitAsync(cut, Discipline.Squat, 1, "200", good: true);
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
 
         // Act
         await CommitPlaceAsync(cut, "7");
@@ -1258,7 +1258,7 @@ public sealed class EntryTableTests : IDisposable
 
         // Assert
         whileRetryWaits.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1 200 True"]);
-        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        await Eventually.AssertAsync(() => _http.Writes.ShouldBe(
         [
             "PUT /meets/1/participants/1/attempts/1/1 200 True",
             "PUT /meets/1/participants/1/attempts/1/1 200 True",
@@ -1273,7 +1273,7 @@ public sealed class EntryTableTests : IDisposable
         IRenderedComponent<EntryTable> cut = Render([Lifter(1, "Jón Jónsson")], hasTypedPlaces: true);
         _http.FailNextWrites = 1;
         _ = CommitPlaceAsync(cut, "7");
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
         await cut.WaitForAssertionAsync(() => PlaceField(cut).GetAttribute("data-unsaved").ShouldBe("Ekki vistað enn"));
         PlaceField(cut).ClassList.ShouldContain("is-unsaved");
 
@@ -1367,7 +1367,7 @@ public sealed class EntryTableTests : IDisposable
         await first;
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _http.Writes.ShouldBe(
+        await Eventually.AssertAsync(() => _http.Writes.ShouldBe(
         [
             "PUT /meets/1/participants/1/place 8",
             "PUT /meets/1/participants/1/place 7",
@@ -1388,9 +1388,9 @@ public sealed class EntryTableTests : IDisposable
         await attempt;
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _http.Writes[^1].ShouldBe("PUT /meets/1/participants/1/place 7"));
+        await Eventually.AssertAsync(() => _http.Writes[^1].ShouldBe("PUT /meets/1/participants/1/place 7"));
         cut.FindAll("input.place-input").ShouldBeEmpty();
-        await cut.WaitForAssertionAsync(() => _savedLifters[^1].Rank.ShouldBe(7));
+        await Eventually.AssertAsync(() => _savedLifters[^1].Rank.ShouldBe(7));
     }
 
     [Theory]
@@ -1511,8 +1511,8 @@ public sealed class EntryTableTests : IDisposable
         values["Failure"].ShouldBe(failure);
     }
 
-    private Task WaitForRetryTimerAsync(IRenderedComponent<EntryTable> cut) =>
-        cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(1));
+    private Task WaitForRetryTimerAsync() =>
+        Eventually.AssertAsync(() => _time.ActiveTimerCount.ShouldBe(1));
 
     private IRenderedComponent<EntryTable> Render(
         List<MeetParticipation> lifters,
