@@ -69,6 +69,19 @@ public sealed class EditMeetPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsNotFoundMessage_WhenTheApiAnswers404()
+    {
+        // Arrange
+        RegisterNotFoundHttpClient();
+
+        // Act
+        IRenderedComponent<EditMeetPage> cut = _context.Render<EditMeetPage>(p => p.Add(c => c.Slug, "nonexistent"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Trim().ShouldBe("Mót fannst ekki."));
+    }
+
+    [Fact]
     public void ShowsNotFoundMessage_WhenMeetReturnsNull()
     {
         // Arrange
@@ -783,6 +796,10 @@ public sealed class EditMeetPageTests : IDisposable
 
     private static AgeGroupInUseResponse InUse(params AgeGroupInUse[] groups) =>
         new(ErrorCodes.MeetsAgeGroupInUse, "Refused.", groups);
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterNotFoundHttpClient() =>
+        _context.Services.AddSingleton(new HttpClient(new NotFoundHttpMessageHandler()) { BaseAddress = new Uri("http://localhost") });
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(bool delay = false, bool isInternational = false, bool teamSettingsOn = false, HttpStatusCode putStatus = HttpStatusCode.OK, DateOnly? registrationOpensOn = null, bool isChampionship = false, string? putErrorCode = null, MeetAgeGroups ageGroups = MeetAgeGroups.Open, object? putBody = null, bool calculatePlaces = true)

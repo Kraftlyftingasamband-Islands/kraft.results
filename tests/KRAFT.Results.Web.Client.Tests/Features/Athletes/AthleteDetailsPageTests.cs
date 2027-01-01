@@ -843,6 +843,21 @@ public sealed class AthleteDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsNotFoundMessage_WhenTheApiAnswers404()
+    {
+        // Arrange
+        RegisterNotFoundHttpClient();
+        RegisterConfiguration();
+        _context.AddAuthorization();
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(p => p.Add(c => c.Slug, "nonexistent"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Trim().ShouldBe("Keppandi fannst ekki."));
+    }
+
+    [Fact]
     public void ShowsNotFoundMessage_WhenAthleteReturnsNull()
     {
         // Arrange
@@ -856,7 +871,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             cut.Find("[role='alert']").ShouldNotBeNull();
-            cut.Find("[role='alert']").TextContent.ShouldContain("keppanda");
+            cut.Find("[role='alert']").TextContent.ShouldContain("Keppandi");
             cut.Find("[role='alert']").TextContent.ShouldContain("fannst ekki");
         });
     }
@@ -1437,6 +1452,10 @@ public sealed class AthleteDetailsPageTests : IDisposable
             Matches: [],
             PreviousBest: null,
             TotalBreakdown: null);
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterNotFoundHttpClient() =>
+        _context.Services.AddSingleton(new HttpClient(new NotFoundHttpMessageHandler()) { BaseAddress = new Uri("http://localhost") });
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(

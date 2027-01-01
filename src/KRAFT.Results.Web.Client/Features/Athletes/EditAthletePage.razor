@@ -14,7 +14,7 @@
 <PageTitle>Breyta keppanda</PageTitle>
 <h1>Breyta keppanda</h1>
 
-<DataLoader T="EditAthleteData" Loader="LoadAsync" Noun="gögn">
+<DataLoader T="EditAthleteData" Loader="LoadAsync" Noun="gögn" NotFoundMessage="Keppandi fannst ekki.">
     <ChildContent Context="data">
         <AthleteForm Countries="data.Countries"
                      OnSubmit="HandleSubmit"

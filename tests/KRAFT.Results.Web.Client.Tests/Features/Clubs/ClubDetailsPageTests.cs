@@ -40,6 +40,21 @@ public sealed class ClubDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsNotFoundMessage_WhenTheApiAnswers404()
+    {
+        // Arrange
+        RegisterNotFoundHttpClient();
+        RegisterConfiguration();
+        _context.AddAuthorization();
+
+        // Act
+        IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(p => p.Add(c => c.Slug, "nonexistent"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Trim().ShouldBe("Félag fannst ekki."));
+    }
+
+    [Fact]
     public void ShowsNotFoundMessage_WhenTeamReturnsNull()
     {
         // Arrange
@@ -636,6 +651,10 @@ public sealed class ClubDetailsPageTests : IDisposable
             [],
             [],
             [new ClubSeasonMeet(1, "mot", "Mót", new DateOnly(year, 5, 1), true, 1, 0, 0, [])]);
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterNotFoundHttpClient() =>
+        _context.Services.AddSingleton(new HttpClient(new NotFoundHttpMessageHandler()) { BaseAddress = new Uri("http://localhost") });
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private List<string> RegisterHttpClient(ClubDetails team, bool delay = false, Func<int, ClubSeason>? seasonFor = null, string? pendingSeasonSlug = null, ClubRecords? records = null, Func<HttpResponseMessage>? onDelete = null)

@@ -18,7 +18,7 @@
 <MeetBar Slug="@Slug" Current="MeetBarPage.Edit" AlwaysShowMeetLink />
 <h1>Breyta móti</h1>
 
-<DataLoader T="EditMeetData" Loader="LoadAsync" Noun="gögn">
+<DataLoader T="EditMeetData" Loader="LoadAsync" Noun="gögn" NotFoundMessage="Mót fannst ekki.">
     <ChildContent Context="data">
         <MeetForm MeetTypes="data.MeetTypes"
                   OnSubmit="HandleSubmit"

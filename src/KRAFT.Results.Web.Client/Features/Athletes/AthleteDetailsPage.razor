@@ -24,7 +24,7 @@
 @inject MyAthleteState MyAthleteState
 @inject WaitingRequestsState WaitingRequestsState
 
-<DataLoader @key="Slug" T="AthletePageData" Loader="LoadAsync" Noun="keppanda" OnLoaded="SelectInitialEquipment">
+<DataLoader @key="Slug" T="AthletePageData" Loader="LoadAsync" Noun="keppanda" NotFoundMessage="Keppandi fannst ekki." OnLoaded="SelectInitialEquipment">
     <ChildContent Context="pageData">
         @{
             IReadOnlyList<ProgressionPoint> progression = ProgressionPoint.Series(pageData.Participations, _isClassic);

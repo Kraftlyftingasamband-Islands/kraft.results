@@ -5,7 +5,7 @@
 <section id="timabil" class="club-season" aria-labelledby="club-season-heading">
     <h2 id="club-season-heading">Tímabilið @Year</h2>
 
-    <DataLoader T="ClubSeason" Loader="LoadAsync" Noun="tímabil" OnLoaded="OnLoaded">
+    <DataLoader T="ClubSeason" Loader="LoadAsync" Noun="tímabil" NotFoundMessage="Félag fannst ekki." OnLoaded="OnLoaded">
         <ChildContent Context="season">
             @if (season.Meets.Count == 0)
             {

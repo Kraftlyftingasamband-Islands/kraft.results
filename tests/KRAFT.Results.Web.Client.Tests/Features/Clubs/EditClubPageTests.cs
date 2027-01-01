@@ -36,6 +36,19 @@ public sealed class EditClubPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsNotFoundMessage_WhenTheApiAnswers404()
+    {
+        // Arrange
+        RegisterNotFoundHttpClient();
+
+        // Act
+        IRenderedComponent<EditClubPage> cut = _context.Render<EditClubPage>(p => p.Add(c => c.Slug, "nonexistent"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Trim().ShouldBe("Félag fannst ekki."));
+    }
+
+    [Fact]
     public void ShowsNotFoundMessage_WhenTeamReturnsNull()
     {
         // Arrange
@@ -203,6 +216,10 @@ public sealed class EditClubPageTests : IDisposable
     {
         _context.Dispose();
     }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterNotFoundHttpClient() =>
+        _context.Services.AddSingleton(new HttpClient(new NotFoundHttpMessageHandler()) { BaseAddress = new Uri("http://localhost") });
 
     private void RegisterImageConfiguration()
     {

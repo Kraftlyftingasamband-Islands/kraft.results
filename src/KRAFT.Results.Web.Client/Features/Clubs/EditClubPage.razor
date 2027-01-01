@@ -16,7 +16,7 @@
 <PageTitle>Breyta félagi</PageTitle>
 <h1>Breyta félagi</h1>
 
-<DataLoader T="EditClubData" Loader="LoadAsync" Noun="gögn">
+<DataLoader T="EditClubData" Loader="LoadAsync" Noun="gögn" NotFoundMessage="Félag fannst ekki.">
     <ChildContent Context="data">
         <ClubForm Countries="data.Countries"
                   OnSubmit="HandleSubmit"

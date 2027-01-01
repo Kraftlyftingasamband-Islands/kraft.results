@@ -1,5 +1,7 @@
 @typeparam T where T : class
 
+@using System.Net
+
 @if (_state == State.Loading)
 {
     <div class="data-loader-status">
@@ -15,7 +17,7 @@ else if (_state == State.Error)
 else if (_state == State.NotFound)
 {
     <div class="data-loader-status">
-        <ErrorMessage Message="@($"{CapitalizedNoun} fannst ekki.")" />
+        <ErrorMessage Message="@(NotFoundMessage ?? $"{CapitalizedNoun} fannst ekki.")" />
     </div>
 }
 else if (_state == State.Loaded && _data is not null)
@@ -37,6 +39,9 @@ else if (_state == State.Loaded && _data is not null)
 
     [Parameter, EditorRequired]
     public required RenderFragment<T> ChildContent { get; set; }
+
+    [Parameter]
+    public string? NotFoundMessage { get; set; }
 
     [Parameter]
     public EventCallback<T> OnLoaded { get; set; }
@@ -120,7 +125,7 @@ else if (_state == State.Loaded && _data is not null)
     {
         try
         {
-            _data = await Loader();
+            _data = await LoadUnlessNotFoundAsync();
             _state = _data is null ? State.NotFound : State.Loaded;
             KeptData = _data is not null && KeptDataLimit.Allows(_data) ? _data : null;
 
@@ -133,6 +138,18 @@ else if (_state == State.Loaded && _data is not null)
         {
             _state = State.Error;
             KeptData = null;
+        }
+    }
+
+    private async Task<T?> LoadUnlessNotFoundAsync()
+    {
+        try
+        {
+            return await Loader();
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
         }
     }
 }
