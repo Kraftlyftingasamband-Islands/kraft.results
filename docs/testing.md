@@ -92,6 +92,8 @@ bUnit's `WaitForAssertion` checks once and then again only when the component re
 
 `Eventually` can return before the page has handled the answer. Before a test reads or clicks something that appears only then, it waits for that element with `cut.WaitForAssertion`.
 
+`Input`, `Change` and `Click` only queue the event when the renderer is still busy, as it can be right after a stream message or an answer appears on the page. An element found before the queued event has rendered is out of date, and a click on it is lost. In that place, await `InputAsync`, `ChangeAsync` or `ClickAsync` before finding the next element.
+
 ## E2E tests
 
 The tests in `tests/KRAFT.Results.Web.E2ETests` drive the running app in Chromium with Playwright.
