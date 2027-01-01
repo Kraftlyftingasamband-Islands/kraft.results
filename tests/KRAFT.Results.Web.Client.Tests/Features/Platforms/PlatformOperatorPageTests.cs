@@ -32,6 +32,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
     private readonly PlatformApi _api = new();
     private readonly ManualTimeProvider _time = new();
     private readonly HttpClient _httpClient;
+    private int _received;
 
     public PlatformOperatorPageTests()
     {
@@ -1433,6 +1434,126 @@ public sealed class PlatformOperatorPageTests : IDisposable
         Eventually.Assert(() => ShouldHavePostedMark(good));
     }
 
+    [Theory]
+    [InlineData(".op-good", 13, Discipline.Squat, 1)]
+    [InlineData(".op-bad", 13, Discipline.Squat, 1)]
+    [InlineData(".op-good", 12, Discipline.Bench, 1)]
+    [InlineData(".op-good", 12, Discipline.Squat, 2)]
+    public void IgnoresAMarkButton_LessThanASecondAfterTheAttemptChanged(string button, int lifter, Discipline lift, short round)
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+        _time.Advance(TimeSpan.FromSeconds(10));
+        Receive(cut, Attempt(lifter, lift, round));
+        _time.Advance(TimeSpan.FromMilliseconds(999));
+        string before = cut.Markup;
+
+        // Act
+        cut.Find(button).Click();
+
+        // Assert
+        _api.Posts.ShouldBeEmpty();
+        cut.MarkupMatches(before);
+    }
+
+    [Theory]
+    [InlineData(".op-good", true)]
+    [InlineData(".op-bad", false)]
+    public void PostsTheMark_ForAMarkButton_ASecondAfterTheAttemptChanged(string button, bool good)
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+        Receive(cut, Attempt(13, Discipline.Squat, 1));
+        _time.Advance(TimeSpan.FromSeconds(1));
+
+        // Act
+        cut.Find(button).Click();
+
+        // Assert
+        Eventually.Assert(() => ShouldHavePostedMark(good, lifter: 13));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PostsTheMarkAtOnce_AfterTheAttemptChanged_WithAClock(bool stopped)
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+        Receive(cut, Attempt(13, Discipline.Squat, 1) with { Clock = Clock(stopped) });
+
+        // Act
+        cut.Find(".op-good").Click();
+
+        // Assert
+        Eventually.Assert(() => ShouldHavePostedMark(good: true, lifter: 13));
+    }
+
+    [Fact]
+    public void IgnoresASecondClick_ThatArrivesAfterTheNextLifter()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+        cut.Find(".op-good").Click();
+        Eventually.Assert(() => _api.Posts.ShouldHaveSingleItem());
+        Receive(cut, Attempt(13, Discipline.Squat, 1));
+        cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
+
+        // Act
+        cut.Find(".op-good").Click();
+
+        // Assert
+        ShouldHavePostedMark(good: true);
+    }
+
+    [Fact]
+    public void IgnoresAMarkButton_RightAfterALifterAppears_WhereNoneWasCurrent()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { Current = null };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.FindAll(".op-table").ShouldNotBeEmpty(), Patience);
+        cut.FindAll(".op-good").ShouldBeEmpty();
+        Receive(cut, Attempt(12, Discipline.Squat, 1));
+
+        // Act
+        cut.Find(".op-good").Click();
+
+        // Assert
+        _api.Posts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void CountsTheSecondFromTheChange_NotFromALaterStateOfTheSameAttempt()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+        Receive(cut, Attempt(13, Discipline.Squat, 1));
+        _time.Advance(TimeSpan.FromMilliseconds(600));
+        Receive(cut, Attempt(13, Discipline.Squat, 1));
+        _time.Advance(TimeSpan.FromMilliseconds(400));
+
+        // Act
+        cut.Find(".op-good").Click();
+
+        // Assert
+        Eventually.Assert(() => ShouldHavePostedMark(good: true, lifter: 13));
+    }
+
+    [Fact]
+    public void KeepsTheMarkButtonsAsTheyWere_RightAfterTheAttemptChanged()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+        List<(string Text, string? Class, bool Disabled)> before = MarkButtons(cut);
+
+        // Act
+        Receive(cut, Attempt(13, Discipline.Squat, 1));
+
+        // Assert
+        MarkButtons(cut).ShouldBe(before);
+    }
+
     [Fact]
     public void ShowsTheUsualError_AndEnablesTheButtons_WhenADecisionIsNotAnsweredInTime()
     {
@@ -1672,6 +1793,15 @@ public sealed class PlatformOperatorPageTests : IDisposable
             []);
     }
 
+    private static PlatformState Attempt(int lifter, Discipline lift, short round) =>
+        State(new PlatformPosition(1, 1, lift, round)) with
+        {
+            Current = new PlatformLifter(lifter, "Bergdís", 7, 80m, IsWeightGiven: false, RackSettings.None),
+        };
+
+    private static List<(string Text, string? Class, bool Disabled)> MarkButtons(IRenderedComponent<PlatformOperatorPage> cut) =>
+        [.. cut.FindAll(".op-good, .op-bad").Select(b => (b.TextContent, b.GetAttribute("class"), b.HasAttribute("disabled")))];
+
     private static AttemptClock Clock(bool stopped)
     {
         DateTime started = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -1793,17 +1923,25 @@ public sealed class PlatformOperatorPageTests : IDisposable
         return cut;
     }
 
+    // Each state names a different action to undo, so the page shows when it has received it.
+    private void Receive(IRenderedComponent<PlatformOperatorPage> cut, PlatformState state)
+    {
+        string lifter = $"Móttaka{++_received}";
+        _api.Push(state with { Undo = new PlatformUndoAction(_received, PlatformActionKind.BarReady, lifter, 1, null, null) });
+        cut.WaitForAssertion(() => cut.Find(".op-undo").TextContent.ShouldContain(lifter), Patience);
+    }
+
     private List<int> SentUndos()
     {
         _api.Posts.ShouldAllBe(p => p.Action == $"/meets/{Slug}/platforms/1/undo");
         return [.. _api.Posts.Select(p => JsonSerializer.Deserialize<UndoCommand>(p.Body, JsonSerializerOptions.Web)!.PlatformActionId)];
     }
 
-    private void ShouldHavePostedMark(bool good)
+    private void ShouldHavePostedMark(bool good, int lifter = 12)
     {
         (string action, string body) = _api.Posts.ShouldHaveSingleItem();
         action.ShouldBe($"/meets/{Slug}/platforms/1/marks");
-        JsonSerializer.Deserialize<MarkLiftCommand>(body, JsonSerializerOptions.Web).ShouldBe(new MarkLiftCommand(12, Discipline.Squat, 1, good));
+        JsonSerializer.Deserialize<MarkLiftCommand>(body, JsonSerializerOptions.Web).ShouldBe(new MarkLiftCommand(lifter, Discipline.Squat, 1, good));
     }
 
     private RackSettings SentSettings() => SentCorrections().ShouldHaveSingleItem().Settings;

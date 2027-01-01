@@ -17,6 +17,10 @@ public sealed partial class PlatformOperatorPage
 {
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
+    // How long "Gild" and "Ógild" ignore a click after the attempt changes, so the second click of a double click
+    // does not judge the next lifter.
+    private static readonly TimeSpan MarkPause = TimeSpan.FromSeconds(1);
+
     private readonly Dictionary<string, string> _typed = [];
 
     // The rule a weight breaks, by field, as the server named it; the next save of the same value confirms it.
@@ -43,6 +47,7 @@ public sealed partial class PlatformOperatorPage
     private PlatformFeed? _feed;
     private PlatformState? _state;
     private TimeSpan _serverOffset;
+    private DateTimeOffset? _attemptChangedAt;
     private bool _connected;
     private bool _busy;
     private string? _error;
@@ -269,6 +274,12 @@ public sealed partial class PlatformOperatorPage
         && state.Table.FirstOrDefault(r => r.ParticipationId == lift.ParticipationId) is PlatformTableRow row
         && row.Attempts[lift.Round - 1] is { Skipped: false, Good: null };
 
+    // The lifter, lift and round up now; null while nobody is.
+    private static LiftCommand? AttemptOf(PlatformState state) =>
+        state is { Current: PlatformLifter lifter, Position: PlatformPosition position }
+            ? new(lifter.ParticipationId, position.Discipline, position.Round)
+            : null;
+
     private static string SavedText(decimal? saved) => saved is decimal weight ? DisplayFormat.AttemptWeight(weight) : string.Empty;
 
     private static int EditedParticipation(string key) => int.Parse(key.Split(':')[0], CultureInfo.InvariantCulture);
@@ -418,6 +429,7 @@ public sealed partial class PlatformOperatorPage
     private void Forget()
     {
         _state = null;
+        _attemptChangedAt = null;
         _typed.Clear();
         _warnings.Clear();
         _corrections.Clear();
@@ -446,6 +458,11 @@ public sealed partial class PlatformOperatorPage
 
         if (feedEvent.State is PlatformState state)
         {
+            if (_state is not null && AttemptOf(_state) != AttemptOf(state))
+            {
+                _attemptChangedAt = TimeProvider.GetUtcNow();
+            }
+
             _state = state;
             _serverOffset = state.ServerNow - TimeProvider.GetUtcNow().UtcDateTime;
             _connected = true;
@@ -526,7 +543,8 @@ public sealed partial class PlatformOperatorPage
 
     private async Task MarkAsync(bool good)
     {
-        if (!CanAct)
+        // A clock means the bar was made ready for this attempt, so the press is meant for it.
+        if (!CanAct || (_state!.Clock is null && TimeProvider.GetUtcNow() - _attemptChangedAt < MarkPause))
         {
             return;
         }
@@ -758,8 +776,7 @@ public sealed partial class PlatformOperatorPage
         return WeightText(key, pending?.GivenWeight ?? (key == _tableEdit && TryChangeable(key, out decimal? saved) ? saved : null));
     }
 
-    private LiftCommand CurrentSlot() =>
-        new(_state!.Current!.ParticipationId, _state.Position!.Discipline, _state.Position.Round);
+    private LiftCommand CurrentSlot() => AttemptOf(_state!)!;
 
     // The screen changes only when the stream brings the saved state.
     // A warning goes under the field it is for; other errors under the dialog when it is open, else under the header.

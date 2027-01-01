@@ -231,6 +231,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         ILocator cards = page.Locator("section[aria-label='Næsta þyngd'] input[data-weight]");
         await page.Locator(".op-good").ClickAsync();
         await Expect(cards).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await BarReadyAsync(page);
         await page.Locator(".op-good").ClickAsync();
         await Expect(cards).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await cards.First.FillAsync("105");
