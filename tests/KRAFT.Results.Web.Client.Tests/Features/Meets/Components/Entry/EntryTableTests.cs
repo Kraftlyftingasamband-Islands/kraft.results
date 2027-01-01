@@ -362,7 +362,7 @@ public sealed class EntryTableTests : IDisposable
         _http.WriteStatus = HttpStatusCode.Conflict;
         _http.WriteError = new ErrorResponse(ErrorCodes.MeetsAttemptChanged, "Another request stored the attempt at the same time.");
         _ = CommitAsync(cut, Discipline.Squat, 1, "205", good: true);
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
         bool hadMessage = cut.FindAll(".entry-message").Any(m => m.TextContent == "Villa kom upp. Reyndu aftur síðar.");
         _http.WriteStatus = HttpStatusCode.NoContent;
 
