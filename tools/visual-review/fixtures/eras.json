@@ -1,0 +1,22 @@
+[
+  {
+    "eraId": 1,
+    "title": "Fyrir 2011",
+    "slug": "fyrir-2011",
+    "startDate": "2000-01-01",
+    "endDate": "2010-12-31",
+    "hasClassicRecords": true,
+    "hasEquippedRecords": true,
+    "isCurrent": false
+  },
+  {
+    "eraId": 2,
+    "title": "ÍSÍ",
+    "slug": "isi",
+    "startDate": "2011-01-01",
+    "endDate": "2099-12-31",
+    "hasClassicRecords": true,
+    "hasEquippedRecords": true,
+    "isCurrent": true
+  }
+]

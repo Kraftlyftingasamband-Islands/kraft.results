@@ -12,7 +12,7 @@ public sealed record class RecordLift(string Slug, string Name, string ShortName
     public static readonly RecordLift BenchSingle = new("bench-single", Constants.Bench, "Bekkur", "bench");
     public static readonly RecordLift DeadliftSingle = new("deadlift-single", Constants.Deadlift, "Rétt", "deadlift");
 
-    private static readonly RecordLift[] All = [Squat, Bench, Deadlift, Total, BenchSingle, DeadliftSingle];
+    public static IReadOnlyList<RecordLift> All { get; } = [Squat, Bench, Deadlift, Total, BenchSingle, DeadliftSingle];
 
     public static IReadOnlyList<RecordLift> Tabs { get; } = [Squat, Bench, Deadlift, Total];
 
@@ -20,7 +20,14 @@ public sealed record class RecordLift(string Slug, string Name, string ShortName
 
     public bool HasSingle => BaseSlug is "bench" or "deadlift";
 
+    /// <summary>
+    /// The name that tells a single lift apart from the same lift of a full meet.
+    /// </summary>
+    public string FullName => IsSingle ? $"{Name} ({Constants.SingeLift})" : Name;
+
+    public string PhoneLabel => IsSingle ? $"{ShortName} (stök)" : ShortName;
+
     public string SingleSlug => $"{BaseSlug}-single";
 
-    public static RecordLift? Find(string slug) => Array.Find(All, lift => lift.Slug == slug);
+    public static RecordLift? Find(string slug) => All.FirstOrDefault(lift => lift.Slug == slug);
 }

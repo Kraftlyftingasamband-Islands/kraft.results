@@ -1191,6 +1191,13 @@ app.MapGet("/meets/visual-review-schedule/schedule", () =>
     return Results.Text(root.ToJsonString(), "application/json");
 });
 
+// The records board and its standards page ("Íslenskir staðlar"): the same answers for every board, with filled and empty
+// standards and one that credits a lifter. A save is answered but nothing is kept.
+app.MapGet("/eras", () => Fixture("eras.json"));
+app.MapGet("/records", () => Fixture("records.json"));
+app.MapGet("/records/standards", () => Fixture("record-standards.json"));
+app.MapPut("/records/standards", () => Results.NoContent());
+
 // GET /rankings: a fictional ranking of 40 lifters, paged as the real API pages it. The year is the
 // one asked for, null for 'all', and 2026 standing in for the season year when none is given.
 app.MapGet("/rankings", (int? page, int? pageSize, string? year) =>

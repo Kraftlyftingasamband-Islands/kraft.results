@@ -336,6 +336,42 @@ public sealed class RecordBoardPageTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData("/records", null, null, "/records/m/open/standards?equipmentType=classic")]
+    [InlineData("/records/f/junior?equipmentType=equipped&lift=bench", "f", "junior", "/records/f/junior/standards?equipmentType=equipped")]
+    [InlineData("/records/m/open?era=fyrir-isi", "m", "open", "/records/m/open/standards?equipmentType=equipped&era=fyrir-isi")]
+    public void LinksAdmins_ToTheStandardsOfTheSameBoard(string address, string? gender, string? ageCategory, string expected)
+    {
+        // Arrange
+        Register(roles: ["Admin"]);
+
+        // Act
+        IRenderedComponent<RecordBoardPage> cut = RenderAt(address, gender, ageCategory);
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            IElement link = cut.FindAll("a").Single(a => a.TextContent.Trim() == "Breyta stöðlum");
+            link.GetAttribute("href").ShouldBe(expected);
+        });
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("MeetOperator")]
+    public void HidesTheStandardsLink_FromEveryoneButAdmins(string? role)
+    {
+        // Arrange
+        Register(roles: role is null ? null : [role]);
+
+        // Act
+        IRenderedComponent<RecordBoardPage> cut = RenderAt("/records");
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".board-table"));
+        cut.Markup.ShouldNotContain("Breyta stöðlum");
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -382,12 +418,19 @@ public sealed class RecordBoardPageTests : IDisposable
         bool failRecords = false,
         bool failEras = false,
         List<EraSummary>? eras = null,
-        List<RecordGroup>? groups = null)
+        List<RecordGroup>? groups = null,
+        string[]? roles = null)
     {
         _handler = new BoardMockHandler(eras ?? [OlderEra, CurrentEra], groups ?? MakeGroups(), delayRecords, failRecords, failEras);
         HttpClient httpClient = new(_handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
-        _context.AddAuthorization();
+        BunitAuthorizationContext authorization = _context.AddAuthorization();
+
+        if (roles is not null)
+        {
+            authorization.SetAuthorized("user").SetRoles(roles);
+        }
+
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }

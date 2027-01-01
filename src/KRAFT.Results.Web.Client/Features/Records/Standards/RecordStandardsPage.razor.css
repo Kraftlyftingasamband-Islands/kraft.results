@@ -1,0 +1,5 @@
+.std-board {
+    margin: 0 0 1rem;
+    color: var(--color-text-muted);
+    font-weight: 600;
+}

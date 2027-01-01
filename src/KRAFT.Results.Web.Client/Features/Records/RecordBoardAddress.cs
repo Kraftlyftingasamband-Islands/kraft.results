@@ -13,6 +13,8 @@ public sealed record class RecordBoardAddress(string Gender, string AgeCategory,
         }
     }
 
+    public string StandardsHref => WithQuery($"/records/{Escape(Gender)}/{Escape(AgeCategory)}/standards");
+
     public string RecordHref(string weightClass, string lift) =>
         WithQuery($"/records/{Escape(Gender)}/{Escape(AgeCategory)}/{Escape(weightClass)}/{Escape(lift)}");
 

@@ -1,5 +1,6 @@
 .board-top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
@@ -8,6 +9,16 @@
 
 .board-top h1 {
     margin: 0;
+}
+
+.board-top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-inline-start: auto;
+    min-width: 0;
 }
 
 .board-era {

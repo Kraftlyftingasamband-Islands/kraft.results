@@ -16,7 +16,7 @@ When the weight classes change, a new record era starts. It is added by a migrat
 
 No further step is needed after the release: the API rebuilds all records when it starts.
 
-The records of the new era start empty. Its record standards are entered through #161. The era can be opened by its slug in the address before it starts, so they can be entered ahead of time.
+The records of the new era start empty. A global admin enters its record standards on the standards page, `/records/{gender}/{ageCategory}/standards?equipmentType={type}&era={slug}`. The era can be opened by its slug in the address before it starts, so they can be entered ahead of time.
 
 ## Example
 
