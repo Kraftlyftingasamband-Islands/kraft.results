@@ -174,7 +174,7 @@ public sealed class MeetRacksKeyboardTests(PlaywrightFixture fixture) : IAsyncLi
     {
         await _meet.CreateAsync(lifters: 3, beforeTheDay: MoveLotThreeToASecondGroupAsync);
         await fixture.LoginAsync(page);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meet.Slug}/racks");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meet.Slug}/racks");
         await Expect(page.Locator("[data-rack-lifter]")).ToHaveCountAsync(2, new LocatorAssertionsToHaveCountOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         for (int i = 0; i < 50; i++)

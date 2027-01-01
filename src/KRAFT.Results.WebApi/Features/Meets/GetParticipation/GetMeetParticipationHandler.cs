@@ -35,6 +35,7 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
                     YearOfBirth = p.Athlete.DateOfBirth != null ? p.Athlete.DateOfBirth.Value.Year : 0,
                     HasAgeCategory = p.AgeCategory != null && p.AgeCategory.TitleShort != null,
                     AgeCategorySlug = p.AgeCategory != null && p.AgeCategory.TitleShort != null ? p.AgeCategory.Slug : null,
+                    WeightCategoryMaxWeight = p.WeightCategory.MaxWeight,
                     WeightCategory = p.WeightCategory != null ? p.WeightCategory.Title : string.Empty,
                     Club = p.Club != null ? p.Club.TitleShort : string.Empty,
                     ClubSlug = p.Club != null ? p.Club.Slug : string.Empty,
@@ -117,6 +118,7 @@ internal sealed class GetMeetParticipationHandler(ResultsDbContext dbContext)
             row.Disqualified,
             attempts)
         {
+            WeightCategoryMaxWeight = row.WeightCategoryMaxWeight,
             TotalRecordAgeCategories = MeetAttemptRecords.TotalRecordAgeCategories(row.Attempts.Select(a => a.Records), row.Gender),
             ClubId = row.ClubId,
             BannedOnMeetDate = row.BannedOnMeetDate,

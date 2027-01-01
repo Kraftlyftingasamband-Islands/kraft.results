@@ -23,6 +23,9 @@ internal sealed class LiveMeetHandler : HttpMessageHandler
 
     internal List<MeetParticipation> Participations { get; set; } = [Lifter(1, "Anna Record", squat: 140m)];
 
+    // The client that reads the participations without body weights, as the API answers a signed-out visitor.
+    internal string? WithholdsBodyWeightFrom { get; set; }
+
     internal HttpStatusCode StreamStatus { get; set; } = HttpStatusCode.OK;
 
     internal IReadOnlyList<PushStream> Streams => [.. _streams];
@@ -80,7 +83,10 @@ internal sealed class LiveMeetHandler : HttpMessageHandler
             Total: squat,
             IpfPoints: 0m,
             Disqualified: false,
-            Attempts: [new MeetAttempt(Discipline.Squat, 1, squat, true)]);
+            Attempts: [new MeetAttempt(Discipline.Squat, 1, squat, true)])
+        {
+            WeightCategoryMaxWeight = 63m,
+        };
 
     internal int StreamsAsked(string client) => Reads(client, $"/meets/{Slug}/stream");
 
@@ -109,6 +115,7 @@ internal sealed class LiveMeetHandler : HttpMessageHandler
         object? body = path switch
         {
             $"/meets/{Slug}" => Meet,
+            $"/meets/{Slug}/participations" when client == WithholdsBodyWeightFrom => Participations.ConvertAll(p => p with { BodyWeight = null }),
             $"/meets/{Slug}/participations" => Participations,
             $"/meets/{Slug}/registered-lifters" => new List<MeetRegisteredLifter>(),
             _ => null,

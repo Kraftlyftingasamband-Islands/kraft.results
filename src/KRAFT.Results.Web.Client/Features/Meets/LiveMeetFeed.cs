@@ -6,9 +6,9 @@ namespace KRAFT.Results.Web.Client.Features.Meets;
 
 /// <summary>
 /// Keeps the pages of ongoing meets live. One stream per meet is held open to the API however many pages show it,
-/// and each change is read once, in the view of a signed-out visitor, for every page of the meet
-/// (docs/adr/0008-live-updates-over-server-sent-events.md). The stream says only that the meet changed, so who sees
-/// which results stays decided by the meet endpoints.
+/// and each change is read once, in the view of a signed-out visitor, for every page of the meet; the page of an admin
+/// or a meet operator then reads for itself (docs/adr/0008-live-updates-over-server-sent-events.md). The stream says
+/// only that the meet changed, so who sees which results stays decided by the meet endpoints.
 /// </summary>
 public sealed class LiveMeetFeed : IDisposable
 {
@@ -24,7 +24,8 @@ public sealed class LiveMeetFeed : IDisposable
     private readonly Lock _lock = new();
     private readonly Dictionary<string, Meet> _meets = new(StringComparer.Ordinal);
 
-    // The client must carry no user's token: what it reads is shown to every viewer who is not an admin.
+    // The client must carry no user's token: what it reads is shown to every viewer who is neither an admin nor a
+    // meet operator.
     public LiveMeetFeed(HttpClient visitorClient, TimeProvider timeProvider)
     {
         _visitorClient = visitorClient;

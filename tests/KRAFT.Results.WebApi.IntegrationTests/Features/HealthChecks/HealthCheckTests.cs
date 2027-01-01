@@ -28,7 +28,7 @@ public sealed class HealthCheckTests(CollectionFixture fixture)
     public async Task HealthCheckReturnsServiceUnavailable_WhenDatabaseIsUnreachable()
     {
         // Arrange
-        HttpClient httpClient = fixture.CreateClientWithUnreachableDatabase();
+        HttpClient httpClient = fixture.CreateOwnHostClientWithUnreachableDatabase();
         using HttpRequestMessage request = new(HttpMethod.Get, "/healthz");
 
         // Act

@@ -8,9 +8,11 @@ using Bunit;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Platforms;
+using KRAFT.Results.Web.Client.Features.Auth;
 using KRAFT.Results.Web.Client.Features.Platforms;
 using KRAFT.Results.Web.Client.Tests.Features.Users.WaitingRequests;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
@@ -28,6 +30,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
 
     private readonly BunitContext _context = new();
     private readonly PlatformApi _api = new();
+    private readonly ManualTimeProvider _time = new();
     private readonly HttpClient _httpClient;
 
     public PlatformOperatorPageTests()
@@ -36,7 +39,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
         _httpClient = new HttpClient(_api, disposeHandler: false) { BaseAddress = new Uri("https://api.example.com") };
         _context.Services.AddSingleton(_httpClient);
-        _context.Services.AddSingleton<TimeProvider>(new ManualTimeProvider());
+        _context.Services.AddSingleton<TimeProvider>(_time);
     }
 
     public void Dispose()
@@ -154,7 +157,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         IRenderedComponent<PlatformOperatorPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll(".op-print tbody td")[4].TextContent.ShouldBe("Inn"), Patience);
+        cut.WaitForAssertion(() => cut.FindAll(".op-print tbody td")[3].TextContent.ShouldBe("Inn"), Patience);
         cut.FindAll(".op-print svg").ShouldBeEmpty();
     }
 
@@ -170,11 +173,166 @@ public sealed class PlatformOperatorPageTests : IDisposable
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".print-sheets > .op-print"), Patience);
 
+        // Assert
+        cut.WaitForAssertion(() => print.VerifyInvoke("listen").Arguments.Skip(1).ShouldBe(["portrait", 15]), Patience);
+    }
+
+    [Fact]
+    public void PrentaRod_HasNoBlazorClickHandler_AndTheScriptListensBeforeAnyPress()
+    {
+        // Arrange
+        BunitJSModuleInterop print = _context.JSInterop
+            .SetupModule("./Components/PrintSheets.razor.js")
+            .SetupModule(invocation => invocation.Identifier == "attach");
+        print.Mode = JSRuntimeMode.Loose;
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
+
         // Act
-        cut.FindAll(".op-header button").Single(b => b.TextContent == "Prenta röð").Click();
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => print.VerifyInvoke("print").Arguments.ShouldBe(["portrait", 15]), Patience);
+        cut.WaitForAssertion(() => print.VerifyInvoke("listen").Arguments[0].ShouldBeOfType<ElementReference>(), Patience);
+        Should.Throw<MissingEventHandlerException>(() => cut.Find(".op-print-button").Click());
+        print.Invocations["print"].ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void PrentaRod_StaysEnabled_WhileTheConnectionIsLost()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-print-button"), Patience);
+
+        // Act
+        _api.EndStreams();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-root").ClassList.ShouldContain("op-root--off"), Patience);
+        cut.Find(".op-print-button").HasAttribute("disabled").ShouldBeFalse();
+        cut.Find(".op-start").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void HasNeitherButtonNorSheet_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        _api.Current = State(position: null);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-title"), Patience);
+        cut.FindAll(".op-print-button").ShouldBeEmpty();
+        cut.FindAll(".op-print").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void OrdersTheSheets_FromWhatIsLifting_ThenToCome_ThenFinished()
+    {
+        // Arrange
+        PlatformSessionGroup[] groups =
+        [
+            new(1, [SessionLifter(11, 1, "Alda")]),
+            new(2, [SessionLifter(12, 2, "Bergdís")]),
+        ];
+        _api.Current = SheetState(new PlatformPosition(2, 1, Discipline.Bench, 1), groups);
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(
+            () => string.Join('\n', Headings(cut)).ShouldBe(string.Join(
+                '\n',
+                "Pallur 1, holl 2 · Bekkpressa",
+                "Pallur 1, holl 1 · Réttstöðulyfta",
+                "Pallur 1, holl 2 · Réttstöðulyfta",
+                "Pallur 1, holl 1 · Hnébeygja",
+                "Pallur 1, holl 2 · Hnébeygja",
+                "Pallur 1, holl 1 · Bekkpressa")),
+            Patience);
+    }
+
+    [Theory]
+    [InlineData(100.0, true, false, "100,0 gild")]
+    [InlineData(102.5, false, false, "102,5 ógild")]
+    [InlineData(105.0, null, false, "105,0")]
+    [InlineData(107.5, null, true, "–")]
+    [InlineData(null, null, false, "")]
+    public void ShowsARound_InItsBox(double? weight, bool? good, bool skipped, string box)
+    {
+        // Arrange
+        PlatformSessionLifter lifter = SessionLifter(12, 7, "Bergdís", null, null, false, new PlatformAttemptCell(1, (decimal?)weight, good, skipped), new(2, null, null), new(3, null, null));
+        _api.Current = SheetState(new PlatformPosition(1, 1, Discipline.Squat, 1), new PlatformSessionGroup(1, [lifter]));
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-print tbody tr").QuerySelectorAll(".op-box").Select(td => td.TextContent).ShouldBe([box, string.Empty, string.Empty]), Patience);
+    }
+
+    [Fact]
+    public void HeadsEachSheet_WithTheTitleTheTimeAndTheRackColumnsOfItsLift()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { ServerNow = new DateTime(2027, 4, 24, 14, 5, 0, DateTimeKind.Utc) };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".op-print").Count.ShouldBe(3), Patience);
+        IReadOnlyList<IElement> sheets = cut.FindAll(".op-print");
+        sheets.Select(s => s.QuerySelector("h1")!.TextContent).ShouldAllBe(title => title == "Running Meet");
+        sheets.Select(s => s.QuerySelectorAll("p")[1].TextContent).ShouldAllBe(time => time == "Staðan 24.04.2027 kl. 14:05");
+        sheets.Select(s => string.Join('|', s.QuerySelectorAll("th").Select(th => th.TextContent))).ShouldBe(
+        [
+            "Nr.|Nafn|Statíf|Staða|1.|2.|3.",
+            "Nr.|Nafn|Statíf|Öryggi|1.|2.|3.",
+            "Nr.|Nafn|1.|2.|3.",
+        ]);
+    }
+
+    [Fact]
+    public void ListsTheRowsByTheSheetsOwnOpener_WithTheRackSettings_AndMarksTheWithdrawn()
+    {
+        // Arrange
+        RackSettings settings = RackSettings.None with { SquatRackHeight = 14, SquatRackPosition = SquatRackPosition.In };
+        PlatformSessionLifter[] lifters =
+        [
+            SessionLifter(1, 1, "Án", squat: null),
+            SessionLifter(2, 2, "Þung", squat: 120m),
+            SessionLifter(3, 3, "Létt", settings, squat: 90m, withdrawn: true),
+        ];
+        _api.Current = SheetState(new PlatformPosition(1, 1, Discipline.Squat, 1), new PlatformSessionGroup(1, lifters));
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".op-print").Count.ShouldBe(3), Patience);
+        IElement[] rows = [.. cut.FindAll(".op-print")[0].QuerySelectorAll("tbody tr")];
+        rows.Select(r => Cells(r)[1]).ShouldBe(["Létt hætt", "Þung", "Án"]);
+        Cells(rows[0]).ShouldBe(["3", "Létt hætt", "14", "Inn", "90,0", string.Empty, string.Empty]);
+        cut.FindAll(".op-print")[1].QuerySelectorAll("tbody tr").Select(r => Cells(r)[1]).ShouldBe(["Án", "Þung", "Létt hætt"]);
+    }
+
+    [Fact]
+    public void RendersTheSheetsAgain_ForANewState()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-print"), Patience);
+
+        // Act
+        _api.Push(SheetState(new PlatformPosition(1, 1, Discipline.Squat, 2), new PlatformSessionGroup(1, [SessionLifter(13, 8, "Nýr", squat: 90m)])));
+
+        // Assert
+        cut.WaitForAssertion(() => Cells(cut.Find(".op-print tbody tr"))[1].ShouldBe("Nýr"), Patience);
     }
 
     [Fact]
@@ -315,7 +473,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         RackSettings stored = RackSettings.None with { BenchRackHeight = 8, BenchSafetyHeight = 4 };
         IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheLiftingLiftersDialogOpen(Discipline.Bench, stored);
         _api.Push(State(new PlatformPosition(1, 1, Discipline.Bench, 1), stored with { BenchSafetyHeight = 6 }));
-        cut.WaitForAssertion(() => cut.Find(".op-print").TextContent.ShouldContain("6"), Patience);
+        cut.WaitForAssertion(() => Cells(cut.Find(".op-print tbody tr"))[3].ShouldBe("6"), Patience);
         cut.FindAll(".op-dialog-rack .op-input")[0].Input("9");
 
         // Act
@@ -939,7 +1097,7 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-others button.op-at-edit").Click();
         cut.Find("input[data-table-weight]").Input("95");
         PlatformState started = State(new PlatformPosition(2, 1, Discipline.Squat, 1), table: [.. waiting.Rows])
-            with { MissingOpeners = [new MissingOpener(31, "Hekla")] };
+            with { MissingOpeners = [new MissingOpener(31, "Hekla", 1)] };
 
         // Act
         _api.Push(started);
@@ -947,6 +1105,210 @@ public sealed class PlatformOperatorPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find(".op-next input[aria-label='Opnun Hekla']").GetAttribute("value").ShouldBe("95"), Patience);
         cut.FindAll("input[data-table-weight]").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(100.0, true, "2. tilraun, 100,0 var gild")]
+    [InlineData(100.0, false, "2. tilraun, 100,0 var ógild")]
+    [InlineData(100.0, null, "2. tilraun, 100,0 var sleppt")]
+    [InlineData(null, null, "2. tilraun, 1. tilraun var sleppt")]
+    public void SaysHowTheLastRoundWent_OnTheNextWeightCard(double? lastWeight, bool? lastGood, string line)
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { PendingWeights = [Pending(2, (decimal?)lastWeight, lastGood)] };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("section[aria-label='Næsta þyngd'] .op-sm").TextContent.ShouldBe(line), Patience);
+    }
+
+    [Theory]
+    [InlineData(100.0, "100,0")]
+    [InlineData(null, "")]
+    public void HoldsTheGivenWeight_InTheNextWeightFieldAfterASkip(double? weight, string value)
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { PendingWeights = [Pending(2, (decimal?)weight, lastGood: null)] };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => (cut.Find("input[aria-label='Næsta þyngd Bergdís']").GetAttribute("value") ?? string.Empty).ShouldBe(value), Patience);
+    }
+
+    [Theory]
+    [InlineData((short)1, "Vantar opnun", "Hekla: vantar opnun", "Opnun Hekla")]
+    [InlineData((short)2, "Vantar þyngd", "Hekla: vantar þyngd í 2. tilraun", "Þyngd Hekla")]
+    [InlineData((short)3, "Vantar þyngd", "Hekla: vantar þyngd í 3. tilraun", "Þyngd Hekla")]
+    public void NamesTheMissingWeight_ByTheRoundTheLifterIsDueIn(short round, string section, string text, string field)
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, round)) with { MissingOpeners = [new MissingOpener(31, "Hekla", round)] };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find($"section[aria-label='{section}'] div").TextContent.ShouldBe(text), Patience);
+        cut.Find($"section[aria-label='{section}'] input").GetAttribute("aria-label").ShouldBe(field);
+    }
+
+    [Fact]
+    public void SavesAMissingWeight_ToTheRoundTheLifterIsDueIn()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 2)) with { MissingOpeners = [new MissingOpener(31, "Hekla", 2)] };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-next input").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find(".op-next input").Input("95");
+
+        // Act
+        cut.Find(".op-next button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        JsonSerializer.Deserialize<RequestWeightCommand>(_api.Posts.Single().Body, JsonSerializerOptions.Web)
+            .ShouldBe(new RequestWeightCommand(31, Discipline.Squat, 2, 95m, Confirmed: false));
+    }
+
+    [Theory]
+    [InlineData((short)1, "Enginn keppandi með þyngd í þessari umferð. Skráðu opnun þeirra sem vantar hana.")]
+    [InlineData((short)2, "Enginn keppandi með þyngd í þessari umferð. Skráðu þyngd þeirra sem vantar hana.")]
+    [InlineData((short)3, "Enginn keppandi með þyngd í þessari umferð. Skráðu þyngd þeirra sem vantar hana.")]
+    public void SaysWhatToType_WhenNobodyInTheRoundHasAWeight(short round, string text)
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, round)) with { Current = null };
+
+        // Act
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-current p").TextContent.ShouldBe(text), Patience);
+    }
+
+    [Fact]
+    public void KeepsTheTypedWeight_WhenTheLifterMovesFromThePendingToTheMissingCard()
+    {
+        // Arrange
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { PendingWeights = [Pending(2, lastWeight: null, lastGood: null)] };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-next input").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find(".op-next input").Input("95");
+
+        // Act
+        _api.Push(State(new PlatformPosition(1, 1, Discipline.Squat, 2)) with { MissingOpeners = [new MissingOpener(12, "Bergdís", 2)] });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("input[aria-label='Þyngd Bergdís']").GetAttribute("value").ShouldBe("95"), Patience);
+    }
+
+    [Theory]
+    [InlineData((short)1, "12:1:2")]
+    [InlineData((short)2, "12:1:3")]
+    public void FocusesTheNextRoundsField_AfterASkip(short round, string key)
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(round);
+        ClickSkip(cut);
+
+        // Act
+        _api.Push(SkippedState(round) with { PendingWeights = [Pending((short)(round + 1), 80m, lastGood: null)] });
+
+        // Assert
+        Eventually.Assert(() => FocusedFields(keys).ShouldBe([key]));
+    }
+
+    [Fact]
+    public void FocusesTheMissingCardsField_AfterASkip()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(1);
+        ClickSkip(cut);
+
+        // Act
+        _api.Push(SkippedState(1) with { Position = new PlatformPosition(1, 1, Discipline.Squat, 2), MissingOpeners = [new MissingOpener(12, "Bergdís", 2)] });
+
+        // Assert
+        Eventually.Assert(() => FocusedFields(keys).ShouldBe(["12:1:2"]));
+    }
+
+    [Fact]
+    public void FocusesTheFieldAfterASkip_OnlyOnceTheDialogHasClosed()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        JSRuntimeInvocationHandler close = _context.JSInterop.SetupVoid("Kraftresults.closeDialog", "op-correct");
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(1);
+        ClickSkip(cut);
+        cut.WaitForAssertion(() => close.VerifyInvoke("Kraftresults.closeDialog"), Patience);
+        _api.Push(SkippedState(1) with { PendingWeights = [Pending(2, 80m, lastGood: null)] });
+        cut.WaitForAssertion(() => cut.Find(".op-next input"), Patience);
+        FocusedFields(keys).ShouldBeEmpty();
+
+        // Act
+        close.SetVoidResult();
+
+        // Assert
+        Eventually.Assert(() => FocusedFields(keys).ShouldBe(["12:1:2"]));
+    }
+
+    [Fact]
+    public void LeavesAnEarlierRoundsFieldAlone_AfterASkip()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(2, Pending(2, 75m, lastGood: true));
+
+        // Act
+        ClickSkip(cut);
+        _api.Push(SkippedState(2) with { PendingWeights = [Pending(3, 80m, lastGood: null)] });
+
+        // Assert
+        Eventually.Assert(() => FocusedFields(keys).ShouldBe(["12:1:3"]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DropsTheFocusRequest_WhenTheSkipOpensNoField(bool stillInTheTable)
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(1);
+        ClickSkip(cut);
+        PlatformState skipped = SkippedState(1);
+        _api.Push(stillInTheTable ? skipped : skipped with { Table = [], MeetTitle = "Gone" });
+        cut.WaitForAssertion(() => cut.FindAll(".op-at--skipped").Count.ShouldBe(stillInTheTable ? 1 : 0), Patience);
+        cut.WaitForAssertion(() => cut.FindAll("tr.op-row--current").Count.ShouldBe(stillInTheTable ? 1 : 0), Patience);
+
+        // Act
+        _api.Push(skipped with { PendingWeights = [Pending(2, 80m, lastGood: null)] });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-next input"), Patience);
+        FocusedFields(keys).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AsksForNoFocus_AfterASkipInRoundThree()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithTheSkipDialogOpen(3);
+
+        // Act
+        ClickSkip(cut);
+        _api.Push(SkippedState(3) with { PendingWeights = [Pending(4, 80m, lastGood: null)] });
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-next input"), Patience);
+        FocusedFields(keys).ShouldBeEmpty();
     }
 
     [Theory]
@@ -1072,6 +1434,28 @@ public sealed class PlatformOperatorPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheUsualError_AndEnablesTheButtons_WhenADecisionIsNotAnsweredInTime()
+    {
+        // Arrange
+        TimeSpan limit = TimeSpan.FromSeconds(30);
+        using RequestTimeoutMessageHandler handler = new(limit, _time) { InnerHandler = _api };
+        using HttpClient client = new(handler) { BaseAddress = new Uri("https://api.example.com"), Timeout = Timeout.InfiniteTimeSpan };
+        _context.Services.AddSingleton(client);
+        _api.NeverAnswersPosts = true;
+        IRenderedComponent<PlatformOperatorPage> cut = RenderReadyToMark(clock: null);
+        cut.Find(".op-good").Click();
+        cut.WaitForAssertion(() => _api.Posts.ShouldHaveSingleItem(), Patience);
+        cut.Find(".op-good").HasAttribute("disabled").ShouldBeTrue();
+
+        // Act
+        _time.Advance(limit);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".op-error").TextContent.ShouldBe("Ekki tókst að skrá. Reyndu aftur."), Patience);
+        cut.FindAll(".op-good, .op-bad").Select(b => b.HasAttribute("disabled")).ShouldBe([false, false]);
+    }
+
+    [Fact]
     public void HidesTheMarkKeysLetters_WithoutAClock()
     {
         // Arrange & Act
@@ -1092,6 +1476,137 @@ public sealed class PlatformOperatorPageTests : IDisposable
         // Assert
         cut.FindAll(".op-good kbd, .op-bad kbd").Select(k => k.ClassList.Contains("op-key--off")).ShouldBe([false, false]);
     }
+
+    [Theory]
+    [InlineData(PlatformActionKind.Mark, 2, 200.0, true, "Gild, Jón 200,0")]
+    [InlineData(PlatformActionKind.Mark, 1, 202.25, false, "Ógild, Jón 202,3")]
+    [InlineData(PlatformActionKind.Weight, 1, 102.5, null, "Opnun, Jón 102,5")]
+    [InlineData(PlatformActionKind.Weight, 2, 102.5, null, "Þyngd, Jón 102,5")]
+    [InlineData(PlatformActionKind.Weight, 3, 102.5, null, "Þyngd, Jón 102,5")]
+    [InlineData(PlatformActionKind.BarReady, 1, null, null, "Stöng tilbúin, Jón")]
+    [InlineData(PlatformActionKind.LiftStarted, 1, null, null, "Lyfta hafin, Jón")]
+    [InlineData(PlatformActionKind.Skip, 1, null, null, "Sleppa tilraun, Jón")]
+    [InlineData(PlatformActionKind.Withdraw, null, null, null, "Hættir keppni, Jón")]
+    [InlineData(PlatformActionKind.Resume, null, null, null, "Heldur áfram keppni, Jón")]
+    [InlineData(PlatformActionKind.ExtraAttempt, 1, null, null, "Aukatilraun, Jón")]
+    [InlineData(PlatformActionKind.CorrectAttempt, 1, 105.0, true, "Breytt tilraun, Jón 105,0")]
+    [InlineData(PlatformActionKind.CorrectRack, null, null, null, "Statíf, Jón")]
+    public void NamesTheActionTheUndoButtonTakesBack(PlatformActionKind kind, int? round, double? weight, bool? good, string label)
+    {
+        // Arrange & Act
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(new PlatformUndoAction(7, kind, "Jón", (short?)round, (decimal?)weight, good));
+
+        // Assert
+        IElement button = cut.Find(".op-undo");
+        button.QuerySelector(".op-undo-label")!.TextContent.ShouldBe($"Afturkalla: {label}");
+        button.QuerySelector(".op-undo-name")!.TextContent.ShouldBe("Jón");
+        button.GetAttribute("title").ShouldBe($"Afturkalla: {label}");
+        button.HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task DisablesTheUndoButton_AndSendsNothingForTheKey_WithNothingToUndo()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(null);
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Assert
+        cut.Find(".op-undo-label").TextContent.ShouldBe("Afturkalla");
+        cut.Find(".op-undo").HasAttribute("disabled").ShouldBeTrue();
+        _api.Posts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SendsTheShownActionsId_ForTheUndoButton()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+
+        // Act
+        cut.Find(".op-undo").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => SentUndos().ShouldBe([7]), Patience);
+    }
+
+    [Fact]
+    public async Task SendsTheShownActionsId_ForTheUndoKey()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Assert
+        SentUndos().ShouldBe([7]);
+    }
+
+    [Fact]
+    public async Task SendsNoSecondUndo_UntilAStateWithAnotherActionArrives()
+    {
+        // Arrange
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+        List<int> beforeTheState = SentUndos();
+        bool disabledBeforeTheState = cut.Find(".op-undo").HasAttribute("disabled");
+        _api.Push(_api.Current! with { Undo = Undoable(6) });
+        await cut.WaitForAssertionAsync(() => cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Assert
+        beforeTheState.ShouldBe([7]);
+        disabledBeforeTheState.ShouldBeTrue();
+        SentUndos().ShouldBe([7, 6]);
+    }
+
+    [Fact]
+    public async Task EnablesTheUndoButton_WhenTheNewStateArrivedBeforeTheAnswer()
+    {
+        // Arrange
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _api.PostAnswer = async () =>
+        {
+            await answer.Task;
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        };
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+        Task press = cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+        _api.Push(_api.Current! with { Undo = Undoable(6) with { Name = "Páll" } });
+        await cut.WaitForAssertionAsync(() => cut.Find(".op-undo-name").TextContent.ShouldBe("Páll"), Patience);
+        bool disabledWhileSent = cut.Find(".op-undo").HasAttribute("disabled");
+
+        // Act
+        answer.SetResult();
+        await press;
+
+        // Assert
+        disabledWhileSent.ShouldBeTrue();
+        cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SaysNothingWasUndone_AndKeepsTheButtonOn_WhenTheActionIsNoLongerTheNewest()
+    {
+        // Arrange
+        _api.PostAnswer = () => Task.FromResult(Conflict(ErrorCodes.PlatformsUndoNotNewest));
+        IRenderedComponent<PlatformOperatorPage> cut = RenderWithUndo(Undoable(7));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.PressAsync("undo"));
+
+        // Assert
+        cut.Find(".op-error").TextContent.ShouldBe("Staðan hefur breyst. Ekkert var afturkallað.");
+        cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    private static PlatformUndoAction Undoable(int id) => new(id, PlatformActionKind.BarReady, "Jón", 1, null, null);
 
     private static PlatformWait Wait(PlatformWaitKind kind, int? session)
     {
@@ -1135,7 +1650,9 @@ public sealed class PlatformOperatorPageTests : IDisposable
             [],
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            Wait: null);
+            Wait: null,
+            Undo: null,
+            []);
     }
 
     private static AttemptClock Clock(bool stopped)
@@ -1176,7 +1693,66 @@ public sealed class PlatformOperatorPageTests : IDisposable
             waiting is null ? [new PlatformOtherGroup(1, 1, Discipline.Squat, [finished])] : [new PlatformOtherGroup(1, 1, Discipline.Squat, [finished]), waiting],
             [Discipline.Squat, Discipline.Bench, Discipline.Deadlift],
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            Wait: null);
+            Wait: null,
+            Undo: null,
+            position is null ? [] : [new PlatformSessionGroup(position.GroupNumber, [SessionLifter(12, 7, "Bergdís", settings, squat: 80m)])]);
+    }
+
+    private static PlatformSessionLifter SessionLifter(int id, int? lot, string name, RackSettings? settings = null, decimal? squat = null, bool withdrawn = false, params PlatformAttemptCell[] squatCells)
+    {
+        static IReadOnlyList<PlatformAttemptCell> Rounds(decimal? opener) => [new(1, opener, null), new(2, null, null), new(3, null, null)];
+
+        return new(
+            id,
+            lot,
+            name,
+            settings ?? RackSettings.None,
+            withdrawn,
+            [
+                new PlatformSessionLift(Discipline.Squat, squatCells.Length > 0 ? squatCells : Rounds(squat)),
+                new PlatformSessionLift(Discipline.Bench, Rounds(null)),
+                new PlatformSessionLift(Discipline.Deadlift, Rounds(null)),
+            ]);
+    }
+
+    private static PlatformState SheetState(PlatformPosition position, params PlatformSessionGroup[] groups) =>
+        State(position) with { SessionGroups = groups };
+
+    private static List<string> Headings(IRenderedComponent<PlatformOperatorPage> cut) =>
+        cut.FindAll(".op-print").Select(sheet => sheet.QuerySelectorAll("p")[0].TextContent).ToList();
+
+    private static List<string> Cells(IElement row) => row.QuerySelectorAll("td").Select(td => td.TextContent).ToList();
+
+    private static PendingNextWeight Pending(short round, decimal? lastWeight, bool? lastGood) =>
+        new(12, "Bergdís", Discipline.Squat, round, lastWeight, lastGood, lastWeight, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+    private static PlatformState SkippedState(short round)
+    {
+        List<PlatformAttemptCell> cells = [new(1, 80m, null), new(2, null, null), new(3, null, null)];
+        cells[round - 1] = new PlatformAttemptCell(round, null, null, Skipped: true);
+        return State(new PlatformPosition(1, 1, Discipline.Squat, round), table: [LiftingRow(12, "Bergdís", cells)]);
+    }
+
+    private static List<string?> FocusedFields(BunitJSModuleInterop keys) =>
+        [.. keys.Invocations.Where(i => i.Identifier == "focusWeight").Select(i => i.Arguments[0] as string)];
+
+    private static void ClickSkip(IRenderedComponent<PlatformOperatorPage> cut) =>
+        cut.FindAll(".op-dialog-actions button").Single(b => b.TextContent == "Sleppa tilraun").Click();
+
+    private BunitJSModuleInterop SetupKeys()
+    {
+        BunitJSModuleInterop keys = _context.JSInterop.SetupModule("./Features/Platforms/PlatformOperatorPage.razor.js");
+        keys.Mode = JSRuntimeMode.Loose;
+        return keys;
+    }
+
+    private IRenderedComponent<PlatformOperatorPage> RenderWithTheSkipDialogOpen(short round, params PendingNextWeight[] pending)
+    {
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, round)) with { PendingWeights = pending };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find("tr.op-row--current .op-link").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        cut.Find("tr.op-row--current .op-link").Click();
+        return cut;
     }
 
     private IRenderedComponent<PlatformOperatorPage> Render() =>
@@ -1190,6 +1766,20 @@ public sealed class PlatformOperatorPageTests : IDisposable
         IRenderedComponent<PlatformOperatorPage> cut = Render();
         cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
         return cut;
+    }
+
+    private IRenderedComponent<PlatformOperatorPage> RenderWithUndo(PlatformUndoAction? undo)
+    {
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1)) with { Undo = undo };
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        cut.WaitForAssertion(() => cut.Find(".op-good").HasAttribute("disabled").ShouldBeFalse(), Patience);
+        return cut;
+    }
+
+    private List<int> SentUndos()
+    {
+        _api.Posts.ShouldAllBe(p => p.Action == $"/meets/{Slug}/platforms/1/undo");
+        return [.. _api.Posts.Select(p => JsonSerializer.Deserialize<UndoCommand>(p.Body, JsonSerializerOptions.Web)!.PlatformActionId)];
     }
 
     private void ShouldHavePostedMark(bool good)
@@ -1246,6 +1836,9 @@ public sealed class PlatformOperatorPageTests : IDisposable
 
         internal Func<Task<HttpResponseMessage>>? PostAnswer { get; set; }
 
+        // Leaves every press unanswered until the request is given up.
+        internal bool NeverAnswersPosts { get; set; }
+
         internal int ManagementReads => _managementReads;
 
         internal ConcurrentQueue<(string Action, string Body)> Posts { get; } = new();
@@ -1258,6 +1851,14 @@ public sealed class PlatformOperatorPageTests : IDisposable
             foreach (PushStream stream in _streams)
             {
                 stream.Push($"event: state\ndata: {JsonSerializer.Serialize(state, JsonSerializerOptions.Web)}\n\n");
+            }
+        }
+
+        internal void EndStreams()
+        {
+            foreach (PushStream stream in _streams)
+            {
+                stream.End();
             }
         }
 
@@ -1304,6 +1905,11 @@ public sealed class PlatformOperatorPageTests : IDisposable
             if (request.Method == HttpMethod.Post)
             {
                 Posts.Enqueue((path, await request.Content!.ReadAsStringAsync(cancellationToken)));
+                if (NeverAnswersPosts)
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                }
+
                 if (PostAnswer is not null)
                 {
                     return await PostAnswer();

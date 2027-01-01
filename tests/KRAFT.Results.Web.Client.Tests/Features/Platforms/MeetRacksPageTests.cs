@@ -31,11 +31,14 @@ public sealed class MeetRacksPageTests : IDisposable
     private readonly BunitContext _context = new();
     private readonly RacksApi _api = new();
     private readonly HttpClient _httpClient;
+    private readonly BunitJSModuleInterop _print;
 
     public MeetRacksPageTests()
     {
         _httpClient = new HttpClient(_api) { BaseAddress = new Uri("https://api.example.com") };
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
+        _print = _context.JSInterop.SetupModule("./Components/PrintSheets.razor.js").SetupModule(invocation => invocation.Identifier == "attach");
+        _print.Mode = JSRuntimeMode.Loose;
         _context.AddAuthorization().SetAuthorized("operator").SetRoles("MeetOperator");
         _context.Services.AddSingleton(_httpClient);
     }
@@ -92,7 +95,7 @@ public sealed class MeetRacksPageTests : IDisposable
     public void OpensOnTheFirstGroupByNumber_WithAButtonPerGroupAndOneForThoseWithoutAGroup()
     {
         // Arrange
-        _api.Groups = [new RackGroup(12, 2, [Lifter("kjartan", "Kjartan", 5)]), new RackGroup(11, 1, [Lifter("edda", "Edda", 3)])];
+        _api.Groups = [new RackGroup(12, 2, 1, [Lifter("kjartan", "Kjartan", 5)]), new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3)])];
         _api.Unplaced = [Lifter("seinn", "Seinn", null)];
 
         // Act
@@ -126,7 +129,7 @@ public sealed class MeetRacksPageTests : IDisposable
     public void MarksOnlyLiftersWithoutAWeighInAsWaiting()
     {
         // Arrange
-        _api.Groups = [new RackGroup(11, 1, [Lifter("edda", "Edda", 3, weighedIn: true), Lifter("gerdur", "Gerður", 4)])];
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3, weighedIn: true), Lifter("gerdur", "Gerður", 4)])];
 
         // Act
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
@@ -206,7 +209,7 @@ public sealed class MeetRacksPageTests : IDisposable
     public void ShowsTheStoredPosition_OrBeinWithoutOne(SquatRackPosition? stored, string chosen)
     {
         // Arrange
-        _api.Groups = [new RackGroup(11, 1, [Lifter("edda", "Edda", 3, RackSettings.None with { SquatRackPosition = stored })])];
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3, RackSettings.None with { SquatRackPosition = stored })])];
 
         // Act
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
@@ -226,7 +229,7 @@ public sealed class MeetRacksPageTests : IDisposable
         // Arrange
         _api.Disciplines = disciplines;
         RackSettings settings = RackSettings.None with { SquatRackHeight = squat, BenchRackHeight = bench, BenchSafetyHeight = safety };
-        _api.Groups = [new RackGroup(11, 1, [Lifter("edda", "Edda", 3, settings), Lifter("gerdur", "Gerður", 4, Complete)])];
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3, settings), Lifter("gerdur", "Gerður", 4, Complete)])];
 
         // Act
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
@@ -240,7 +243,7 @@ public sealed class MeetRacksPageTests : IDisposable
     public void CountsTheLifterNoMore_OnceTheMissingHeightIsSaved()
     {
         // Arrange
-        _api.Groups = [new RackGroup(11, 1, [Lifter("edda", "Edda", 3, Complete with { SquatRackHeight = null })])];
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3, Complete with { SquatRackHeight = null })])];
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
         cut.Find(".rk-counter").TextContent.ShouldBe("Vantar stillingar hjá 1 af 1");
 
@@ -308,7 +311,7 @@ public sealed class MeetRacksPageTests : IDisposable
     public void ClearsTheSetting_WhenItsFieldIsEmptied()
     {
         // Arrange
-        _api.Groups = [new RackGroup(11, 1, [Lifter("edda", "Edda", 3, Complete)])];
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3, Complete)])];
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
 
         // Act
@@ -377,7 +380,7 @@ public sealed class MeetRacksPageTests : IDisposable
     public void SaysVistadOnTheRowSavedLast()
     {
         // Arrange
-        _api.Groups = [new RackGroup(11, 1, [Lifter("edda", "Edda", 3), Lifter("gerdur", "Gerður", 4)])];
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3), Lifter("gerdur", "Gerður", 4)])];
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
         Field(cut, "Bekkpressustatíf, hæð, Edda").Change("7");
         cut.WaitForAssertion(() => Row(cut, "edda").TextContent.ShouldContain("Vistað"));
@@ -394,7 +397,7 @@ public sealed class MeetRacksPageTests : IDisposable
     public void KeepsOneLiftersSavesInOrder_WithoutHoldingUpAnotherLifter()
     {
         // Arrange
-        _api.Groups = [new RackGroup(11, 1, [Lifter("edda", "Edda", 3), Lifter("gerdur", "Gerður", 4)])];
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3), Lifter("gerdur", "Gerður", 4)])];
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
         TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _api.HoldFirstSave = answer.Task;
@@ -435,8 +438,8 @@ public sealed class MeetRacksPageTests : IDisposable
         // Arrange
         _api.Groups =
         [
-            new RackGroup(11, 1, [Lifter("tolf", "Tólf", 12), Lifter("lid", "Lið 1", 40)]),
-            new RackGroup(12, 2, [Lifter("eitt", "Eitt", 1)]),
+            new RackGroup(11, 1, 1, [Lifter("tolf", "Tólf", 12), Lifter("lid", "Lið 1", 40)]),
+            new RackGroup(12, 2, 1, [Lifter("eitt", "Eitt", 1)]),
         ];
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
 
@@ -467,7 +470,7 @@ public sealed class MeetRacksPageTests : IDisposable
     public async Task PicksFromTheTextInTheBox_WhenTheListIsOfAnOlderText()
     {
         // Arrange
-        _api.Groups = [new RackGroup(11, 1, [Lifter("tolf", "Tólf", 12)]), new RackGroup(12, 2, [Lifter("eitt", "Eitt", 25)])];
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("tolf", "Tólf", 12)]), new RackGroup(12, 2, 1, [Lifter("eitt", "Eitt", 25)])];
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
         await cut.Find(".rk-search-input").InputAsync(new ChangeEventArgs { Value = "1" });
 
@@ -484,7 +487,7 @@ public sealed class MeetRacksPageTests : IDisposable
     public async Task ArrowsMoveInTheList_AndEscapeClosesIt()
     {
         // Arrange
-        _api.Groups = [new RackGroup(11, 1, [Lifter("eitt", "Eitt", 1), Lifter("tolf", "Tólf", 12)])];
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("eitt", "Eitt", 1), Lifter("tolf", "Tólf", 12)])];
         IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
         await cut.Find(".rk-search-input").InputAsync(new ChangeEventArgs { Value = "1" });
 
@@ -499,8 +502,344 @@ public sealed class MeetRacksPageTests : IDisposable
         cut.Find(".rk-search-list").HasAttribute("hidden").ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(Discipline.Squat, Discipline.Bench, Discipline.Deadlift)]
+    [InlineData(Discipline.Bench)]
+    public void PutsThePrintButtonAfterTheCounter(params Discipline[] disciplines)
+    {
+        // Arrange
+        _api.Disciplines = disciplines;
+
+        // Act
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+
+        // Assert
+        IElement button = cut.Find(".rk-counter").NextElementSibling!;
+        button.TextContent.ShouldBe("Prenta eyðublað");
+        button.ClassList.ShouldContain("rk-link");
+        button.HasAttribute("disabled").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void PrintsOneSheetForEachGroupWithLifters_OnA4LandscapeWithA10MmMargin_WhicheverGroupIsChosen()
+    {
+        // Arrange
+        _api.Groups =
+        [
+            new RackGroup(12, 2, 1, [Lifter("kjartan", "Kjartan", 5)]),
+            new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3)]),
+            new RackGroup(13, 3, 1, []),
+        ];
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        cut.FindAll(".rk-groups button").Single(b => b.TextContent == "Holl 2").Click();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => _print.VerifyInvoke("print").Arguments.ShouldBe(["landscape", 10]));
+        cut.FindAll(".print-sheets > .rs-sheet").Select(s => (s.QuerySelector(".rs-title")!.TextContent, s.QuerySelector(".rs-group")!.TextContent))
+            .ShouldBe([("Íslandsmót", "Statíf, holl 1"), ("Íslandsmót", "Statíf, holl 2")]);
+    }
+
+    [Theory]
+    [InlineData(2, "Statíf, holl 1, pallur 1|Statíf, holl 2, pallur 2")]
+    [InlineData(1, "Statíf, holl 1|Statíf, holl 2")]
+    public void NamesThePlatform_OnlyWhenGroupsWithLiftersAreOnMoreThanOne(int secondPlatform, string headings)
+    {
+        // Arrange
+        _api.Groups =
+        [
+            new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3)]),
+            new RackGroup(12, 2, secondPlatform, [Lifter("kjartan", "Kjartan", 5)]),
+            new RackGroup(13, 3, 3, []),
+        ];
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SheetHeadings(cut).ShouldBe(headings.Split('|')));
+    }
+
+    [Fact]
+    public void PrintsLiftersWithoutAGroup_OnALastSheet()
+    {
+        // Arrange
+        _api.Unplaced = [Lifter("seinn", "Seinn", null)];
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SheetHeadings(cut).ShouldBe(["Statíf, holl 1", "Statíf, án holls"]));
+    }
+
+    [Fact]
+    public void PrintsAMeetWithoutGroups_AsTheSheetWithoutAGroup()
+    {
+        // Arrange
+        _api.Groups = [];
+        _api.Unplaced = [Lifter("seinn", "Seinn", null)];
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => SheetHeadings(cut).ShouldBe(["Statíf, án holls"]));
+    }
+
+    [Fact]
+    public void ListsARowPerLifterInTheOrderRead_WithADashForALifterWithoutALot()
+    {
+        // Arrange
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("tolf", "Tólf", 12), Lifter("eitt", "Eitt", 40), Lifter("ari", "Ari", null)])];
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".rs-lifters tbody tr")
+            .Select(r => (r.Children[0].TextContent, r.Children[1].TextContent))
+            .ShouldBe([("12", "Tólf"), ("40", "Eitt"), ("–", "Ari")]));
+    }
+
+    [Theory]
+    [InlineData(
+        new[] { Discipline.Squat, Discipline.Bench, Discipline.Deadlift },
+        "Nr.|Nafn|Hnébeygja:3|Bekkpressa:5|Undirskrift",
+        "Hæð|Staða|Athugas.|Hæð|Öryggi|Blokkir|Ályfting|Athugas.")]
+    [InlineData(new[] { Discipline.Bench }, "Nr.|Nafn|Bekkpressa:5|Undirskrift", "Hæð|Öryggi|Blokkir|Ályfting|Athugas.")]
+    public void HasAColumnPerSettingOfTheContestedLifts_InThePagesOrder(Discipline[] disciplines, string top, string below)
+    {
+        // Arrange
+        _api.Disciplines = disciplines;
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".rs-lifters thead tr").Count.ShouldBe(2));
+        IReadOnlyList<IElement> rows = cut.FindAll(".rs-lifters thead tr");
+        string.Join('|', rows[0].Children.Select(c => c.GetAttribute("colspan") is string span ? $"{c.TextContent}:{span}" : c.TextContent)).ShouldBe(top);
+        string.Join('|', rows[1].Children.Select(c => c.TextContent)).ShouldBe(below);
+    }
+
+    [Theory]
+    [InlineData(new[] { Discipline.Squat, Discipline.Bench }, "|Bein · Inn · V. inn · H. inn|||||Já · Nei||")]
+    [InlineData(new[] { Discipline.Bench }, "|||Já · Nei||")]
+    public void LeavesEveryBoxBlank_AlsoWithSavedSettings(Discipline[] disciplines, string boxes)
+    {
+        // Arrange
+        _api.Disciplines = disciplines;
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3, new RackSettings(8, SquatRackPosition.LeftIn, "Belti", 5, 2, 10, "Kubbar", BenchLiftOff: false))])];
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => string.Join('|', cut.Find(".rs-lifters tbody tr").Children.Skip(2).Select(c => c.TextContent.Trim())).ShouldBe(boxes));
+    }
+
+    [Theory]
+    [InlineData(
+        new[] { Discipline.Squat, Discipline.Bench, Discipline.Deadlift },
+        "Dragið hring um stöðu og ályftingu. Ef ekkert er merkt gildir Bein og Já. Vinstri og hægri miðast við keppandann. Blokkir eru í cm.")]
+    [InlineData(new[] { Discipline.Bench }, "Dragið hring um ályftingu. Ef ekkert er merkt gildir Já. Blokkir eru í cm.")]
+    public void EndsEachSheetWithHowToFillItIn(Discipline[] disciplines, string instruction)
+    {
+        // Arrange
+        _api.Disciplines = disciplines;
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".rs-sheet").LastElementChild!.TextContent.ShouldBe(instruction));
+    }
+
+    [Fact]
+    public void DisablesPrinting_WhenTheMeetHasNoLifters()
+    {
+        // Arrange
+        _api.Groups = [new RackGroup(11, 1, 1, [])];
+
+        // Act
+        IRenderedComponent<MeetRacksPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => PrintButton(cut).HasAttribute("disabled").ShouldBeTrue());
+    }
+
+    [Fact]
+    public void PrintsTheLiftersAsReadWhenPressed_AndLeavesThePageAsItWas()
+    {
+        // Arrange
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3)]), new RackGroup(12, 2, 1, [Lifter("kjartan", "Kjartan", 5)])];
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        cut.FindAll(".rk-groups button").Single(b => b.TextContent == "Holl 2").Click();
+        Field(cut, "Bekkpressustatíf, hæð, Kjartan").Change("500");
+        cut.Find(".rk-search-input").Input("ed");
+        _api.Groups = [new RackGroup(12, 2, 1, [Lifter("nyr", "Nýr", 9)])];
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        cut.Find(".rs-lifters tbody tr").Children[1].TextContent.ShouldBe("Nýr");
+        cut.Find(".rk-groups button[aria-pressed=true]").TextContent.ShouldBe("Holl 2");
+        cut.Find(".rk-name").TextContent.ShouldBe("Kjartan");
+        Field(cut, "Bekkpressustatíf, hæð, Kjartan").GetAttribute("value").ShouldBe("500");
+        cut.Find(".rk-search-input").GetAttribute("value").ShouldBe("ed");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "Forbidden", "Þú hefur ekki aðgang að undirbúningi þessa móts.")]
+    [InlineData(HttpStatusCode.NotFound, "Meets.NotFound", "Mótið fannst ekki.")]
+    [InlineData(HttpStatusCode.InternalServerError, "Unexpected", "Ekki tókst að sækja statífstillingarnar.")]
+    public void PrintsNothing_AndSaysWhyUnderTheHeader_WhenTheReadBeforePrintingFails(HttpStatusCode status, string code, string message)
+    {
+        // Arrange
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        _api.LoadError = (status, code);
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".rk-header + [role=alert]").TextContent.ShouldBe(message));
+        _print.Invocations.ShouldBeEmpty();
+        cut.Find(".rk-name").TextContent.ShouldBe("Edda");
+    }
+
+    [Fact]
+    public void RemovesTheFailedReadsMessage_AtTheNextPress()
+    {
+        // Arrange
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        _api.LoadError = (HttpStatusCode.InternalServerError, "Unexpected");
+        PressPrint(cut);
+        cut.WaitForAssertion(() => cut.Find("[role=alert]"));
+        _api.LoadError = null;
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        cut.FindAll("[role=alert]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RemovesTheFailedReadsMessage_WhenThePageGoesToAnotherMeet()
+    {
+        // Arrange
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        _api.LoadError = (HttpStatusCode.InternalServerError, "Unexpected");
+        PressPrint(cut);
+        cut.WaitForAssertion(() => cut.Find("[role=alert]"));
+        _api.LoadError = null;
+
+        // Act
+        cut.Render(parameters => parameters.Add(p => p.Slug, "other-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll("[data-rack-lifter]").ShouldNotBeEmpty());
+        cut.FindAll("[role=alert]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task PrintsNothing_WhenThePageHasGoneToAnotherMeetWhileTheReadRan()
+    {
+        // Arrange
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        TaskCompletionSource answer = new();
+        _api.HoldNextLoad = answer.Task;
+        Task press = PrintButton(cut).ClickAsync();
+        cut.Render(parameters => parameters.Add(p => p.Slug, "other-meet"));
+
+        // Act
+        answer.SetResult();
+        await press;
+
+        // Assert
+        _print.Invocations.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, Discipline.Squat)]
+    [InlineData(true, Discipline.Deadlift)]
+    public void PrintsNothing_WhenTheReadBeforePrintingHasNoLiftersOrNoRackLift(bool hasLifters, Discipline discipline)
+    {
+        // Arrange
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        _api.Groups = [new RackGroup(11, 1, 1, hasLifters ? [Lifter("edda", "Edda", 3)] : [])];
+        _api.Disciplines = [discipline];
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        cut.WaitForAssertion(() => _api.Loads.ShouldBe(2));
+        _print.Invocations.ShouldBeEmpty();
+        PrintButton(cut).HasAttribute("disabled").ShouldBe(!hasLifters);
+    }
+
+    [Fact]
+    public void AllowsPrintingAgain_WhenALaterReadHasLifters()
+    {
+        // Arrange
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        _api.Groups = [];
+        PressPrint(cut);
+        cut.WaitForAssertion(() => PrintButton(cut).HasAttribute("disabled").ShouldBeTrue());
+        _api.Groups = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3)])];
+
+        // Act
+        Field(cut, "Bekkpressustatíf, hæð, Edda").Change("7");
+
+        // Assert
+        cut.WaitForAssertion(() => PrintButton(cut).HasAttribute("disabled").ShouldBeFalse());
+    }
+
+    [Fact]
+    public void ReadsOnce_ForASecondPressWhileTheReadRuns()
+    {
+        // Arrange
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        TaskCompletionSource answer = new();
+        _api.HoldNextLoad = answer.Task;
+        PressPrint(cut);
+
+        // Act
+        PressPrint(cut);
+
+        // Assert
+        PrintButton(cut).GetAttribute("aria-disabled").ShouldBe("true");
+        PrintButton(cut).HasAttribute("disabled").ShouldBeFalse();
+        answer.SetResult();
+        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        _api.Loads.ShouldBe(2);
+    }
+
     private static RackLifter Lifter(string slug, string name, int? lotNo, RackSettings? settings = null, bool weighedIn = false) =>
         new(slug, name, lotNo, "Konur 63 kg", weighedIn, settings ?? RackSettings.None);
+
+    private static IElement PrintButton(IRenderedComponent<MeetRacksPage> cut) =>
+        cut.FindAll(".rk-header button").Single(b => b.TextContent == "Prenta eyðublað");
+
+    private static void PressPrint(IRenderedComponent<MeetRacksPage> cut) => PrintButton(cut).Click();
+
+    private static IReadOnlyList<string> SheetHeadings(IRenderedComponent<MeetRacksPage> cut) =>
+        [.. cut.FindAll(".rs-group").Select(g => g.TextContent)];
 
     private static IElement Field(IRenderedComponent<MeetRacksPage> cut, string label) => cut.Find($"input[aria-label='{label}']");
 
@@ -539,7 +878,7 @@ public sealed class MeetRacksPageTests : IDisposable
 
         internal IReadOnlyList<Discipline> Disciplines { get; set; } = Powerlifting;
 
-        internal IReadOnlyList<RackGroup> Groups { get; set; } = [new RackGroup(11, 1, [Lifter("edda", "Edda", 3)])];
+        internal IReadOnlyList<RackGroup> Groups { get; set; } = [new RackGroup(11, 1, 1, [Lifter("edda", "Edda", 3)])];
 
         internal IReadOnlyList<RackLifter> Unplaced { get; set; } = [];
 
@@ -548,6 +887,10 @@ public sealed class MeetRacksPageTests : IDisposable
         internal bool RefusesSaves { get; set; }
 
         internal Task? HoldFirstSave { get; set; }
+
+        internal Task? HoldNextLoad { get; set; }
+
+        internal int Loads { get; private set; }
 
         internal IReadOnlyList<(string Slug, ChangeRackSettingCommand Command)> Saves
         {
@@ -572,7 +915,7 @@ public sealed class MeetRacksPageTests : IDisposable
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             const string Racks = "/meets/test-meet/preparation/racks";
-            string path = request.RequestUri!.AbsolutePath;
+            string path = request.RequestUri!.AbsolutePath.Replace("/meets/other-meet/", "/meets/test-meet/", StringComparison.Ordinal);
 
             if (path == "/meets/test-meet/management")
             {
@@ -581,6 +924,15 @@ public sealed class MeetRacksPageTests : IDisposable
 
             if (request.Method == HttpMethod.Get && path == Racks)
             {
+                Loads++;
+                Task? heldLoad = HoldNextLoad;
+                HoldNextLoad = null;
+
+                if (heldLoad is not null)
+                {
+                    await heldLoad.WaitAsync(cancellationToken);
+                }
+
                 return LoadError is (HttpStatusCode status, string code)
                     ? new HttpResponseMessage(status) { Content = JsonContent.Create(new ErrorResponse(code, code)) }
                     : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new MeetRacks("Íslandsmót", Disciplines, Groups, Unplaced)) };

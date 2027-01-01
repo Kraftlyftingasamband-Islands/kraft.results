@@ -13,7 +13,7 @@ using Shouldly;
 namespace KRAFT.Results.WebApi.IntegrationTests.Features.Meets;
 
 // A meet with ResultModeId 2 ("Opinn flokkur og aldursflokkar"): the stored Place is the open-class place.
-// Places are entered by hand here (CalcPlaces off).
+// With CalcPlaces on the places are worked out from the totals; with it off they are entered by hand.
 [Collection(nameof(MeetsCollection))]
 public sealed class GetMeetParticipationsOpenAndAgeClassesTests(CollectionFixture fixture) : IAsyncLifetime
 {
@@ -35,38 +35,7 @@ public sealed class GetMeetParticipationsOpenAndAgeClassesTests(CollectionFixtur
     private int _secondOpenParticipationId;
     private int _juniorParticipationId;
 
-    public async ValueTask InitializeAsync()
-    {
-        CreateMeetCommand meetCommand = new CreateMeetCommandBuilder()
-            .WithStartDate(MeetDate)
-            .WithResultModeId(OpenAndAgeClasses)
-            .WithCalcPlaces(false)
-            .WithShowTeamPoints(false)
-            .Build();
-
-        HttpResponseMessage createResponse = await _authorizedHttpClient.PostAsJsonAsync(
-            "/meets", meetCommand, CancellationToken.None);
-        createResponse.EnsureSuccessStatusCode();
-
-        _meetSlug = createResponse.Headers.Location!.ToString().TrimStart('/');
-
-        MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>(
-            $"/meets/{_meetSlug}", CancellationToken.None);
-        _meetId = details!.MeetId;
-
-        // All three weigh in for the 105 kg class.
-        _firstOpenParticipationId = await AddLifterAsync("Bjarni", OpenBirthDate, "open", 103.2m);
-        _secondOpenParticipationId = await AddLifterAsync("Asgeir", OpenBirthDate, "open", 102.1m);
-        _juniorParticipationId = await AddLifterAsync("Gunnar", JuniorBirthDate, "junior", 101.5m);
-
-        await RecordFullTotalAsync(_firstOpenParticipationId, 260.0m, 170.0m, 275.0m);
-        await RecordFullTotalAsync(_secondOpenParticipationId, 240.0m, 162.5m, 260.0m);
-        await RecordFullTotalAsync(_juniorParticipationId, 220.0m, 150.0m, 250.0m);
-
-        await SetPlaceAsync(_firstOpenParticipationId, 1);
-        await SetPlaceAsync(_secondOpenParticipationId, 2);
-        await SetPlaceAsync(_juniorParticipationId, 3);
-    }
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
     public async ValueTask DisposeAsync()
     {
@@ -94,6 +63,7 @@ public sealed class GetMeetParticipationsOpenAndAgeClassesTests(CollectionFixtur
     public async Task JuniorThirdInOpenClass_IsFirstAmongJuniors_AndKeepsStoredPlace()
     {
         // Arrange
+        await SeedMeetAsync(calcPlaces: true);
 
         // Act
         List<MeetParticipation>? participations = await _unauthorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
@@ -111,6 +81,7 @@ public sealed class GetMeetParticipationsOpenAndAgeClassesTests(CollectionFixtur
     public async Task OpenLifters_ArePlacedWithinTheOpenCategoryOnly()
     {
         // Arrange
+        await SeedMeetAsync(calcPlaces: true);
 
         // Act
         List<MeetParticipation>? participations = await _unauthorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
@@ -127,6 +98,7 @@ public sealed class GetMeetParticipationsOpenAndAgeClassesTests(CollectionFixtur
     public async Task DisqualifiedLifter_GetsNoAgeCategoryPlace()
     {
         // Arrange
+        await SeedMeetAsync(calcPlaces: true);
         int disqualifiedParticipationId = await AddLifterAsync("Atli", JuniorBirthDate, "junior", 99.8m);
         await RecordAttemptAsync(disqualifiedParticipationId, Discipline.Squat, 1, 300.0m, false);
         await RecordAttemptAsync(disqualifiedParticipationId, Discipline.Squat, 2, 300.0m, false);
@@ -147,6 +119,7 @@ public sealed class GetMeetParticipationsOpenAndAgeClassesTests(CollectionFixtur
     public async Task JuniorWithLowerBodyWeight_RanksFirst_WhenTotalsTie()
     {
         // Arrange
+        await SeedMeetAsync(calcPlaces: true);
         int lighterJuniorParticipationId = await AddLifterAsync("Atli", JuniorBirthDate, "junior", 99.8m);
         await RecordFullTotalAsync(lighterJuniorParticipationId, 220.0m, 150.0m, 250.0m);
 
@@ -159,6 +132,57 @@ public sealed class GetMeetParticipationsOpenAndAgeClassesTests(CollectionFixtur
         participations.ShouldSatisfyAllConditions(
             () => participations.Single(p => p.ParticipationId == lighterJuniorParticipationId).AgeCategoryPlace.ShouldBe(1),
             () => participations.Single(p => p.ParticipationId == _juniorParticipationId).AgeCategoryPlace.ShouldBe(2));
+    }
+
+    [Fact]
+    public async Task MeetWithoutAutomaticPlaces_ShowsTypedPlaces_AndNoAgeCategoryPlaces()
+    {
+        // Arrange
+        await SeedMeetAsync(calcPlaces: false);
+        await SetPlaceAsync(_juniorParticipationId, 1);
+        await SetPlaceAsync(_firstOpenParticipationId, 2);
+        await SetPlaceAsync(_secondOpenParticipationId, 3);
+
+        // Act
+        List<MeetParticipation>? participations = await _unauthorizedHttpClient.GetFromJsonAsync<List<MeetParticipation>>(
+            $"/meets/{_meetSlug}/participations", CancellationToken.None);
+
+        // Assert
+        participations.ShouldNotBeNull();
+        participations.ShouldSatisfyAllConditions(
+            () => participations.Select(p => p.AgeCategoryPlace).ShouldBe([null, null, null]),
+            () => participations.Single(p => p.ParticipationId == _juniorParticipationId).Rank.ShouldBe(1),
+            () => participations.Single(p => p.ParticipationId == _firstOpenParticipationId).Rank.ShouldBe(2),
+            () => participations.Single(p => p.ParticipationId == _secondOpenParticipationId).Rank.ShouldBe(3));
+    }
+
+    private async Task SeedMeetAsync(bool calcPlaces)
+    {
+        CreateMeetCommand meetCommand = new CreateMeetCommandBuilder()
+            .WithStartDate(MeetDate)
+            .WithResultModeId(OpenAndAgeClasses)
+            .WithCalcPlaces(calcPlaces)
+            .WithShowTeamPoints(false)
+            .Build();
+
+        HttpResponseMessage createResponse = await _authorizedHttpClient.PostAsJsonAsync(
+            "/meets", meetCommand, CancellationToken.None);
+        createResponse.EnsureSuccessStatusCode();
+
+        _meetSlug = createResponse.Headers.Location!.ToString().TrimStart('/');
+
+        MeetDetails? details = await _authorizedHttpClient.GetFromJsonAsync<MeetDetails>(
+            $"/meets/{_meetSlug}", CancellationToken.None);
+        _meetId = details!.MeetId;
+
+        // All three weigh in for the 105 kg class.
+        _firstOpenParticipationId = await AddLifterAsync("Bjarni", OpenBirthDate, "open", 103.2m);
+        _secondOpenParticipationId = await AddLifterAsync("Asgeir", OpenBirthDate, "open", 102.1m);
+        _juniorParticipationId = await AddLifterAsync("Gunnar", JuniorBirthDate, "junior", 101.5m);
+
+        await RecordFullTotalAsync(_firstOpenParticipationId, 260.0m, 170.0m, 275.0m);
+        await RecordFullTotalAsync(_secondOpenParticipationId, 240.0m, 162.5m, 260.0m);
+        await RecordFullTotalAsync(_juniorParticipationId, 220.0m, 150.0m, 250.0m);
     }
 
     private async Task<int> AddLifterAsync(string firstName, DateOnly dateOfBirth, string ageCategorySlug, decimal bodyWeight)

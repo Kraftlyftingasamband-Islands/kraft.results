@@ -1,0 +1,139 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Platforms
+@using KRAFT.Results.Web.Client.Components
+
+@* The rack form that lifters fill in and sign when they check their rack heights: a sheet for each group with lifters,
+   and a last one for lifters without a group. Every box is blank, whatever is saved. *@
+<PrintSheets @ref="_printSheets" Orientation="PaperOrientation.Landscape" MarginMillimetres="10">
+    @foreach (Sheet sheet in _sheets)
+    {
+        <section class="rs-sheet">
+            <h1 class="rs-title">@_meetTitle</h1>
+            <h2 class="rs-group">@sheet.Heading</h2>
+            <table class="rs-lifters @(_showsSquat ? "rs-lifters--squat" : "rs-lifters--bench-only")">
+                <colgroup>
+                    <col class="rs-lot-column" />
+                    <col />
+                    @if (_showsSquat)
+                    {
+                        <col class="rs-squat-height-column" />
+                        <col class="rs-position-column" />
+                        <col class="rs-squat-note-column" />
+                    }
+                    @if (_showsBench)
+                    {
+                        <col class="rs-height-column" />
+                        <col class="rs-safety-column" />
+                        <col class="rs-blocks-column" />
+                        <col class="rs-lift-off-column" />
+                        <col class="rs-bench-note-column" />
+                    }
+                    <col class="rs-signature-column" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th rowspan="2">Nr.</th>
+                        <th rowspan="2">Nafn</th>
+                        @if (_showsSquat)
+                        {
+                            <th colspan="3">Hnébeygja</th>
+                        }
+                        @if (_showsBench)
+                        {
+                            <th colspan="5">Bekkpressa</th>
+                        }
+                        <th rowspan="2">Undirskrift</th>
+                    </tr>
+                    <tr>
+                        @if (_showsSquat)
+                        {
+                            <th>Hæð</th>
+                            <th>Staða</th>
+                            <th>Athugas.</th>
+                        }
+                        @if (_showsBench)
+                        {
+                            <th>Hæð</th>
+                            <th>Öryggi</th>
+                            <th>Blokkir</th>
+                            <th>Ályfting</th>
+                            <th>Athugas.</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (RackLifter lifter in sheet.Lifters)
+                    {
+                        <tr>
+                            <td class="rs-lot">@OperatorText.Lot(lifter.LotNo)</td>
+                            <td>@lifter.Name</td>
+                            @if (_showsSquat)
+                            {
+                                <td></td>
+                                <td class="rs-choice">Bein · Inn · V. inn · H. inn</td>
+                                <td></td>
+                            }
+                            @if (_showsBench)
+                            {
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td class="rs-choice">Já · Nei</td>
+                                <td></td>
+                            }
+                            <td></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <p class="rs-instruction">@Instruction</p>
+        </section>
+    }
+</PrintSheets>
+
+@code {
+    private PrintSheets _printSheets = default!;
+    private IReadOnlyList<Sheet> _sheets = [];
+    private string _meetTitle = string.Empty;
+    private bool _showsSquat;
+    private bool _showsBench;
+
+    // Every meet with the squat also has the bench press.
+    private string Instruction => _showsSquat
+        ? "Dragið hring um stöðu og ályftingu. Ef ekkert er merkt gildir Bein og Já. Vinstri og hægri miðast við keppandann. Blokkir eru í cm."
+        : "Dragið hring um ályftingu. Ef ekkert er merkt gildir Já. Blokkir eru í cm.";
+
+    internal void Print(MeetRacks racks)
+    {
+        _meetTitle = racks.MeetTitle;
+        _showsSquat = racks.Disciplines.Contains(Discipline.Squat);
+        _showsBench = racks.Disciplines.Contains(Discipline.Bench);
+        _sheets = Sheets(racks);
+
+        // The new sheets reach the shared component before it is asked to print them.
+        StateHasChanged();
+        _printSheets.Print();
+    }
+
+    private static List<Sheet> Sheets(MeetRacks racks)
+    {
+        List<RackGroup> withLifters = [.. racks.Groups.Where(g => g.Lifters.Count > 0).OrderBy(g => g.Number)];
+        bool namesPlatforms = withLifters.Select(g => g.PlatformNumber).Distinct().Count() > 1;
+
+        List<Sheet> sheets =
+        [
+            .. withLifters.Select(g => new Sheet(
+                namesPlatforms ? $"Statíf, holl {g.Number}, pallur {g.PlatformNumber}" : $"Statíf, holl {g.Number}",
+                g.Lifters)),
+        ];
+
+        if (racks.Unplaced.Count > 0)
+        {
+            sheets.Add(new Sheet("Statíf, án holls", racks.Unplaced));
+        }
+
+        return sheets;
+    }
+
+    private sealed record class Sheet(string Heading, IReadOnlyList<RackLifter> Lifters);
+}

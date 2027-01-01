@@ -187,14 +187,20 @@ public static class BaseSeedSql
         """
         DELETE FROM Records;
         DELETE FROM Attempts;
+        DELETE FROM Nominations;
         DELETE FROM Participations;
+        DELETE FROM LiftingGroups;
+        DELETE FROM Platforms;
+        DELETE FROM LiftingSessions;
         DELETE FROM EraWeightCategories;
         DELETE FROM Photos;
         DELETE FROM Meets;
         DELETE FROM AthleteAliases;
         DELETE FROM Bans;
         DELETE FROM ClubHistory;
+        DELETE FROM AthleteClaims;
         DELETE FROM Athletes;
+        DELETE FROM ClubAdmins;
         DELETE FROM Teams;
         DELETE FROM Pages;
         DELETE FROM PageGroups;

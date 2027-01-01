@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
@@ -245,6 +246,26 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     }
 
     [Fact]
+    public async Task SkippingFromTheDialog_FocusesTheLiftersNextWeightField_WithItsTextSelected()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await OpenPlatformAsync(page);
+        await page.Locator(".op-table .op-link").First.ClickAsync();
+
+        // Act
+        await page.Locator(".op-dialog-actions button", new PageLocatorOptions { HasTextString = "Sleppa tilraun" }).ClickAsync();
+
+        // Assert
+        ILocator field = page.Locator("section[aria-label='Næsta þyngd'] input[data-weight]");
+        await Expect(field).ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        (await field.EvaluateAsync<string>("input => input.value.substring(input.selectionStart, input.selectionEnd)")).ShouldBe("100,0");
+        await Expect(page.Locator("dialog[open]")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task Enter_InAnAttemptFieldOfTheDialog_SavesThatFieldOnly()
     {
         // Arrange
@@ -383,6 +404,34 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     }
 
     [Fact]
+    public async Task RackFields_KeepEveryDigit_WhenTheServersAnswersAreLate()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await DelayServerMessagesAsync(page, TimeSpan.FromMilliseconds(300));
+        await OpenPlatformAsync(page);
+        await page.Locator(".op-table .op-link").First.ClickAsync();
+        ILocator rack = page.Locator(".op-dialog-rack");
+        await rack.GetByLabel("Grein").SelectOptionAsync(nameof(Discipline.Bench));
+        ILocator height = rack.GetByLabel("Hæð");
+        ILocator safety = rack.GetByLabel("Öryggi");
+        ILocator blocks = rack.GetByLabel("Blokkir");
+        await Expect(blocks).ToBeVisibleAsync();
+
+        // Act: enough digits that the answers to the first ones arrive while the rest are typed.
+        await height.PressSequentiallyAsync("12345678", new LocatorPressSequentiallyOptions { Delay = 100 });
+        await safety.PressSequentiallyAsync("23456789", new LocatorPressSequentiallyOptions { Delay = 100 });
+        await blocks.PressSequentiallyAsync("34567891", new LocatorPressSequentiallyOptions { Delay = 100 });
+        await page.WaitForTimeoutAsync(1500);
+
+        // Assert
+        string[] typed = [await height.InputValueAsync(), await safety.InputValueAsync(), await blocks.InputValueAsync()];
+        typed.ShouldBe(["12345678", "23456789", "34567891"]);
+    }
+
+    [Fact]
     public async Task PositionKeys_DoNothing_WhileThePagesConnectionIsDown()
     {
         // Arrange
@@ -425,6 +474,38 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         boxes.Select(b => b.Y).Distinct().Count().ShouldBe(1);
         boxes.ShouldAllBe(b => b.Height >= 44);
         await Expect(page.Locator("[role=radio] kbd").First).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task TheUndoButton_ShortensOnlyTheName_AndStaysWithinTheHeader_OnAPhone()
+    {
+        // Arrange
+        _meetSlug = await TodayMeetAsync(lifters: 1, lastName: $"Lyftari{Letters(32)}");
+        (IBrowserContext context, IPage page) = await fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await fixture.LoginAsync(page);
+        await page.SetViewportSizeAsync(360, 800);
+        await OpenPlatformAsync(page);
+        ILocator button = page.Locator(".op-undo");
+        float emptyHeight = (await button.BoundingBoxAsync())!.Height;
+
+        // Act
+        await page.Locator(".op-good").ClickAsync();
+        ILocator parts = button.Locator(".op-undo-label > span");
+        await Expect(parts.Last).ToHaveTextAsync("100,0", new LocatorAssertionsToHaveTextOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+        // Assert
+        LocatorBoundingBoxResult header = (await page.Locator(".op-header").BoundingBoxAsync())!;
+        LocatorBoundingBoxResult box = (await button.BoundingBoxAsync())!;
+        LocatorBoundingBoxResult action = (await parts.First.BoundingBoxAsync())!;
+        LocatorBoundingBoxResult weight = (await parts.Last.BoundingBoxAsync())!;
+        box.Height.ShouldBe(emptyHeight, 1);
+        box.X.ShouldBeGreaterThanOrEqualTo(header.X);
+        (box.X + box.Width).ShouldBeLessThanOrEqualTo(header.X + header.Width + 0.5f);
+        action.X.ShouldBeGreaterThan(box.X);
+        (weight.X + weight.Width).ShouldBeLessThan(box.X + box.Width);
+        (await button.Locator(".op-undo-name").EvaluateAsync<bool>("name => name.scrollWidth > name.clientWidth")).ShouldBeTrue();
+        await Expect(button.Locator("kbd")).ToBeHiddenAsync();
     }
 
     [Fact]
@@ -494,6 +575,29 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         throw new TimeoutException("The position keys did not start.");
     }
 
+    // Every message from the server reaches the page late, in the order it was sent.
+    private static Task DelayServerMessagesAsync(IPage page, TimeSpan delay) =>
+        page.RouteWebSocketAsync(new Regex("/_blazor"), socket =>
+        {
+            IWebSocketRoute server = socket.ConnectToServer();
+            Task previous = Task.CompletedTask;
+            server.OnMessage(frame => previous = SendLateAsync(socket, frame, previous, delay));
+        });
+
+    private static async Task SendLateAsync(IWebSocketRoute socket, IWebSocketFrame frame, Task previous, TimeSpan delay)
+    {
+        await Task.WhenAll(previous, Task.Delay(delay));
+
+        if (frame.Text is string text)
+        {
+            socket.Send(text);
+        }
+        else
+        {
+            socket.Send(frame.Binary!);
+        }
+    }
+
     private static async Task BarReadyAsync(IPage page)
     {
         await page.Locator(".op-start").ClickAsync();
@@ -512,7 +616,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     private async Task OpenPlatformAsync(IPage page)
     {
         _meetSlug ??= await TodayMeetAsync(lifters: 1);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meetSlug}/platforms/1");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meetSlug}/platforms/1");
         await Expect(page.Locator(".op-start")).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 
@@ -538,7 +642,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
 
     // Registers the lifters while registration is open, closes it, draws lots, proposes groups and platforms, then moves
     // the meet to today and weighs the lifters in with squat openers of 100, 110 and so on.
-    private async Task<string> TodayMeetAsync(int lifters)
+    private async Task<string> TodayMeetAsync(int lifters, string? lastName = null)
     {
         HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
         await EnsureAsync(club);
@@ -557,7 +661,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
         List<(string Slug, decimal Limit)> registered = [];
         for (int i = 0; i < lifters; i++)
         {
-            string slug = await CreateLifterAsync(clubId);
+            string slug = await CreateLifterAsync(clubId, lastName ?? $"Lyftari{Letters(6)}");
             NominationCandidateCheck check = (await _api.GetFromJsonAsync<NominationCandidateCheck>($"/meets/{meet}/nominations/check?athlete={slug}"))!;
             NominationWeightCategoryOption weightCategory = check.Options.Single(o => o.Slug == "open").WeightCategories[0];
             await EnsureAsync(await _api.PostAsJsonAsync($"/meets/{meet}/nominations", new CreateNominationCommand(slug, "open", weightCategory.WeightCategoryId)));
@@ -594,11 +698,10 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     }
 
     // An adult lifter of the club for two years, with a kennitala that matches the date of birth.
-    private async Task<string> CreateLifterAsync(int clubId)
+    private async Task<string> CreateLifterAsync(int clubId, string lastName)
     {
         DateOnly born = new DateOnly(1970, 1, 1).AddDays(RandomNumberGenerator.GetInt32(0, 25 * 365));
         string firstName = $"Pall{Letters(6)}";
-        string lastName = $"Lyftari{Letters(6)}";
         CreateAthleteCommand command = new(firstName, lastName, TestSeedConstants.Country.Code, clubId, born, "m", Today.AddYears(-2));
         await EnsureAsync(await _api.PostAsJsonAsync("/athletes", command));
         List<AthleteSummary> athletes = (await _api.GetFromJsonAsync<List<AthleteSummary>>("/athletes"))!;

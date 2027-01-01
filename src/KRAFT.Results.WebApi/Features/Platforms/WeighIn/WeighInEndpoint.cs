@@ -28,7 +28,7 @@ internal static class WeighInEndpoint
         })
         .WithName(Name)
         .WithSummary("Weighs a lifter in with openers.")
-        .WithDescription("Saves body weight and one opener per contested lift in one go. A registered lifter without a participation gets one, in the registered class; a weighed lifter's body weight is corrected. An opener left out is cleared. Once lifting has started a saved opener is locked: left out or unchanged it is kept, and another value answers 409 and saves nothing. A new participation gets the registration's rack settings. Open to an admin, and to a meet operator up to the meet's last day. An international meet answers 409.")
+        .WithDescription("Saves body weight and one opener per contested lift in one go. A registered lifter without a participation gets one, in the registered class; a weighed lifter's body weight is corrected. An opener left out is cleared. Once lifting has started a saved opener is locked: left out or unchanged it is kept, and another value answers 409 and saves nothing. A new participation gets the registration's rack settings. Unlikely or missing openers answer 409 and save nothing until the request is sent with confirmed. Open to an admin, and to a meet operator up to the meet's last day. An international meet answers 409.")
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status401Unauthorized)

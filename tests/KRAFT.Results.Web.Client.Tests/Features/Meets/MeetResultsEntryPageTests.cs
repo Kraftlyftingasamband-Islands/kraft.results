@@ -266,6 +266,19 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsOnlyYearOfBirthUnderName_WhenThereIsNoBodyWeight()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson") with { BodyWeight = null }]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".entry-meta").TextContent.ShouldBe("1990"));
+    }
+
+    [Fact]
     public void ShowsAndEditsBodyWeight_WhenMeetHidesBodyWeight()
     {
         // Arrange
@@ -675,6 +688,128 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("Allt vistað"));
     }
 
+    [Theory]
+    [InlineData(false, "1 af 2 fullskráðir", "Með auða reiti (1)")]
+    [InlineData(true, "2 af 2 fullskráðir", "Með auða reiti (0)")]
+    public async Task CountsALifterWithEveryAttemptButNoPlaceAsIncomplete_OnlyWhenPlacesAreTyped(bool calculatePlaces, string count, string filter)
+    {
+        // Arrange
+        RegisterAdmin(
+            [MakeParticipation(1, "Jón Jónsson", attempts: EveryAttempt), MakeParticipation(2, "Gunnar Gunnarsson", attempts: EveryAttempt) with { Rank = 0 }],
+            calculatePlaces: calculatePlaces);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+
+        // Assert
+        cut.Find(".entry-count").TextContent.ShouldBe(count);
+        cut.Find(".entry-filter-chip").TextContent.ShouldBe(filter);
+    }
+
+    [Fact]
+    public async Task ShowsALifterMissingOnlyAPlace_WhenTheFilterIsOn()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson", attempts: EveryAttempt), MakeParticipation(2, "Gunnar Gunnarsson", attempts: EveryAttempt) with { Rank = 0 }]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+
+        // Act
+        await ToggleFilterAsync(cut);
+
+        // Assert
+        cut.FindAll(".entry-athlete").Select(a => a.TextContent).ShouldBe(["Gunnar Gunnarsson"]);
+    }
+
+    [Fact]
+    public async Task CountsALifterWhoIsOutAsCompleteWithoutAPlace_OnlyWhenEveryAttemptIsSaved()
+    {
+        // Arrange
+        MeetAttempt[] failedSquats = [.. EveryAttempt.Select(a => a.Discipline == Discipline.Squat ? a with { IsGood = false } : a)];
+        RegisterAdmin(
+        [
+            MakeParticipation(1, "Jón Jónsson", attempts: failedSquats) with { Rank = 0 },
+            MakeParticipation(2, "Gunnar Gunnarsson", attempts: EveryAttempt) with { Rank = 0, BannedOnMeetDate = true },
+            MakeParticipation(3, "Ari Arason", attempts: failedSquats.Take(8)) with { Rank = 0 },
+        ]);
+
+        // Act
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+
+        // Assert
+        cut.Find(".entry-count").TextContent.ShouldBe("2 af 3 fullskráðir");
+    }
+
+    [Fact]
+    public async Task CountsTheLifterAsComplete_WhenTheMissingPlaceIsSaved()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson", attempts: EveryAttempt) with { Rank = 0 }]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+
+        // Act
+        await CommitPlaceAsync(cut, 1, "7");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-count").TextContent.ShouldBe("1 af 1 fullskráðir"));
+        StatusText(cut).ShouldBe("Allt vistað");
+    }
+
+    [Fact]
+    public async Task CountsAPlaceThatFailsTheCheckAsUnsavedAndAsksBeforeLeaving()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+
+        // Act
+        await CommitPlaceAsync(cut, 1, "100");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("1 óvistuð"));
+        cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeTrue();
+        _writes.Sent.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ShowsSaving_WhileAPlaceIsOnItsWay()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _writes.Hold = answer.Task;
+
+        // Act
+        Task commit = CommitPlaceAsync(cut, 1, "7");
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("Vista…"));
+        answer.SetResult();
+        await commit;
+    }
+
+    [Fact]
+    public async Task SavesAPlaceWhoseRetriesAreUsedUp_WhenRetryIsPressed()
+    {
+        // Arrange
+        RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
+        IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
+        _writes.Status = HttpStatusCode.InternalServerError;
+        _ = CommitPlaceAsync(cut, 1, "7");
+        await UseUpRetriesAsync(cut);
+        await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
+        _writes.Sent.Count.ShouldBe(4);
+        _writes.Status = HttpStatusCode.NoContent;
+
+        // Act
+        await cut.Find(".entry-save-retry").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("Allt vistað"));
+        _writes.Sent.Count.ShouldBe(5);
+        _writes.Sent.ShouldAllBe(w => w == "PUT /meets/1/participants/1/place");
+    }
+
     [Fact]
     public async Task GoesToLoginWithoutAsking_WhenTheSessionExpiresWithUnsavedValues()
     {
@@ -743,7 +878,10 @@ public sealed class MeetResultsEntryPageTests : IDisposable
             Total: 0m,
             IpfPoints: 0m,
             Disqualified: false,
-            Attempts: attempts ?? []);
+            Attempts: attempts ?? [])
+        {
+            WeightCategoryMaxWeight = WeightClassLimit.For(weightCategory),
+        };
 
     private static string StatusText(IRenderedComponent<MeetResultsEntryPage> cut) =>
         cut.Find(".entry-status-row [role='status']").TextContent.Trim();
@@ -751,6 +889,10 @@ public sealed class MeetResultsEntryPageTests : IDisposable
     private static Task CommitAsync(IRenderedComponent<MeetResultsEntryPage> cut, int participationId, Discipline discipline, int round, string value) =>
         cut.InvokeAsync(() => cut.Find($"#attempt-{participationId}-{(int)discipline}-{round}")
             .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value, Good = true }));
+
+    private static Task CommitPlaceAsync(IRenderedComponent<MeetResultsEntryPage> cut, int participationId, string value) =>
+        cut.InvokeAsync(() => cut.Find($"#place-{participationId}")
+            .TriggerEventAsync("onattemptcommit", new AttemptCommitEventArgs { Value = value }));
 
     private static Task ToggleFilterAsync(IRenderedComponent<MeetResultsEntryPage> cut) =>
         cut.FindAll("button").Single(b => b.TextContent.StartsWith("Með auða reiti", StringComparison.Ordinal)).ClickAsync(new MouseEventArgs());
@@ -813,10 +955,11 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         string resultMode = "Standard",
         TimeSpan responseDelay = default,
         List<AwaitingWeighInLifter>? awaitingWeighIn = null,
-        MeetManagement? management = null)
+        MeetManagement? management = null,
+        bool calculatePlaces = false)
     {
         List<string> requestedPaths = [];
-        MeetDetailsPageMockHandler mock = new(participations, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode, awaitingWeighIn: awaitingWeighIn, management: management);
+        MeetDetailsPageMockHandler mock = new(participations, calculatePlaces: calculatePlaces, publishedResults: publishedResults, isInternational: isInternational, showBodyWeight: showBodyWeight, resultMode: resultMode, awaitingWeighIn: awaitingWeighIn, management: management);
         RecordingHandler handler = new(new DelayingHandler(new AttemptWriteHandler(mock, _writes), responseDelay), requestedPaths);
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("http://localhost") };
         _context.Services.AddSingleton(httpClient);
@@ -857,12 +1000,13 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         public Task? Hold { get; set; }
     }
 
-    // Answers attempt saves and deletes as told; everything else goes to the meet page mock.
+    // Answers attempt and place saves and deletes as told; everything else goes to the meet page mock.
     private sealed class AttemptWriteHandler(HttpMessageHandler inner, AttemptWrites writes) : DelegatingHandler(inner)
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            bool isField = path.Contains("/attempts/", StringComparison.Ordinal) || path.EndsWith("/place", StringComparison.Ordinal);
 
             // A saved row reloads its own lifter; it keeps what it shows when the reload fails.
             if (request.Method == HttpMethod.Get && path.Contains("/participations/", StringComparison.Ordinal))
@@ -870,12 +1014,12 @@ public sealed class MeetResultsEntryPageTests : IDisposable
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
             }
 
-            if (request.Method == HttpMethod.Delete && !path.Contains("/attempts/", StringComparison.Ordinal))
+            if (request.Method == HttpMethod.Delete && !isField)
             {
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             }
 
-            if (request.Method == HttpMethod.Get || !path.Contains("/attempts/", StringComparison.Ordinal))
+            if (request.Method == HttpMethod.Get || !isField)
             {
                 return await base.SendAsync(request, cancellationToken);
             }

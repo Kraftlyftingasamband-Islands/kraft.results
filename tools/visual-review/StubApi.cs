@@ -1,4 +1,5 @@
 ﻿#:sdk Microsoft.NET.Sdk.Web
+#:property RunAnalyzers=false
 
 // The first four meets serve the same participations: a domestic meet with results, an international
 // meet with results, an upcoming international meet with registered lifters and an old domestic
@@ -6,6 +7,8 @@
 // open for registration, which shows visitors no lifters and global admins its registered lifters (the stub checks
 // no roles; the page asks only for the Admin role), and a domestic meet whose registration has closed,
 // which lists its registered lifters, and one whose published schedule ("Dagskrá") replaces that list.
+// Then an international meet without automatic places, whose results entry page has a field for each place.
+// Last a meet where only the women's session has started, so the men's body weights are withheld.
 // The gallery serves many photos for the domestic meet, three for the international meet and
 // none for the old meet; /images stands in for the external image host.
 (string Slug, string Fixture, string Participations, string RegisteredLifters)[] meets =
@@ -20,6 +23,8 @@
     ("visual-review-schedule", "meet-schedule.json", "participations-empty.json", "registered-lifters-schedule.json"),
     ("visual-review-masters", "meet-masters.json", "participations-masters.json", "participations-empty.json"),
     ("visual-review-unpublished", "meet-unpublished.json", "participations.json", "participations-empty.json"),
+    ("visual-review-typed-places", "meet-typed-places.json", "participations-typed-places.json", "participations-empty.json"),
+    ("visual-review-withheld-body-weights", "meet-withheld-body-weights.json", "participations-withheld-body-weights.json", "participations-empty.json"),
 ];
 
 (string Slug, string Photos)[] galleries =
@@ -269,7 +274,10 @@ app.MapPost("/meets/visual-review-meet/preparation/groups/proposal", () => Resul
 // POST /visual-review/platform/wait/break shows the break before the bench press (9:42 left, openers locking in 6:42),
 // /wait/session the wait before session 2 (start 16:00, the server's clock at 15:00), /wait/late the same with the start
 // moved to 16:35, /wait/late-estimate while it can still move, and /wait/none the lift again.
+// POST /visual-review/platform/undo/long makes the action "Afturkalla" names a corrected attempt of a lifter with a very
+// long name, /undo/none leaves nothing to undo, and /undo/short brings back Birkir's "Stöng tilbúin".
 string platformWait = "none";
+string platformUndo = "short";
 bool platformOffline = false;
 int platformGroup = 1;
 
@@ -287,6 +295,17 @@ string PlatformState(int number = 1)
     if (platformWait != "none")
     {
         ApplyPlatformWait(root, platformWait, now);
+    }
+
+    if (platformUndo == "none")
+    {
+        root["undo"] = null;
+    }
+    else if (platformUndo == "long")
+    {
+        root["undo"] = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"platformActionId":42,"kind":8,"name":"Aðalheiður Guðbjörg Steinunn Vilhjálmsdóttir von Brandenburg-Schwerin","round":1,"weight":187.5,"good":true}
+            """);
     }
 
     if (platformGroup == 1)
@@ -447,6 +466,11 @@ static void ApplyPlatformWait(System.Text.Json.Nodes.JsonNode root, string state
 app.MapPost("/visual-review/platform/wait/{state}", (string state) =>
 {
     platformWait = state;
+    return Results.NoContent();
+});
+app.MapPost("/visual-review/platform/undo/{action}", (string action) =>
+{
+    platformUndo = action;
     return Results.NoContent();
 });
 app.MapPost("/visual-review/platform/offline/{offline}", (bool offline) =>
@@ -958,7 +982,7 @@ app.MapPost("/visual-review/display/{state}", (string state) =>
 });
 
 // "Vigtun": a saved weigh-in is kept until the stub restarts, with the locked openers the request leaves out. A body
-// weight above 200 is refused and keeps nothing.
+// weight above 200 is refused and keeps nothing, and so is a missing opener that is not confirmed.
 System.Text.Json.Nodes.JsonNode meetWeighIn = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meet-weigh-in.json")))!;
 Lock weighInGate = new();
 
@@ -985,10 +1009,21 @@ app.MapPut("/meets/visual-review-meet/preparation/weigh-in/{athleteSlug}", async
             .Concat(meetWeighIn["unplaced"]!.AsArray())
             .Single(l => (string?)l!["athleteSlug"] == athleteSlug)!;
 
+        int[] locked = [.. lifter["lockedOpeners"]!.AsArray().Select(d => (int)d!)];
+        int[] given = [.. body["openers"]!.AsArray().Select(o => (int)o!["discipline"]!)];
+        string[] missing = [.. meetWeighIn["disciplines"]!.AsArray()
+            .Select(d => (int)d!)
+            .Where(d => !locked.Contains(d) && !given.Contains(d))
+            .Select(d => $"{(d == 1 ? "Hnébeygja" : d == 2 ? "Bekkpressa" : "Réttstöðulyfta")}: opnun vantar.")];
+
+        if (missing.Length > 0 && body["confirmed"]?.GetValue<bool>() is not true)
+        {
+            return Results.Text($"{{\"code\":\"WeighIn.OpenersQuestionable\",\"description\":\"{string.Join(' ', missing)}\"}}", "application/json", statusCode: StatusCodes.Status409Conflict);
+        }
+
         lifter["participationId"] ??= Random.Shared.Next(10_000, 100_000);
         lifter["bodyWeight"] = body["bodyWeight"]!.DeepClone();
 
-        int[] locked = [.. lifter["lockedOpeners"]!.AsArray().Select(d => (int)d!)];
         lifter["openers"] = new System.Text.Json.Nodes.JsonArray([.. lifter["openers"]!.AsArray()
             .Where(o => locked.Contains((int)o!["discipline"]!))
             .Concat(body["openers"]!.AsArray().Where(o => !locked.Contains((int)o!["discipline"]!)))
@@ -1581,6 +1616,10 @@ app.MapPost("/meets/{meetId:int}/participants", async (int meetId, HttpRequest r
         ? Results.Text("{\"code\":\"Meets.OutsideRegisteredWeightClass\",\"description\":\"error\"}", "application/json", statusCode: StatusCodes.Status409Conflict)
         : Results.Text("{\"participationId\":999}", "application/json", statusCode: StatusCodes.Status201Created);
 });
+
+// A typed place on the results entry page saves whatever it is; the page has checked it before it is sent.
+app.MapPut("/meets/{meetId:int}/participants/{participationId:int}/place", (int meetId, int participationId) => Results.NoContent());
+app.MapDelete("/meets/{meetId:int}/participants/{participationId:int}/place", (int meetId, int participationId) => Results.NoContent());
 
 // "Bæta við nýjum keppanda" on the registration page: a kennitala starting 030303 belongs to a lifter in another
 // club, any other is added. "Leiðrétta dagsetningu" for Hildur Björnsdóttir saves.

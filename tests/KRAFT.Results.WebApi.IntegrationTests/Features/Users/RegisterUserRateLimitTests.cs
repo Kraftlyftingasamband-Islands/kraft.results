@@ -15,7 +15,7 @@ public sealed class RegisterUserRateLimitTests(CollectionFixture fixture)
     private const string Path = "/users/register";
     private const int AddressLimit = 20;
 
-    private readonly HttpClient _client = fixture.CreateClientWithProductionRegisterLimit();
+    private readonly HttpClient _client = fixture.CreateOwnHostClientWithProductionRegisterLimit();
 
     [Fact]
     public async Task ReturnsTooManyRequests_OnTwentyFirstRegistrationFromOneAddress()

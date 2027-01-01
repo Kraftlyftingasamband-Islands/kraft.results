@@ -42,7 +42,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             await Expect(field).ToHaveValueAsync("272,5", new LocatorAssertionsToHaveValueOptions { Timeout = PageConstants.DefaultTimeoutMs });
             await Expect(field).ToHaveClassAsync(new Regex("is-failed"));
             await saveAnswered();
-            await page.ReloadAsync();
+            await InteractivePage.ReloadInteractiveAsync(page);
             await WaitForKeyboardHandlingAsync(page);
             await Expect(field).ToHaveValueAsync("272,5");
             saveConfirmed = true;
@@ -97,7 +97,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
             await Expect(field).ToHaveValueAsync("252,5");
             await Expect(field).ToBeFocusedAsync();
             await saveAnswered();
-            await page.ReloadAsync();
+            await InteractivePage.ReloadInteractiveAsync(page);
             await WaitForKeyboardHandlingAsync(page);
             await Expect(field).ToHaveValueAsync("252,5");
             saveConfirmed = true;
@@ -424,7 +424,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         await Expect(page.Locator("#athlete-input")).ToBeFocusedAsync();
         await Expect(field).ToHaveValueAsync("200,0");
         await Expect(field).ToHaveAttributeAsync("data-good", "true");
-        await page.ReloadAsync();
+        await InteractivePage.ReloadInteractiveAsync(page);
         await WaitForKeyboardHandlingAsync(page);
         await Expect(field).ToHaveValueAsync("200,0");
     }
@@ -457,6 +457,203 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         await Expect(search).ToBeFocusedAsync();
     }
 
+    [Fact]
+    public async Task SavesTheTypedPlaceAndMovesToTheFirstAttempt_WhenEnterIsPressed_AndBack_WhenShiftEnterIsPressed()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator place = await OpenPlaceAsync(page, AthleteName);
+        ILocator firstAttempt = page.GetByLabel($"{AthleteName}, Hnébeygja, 1. tilraun");
+        bool saveConfirmed = false;
+
+        try
+        {
+            // Act
+            await place.FocusAsync();
+            await place.PressSequentiallyAsync("07");
+            Func<Task> saveAnswered = await ExpectAnswerForAsync(place);
+            await place.PressAsync("Enter");
+
+            // Assert
+            await Expect(firstAttempt).ToBeFocusedAsync();
+            await Expect(place).ToHaveValueAsync("7");
+            await saveAnswered();
+            await firstAttempt.PressAsync("Shift+Enter");
+            await Expect(place).ToBeFocusedAsync();
+            await InteractivePage.ReloadInteractiveAsync(page);
+            await WaitForKeyboardHandlingAsync(page);
+            await Expect(place).ToHaveValueAsync("7");
+            saveConfirmed = true;
+        }
+        finally
+        {
+            await EmptyFieldAsync(place, saveConfirmed);
+        }
+    }
+
+    [Fact]
+    public async Task MovesToTheNextLiftersPlace_WhenEnterIsPressedInTheLastAttempt()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        await OpenPlaceAsync(page, AthleteName);
+        ILocator last = page.GetByLabel($"{AthleteName}, Réttstöðulyfta, 3. tilraun");
+        await last.FocusAsync();
+
+        // Act
+        await last.PressAsync("Enter");
+
+        // Assert
+        await Expect(page.GetByLabel($"{SecondLifterName}, sæti")).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task ReachesThePlaceBeforeTheAttempts_WhenTabIsPressed()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator place = await OpenPlaceAsync(page, AthleteName);
+        await place.FocusAsync();
+
+        // Act: the lifter's name is a link between the two fields.
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Tab");
+
+        // Assert
+        await Expect(page.GetByLabel($"{AthleteName}, Hnébeygja, 1. tilraun")).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task MovesToThePlaceOfTheNextLifter_WhenArrowDownIsPressed_AndBack_WhenArrowUpIsPressed()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator upper = await OpenPlaceAsync(page, AthleteName);
+        ILocator lower = page.GetByLabel($"{SecondLifterName}, sæti");
+        await upper.FocusAsync();
+
+        // Act
+        await upper.PressAsync("ArrowDown");
+        await Expect(lower).ToBeFocusedAsync();
+        await lower.PressAsync("ArrowUp");
+
+        // Assert
+        await Expect(upper).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task PutsBackThePlaceAndReturnsToTheSearch_WhenEscapeIsPressedAfterAChange()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator place = await OpenPlaceAsync(page, AthleteName);
+        await place.FocusAsync();
+        await place.PressSequentiallyAsync("12");
+
+        // Act
+        await place.PressAsync("Escape");
+
+        // Assert
+        await Expect(page.Locator("#athlete-input")).ToBeFocusedAsync();
+        await Expect(place).ToHaveValueAsync(string.Empty);
+        await Expect(place).ToHaveClassAsync(new Regex("is-empty"));
+        await Expect(page.Locator(".entry-save-status")).ToContainTextAsync("Allt vistað");
+    }
+
+    [Fact]
+    public async Task TypesMinusWithoutMarkingThePlaceFailed_AndShowsNoSwitch_WhenMinusIsPressed()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator place = await OpenPlaceAsync(page, SecondLifterName);
+        await place.FocusAsync();
+        await place.PressSequentiallyAsync("5");
+
+        try
+        {
+            // Act
+            await place.PressAsync("-");
+
+            // Assert
+            await Expect(place).ToHaveValueAsync("5-");
+            await Expect(place).Not.ToHaveClassAsync(new Regex("is-failed|is-good"));
+            await Expect(place).Not.ToHaveAttributeAsync("data-good", new Regex(".*"));
+            await Expect(page.Locator(".attempt-switch")).ToBeHiddenAsync();
+
+            await place.BlurAsync();
+            await Expect(page.GetByText("Ekki gilt sæti")).ToBeVisibleAsync();
+        }
+        finally
+        {
+            await EmptyFieldAsync(place, saveConfirmed: false);
+        }
+    }
+
+    [Fact]
+    public async Task MovesToTheEmptyPlace_WhenALifterInAMeetWithTypedPlacesIsPicked()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator place = await OpenPlaceAsync(page, SecondLifterName);
+        ILocator search = page.Locator("#athlete-input");
+        await search.ClickAsync();
+        await search.FillAsync(TestDataSeeder.SecondLifterFirstName);
+        await Expect(page.Locator("#athlete-listbox [role='option']").First).ToContainTextAsync("Í mótinu");
+
+        // Act
+        await search.PressAsync("Enter");
+
+        // Assert
+        await Expect(place).ToBeFocusedAsync();
+
+        // Enter in the unchanged empty place moves on and sends nothing.
+        await place.PressAsync("Enter");
+        await Expect(page.GetByLabel($"{SecondLifterName}, Hnébeygja, 1. tilraun")).ToBeFocusedAsync();
+        await Expect(page.Locator(".entry-save-status")).ToContainTextAsync("Allt vistað");
+    }
+
+    [Fact]
+    public async Task KeepsThePlaceBeingTyped_WhenTheRowReloadsAfterAnAttemptIsSaved()
+    {
+        // Arrange
+        (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
+        await using IAsyncDisposable contextGuard = context;
+        ILocator place = await OpenPlaceAsync(page, SecondLifterName);
+        ILocator attempt = page.GetByLabel($"{SecondLifterName}, Hnébeygja, 1. tilraun");
+        ApiProxy.HeldRequest save = await HoldRequestForAsync(attempt);
+        await attempt.FocusAsync();
+        await attempt.PressSequentiallyAsync("101");
+        await attempt.PressAsync("Shift+Enter");
+        await save.Arrived.WaitAsync(HoldTimeout, TestContext.Current.CancellationToken);
+        await place.PressSequentiallyAsync("12");
+
+        try
+        {
+            // Act
+            save.Release();
+
+            // The plate warning is rendered only for a saved weight, so it shows once the row has reloaded.
+            await Expect(attempt).ToHaveAttributeAsync("data-warning", "Ekki margfeldi af 2,5 kg", new LocatorAssertionsToHaveAttributeOptions { Timeout = PageConstants.DefaultTimeoutMs });
+
+            // Assert
+            await Expect(place).ToHaveValueAsync("12");
+            await Expect(place).ToBeFocusedAsync();
+        }
+        finally
+        {
+            save.Release();
+            await place.FillAsync(string.Empty);
+            await EmptyFieldAsync(attempt, saveConfirmed: true);
+        }
+    }
+
     // The keyboard handling is set up once the table has rendered and the circuit is live.
     private static Task<IJSHandle> WaitForKeyboardHandlingAsync(IPage page) =>
         page.WaitForFunctionAsync(
@@ -470,7 +667,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         DateTime deadline = DateTime.UtcNow.AddMilliseconds(PageConstants.DefaultTimeoutMs);
         while (true)
         {
-            await page.ReloadAsync();
+            await InteractivePage.ReloadInteractiveAsync(page);
             await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
             await WaitForKeyboardHandlingAsync(page);
             if (await field.InputValueAsync() == expected || DateTime.UtcNow >= deadline)
@@ -500,9 +697,11 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
         string id = await field.GetAttributeAsync("id")
             ?? throw new InvalidOperationException("The field has no id.");
 
-        // attempt-{participationId}-{discipline}-{round}
+        // attempt-{participationId}-{discipline}-{round} or place-{participationId}
         string[] parts = id.Split('-');
-        string path = $"/participants/{parts[1]}/attempts/{parts[2]}/{parts[3]}";
+        string path = parts[0] == "place"
+            ? $"/participants/{parts[1]}/place"
+            : $"/participants/{parts[1]}/attempts/{parts[2]}/{parts[3]}";
         return _fixture.ApiProxy.Hold(pathAndQuery => pathAndQuery.EndsWith(path, StringComparison.Ordinal));
     }
 
@@ -569,8 +768,19 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
     private async Task OpenPageAsync(IPage page)
     {
         await _fixture.LoginAsync(page);
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
         await WaitForKeyboardHandlingAsync(page);
+    }
+
+    private async Task<ILocator> OpenPlaceAsync(IPage page, string athlete)
+    {
+        await _fixture.LoginAsync(page);
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.TypedPlacesMeetSlug}/results");
+        ILocator place = page.GetByLabel($"{athlete}, sæti");
+        await Expect(place).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
+        await WaitForKeyboardHandlingAsync(page);
+
+        return place;
     }
 
     private async Task<ILocator> OpenFieldAsync(IPage page, string athlete, string discipline, int round)
@@ -581,7 +791,7 @@ public class MeetResultsEntryPageTests(PlaywrightFixture fixture)
 
     private async Task<ILocator> GoToFieldAsync(IPage page, string athlete, string discipline, int round)
     {
-        await page.GotoAsync($"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/results");
         ILocator field = page.GetByLabel($"{athlete}, {discipline}, {round}. tilraun");
         await Expect(field).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await WaitForKeyboardHandlingAsync(page);

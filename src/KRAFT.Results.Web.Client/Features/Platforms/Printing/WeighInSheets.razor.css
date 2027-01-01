@@ -1,0 +1,72 @@
+/* A4 portrait, on paper only. A full session of two groups of 14 leaves room at the bottom for a printer with wider
+   margins. */
+.ws-sheet {
+    color: var(--color-black);
+    font-family: var(--font-body);
+    line-height: 1.25;
+}
+
+.ws-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 20pt;
+}
+
+.ws-sheet p {
+    margin: 1mm 0;
+}
+
+.ws-session,
+.ws-start {
+    font-size: 12pt;
+}
+
+.ws-weigh-in {
+    font-size: 17pt;
+    font-weight: 700;
+}
+
+.ws-group {
+    margin: 4mm 0 1mm;
+    font-family: var(--font-heading);
+    font-size: 14pt;
+    break-after: avoid;
+}
+
+.ws-lifters {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.ws-lot-column {
+    width: 15mm;
+}
+
+.ws-class-column {
+    width: 68mm;
+}
+
+.ws-lifters tr {
+    break-inside: avoid;
+}
+
+.ws-lifters td {
+    height: 7mm;
+    padding: 0 2mm;
+    border: 1px solid var(--color-black);
+    font-size: 13pt;
+    overflow-wrap: anywhere;
+}
+
+.ws-lifters td.ws-lot {
+    font-weight: 700;
+}
+
+.ws-lifters td.ws-class {
+    font-size: 11pt;
+}
+
+.ws-printed {
+    font-size: 9pt;
+}

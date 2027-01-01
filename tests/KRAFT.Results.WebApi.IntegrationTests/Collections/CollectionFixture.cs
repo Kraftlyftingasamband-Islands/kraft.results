@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
 
 using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
@@ -7,7 +6,6 @@ using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -15,73 +13,43 @@ using Microsoft.Extensions.Hosting;
 
 namespace KRAFT.Results.WebApi.IntegrationTests.Collections;
 
-[SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "SQL is composed from compile-time constants (BaseSeedSql, local consts) and a GUID-derived database name containing only hex characters")]
 public sealed class CollectionFixture : IAsyncLifetime
 {
     private readonly SqlServerFixture _sqlServer;
     private readonly ConcurrentBag<WebApplicationFactory<Program>> _childFactories = [];
-    private string _databaseConnectionString = string.Empty;
+
+    // Every test in the collection uses these hosts, so only this fixture may dispose or reconfigure them.
+    private readonly Lazy<WebApplicationFactory<Program>> _adminHost;
+    private readonly Lazy<WebApplicationFactory<Program>> _nonAdminHost;
+    private readonly Lazy<WebApplicationFactory<Program>> _noNameClaimHost;
+    private readonly Lazy<WebApplicationFactory<Program>> _recordComputationHost;
 
     public CollectionFixture(SqlServerFixture sqlServer)
     {
         _sqlServer = sqlServer;
+        _adminHost = new(() => CreateChildFactory(builder =>
+            builder.ConfigureServices(SignInWith<TestAuthHandler>(TestAuthHandler.SchemeName))));
+        _nonAdminHost = new(() => CreateChildFactory(builder =>
+            builder.ConfigureServices(SignInWith<TestNonAdminAuthHandler>(TestNonAdminAuthHandler.SchemeName))));
+        _noNameClaimHost = new(() => CreateChildFactory(builder =>
+            builder.ConfigureServices(SignInWith<TestNoNameClaimAuthHandler>(TestNoNameClaimAuthHandler.SchemeName))));
+        _recordComputationHost = new(CreateRecordComputationHost);
     }
 
     public IntegrationTestFactory? Factory { get; private set; }
 
     public int ChildFactoryCount => _childFactories.Count;
 
-    public HttpClient CreateAuthorizedHttpClient()
+    public HttpClient CreateAuthorizedHttpClient() => _adminHost.Value.CreateClient();
+
+    public HttpClient CreateNoNameClaimHttpClient() => _noNameClaimHost.Value.CreateClient();
+
+    public HttpClient CreateNonAdminAuthorizedHttpClient() => _nonAdminHost.Value.CreateClient();
+
+    // A host of its own: the host counts login attempts, so a shared one would carry them into the next test.
+    public HttpClient CreateOwnHostClientWithProductionLoginLimits()
     {
-        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                services.AddAuthentication(TestAuthHandler.SchemeName)
-                    .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(
-                    TestAuthHandler.SchemeName, options => { });
-            });
-        });
-
-        _childFactories.Add(childFactory);
-        return childFactory.CreateClient();
-    }
-
-    public HttpClient CreateNoNameClaimHttpClient()
-    {
-        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                services.AddAuthentication(TestNoNameClaimAuthHandler.SchemeName)
-                    .AddScheme<AuthenticationSchemeOptions, TestNoNameClaimAuthHandler>(
-                    TestNoNameClaimAuthHandler.SchemeName, options => { });
-            });
-        });
-
-        _childFactories.Add(childFactory);
-        return childFactory.CreateClient();
-    }
-
-    public HttpClient CreateNonAdminAuthorizedHttpClient()
-    {
-        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                services.AddAuthentication(TestNonAdminAuthHandler.SchemeName)
-                    .AddScheme<AuthenticationSchemeOptions, TestNonAdminAuthHandler>(
-                    TestNonAdminAuthHandler.SchemeName, options => { });
-            });
-        });
-
-        _childFactories.Add(childFactory);
-        return childFactory.CreateClient();
-    }
-
-    public HttpClient CreateClientWithProductionLoginLimits()
-    {
-        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Program> childFactory = CreateChildFactory(builder =>
         {
             builder.UseSetting("RateLimiting:Auth:PermitLimit", "5");
             builder.UseSetting("RateLimiting:AuthAddress:PermitLimit", "30");
@@ -90,13 +58,13 @@ public sealed class CollectionFixture : IAsyncLifetime
             builder.UseSetting("FORWARDEDHEADERS_ENABLED", "true");
         });
 
-        _childFactories.Add(childFactory);
         return childFactory.CreateClient();
     }
 
-    public HttpClient CreateClientWithUnreachableDatabase()
+    // A host of its own: its database health check fails, which every test that shared it would see.
+    public HttpClient CreateOwnHostClientWithUnreachableDatabase()
     {
-        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Program> childFactory = CreateChildFactory(builder =>
         {
             builder.ConfigureServices(services =>
             {
@@ -116,13 +84,13 @@ public sealed class CollectionFixture : IAsyncLifetime
             });
         });
 
-        _childFactories.Add(childFactory);
         return childFactory.CreateClient();
     }
 
-    public HttpClient CreateClientWithProductionRegisterLimit()
+    // A host of its own: the host counts registrations, so a shared one would carry them into the next test.
+    public HttpClient CreateOwnHostClientWithProductionRegisterLimit()
     {
-        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Program> childFactory = CreateChildFactory(builder =>
         {
             builder.UseSetting("RateLimiting:Register:PermitLimit", "20");
 
@@ -130,7 +98,6 @@ public sealed class CollectionFixture : IAsyncLifetime
             builder.UseSetting("FORWARDEDHEADERS_ENABLED", "true");
         });
 
-        _childFactories.Add(childFactory);
         return childFactory.CreateClient();
     }
 
@@ -163,37 +130,17 @@ public sealed class CollectionFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        string masterConnectionString = new SqlConnectionStringBuilder(_sqlServer.ConnectionString)
-        {
-            InitialCatalog = "master",
-        }.ConnectionString;
-
-        string databaseName = $"kraft_test_{Guid.NewGuid():N}";
-
-        await using (SqlConnection masterConnection = new(masterConnectionString))
-        {
-            await masterConnection.OpenAsync();
-
-            await using SqlCommand createCommand = new($"CREATE DATABASE [{databaseName}]", masterConnection);
-            await createCommand.ExecuteNonQueryAsync();
-        }
-
-        _databaseConnectionString = new SqlConnectionStringBuilder(_sqlServer.ConnectionString)
-        {
-            InitialCatalog = databaseName,
-        }.ConnectionString;
+        string connectionString = await _sqlServer.CreateMigratedDatabaseAsync();
 
         DbContextOptions<ResultsDbContext> options = new DbContextOptionsBuilder<ResultsDbContext>()
-            .UseSqlServer(_databaseConnectionString)
+            .UseSqlServer(connectionString)
             .Options;
 
         await using ResultsDbContext dbContext = new(options);
 
-        await dbContext.Database.MigrateAsync();
-
         await SeedBaseDataAsync(dbContext);
 
-        Factory = new IntegrationTestFactory(_databaseConnectionString);
+        Factory = new IntegrationTestFactory(connectionString);
     }
 
     // internal: RecordComputationChannel is internal, so the return type cannot be public
@@ -204,26 +151,14 @@ public sealed class CollectionFixture : IAsyncLifetime
         return (childFactory.CreateClient(), channel);
     }
 
-    internal WebApplicationFactory<Program> CreateAuthorizedFactoryWithRecordComputation()
+    // Shared by the collection: callers may build their own host on top of it, but must not dispose it.
+    internal WebApplicationFactory<Program> CreateAuthorizedFactoryWithRecordComputation() => _recordComputationHost.Value;
+
+    private static Action<IServiceCollection> SignInWith<THandler>(string schemeName)
+        where THandler : AuthenticationHandler<AuthenticationSchemeOptions>
     {
-        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                services.AddAuthentication(TestAuthHandler.SchemeName)
-                    .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(
-                    TestAuthHandler.SchemeName, options => { });
-
-                ServiceDescriptor discardingReader = services.Single(
-                    d => d.ServiceType == typeof(IHostedService)
-                        && d.ImplementationType == typeof(DiscardingRecordComputationReader));
-                services.Remove(discardingReader);
-                services.AddHostedService<RecordComputationWorker>();
-            });
-        });
-
-        _childFactories.Add(childFactory);
-        return childFactory;
+        return services => services.AddAuthentication(schemeName)
+            .AddScheme<AuthenticationSchemeOptions, THandler>(schemeName, options => { });
     }
 
     private static async Task SeedBaseDataAsync(ResultsDbContext dbContext)
@@ -238,6 +173,30 @@ public sealed class CollectionFixture : IAsyncLifetime
         await dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedEraWeightCategories());
         await dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedMeet());
         await dbContext.Database.ExecuteSqlRawAsync(BaseSeedSql.SeedBaseParticipations());
+    }
+
+    private WebApplicationFactory<Program> CreateChildFactory(Action<IWebHostBuilder> configure)
+    {
+        WebApplicationFactory<Program> childFactory = Factory!.WithWebHostBuilder(configure);
+        _childFactories.Add(childFactory);
+        return childFactory;
+    }
+
+    private WebApplicationFactory<Program> CreateRecordComputationHost()
+    {
+        return CreateChildFactory(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                SignInWith<TestAuthHandler>(TestAuthHandler.SchemeName)(services);
+
+                ServiceDescriptor discardingReader = services.Single(
+                    d => d.ServiceType == typeof(IHostedService)
+                        && d.ImplementationType == typeof(DiscardingRecordComputationReader));
+                services.Remove(discardingReader);
+                services.AddHostedService<RecordComputationWorker>();
+            });
+        });
     }
 
     private sealed class UnreachableDatabaseServiceProvider(IServiceProvider inner) : IServiceProvider

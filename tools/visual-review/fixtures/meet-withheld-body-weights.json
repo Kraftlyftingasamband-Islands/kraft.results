@@ -1,0 +1,29 @@
+{
+  "meetId": 1,
+  "title": "Meet with withheld body weights",
+  "slug": "visual-review-withheld-body-weights",
+  "location": "Reykjavík",
+  "text": "Fixture meet for visual review.",
+  "startDate": "2025-03-15",
+  "endDate": null,
+  "type": "Kraftlyftingar",
+  "meetTypeId": 1,
+  "resultMode": "Total",
+  "calculatePlaces": true,
+  "isInTeamCompetition": false,
+  "showBodyWeight": true,
+  "publishedInCalendar": true,
+  "publishedResults": true,
+  "recordsPossible": true,
+  "isClassic": false,
+  "showTeamPoints": false,
+  "disciplines": [
+    1,
+    2,
+    3
+  ],
+  "photoCount": 0,
+  "isUpcoming": false,
+  "isInternational": false,
+  "isOngoing": false
+}

@@ -184,7 +184,8 @@
                     <ToggleSwitch @bind-Value="_model.CalcPlaces"
                                   Label="Sjálfvirk úrslit"
                                   Id="calc-places"
-                                  Hint="Sætin reiknast af lyftunum"
+                                  Hint="@CalcPlacesHint"
+                                  HintEmphasised="@IsCalcPlacesChanged"
                                   Disabled="@_isSaving" />
 
                     <ToggleSwitch @bind-Value="_model.RecordsPossible"
@@ -420,6 +421,15 @@
         { IsInternational: true } => "Á ekki við um alþjóðleg mót",
         { CalcPlaces: false } => "Krefst sjálfvirkra úrslita",
         _ => null,
+    };
+
+    private bool IsCalcPlacesChanged => InitialValues is not null && _model.CalcPlaces != InitialValues.CalcPlaces;
+
+    private string CalcPlacesHint => (IsCalcPlacesChanged, _model.CalcPlaces) switch
+    {
+        (false, _) => "Sætin reiknast af lyftunum",
+        (true, true) => "Skráð sæti glatast og reiknast af lyftunum þegar þú vistar",
+        (true, false) => "Reiknuð sæti hverfa þegar þú vistar og eru skráð á úrslitasíðunni",
     };
 
     private bool TeamSettingsLocked => TeamSettingsLockReason is not null;
@@ -836,7 +846,7 @@
         if (!_initialized && _model.MeetTypeId == 0 && MeetTypes.Count > 0)
         {
             SelectDefaultMeetType();
-            _savedSnapshot = FormSnapshot.Of(_model);
+            _savedSnapshot = _savedSnapshot with { MeetTypeId = _model.MeetTypeId };
             _initialized = true;
         }
     }

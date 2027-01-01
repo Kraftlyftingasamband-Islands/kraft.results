@@ -6,7 +6,6 @@ using KRAFT.Results.Contracts.Users;
 using KRAFT.Results.WebApi.ValueObjects;
 
 using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
 
 using Shouldly;
 
@@ -25,7 +24,6 @@ public sealed class HashPlainTextPasswordsAtStartupTests(SqlServerFixture sqlSer
 
     private static readonly DateTime SeededModifiedOn = new(2020, 1, 2, 3, 4, 5, DateTimeKind.Unspecified);
 
-    private readonly string _databaseName = $"kraft_test_{Guid.NewGuid():N}";
     private readonly string _hashedPassword = Password.Hash("hashed-password").FromResult().Value;
     private string _connectionString = string.Empty;
     private IntegrationTestFactory _factory = null!;
@@ -33,19 +31,7 @@ public sealed class HashPlainTextPasswordsAtStartupTests(SqlServerFixture sqlSer
 
     public async ValueTask InitializeAsync()
     {
-        await ExecuteAsync(MasterConnectionString(), $"CREATE DATABASE [{_databaseName}]");
-
-        _connectionString = new SqlConnectionStringBuilder(sqlServer.ConnectionString)
-        {
-            InitialCatalog = _databaseName,
-        }.ConnectionString;
-
-        await using (ResultsDbContext dbContext = new(new DbContextOptionsBuilder<ResultsDbContext>()
-            .UseSqlServer(_connectionString)
-            .Options))
-        {
-            await dbContext.Database.MigrateAsync();
-        }
+        _connectionString = await sqlServer.CreateMigratedDatabaseAsync();
 
         await InsertUserAsync(PlainTextUsername, PlainTextPassword);
         await InsertUserAsync(ShortPlainTextUsername, ShortPlainTextPassword);
@@ -61,7 +47,8 @@ public sealed class HashPlainTextPasswordsAtStartupTests(SqlServerFixture sqlSer
         _httpClient.Dispose();
         await _factory.DisposeAsync();
         SqlConnection.ClearAllPools();
-        await ExecuteAsync(MasterConnectionString(), $"ALTER DATABASE [{_databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{_databaseName}]");
+        string databaseName = new SqlConnectionStringBuilder(_connectionString).InitialCatalog;
+        await ExecuteAsync(MasterConnectionString(), $"ALTER DATABASE [{databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{databaseName}]");
     }
 
     [Fact]

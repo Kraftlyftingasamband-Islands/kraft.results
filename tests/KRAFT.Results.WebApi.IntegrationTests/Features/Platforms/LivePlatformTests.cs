@@ -504,7 +504,7 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
             ? await MarkAsync(meet, before, good: true)
             : await PostAsync(meet, action, Slot(before));
         PlatformState ended = await ReadAsync(meet);
-        (await _operator.PostAsync(Url(meet, "undo"), null, CancellationToken.None)).EnsureSuccessStatusCode();
+        (await LivePlatformTestApi.UndoAsync(_operator, meet)).EnsureSuccessStatusCode();
         PlatformState undone = await ReadAsync(meet);
 
         // Assert
@@ -587,6 +587,62 @@ public sealed class LivePlatformTests(CollectionFixture fixture) : IAsyncLifetim
         // Assert
         first.Wait.ShouldBeNull();
         (await next).Wait.ShouldNotBeNull().Kind.ShouldBe(PlatformWaitKind.BeforeSession);
+    }
+
+    [Fact]
+    public async Task State_HasEveryGroupOfTheSession_WithEveryLiftersRoundsInEveryLift()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m], [110m, 70m, 130m]], groups: 2);
+        int first = lifters[0].ParticipationId;
+        (await _operator.PostAsJsonAsync(Url(meet, "withdrawals"), new ParticipantCommand(lifters[2].ParticipationId), CancellationToken.None)).EnsureSuccessStatusCode();
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        (await PostAsync(meet, "skips", new LiftCommand(first, Discipline.Squat, 2))).EnsureSuccessStatusCode();
+        (await RequestWeightAsync(meet, new RequestWeightCommand(first, Discipline.Squat, 3, 110m, Confirmed: true))).EnsureSuccessStatusCode();
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.SessionGroups.Select(g => g.GroupNumber).ShouldBe([1, 2]);
+        state.SessionGroups[0].Lifters.Select(l => (l.ParticipationId, l.LotNo, l.Withdrawn))
+            .ShouldBe([(first, 100, false), (lifters[2].ParticipationId, 102, true)]);
+        state.SessionGroups[1].Lifters.ShouldHaveSingleItem().ParticipationId.ShouldBe(lifters[1].ParticipationId);
+        PlatformSessionLifter lifter = state.SessionGroups[0].Lifters[0];
+        lifter.Name.ShouldBe(state.Table[0].Name);
+        lifter.Settings.ShouldBe(state.Table[0].Settings);
+        lifter.Lifts.Select(l => l.Discipline).ShouldBe([Discipline.Squat, Discipline.Bench, Discipline.Deadlift]);
+        lifter.Lifts[0].Attempts.ShouldBe([new PlatformAttemptCell(1, 100m, true), new PlatformAttemptCell(2, null, null, Skipped: true), new PlatformAttemptCell(3, 110m, null)]);
+        lifter.Lifts[1].Attempts.ShouldBe([new PlatformAttemptCell(1, 60m, null), new PlatformAttemptCell(2, null, null), new PlatformAttemptCell(3, null, null)]);
+    }
+
+    [Fact]
+    public async Task State_LeavesOutAGroupOfAnotherSession()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [80m, 50m, 100m]], groups: 2);
+        await MoveSecondGroupToItsOwnSessionAsync(meet);
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.SessionGroups.ShouldHaveSingleItem().Lifters.ShouldHaveSingleItem().ParticipationId.ShouldBe(lifters[0].ParticipationId);
+    }
+
+    [Fact]
+    public async Task State_HasNoSessionGroups_OnceThePlatformIsFinished()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        await MarkTimesAsync(meet, 9);
+
+        // Act
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        state.Position.ShouldBeNull();
+        state.SessionGroups.ShouldBeEmpty();
     }
 
     private static string Url(string meet, string action) => $"/meets/{meet}/platforms/1/{action}";

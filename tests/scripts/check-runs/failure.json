@@ -1,0 +1,27 @@
+{
+  "total_count": 1,
+  "check_runs": [
+    {
+      "id": 164082294186,
+      "name": "Unresolved review",
+      "head_sha": "4c732c66941a48d99a73108d24bb7af1868d2a90",
+      "html_url": "https://github.com/python/cpython/actions/runs/52993667536/job/164082294186",
+      "status": "completed",
+      "conclusion": "failure",
+      "started_at": "2026-12-31T15:48:18Z",
+      "completed_at": "2026-12-31T15:48:24Z",
+      "output": {
+        "title": null,
+        "summary": null,
+        "text": null,
+        "annotations_count": 1,
+        "annotations_url": "https://api.github.com/repos/python/cpython/check-runs/164082294186/annotations"
+      },
+      "app": {
+        "id": 15368,
+        "slug": "github-actions",
+        "name": "GitHub Actions"
+      }
+    }
+  ]
+}

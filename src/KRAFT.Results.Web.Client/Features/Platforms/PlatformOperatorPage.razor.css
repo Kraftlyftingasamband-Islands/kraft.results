@@ -34,9 +34,10 @@
     opacity: 0.45;
 }
 
-.op-root--off button,
+/* "Prenta röð" prints in the browser, so it stays on. */
+.op-root--off button:not(.op-print-button),
 .op-root--off input,
-.op-root[data-circuit-off] button,
+.op-root[data-circuit-off] button:not(.op-print-button),
 .op-root[data-circuit-off] input {
     pointer-events: none;
 }
@@ -431,6 +432,37 @@ kbd {
     box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
+.op-undo {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.op-undo:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.op-undo-label {
+    display: flex;
+    min-width: 0;
+    white-space: pre;
+}
+
+.op-undo-label > * {
+    flex: none;
+}
+
+.op-undo-label > .op-undo-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.op-undo kbd {
+    flex: none;
+}
+
 .op-btn--danger {
     background: var(--color-danger-dark);
 }
@@ -648,8 +680,15 @@ kbd {
     text-align: start;
 }
 
+/* Chromium repeats the headings on a following page only when they may not be split. */
+.op-print thead,
+.op-print tr {
+    break-inside: avoid;
+}
+
 .op-print .op-box {
-    width: 18mm;
+    width: 24mm;
+    white-space: nowrap;
 }
 
 @container (max-width: 52rem) {
@@ -702,6 +741,7 @@ kbd {
         padding: 0.9rem 1.1rem;
     }
 
+    .op-header kbd,
     .op-actions kbd,
     .op-next kbd,
     .op-edit kbd {

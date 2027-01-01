@@ -1,4 +1,5 @@
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations;
 using KRAFT.Results.WebApi.Features.Platforms.Live;

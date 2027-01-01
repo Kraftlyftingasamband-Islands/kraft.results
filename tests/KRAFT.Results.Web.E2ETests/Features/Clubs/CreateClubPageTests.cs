@@ -18,7 +18,7 @@ public class CreateClubPageTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams/create");
 
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt félag" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -37,7 +37,7 @@ public class CreateClubPageTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams/create");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams/create");
 
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Nýtt félag" });
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -66,7 +66,7 @@ public class CreateClubPageTests(PlaywrightFixture fixture)
         await _fixture.LoginAsync(page);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams");
 
         ILocator createTeamLink = page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Stofna félag" });
         await Expect(createTeamLink).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -84,7 +84,7 @@ public class CreateClubPageTests(PlaywrightFixture fixture)
 
         await _fixture.LoginAsync(page);
 
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams");
 
         ILocator createTeamLink = page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Stofna félag" });
         await Expect(createTeamLink).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });

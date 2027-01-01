@@ -39,12 +39,16 @@
     }
     else
     {
+        UndoLabel undo = OperatorText.Undo(_state.Undo);
         <div class="op-header">
             <h2>@OperatorText.LiftName(position.Discipline), @position.Round. umferð</h2>
             <span class="op-muted">Pallur @_state.PlatformNumber, holl @position.GroupNumber</span>
             <span class="op-spacer"></span>
-            <button type="button" class="op-btn op-btn--quiet" disabled="@(Offline || _busy)" @onclick="UndoAsync">Afturkalla <kbd>Ctrl Z</kbd></button>
-            <button type="button" class="op-btn op-btn--quiet" @onclick="Print">Prenta röð</button>
+            <button type="button" class="op-btn op-btn--quiet op-undo" title="@undo" disabled="@(Offline || _busy || ActionToUndo is null)" @onclick="UndoAsync">
+                <span class="op-undo-label"><span>@undo.Before</span><span class="op-undo-name">@undo.Name</span><span>@undo.After</span></span> <kbd>Ctrl Z</kbd>
+            </button>
+            @* PrintSheets listens for the press in the browser, so it prints while the server cannot be reached. *@
+            <button type="button" class="op-btn op-btn--quiet op-print-button" @ref="_printButton">Prenta röð</button>
         </div>
 
         @if (_error is not null)
@@ -90,7 +94,7 @@
                     }
                     else
                     {
-                        <p class="op-muted">Enginn keppandi með þyngd í þessari umferð. Skráðu opnun þeirra sem vantar hana.</p>
+                        <p class="op-muted">Enginn keppandi með þyngd í þessari umferð. Skráðu @(position.Round == 1 ? "opnun" : "þyngd") þeirra sem vantar hana.</p>
                     }
                 </section>
 
@@ -100,7 +104,7 @@
                     <section @key="key" class="op-card op-next" aria-label="Næsta þyngd">
                         <div>
                             <b>@pending.Name</b>
-                            <div class="op-muted op-sm">@pending.Round. tilraun, @DisplayFormat.Weight(pending.LastWeight) var @(pending.LastGood ? "gild" : "ógild")</div>
+                            <div class="op-muted op-sm">@OperatorText.LastRound(pending)</div>
                         </div>
                         <span class="op-next-clock">@DisplayFormat.Countdown(NextWeightRemaining(pending))</span>
                         <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="Næsta þyngd @pending.Name"
@@ -115,11 +119,12 @@
 
                 @foreach (MissingOpener missing in _state.MissingOpeners)
                 {
-                    string key = WeightKey(missing.ParticipationId, position.Discipline, 1);
-                    <section @key="key" class="op-card op-next" aria-label="Vantar opnun">
-                        <div><b>@missing.Name</b>: vantar opnun</div>
+                    string key = WeightKey(missing.ParticipationId, position.Discipline, missing.Round);
+                    bool opener = missing.Round == 1;
+                    <section @key="key" class="op-card op-next" aria-label="@(opener ? "Vantar opnun" : "Vantar þyngd")">
+                        <div><b>@missing.Name</b>: @(opener ? "vantar opnun" : $"vantar þyngd í {missing.Round}. tilraun")</div>
                         <span></span>
-                        <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="Opnun @missing.Name"
+                        <input class="op-input" inputmode="decimal" autocomplete="off" data-weight="@key" aria-label="@(opener ? "Opnun" : "Þyngd") @missing.Name"
                                value="@WeightText(key, null)" @oninput="e => Type(key, e.Value)" disabled="@Offline" />
                         <button type="button" class="op-btn" disabled="@(Offline || _busy)" @onclick="() => SaveWeightAsync(key, null)">@SaveLabel(key) <kbd>Enter</kbd></button>
                         @if (_warnings.TryGetValue(key, out string? warning))
@@ -374,7 +379,7 @@
                                 </select>
                             </label>
                         }
-                        <label>Hæð<input class="op-input" inputmode="numeric" value="@_rack.Height" @oninput="e => _rack.Height = e.Value?.ToString()" /></label>
+                        <label>Hæð<input class="op-input" inputmode="numeric" @bind="_rack.Height" @bind:event="oninput" /></label>
                         @if (rackLift == Discipline.Squat)
                         {
                             <div class="op-dialog-pos">
@@ -384,8 +389,8 @@
                         }
                         else
                         {
-                            <label>Öryggi<input class="op-input" inputmode="numeric" value="@_rack.Safety" @oninput="e => _rack.Safety = e.Value?.ToString()" /></label>
-                            <label>Blokkir<input class="op-input" inputmode="numeric" value="@_rack.Blocks" @oninput="e => _rack.Blocks = e.Value?.ToString()" /></label>
+                            <label>Öryggi<input class="op-input" inputmode="numeric" @bind="_rack.Safety" @bind:event="oninput" /></label>
+                            <label>Blokkir<input class="op-input" inputmode="numeric" @bind="_rack.Blocks" @bind:event="oninput" /></label>
                             <div class="op-dialog-off">
                                 <span aria-hidden="true">Ályfting</span>
                                 <div class="op-off-choice" role="radiogroup" aria-label="Ályfting">
@@ -423,33 +428,52 @@
         }
     </dialog>
 
-    @if (_state?.Position is PlatformPosition printed)
+    @if (_refusal is null && _state?.Position is PlatformPosition printed)
     {
-        <PrintSheets @ref="_printSheets" Orientation="PaperOrientation.Portrait" MarginMillimetres="15">
-            <section class="op-print" aria-hidden="true">
-                <h1>@_state.MeetTitle</h1>
-                <p>Pallur @_state.PlatformNumber, holl @printed.GroupNumber · @OperatorText.LiftName(printed.Discipline)</p>
-                <table>
-                    <thead>
-                        <tr><th>Nr.</th><th>Nafn</th><th>Þyngd</th><th>Statíf</th><th>@OperatorText.SecondSettingHeading(printed.Discipline)</th><th>1.</th><th>2.</th><th>3.</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (PlatformTableRow row in OperatorText.PrintOrder(_state.Table))
-                        {
+        <PrintSheets Button="() => _printButton" Orientation="PaperOrientation.Portrait" MarginMillimetres="15">
+            @foreach ((Discipline lift, PlatformSessionGroup group) in OperatorText.Sheets(_state.SessionGroups, _state.Lifts, printed))
+            {
+                bool hasRack = lift != Discipline.Deadlift;
+                <section @key="(lift, group.GroupNumber)" class="op-print" aria-hidden="true">
+                    <h1>@_state.MeetTitle</h1>
+                    <p>Pallur @_state.PlatformNumber, holl @group.GroupNumber · @OperatorText.LiftName(lift)</p>
+                    <p>Staðan @DisplayFormat.Date(_state.ServerNow) kl. @DisplayFormat.Time(_state.ServerNow)</p>
+                    <table>
+                        <thead>
                             <tr>
-                                <td>@OperatorText.Lot(row.LotNo)</td>
-                                <td>@row.Name</td>
-                                <td>@(row.Attempts[0].Weight is decimal opener ? DisplayFormat.Weight(opener) : string.Empty)</td>
-                                <td>@OperatorText.RackHeight(row.Settings, printed.Discipline)</td>
-                                <td>@OperatorText.SecondSetting(row.Settings, printed.Discipline)</td>
-                                <td class="op-box"></td>
-                                <td class="op-box"></td>
-                                <td class="op-box"></td>
+                                <th>Nr.</th>
+                                <th>Nafn</th>
+                                @if (hasRack)
+                                {
+                                    <th>Statíf</th>
+                                    <th>@OperatorText.SecondSettingHeading(lift)</th>
+                                }
+                                <th>1.</th>
+                                <th>2.</th>
+                                <th>3.</th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
-            </section>
+                        </thead>
+                        <tbody>
+                            @foreach (PlatformSessionLifter lifter in OperatorText.PrintOrder(group.Lifters, lift))
+                            {
+                                <tr>
+                                    <td>@OperatorText.Lot(lifter.LotNo)</td>
+                                    <td>@lifter.Name@(lifter.Withdrawn ? " hætt" : null)</td>
+                                    @if (hasRack)
+                                    {
+                                        <td>@OperatorText.RackHeight(lifter.Settings, lift)</td>
+                                        <td>@OperatorText.SecondSetting(lifter.Settings, lift)</td>
+                                    }
+                                    @foreach (PlatformAttemptCell cell in OperatorText.Rounds(lifter, lift))
+                                    {
+                                        <td class="op-box">@OperatorText.Box(cell)</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+            }
         </PrintSheets>
     }
 </div>

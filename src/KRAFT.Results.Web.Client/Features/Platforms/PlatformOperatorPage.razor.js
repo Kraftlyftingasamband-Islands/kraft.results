@@ -152,9 +152,9 @@ export function focusCell(key) {
     }
 }
 
-// Focuses the first next-weight field of a lifter, whose key starts with the participation id.
-export function focusWeight(prefix) {
-    const field = document.querySelector(`input[data-weight^="${prefix}"]`);
+// Focuses and selects the next-weight field of a key, on the pending or the missing card.
+export function focusWeight(key) {
+    const field = document.querySelector(`input[data-weight="${key}"]:not([data-table-weight])`);
     if (field) {
         field.focus();
         field.select();

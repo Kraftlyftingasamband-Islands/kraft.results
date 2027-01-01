@@ -272,7 +272,7 @@ public sealed class LiftingOrderTests
         // Arrange
         OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B")];
         OrderRequest[] requests = [Opener(1, 100m), Opener(2, 110m)];
-        OrderActions actions = OrderActions.None with { Skips = [new OrderSkip(1, Discipline.Squat, 1, 100m)] };
+        OrderActions actions = OrderActions.None with { Skips = [new OrderSkip(1, Discipline.Squat, 1, 100m, Noon)] };
 
         // Act
         PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [Judged(2, 1, 110m, good: true)], requests, locked: null, actions);
@@ -342,6 +342,146 @@ public sealed class LiftingOrderTests
         // Assert
         order.Round.Select(e => e.Lifter.ParticipationId).ShouldBe([3, 1, 2]);
     }
+
+    [Fact]
+    public void ListsASkippedRoundAmongPendingWeights_WithTheSkippedWeightAsTheGivenOne()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B")];
+        OrderRequest[] requests = [Opener(1, 100m), Opener(2, 110m)];
+        OrderActions actions = OrderActions.None with { Skips = [Skipped(1, 1, 100m)] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [], requests, locked: null, actions);
+
+        // Assert
+        PendingWeight pending = order.PendingWeights.ShouldHaveSingleItem();
+        pending.ShouldSatisfyAllConditions(
+            p => p.Lifter.ParticipationId.ShouldBe(1),
+            p => p.Round.ShouldBe((short)2),
+            p => p.LastWeight.ShouldBe(100m),
+            p => p.LastGood.ShouldBeNull(),
+            p => p.GivenWeight.ShouldBe(100m),
+            p => p.MarkedAt.ShouldBe(Noon));
+    }
+
+    [Fact]
+    public void OrdersPendingWeights_ByTheTimeOfTheMarkOrSkip_ThenByParticipation()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B"), new(3, 10, 3, "C"), new(4, 10, 4, "D")];
+        OrderAttempt[] attempts =
+        [
+            new(2, Discipline.Squat, 1, 100m, true, Noon.AddSeconds(20)),
+            new(4, Discipline.Squat, 1, 100m, true, Noon),
+        ];
+        OrderActions actions = OrderActions.None with
+        {
+            Skips = [Skipped(1, 1, 100m, Noon.AddSeconds(30)), Skipped(3, 1, 100m, Noon)],
+        };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, attempts, [], locked: null, actions);
+
+        // Assert
+        order.PendingWeights.Select(p => p.Lifter.ParticipationId).ShouldBe([3, 4, 2, 1]);
+    }
+
+    [Fact]
+    public void LeavesThePendingWeightEmpty_WhenTheSkippedRoundHadNoWeight()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B")];
+        OrderActions actions = OrderActions.None with { Skips = [Skipped(1, 1, weight: null)] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [], [Opener(2, 110m)], locked: null, actions);
+
+        // Assert
+        PendingWeight pending = order.PendingWeights.ShouldHaveSingleItem();
+        pending.LastWeight.ShouldBeNull();
+        pending.GivenWeight.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ListsNoPendingWeight_AfterASkipInRoundThree()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B")];
+        OrderAttempt[] attempts = [Judged(1, 1, 100m, good: true), Judged(1, 2, 105m, good: true)];
+        OrderActions actions = OrderActions.None with { Skips = [Skipped(1, 3, 107.5m)] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, attempts, [], locked: null, actions);
+
+        // Assert
+        order.PendingWeights.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ListsNoPendingWeightAfterASkip_OnceTheNextRoundHasAWeight()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A")];
+        OrderRequest[] requests = [Opener(1, 100m), new(1, Discipline.Squat, 2, 105m)];
+        OrderActions actions = OrderActions.None with { Skips = [Skipped(1, 1, 100m)] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [], requests, locked: null, actions);
+
+        // Assert
+        order.PendingWeights.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void CountsTheAttempt_WhenARoundHasBothAnAttemptAndASkip()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A")];
+        OrderActions actions = OrderActions.None with { Skips = [Skipped(1, 1, 90m, Noon.AddMinutes(1))] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [Judged(1, 1, 100m, good: true)], [], locked: null, actions);
+
+        // Assert
+        PendingWeight pending = order.PendingWeights.ShouldHaveSingleItem();
+        pending.LastWeight.ShouldBe(100m);
+        pending.LastGood.ShouldBe(true);
+        pending.MarkedAt.ShouldBe(Noon);
+    }
+
+    [Fact]
+    public void ListsALifterWithoutAWeightWhoIsDue_AmongTheMissingOnesOnly()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A")];
+        OrderActions actions = OrderActions.None with { Skips = [Skipped(1, 1, weight: null)] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [], [], locked: null, actions);
+
+        // Assert
+        order.Position!.Round.ShouldBe((short)2);
+        order.MissingOpeners.ShouldHaveSingleItem().ParticipationId.ShouldBe(1);
+        order.PendingWeights.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ListsALifterSkippedInTheCurrentRound_AsMissingAWeightForTheNext()
+    {
+        // Arrange
+        OrderLifter[] lifters = [new(1, 10, 1, "A"), new(2, 10, 2, "B")];
+        OrderActions actions = OrderActions.None with { Skips = [Skipped(1, 1, 100m)] };
+
+        // Act
+        PlatformOrder order = LiftingOrder.Build([GroupOne], Powerlifting, lifters, [], [Opener(1, 100m), Opener(2, 110m)], locked: null, actions);
+
+        // Assert
+        order.NextRound.Select(e => (e.Lifter.ParticipationId, e.Weight)).ShouldBe([(1, null)]);
+    }
+
+    private static OrderSkip Skipped(int participationId, short round, decimal? weight, DateTime? at = null) =>
+        new(participationId, Discipline.Squat, round, weight, at ?? Noon);
 
     private static OrderRequest Opener(int participationId, decimal weight, Discipline discipline = Discipline.Squat) =>
         new(participationId, discipline, 1, weight);

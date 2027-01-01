@@ -533,7 +533,7 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         // Act
         await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 1, LateSessionTestApi.Today(12, 40));
         MeetSchedule late = await ReadScheduleAsync(_operator, meet);
-        (await _operator.PostAsync($"/meets/{meet}/platforms/1/undo", null, CancellationToken.None)).EnsureSuccessStatusCode();
+        (await LivePlatformTestApi.UndoAsync(_operator, meet)).EnsureSuccessStatusCode();
         MeetSchedule undone = await ReadScheduleAsync(_operator, meet);
 
         // Assert

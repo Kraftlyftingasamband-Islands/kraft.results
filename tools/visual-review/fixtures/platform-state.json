@@ -65,40 +65,6 @@
       }
     },
     {
-      "participationId": 1013,
-      "name": "Jökull Pálsson",
-      "lotNo": 13,
-      "weight": 210,
-      "isWeightGiven": false,
-      "settings": {
-        "squatRackHeight": 11,
-        "squatRackPosition": 0,
-        "squatNote": null,
-        "benchRackHeight": null,
-        "benchSafetyHeight": null,
-        "benchBlocksCm": null,
-        "benchNote": null,
-        "benchLiftOff": true
-      }
-    },
-    {
-      "participationId": 1005,
-      "name": "Kjartan Orri Bjarkason",
-      "lotNo": 5,
-      "weight": 215,
-      "isWeightGiven": false,
-      "settings": {
-        "squatRackHeight": 15,
-        "squatRackPosition": 3,
-        "squatNote": null,
-        "benchRackHeight": null,
-        "benchSafetyHeight": null,
-        "benchBlocksCm": null,
-        "benchNote": null,
-        "benchLiftOff": true
-      }
-    },
-    {
       "participationId": 1009,
       "name": "Logi Sverrisson",
       "lotNo": 9,
@@ -126,9 +92,20 @@
       "participationId": 1011,
       "name": "Dagur Elíasson",
       "weight": null
+    },
+    {
+      "participationId": 1013,
+      "name": "Jökull Pálsson",
+      "weight": null
     }
   ],
-  "missingOpeners": [],
+  "missingOpeners": [
+    {
+      "participationId": 1005,
+      "name": "Kjartan Orri Bjarkason",
+      "round": 2
+    }
+  ],
   "pendingWeights": [
     {
       "participationId": 1011,
@@ -138,6 +115,16 @@
       "lastWeight": 190,
       "lastGood": false,
       "givenWeight": 190,
+      "markedAt": "__MARKED__"
+    },
+    {
+      "participationId": 1013,
+      "name": "Jökull Pálsson",
+      "discipline": 1,
+      "round": 3,
+      "lastWeight": 210,
+      "lastGood": null,
+      "givenWeight": 210,
       "markedAt": "__MARKED__"
     }
   ],
@@ -421,8 +408,9 @@
         },
         {
           "round": 2,
-          "weight": 210,
-          "good": null
+          "weight": null,
+          "good": null,
+          "skipped": true
         },
         {
           "round": 3,
@@ -467,12 +455,13 @@
       "attempts": [
         {
           "round": 1,
-          "weight": 207.5,
-          "good": true
+          "weight": null,
+          "good": null,
+          "skipped": true
         },
         {
           "round": 2,
-          "weight": 215,
+          "weight": null,
           "good": null
         },
         {
@@ -492,14 +481,7 @@
         "benchLiftOff": true
       },
       "withdrawn": false,
-      "marked": [
-        {
-          "discipline": 1,
-          "round": 1,
-          "weight": 207.5,
-          "good": true
-        }
-      ],
+      "marked": [],
       "openers": [
         {
           "discipline": 2,
@@ -569,5 +551,960 @@
     2,
     3
   ],
-  "serverNow": "__NOW__"
+  "serverNow": "__NOW__",
+  "undo": {
+    "platformActionId": 41,
+    "kind": 2,
+    "name": "Birkir Hauksson",
+    "round": 2,
+    "weight": null,
+    "good": null
+  },
+  "sessionGroups": [
+    {
+      "groupNumber": 1,
+      "lifters": [
+        {
+          "participationId": 1004,
+          "lotNo": 4,
+          "name": "Andri Steinarsson",
+          "settings": {
+            "squatRackHeight": 10,
+            "squatRackPosition": 0,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 175,
+                  "good": true
+                },
+                {
+                  "round": 2,
+                  "weight": 182.5,
+                  "good": true
+                },
+                {
+                  "round": 3,
+                  "weight": 187.5,
+                  "good": null
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 105.0,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 200.0,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "participationId": 1011,
+          "lotNo": 11,
+          "name": "Dagur Elíasson",
+          "settings": {
+            "squatRackHeight": 13,
+            "squatRackPosition": 0,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 180,
+                  "good": true
+                },
+                {
+                  "round": 2,
+                  "weight": 190,
+                  "good": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 107.5,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 207.5,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "participationId": 1002,
+          "lotNo": 2,
+          "name": "Birkir Hauksson",
+          "settings": {
+            "squatRackHeight": 14,
+            "squatRackPosition": 0,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 190,
+                  "good": true
+                },
+                {
+                  "round": 2,
+                  "weight": 200,
+                  "good": null
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 115.0,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 217.5,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "participationId": 1007,
+          "lotNo": 7,
+          "name": "Fannar Gíslason",
+          "settings": {
+            "squatRackHeight": 12,
+            "squatRackPosition": 2,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 202.5,
+                  "good": false
+                },
+                {
+                  "round": 2,
+                  "weight": 202.5,
+                  "good": null
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 122.5,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 232.5,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "participationId": 1001,
+          "lotNo": 1,
+          "name": "Hákon Leifsson",
+          "settings": {
+            "squatRackHeight": 16,
+            "squatRackPosition": 1,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 197.5,
+                  "good": true
+                },
+                {
+                  "round": 2,
+                  "weight": 205,
+                  "good": null
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 117.5,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 227.5,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "participationId": 1013,
+          "lotNo": 13,
+          "name": "Jökull Pálsson",
+          "settings": {
+            "squatRackHeight": 11,
+            "squatRackPosition": 0,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 200,
+                  "good": true
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": true
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 120.0,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 230.0,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "participationId": 1005,
+          "lotNo": 5,
+          "name": "Kjartan Orri Bjarkason",
+          "settings": {
+            "squatRackHeight": 15,
+            "squatRackPosition": 3,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": null,
+                  "good": null,
+                  "skipped": true
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 125.0,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 237.5,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "participationId": 1009,
+          "lotNo": 9,
+          "name": "Logi Sverrisson",
+          "settings": {
+            "squatRackHeight": null,
+            "squatRackPosition": null,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 212.5,
+                  "good": true
+                },
+                {
+                  "round": 2,
+                  "weight": 220.25,
+                  "good": null
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 127.5,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 245.0,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "groupNumber": 2,
+      "lifters": [
+        {
+          "participationId": 3001,
+          "lotNo": 21,
+          "name": "Hekla Skissudóttir",
+          "settings": {
+            "squatRackHeight": 10,
+            "squatRackPosition": 0,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 90,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 55,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 105,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "participationId": 3002,
+          "lotNo": 23,
+          "name": "Logi Mátason",
+          "settings": {
+            "squatRackHeight": 10,
+            "squatRackPosition": 0,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 165.25,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 110,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 190,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "participationId": 3003,
+          "lotNo": 26,
+          "name": "Sif Reyndar",
+          "settings": {
+            "squatRackHeight": 10,
+            "squatRackPosition": 0,
+            "squatNote": null,
+            "benchRackHeight": null,
+            "benchSafetyHeight": null,
+            "benchBlocksCm": null,
+            "benchNote": null,
+            "benchLiftOff": true
+          },
+          "withdrawn": false,
+          "lifts": [
+            {
+              "discipline": 1,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 2,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 60,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            },
+            {
+              "discipline": 3,
+              "attempts": [
+                {
+                  "round": 1,
+                  "weight": 110,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 2,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                },
+                {
+                  "round": 3,
+                  "weight": null,
+                  "good": null,
+                  "skipped": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

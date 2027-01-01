@@ -18,6 +18,7 @@ using KRAFT.Results.WebApi.IntegrationTests.Features.Nominations;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -1263,6 +1264,75 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task Skip_ThenSavingThePendingWeight_OrdersTheNextRoundByIt()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+        PendingNextWeight pending = (await ReadAsync(meet)).PendingWeights.ShouldHaveSingleItem();
+
+        // Act
+        (await RequestWeightAsync(meet, new RequestWeightCommand(pending.ParticipationId, pending.Discipline, pending.Round, 125m))).EnsureSuccessStatusCode();
+        (await MarkAsync(meet, await ReadAsync(meet), good: true)).EnsureSuccessStatusCode();
+        PlatformState second = await ReadAsync(meet);
+
+        // Assert
+        second.Position!.Round.ShouldBe((short)2);
+        second.Current!.ParticipationId.ShouldBe(lifters[1].ParticipationId);
+        second.Next.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+            n => n.ParticipationId.ShouldBe(lifters[0].ParticipationId),
+            n => n.Weight.ShouldBe(125m));
+    }
+
+    [Fact]
+    public async Task RequestWeight_SavesAWeightLighterThanTheSkippedOne_WithoutAWarning()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await RequestWeightAsync(meet, new RequestWeightCommand(lifters[0].ParticipationId, Discipline.Squat, 2, 95m));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Skip_ThenSavingTheMissingWeight_MakesTheLifterCurrent()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[]], groups: 1);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+        PlatformState skipped = await ReadAsync(meet);
+        MissingOpener missing = skipped.MissingOpeners.ShouldHaveSingleItem();
+
+        // Act
+        (await RequestWeightAsync(meet, new RequestWeightCommand(missing.ParticipationId, Discipline.Squat, missing.Round, 100m))).EnsureSuccessStatusCode();
+        PlatformState saved = await ReadAsync(meet);
+
+        // Assert
+        skipped.PendingWeights.ShouldBeEmpty();
+        missing.Round.ShouldBe((short)2);
+        saved.Current.ShouldNotBeNull().ParticipationId.ShouldBe(lifters[0].ParticipationId);
+    }
+
+    [Fact]
+    public async Task Undo_OfASkip_ClosesThePendingWeight()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+        (await ReadAsync(meet)).PendingWeights.ShouldHaveSingleItem();
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+
+        // Assert
+        (await ReadAsync(meet)).PendingWeights.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Undo_OfAWithdrawalAndAResumption_TakesBackEach()
     {
         // Arrange
@@ -1532,6 +1602,179 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!.Code.ShouldBe(ErrorCodes.PlatformsNothingToUndo);
     }
 
+    [Theory]
+    [InlineData(PlatformActionKind.Mark, 1, 100.0, false)]
+    [InlineData(PlatformActionKind.Weight, 1, 102.5, null)]
+    [InlineData(PlatformActionKind.BarReady, 1, null, null)]
+    [InlineData(PlatformActionKind.LiftStarted, 1, null, null)]
+    [InlineData(PlatformActionKind.Skip, 1, null, null)]
+    [InlineData(PlatformActionKind.Withdraw, null, null, null)]
+    [InlineData(PlatformActionKind.Resume, null, null, null)]
+    [InlineData(PlatformActionKind.ExtraAttempt, 1, null, null)]
+    [InlineData(PlatformActionKind.CorrectAttempt, 1, 105.0, true)]
+    [InlineData(PlatformActionKind.CorrectRack, null, null, null)]
+    public async Task State_HasTheNewestAction_AsTheOneToUndo(PlatformActionKind kind, int? round, double? weight, bool? good)
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        string name = (await ReadAsync(meet)).Current.ShouldNotBeNull().Name;
+
+        // Act
+        (await ActAsync(meet, kind)).EnsureSuccessStatusCode();
+        PlatformState state = await ReadAsync(meet);
+
+        // Assert
+        PlatformAction newest = (await ActionsAsync(lifters[0].ParticipationId))[^1];
+        state.Undo.ShouldBe(new PlatformUndoAction(newest.PlatformActionId, kind, name, (short?)round, (decimal?)weight, good));
+    }
+
+    [Fact]
+    public async Task State_HasNoActionToUndo_BeforeTheFirstAndAfterTheLastIsUndone()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        PlatformState before = await ReadAsync(meet);
+        (await ActAsync(meet, PlatformActionKind.BarReady)).EnsureSuccessStatusCode();
+
+        // Act
+        (await UndoAsync(meet)).EnsureSuccessStatusCode();
+        PlatformState after = await ReadAsync(meet);
+
+        // Assert
+        before.Undo.ShouldBeNull();
+        after.Undo.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task State_HasNoActionToUndo_WhenTheOnlyOneCannotBeUndone()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]], groups: 1);
+        (await ActAsync(meet, PlatformActionKind.Weight)).EnsureSuccessStatusCode();
+        PlatformUndoAction? before = (await ReadAsync(meet)).Undo;
+
+        // Act
+        (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[0].Slug], null), CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // Assert
+        before.ShouldNotBeNull();
+        (await ReadAsync(meet)).Undo.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task State_HasNoActionToUndo_OnTheDayAfterItWasMade()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        DateOnly today = NominationTestApi.Today;
+        await PreparationTestApi.MoveMeetAsync(_admin, meet, today, today.AddDays(1));
+        (await ActAsync(meet, PlatformActionKind.Weight)).EnsureSuccessStatusCode();
+        await using WebApplicationFactory<Program> factory = LateSessionTestApi.FactoryAt(fixture, LateSessionTestApi.Today(0, 0).AddDays(1));
+        using HttpClient tomorrow = factory.CreateClient();
+
+        // Act
+        PlatformState onTheDay = await ReadAsync(meet);
+        PlatformState dayAfter = (await tomorrow.GetFromJsonAsync<PlatformState>(Url(meet, string.Empty), CancellationToken.None))!;
+
+        // Assert
+        onTheDay.Undo.ShouldNotBeNull();
+        dayAfter.Undo.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Undo_RefusesAnOlderAction_AndChangesNothing()
+    {
+        // Arrange
+        (string meet, List<Lifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await ActAsync(meet, PlatformActionKind.Weight)).EnsureSuccessStatusCode();
+        int older = (await ReadAsync(meet)).Undo.ShouldNotBeNull().PlatformActionId;
+        (await ActAsync(meet, PlatformActionKind.BarReady)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await UndoAsync(meet, older);
+
+        // Assert
+        await ShouldRefuseUndoAsync(response, ErrorCodes.PlatformsUndoNotNewest);
+        PlatformState state = await ReadAsync(meet);
+        state.Current!.Weight.ShouldBe(102.5m);
+        state.Clock.ShouldNotBeNull();
+        (await ActionsAsync(lifters[0].ParticipationId)).ShouldAllBe(a => a.UndoneAt == null);
+    }
+
+    [Fact]
+    public async Task Undo_RefusesAnActionAlreadyUndone_AndKeepsTheOneBefore()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await ActAsync(meet, PlatformActionKind.Weight)).EnsureSuccessStatusCode();
+        (await ActAsync(meet, PlatformActionKind.BarReady)).EnsureSuccessStatusCode();
+        int newest = (await ReadAsync(meet)).Undo.ShouldNotBeNull().PlatformActionId;
+        (await UndoAsync(meet, newest)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await UndoAsync(meet, newest);
+
+        // Assert
+        await ShouldRefuseUndoAsync(response, ErrorCodes.PlatformsUndoNotNewest);
+        PlatformState state = await ReadAsync(meet);
+        state.Current!.Weight.ShouldBe(102.5m);
+        state.Undo.ShouldNotBeNull().Kind.ShouldBe(PlatformActionKind.Weight);
+    }
+
+    [Fact]
+    public async Task Undo_TakesBackTheOneBefore_WithTheIdOfTheNewState()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await ActAsync(meet, PlatformActionKind.Weight)).EnsureSuccessStatusCode();
+        (await ActAsync(meet, PlatformActionKind.BarReady)).EnsureSuccessStatusCode();
+        (await UndoAsync(meet, (await ReadAsync(meet)).Undo.ShouldNotBeNull().PlatformActionId)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await UndoAsync(meet, (await ReadAsync(meet)).Undo.ShouldNotBeNull().PlatformActionId);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(meet)).Current!.Weight.ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task Undo_SaysNothingIsLeft_ForTheIdOfTheLastActionUndone()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await ActAsync(meet, PlatformActionKind.BarReady)).EnsureSuccessStatusCode();
+        int only = (await ReadAsync(meet)).Undo.ShouldNotBeNull().PlatformActionId;
+        (await UndoAsync(meet, only)).EnsureSuccessStatusCode();
+
+        // Act
+        HttpResponseMessage response = await UndoAsync(meet, only);
+
+        // Assert
+        await ShouldRefuseUndoAsync(response, ErrorCodes.PlatformsNothingToUndo);
+    }
+
+    [Fact]
+    public async Task Undo_WithoutABody_IsRefused_AndChangesNothing()
+    {
+        // Arrange
+        (string meet, _) = await RunningMeetAsync([[100m, 60m, 120m]], groups: 1);
+        (await ActAsync(meet, PlatformActionKind.BarReady)).EnsureSuccessStatusCode();
+
+        // In Development, which the tests run in, the framework throws on a missing body instead of answering 400.
+        await using WebApplicationFactory<Program> factory = fixture.Factory!.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false)));
+        using HttpClient client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = _operator.DefaultRequestHeaders.Authorization;
+
+        // Act
+        HttpResponseMessage response = await client.PostAsJsonAsync<UndoCommand?>(Url(meet, "undo"), null, CancellationToken.None);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadAsync(meet)).Clock.ShouldNotBeNull();
+    }
+
     private static string Url(string meet, string action) => $"/meets/{meet}/platforms/1/{action}";
 
     private static LiftCommand Slot(PlatformState state) =>
@@ -1545,8 +1788,52 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         error.Description.ShouldBe(message);
     }
 
-    private Task<HttpResponseMessage> UndoAsync(string meet) =>
-        _operator.PostAsync(Url(meet, "undo"), null, CancellationToken.None);
+    private static async Task ShouldRefuseUndoAsync(HttpResponseMessage response, string code)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await response.Content.ReadFromJsonAsync<ErrorResponse>(CancellationToken.None))!.Code.ShouldBe(code);
+    }
+
+    private Task<HttpResponseMessage> UndoAsync(string meet) => LivePlatformTestApi.UndoAsync(_operator, meet);
+
+    private Task<HttpResponseMessage> UndoAsync(string meet, int platformActionId) => LivePlatformTestApi.UndoAsync(_operator, meet, platformActionId);
+
+    // Makes an action of the kind for the current lifter, after what the kind needs to come before it.
+    private async Task<HttpResponseMessage> ActAsync(string meet, PlatformActionKind kind)
+    {
+        LiftCommand slot = Slot(await ReadAsync(meet));
+        ParticipantCommand lifter = new(slot.ParticipationId);
+
+        switch (kind)
+        {
+            case PlatformActionKind.Mark:
+                return await PostAsync(meet, "marks", new MarkLiftCommand(slot.ParticipationId, slot.Discipline, slot.Round, Good: false));
+            case PlatformActionKind.Weight:
+                return await RequestWeightAsync(meet, new RequestWeightCommand(slot.ParticipationId, slot.Discipline, slot.Round, 102.5m));
+            case PlatformActionKind.BarReady:
+                return await PostAsync(meet, "bar-ready", slot);
+            case PlatformActionKind.LiftStarted:
+                (await PostAsync(meet, "bar-ready", slot)).EnsureSuccessStatusCode();
+                return await PostAsync(meet, "lift-started", slot);
+            case PlatformActionKind.Skip:
+                return await PostAsync(meet, "skips", slot);
+            case PlatformActionKind.Withdraw:
+                return await PostAsync(meet, "withdrawals", lifter);
+            case PlatformActionKind.Resume:
+                (await PostAsync(meet, "withdrawals", lifter)).EnsureSuccessStatusCode();
+                return await PostAsync(meet, "resumptions", lifter);
+            case PlatformActionKind.ExtraAttempt:
+                (await ActAsync(meet, PlatformActionKind.Mark)).EnsureSuccessStatusCode();
+                return await PostAsync(meet, "extra-attempts", slot);
+            case PlatformActionKind.CorrectAttempt:
+                (await ActAsync(meet, PlatformActionKind.Mark)).EnsureSuccessStatusCode();
+                return await PostAsync(meet, "corrections/attempts", new CorrectAttemptCommand(slot.ParticipationId, slot.Discipline, slot.Round, 105m, Good: true));
+            case PlatformActionKind.CorrectRack:
+                return await PostAsync(meet, "corrections/rack", new CorrectRackCommand(slot.ParticipationId, RackSettings.None with { SquatRackHeight = 12 }, RackTestApi.All));
+            default:
+                throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
+        }
+    }
 
     private Task<HttpResponseMessage> PostAsync<TCommand>(string meet, string action, TCommand command) =>
         _operator.PostAsJsonAsync(Url(meet, action), command, CancellationToken.None);
@@ -1699,7 +1986,7 @@ public sealed class LivePlatformCorrectionTests(CollectionFixture fixture) : IAs
         {
             (string slug, decimal limit) = registered[i];
             List<Opener> lifterOpeners = [.. openers[i].Select((weight, lift) => new Opener(lifts[lift], weight))];
-            (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners), CancellationToken.None)).EnsureSuccessStatusCode();
+            (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners, Confirmed: true), CancellationToken.None)).EnsureSuccessStatusCode();
         }
 
         MeetWeighIn weighIn = (await _operator.GetFromJsonAsync<MeetWeighIn>($"/meets/{meet}/preparation/weigh-in", CancellationToken.None))!;

@@ -8,7 +8,7 @@ public sealed record ProgressionPoint(
     string Meet,
     string MeetHref,
     int? Place,
-    decimal BodyWeight,
+    decimal? BodyWeight,
     decimal Squat,
     decimal Bench,
     decimal Deadlift,

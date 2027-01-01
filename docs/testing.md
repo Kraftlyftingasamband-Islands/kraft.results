@@ -1,10 +1,44 @@
 # Testing
 
-**xUnit 3 + Shouldly + Testcontainers.MsSql**. Integration tests only — they hit a real SQL Server container.
+**xUnit 3 + Shouldly + Testcontainers.MsSql**. Integration tests only — they hit a real SQL Server container. Shell scripts have [their own tests](#shell-script-tests).
 
-- `DatabaseFixture` — spins up SQL Server, runs migrations, seeds immutable infrastructure (countries, eras, weight/age categories, users/roles)
+- `SqlServerFixture` — spins up one SQL Server container for the test run
+- `CollectionFixture` — gets one migrated database per test collection, seeds base data (users/roles, a club, an athlete, age and weight categories, eras, a meet and its participations) and hands out HTTP clients
 - `IntegrationTestFactory` — `WebApplicationFactory<Program>` with test DB
 - `Builders/` — builder pattern for commands (e.g. `CreateAthleteCommandBuilder`)
+
+## Test databases
+
+Applying every migration is slow, so it happens once per test run. When a test first needs a migrated database, `SqlServerFixture` applies the migrations to an empty template database and backs it up. `SqlServerFixture.CreateMigratedDatabaseAsync()` restores a new database from that backup and returns its connection string. The database holds only what the migrations insert, no test data.
+
+- Most tests use the database of their collection, which `CollectionFixture` gets from that method and seeds with base data.
+- A test that needs a database of its own calls the method and drops the database when it finishes.
+- A test of a migration does not use the method. It starts from an empty database made with `CREATE DATABASE`, migrates to the migration before the one it tests, inserts its rows, and then applies the tested migration.
+
+Only `SqlServerFixture` and tests of migrations call `Database.MigrateAsync()`.
+
+## API hosts
+
+Starting a host is slow, so `CollectionFixture` starts at most one for each of these variants, when a test first needs it, and reuses it until the collection ends:
+
+| Signed in as | Get a client with |
+| --- | --- |
+| nobody (`Factory`) | `Factory.CreateClient()` |
+| admin | `CreateAuthorizedHttpClient()` |
+| user without admin rights | `CreateNonAdminAuthorizedHttpClient()` |
+| user without a name claim | `CreateNoNameClaimHttpClient()` |
+| admin, with record computation | `CreateAuthorizedHttpClientWithRecordComputation()`, or `CreateAuthorizedFactoryWithRecordComputation()` for the host |
+
+Every call returns a new `HttpClient`, so default headers and disposal affect only that client. The hosts themselves are shared: only the fixture disposes them, and no test may dispose or reconfigure one.
+
+A test needs a host of its own when it changes configuration or services, or when what the host keeps in memory, such as rate limiter counts, must start empty:
+
+- For the production rate limits or an unreachable database, call one of the `CreateOwnHostClientWith…` methods. Each call starts a host, which the fixture disposes.
+- For anything else, such as a clock, an interceptor or a log provider, build one with `WithWebHostBuilder` on `Factory` or on `CreateAuthorizedFactoryWithRecordComputation()`, and dispose it in the test.
+
+## SQL logging
+
+The integration tests do not log SQL. To see it, set `Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command` to `Information` in `IntegrationTestFactory.ConfigureWebHost`, or with `builder.UseSetting` in a factory made with `WithWebHostBuilder` for one test.
 
 ## Test data seeding
 
@@ -34,3 +68,45 @@ Use tracked lists (`_participations`, `_meetSlugs`, `_athleteSlugs`) populated d
 ### Reference implementation
 
 `GetRecordsTests.cs` is the canonical example of a fully migrated test — use it as the pattern for all remaining migrations.
+
+## E2E tests
+
+The tests in `tests/KRAFT.Results.Web.E2ETests` drive the running app in Chromium with Playwright.
+
+The app prerenders every page and answers clicks and keys a moment later, when the browser's circuit has connected. It then marks itself with an element matching `[data-interactive]`: the top bar, or on the venue's displays a hidden element. Prerendered and static pages, such as `/Error`, have no mark.
+
+- A test opens a page only through `InteractivePage.OpenInteractiveAsync`, and reloads it only through `InteractivePage.ReloadInteractiveAsync`. Both wait for the mark, so a test acts once and does not retry. Only tests of the state before or without the mark call Playwright's own navigation.
+- The mark says that the page answers, not that its data has loaded. A test still waits for the element it uses.
+- After an in-app navigation the mark is already there, so a test waits for an element of the new page.
+
+## Shell script tests
+
+The tests for the shell scripts in the repository root are in `tests/scripts`. Run them with `bash tests/scripts/run.sh`. They need bash, git and the standard Debian or Ubuntu tools, and neither Docker nor the network. In CI they are the `scripts` job.
+
+- `run.sh` runs every function named `test_*` in every `*.test.sh` file, each in its own bash process with `set -e`. It prints each result and exits non-zero when a test fails or there are none.
+- `helpers.sh` has the assertions and the shared setup. `create_temp_dir` makes a temporary folder that is removed after the test, and `isolate_git` keeps the machine's git settings out. A test writes nothing outside that folder.
+- `deploy.test.sh` commits the checkout's own `deploy.sh`, uncommitted changes included, to a local bare repository and runs it in a clone of that.
+- `restore-db.test.sh` runs the checkout's own `restore-db.sh` with a `.bak` file as the dump. Where the script needs a terminal, it runs under `script -qec '<command>' /dev/null` (package `bsdutils`), and the text to type is piped to `script`.
+
+### Stubs
+
+`install_stubs docker curl` copies `stubs/docker.sh` and `stubs/curl.sh` to a folder that is first on `PATH`, without the `.sh`. Every stub adds its name and arguments as one line to `$STUB_STATE/calls`, which `stub_calls curl` reads back. Files in `$STUB_STATE` decide what a stub answers:
+
+- `check-runs-<sha>`: what `curl` prints for the check runs of that commit. `answer_build_check <sha> <name>` copies it from `check-runs/<name>.json`, which holds answers captured from GitHub.
+- `curl-failure`: the exit status and error text `curl` fails with.
+- `during-curl`: commands to run while `curl` is called, for something that changes during the call.
+- `platform-running`: when it exists, `docker exec` answers that a platform is running at a meet.
+- `health-before-build`, `health-after-deploy`, `health-after-rollback`: the health `docker inspect` answers in that phase, `healthy` without the file. The phase follows from the `docker-compose up` calls recorded so far, so call `forget_stub_calls` between two deploys in one test.
+- `missing-<container>`: when it exists, `docker inspect` answers that there is no such container. A container that exists has the image id `sha256:running-<container>` and the Compose tag `host_api` or `host_web`.
+- `tag-failure`: the image name that `docker tag` fails to create.
+- `build-failure`, `up-failure`, `rollback-up-failure`: when it exists, that `docker-compose` call fails. The rollback's `up` is the one with `--no-build`.
+- `during-up`: commands to run while `docker-compose up` is called.
+- `context-endpoint`: what `docker context inspect` answers while `DOCKER_HOST` is unset, `unix:///var/run/docker.sock` without the file. A set `DOCKER_HOST` is answered as it is.
+- `context-inspect-failure`: when it exists, `docker context inspect` fails.
+- `running-<container>`: the running state `docker inspect` answers, `true` without the file.
+
+`docker exec` in `kraft-sql` always succeeds. `docker port` and `docker inspect` answer a fixed port and IP address, and `dotnet` and `ssh` only record their calls.
+
+`docker-compose -f <file>` copies the file to `$STUB_STATE/rollback-compose-file`, because `deploy.sh` removes it afterwards.
+
+`uninstall_command curl` takes a command off `PATH`, to test a machine without it. A new stub is a file in `stubs/` that sources `$STUB_STATE/record.sh`.

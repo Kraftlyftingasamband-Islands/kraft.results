@@ -8,7 +8,7 @@ using KRAFT.Results.Web.Client.Components;
 namespace KRAFT.Results.Web.Client.Features.Meets;
 
 // Reads what the meet page shows. The page reads with the viewer's own client; the live feed reads the visitor's
-// view for every viewer who is not an admin.
+// view for every viewer who is neither an admin nor a meet operator.
 internal static class MeetPageLoader
 {
     private static readonly SectionNav.SectionNavLink RegisteredLiftersLink = new("Skráðir keppendur", "#skradir");

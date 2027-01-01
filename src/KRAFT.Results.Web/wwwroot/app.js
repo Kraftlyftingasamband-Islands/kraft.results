@@ -25,10 +25,10 @@ window.Kraftresults = {
         el.focus({ preventScroll: true });
         el.scrollIntoView({ block: 'center' });
     },
-    // The results page: the cursor goes to the lifter's first empty attempt, in page order, or to the first attempt
-    // when none is empty. The lifter is remembered as reached from the search, so Enter in their last field returns there.
+    // The results page: the cursor goes to the lifter's first empty field, in page order, or to the first field
+    // when none is empty. A typed place is the lifter's first field. The lifter is remembered as reached from the search, so Enter in their last field returns there.
     focusAttempt: function (participationId) {
-        const own = Array.from(document.querySelectorAll('.attempt-input[id^="attempt-' + participationId + '-"]'));
+        const own = Array.from(document.querySelectorAll('#place-' + participationId + ', .attempt-input[id^="attempt-' + participationId + '-"]'));
         if (own.length === 0) { return; }
         const target = own.find(function (f) { return f.value.trim() === ''; }) || own[0];
         window.Kraftresults.focusField(target.id);
@@ -75,11 +75,14 @@ window.Kraftresults = {
             });
         }
 
-        const isField = function (el) { return el && el.classList && el.classList.contains('attempt-input'); };
-        const fields = function () { return Array.from(root.querySelectorAll('.attempt-input')); };
+        const fieldSelector = '.attempt-input, .place-input';
+        const isField = function (el) { return el && el.matches && el.matches(fieldSelector); };
+        // A typed place moves and saves like an attempt, but has no Gilt/Ógilt mark.
+        const isPlace = function (input) { return input.classList.contains('place-input'); };
+        const fields = function () { return Array.from(root.querySelectorAll(fieldSelector)); };
         const state = function (input) { return input.value + '|' + input.dataset.good; };
         const lifterOf = function (input) {
-            const match = /^attempt-(\d+)-/.exec(input.id);
+            const match = /^(?:attempt|place)-(\d+)/.exec(input.id);
             return match ? Number(match[1]) : null;
         };
         // Puts back the value and mark the field held when it got focus or was last saved.
@@ -106,6 +109,13 @@ window.Kraftresults = {
             return digits.slice(0, -2) + ',' + (decimals[1] === '0' ? decimals[0] : decimals);
         };
 
+        // Writes a place as PlaceSlot.Type does: trimmed, a whole number without leading zeros.
+        const formatPlace = function (text) {
+            const trimmed = text.trim();
+            const match = /^0*([1-9]\d*)$/.exec(trimmed);
+            return match ? match[1] : trimmed;
+        };
+
         const pop = document.createElement('div');
         pop.className = 'attempt-pop';
         pop.innerHTML =
@@ -115,11 +125,13 @@ window.Kraftresults = {
             '<button type="button" tabindex="-1" data-good="false">Ógilt</button>' +
             '</div>';
         const note = pop.querySelector('.attempt-pop-note');
+        const judging = pop.querySelector('.attempt-switch');
 
         const paint = function (input) {
             const empty = input.value.trim() === '';
             const good = input.dataset.good !== 'false';
             input.classList.toggle('is-empty', empty);
+            if (isPlace(input)) { return; }
             input.classList.toggle('is-good', !empty && good);
             input.classList.toggle('is-failed', !empty && !good);
             pop.querySelectorAll('[data-good]').forEach(function (b) {
@@ -146,10 +158,15 @@ window.Kraftresults = {
         // Blazor renders the same value as before when only the format changed, so the field is formatted here.
         // The value sent becomes the committed one, so leaving the field unchanged afterwards sends nothing.
         const commit = function (input) {
-            const formatted = formatWeight(input.value);
-            if (formatted !== null) { input.value = formatted; }
-            // A minus on a field left empty saves nothing, so a number typed on a later visit starts good.
-            if (input.value.trim() === '') { setGood(input, true); }
+            if (isPlace(input)) {
+                input.value = formatPlace(input.value);
+                paint(input);
+            } else {
+                const formatted = formatWeight(input.value);
+                if (formatted !== null) { input.value = formatted; }
+                // A minus on a field left empty saves nothing, so a number typed on a later visit starts good.
+                if (input.value.trim() === '') { setGood(input, true); }
+            }
             if (state(input) !== input._committed) {
                 input.dispatchEvent(new Event('attemptcommit', { bubbles: true }));
             }
@@ -176,8 +193,10 @@ window.Kraftresults = {
             const text = [input.dataset.warning, input.dataset.unsaved].filter(Boolean).join(' ');
             note.hidden = !text;
             note.textContent = text;
-            input.parentElement.appendChild(pop);
             paint(input);
+            judging.hidden = isPlace(input);
+            if (judging.hidden && note.hidden) { return; }
+            input.parentElement.appendChild(pop);
             place();
         });
 
@@ -194,6 +213,10 @@ window.Kraftresults = {
             if (!isField(input)) { return; }
             // The value Blazor found invalid is being corrected; it checks again when the field is left.
             input.classList.remove('is-invalid');
+            if (isPlace(input)) {
+                paint(input);
+                return;
+            }
             if (input.value.indexOf('-') >= 0) {
                 input.value = input.value.replace(/-/g, '');
                 setGood(input, input.dataset.good === 'false');
@@ -206,7 +229,7 @@ window.Kraftresults = {
         root.addEventListener('keydown', function (e) {
             const input = e.target;
             if (!isField(input)) { return; }
-            if (e.key === '-' || e.key === 'Subtract') {
+            if (!isPlace(input) && (e.key === '-' || e.key === 'Subtract')) {
                 e.preventDefault();
                 setGood(input, input.value.trim() === '' ? false : input.dataset.good === 'false');
                 return;

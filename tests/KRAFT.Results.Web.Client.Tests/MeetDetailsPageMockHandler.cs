@@ -141,7 +141,7 @@ internal sealed class MeetDetailsPageMockHandler(
             participation.AgeCategory,
             participation.AgeCategorySlug,
             participation.WeightCategory,
-            participation.BodyWeight,
+            participation.WeightCategoryMaxWeight,
             participation.Club,
             participation.ClubLogoImageFilename,
             participation.Country,

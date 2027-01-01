@@ -125,7 +125,7 @@
 
     public async Task ShowAsync()
     {
-        _weightText = DisplayFormat.BodyWeight(Participation.BodyWeight);
+        _weightText = Participation.BodyWeight is decimal bodyWeight ? DisplayFormat.BodyWeight(bodyWeight) : string.Empty;
         _ageCategorySlug = Participation.AgeCategorySlug;
         _confirmRemove = false;
         _newWeightCategory = null;

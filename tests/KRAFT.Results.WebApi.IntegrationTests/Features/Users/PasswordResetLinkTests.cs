@@ -396,6 +396,7 @@ public sealed class PasswordResetLinkTests(CollectionFixture fixture) : IAsyncDi
         WebApplicationFactory<Program> factory = fixture.Factory!.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Logging:LogLevel:Default", "Trace");
+            builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", "Trace");
             builder.ConfigureLogging(logging => logging.AddProvider(logs));
         });
         _disposables.Add(factory);
@@ -409,7 +410,7 @@ public sealed class PasswordResetLinkTests(CollectionFixture fixture) : IAsyncDi
         (await ResetAsync(visitor, token, NewPassword, NewPassword)).EnsureSuccessStatusCode();
 
         // Assert
-        logs.Messages.ShouldNotBeEmpty();
+        logs.Messages.ShouldContain(m => m.Contains("Executed DbCommand", StringComparison.Ordinal));
         logs.Messages.ShouldAllBe(m => !m.Contains(token, StringComparison.Ordinal)
             && !m.Contains(hashHex, StringComparison.OrdinalIgnoreCase));
     }
@@ -418,7 +419,7 @@ public sealed class PasswordResetLinkTests(CollectionFixture fixture) : IAsyncDi
     public async Task CheckReturnsTooManyRequests_OnThirtyFirstAttemptFromOneAddress()
     {
         // Arrange
-        using HttpClient client = fixture.CreateClientWithProductionLoginLimits();
+        using HttpClient client = fixture.CreateOwnHostClientWithProductionLoginLimits();
         for (int i = 0; i < 30; i++)
         {
             await CheckAsync(client, "unknown", "10.0.2.1");
@@ -435,7 +436,7 @@ public sealed class PasswordResetLinkTests(CollectionFixture fixture) : IAsyncDi
     public async Task ResetReturnsTooManyRequests_OnThirtyFirstAttemptFromOneAddress()
     {
         // Arrange
-        using HttpClient client = fixture.CreateClientWithProductionLoginLimits();
+        using HttpClient client = fixture.CreateOwnHostClientWithProductionLoginLimits();
         for (int i = 0; i < 30; i++)
         {
             await ResetAsync(client, "unknown", NewPassword, NewPassword, "10.0.2.2");

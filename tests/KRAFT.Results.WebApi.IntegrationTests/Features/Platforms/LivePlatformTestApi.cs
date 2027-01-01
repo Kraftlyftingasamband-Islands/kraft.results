@@ -9,6 +9,16 @@ namespace KRAFT.Results.WebApi.IntegrationTests.Features.Platforms;
 
 internal static class LivePlatformTestApi
 {
+    // Presses "Afturkalla" on platform 1 for the action its state names; with none there, any id does.
+    internal static async Task<HttpResponseMessage> UndoAsync(HttpClient client, string meet)
+    {
+        PlatformState state = (await client.GetFromJsonAsync<PlatformState>($"/meets/{meet}/platforms/1/", CancellationToken.None))!;
+        return await UndoAsync(client, meet, state.Undo?.PlatformActionId ?? 0);
+    }
+
+    internal static Task<HttpResponseMessage> UndoAsync(HttpClient client, string meet, int platformActionId) =>
+        client.PostAsJsonAsync($"/meets/{meet}/platforms/1/undo", new UndoCommand(platformActionId), CancellationToken.None);
+
     // A meet ongoing today with one platform. Each lifter is weighed in with the given openers, in lift order; with two
     // groups the second lifter lifts in group 2, and lot numbers follow the lifters' order.
     internal static async Task<(string Meet, List<LiveLifter> Lifters)> RunningMeetAsync(HttpClient admin, HttpClient meetOperator, decimal[][] openers, int groups)
@@ -51,7 +61,7 @@ internal static class LivePlatformTestApi
         {
             (string slug, decimal limit) = registered[i];
             List<Opener> lifterOpeners = [.. openers[i].Select((weight, lift) => new Opener(lifts[lift], weight))];
-            (await meetOperator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners), CancellationToken.None)).EnsureSuccessStatusCode();
+            (await meetOperator.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{slug}", new WeighInCommand(limit - 1m, lifterOpeners, Confirmed: true), CancellationToken.None)).EnsureSuccessStatusCode();
         }
 
         MeetWeighIn weighIn = (await meetOperator.GetFromJsonAsync<MeetWeighIn>($"/meets/{meet}/preparation/weigh-in", CancellationToken.None))!;

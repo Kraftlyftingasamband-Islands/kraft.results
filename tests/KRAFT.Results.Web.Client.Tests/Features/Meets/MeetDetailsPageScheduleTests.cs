@@ -293,7 +293,10 @@ public sealed class MeetDetailsPageScheduleTests : IDisposable
             Total: 400m,
             IpfPoints: 0m,
             Disqualified: false,
-            Attempts: [new MeetAttempt(Discipline.Squat, 1, 150m, true)]);
+            Attempts: [new MeetAttempt(Discipline.Squat, 1, 150m, true)])
+        {
+            WeightCategoryMaxWeight = 63m,
+        };
         RegisterHttpClient(schedule, registeredLifters: null, participations: [participation], isUpcoming: false, showsRegistrations: false, startDate: new DateOnly(2026, 4, 24));
 
         // Act

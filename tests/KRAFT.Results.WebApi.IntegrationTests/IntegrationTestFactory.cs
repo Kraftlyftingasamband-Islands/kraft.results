@@ -25,6 +25,7 @@ public sealed class IntegrationTestFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting(ReloadConfigOnChangeKey, "false");
+        builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
         builder.UseSetting("RateLimiting:Auth:PermitLimit", "10000");
         builder.UseSetting("RateLimiting:AuthAddress:PermitLimit", "10000");
         builder.UseSetting("RateLimiting:Register:PermitLimit", "10000");

@@ -1,3 +1,5 @@
+using KRAFT.Results.Contracts.Platforms;
+
 namespace KRAFT.Results.WebApi.Features.Platforms.Live;
 
 // The table's actions the order reads besides attempts and requested weights (DOMAIN.md § Lifting order): rounds
@@ -11,7 +13,7 @@ internal sealed record class OrderActions(IReadOnlyList<OrderSkip> Skips, IReadO
     {
         List<OrderSkip> skips = actions
             .Where(a => a.Kind == PlatformActionKind.Skip)
-            .Select(a => new OrderSkip(a.ParticipationId!.Value, a.Discipline!.Value, a.Round!.Value, a.New<SkipValue>().Weight))
+            .Select(a => new OrderSkip(a.ParticipationId!.Value, a.Discipline!.Value, a.Round!.Value, a.New<SkipValue>().Weight, a.CreatedAt))
             .ToList();
         HashSet<int> withdrawn = actions
             .Where(a => a.Kind is PlatformActionKind.Withdraw or PlatformActionKind.Resume)

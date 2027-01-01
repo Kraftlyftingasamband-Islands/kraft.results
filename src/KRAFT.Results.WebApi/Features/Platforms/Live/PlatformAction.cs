@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Platforms;
 
 namespace KRAFT.Results.WebApi.Features.Platforms.Live;
 

@@ -98,11 +98,12 @@ internal sealed class WeighInHandler(
         Participation participation = participationResult.FromResult();
         Platform? platform = null;
         IReadOnlyList<Discipline> locked = [];
+        IReadOnlyList<Discipline> lifted = [];
 
         if (participationId is not null)
         {
             platform = await FindPlatformAsync(participation, cancellationToken);
-            locked = await LoadLockedOpenersAsync(meet, participation, cancellationToken);
+            (locked, lifted) = await LoadLockedOpenersAsync(meet, participation, cancellationToken);
         }
 
         Result requested = participation.RequestOpeners(openersResult.FromResult(), locked, user.Username);
@@ -110,6 +111,22 @@ internal sealed class WeighInHandler(
         if (requested.IsFailure)
         {
             return requested;
+        }
+
+        if (!command.Confirmed)
+        {
+            Result unquestioned = await OpenerWarnings.CheckAsync(
+                dbContext,
+                meet.Meet,
+                athlete.Gender,
+                participation.RequestedWeights.Where(r => r.Round == PlatformStart.OpeningRound).ToDictionary(r => r.Discipline, r => r.Weight),
+                [.. locked, .. lifted],
+                cancellationToken);
+
+            if (unquestioned.IsFailure)
+            {
+                return unquestioned;
+            }
         }
 
         if (platform is not null && ChangesASavedOpener())
@@ -155,7 +172,7 @@ internal sealed class WeighInHandler(
 
     // Read after the platform: a press on the operator screen is then either seen here or changes the platform's row
     // version, which refuses this save.
-    private async Task<IReadOnlyList<Discipline>> LoadLockedOpenersAsync(PreparationMeet meet, Participation participation, CancellationToken cancellationToken)
+    private async Task<(IReadOnlyList<Discipline> Locked, IReadOnlyList<Discipline> Lifted)> LoadLockedOpenersAsync(PreparationMeet meet, Participation participation, CancellationToken cancellationToken)
     {
         await dbContext.Entry(participation).Collection(p => p.RequestedWeights).LoadAsync(cancellationToken);
         PlatformStart start = await PlatformStart.LoadAsync(dbContext, meet, cancellationToken);
@@ -164,10 +181,12 @@ internal sealed class WeighInHandler(
             .Select(a => a.Discipline)
             .ToListAsync(cancellationToken);
 
-        return start.LockedOpeners(
+        IReadOnlyList<Discipline> locked = start.LockedOpeners(
             participation.LiftingGroupId,
             participation.RequestedWeights.Where(r => r.Round == PlatformStart.OpeningRound).Select(r => r.Discipline),
             lifted);
+
+        return (locked, lifted);
     }
 
     private bool ChangesASavedOpener() =>

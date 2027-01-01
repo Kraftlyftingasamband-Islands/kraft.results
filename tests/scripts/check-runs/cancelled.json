@@ -1,0 +1,27 @@
+{
+  "total_count": 1,
+  "check_runs": [
+    {
+      "id": 164033306187,
+      "name": "Ubuntu  (bolt) / build and test (ubuntu-26.04)",
+      "head_sha": "75ff631951f679ce9fc7d3f3a0cfa546a62a1de3",
+      "html_url": "https://github.com/python/cpython/actions/runs/52978977923/job/164033306187",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "started_at": "2026-12-31T14:09:34Z",
+      "completed_at": "2026-12-31T14:17:54Z",
+      "output": {
+        "title": null,
+        "summary": null,
+        "text": null,
+        "annotations_count": 2,
+        "annotations_url": "https://api.github.com/repos/python/cpython/check-runs/164033306187/annotations"
+      },
+      "app": {
+        "id": 15368,
+        "slug": "github-actions",
+        "name": "GitHub Actions"
+      }
+    }
+  ]
+}

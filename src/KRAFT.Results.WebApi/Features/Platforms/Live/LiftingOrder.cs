@@ -131,10 +131,10 @@ internal static class LiftingOrder
             sorted,
             [.. missingOpeners.OrderBy(l => l.LotNo > 0 ? 0 : 1).ThenBy(l => l.LotNo).ThenBy(l => l.ParticipationId)],
             NextRound(position, members, records),
-            PendingWeights(position, members, records));
+            [.. PendingWeights(position, members, records).Where(p => p.Round != position.Round || !missingOpeners.Contains(p.Lifter))]);
     }
 
-    // The weights handed in for the next round by those who have lifted in this one; null while missing.
+    // The weights handed in for the next round by those who have lifted or skipped this one; null while missing.
     private static List<NextRoundEntry> NextRound(OrderPosition position, List<OrderLifter> members, LiftingRecords records)
     {
         if (position.Round == LastRound)
@@ -145,7 +145,7 @@ internal static class LiftingOrder
         short next = (short)(position.Round + 1);
 
         return members
-            .Where(l => records.Attempt(l.ParticipationId, position.Discipline, position.Round) is not null && !records.IsWithdrawn(l.ParticipationId))
+            .Where(l => records.IsDone(l.ParticipationId, position.Discipline, position.Round) && !records.IsWithdrawn(l.ParticipationId))
             .Select(l => new NextRoundEntry(l, records.Request(l.ParticipationId, position.Discipline, next)))
             .OrderBy(e => e.Weight is null ? 1 : 0)
             .ThenBy(e => e.Weight)
@@ -154,29 +154,29 @@ internal static class LiftingOrder
             .ToList();
     }
 
-    // Lifters marked at the table in round 1 or 2 of this lift whose next weight is not saved yet, oldest mark first.
+    // Lifters marked or skipped at the table in round 1 or 2 of this lift whose next weight is not saved yet, oldest
+    // first.
     private static List<PendingWeight> PendingWeights(OrderPosition position, List<OrderLifter> members, LiftingRecords records)
     {
         List<PendingWeight> pending = [];
 
         foreach (OrderLifter lifter in members.Where(l => !records.IsWithdrawn(l.ParticipationId)))
         {
-            for (short round = LastRound - 1; round >= FirstRound; round--)
+            for (short round = LastRound; round >= FirstRound; round--)
             {
-                OrderAttempt? last = records.Attempt(lifter.ParticipationId, position.Discipline, round);
-
-                if (last is null)
+                if (!records.IsDone(lifter.ParticipationId, position.Discipline, round))
                 {
                     continue;
                 }
 
                 short next = (short)(round + 1);
 
-                if (last.JudgedAt is DateTime judgedAt
+                if (round < LastRound
                     && records.Attempt(lifter.ParticipationId, position.Discipline, next) is null
-                    && records.Request(lifter.ParticipationId, position.Discipline, next) is null)
+                    && records.Request(lifter.ParticipationId, position.Discipline, next) is null
+                    && records.Owed(lifter, position.Discipline, round) is PendingWeight owed)
                 {
-                    pending.Add(new PendingWeight(lifter, position.Discipline, next, last, GivenWeight(last.Weight, last.Good), judgedAt));
+                    pending.Add(owed);
                 }
 
                 break;
@@ -220,6 +220,25 @@ internal static class LiftingOrder
                 : null;
         }
 
+        // The next weight owed after a finished round. The attempt counts over a skip, and one without a time of
+        // judging was not marked at the table, so nothing is owed for it.
+        internal PendingWeight? Owed(OrderLifter lifter, Discipline discipline, short round)
+        {
+            short next = (short)(round + 1);
+
+            if (Attempt(lifter.ParticipationId, discipline, round) is OrderAttempt attempt)
+            {
+                return attempt.JudgedAt is DateTime judgedAt
+                    ? new PendingWeight(lifter, discipline, next, attempt.Weight, attempt.Good, GivenWeight(attempt.Weight, attempt.Good), judgedAt)
+                    : null;
+            }
+
+            // The given weight after a skip is the skipped one, as after a failed lift.
+            return skips.TryGetValue((lifter.ParticipationId, discipline, round), out OrderSkip? skip)
+                ? new PendingWeight(lifter, discipline, next, skip.Weight, LastGood: null, skip.Weight, skip.SkippedAt)
+                : null;
+        }
+
         internal (decimal Weight, bool IsGiven)? WeightFor(int participationId, Discipline discipline, short round)
         {
             if (Request(participationId, discipline, round) is decimal requested)
@@ -235,7 +254,7 @@ internal static class LiftingOrder
             return (GivenWeight(last.Weight, last.Good), true);
         }
 
-        private bool IsDone(int participationId, Discipline discipline, short round) =>
+        internal bool IsDone(int participationId, Discipline discipline, short round) =>
             Attempt(participationId, discipline, round) is not null || skips.ContainsKey((participationId, discipline, round));
     }
 }

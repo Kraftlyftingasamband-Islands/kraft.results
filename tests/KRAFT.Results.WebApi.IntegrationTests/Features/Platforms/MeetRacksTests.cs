@@ -559,6 +559,23 @@ public sealed class MeetRacksTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Get_GivesEachGroupTheNumberOfItsPlatform()
+    {
+        // Arrange
+        (string meet, _) = await ClosedMeetWithLiftersAsync(1);
+        int firstPlatform = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        int secondPlatform = await PreparationTestApi.AddPlatformAsync(_operator, meet);
+        await PreparationTestApi.AddGroupAsync(_operator, meet, firstPlatform);
+        await PreparationTestApi.AddGroupAsync(_operator, meet, secondPlatform);
+
+        // Act
+        MeetRacks racks = await RackTestApi.ReadAsync(_operator, meet);
+
+        // Assert
+        racks.Groups.OrderBy(g => g.Number).Select(g => g.PlatformNumber).ShouldBe([1, 2]);
+    }
+
+    [Fact]
     public async Task Change_ReachesTheLoadersScreenThroughTheStream_AndUndoLeavesIt()
     {
         // Arrange
@@ -570,7 +587,7 @@ public sealed class MeetRacksTests(CollectionFixture fixture) : IAsyncLifetime
         // Act
         (await RackTestApi.ChangeAsync(_operator, meet, lifters[0].Slug, RackSetting.SquatRackHeight, FullSettings)).EnsureSuccessStatusCode();
         DisplayState? state = await stream.NextAsync();
-        HttpResponseMessage undo = await _operator.PostAsync($"/meets/{meet}/platforms/1/undo", null, CancellationToken.None);
+        HttpResponseMessage undo = await LivePlatformTestApi.UndoAsync(_operator, meet);
 
         // Assert
         state.ShouldNotBeNull().Current.ShouldNotBeNull().Settings.SquatRackHeight.ShouldBe(8);
@@ -602,7 +619,7 @@ public sealed class MeetRacksTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     private static Task<HttpResponseMessage> WeighInAsync(HttpClient client, string meet, string lifter, decimal bodyWeight) =>
-        client.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{lifter}", new WeighInCommand(bodyWeight, []), CancellationToken.None);
+        client.PutAsJsonAsync($"/meets/{meet}/preparation/weigh-in/{lifter}", new WeighInCommand(bodyWeight, [], Confirmed: true), CancellationToken.None);
 
     private static async Task ShouldBeForbiddenAsync(HttpResponseMessage response, string code)
     {

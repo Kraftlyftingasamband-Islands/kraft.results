@@ -177,10 +177,9 @@ public sealed class RegisterLiftersInARowTests(PlaywrightFixture fixture) : IAsy
     private async Task<IPage> OpenDialogAsync(IPage page)
     {
         await fixture.LoginAsync(page);
-        await page.GotoAsync($"{fixture.BaseUrl}/meets/{_meetSlug}/registrations");
+        await InteractivePage.OpenInteractiveAsync(page, $"{fixture.BaseUrl}/meets/{_meetSlug}/registrations");
         ILocator open = page.Locator(".all-registrations-register");
         await Expect(open).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        await page.WaitForFunctionAsync("() => window.Blazor !== undefined", null, new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
         await open.FocusAsync();
         await page.Keyboard.PressAsync("Enter");
         await Expect(page.Locator("#register-lifter-dialog")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });

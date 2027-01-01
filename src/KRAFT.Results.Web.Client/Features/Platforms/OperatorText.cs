@@ -52,6 +52,19 @@ internal static class OperatorText
             : $"{openers} læsast kl. {DisplayFormat.Time(wait.OpenersLockAt)}";
     }
 
+    // Under the name on a next-weight card: how the round before the one asked for went.
+    internal static string LastRound(PendingNextWeight pending)
+    {
+        string last = pending switch
+        {
+            { LastWeight: decimal weight, LastGood: bool good } => $"{DisplayFormat.Weight(weight)} var {(good ? "gild" : "ógild")}",
+            { LastWeight: decimal weight } => $"{DisplayFormat.Weight(weight)} var sleppt",
+            _ => $"{(pending.Round - 1).ToString(CultureInfo.InvariantCulture)}. tilraun var sleppt",
+        };
+
+        return $"{pending.Round.ToString(CultureInfo.InvariantCulture)}. tilraun, {last}";
+    }
+
     internal static string Lot(int? lotNo) => lotNo?.ToString(CultureInfo.InvariantCulture) ?? "–";
 
     internal static string LiftOff(bool liftOff) => liftOff ? "Já" : "Nei";
@@ -128,6 +141,7 @@ internal static class OperatorText
         ErrorCodes.PlatformsWeightMustBePositive => "Þyngdin verður að vera tala hærri en núll.",
         ErrorCodes.PlatformsMeetNotOngoing => "Mótið er ekki í gangi í dag.",
         ErrorCodes.PlatformsNothingToUndo => "Ekkert er eftir til að afturkalla í dag.",
+        ErrorCodes.PlatformsUndoNotNewest => "Staðan hefur breyst. Ekkert var afturkallað.",
         ErrorCodes.PlatformsAttemptNotMarked => "Tilraunin hefur ekki verið dæmd.",
         ErrorCodes.PlatformsExtraAttemptNotAllowed => "Aukatilraun er aðeins gefin í umferðinni sem er í gangi eða þeirri sem var að ljúka.",
         ErrorCodes.PlatformsSkipNotAllowed => "Aðeins keppandi sem á eftir að lyfta í umferðinni getur sleppt henni.",
@@ -138,12 +152,66 @@ internal static class OperatorText
         _ => "Ekki tókst að skrá. Reyndu aftur.",
     };
 
-    // "Prenta röð": the group's lifters in round 1 order, by opener then lot number, those without an opener last by lot.
-    internal static IEnumerable<PlatformTableRow> PrintOrder(IEnumerable<PlatformTableRow> rows) =>
-        rows.OrderBy(r => r.Attempts[0].Weight is null ? 1 : 0)
-            .ThenBy(r => r.Attempts[0].Weight)
-            .ThenBy(r => r.LotNo is null ? 1 : 0)
-            .ThenBy(r => r.LotNo);
+    // "Afturkalla" with the action it takes back; the word alone when there is none.
+    internal static UndoLabel Undo(PlatformUndoAction? action)
+    {
+        const string Button = "Afturkalla";
+
+        if (action is null)
+        {
+            return new UndoLabel(Button, string.Empty, string.Empty);
+        }
+
+        string what = action switch
+        {
+            { Kind: PlatformActionKind.Mark, Good: true } => "Gild",
+            { Kind: PlatformActionKind.Mark } => "Ógild",
+            { Kind: PlatformActionKind.Weight, Round: 1 } => "Opnun",
+            { Kind: PlatformActionKind.Weight } => "Þyngd",
+            { Kind: PlatformActionKind.BarReady } => "Stöng tilbúin",
+            { Kind: PlatformActionKind.LiftStarted } => "Lyfta hafin",
+            { Kind: PlatformActionKind.Skip } => "Sleppa tilraun",
+            { Kind: PlatformActionKind.Withdraw } => "Hættir keppni",
+            { Kind: PlatformActionKind.Resume } => "Heldur áfram keppni",
+            { Kind: PlatformActionKind.ExtraAttempt } => "Aukatilraun",
+            { Kind: PlatformActionKind.CorrectAttempt } => "Breytt tilraun",
+            { Kind: PlatformActionKind.CorrectRack } => "Statíf",
+            _ => throw new ArgumentOutOfRangeException(nameof(action), action.Kind, null),
+        };
+
+        return new UndoLabel($"{Button}: {what}, ", action.Name, action.Weight is decimal weight ? $" {DisplayFormat.Weight(weight)}" : string.Empty);
+    }
+
+    // "Prenta röð" has a sheet for each lift and group: what is lifting first, then what is to come, then what is
+    // finished, each in the order lifted.
+    internal static IEnumerable<(Discipline Lift, PlatformSessionGroup Group)> Sheets(
+        IReadOnlyList<PlatformSessionGroup> groups,
+        IReadOnlyList<Discipline> lifts,
+        PlatformPosition position)
+    {
+        List<(Discipline Lift, PlatformSessionGroup Group)> lifted = [.. lifts.SelectMany(lift => groups.OrderBy(g => g.GroupNumber).Select(g => (lift, g)))];
+        int current = lifted.FindIndex(s => s.Lift == position.Discipline && s.Group.GroupNumber == position.GroupNumber);
+        return lifted.Skip(current).Concat(lifted.Take(current));
+    }
+
+    internal static IReadOnlyList<PlatformAttemptCell> Rounds(PlatformSessionLifter lifter, Discipline lift) =>
+        lifter.Lifts.Single(l => l.Discipline == lift).Attempts;
+
+    // A sheet's rows: by the lift's opener then lot number, those without an opener last by lot.
+    internal static IEnumerable<PlatformSessionLifter> PrintOrder(IEnumerable<PlatformSessionLifter> lifters, Discipline lift) =>
+        lifters.OrderBy(l => Rounds(l, lift)[0].Weight is null ? 1 : 0)
+            .ThenBy(l => Rounds(l, lift)[0].Weight)
+            .ThenBy(l => l.LotNo is null ? 1 : 0)
+            .ThenBy(l => l.LotNo);
+
+    // A round's box on a sheet. A round without a weight handed in stays empty, to be written in by hand.
+    internal static string Box(PlatformAttemptCell cell) => cell switch
+    {
+        { Skipped: true } => "–",
+        { Weight: decimal weight, Good: bool good } => $"{DisplayFormat.Weight(weight)} {(good ? "gild" : "ógild")}",
+        { Weight: decimal weight } => DisplayFormat.Weight(weight),
+        _ => string.Empty,
+    };
 
     // "um" before a time that can still move, "kl." before one that stands.
     private static string About(bool isEstimate) => isEstimate ? "um" : "kl.";

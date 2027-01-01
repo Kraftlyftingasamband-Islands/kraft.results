@@ -55,6 +55,7 @@
 
 .wi-btn:disabled,
 .wi-btn[aria-disabled="true"],
+.wi-link:disabled,
 .wi-link[aria-disabled="true"] {
     opacity: 0.55;
     cursor: not-allowed;
@@ -68,6 +69,10 @@
     font-size: var(--text-base);
     font-weight: 600;
     cursor: pointer;
+}
+
+.wi-header .wi-link {
+    font-family: var(--font-body);
 }
 
 .wi-card {

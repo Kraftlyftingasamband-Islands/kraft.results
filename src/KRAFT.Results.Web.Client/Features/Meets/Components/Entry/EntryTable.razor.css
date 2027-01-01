@@ -38,6 +38,7 @@
 .entry-col-class { width: 5.125rem; }
 .entry-col-place { width: 2.75rem; }
 .entry-col-club { width: 3.125rem; }
+.has-typed-places .entry-col-place { width: 3.875rem; }
 .entry-col-lift { width: 11.5rem; }
 .entry-col-total { width: 4.25rem; }
 .entry-col-points { width: 4rem; }

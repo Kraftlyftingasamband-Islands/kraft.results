@@ -244,6 +244,20 @@ public sealed class CareerRowTests
     }
 
     [Fact]
+    public void DetailLine_LeavesOutAWithheldBodyWeight()
+    {
+        // Arrange
+        AthleteParticipation participation = CareerTestData.Participation(
+            weightCategory: "-83", ageCategory: "Opinn flokkur", bodyWeight: null);
+
+        // Act
+        CareerRow row = CareerRow.From(participation);
+
+        // Assert
+        row.DetailLine.ShouldBe("-83 kg · Opinn flokkur");
+    }
+
+    [Fact]
     public void FromParticipations_SortsNewestMeetFirst()
     {
         // Arrange

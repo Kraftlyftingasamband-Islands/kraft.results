@@ -461,6 +461,24 @@ public sealed class DisplayTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Get_Warmup_ShowsASkippedLifterOwingTheNextWeight_FromTheSkip()
+    {
+        // Arrange
+        (string meet, List<LiveLifter> lifters) = await RunningMeetAsync([[100m, 60m, 120m], [110m, 60m, 120m]]);
+        string key = await KeyAsync(meet);
+        (await PostAsync(meet, "skips", new LiftCommand(lifters[0].ParticipationId, Discipline.Squat, 1))).EnsureSuccessStatusCode();
+        PlatformState platform = (await _operator.GetFromJsonAsync<PlatformState>($"/meets/{meet}/platforms/1/", CancellationToken.None))!;
+
+        // Act
+        DisplayState state = await ReadAsync(key);
+
+        // Assert
+        WarmupWeight owed = state.Warmup.ShouldNotBeNull().NextRound.ShouldHaveSingleItem();
+        owed.Weight.ShouldBeNull();
+        owed.OwedSince.ShouldBe(platform.PendingWeights.ShouldHaveSingleItem().MarkedAt);
+    }
+
+    [Fact]
     public async Task Get_Warmup_InTheThirdRound_ShowsTheGroupsOpenersForTheNextLift()
     {
         // Arrange

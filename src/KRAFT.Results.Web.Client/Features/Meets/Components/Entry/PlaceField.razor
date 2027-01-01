@@ -1,0 +1,60 @@
+<div class="place-field">
+    <input type="text"
+           inputmode="numeric"
+           autocomplete="off"
+           class="@InputClass"
+           id="@Id"
+           aria-label="@Label"
+           aria-invalid="@(Invalid ? "true" : null)"
+           aria-describedby="@(Message is null ? null : MessageId)"
+           data-slot="place"
+           data-unsaved="@(Unsaved ? AttemptField.UnsavedNote : null)"
+           value="@Text"
+           onattemptcommit="@_commit" />
+</div>
+@if (Message is not null)
+{
+    <p class="place-message" id="@MessageId">@Message</p>
+}
+
+@code {
+    private EventCallback<AttemptCommitEventArgs> _commit;
+
+    [Parameter, EditorRequired]
+    public required string Id { get; init; }
+
+    [Parameter, EditorRequired]
+    public required string Label { get; init; }
+
+    [Parameter, EditorRequired]
+    public required string Text { get; init; }
+
+    [Parameter]
+    public bool Invalid { get; init; }
+
+    // A save of this field failed and its value is still not on the server.
+    [Parameter]
+    public bool Unsaved { get; init; }
+
+    [Parameter]
+    public string? Message { get; init; }
+
+    [Parameter]
+    public EventCallback<string> OnCommit { get; init; }
+
+    private string MessageId => $"{Id}-message";
+
+    // A plain attribute, for the reason given in AttemptField.
+    protected override void OnInitialized() =>
+        _commit = EventCallback.Factory.Create<AttemptCommitEventArgs>(this, e => OnCommit.InvokeAsync(e.Value));
+
+    private string InputClass => Unsaved ? $"place-input {StateClass} is-unsaved" : $"place-input {StateClass}";
+
+    // app.js sets is-empty while typing, so the field looks the same before and after it is left.
+    private string? StateClass => (Invalid, string.IsNullOrWhiteSpace(Text)) switch
+    {
+        (true, _) => "is-invalid",
+        (_, true) => "is-empty",
+        _ => null,
+    };
+}

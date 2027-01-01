@@ -12,8 +12,6 @@ namespace KRAFT.Results.Web.E2ETests.Features.Clubs;
 
 public class ClubDetailsTests(PlaywrightFixture fixture)
 {
-    private const int MaxSearchAttempts = 20;
-
     private readonly PlaywrightFixture _fixture = fixture;
 
     [Fact]
@@ -24,7 +22,7 @@ public class ClubDetailsTests(PlaywrightFixture fixture)
         await using IAsyncDisposable contextGuard = context;
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}");
 
         ILocator heading = page.Locator("h1").First;
         await Expect(heading).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
@@ -42,14 +40,14 @@ public class ClubDetailsTests(PlaywrightFixture fixture)
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}");
         ILocator member = page.Locator(".member-row a.member-name", new PageLocatorOptions
         {
             HasText = $"{TestSeedConstants.Athlete.FirstName} {TestSeedConstants.Athlete.LastName}",
         });
 
         // Act
-        await SearchUntilAsync(page, TestSeedConstants.Athlete.FirstName.ToUpperInvariant(), member);
+        await SearchAsync(page, TestSeedConstants.Athlete.FirstName.ToUpperInvariant(), member);
 
         // Assert
         await Expect(member).ToHaveAttributeAsync("href", $"/athletes/{TestSeedConstants.Athlete.Slug}");
@@ -62,11 +60,11 @@ public class ClubDetailsTests(PlaywrightFixture fixture)
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}");
         ILocator noMatch = page.Locator(".empty-state", new PageLocatorOptions { HasText = "Enginn meðlimur fannst." });
 
         // Act
-        await SearchUntilAsync(page, "zzzznonexistent", noMatch);
+        await SearchAsync(page, "zzzznonexistent", noMatch);
 
         // Assert
         await Expect(page.Locator(".member-row")).ToHaveCountAsync(0);
@@ -81,7 +79,7 @@ public class ClubDetailsTests(PlaywrightFixture fixture)
         await page.SetViewportSizeAsync(390, 844);
 
         // Act
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}");
         await Expect(page.GetByLabel("Leita að meðlimi")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
         // Assert
@@ -95,7 +93,7 @@ public class ClubDetailsTests(PlaywrightFixture fixture)
         // Arrange
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}/{TestDataSeeder.SeededMeetYear}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}/{TestDataSeeder.SeededMeetYear}");
         ILocator firstMeet = page.Locator(".season-meet").First;
         await Expect(firstMeet).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -115,7 +113,7 @@ public class ClubDetailsTests(PlaywrightFixture fixture)
         (IBrowserContext context, IPage page) = await _fixture.NewPageAsync();
         await using IAsyncDisposable contextGuard = context;
         await page.SetViewportSizeAsync(390, 844);
-        await page.GotoAsync($"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}/{TestDataSeeder.SeededMeetYear}");
+        await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/teams/{TestSeedConstants.Club.Slug}/{TestDataSeeder.SeededMeetYear}");
         ILocator firstMeet = page.Locator(".season-meet").First;
         await Expect(firstMeet).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
 
@@ -129,29 +127,9 @@ public class ClubDetailsTests(PlaywrightFixture fixture)
         overflow.ShouldBeLessThanOrEqualTo(0);
     }
 
-    // The search box is rendered before the page becomes interactive; a value typed before then
-    // is dropped when the interactive render replaces it, so typing is repeated until it takes effect.
-    private static async Task SearchUntilAsync(IPage page, string query, ILocator expected)
+    private static async Task SearchAsync(IPage page, string query, ILocator expected)
     {
-        ILocator searchInput = page.GetByLabel("Leita að meðlimi");
-        await Expect(searchInput).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
-
-        for (int attempt = 0; attempt < MaxSearchAttempts; attempt++)
-        {
-            await searchInput.FillAsync(string.Empty);
-            await searchInput.FillAsync(query);
-
-            try
-            {
-                await Expect(expected.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 1_000 });
-                return;
-            }
-            catch (PlaywrightAssertionException)
-            {
-                // Not interactive yet; type again.
-            }
-        }
-
+        await page.GetByLabel("Leita að meðlimi").FillAsync(query);
         await Expect(expected.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = PageConstants.DefaultTimeoutMs });
     }
 }

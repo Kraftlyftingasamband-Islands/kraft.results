@@ -1,0 +1,328 @@
+[
+  {
+    "participationId": 1,
+    "meetId": 1,
+    "rank": 1,
+    "athlete": "Anna Sýnisdóttir",
+    "athleteSlug": "visual-review-1",
+    "gender": "Konur",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "63",
+    "weightCategoryMaxWeight": 63,
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 62.48,
+    "total": 380,
+    "ipfPoints": 83.21,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 130,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 135,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 140,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 75,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 80,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 82.5,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 150,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 160,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 165,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": [],
+    "isTotalRecord": false,
+    "pointsRank": 1,
+    "hasRecord": false
+  },
+  {
+    "participationId": 2,
+    "meetId": 1,
+    "rank": 1,
+    "athlete": "Birna Prufudóttir",
+    "athleteSlug": "visual-review-2",
+    "gender": "Konur",
+    "yearOfBirth": 1998,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "69",
+    "weightCategoryMaxWeight": 69,
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 67.9,
+    "total": 350,
+    "ipfPoints": 72.4,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 120,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 127.5,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 130,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 65,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 70,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 70,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 140,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 150,
+        "isGood": true,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 155,
+        "isGood": false,
+        "recordAgeCategories": [],
+        "singleLiftRecordAgeCategories": []
+      }
+    ],
+    "totalRecordAgeCategories": [],
+    "isTotalRecord": false,
+    "pointsRank": 2,
+    "hasRecord": false
+  },
+  {
+    "participationId": 3,
+    "meetId": 1,
+    "rank": 0,
+    "athlete": "Einar Sýnisson",
+    "athleteSlug": "visual-review-3",
+    "gender": "Karlar",
+    "yearOfBirth": 1992,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "105",
+    "weightCategoryMaxWeight": 105,
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": null,
+    "total": 0,
+    "ipfPoints": 0,
+    "disqualified": false,
+    "attempts": [],
+    "totalRecordAgeCategories": [],
+    "isTotalRecord": false,
+    "pointsRank": null,
+    "hasRecord": false
+  },
+  {
+    "participationId": 4,
+    "meetId": 1,
+    "rank": 0,
+    "athlete": "Fannar Prufuson",
+    "athleteSlug": "visual-review-4",
+    "gender": "Karlar",
+    "yearOfBirth": 1989,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "83",
+    "weightCategoryMaxWeight": 83,
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": null,
+    "total": 0,
+    "ipfPoints": 0,
+    "disqualified": false,
+    "attempts": [],
+    "totalRecordAgeCategories": [],
+    "isTotalRecord": false,
+    "pointsRank": null,
+    "hasRecord": false
+  },
+  {
+    "participationId": 5,
+    "meetId": 1,
+    "rank": 0,
+    "athlete": "Gunnar Dæmisson",
+    "athleteSlug": "visual-review-5",
+    "gender": "Karlar",
+    "yearOfBirth": 1996,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "93",
+    "weightCategoryMaxWeight": 93,
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": null,
+    "total": 0,
+    "ipfPoints": 0,
+    "disqualified": false,
+    "attempts": [],
+    "totalRecordAgeCategories": [],
+    "isTotalRecord": false,
+    "pointsRank": null,
+    "hasRecord": false
+  },
+  {
+    "participationId": 6,
+    "meetId": 1,
+    "rank": 0,
+    "athlete": "Hannes Sýnisson",
+    "athleteSlug": "visual-review-6",
+    "gender": "Karlar",
+    "yearOfBirth": 2001,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "83",
+    "weightCategoryMaxWeight": 83,
+    "club": "Test Club",
+    "clubSlug": "test-club",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": null,
+    "total": 0,
+    "ipfPoints": 0,
+    "disqualified": false,
+    "attempts": [],
+    "totalRecordAgeCategories": [],
+    "isTotalRecord": false,
+    "pointsRank": null,
+    "hasRecord": false
+  }
+]

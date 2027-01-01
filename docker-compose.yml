@@ -1,6 +1,13 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   sql:
     container_name: kraft-sql
+    logging: *default-logging
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       - ACCEPT_EULA=Y
@@ -13,6 +20,7 @@ services:
 
   api:
     container_name: kraft-api
+    logging: *default-logging
     build:
       context: .
       dockerfile: src/KRAFT.Results.WebApi/Dockerfile
@@ -50,6 +58,7 @@ services:
 
   web:
     container_name: kraft-web
+    logging: *default-logging
     build:
       context: .
       dockerfile: src/KRAFT.Results.Web/Dockerfile

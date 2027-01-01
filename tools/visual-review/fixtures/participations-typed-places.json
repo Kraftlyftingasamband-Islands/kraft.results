@@ -1,0 +1,488 @@
+[
+  {
+    "participationId": 1,
+    "meetId": 1,
+    "rank": 17,
+    "athlete": "Anna Sýnisdóttir",
+    "athleteSlug": "anna",
+    "gender": "Konur",
+    "yearOfBirth": 1995,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "63",
+    "weightCategoryMaxWeight": 63,
+    "club": "",
+    "clubSlug": "",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 62.48,
+    "total": 400,
+    "ipfPoints": 87.71,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 140,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 147.5,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 152.5,
+        "isGood": false
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 80,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 85,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 87.5,
+        "isGood": false
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 155,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 162.5,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 167.5,
+        "isGood": true
+      }
+    ]
+  },
+  {
+    "participationId": 2,
+    "meetId": 1,
+    "rank": 0,
+    "athlete": "Birna Prufudóttir",
+    "athleteSlug": "birna",
+    "gender": "Konur",
+    "yearOfBirth": 1999,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "63",
+    "weightCategoryMaxWeight": 63,
+    "club": "",
+    "clubSlug": "",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 61.9,
+    "total": 357.5,
+    "ipfPoints": 78.9,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 125,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 130,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 135,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 70,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 75,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 77.5,
+        "isGood": false
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 140,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 147.5,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 155,
+        "isGood": false
+      }
+    ]
+  },
+  {
+    "participationId": 3,
+    "meetId": 1,
+    "rank": 0,
+    "athlete": "Dísa Dæmisdóttir",
+    "athleteSlug": "disa",
+    "gender": "Konur",
+    "yearOfBirth": 1992,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "76",
+    "weightCategoryMaxWeight": 76,
+    "club": "",
+    "clubSlug": "",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 75.2,
+    "total": 420,
+    "ipfPoints": 83.55,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 150,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 157.5,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 162.5,
+        "isGood": false
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 87.5,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 92.5,
+        "isGood": false
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 92.5,
+        "isGood": false
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 165,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 175,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 182.5,
+        "isGood": false
+      }
+    ]
+  },
+  {
+    "participationId": 4,
+    "meetId": 1,
+    "rank": 0,
+    "athlete": "Einar Sýnisson",
+    "athleteSlug": "einar",
+    "gender": "Karlar",
+    "yearOfBirth": 1996,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "83",
+    "weightCategoryMaxWeight": 83,
+    "club": "",
+    "clubSlug": "",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 82.35,
+    "total": 667.5,
+    "ipfPoints": 92.86,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 230,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 240,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 247.5,
+        "isGood": false
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 150,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 155,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 157.5,
+        "isGood": false
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 255,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 265,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 272.5,
+        "isGood": true
+      }
+    ]
+  },
+  {
+    "participationId": 5,
+    "meetId": 1,
+    "rank": 8,
+    "athlete": "Fannar Prufuson",
+    "athleteSlug": "fannar",
+    "gender": "Karlar",
+    "yearOfBirth": 1993,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "93",
+    "weightCategoryMaxWeight": 93,
+    "club": "",
+    "clubSlug": "",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 91.8,
+    "total": 725,
+    "ipfPoints": 95.6,
+    "disqualified": false,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 250,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 260,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 267.5,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 165,
+        "isGood": true
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 170,
+        "isGood": false
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 170,
+        "isGood": false
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 280,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 292.5,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 300,
+        "isGood": false
+      }
+    ]
+  },
+  {
+    "participationId": 6,
+    "meetId": 1,
+    "rank": 0,
+    "athlete": "Gunnar Dæmisson",
+    "athleteSlug": "gunnar",
+    "gender": "Karlar",
+    "yearOfBirth": 1990,
+    "ageCategory": "Opinn flokkur",
+    "ageCategorySlug": "open",
+    "weightCategory": "105",
+    "weightCategoryMaxWeight": 105,
+    "club": "",
+    "clubSlug": "",
+    "clubLogoImageFilename": null,
+    "country": {
+      "code": "ISL",
+      "alpha2Code": "IS",
+      "name": "Ísland"
+    },
+    "bodyWeight": 104.1,
+    "total": 0,
+    "ipfPoints": 0,
+    "disqualified": true,
+    "attempts": [
+      {
+        "discipline": 1,
+        "round": 1,
+        "weight": 270,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 2,
+        "weight": 280,
+        "isGood": true
+      },
+      {
+        "discipline": 1,
+        "round": 3,
+        "weight": 287.5,
+        "isGood": false
+      },
+      {
+        "discipline": 2,
+        "round": 1,
+        "weight": 180,
+        "isGood": false
+      },
+      {
+        "discipline": 2,
+        "round": 2,
+        "weight": 180,
+        "isGood": false
+      },
+      {
+        "discipline": 2,
+        "round": 3,
+        "weight": 180,
+        "isGood": false
+      },
+      {
+        "discipline": 3,
+        "round": 1,
+        "weight": 300,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 2,
+        "weight": 310,
+        "isGood": true
+      },
+      {
+        "discipline": 3,
+        "round": 3,
+        "weight": 320,
+        "isGood": false
+      }
+    ]
+  }
+]

@@ -173,7 +173,7 @@ public sealed class MovedStartsTests
         LiftingGroup first = Group(Session(1, weighIn: new TimeOnly(9, 0)));
         Group(Session(2, weighIn: new TimeOnly(11, 0)));
         Done(first, 8, At(12, 0));
-        _skips.Add(new OrderSkip(_lifters[2].ParticipationId, Discipline.Squat, 3, null));
+        _skips.Add(new OrderSkip(_lifters[2].ParticipationId, Discipline.Squat, 3, null, DateTime.UnixEpoch));
 
         // Act
         MovedStart? moved = MovedStartOf(2);
