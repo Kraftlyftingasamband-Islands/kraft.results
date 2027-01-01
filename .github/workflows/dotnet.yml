@@ -87,8 +87,19 @@ jobs:
         dotnet test tests/KRAFT.Results.Web.Client.Tests/KRAFT.Results.Web.Client.Tests.csproj --no-build --verbosity normal || failed=1
         exit $failed
     - name: E2E Test
+      id: e2e
       if: github.event_name != 'pull_request' || steps.changes.outputs.ui == 'true' || steps.changes.outputs.api == 'true'
-      run: dotnet test tests/KRAFT.Results.Web.E2ETests/KRAFT.Results.Web.E2ETests.csproj --no-build --verbosity normal
+      run: dotnet test tests/KRAFT.Results.Web.E2ETests/KRAFT.Results.Web.E2ETests.csproj --no-build --verbosity normal -- --report-xunit-trx --results-directory "$RUNNER_TEMP/trx"
+    - name: List failed E2E tests
+      # Puts the failed tests' names in the job summary, so nobody has to search the test log for them.
+      if: failure() && steps.e2e.outcome == 'failure'
+      run: |
+        failed=$(grep -ho '<UnitTestResult [^>]*outcome="Failed"[^>]*>' "$RUNNER_TEMP"/trx/*.trx \
+          | sed -E 's/.*testName="([^"]*)".*/- \1/' || true)
+        {
+          echo "### Failed E2E tests"
+          echo "${failed:-No TRX report lists a failed test.}"
+        } | tee -a "$GITHUB_STEP_SUMMARY"
 
   integration:
     name: integration (${{ matrix.shard }})
