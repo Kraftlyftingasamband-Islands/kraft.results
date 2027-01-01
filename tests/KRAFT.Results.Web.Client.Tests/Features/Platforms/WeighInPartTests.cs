@@ -1201,6 +1201,21 @@ public sealed class WeighInPartTests : IDisposable
         _api.Dispose();
     }
 
+    [Fact]
+    public async Task Removal_Succeeds_WhenTheCallToDisposeIsLost()
+    {
+        // Arrange
+        _api.Current = OneGroup(Waiting("edda", "Edda Björk", 3, "Konur 63 kg", "63"));
+        _keys.SetupVoid("dispose").SetCanceled();
+        IRenderedComponent<WeighInPart> cut = RenderOpen("Edda Björk");
+
+        // Act
+        Exception? thrown = await Record.ExceptionAsync(async () => await cut.Instance.DisposeAsync());
+
+        // Assert
+        thrown.ShouldBeNull();
+    }
+
     private static WeighInLifter Waiting(string slug, string name, int? lotNo) =>
         Waiting(slug, name, lotNo, "Karlar 83 kg", "83");
 

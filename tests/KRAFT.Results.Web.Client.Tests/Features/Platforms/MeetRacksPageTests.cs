@@ -830,6 +830,24 @@ public sealed class MeetRacksPageTests : IDisposable
         _api.Loads.ShouldBe(2);
     }
 
+    [Fact]
+    public async Task Removal_Succeeds_WhenTheCallToDisposeIsLost()
+    {
+        // Arrange
+        BunitJSModuleInterop module = _context.JSInterop.SetupModule("./Features/Platforms/MeetRacksPage.razor.js");
+        module.Mode = JSRuntimeMode.Loose;
+        BunitJSModuleInterop keys = module.SetupModule(invocation => invocation.Identifier == "attach");
+        keys.SetupVoid("dispose").SetCanceled();
+        IRenderedComponent<MeetRacksPage> cut = RenderLoaded();
+        await cut.WaitForAssertionAsync(() => module.VerifyInvoke("attach"));
+
+        // Act
+        Exception? thrown = await Record.ExceptionAsync(async () => await cut.Instance.DisposeAsync());
+
+        // Assert
+        thrown.ShouldBeNull();
+    }
+
     private static RackLifter Lifter(string slug, string name, int? lotNo, RackSettings? settings = null, bool weighedIn = false) =>
         new(slug, name, lotNo, "Konur 63 kg", weighedIn, settings ?? RackSettings.None);
 

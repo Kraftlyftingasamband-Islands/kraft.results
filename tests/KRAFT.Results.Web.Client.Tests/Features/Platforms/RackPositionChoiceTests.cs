@@ -89,6 +89,24 @@ public sealed class RackPositionChoiceTests : IDisposable
         _chosen.ShouldBe([SquatRackPosition.RightIn]);
     }
 
+    [Fact]
+    public async Task Removal_Succeeds_WhenTheCallToDisposeIsLost()
+    {
+        // Arrange
+        BunitJSModuleInterop module = _context.JSInterop.SetupModule("./Features/Platforms/RackPositionChoice.razor.js");
+        module.Mode = JSRuntimeMode.Loose;
+        BunitJSModuleInterop keys = module.SetupModule(invocation => invocation.Identifier == "attach");
+        keys.SetupVoid("dispose").SetCanceled();
+        IRenderedComponent<RackPositionChoice> cut = Render(SquatRackPosition.Straight);
+        await cut.WaitForAssertionAsync(() => module.VerifyInvoke("attach"));
+
+        // Act
+        Exception? thrown = await Record.ExceptionAsync(async () => await cut.Instance.DisposeAsync());
+
+        // Assert
+        thrown.ShouldBeNull();
+    }
+
     private IRenderedComponent<RackPositionChoice> Render(SquatRackPosition position) =>
         _context.Render<RackPositionChoice>(parameters => parameters
             .Add(c => c.Label, "Hnébeygja, staða")

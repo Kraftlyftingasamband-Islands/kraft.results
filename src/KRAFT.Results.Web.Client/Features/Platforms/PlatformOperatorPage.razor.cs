@@ -101,9 +101,9 @@ public sealed partial class PlatformOperatorPage
                 await _keys.InvokeVoidAsync("detach");
                 await _keys.DisposeAsync();
             }
-            catch (JSDisconnectedException)
+            catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
             {
-                // The circuit is gone, and the page with it.
+                // The connection is lost, and the script goes with the page.
             }
         }
 

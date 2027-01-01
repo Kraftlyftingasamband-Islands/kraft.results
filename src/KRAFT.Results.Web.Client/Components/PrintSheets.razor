@@ -135,22 +135,6 @@
         _handle = null;
         _module = null;
 
-        try
-        {
-            if (handle is not null)
-            {
-                await handle.InvokeVoidAsync("dispose");
-                await handle.DisposeAsync();
-            }
-
-            if (module is not null)
-            {
-                await module.DisposeAsync();
-            }
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
-        {
-            // The connection is lost, and the script goes with the page.
-        }
+        await ScriptObjects.ReleaseAsync(handle, module);
     }
 }
