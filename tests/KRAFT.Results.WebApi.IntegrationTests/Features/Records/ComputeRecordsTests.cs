@@ -775,7 +775,8 @@ public sealed class ComputeRecordsTests(CollectionFixture fixture) : IAsyncLifet
             .Where(r => r.IsCurrent)
             .ToListAsync(CancellationToken.None);
 
-        recordsBeforeOverturn.ShouldBeEmpty();
+        recordsBeforeOverturn.ShouldNotBeEmpty();
+        recordsBeforeOverturn.ShouldAllBe(r => r.RecordCategoryId == RecordCategory.BenchSingle);
 
         await dbContext.Set<Attempt>()
             .Where(a => a.AttemptId == deadliftAttemptId)
@@ -1475,6 +1476,184 @@ public sealed class ComputeRecordsTests(CollectionFixture fixture) : IAsyncLifet
             ],
             ignoreOrder: true);
         resolvedSlots.ShouldAllBe(s => s.WeightCategoryId == TestSeedConstants.WeightCategory.Id83Kg && s.IsRaw);
+    }
+
+    [Theory]
+    [InlineData(Discipline.Bench, "BenchSingle")]
+    [InlineData(Discipline.Deadlift, "DeadliftSingle")]
+    public async Task ResolveAffectedSlots_WhenNoValidTotalWithGoodLift_ReturnsSingleLiftCascadeSlots(
+        Discipline discipline, string expectedCategory)
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync($"CmpRs4{(int)discipline}", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, 80.5m);
+
+        await RecordAttemptAsync(_rawMeetId, participationId, discipline, 1, 100.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        RecordSlotResolver resolver = scope.ServiceProvider.GetRequiredService<RecordSlotResolver>();
+
+        // Act
+        IReadOnlyCollection<SlotKey> resolvedSlots =
+            await resolver.ResolveAffectedSlotsAsync([participationId], CancellationToken.None);
+
+        // Assert: masters4 cascade (5 age categories)
+        resolvedSlots.Select(s => s.AgeCategoryId).Distinct().Count().ShouldBe(5);
+        resolvedSlots.Count.ShouldBe(5);
+        resolvedSlots.ShouldAllBe(s => s.RecordCategory.ToString() == expectedCategory);
+    }
+
+    [Fact]
+    public async Task ResolveAffectedSlots_WhenNoValidTotalWithGoodBenchAndDeadlift_ReturnsBothSingleLiftSlots()
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync("CmpRs5", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, 80.5m);
+
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Squat, 1, 100.0m, good: false);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Bench, 1, 60.0m);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Deadlift, 1, 120.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        RecordSlotResolver resolver = scope.ServiceProvider.GetRequiredService<RecordSlotResolver>();
+
+        // Act
+        IReadOnlyCollection<SlotKey> resolvedSlots =
+            await resolver.ResolveAffectedSlotsAsync([participationId], CancellationToken.None);
+
+        // Assert: masters4 cascade (5 age categories) x bench single, deadlift single
+        resolvedSlots.Count.ShouldBe(10);
+        resolvedSlots.Select(s => s.RecordCategory).Distinct().ShouldBe(
+            [RecordCategory.BenchSingle, RecordCategory.DeadliftSingle],
+            ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task ResolveAffectedSlots_WhenNoValidTotalWithOnlyThirdBenchGood_ReturnsBenchSingleSlots()
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync("CmpRs6", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, 80.5m);
+
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Bench, 1, 60.0m, good: false);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Bench, 3, 60.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        RecordSlotResolver resolver = scope.ServiceProvider.GetRequiredService<RecordSlotResolver>();
+
+        // Act
+        IReadOnlyCollection<SlotKey> resolvedSlots =
+            await resolver.ResolveAffectedSlotsAsync([participationId], CancellationToken.None);
+
+        // Assert
+        resolvedSlots.Count.ShouldBe(5);
+        resolvedSlots.ShouldAllBe(s => s.RecordCategory == RecordCategory.BenchSingle);
+    }
+
+    [Fact]
+    public async Task ResolveAffectedSlots_WhenNoValidTotalWithFailedBench_ReturnsNoSlots()
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync("CmpRs7", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, 80.5m);
+
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Bench, 1, 60.0m, good: false);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        RecordSlotResolver resolver = scope.ServiceProvider.GetRequiredService<RecordSlotResolver>();
+
+        // Act
+        IReadOnlyCollection<SlotKey> resolvedSlots =
+            await resolver.ResolveAffectedSlotsAsync([participationId], CancellationToken.None);
+
+        // Assert
+        resolvedSlots.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ResolveAffectedSlots_WhenPushPullWithoutValidTotal_ReturnsNoSlots()
+    {
+        // Arrange
+        int pushPullMeetId = await CreateMeetAndGetIdAsync(isRaw: true, meetTypeId: 5);
+        string athleteSlug = await CreateAthleteAsync("CmpRs8", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(pushPullMeetId, athleteSlug, 80.5m);
+
+        await RecordAttemptAsync(pushPullMeetId, participationId, Discipline.Bench, 1, 60.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        RecordSlotResolver resolver = scope.ServiceProvider.GetRequiredService<RecordSlotResolver>();
+
+        // Act
+        IReadOnlyCollection<SlotKey> resolvedSlots =
+            await resolver.ResolveAffectedSlotsAsync([participationId], CancellationToken.None);
+
+        // Assert
+        resolvedSlots.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(Discipline.Bench, "BenchSingle")]
+    [InlineData(Discipline.Deadlift, "DeadliftSingle")]
+    public async Task WhenGoodLiftWithoutValidTotal_OnlySingleLiftRecordIsCreated(
+        Discipline discipline, string expectedCategory)
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync($"CmpNt{(int)discipline}", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, 90.0m);
+
+        // Act
+        await RecordAttemptAsync(_rawMeetId, participationId, discipline, 1, 405.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+
+        List<RecordEntity> records = await dbContext.Set<RecordEntity>()
+            .Where(r => r.Attempt!.ParticipationId == participationId)
+            .ToListAsync(CancellationToken.None);
+
+        records.Count(r => r.IsCurrent).ShouldBe(5);
+        records.Select(r => r.RecordCategoryId.ToString()).Distinct().ShouldBe([expectedCategory]);
+    }
+
+    [Theory]
+    [InlineData(Discipline.Bench)]
+    [InlineData(Discipline.Deadlift)]
+    public async Task WhenLiftWithoutValidTotalIsChangedToFailed_SingleLiftRecordIsRemoved(Discipline discipline)
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync($"CmpNf{(int)discipline}", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, 90.0m);
+
+        await RecordAttemptAsync(_rawMeetId, participationId, discipline, 1, 405.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+
+        int attemptId = await GetAttemptIdAsync(
+            dbContext, participationId, discipline, TestContext.Current.CancellationToken);
+
+        bool hadRecord = await dbContext.Set<RecordEntity>()
+            .AnyAsync(r => r.AttemptId == attemptId, CancellationToken.None);
+        hadRecord.ShouldBeTrue();
+
+        // Act
+        await RecordAttemptAsync(_rawMeetId, participationId, discipline, 1, 405.0m, good: false);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        List<RecordEntity> records = await dbContext.Set<RecordEntity>()
+            .Where(r => r.AttemptId == attemptId)
+            .ToListAsync(CancellationToken.None);
+
+        records.ShouldBeEmpty();
     }
 
     [Fact]
