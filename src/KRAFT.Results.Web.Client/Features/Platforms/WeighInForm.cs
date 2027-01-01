@@ -15,11 +15,15 @@ internal sealed class WeighInForm
     private Dictionary<Discipline, decimal> _locked = [];
     private string _bodyWeight = string.Empty;
 
+    // The saved weigh-in the next save is compared against.
+    private WeighInSeen _seen;
+
     private WeighInForm(WeighInLifter lifter)
     {
         AthleteSlug = lifter.AthleteSlug;
         RegisteredClass = lifter.RegisteredClass;
         WasWeighed = lifter.ParticipationId is not null;
+        _seen = SeenIn(lifter);
     }
 
     internal string AthleteSlug { get; }
@@ -52,16 +56,26 @@ internal sealed class WeighInForm
         field.Lift is Discipline lift && _locked.TryGetValue(lift, out decimal weight) ? weight : null;
 
     // Takes over what is locked for the lifter as just read, and keeps the rest as typed. An opener locked until now has
-    // had no field to type in, so it gets its saved value.
+    // had no field to type in, so it gets its saved value, and is compared against that from now on.
     internal void Refresh(WeighInLifter lifter)
     {
-        foreach (Discipline lift in _locked.Keys)
+        List<Discipline> freed = [.. _locked.Keys.Where(lift => !lifter.LockedOpeners.Contains(lift))];
+
+        foreach (Discipline lift in freed)
         {
             _openers[lift] = lifter.Openers.FirstOrDefault(o => o.Discipline == lift) is Opener saved ? DisplayFormat.AttemptWeight(saved.Weight) : string.Empty;
         }
 
+        _seen = _seen with
+        {
+            Openers = [.. _seen.Openers.Where(o => !freed.Contains(o.Discipline)), .. lifter.Openers.Where(o => freed.Contains(o.Discipline))],
+        };
+
         Lock(lifter);
     }
+
+    // The person has been shown the whole saved weigh-in, so the next save is compared against that one.
+    internal void SeeAgain(WeighInLifter lifter) => _seen = SeenIn(lifter);
 
     internal string Text(WeighInField field) =>
         field.Lift is Discipline lift ? _openers.GetValueOrDefault(lift) ?? string.Empty : _bodyWeight;
@@ -110,8 +124,10 @@ internal sealed class WeighInForm
             openers.Add(new Opener(discipline, weight));
         }
 
-        return (new WeighInCommand(bodyWeight, openers), null);
+        return (new WeighInCommand(bodyWeight, openers, Seen: _seen), null);
     }
+
+    private static WeighInSeen SeenIn(WeighInLifter lifter) => new(lifter.BodyWeight, lifter.Openers);
 
     private void Lock(WeighInLifter lifter)
     {

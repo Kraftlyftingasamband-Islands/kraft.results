@@ -251,7 +251,7 @@
         _ => "Réttstöðulyfta",
     };
 
-    // "Karlar 74 kg, vigtaði 73,40. Opnar á 197,5 / 120,0 / –", with a missing opener as a dash.
+    // "Karlar 74 kg, vigtaði 73,40. Opnar á 197,5 / 120,0 / –".
     private string Info(WeighInLifter lifter)
     {
         if (lifter.BodyWeight is not decimal bodyWeight)
@@ -259,10 +259,7 @@
             return lifter.ClassLabel;
         }
 
-        IEnumerable<string> openers = _weighIn!.Disciplines.Select(d =>
-            lifter.Openers.FirstOrDefault(o => o.Discipline == d) is Opener opener ? DisplayFormat.Weight(opener.Weight) : "–");
-
-        return $"{lifter.ClassLabel}, vigtaði {DisplayFormat.BodyWeight(bodyWeight)}. Opnar á {string.Join(" / ", openers)}";
+        return $"{lifter.ClassLabel}, vigtaði {DisplayFormat.BodyWeight(bodyWeight)}. Opnar á {WeighInMessages.Openers(lifter, _weighIn!.Disciplines)}";
     }
 
     private void Select(int? groupId)
@@ -448,17 +445,24 @@
                 return;
             }
 
-            if (code == ErrorCodes.WeighInOpenersLocked)
+            if (code is ErrorCodes.WeighInOpenersLocked or ErrorCodes.WeighInChanged)
             {
-                await ReadLocksAsync(form);
+                WeighInLifter? savedNow = await ReadLifterAsync(form);
+
+                if (code == ErrorCodes.WeighInChanged)
+                {
+                    SeeAgain(form, savedNow);
+                }
+                else
+                {
+                    Refuse(WeighInMessages.ForCode(code, command.BodyWeight, form.RegisteredClass));
+                }
+
+                _focus = ("focusField", [WeighInField.BodyWeight.Name]);
+                return;
             }
 
             Refuse(WeighInMessages.ForCode(code, command.BodyWeight, form.RegisteredClass));
-
-            if (code == ErrorCodes.WeighInOpenersLocked)
-            {
-                _focus = ("focusField", [WeighInField.BodyWeight.Name]);
-            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -471,24 +475,40 @@
         }
     }
 
-    // Shows what is locked by now. The form stays as it is when the list cannot be read, and the next save tries again.
-    private async Task ReadLocksAsync(WeighInForm form)
+    // A save is compared with what the message shows. Without the saved values in it, the next save is refused again.
+    private void SeeAgain(WeighInForm form, WeighInLifter? savedNow)
+    {
+        if (savedNow is not null)
+        {
+            form.SeeAgain(savedNow);
+        }
+
+        Refuse(WeighInMessages.Changed(savedNow, _weighIn!.Disciplines));
+    }
+
+    // Shows what is locked by now and returns the lifter as just read. The form stays as it is when the list cannot be
+    // read, which returns null, and the next save tries again.
+    private async Task<WeighInLifter?> ReadLifterAsync(WeighInForm form)
     {
         if (await ReadAsync() is not null)
         {
-            return;
+            return null;
         }
 
-        IEnumerable<(int? GroupId, WeighInLifter Lifter)> lifters = _weighIn!.Groups
-            .SelectMany(g => g.Lifters.Select(l => ((int?)g.GroupId, l)))
-            .Concat(_weighIn.Unplaced.Select(l => ((int?)null, l)));
+        (int? groupId, WeighInLifter? lifter) = _weighIn!.Groups
+            .SelectMany(g => g.Lifters.Select(l => (GroupId: (int?)g.GroupId, Lifter: l)))
+            .Concat(_weighIn.Unplaced.Select(l => (GroupId: (int?)null, Lifter: l)))
+            .FirstOrDefault(l => l.Lifter.AthleteSlug == form.AthleteSlug);
 
-        foreach ((int? groupId, WeighInLifter lifter) in lifters.Where(l => l.Lifter.AthleteSlug == form.AthleteSlug))
+        if (lifter is null)
         {
-            // The form is shown in its lifter's group, which may be the change that locked the openers.
-            _selectedGroupId = groupId;
-            form.Refresh(lifter);
+            return null;
         }
+
+        // The form is shown in its lifter's group, which may be the change that locked the openers.
+        _selectedGroupId = groupId;
+        form.Refresh(lifter);
+        return lifter;
     }
 
     private void Refuse(WeighInProblem problem)

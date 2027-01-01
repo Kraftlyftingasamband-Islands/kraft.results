@@ -21,6 +21,10 @@ internal static class WeighInErrors
         ErrorCodes.WeighInOpenersLocked,
         "Lifting has started, so a saved opener is changed on the platform's operator screen.");
 
+    internal static readonly Error Changed = new(
+        ErrorCodes.WeighInChanged,
+        "The lifter's weigh-in has changed since the form read it.");
+
     internal static readonly Error RackSettingOutOfRange = new(
         ErrorCodes.WeighInRackSettingOutOfRange,
         $"A rack height, safety height or block height is a whole number from {RackSettingNumber.Min} to {RackSettingNumber.Max}.");

@@ -982,7 +982,8 @@ app.MapPost("/visual-review/display/{state}", (string state) =>
 });
 
 // "Vigtun": a saved weigh-in is kept until the stub restarts, with the locked openers the request leaves out. A body
-// weight above 200 is refused and keeps nothing, and so is a missing opener that is not confirmed.
+// weight above 200 is refused and keeps nothing, and so are a weigh-in changed since the form read it and a missing
+// opener that is not confirmed.
 System.Text.Json.Nodes.JsonNode meetWeighIn = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(fixtures, "meet-weigh-in.json")))!;
 Lock weighInGate = new();
 
@@ -1011,6 +1012,21 @@ app.MapPut("/meets/visual-review-meet/preparation/weigh-in/{athleteSlug}", async
 
         int[] locked = [.. lifter["lockedOpeners"]!.AsArray().Select(d => (int)d!)];
         int[] given = [.. body["openers"]!.AsArray().Select(o => (int)o!["discipline"]!)];
+
+        bool IsSaved(System.Text.Json.Nodes.JsonNode weighIn)
+        {
+            HashSet<(int Discipline, decimal Weight)> Free(System.Text.Json.Nodes.JsonNode of) => [.. of["openers"]!.AsArray()
+                .Select(o => (Discipline: (int)o!["discipline"]!, Weight: (decimal)o["weight"]!))
+                .Where(o => !locked.Contains(o.Discipline))];
+
+            return (decimal?)weighIn["bodyWeight"] == (decimal?)lifter["bodyWeight"] && Free(weighIn).SetEquals(Free(lifter));
+        }
+
+        if (body["seen"] is System.Text.Json.Nodes.JsonNode seen && !IsSaved(seen) && !IsSaved(body))
+        {
+            return Results.Text("{\"code\":\"WeighIn.Changed\",\"description\":\"The weigh-in has changed.\"}", "application/json", statusCode: StatusCodes.Status409Conflict);
+        }
+
         string[] missing = [.. meetWeighIn["disciplines"]!.AsArray()
             .Select(d => (int)d!)
             .Where(d => !locked.Contains(d) && !given.Contains(d))
