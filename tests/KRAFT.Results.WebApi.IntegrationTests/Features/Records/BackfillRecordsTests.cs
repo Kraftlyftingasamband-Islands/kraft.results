@@ -102,8 +102,8 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
             idDb, _baseParticipationId, Discipline.Bench, 1, TestContext.Current.CancellationToken);
 
         // Standard record (equipped/masters4/93kg/squat, IsStandard=1).
-        // Endpoints cannot create standard records — SQL is required.
-        await InsertStandardRecordIfAbsentAsync();
+        await _authorizedHttpClient.SaveStandardAsync("m", "masters4", "equipped", "93-m", "squat", 220.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 
         // Corruption records referencing the base bench attempt.
         await InsertCorruptionRecordsAsync();
@@ -121,6 +121,9 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
             await _authorizedHttpClient.DeleteAsync(
                 $"/meets/{meetId}/participants/{participationId}", CancellationToken.None);
         }
+
+        await _authorizedHttpClient.SaveStandardAsync("m", "masters4", "equipped", "93-m", "squat", null);
+        await _authorizedHttpClient.SaveStandardAsync("m", "masters4", "classic", "105-m", "squat", null);
 
         // Remove SQL-only state that endpoints cannot delete
         await CleanupSqlOnlyStateAsync();
@@ -640,25 +643,7 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
 
         await ResetRecordSlotAsync(TestSeedConstants.AgeCategory.Masters4Id, weightCategoryId);
 
-        // Endpoints cannot create standard records — SQL is required.
-        await using AsyncServiceScope insertScope = fixture.Factory!.Services.CreateAsyncScope();
-        ResultsDbContext insertDb = insertScope.ServiceProvider.GetRequiredService<ResultsDbContext>();
-
-        string insertStandardSql =
-            $"""
-            INSERT INTO Records (
-                EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId,
-                Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
-            VALUES (
-                {TestSeedConstants.Era.CurrentId},
-                {TestSeedConstants.AgeCategory.Masters4Id},
-                {weightCategoryId},
-                {(int)RecordCategory.Squat},
-                250.0, '2020-06-01', 1, NULL, 1, 1, 'backfill-test');
-            """;
-
-        await insertDb.Database.ExecuteSqlRawAsync(
-            insertStandardSql, TestContext.Current.CancellationToken);
+        await _authorizedHttpClient.SaveStandardAsync("m", "masters4", "classic", "105-m", "squat", 250.0m);
 
         // Athlete A: squat=240 (below standard — should NOT produce a record)
         string athleteASlug = await CreateAthleteAsync("BkfStdA", "m", new DateOnly(1950, 1, 1));
@@ -688,7 +673,9 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
             AND IsStandard = 0;
             """;
 
-        await insertDb.Database.ExecuteSqlRawAsync(
+        await using AsyncServiceScope deleteScope = fixture.Factory!.Services.CreateAsyncScope();
+        ResultsDbContext deleteDb = deleteScope.ServiceProvider.GetRequiredService<ResultsDbContext>();
+        await deleteDb.Database.ExecuteSqlRawAsync(
             deleteNonStandardSql, TestContext.Current.CancellationToken);
 
         await using AsyncServiceScope scope = fixture.Factory.Services.CreateAsyncScope();
@@ -1038,6 +1025,50 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
     }
 
     [Fact]
+    public async Task WhenStandardsHaveTheSameDate_TheLastInsertedOneIsTheThreshold()
+    {
+        // Arrange
+        int weightCategoryId = TestSeedConstants.WeightCategory.Id105Kg;
+        await ResetRecordSlotAsync(TestSeedConstants.AgeCategory.Masters4Id, weightCategoryId);
+
+        string athleteSlug = await CreateAthleteAsync("BkfTie", "m", new DateOnly(1950, 1, 1));
+        int participationId = await AddParticipantAsync(_rawMeetId, athleteSlug, HeavyBodyWeight);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Squat, 1, 190.0m);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Bench, 1, 130.0m);
+        await RecordAttemptAsync(_rawMeetId, participationId, Discipline.Deadlift, 1, 250.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+        await ResetRecordSlotAsync(TestSeedConstants.AgeCategory.Masters4Id, weightCategoryId);
+
+        foreach (decimal weight in new[] { 200.0m, 180.0m })
+        {
+            await fixture.ExecuteSqlAsync(
+                $"""
+                INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
+                VALUES ({TestSeedConstants.Era.CurrentId}, {TestSeedConstants.AgeCategory.Masters4Id}, {weightCategoryId}, {(int)RecordCategory.Squat}, {weight}, '2022-01-01', 1, NULL, 1, 1, 'backfill-test')
+                """);
+        }
+
+        using BackfillRecordsJob job = new(
+            fixture.Factory!.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<BackfillRecordsJob>.Instance);
+
+        // Act
+        await job.StartAsync(CancellationToken.None);
+        await (job.ExecuteTask ?? Task.CompletedTask);
+
+        // Assert
+        await using AsyncServiceScope assertScope = fixture.Factory.Services.CreateAsyncScope();
+        List<RecordEntity> records = await assertScope.ServiceProvider.GetRequiredService<ResultsDbContext>().Set<RecordEntity>()
+            .Where(r => r.EraId == TestSeedConstants.Era.CurrentId)
+            .Where(r => r.AgeCategoryId == TestSeedConstants.AgeCategory.Masters4Id)
+            .Where(r => r.WeightCategoryId == weightCategoryId)
+            .Where(r => r.RecordCategoryId == RecordCategory.Squat)
+            .Where(r => r.IsRaw)
+            .Where(r => !r.IsStandard)
+            .ToListAsync(CancellationToken.None);
+        records.ShouldHaveSingleItem().Weight.ShouldBe(190.0m);
+    }
+
+    [Fact]
     public async Task WhenStandardRecordHasNegativeWeight_AbsoluteValueIsUsedAsThreshold()
     {
         // Arrange — old production system stored negative weights as "minimum to beat" thresholds.
@@ -1356,39 +1387,6 @@ public sealed class BackfillRecordsTests(CollectionFixture fixture) : IAsyncLife
         }
 
         await dbContext.Database.ExecuteSqlRawAsync(deleteSql, TestContext.Current.CancellationToken);
-    }
-
-    private async Task InsertStandardRecordIfAbsentAsync()
-    {
-        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
-        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
-
-        // Endpoints cannot create standard records — SQL is required.
-        string sql =
-            $"""
-            IF NOT EXISTS (
-                SELECT 1 FROM Records
-                WHERE EraId = {TestSeedConstants.Era.CurrentId}
-                AND AgeCategoryId = {TestSeedConstants.AgeCategory.Masters4Id}
-                AND WeightCategoryId = {TestSeedConstants.WeightCategory.Id93Kg}
-                AND RecordCategoryId = {(int)RecordCategory.Squat}
-                AND IsRaw = 0
-                AND IsStandard = 1
-                AND CreatedBy = 'backfill-test')
-            BEGIN
-                INSERT INTO Records (
-                    EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId,
-                    Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
-                VALUES (
-                    {TestSeedConstants.Era.CurrentId},
-                    {TestSeedConstants.AgeCategory.Masters4Id},
-                    {TestSeedConstants.WeightCategory.Id93Kg},
-                    {(int)RecordCategory.Squat},
-                    220.0, '2025-01-01', 1, NULL, 1, 0, 'backfill-test');
-            END
-            """;
-
-        await dbContext.Database.ExecuteSqlRawAsync(sql, TestContext.Current.CancellationToken);
     }
 
     private async Task InsertCorruptionRecordsAsync()

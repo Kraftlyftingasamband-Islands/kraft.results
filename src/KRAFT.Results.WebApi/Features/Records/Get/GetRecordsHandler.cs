@@ -9,16 +9,6 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext, TimeProvider
 {
     private const int NewRecordMonths = 3;
 
-    private static readonly RecordCategory[] DisplayCategories =
-    [
-        RecordCategory.Squat,
-        RecordCategory.Bench,
-        RecordCategory.Deadlift,
-        RecordCategory.Total,
-        RecordCategory.BenchSingle,
-        RecordCategory.DeadliftSingle,
-    ];
-
     public async Task<List<RecordGroup>> Handle(
         RecordBoardScope scope,
         CancellationToken cancellationToken)
@@ -78,7 +68,7 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext, TimeProvider
                     .First());
 
         // Cross-product: For each record category × each weight category, emit the best record or a placeholder
-        List<RecordGroup> groups = DisplayCategories
+        List<RecordGroup> groups = RecordBoardScope.Lifts
             .Select(category => new RecordGroup(
                 category.ToDisplayName(),
                 category.ToLiftSlug(),
@@ -124,9 +114,9 @@ internal sealed class GetRecordsHandler(ResultsDbContext dbContext, TimeProvider
         return groups;
     }
 
-    // A 0 kg standard is a placeholder that reads as no record, so it is never new.
+    // A standard is a limit the federation sets, not a record somebody has just set.
     private static bool IsNew(RawRecordData record, DateOnly? newSince) =>
-        newSince is not null && record.Weight > 0 && record.Date >= newSince;
+        newSince is not null && !record.IsStandard && record.Date >= newSince;
 
     private sealed record RawRecordData(
         int RecordId,

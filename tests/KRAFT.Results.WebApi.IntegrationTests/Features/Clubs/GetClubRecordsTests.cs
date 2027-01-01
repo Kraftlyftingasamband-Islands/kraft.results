@@ -98,6 +98,7 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
     public async ValueTask DisposeAsync()
     {
         await fixture.ExecuteSqlAsync($"DELETE FROM Records WHERE CreatedBy = {TestCreatedBy}");
+        await _authorizedHttpClient.SaveStandardAsync("f", "open", "classic", "63-f", "squat", null);
 
         foreach ((int meetId, int participationId) in _participations)
         {
@@ -271,7 +272,9 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
 
     private async Task SeedStandardsAsync(int participationId)
     {
-        // Standards have no write endpoint, so they are seeded with SQL.
+        await _authorizedHttpClient.SaveStandardAsync("f", "open", "classic", "63-f", "squat", StandardWithoutLifterWeight);
+
+        // PUT /records/standards cannot credit a lifter, so SQL seeds this standard.
         await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
         ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
 
@@ -284,18 +287,12 @@ public sealed class GetClubRecordsTests(CollectionFixture fixture) : IAsyncLifet
         int era = TestSeedConstants.Era.CurrentId;
         int open = TestSeedConstants.AgeCategory.OpenId;
         int weight63 = TestSeedConstants.WeightCategory.Id63Kg;
-        int weight93 = TestSeedConstants.WeightCategory.Id93Kg;
         string date = $"{MeetYear}-03-15";
 
         await fixture.ExecuteSqlAsync(
             $"""
             INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
             VALUES ({era}, {open}, {weight63}, 3, {StandardWithLifterWeight}, {date}, 1, {deadliftAttemptId}, 1, 1, {TestCreatedBy})
-            """);
-        await fixture.ExecuteSqlAsync(
-            $"""
-            INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
-            VALUES ({era}, {open}, {weight93}, 1, {StandardWithoutLifterWeight}, {date}, 1, NULL, 1, 1, {TestCreatedBy})
             """);
     }
 
