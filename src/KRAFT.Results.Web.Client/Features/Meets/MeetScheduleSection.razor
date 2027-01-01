@@ -9,6 +9,10 @@
     }
 
     <p class="schedule-equipment-check">@PreparationMessages.EquipmentCheck</p>
+    @if (Schedule.Sessions.Any(s => s.Groups.Any(g => g.Lifts.Count > 0)))
+    {
+        <p class="schedule-estimates">Tímar með „um“ eru áætlaðir og geta færst fram eða aftur.</p>
+    }
 
     @foreach (MeetScheduleSession session in Schedule.Sessions)
     {
@@ -34,6 +38,13 @@
                             <dt>Vigtun</dt>
                             <dd>@DisplayFormat.Time(weighInFrom)–@DisplayFormat.Time(weighInTo)</dd>
                         </div>
+                        @if (session.ExpectedEnd is DateTime expectedEnd)
+                        {
+                            <div>
+                                <dt>Áætluð lok</dt>
+                                <dd>um @DisplayFormat.Time(expectedEnd)</dd>
+                            </div>
+                        }
                     </dl>
                 </div>
             }
@@ -52,9 +63,18 @@
                         {
                             <p class="schedule-description">@group.Description</p>
                         }
-                        @if (group.EstimatedStart is DateTime estimatedStart && GroupBefore(session, group) is MeetScheduleGroup before)
+                        @if (GroupBefore(session, group) is MeetScheduleGroup before)
                         {
-                            <p class="schedule-after">Lyftir á eftir holli @before.Number, um @DisplayFormat.Time(estimatedStart) (áætlað)</p>
+                            <p class="schedule-after">Lyftir á eftir holli @before.Number</p>
+                        }
+                        @if (group.Lifts.Count > 0)
+                        {
+                            <p class="schedule-lifts">
+                                @foreach (MeetScheduleLift lift in group.Lifts)
+                                {
+                                    <span class="schedule-lift">@LiftStart(lift)@(lift == group.Lifts[^1] ? null : " ·")</span>@(" ")
+                                }
+                            </p>
                         }
                         <details class="schedule-lifters">
                             <summary>@DisplayFormat.AthleteCount(group.Lifters.Count)</summary>
@@ -76,6 +96,9 @@
 @code {
     [Parameter, EditorRequired]
     public required MeetSchedule Schedule { get; set; }
+
+    private static string LiftStart(MeetScheduleLift lift) =>
+        $"{OperatorText.LiftName(lift.Lift)} {(lift.IsEstimate ? "um " : string.Empty)}{DisplayFormat.Time(lift.StartsAt)}";
 
     private string Heading(MeetScheduleSession session) => Schedule.Days.Count > 1
         ? $"Mótshluti {session.Number}, {DisplayFormat.WeekdayAndDate(session.Day)}"
