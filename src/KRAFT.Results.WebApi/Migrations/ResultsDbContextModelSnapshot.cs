@@ -1065,6 +1065,11 @@ namespace KRAFT.Results.WebApi.Migrations
                         .HasColumnType("decimal(18, 2)")
                         .HasColumnName("IPFPoints");
 
+                    b.Property<bool>("IsLegacyDuplicate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false, "DF_Participations_IsLegacyDuplicate");
+
                     b.Property<int?>("LiftingGroupId")
                         .HasColumnType("int");
 
@@ -1128,6 +1133,10 @@ namespace KRAFT.Results.WebApi.Migrations
                     b.HasIndex("WeightCategoryId");
 
                     b.HasIndex(new[] { "LiftingGroupId" }, "IX_Participations_LiftingGroupId");
+
+                    b.HasIndex(new[] { "MeetId", "AthleteId" }, "IX_Participations_MeetId_AthleteId")
+                        .IsUnique()
+                        .HasFilter("[IsLegacyDuplicate] = 0");
 
                     b.HasIndex(new[] { "MeetId" }, "_dta_index_Participations_20_75147313__K3_1_2_4_5_6_7_8_9_10_11_12_13_14_15_16_17_18");
 

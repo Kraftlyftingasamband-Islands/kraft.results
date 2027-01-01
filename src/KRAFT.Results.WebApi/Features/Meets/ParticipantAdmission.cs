@@ -94,18 +94,27 @@ internal sealed class ParticipantAdmission(ILogger<ParticipantAdmission> logger,
     }
 
     // Saves the participation with everything added to it, and attaches the registration, whose rack settings the
-    // participation gets. False, with nothing saved, when another request weighed the registration in first or withdrew it.
+    // participation gets. False, with nothing saved, when another request added the lifter or weighed the
+    // registration in first, or withdrew it. After that, nothing more may be saved on the context.
     internal async Task<bool> SaveAsync(Participation participation, Nomination? nomination, CancellationToken cancellationToken)
     {
-        if (nomination is null)
+        try
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
-            return true;
-        }
+            if (nomination is null)
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                return true;
+            }
 
-        if (await SaveAndAttachAsync(participation, nomination.NominationId, cancellationToken))
+            if (await SaveAndAttachAsync(participation, nomination.NominationId, cancellationToken))
+            {
+                return true;
+            }
+        }
+        catch (DbUpdateException ex) when (ParticipationIndexes.IsAthleteTaken(ex))
         {
-            return true;
+            _logger.LogWarning(ex, "Athlete {AthleteId} was added to meet {MeetId} by another request first", participation.AthleteId, participation.MeetId);
+            return false;
         }
 
         _logger.LogWarning("Nomination {NominationId} was weighed in or withdrawn by another request", nomination.NominationId);

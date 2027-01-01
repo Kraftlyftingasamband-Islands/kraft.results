@@ -18,6 +18,15 @@ internal sealed class ParticipationConfiguration : IEntityTypeConfiguration<Part
 
         builder.HasIndex(e => new { e.AthleteId, e.Disqualified }, "nci_wi_Participations_6F9B90B41FACB987C7A9");
 
+        // Some lifters were in a meet twice before the unique index existed. Their later participations hold real results,
+        // so they are kept, marked and left out of the index.
+        builder.Property<bool>("IsLegacyDuplicate")
+            .HasDefaultValue(false, "DF_Participations_IsLegacyDuplicate");
+
+        builder.HasIndex(e => new { e.MeetId, e.AthleteId }, ParticipationIndexes.AthleteUnique)
+            .IsUnique()
+            .HasFilter("[IsLegacyDuplicate] = 0");
+
         builder.Property(e => e.AgeCategoryId)
             .HasDefaultValue(1, "DF_Participations_AgeCategoryId");
 
