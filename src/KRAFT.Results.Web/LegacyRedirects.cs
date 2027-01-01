@@ -61,11 +61,13 @@ internal static class LegacyRedirects
         return segments[0].ToUpperInvariant() switch
         {
             "MEET" when segments.Length == 2 => Path("meets", segments[1]),
+            "MEET" when segments.Length == 3 && Is(segments[2], "gallery") => Path("meets", segments[1]) + "/gallery",
             "LIFTER" when segments.Length == 2 => Path("athletes", segments[1]),
             "LIFTERS" when segments.Length == 1 => "/athletes",
             "CLUB" when segments.Length == 2 => Path("teams", segments[1]),
             "CLUBS" when segments.Length == 1 => "/teams",
             "TEAMCOMPETITION" when segments.Length == 2 && IsYear(segments[1]) => Path("team-competition", segments[1]),
+            "ADMIN" when segments.Length == 2 && Is(segments[1], "teamcompetition") => "/team-competition",
             "LOGON" when segments.Length == 1 => "/login",
             "RANKING" => Ranking(segments[1..]),
             "RECORDS" => Records(segments[1..]),
@@ -120,7 +122,7 @@ internal static class LegacyRedirects
     // Old lists without "classic" in the path were the equipped lists; classic is the record board's default.
     private static string? Records(string[] segments)
     {
-        bool isClassic = segments.Length > 0 && string.Equals(segments[0], "classic", StringComparison.OrdinalIgnoreCase);
+        bool isClassic = segments.Length > 0 && Is(segments[0], "classic");
         if (isClassic && segments.Length == 1)
         {
             return "/records";
@@ -143,6 +145,8 @@ internal static class LegacyRedirects
     }
 
     private static string Path(string page, string value) => new PathString("/" + page).Add("/" + value).ToUriComponent();
+
+    private static bool Is(string segment, string word) => string.Equals(segment, word, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsYear(string value) =>
         int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _);
