@@ -1,3 +1,4 @@
+using KRAFT.Results.WebApi.Abstractions;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Users;
 using KRAFT.Results.WebApi.UnitTests.Builders;
@@ -9,42 +10,53 @@ namespace KRAFT.Results.WebApi.UnitTests.Features.Athletes.Athlete.AddBan;
 
 public sealed class AddBanTests
 {
+    private static readonly DateOnly From = new(2025, 1, 1);
+    private static readonly DateOnly To = new(2025, 12, 31);
+
+    private readonly User _modifier = new UserBuilder().Build();
+
     [Fact]
     public void WhenBanAdded_AddsBanToBansCollection()
     {
         // Arrange
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete();
-        Ban ban = new BanBuilder().Build();
 
         // Act
-        athlete.AddBan(ban);
+        Result<Ban> result = athlete.AddBan(_modifier, From, To);
 
         // Assert
-        athlete.Bans.ShouldContain(ban);
+        athlete.Bans.ShouldBe([result.FromResult()]);
+        athlete.ModifiedBy.ShouldBe(_modifier.Username);
+        athlete.ModifiedOn.ShouldNotBe(default);
     }
 
     [Fact]
-    public void WhenBanAdded_RaisesBanAddedEvent()
+    public void WhenBanAdded_RaisesBansChangedEvent()
     {
         // Arrange
         WebApi.Features.Athletes.Athlete athlete = CreateAthlete();
-        Ban ban = new BanBuilder()
-            .WithFromDate(new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc))
-            .WithToDate(new DateTime(2025, 12, 31, 0, 0, 0, DateTimeKind.Utc))
-            .Build();
 
         // Act
-        athlete.AddBan(ban);
+        athlete.AddBan(_modifier, From, To);
 
         // Assert
-        BanAddedEvent? domainEvent = athlete.DomainEvents
-            .OfType<BanAddedEvent>()
-            .FirstOrDefault();
+        athlete.DomainEvents.OfType<BansChangedEvent>().ShouldBe([new BansChangedEvent(athlete.AthleteId, From, To)]);
+    }
 
-        domainEvent.ShouldNotBeNull();
-        domainEvent.AthleteId.ShouldBe(athlete.AthleteId);
-        domainEvent.FromDate.ShouldBe(ban.FromDate);
-        domainEvent.ToDate.ShouldBe(ban.ToDate);
+    [Fact]
+    public void WhenThePeriodIsAlreadyBanned_ReturnsFailureAndAddsNothing()
+    {
+        // Arrange
+        WebApi.Features.Athletes.Athlete athlete = CreateAthlete();
+        athlete.AddBan(_modifier, From, To);
+
+        // Act
+        Result<Ban> result = athlete.AddBan(_modifier, From, To);
+
+        // Assert
+        result.Error.ShouldBe(BanErrors.Duplicate);
+        athlete.Bans.Count.ShouldBe(1);
+        athlete.DomainEvents.OfType<BansChangedEvent>().Count().ShouldBe(1);
     }
 
     private static WebApi.Features.Athletes.Athlete CreateAthlete()

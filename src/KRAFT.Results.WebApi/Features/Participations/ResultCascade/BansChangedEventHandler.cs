@@ -3,17 +3,17 @@ using KRAFT.Results.WebApi.Features.Athletes;
 
 namespace KRAFT.Results.WebApi.Features.Participations.ResultCascade;
 
-internal sealed class BanAddedEventHandler(CommittedResultCascade cascade) : IDomainEventHandler<BanAddedEvent>
+internal sealed class BansChangedEventHandler(CommittedResultCascade cascade) : IDomainEventHandler<BansChangedEvent>
 {
     private readonly CommittedResultCascade _cascade = cascade;
 
-    public Task HandleAsync(BanAddedEvent domainEvent, CancellationToken cancellationToken) =>
+    public Task HandleAsync(BansChangedEvent domainEvent, CancellationToken cancellationToken) =>
         _cascade.RunAsync(
             CascadeScope.Athlete(
                 domainEvent.AthleteId,
-                DateOnly.FromDateTime(domainEvent.FromDate),
-                DateOnly.FromDateTime(domainEvent.ToDate)));
+                domainEvent.From,
+                domainEvent.To));
 
     public Task HandleAsync(IDomainEvent domainEvent, CancellationToken cancellationToken) =>
-        HandleAsync((BanAddedEvent)domainEvent, cancellationToken);
+        HandleAsync((BansChangedEvent)domainEvent, cancellationToken);
 }

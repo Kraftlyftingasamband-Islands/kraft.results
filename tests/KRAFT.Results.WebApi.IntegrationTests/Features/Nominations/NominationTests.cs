@@ -7,6 +7,7 @@ using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Features.Nominations;
+using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
@@ -199,10 +200,7 @@ public sealed class NominationTests(CollectionFixture fixture) : IAsyncDisposabl
         (int clubId, ClaimTestUser clubAdmin) = await CreateClubWithAdminAsync();
         string meet = await NominationTestApi.CreateMeetAsync(_admin);
         string lifter = await NominationTestApi.CreateLifterAsync(_admin, clubId);
-        DateTime from = Today.ToDateTime(TimeOnly.MinValue);
-        DateTime to = Today.AddDays(60).ToDateTime(TimeOnly.MinValue);
-        await fixture.ExecuteSqlAsync(
-            $"INSERT INTO Bans (AthleteId, FromDate, ToDate) SELECT AthleteId, {from}, {to} FROM Athletes WHERE Slug = {lifter}");
+        await _admin.AddBanAsync(lifter, Today, Today.AddDays(60));
 
         // Act
         HttpResponseMessage response = await NominationTestApi.PostAsync(clubAdmin.Client, meet, lifter, "open", 0);

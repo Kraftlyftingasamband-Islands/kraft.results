@@ -11,6 +11,10 @@ public static class ErrorCodes
     public const string AthletesKennitalaInClub = "Athletes.KennitalaInClub";
     public const string AthletesKennitalaInOtherClub = "Athletes.KennitalaInOtherClub";
 
+    public const string BansFromDateAfterToDate = "Bans.FromDateAfterToDate";
+    public const string BansDateOutOfRange = "Bans.DateOutOfRange";
+    public const string BansDuplicate = "Bans.Duplicate";
+
     public const string AthleteClaimsNotFound = "AthleteClaims.NotFound";
     public const string AthleteClaimsNotWaiting = "AthleteClaims.NotWaiting";
     public const string AthleteClaimsNotApproved = "AthleteClaims.NotApproved";

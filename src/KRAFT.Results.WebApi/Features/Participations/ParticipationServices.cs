@@ -13,7 +13,7 @@ internal static class ParticipationServices
         services.AddScoped<CommittedResultCascade>();
         services.AddScoped<IDomainEventHandler<AttemptRecordedEvent>, AttemptRecordedEventHandler>();
         services.AddScoped<IDomainEventHandler<ParticipationDetailsChangedEvent>, ParticipationDetailsChangedEventHandler>();
-        services.AddScoped<IDomainEventHandler<BanAddedEvent>, BanAddedEventHandler>();
+        services.AddScoped<IDomainEventHandler<BansChangedEvent>, BansChangedEventHandler>();
         services.AddScoped<IDomainEventHandler<MeetResultInputsChangedEvent>, MeetResultInputsChangedEventHandler>();
         services.AddScoped<IDomainEventHandler<AthleteResultInputsChangedEvent>, AthleteResultInputsChangedEventHandler>();
 

@@ -167,7 +167,8 @@ internal sealed class ParticipationResultCascade(
                     query = query.Where(p => p.Meet.StartDate >= from);
                 }
 
-                if (athleteScope.To is DateOnly toDate)
+                // The last date has no day after it, and no meet starts later.
+                if (athleteScope.To is DateOnly toDate && toDate < DateOnly.MaxValue)
                 {
                     DateTime toExclusive = toDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
                     query = query.Where(p => p.Meet.StartDate < toExclusive);

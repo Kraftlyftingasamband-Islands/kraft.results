@@ -841,9 +841,24 @@ Banned athletes keep their computed Total, Wilks, and IpfPoints values. Only the
 
 All views — rankings, personal bests, team points, meet display — filter on the disqualification flag. Setting it at the source propagates correctness everywhere without additional special-casing.
 
+### Adding, correcting and removing
+
+Only global admins change bans: `GET` and `POST /athletes/{slug}/bans`, and `PUT` and `DELETE /athletes/{slug}/bans/{banId}`.
+
+- `From` and `To` must both be between 1900-01-01 and 2100-12-31, and `From` may not be after `To`. The same day in both is allowed. A lifetime ban is entered with `To` 2100-12-31.
+- An athlete cannot have two bans with the same `From` and `To`. Periods that overlap without being the same are allowed, and so is a period in the future.
+- The date rules apply to the dates sent, not to stored ones: a stored ban outside the range is listed, can be removed, and can be corrected to an allowed period.
+- Each change sets the athlete's `ModifiedOn` and `ModifiedBy`.
+
 ### Retroactive cascade
 
-When a ban is added through the Athlete aggregate root (`Athlete.AddBan`), a domain event is raised. The event handler runs a retroactive cascade for all participations whose meet falls within the ban period. Ban removal has no write path yet, and no endpoint calls `AddBan` yet; bans present in the database were inserted directly and never ran the cascade.
+Each change to a ban raises a domain event on the Athlete aggregate, whose handler runs a retroactive cascade for the athlete's participations with attempts at meets that start within the period:
+
+- **Adding** a ban recomputes its period.
+- **Correcting** a ban recomputes the old period and the new one. Correcting it to its own period recomputes that period once, which applies a ban that was inserted into the database directly and never ran the cascade.
+- **Removing** a ban recomputes its period. A participation another ban still covers stays disqualified.
+
+The cascade for a period:
 
 1. Recompute totals and disqualification status
 2. Recompute meet placements, excluding disqualified athletes from ranked positions
