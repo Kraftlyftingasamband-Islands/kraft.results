@@ -93,9 +93,7 @@ internal sealed class MeetHeldToday(PlaywrightFixture fixture) : IAsyncDisposabl
     // step, then moves the meet to today.
     internal async Task CreateAsync(int lifters, Func<Task>? beforeTheDay = null, int meetTypeId = 1)
     {
-        HttpResponseMessage club = await Api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
-        await EnsureAsync(club);
-        int clubId = int.Parse(club.Headers.Location!.ToString().TrimStart('/'), CultureInfo.InvariantCulture);
+        int clubId = await TestClubs.CreateAsync(Api, "Pallfélag");
 
         HttpResponseMessage created = await Api.PostAsJsonAsync("/meets", new CreateMeetCommand(
             $"Pallmót {Letters(8)}",

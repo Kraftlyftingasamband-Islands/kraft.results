@@ -41,9 +41,7 @@ public sealed class RegisterLiftersInARowTests(PlaywrightFixture fixture) : IAsy
         AuthenticatedResponse auth = (await login.Content.ReadFromJsonAsync<AuthenticatedResponse>())!;
         _api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
 
-        HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Skráfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Skráfélag {Letters(8)}", TestSeedConstants.Country.Code));
-        await EnsureAsync(club);
-        int clubId = int.Parse(club.Headers.Location!.ToString().TrimStart('/'), CultureInfo.InvariantCulture);
+        int clubId = await TestClubs.CreateAsync(_api, "Skráfélag");
 
         HttpResponseMessage created = await _api.PostAsJsonAsync("/meets", new CreateMeetCommand(
             $"Skráningarmót {Letters(8)}",

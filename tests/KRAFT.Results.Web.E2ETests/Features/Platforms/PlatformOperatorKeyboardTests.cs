@@ -644,9 +644,7 @@ public sealed class PlatformOperatorKeyboardTests(PlaywrightFixture fixture) : I
     // the meet to today and weighs the lifters in with squat openers of 100, 110 and so on.
     private async Task<string> TodayMeetAsync(int lifters, string? lastName = null)
     {
-        HttpResponseMessage club = await _api.PostAsJsonAsync("/teams", new Contracts.Clubs.CreateClubCommand($"Pallfélag {Letters(6)}", Letters(3).ToUpperInvariant(), $"Pallfélag {Letters(8)}", TestSeedConstants.Country.Code));
-        await EnsureAsync(club);
-        int clubId = int.Parse(club.Headers.Location!.ToString().TrimStart('/'), CultureInfo.InvariantCulture);
+        int clubId = await TestClubs.CreateAsync(_api, "Pallfélag");
 
         HttpResponseMessage created = await _api.PostAsJsonAsync("/meets", new CreateMeetCommand(
             $"Pallmót {Letters(8)}",
