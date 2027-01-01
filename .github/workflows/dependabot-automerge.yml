@@ -13,8 +13,34 @@ jobs:
     if: github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      # update-type leaves out a dependency whose own type is empty, so each entry is checked too.
+      - name: Check update types
+        id: check
+        run: |
+          allowed=$(jq -n --arg type "$UPDATE_TYPE" --argjson dependencies "$DEPENDENCIES" '
+            ["version-update:semver-minor", "version-update:semver-patch"] as $allowed
+            | ($dependencies | length > 0)
+              and ([$type, $dependencies[].updateType] | all(IN($allowed[])))
+          ')
+          echo "allowed=$allowed" >> "$GITHUB_OUTPUT"
+        env:
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
       - name: Enable auto-merge
+        if: steps.check.outputs.allowed == 'true'
         run: gh pr merge --auto --rebase "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Disable auto-merge
+        if: >-
+          !cancelled()
+          && steps.check.outputs.allowed != 'true'
+          && github.event.pull_request.auto_merge.enabled_by.login == 'github-actions[bot]'
+        run: gh pr merge --disable-auto "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -9,6 +9,7 @@ updates:
     groups:
       # Lockstep families: update-types is intentionally omitted so majors arrive
       # in the same grouped PR where peer pins must be reconciled together.
+      # A group with a major update is not auto-merged: it waits for a person.
       # catch-all (nuget-minor-patch) must remain last — Dependabot assigns each
       # dependency to the first group whose pattern matches.
       dotnet-extensions:
