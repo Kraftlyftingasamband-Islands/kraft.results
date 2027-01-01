@@ -17,6 +17,7 @@
 
 <DataLoader @key="Slug" T="ClubDetails" Loader="LoadAsync" Noun="félag">
     <ChildContent Context="team">
+        <PageTitle>@team.FullTitle</PageTitle>
         <LinkPreviewTags Preview="@(LinkPreview.ForClub(team, Year, new Uri(NavigationManager.BaseUri), Configuration["ImageBaseUrl"] ?? string.Empty))" />
         <ClubHero Club="team" Season="SelectedSeason(team)" RecordCount="RecordCount">
             <Actions>

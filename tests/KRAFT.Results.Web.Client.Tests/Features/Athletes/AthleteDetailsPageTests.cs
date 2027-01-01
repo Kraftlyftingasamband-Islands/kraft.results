@@ -1,4 +1,6 @@
-﻿using Bunit;
+﻿using System.Net;
+
+using Bunit;
 using Bunit.TestDoubles;
 
 using KRAFT.Results.Contracts;
@@ -8,6 +10,8 @@ using KRAFT.Results.Web.Client.Features.Athletes;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
 using KRAFT.Results.Web.Client.Features.Users.WaitingRequests;
 
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -48,6 +52,24 @@ public sealed class AthleteDetailsPageTests : IDisposable
             ("/teams/massi", "Massi"),
             ("/teams/armann", "Ármann"),
         ]);
+    }
+
+    [Fact]
+    public void SetsBrowserTabTitle_ToTheAthleteName()
+    {
+        // Arrange
+        RegisterHttpClient(athlete: new AthleteDetails("test-athlete", "Jóna Þórsdóttir", 1990, null, null, null, null, null, "Opinn flokkur", "-83"));
+
+        // Act
+        IRenderedComponent<AthleteDetailsPage> cut = _context.Render<AthleteDetailsPage>(
+            p => p.Add(c => c.Slug, "test-athlete"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            RenderFragment title = cut.FindComponent<PageTitle>().Instance.ChildContent!;
+            WebUtility.HtmlDecode(_context.Render(title).Markup).ShouldBe("Jóna Þórsdóttir");
+        });
     }
 
     [Fact]

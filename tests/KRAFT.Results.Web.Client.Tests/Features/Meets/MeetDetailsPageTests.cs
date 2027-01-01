@@ -16,6 +16,7 @@ using KRAFT.Results.Web.Client.Features.Meets;
 using KRAFT.Results.Web.Client.Features.Users.MyAthlete;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -168,6 +169,42 @@ public sealed class MeetDetailsPageTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             cut.Find("h1").TextContent.ShouldBe("Test Meet");
+        });
+    }
+
+    [Fact]
+    public void SetsBrowserTabTitle_ToTheMeetTitle()
+    {
+        // Arrange
+        RegisterHttpClient();
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            RenderFragment title = cut.FindComponent<PageTitle>().Instance.ChildContent!;
+            WebUtility.HtmlDecode(_context.Render(title).Markup).ShouldBe("Test Meet");
+        });
+    }
+
+    [Fact]
+    public void SetsBrowserTabTitle_ToTheMeetTitle_WhenUnpublished()
+    {
+        // Arrange
+        RegisterHttpClient(publishedResults: false);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(
+            p => p.Add(c => c.Slug, "test-meet"));
+
+        // Assert
+        cut.WaitForAssertion(() =>
+        {
+            RenderFragment title = cut.FindComponent<PageTitle>().Instance.ChildContent!;
+            WebUtility.HtmlDecode(_context.Render(title).Markup).ShouldBe("Test Meet");
         });
     }
 

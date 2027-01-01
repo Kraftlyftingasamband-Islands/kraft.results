@@ -8,6 +8,8 @@
 @inject HttpClient HttpClient
 @inject TimeProvider TimeProvider
 
+<PageTitle>Félög</PageTitle>
+
 <PageHeader Title="Félög" ActionHref="/teams/create" ActionLabel="Stofna félag" />
 
 <DataLoader T="IReadOnlyCollection<ClubSummary>" Loader="LoadAsync" Noun="félög">
