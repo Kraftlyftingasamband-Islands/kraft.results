@@ -50,6 +50,11 @@ public sealed class LegacyRedirectTests(PlaywrightFixture fixture)
     [InlineData("/records/MEN/Open", "/records/m/open?equipmentType=equipped")]
     [InlineData("/OldRecords/1", "/records?era=fyrir-isi")]
     [InlineData("/LogOn", "/login")]
+    [InlineData("/meet/rmi-2024/gallery", "/meets/rmi-2024/gallery")]
+    [InlineData("/MEET/rmi-2024/Gallery", "/meets/rmi-2024/gallery")]
+    [InlineData("/meet/a%3Fb%20%C3%BE/gallery", "/meets/a%3Fb%20%C3%BE/gallery")]
+    [InlineData("/admin/TeamCompetition", "/team-competition")]
+    [InlineData("/Admin/teamcompetition", "/team-competition")]
     public async Task OldPath_RedirectsPermanentlyToNewAddress(string oldPath, string expectedLocation)
     {
         // Act
@@ -95,6 +100,11 @@ public sealed class LegacyRedirectTests(PlaywrightFixture fixture)
     [InlineData("/ranking/classic/total/2025/x")]
     [InlineData("/oldrecords/3")]
     [InlineData("/records/classic/men/children")]
+    [InlineData("/meet/rmi-2024/other")]
+    [InlineData("/meet/rmi-2024/gallery/1")]
+    [InlineData("/admin")]
+    [InlineData("/admin/other")]
+    [InlineData("/admin/TeamCompetition/2024")]
     public async Task RetiredOrUnknownOldPath_ShowsNotFoundPage(string path)
     {
         // Act
