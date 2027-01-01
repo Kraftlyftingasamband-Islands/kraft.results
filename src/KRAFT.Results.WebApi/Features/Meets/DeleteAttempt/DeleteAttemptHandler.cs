@@ -18,15 +18,18 @@ internal sealed class DeleteAttemptHandler
     private readonly ILogger<DeleteAttemptHandler> _logger;
     private readonly ResultsDbContext _dbContext;
     private readonly ParticipationResultCascade _resultCascade;
+    private readonly CommittedResultCascade _committedResultCascade;
 
     public DeleteAttemptHandler(
         ILogger<DeleteAttemptHandler> logger,
         ResultsDbContext dbContext,
-        ParticipationResultCascade resultCascade)
+        ParticipationResultCascade resultCascade,
+        CommittedResultCascade committedResultCascade)
     {
         _logger = logger;
         _dbContext = dbContext;
         _resultCascade = resultCascade;
+        _committedResultCascade = committedResultCascade;
     }
 
     public async Task<Result> Handle(
@@ -103,10 +106,8 @@ internal sealed class DeleteAttemptHandler
             await transaction.CommitAsync(cancellationToken);
         });
 
-        // The deletion is committed, so results are recomputed and the rebuild enqueued even when the caller has gone away.
-        await _resultCascade.RunAsync(
-            CascadeScope.Participation(participation.ParticipationId).AlsoRevoking(revokedSlots),
-            CancellationToken.None);
+        await _committedResultCascade.RunAsync(
+            CascadeScope.Participation(participation.ParticipationId).AlsoRevoking(revokedSlots));
 
         _logger.LogInformation(
             "Deleted attempt for participation {ParticipationId} in meet {MeetId}: {Discipline} round {Round}",

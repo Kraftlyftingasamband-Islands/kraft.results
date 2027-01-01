@@ -10,6 +10,7 @@ internal static class ParticipationServices
     internal static IServiceCollection AddParticipations(this IServiceCollection services)
     {
         services.AddScoped<ParticipationResultCascade>();
+        services.AddScoped<CommittedResultCascade>();
         services.AddScoped<IDomainEventHandler<AttemptRecordedEvent>, AttemptRecordedEventHandler>();
         services.AddScoped<IDomainEventHandler<ParticipationDetailsChangedEvent>, ParticipationDetailsChangedEventHandler>();
         services.AddScoped<IDomainEventHandler<BanAddedEvent>, BanAddedEventHandler>();
