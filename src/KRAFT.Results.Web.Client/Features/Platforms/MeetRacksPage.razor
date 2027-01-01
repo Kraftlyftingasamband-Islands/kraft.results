@@ -407,23 +407,7 @@
         _keys = null;
         _module = null;
 
-        try
-        {
-            if (keys is not null)
-            {
-                await keys.InvokeVoidAsync("dispose");
-                await keys.DisposeAsync();
-            }
-
-            if (module is not null)
-            {
-                await module.DisposeAsync();
-            }
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone, and the page with it.
-        }
+        await ScriptObjects.ReleaseAsync(keys, module);
 
         _self?.Dispose();
         _self = null;

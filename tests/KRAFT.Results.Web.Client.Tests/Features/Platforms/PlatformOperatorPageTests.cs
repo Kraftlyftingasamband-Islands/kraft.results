@@ -1606,6 +1606,23 @@ public sealed class PlatformOperatorPageTests : IDisposable
         cut.Find(".op-undo").HasAttribute("disabled").ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task Removal_Succeeds_WhenTheCallToDetachIsLost()
+    {
+        // Arrange
+        BunitJSModuleInterop keys = SetupKeys();
+        keys.SetupVoid("detach").SetCanceled();
+        _api.Current = State(new PlatformPosition(1, 1, Discipline.Squat, 1));
+        IRenderedComponent<PlatformOperatorPage> cut = Render();
+        await cut.WaitForAssertionAsync(() => keys.VerifyInvoke("attach"), Patience);
+
+        // Act
+        Exception? thrown = await Record.ExceptionAsync(async () => await cut.Instance.DisposeAsync());
+
+        // Assert
+        thrown.ShouldBeNull();
+    }
+
     private static PlatformUndoAction Undoable(int id) => new(id, PlatformActionKind.BarReady, "Jón", 1, null, null);
 
     private static PlatformWait Wait(PlatformWaitKind kind, int? session)
