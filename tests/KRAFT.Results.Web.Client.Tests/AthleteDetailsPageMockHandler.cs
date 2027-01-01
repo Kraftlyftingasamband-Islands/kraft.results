@@ -99,6 +99,10 @@ internal sealed class AthleteDetailsPageMockHandler(
         {
             response = new(HttpStatusCode.OK) { Content = JsonContent.Create(adminClubHistory ?? []) };
         }
+        else if (path.EndsWith("/bans", StringComparison.OrdinalIgnoreCase))
+        {
+            response = new(HttpStatusCode.OK) { Content = JsonContent.Create(Array.Empty<AthleteBan>()) };
+        }
         else if (path.Equals("/teams/options", StringComparison.OrdinalIgnoreCase))
         {
             response = new(HttpStatusCode.OK) { Content = JsonContent.Create(clubOptions ?? []) };

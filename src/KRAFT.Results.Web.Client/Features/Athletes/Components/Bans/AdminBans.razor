@@ -1,0 +1,94 @@
+@using System.Text.Json
+@using KRAFT.Results.Contracts.Athletes
+@using KRAFT.Results.Web.Client.Components.Cards
+
+@inject HttpClient HttpClient
+
+<section class="athlete-bans" aria-labelledby="keppnisbonn">
+    <div class="bans-head">
+        <h2 id="keppnisbonn">Keppnisbönn</h2>
+        <button type="button" id="add-ban" class="btn-action" @onclick="ShowAddDialog">Skrá keppnisbann</button>
+    </div>
+
+    @if (_bans is { Count: > 0 })
+    {
+        <div class="bans-host">
+            <Card CssClass="bans-card">
+                <table class="bans-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Tímabil</th>
+                            <th scope="col" class="bans-action-col"><span class="visually-hidden">Aðgerðir</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (AthleteBan ban in _bans)
+                        {
+                            <tr @key="ban.BanId">
+                                <th scope="row" class="ban-period">@BanPeriodText.For(ban)</th>
+                                <td class="ban-action">
+                                    <button type="button"
+                                            class="ban-edit"
+                                            aria-label="@($"Breyta keppnisbanni {BanPeriodText.For(ban)}")"
+                                            @onclick="() => ShowCorrectDialog(ban)">
+                                        Breyta
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </Card>
+        </div>
+    }
+    else if (_bans is not null && !_loadFailed)
+    {
+        <p class="bans-empty">Engin keppnisbönn skráð.</p>
+    }
+
+    @if (_loadFailed)
+    {
+        <p class="bans-load-error" role="alert">Ekki tókst að sækja keppnisbönn.</p>
+    }
+
+    <BanDialog @ref="_dialog" Slug="@Slug" OnSaved="HandleChanged" OnOutdated="LoadAsync" />
+</section>
+
+@code {
+    // Null until the list has been read once.
+    private List<AthleteBan>? _bans;
+    private bool _loadFailed;
+    private BanDialog? _dialog;
+
+    [Parameter, EditorRequired]
+    public string Slug { get; set; } = string.Empty;
+
+    // Lets the page refresh what a ban change affects elsewhere.
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _bans = await HttpClient.GetFromJsonAsync<List<AthleteBan>>($"/athletes/{Slug}/bans") ?? [];
+            _loadFailed = false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            _loadFailed = true;
+        }
+    }
+
+    private Task ShowAddDialog() => _dialog?.ShowAddAsync() ?? Task.CompletedTask;
+
+    private Task ShowCorrectDialog(AthleteBan ban) => _dialog?.ShowCorrectAsync(ban) ?? Task.CompletedTask;
+
+    private async Task HandleChanged()
+    {
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+}

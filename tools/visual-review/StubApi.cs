@@ -1230,6 +1230,10 @@ app.MapGet("/athletes/visual-review-athlete/records", () => Fixture("athlete-rec
 app.MapGet("/athletes/visual-review-athlete/participations", () => Fixture("athlete-participations.json"));
 app.MapGet("/athletes/visual-review-athlete/clubhistory", () => Fixture("athlete-club-history.json"));
 app.MapGet("/athletes/visual-review-athlete/clubhistory/entries", () => Fixture("athlete-club-history-entries.json"));
+app.MapGet("/athletes/visual-review-athlete/bans", () => Fixture("athlete-bans.json"));
+app.MapPost("/athletes/visual-review-athlete/bans", () => Results.Text("{\"banId\":3}", "application/json", statusCode: StatusCodes.Status201Created));
+app.MapPut("/athletes/visual-review-athlete/bans/{id:int}", (int id) => Results.NoContent());
+app.MapDelete("/athletes/visual-review-athlete/bans/{id:int}", (int id) => Results.NoContent());
 app.MapGet("/teams/visual-review-club", () => Fixture("club.json"));
 // The layout's site search lists visual-review-meet for any search; the meet list itself stays empty.
 app.MapGet("/meets", (string? search) => string.IsNullOrEmpty(search)

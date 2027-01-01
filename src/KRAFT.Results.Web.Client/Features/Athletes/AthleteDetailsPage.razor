@@ -4,6 +4,7 @@
 @using KRAFT.Results.Contracts.Athletes
 @using KRAFT.Results.Contracts.Claims
 @using KRAFT.Results.Web.Client.Components
+@using KRAFT.Results.Web.Client.Features.Athletes.Components.Bans
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Hero
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.BestLifts
 @using KRAFT.Results.Web.Client.Features.Athletes.Components.Records
@@ -170,6 +171,10 @@
                     <AthleteClubHistory Rows="@([.. pageData.ClubHistory.Select(ClubHistoryRow.For)])" />
                 }
             </NotAuthorized>
+        </AuthorizeView>
+
+        <AuthorizeView Roles="Admin">
+            <AdminBans @key="pageData.Slug" Slug="@pageData.Slug" OnChanged="() => RefreshAthleteAsync(pageData.Slug)" />
         </AuthorizeView>
 
         @if (ClaimStateFor(pageData.Slug)?.Offer == AthleteClaimOffer.Mine)
@@ -376,6 +381,7 @@
         if (pageData.Records.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Íslandsmet", $"/athletes/{Slug}#islandsmet")); }
         if (pageData.Participations.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Ferill", $"/athletes/{Slug}#ferill")); }
         if (isAdmin || pageData.ClubHistory.Count > 0) { navLinks.Add(new SectionNav.SectionNavLink("Félög", $"/athletes/{Slug}#felog")); }
+        if (isAdmin) { navLinks.Add(new SectionNav.SectionNavLink("Keppnisbönn", $"/athletes/{Slug}#keppnisbonn")); }
         return navLinks;
     }
 

@@ -1,0 +1,198 @@
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Athletes
+
+@inject HttpClient HttpClient
+@inject IJSRuntime JSRuntime
+
+<dialog id="@DialogId" class="ban-dialog" aria-labelledby="@($"{DialogId}-title")" @oncancel="CloseAsync">
+    <form class="edit-dialog-content" novalidate @onsubmit="HandleSave">
+        <h2 id="@($"{DialogId}-title")" class="edit-dialog-title">@(_ban is null ? "Skrá keppnisbann" : "Breyta keppnisbanni")</h2>
+        <p class="edit-dialog-context">Úrslit á mótum sem hefjast á tímabilinu verða „Úr leik“ og met eru reiknuð aftur.</p>
+
+        <BanDateField Id="@($"{DialogId}-from")"
+                      Label="Frá"
+                      Value="_from"
+                      IsMissing="@(_showsMissing && _from is null)"
+                      ValueChanged="HandleFromChange" />
+        <BanDateField Id="@($"{DialogId}-to")"
+                      Label="Til"
+                      Value="_to"
+                      IsMissing="@(_showsMissing && _to is null)"
+                      ValueChanged="HandleToChange" />
+
+        @if (_errorMessage is not null)
+        {
+            <p class="edit-dialog-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="edit-dialog-actions">
+            <button type="button" class="edit-dialog-cancel" @onclick="CloseAsync" disabled="@_isSaving">Hætta við</button>
+            <button type="submit" class="btn-action" disabled="@_isSaving" aria-busy="@_isSaving">
+                @if (_isSaving)
+                {
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <span>Vista</span>
+                }
+            </button>
+        </div>
+
+        @if (_ban is not null)
+        {
+            <div class="edit-dialog-removal">
+                <button type="button" class="edit-dialog-remove" @onclick="HandleRemove" disabled="@_isSaving">
+                    @(_confirmRemove ? $"Fjarlægja keppnisbannið {BanPeriodText.For(_ban)}?" : "Fjarlægja keppnisbann")
+                </button>
+            </div>
+        }
+    </form>
+</dialog>
+
+@code {
+    private const string DialogId = "ban-dialog";
+
+    // Null while a new ban is entered.
+    private AthleteBan? _ban;
+    private DateOnly? _from;
+    private DateOnly? _to;
+    private bool _showsMissing;
+    private bool _confirmRemove;
+    private bool _isSaving;
+    private bool _banWasNotFound;
+    private string? _errorMessage;
+
+    [Parameter, EditorRequired]
+    public string Slug { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public EventCallback OnSaved { get; set; }
+
+    // Raised on closing when the API no longer knows the ban, so the list shown behind is out of date.
+    [Parameter, EditorRequired]
+    public EventCallback OnOutdated { get; set; }
+
+    public Task ShowAddAsync() => ShowAsync(null);
+
+    public Task ShowCorrectAsync(AthleteBan ban) => ShowAsync(ban);
+
+    private async Task ShowAsync(AthleteBan? ban)
+    {
+        _ban = ban;
+        _from = ban?.From;
+        _to = ban?.To;
+        _showsMissing = false;
+        _confirmRemove = false;
+        _banWasNotFound = false;
+        _errorMessage = null;
+
+        await InvokeAsync(StateHasChanged);
+        await JSRuntime.InvokeVoidAsync("Kraftresults.showDialog", DialogId);
+    }
+
+    private async Task CloseAsync()
+    {
+        await JSRuntime.InvokeVoidAsync("Kraftresults.closeDialog", DialogId);
+
+        if (_banWasNotFound)
+        {
+            _banWasNotFound = false;
+            await OnOutdated.InvokeAsync();
+        }
+    }
+
+    private void HandleFromChange(DateOnly? from)
+    {
+        _from = from;
+        ClearMessages();
+    }
+
+    private void HandleToChange(DateOnly? to)
+    {
+        _to = to;
+        ClearMessages();
+    }
+
+    private void ClearMessages()
+    {
+        _showsMissing = false;
+        _errorMessage = null;
+    }
+
+    private async Task HandleSave()
+    {
+        if (_isSaving)
+        {
+            return;
+        }
+
+        ClearMessages();
+
+        if (_from is not DateOnly from || _to is not DateOnly to)
+        {
+            _showsMissing = true;
+            return;
+        }
+
+        if (from > to)
+        {
+            _errorMessage = BanErrorMessages.FromAfterTo;
+            return;
+        }
+
+        await SendAsync(() => _ban is null
+            ? HttpClient.PostAsJsonAsync($"/athletes/{Slug}/bans", new AddBanCommand(from, to))
+            : HttpClient.PutAsJsonAsync($"/athletes/{Slug}/bans/{_ban.BanId}", new CorrectBanCommand(from, to)));
+    }
+
+    private async Task HandleRemove()
+    {
+        if (_isSaving || _ban is null)
+        {
+            return;
+        }
+
+        ClearMessages();
+
+        if (!_confirmRemove)
+        {
+            _confirmRemove = true;
+            return;
+        }
+
+        await SendAsync(() => HttpClient.DeleteAsync($"/athletes/{Slug}/bans/{_ban.BanId}"));
+    }
+
+    private async Task SendAsync(Func<Task<HttpResponseMessage>> send)
+    {
+        _isSaving = true;
+
+        try
+        {
+            HttpResponseMessage response = await send();
+
+            if (response.IsSuccessStatusCode)
+            {
+                _banWasNotFound = false;
+                await CloseAsync();
+                await OnSaved.InvokeAsync();
+                return;
+            }
+
+            ErrorResponse? error = await BanErrorMessages.ReadErrorAsync(response);
+            _errorMessage = BanErrorMessages.For(response.StatusCode, error);
+            _banWasNotFound |= response.StatusCode == System.Net.HttpStatusCode.NotFound;
+            _confirmRemove = false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _errorMessage = BanErrorMessages.Generic;
+            _confirmRemove = false;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}
