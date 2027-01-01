@@ -73,5 +73,43 @@ public sealed class SessionTimelineTests
         timeline.End.ShouldBe(At(11, 0));
     }
 
+    [Fact]
+    public void GivesTheStartAndEndOfEachLift_OfOneGroup()
+    {
+        // Act
+        SessionTimeline timeline = SessionTimeline.Simulate(At(10, 0), [13], lifts: 3);
+
+        // Assert
+        timeline.Lifts.ShouldHaveSingleItem().ShouldBe([
+            new LiftSpan(At(10, 0), At(10, 45)),
+            new LiftSpan(At(11, 5), At(11, 50)),
+            new LiftSpan(At(12, 10), At(12, 55)),
+        ]);
+    }
+
+    [Fact]
+    public void GivesTheStartOfEachLift_OfTwoGroupsTakingTurns()
+    {
+        // Act
+        SessionTimeline timeline = SessionTimeline.Simulate(At(11, 0), [13, 13], lifts: 3);
+
+        // Assert
+        timeline.Lifts.Select(group => group.Select(l => l.Start).ToList()).ShouldBe([
+            [At(11, 0), At(12, 40), At(14, 20)],
+            [At(11, 45), At(13, 25), At(15, 5)],
+        ]);
+    }
+
+    [Fact]
+    public void GivesAnEmptyGroupNoLifts()
+    {
+        // Act
+        SessionTimeline timeline = SessionTimeline.Simulate(At(10, 0), [0, 13], lifts: 3);
+
+        // Assert
+        timeline.Lifts[0].ShouldBeEmpty();
+        timeline.Lifts[1].Select(l => l.Start).ShouldBe([At(10, 0), At(11, 5), At(12, 10)]);
+    }
+
     private static DateTime At(int hour, int minute) => Day.AddHours(hour).AddMinutes(minute);
 }

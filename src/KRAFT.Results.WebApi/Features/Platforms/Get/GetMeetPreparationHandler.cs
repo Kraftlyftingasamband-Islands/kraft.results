@@ -1,8 +1,10 @@
 using System.Globalization;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Services;
 
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +57,8 @@ internal sealed class GetMeetPreparationHandler(ResultsDbContext dbContext, IHtt
 
         MeetTimetable timetable = new(sessions, groups, lifterByGroup.ToDictionary(g => g.Key, g => g.Count()), meet.Lifts);
 
+        List<Discipline> disciplines = [.. meet.Meet.Category.GetDisciplines().Order()];
+
         return new MeetPreparation(
             meet.Meet.Slug,
             meet.Meet.Title,
@@ -84,6 +88,9 @@ internal sealed class GetMeetPreparationHandler(ResultsDbContext dbContext, IHtt
                 times?.WeighInTo,
                 times?.StartsAt,
                 times?.ExpectedEnd,
+                times is null ? [] : Timelines(times),
+                times?.AwardsUntil,
+                times?.EarliestNextStart,
                 [
                     .. groups
                         .Where(g => g.LiftingSessionId == session.LiftingSessionId)
@@ -96,6 +103,13 @@ internal sealed class GetMeetPreparationHandler(ResultsDbContext dbContext, IHtt
                             InOrder(lifterByGroup[g.LiftingGroupId]))),
                 ]);
         }
+
+        List<PreparationTimeline> Timelines(SessionTimes times) => times.PlatformLifts
+            .Select(p => new PreparationTimeline(
+                platformNumbers[p.Key],
+                [.. disciplines.Select((lift, i) => new PreparationLift(lift, p.Value[i].Start, p.Value[i].End))]))
+            .OrderBy(t => t.PlatformNumber)
+            .ToList();
     }
 
     private static List<PreparationLifter> InOrder(IEnumerable<PreparationLifterRow> lifters) =>

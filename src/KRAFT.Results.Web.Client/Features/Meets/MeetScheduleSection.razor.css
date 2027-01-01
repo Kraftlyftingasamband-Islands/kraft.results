@@ -13,9 +13,14 @@
     color: var(--color-text-muted);
 }
 
-.schedule-equipment-check {
+.schedule-equipment-check,
+.schedule-estimates {
     margin: 0 0 0.75rem;
     color: var(--color-text-secondary);
+}
+
+.schedule-equipment-check:has(+ .schedule-estimates) {
+    margin-block-end: 0.15rem;
 }
 
 .schedule-session {
@@ -105,6 +110,15 @@
 
 .schedule-after {
     margin-block-start: 0.15rem;
+}
+
+.schedule-lifts {
+    margin: 0.35rem 0 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.schedule-lift {
+    white-space: nowrap;
 }
 
 .schedule-prep {

@@ -22,13 +22,17 @@ internal sealed class MeetTimetable
 
         foreach (LiftingSession session in sessions.OrderBy(s => s.Number))
         {
-            DateTime? endBefore = before is not null && before.Day == session.Day ? For(before)?.ExpectedEnd : null;
+            DateTime? suggested = null;
 
-            // A meet of one lift needs no allowance: its factor per attempt already leaves the time.
-            bool allowsForAwards = lifts > 1
-                && before is not null
-                && groupsBySession[before.LiftingSessionId].Any(g => liftersByGroup.GetValueOrDefault(g.LiftingGroupId) > 0);
-            DateTime? weighInFrom = session.TypedWeighInFrom ?? SuggestedWeighInFrom(endBefore, allowsForAwards);
+            if (before is not null && before.Day == session.Day && For(before) is SessionTimes timesBefore)
+            {
+                // A meet of one lift needs no allowance: its factor per attempt already leaves the time.
+                bool allowsForAwards = lifts > 1 && timesBefore.PlatformLifts.Count > 0;
+                suggested = SuggestedWeighInFrom(timesBefore.ExpectedEnd, allowsForAwards);
+                _times[before.LiftingSessionId] = timesBefore with { EarliestNextStart = suggested + FromWeighInToStart };
+            }
+
+            DateTime? weighInFrom = session.TypedWeighInFrom ?? suggested;
             before = session;
 
             if (weighInFrom is DateTime from)
@@ -68,13 +72,8 @@ internal sealed class MeetTimetable
 
     // Lifting starts on the first hour or half hour at or after the expected end of the session before plus the awards
     // allowance, and without an allowance strictly after that end.
-    private static DateTime? SuggestedWeighInFrom(DateTime? endBefore, bool allowsForAwards)
+    private static DateTime SuggestedWeighInFrom(DateTime end, bool allowsForAwards)
     {
-        if (endBefore is not DateTime end)
-        {
-            return null;
-        }
-
         DateTime earliest = allowsForAwards ? end + AwardsAllowance : end.AddTicks(1);
         long toNextStep = (SuggestedStartStep.Ticks - (earliest.Ticks % SuggestedStartStep.Ticks)) % SuggestedStartStep.Ticks;
 
@@ -91,20 +90,31 @@ internal sealed class MeetTimetable
         DateTime start = weighInFrom + FromWeighInToStart;
         DateTime end = start;
         Dictionary<int, DateTime> estimatedStarts = [];
+        Dictionary<int, IReadOnlyList<DateTime>> liftStarts = [];
+        Dictionary<int, IReadOnlyList<LiftSpan>> platformLifts = [];
 
         foreach (IGrouping<int, LiftingGroup> onPlatform in groups.Where(g => liftersByGroup.GetValueOrDefault(g.LiftingGroupId) > 0).GroupBy(g => g.PlatformId))
         {
             List<LiftingGroup> inOrder = [.. onPlatform.OrderBy(g => g.Number)];
             SessionTimeline timeline = SessionTimeline.Simulate(start, [.. inOrder.Select(g => liftersByGroup[g.LiftingGroupId])], lifts);
 
-            for (int i = 1; i < inOrder.Count; i++)
+            for (int i = 0; i < inOrder.Count; i++)
             {
-                estimatedStarts[inOrder[i].LiftingGroupId] = timeline.Starts[i];
+                liftStarts[inOrder[i].LiftingGroupId] = [.. timeline.Lifts[i].Select(l => l.Start)];
+
+                if (i > 0)
+                {
+                    estimatedStarts[inOrder[i].LiftingGroupId] = timeline.Starts[i];
+                }
             }
+
+            platformLifts[onPlatform.Key] = [.. timeline.Lifts[0].Select((first, lift) => new LiftSpan(first.Start, timeline.Lifts[^1][lift].End))];
 
             end = timeline.End > end ? timeline.End : end;
         }
 
-        return new SessionTimes(weighInFrom, isSuggested, weighInFrom + WeighInLength, start, end, estimatedStarts);
+        DateTime? awardsUntil = lifts > 1 && platformLifts.Count > 0 ? end + AwardsAllowance : null;
+
+        return new SessionTimes(weighInFrom, isSuggested, weighInFrom + WeighInLength, start, end, estimatedStarts, liftStarts, platformLifts, awardsUntil);
     }
 }

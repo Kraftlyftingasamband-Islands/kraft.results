@@ -27,7 +27,7 @@ public sealed class MeetDetailsPageScheduleTests : IDisposable
     public void ScheduleReplacesTheRegisteredLifters_OnceItIsPublished()
     {
         // Arrange
-        MeetSchedule schedule = Schedule([Session(1, 9, Group(1, "Allar konur", Lifter("Anna Jónsdóttir")), Group(2, "Karlar", Lifter("Jón Jónsson")) with { EstimatedStart = At(11, 45) })]);
+        MeetSchedule schedule = Schedule([Session(1, 9, Group(1, "Allar konur", Lifter("Anna Jónsdóttir")), Group(2, "Karlar", Lifter("Jón Jónsson")))]);
         RegisterHttpClient(schedule, registeredLifters: [Lifter("Anna Jónsdóttir"), Lifter("Jón Jónsson")]);
 
         // Act
@@ -41,10 +41,10 @@ public sealed class MeetDetailsPageScheduleTests : IDisposable
         cut.FindAll(".schedule-start-label").Select(t => t.TextContent).ShouldBe(["Keppni hefst"]);
         cut.FindAll(".schedule-title").Select(t => t.TextContent.Trim()).ShouldBe(["Holl 1", "Holl 2"]);
         cut.FindAll(".schedule-description").Select(t => t.TextContent).ShouldBe(["Allar konur", "Karlar"]);
-        cut.FindAll(".schedule-prep dt").Select(t => t.TextContent).ShouldBe(["Vigtun"]);
-        cut.FindAll(".schedule-prep dd").Select(t => t.TextContent).ShouldBe(["09:00–10:30"]);
+        cut.FindAll(".schedule-prep dt").Select(t => t.TextContent).ShouldBe(["Vigtun", "Áætluð lok"]);
+        cut.FindAll(".schedule-prep dd").Select(t => t.TextContent).ShouldBe(["09:00–10:30", "um 14:00"]);
         cut.FindAll(".schedule-group")[0].QuerySelectorAll(".schedule-after").ShouldBeEmpty();
-        cut.FindAll(".schedule-group")[1].QuerySelector(".schedule-after")!.TextContent.ShouldBe("Lyftir á eftir holli 1, um 11:45 (áætlað)");
+        cut.FindAll(".schedule-group")[1].QuerySelector(".schedule-after")!.TextContent.ShouldBe("Lyftir á eftir holli 1");
         cut.FindAll(".schedule-lifters summary").Select(s => s.TextContent).ShouldBe(["1 keppandi", "1 keppandi"]);
         cut.FindAll(".schedule-lifters .registration-name").Select(n => n.TextContent).ShouldBe(["Anna Jónsdóttir", "Jón Jónsson"]);
         cut.FindAll(".section-nav-link").ShouldHaveSingleItem().GetAttribute("href").ShouldBe("/meets/test-meet#dagskra");
@@ -206,7 +206,7 @@ public sealed class MeetDetailsPageScheduleTests : IDisposable
         sentence.TextContent.ShouldBe("Búnaðarskoðun fyrir eða á meðan á vigtun stendur");
         sentence.PreviousElementSibling!.ClassList.ShouldContain("schedule-updated");
         sentence.NextElementSibling!.ClassList.ShouldContain("schedule-card");
-        cut.FindAll(".schedule-prep dt").ShouldAllBe(t => t.TextContent == "Vigtun");
+        cut.FindAll(".schedule-prep dt").Select(t => t.TextContent).ShouldBe(["Vigtun", "Áætluð lok"]);
     }
 
     [Fact]
@@ -343,6 +343,64 @@ public sealed class MeetDetailsPageScheduleTests : IDisposable
         cut.WaitForAssertion(() => cut.Find(".meet-header-where").TextContent.ShouldBe("24.04.2027 kl. 11:00, Reykjavík"));
     }
 
+    [Fact]
+    public void ShowsEachGroupsLiftStarts_WithUmBeforeTheEstimates()
+    {
+        // Arrange
+        MeetScheduleGroup first = Group(1, "Konur", Lifter("Anna Jónsdóttir")) with
+        {
+            Lifts =
+            [
+                new MeetScheduleLift(Discipline.Squat, At(11, 0), IsEstimate: false),
+                new MeetScheduleLift(Discipline.Bench, At(12, 40), IsEstimate: true),
+                new MeetScheduleLift(Discipline.Deadlift, At(14, 20), IsEstimate: true),
+            ],
+        };
+        MeetScheduleGroup second = Group(2, "Karlar", Lifter("Jón Jónsson")) with { Lifts = [new MeetScheduleLift(Discipline.Squat, At(11, 45), IsEstimate: true)] };
+        RegisterHttpClient(Schedule([Session(1, 9, first, second)]), registeredLifters: [Lifter("Anna Jónsdóttir"), Lifter("Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".schedule-lifts").Select(l => l.TextContent.Trim()).ShouldBe(
+            ["Hnébeygja 11:00 · Bekkpressa um 12:40 · Réttstöðulyfta um 14:20", "Hnébeygja um 11:45"]));
+    }
+
+    [Fact]
+    public void SaysOnceUnderTheEquipmentCheck_ThatTimesWithUmAreEstimates()
+    {
+        // Arrange
+        MeetScheduleLift squat = new(Discipline.Squat, At(11, 0), IsEstimate: false);
+        MeetScheduleGroup first = Group(1, "Konur", Lifter("Anna Jónsdóttir")) with { Lifts = [squat] };
+        MeetScheduleGroup second = Group(2, "Karlar", Lifter("Jón Jónsson")) with { Lifts = [squat] };
+        RegisterHttpClient(Schedule([Session(1, 9, first), Session(2, 14, second)]), registeredLifters: [Lifter("Anna Jónsdóttir"), Lifter("Jón Jónsson")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".schedule-estimates").ShouldHaveSingleItem().TextContent
+            .ShouldBe("Tímar með „um“ eru áætlaðir og geta færst fram eða aftur."));
+        cut.Find(".schedule-estimates").PreviousElementSibling!.ClassList.ShouldContain("schedule-equipment-check");
+    }
+
+    [Fact]
+    public void ShowsNoLiftLineNoSentenceAndNoExpectedEnd_WhenThereAreNoTimesToShow()
+    {
+        // Arrange
+        MeetScheduleSession session = Session(1, 9, Group(1, "Konur", Lifter("Anna Jónsdóttir"))) with { ExpectedEnd = null };
+        RegisterHttpClient(Schedule([session]), registeredLifters: [Lifter("Anna Jónsdóttir")]);
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".schedule-prep dt").Select(t => t.TextContent).ShouldBe(["Vigtun"]));
+        cut.FindAll(".schedule-lifts").ShouldBeEmpty();
+        cut.FindAll(".schedule-estimates").ShouldBeEmpty();
+    }
+
     public void Dispose() => _context.Dispose();
 
     private static MeetRegisteredLifter Lifter(string name) =>
@@ -351,7 +409,7 @@ public sealed class MeetDetailsPageScheduleTests : IDisposable
     private static DateTime At(int hour, int minute) => MeetDay.ToDateTime(new TimeOnly(hour, minute));
 
     private static MeetScheduleGroup Group(int number, string description, params MeetRegisteredLifter[] lifters) =>
-        new(number, 1, description, null, lifters);
+        new(number, 1, description, [], lifters);
 
     private static MeetScheduleSession Session(int number, int weighInHour, params MeetScheduleGroup[] groups) =>
         new(number, number, MeetDay, At(weighInHour, 0), false, At(weighInHour + 1, 30), At(weighInHour + 2, 0), At(weighInHour + 5, 0), null, false, groups);

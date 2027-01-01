@@ -83,6 +83,46 @@
     font-variant-numeric: tabular-nums;
 }
 
+.session-platform {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+}
+
+.session-timeline {
+    max-width: 20rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.session-platform + .session-timeline {
+    margin-block-start: 0.25rem;
+}
+
+.session-timeline li {
+    display: grid;
+    grid-template-columns: minmax(0, 10rem) auto;
+    gap: 0.75rem;
+}
+
+.session-timeline-time {
+    font-weight: 700;
+}
+
+.session-break {
+    color: var(--color-text-secondary);
+}
+
+.session-after {
+    margin: 0.35rem 0 0;
+}
+
+.session-timeline + .session-after {
+    margin-block-start: 0.75rem;
+}
+
 .session-hint,
 .session-warning {
     margin: 0.6rem 0 0;

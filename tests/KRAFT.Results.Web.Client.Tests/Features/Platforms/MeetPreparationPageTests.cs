@@ -232,6 +232,58 @@ public sealed class MeetPreparationPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheTimelineOfTheSession_WithTheBreaksBetweenTheLifts()
+    {
+        // Arrange
+        PreparationSession session = Timed(Session(1, Group(1, Lifter("a", "A", 1, "Karlar 83 kg")))) with { Timelines = [Timeline(1)] };
+        _api.Current = Preparation(sessions: [session]);
+
+        // Act
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".session-timeline li").Select(l => l.TextContent).ShouldBe(
+            ["Hnébeygja 11:00–12:30", "Hlé 10 mín.", "Bekkpressa 12:40–14:10", "Hlé 10 mín.", "Réttstöðulyfta 14:20–15:50"]));
+        cut.FindAll(".session-platform").ShouldBeEmpty();
+        cut.FindAll(".session-after").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void HeadsEachTimelineWithItsPlatform_WhenTheSessionHasMoreThanOne()
+    {
+        // Arrange
+        PreparationSession session = Timed(Session(1, Group(1, Lifter("a", "A", 1, "Karlar 83 kg")))) with { Timelines = [Timeline(1), Timeline(2)] };
+        _api.Current = Preparation(sessions: [session]);
+
+        // Act
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".session-platform").Select(h => h.TextContent).ShouldBe(["Pallur 1", "Pallur 2"]));
+        cut.FindAll(".session-timeline").Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void ShowsWhenTheAwardsEndAndTheNextSessionCanStart()
+    {
+        // Arrange
+        PreparationSession session = Timed(Session(1, Group(1, Lifter("a", "A", 1, "Karlar 83 kg")))) with
+        {
+            ExpectedEnd = At(15, 50),
+            AwardsUntil = At(16, 20),
+            EarliestNextStart = At(16, 30),
+        };
+        _api.Current = Preparation(sessions: [session]);
+
+        // Act
+        IRenderedComponent<MeetPreparationPage> cut = Render();
+
+        // Assert
+        cut.WaitForAssertion(() => cut.FindAll(".session-after").Select(p => p.TextContent).ShouldBe(
+            ["Verðlaunaafhending 30 mín., til 16:20", "Næsti mótshluti getur hafist 16:30"]));
+    }
+
+    [Fact]
     public void HeadsEachSession_AndSaysThatASuggestedTimeFollowsTheOneBefore()
     {
         // Arrange
@@ -727,6 +779,14 @@ public sealed class MeetPreparationPageTests : IDisposable
         _api.Dispose();
     }
 
+    private static PreparationTimeline Timeline(int platformNumber) => new(
+        platformNumber,
+        [
+            new PreparationLift(Discipline.Squat, At(11, 0), At(12, 30)),
+            new PreparationLift(Discipline.Bench, At(12, 40), At(14, 10)),
+            new PreparationLift(Discipline.Deadlift, At(14, 20), At(15, 50)),
+        ]);
+
     private static PreparationLifter Lifter(string slug, string name, int? lotNo, string classLabel) =>
         new(slug, name, lotNo, classLabel, classLabel);
 
@@ -734,7 +794,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         new(number, number, 1, 1, null, lifters);
 
     private static PreparationSession Session(int number, params PreparationGroup[] groups) =>
-        new(number, number, MeetDay, null, false, null, null, null, groups);
+        new(number, number, MeetDay, null, false, null, null, null, [], null, null, groups);
 
     // Weigh-in from 9:00, lifting from 11:00 to 14:00.
     private static PreparationSession Timed(PreparationSession session) =>

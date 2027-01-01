@@ -43,6 +43,38 @@
         }
     </div>
 
+    @foreach (PreparationTimeline timeline in Session.Timelines)
+    {
+        @if (Session.Timelines.Count > 1)
+        {
+            <h4 class="session-platform">Pallur @timeline.PlatformNumber</h4>
+        }
+
+        <ul class="session-timeline">
+            @for (int i = 0; i < timeline.Lifts.Count; i++)
+            {
+                PreparationLift lift = timeline.Lifts[i];
+
+                @if (i > 0)
+                {
+                    <li class="session-break"><span>Hlé</span> <span>@DisplayFormat.HoursAndMinutes(lift.StartsAt - timeline.Lifts[i - 1].EndsAt)</span></li>
+                }
+
+                <li><span>@OperatorText.LiftName(lift.Lift)</span> <span class="session-timeline-time">@DisplayFormat.Time(lift.StartsAt)–@DisplayFormat.Time(lift.EndsAt)</span></li>
+            }
+        </ul>
+    }
+
+    @if (Session is { ExpectedEnd: DateTime liftingEnd, AwardsUntil: DateTime awardsUntil })
+    {
+        <p class="session-after">Verðlaunaafhending @DisplayFormat.HoursAndMinutes(awardsUntil - liftingEnd), til @DisplayFormat.Time(awardsUntil)</p>
+    }
+
+    @if (Session.EarliestNextStart is DateTime nextStart)
+    {
+        <p class="session-after">Næsti mótshluti getur hafist @DisplayFormat.Time(nextStart)</p>
+    }
+
     @if (Session.WeighInFrom is null)
     {
         <p class="session-hint">Sláðu inn hvenær vigtun hefst.</p>

@@ -131,7 +131,7 @@ internal sealed class LivePlatforms(ResultsDbContext dbContext, IHttpContextServ
         Dictionary<int, int> liftersByGroup = await PreparationLifters.CountByGroupAsync(dbContext, meetId, cancellationToken);
         MeetTimetable timetable = new(sessions, groups, liftersByGroup, disciplines.Count);
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
-        IReadOnlyDictionary<int, MovedStart> moved = await MovedStarts.LoadAsync(dbContext, meetId, sessions, groups, timetable, disciplines, today, cancellationToken);
+        IReadOnlyDictionary<int, MovedStart> moved = await MovedStarts.LoadMovedStartsAsync(dbContext, meetId, sessions, groups, timetable, disciplines, today, cancellationToken);
         Dictionary<int, SessionStart> starts = [];
 
         foreach (LiftingSession session in sessions)

@@ -20,7 +20,11 @@
           "number": 1,
           "platformNumber": 1,
           "description": "Allar konur og karlar 66–74 kg",
-          "estimatedStart": null,
+          "lifts": [
+            { "lift": 1, "startsAt": "2027-04-24T11:00:00", "isEstimate": false },
+            { "lift": 2, "startsAt": "2027-04-24T12:40:00", "isEstimate": true },
+            { "lift": 3, "startsAt": "2027-04-24T14:20:00", "isEstimate": true }
+          ],
           "lifters": [
             {
               "athlete": "Alda Sif Geirsdóttir",
@@ -301,7 +305,11 @@
           "number": 2,
           "platformNumber": 1,
           "description": "Karlar 83–120+ kg",
-          "estimatedStart": "2027-04-24T11:45:00",
+          "lifts": [
+            { "lift": 1, "startsAt": "2027-04-24T11:45:00", "isEstimate": true },
+            { "lift": 2, "startsAt": "2027-04-24T13:25:00", "isEstimate": true },
+            { "lift": 3, "startsAt": "2027-04-24T15:05:00", "isEstimate": true }
+          ],
           "lifters": [
             {
               "athlete": "Kjartan Orri Bjarkason",

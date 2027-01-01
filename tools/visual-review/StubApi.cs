@@ -230,7 +230,8 @@ app.MapPost("/meets", () => Results.Text("{\"slug\":\"visual-review-meet\"}", "a
 // "Birta dagskrá" publishes the schedule until "Hætta við birtingu"; saved times and
 // moved groups answer 204 and are not kept. POST /visual-review/sessions/{state} arranges the groups here and on "Dagskrá":
 // "fixture" (as in the files), "one", "two", "two-days" or "untimed". On "Dagskrá", "late" and "late-estimate" are "two"
-// with session 2 moved 35 minutes, as the session before runs late.
+// with session 2 moved 35 minutes, as the session before runs late, and "running" is "fixture" with the squat done and
+// the later lifts 15 minutes behind the plan.
 bool preparationSchedulePublished = false;
 string sessionState = "fixture";
 app.MapPost("/visual-review/sessions/{state}", (string state) =>
@@ -386,27 +387,53 @@ app.MapPost("/meets/visual-review-meet/platforms/{number:int:range(1,2)}/{**acti
 
     return Results.NoContent();
 });
-// Session 2 starts 35 minutes late, and its later groups with it.
+// Session 2 starts 35 minutes late, and its lifts and expected end with it.
 static void MoveSecondSession(System.Text.Json.Nodes.JsonNode root, bool isEstimate)
 {
     System.Text.Json.Nodes.JsonNode session = root["sessions"]![1]!;
     TimeSpan delay = TimeSpan.FromMinutes(35);
-    session["movedStart"] = Later(session["startsAt"]!);
+    session["movedStart"] = Later(session["startsAt"]!, delay);
     session["isMovedStartEstimate"] = isEstimate;
+    session["expectedEnd"] = Later(session["expectedEnd"]!, delay);
 
     foreach (System.Text.Json.Nodes.JsonNode? group in session["groups"]!.AsArray())
     {
-        if (group!["estimatedStart"] is System.Text.Json.Nodes.JsonNode start)
+        foreach (System.Text.Json.Nodes.JsonNode? lift in group!["lifts"]!.AsArray())
         {
-            group["estimatedStart"] = Later(start);
+            // The session's start is an estimate only while the moved start is.
+            if (!(bool)lift!["isEstimate"]!)
+            {
+                lift["isEstimate"] = isEstimate;
+            }
+
+            lift["startsAt"] = Later(lift["startsAt"]!, delay);
         }
     }
-
-    string Later(System.Text.Json.Nodes.JsonNode time) =>
-        DateTime.Parse(time.ToJsonString().Trim('"'), System.Globalization.CultureInfo.InvariantCulture)
-            .Add(delay)
-            .ToString("s", System.Globalization.CultureInfo.InvariantCulture);
 }
+
+// The squat is done by both groups, and its last mark leaves the later lifts 15 minutes behind the plan.
+static void RunFirstSession(System.Text.Json.Nodes.JsonNode root)
+{
+    System.Text.Json.Nodes.JsonNode session = root["sessions"]![0]!;
+    TimeSpan delay = TimeSpan.FromMinutes(15);
+    session["expectedEnd"] = Later(session["expectedEnd"]!, delay);
+
+    foreach (System.Text.Json.Nodes.JsonNode? group in session["groups"]!.AsArray())
+    {
+        System.Text.Json.Nodes.JsonArray lifts = group!["lifts"]!.AsArray();
+        lifts.RemoveAt(0);
+
+        foreach (System.Text.Json.Nodes.JsonNode? lift in lifts)
+        {
+            lift!["startsAt"] = Later(lift["startsAt"]!, delay);
+        }
+    }
+}
+
+static string Later(System.Text.Json.Nodes.JsonNode time, TimeSpan delay) =>
+    DateTime.Parse(time.ToJsonString().Trim('"'), System.Globalization.CultureInfo.InvariantCulture)
+        .Add(delay)
+        .ToString("s", System.Globalization.CultureInfo.InvariantCulture);
 
 // The wait before the first lift of a lift: nobody has lifted in it, and no clock runs.
 static System.Text.Json.Nodes.JsonObject Wait(string state, DateTime now)
@@ -1188,6 +1215,11 @@ app.MapGet("/meets/visual-review-schedule/schedule", () =>
         MoveSecondSession(root, isEstimate: sessionState == "late-estimate");
     }
 
+    if (sessionState == "running")
+    {
+        RunFirstSession(root);
+    }
+
     return Results.Text(root.ToJsonString(), "application/json");
 });
 
@@ -1815,7 +1847,8 @@ internal static class SessionArrangement
 {
     internal static void Apply(System.Text.Json.Nodes.JsonNode root, string state)
     {
-        if (state == "fixture")
+        // A running session changes only "Dagskrá", after this.
+        if (state is "fixture" or "running")
         {
             return;
         }
@@ -1825,7 +1858,8 @@ internal static class SessionArrangement
         bool twoDays = state == "two-days";
         int inFirst = state is "one" or "untimed" ? groups.Count : groups.Count - 1;
         DateTime first = day.ToDateTime(new TimeOnly(9, 0));
-        System.Text.Json.Nodes.JsonObject firstSession = Session(1, first, false, groups[..inFirst]);
+        bool isPreparation = root["meetSlug"] is not null;
+        System.Text.Json.Nodes.JsonObject firstSession = Session(1, first, false, groups[..inFirst], isPreparation);
         System.Text.Json.Nodes.JsonArray sessions = [firstSession];
 
         if (inFirst < groups.Count)
@@ -1833,23 +1867,35 @@ internal static class SessionArrangement
             DateTime firstEnd = (DateTime)firstSession["expectedEnd"]!;
             // The first hour or half hour at or after the end plus 30 minutes for awards.
             DateTime awardsOver = firstEnd.AddMinutes(30);
-            DateTime second = twoDays ? first.AddDays(1) : awardsOver.AddMinutes((30 - (awardsOver.Minute % 30)) % 30).AddHours(-2);
-            sessions.Add(Session(2, second, !twoDays, groups[inFirst..]));
+            DateTime nextStart = awardsOver.AddMinutes((30 - (awardsOver.Minute % 30)) % 30);
+            DateTime second = twoDays ? first.AddDays(1) : nextStart.AddHours(-2);
+            sessions.Add(Session(2, second, !twoDays, groups[inFirst..], isPreparation));
+
+            if (!twoDays && isPreparation)
+            {
+                firstSession["earliestNextStart"] = nextStart;
+            }
         }
 
         if (state == "untimed")
         {
-            foreach (string time in (string[])["weighInFrom", "weighInTo", "startsAt", "expectedEnd"])
+            foreach (string time in (string[])["weighInFrom", "weighInTo", "startsAt", "expectedEnd", "awardsUntil"])
             {
                 firstSession[time] = null;
             }
 
-            groups.ForEach(g => g["estimatedStart"] = null);
+            firstSession["timelines"] = new System.Text.Json.Nodes.JsonArray();
+
+            foreach (System.Text.Json.Nodes.JsonNode group in groups)
+            {
+                group["estimatedStart"] = null;
+                group["lifts"] = new System.Text.Json.Nodes.JsonArray();
+            }
         }
 
         root["days"] = twoDays ? new System.Text.Json.Nodes.JsonArray(Iso(day), Iso(day.AddDays(1))) : new System.Text.Json.Nodes.JsonArray(Iso(day));
 
-        if (root["meetSlug"] is not null)
+        if (isPreparation)
         {
             root["expectedEnd"] = sessions[^1]!["expectedEnd"]?.DeepClone();
         }
@@ -1857,18 +1903,40 @@ internal static class SessionArrangement
         root["sessions"] = sessions;
     }
 
-    private static System.Text.Json.Nodes.JsonObject Session(int number, DateTime weighInFrom, bool isSuggested, List<System.Text.Json.Nodes.JsonNode> groups)
+    // One platform: the groups take turns lift by lift, with a break of 10 minutes, or 20 for a group alone.
+    private static System.Text.Json.Nodes.JsonObject Session(int number, DateTime weighInFrom, bool isSuggested, List<System.Text.Json.Nodes.JsonNode> groups, bool isPreparation)
     {
         DateTime start = weighInFrom.AddHours(2);
         DateTime next = start;
+        System.Text.Json.Nodes.JsonArray timeline = [];
+        List<System.Text.Json.Nodes.JsonArray> liftStarts = [.. groups.Select(_ => new System.Text.Json.Nodes.JsonArray())];
 
-        for (int i = 0; i < groups.Count; i++)
+        for (int lift = 0; lift < 3; lift++)
         {
-            groups[i]["estimatedStart"] = i == 0 ? null : next;
-            next = next.AddMinutes(Math.Round(groups[i]["lifters"]!.AsArray().Count * 3 * 1.1 / 5, MidpointRounding.AwayFromZero) * 5);
+            next = lift == 0 ? next : next.AddMinutes(groups.Count == 1 ? 20 : 10);
+            DateTime liftStart = next;
+
+            for (int i = 0; i < groups.Count; i++)
+            {
+                liftStarts[i].Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+                {
+                    ["lift"] = lift + 1,
+                    ["startsAt"] = next,
+                    ["isEstimate"] = lift > 0 || i > 0,
+                });
+
+                if (lift == 0 && isPreparation)
+                {
+                    groups[i]["estimatedStart"] = i == 0 ? null : next;
+                }
+
+                next = next.AddMinutes(Math.Round(groups[i]["lifters"]!.AsArray().Count * 3 * 1.1 / 5, MidpointRounding.AwayFromZero) * 5);
+            }
+
+            timeline.Add((System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["lift"] = lift + 1, ["startsAt"] = liftStart, ["endsAt"] = next });
         }
 
-        return new System.Text.Json.Nodes.JsonObject
+        System.Text.Json.Nodes.JsonObject session = new()
         {
             ["sessionId"] = number,
             ["number"] = number,
@@ -1877,9 +1945,26 @@ internal static class SessionArrangement
             ["isWeighInSuggested"] = isSuggested,
             ["weighInTo"] = weighInFrom.AddMinutes(90),
             ["startsAt"] = start,
-            ["expectedEnd"] = start + (3 * (next - start)) + TimeSpan.FromMinutes(groups.Count == 1 ? 40 : 20),
-            ["groups"] = new System.Text.Json.Nodes.JsonArray([.. groups]),
+            ["expectedEnd"] = next,
         };
+
+        if (isPreparation)
+        {
+            session["timelines"] = new System.Text.Json.Nodes.JsonArray(
+                new System.Text.Json.Nodes.JsonObject { ["platformNumber"] = 1, ["lifts"] = timeline });
+            session["awardsUntil"] = next.AddMinutes(30);
+            session["earliestNextStart"] = null;
+        }
+        else
+        {
+            for (int i = 0; i < groups.Count; i++)
+            {
+                groups[i]["lifts"] = liftStarts[i];
+            }
+        }
+
+        session["groups"] = new System.Text.Json.Nodes.JsonArray([.. groups]);
+        return session;
     }
 
     private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

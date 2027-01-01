@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 
+using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Platforms;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
@@ -447,7 +448,12 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         MeetScheduleSession session = schedule.Sessions.ShouldHaveSingleItem();
         (session.Number, session.Day, session.WeighInFrom, session.IsWeighInSuggested, session.WeighInTo, session.StartsAt, session.ExpectedEnd)
             .ShouldBe((1, MeetDate, At(9, 0), false, At(10, 30), At(11, 0), At(12, 20)));
-        session.Groups.Select(g => g.EstimatedStart).ShouldBe([null, At(11, 10)]);
+        session.Groups[0].Lifts.ShouldBe([
+            new MeetScheduleLift(Discipline.Squat, At(11, 0), IsEstimate: false),
+            new MeetScheduleLift(Discipline.Bench, At(11, 30), IsEstimate: true),
+            new MeetScheduleLift(Discipline.Deadlift, At(12, 0), IsEstimate: true),
+        ]);
+        session.Groups[1].Lifts.Select(l => l.StartsAt).ShouldBe([At(11, 10), At(11, 40), At(12, 10)]);
         session.Groups.ShouldAllBe(g => g.Lifters.Count == 1);
         session.Groups[0].Description.ShouldNotBeEmpty();
     }
@@ -567,6 +573,79 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         dayAfter.Sessions[1].StartsAt.ShouldBe(LateSessionTestApi.Today(12, 30));
     }
 
+    [Fact]
+    public async Task GetSchedule_FollowsTheMarks_OnADayWithOneSession()
+    {
+        // Arrange: one lifter alone on the platform lifts 10 minutes a lift with 20 minute breaks, from 11:00.
+        string meet = await RunningMeetWithOneSessionAsync();
+
+        // Act
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 3, LateSessionTestApi.Today(11, 50));
+        MeetScheduleSession during = (await ReadScheduleAsync(_operator, meet)).Sessions.ShouldHaveSingleItem();
+
+        // Assert
+        during.Groups[0].Lifts.ShouldBe([
+            new MeetScheduleLift(Discipline.Bench, LateSessionTestApi.Today(12, 10), IsEstimate: true),
+            new MeetScheduleLift(Discipline.Deadlift, LateSessionTestApi.Today(12, 40), IsEstimate: true),
+        ]);
+        during.ExpectedEnd.ShouldBe(LateSessionTestApi.Today(12, 50));
+        during.StartsAt.ShouldBe(LateSessionTestApi.Today(11, 0));
+    }
+
+    [Fact]
+    public async Task GetSchedule_ShowsNoLiftTimesAndNoExpectedEnd_AfterTheLastLift()
+    {
+        // Arrange
+        string meet = await RunningMeetWithOneSessionAsync();
+
+        // Act
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 9, LateSessionTestApi.Today(12, 0));
+        MeetScheduleSession after = (await ReadScheduleAsync(_operator, meet)).Sessions.ShouldHaveSingleItem();
+
+        // Assert
+        after.Groups[0].Lifts.ShouldBeEmpty();
+        after.ExpectedEnd.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task GetPreparation_GivesTheTimelineOfThePlan_BeforeAndAfterAMark()
+    {
+        // Arrange
+        string meet = await RunningMeetWithOneSessionAsync();
+        PreparationSession before = (await ReadPreparationAsync(meet)).Sessions.ShouldHaveSingleItem();
+
+        // Act
+        await LateSessionTestApi.MarkAtAsync(fixture, _operator, meet, times: 3, LateSessionTestApi.Today(11, 50));
+        PreparationSession during = (await ReadPreparationAsync(meet)).Sessions.ShouldHaveSingleItem();
+
+        // Assert
+        PreparationLift[] planned = [
+            new(Discipline.Squat, LateSessionTestApi.Today(11, 0), LateSessionTestApi.Today(11, 10)),
+            new(Discipline.Bench, LateSessionTestApi.Today(11, 30), LateSessionTestApi.Today(11, 40)),
+            new(Discipline.Deadlift, LateSessionTestApi.Today(12, 0), LateSessionTestApi.Today(12, 10)),
+        ];
+        before.Timelines.ShouldHaveSingleItem().Lifts.ShouldBe(planned);
+        during.Timelines.ShouldHaveSingleItem().Lifts.ShouldBe(planned);
+        during.AwardsUntil.ShouldBe(LateSessionTestApi.Today(12, 40));
+    }
+
+    [Fact]
+    public async Task GetPreparation_GivesTheEarliestNextStart_AlsoBesideATypedTime()
+    {
+        // Arrange: session 1 is expected to end at 12:10.
+        string meet = await MeetWithTwoSessionsAsync();
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[0], new TimeOnly(9, 0));
+
+        // Act
+        await ChangeSessionAsync(meet, (await ReadPreparationAsync(meet)).Sessions[1], new TimeOnly(14, 0));
+        MeetPreparation after = await ReadPreparationAsync(meet);
+
+        // Assert
+        after.Sessions.Select(s => s.EarliestNextStart).ShouldBe([At(13, 0), null]);
+        after.Sessions[0].AwardsUntil.ShouldBe(At(12, 40));
+        after.Sessions[0].Timelines.ShouldHaveSingleItem().PlatformNumber.ShouldBe(1);
+    }
+
     private static DateTime At(int hour, int minute) => MeetDate.ToDateTime(new TimeOnly(hour, minute));
 
     private static Task ShouldBeConflictAsync(HttpResponseMessage response, string code) =>
@@ -632,6 +711,14 @@ public sealed class MeetScheduleTests(CollectionFixture fixture) : IAsyncLifetim
         (await _operator.PutAsJsonAsync($"/meets/{meet}/preparation/lifters/group", new MoveLiftersCommand([lifters[1]], secondGroup), CancellationToken.None))
             .EnsureSuccessStatusCode();
 
+        return meet;
+    }
+
+    private async Task<string> RunningMeetWithOneSessionAsync()
+    {
+        (string meet, _) = await LivePlatformTestApi.RunningMeetAsync(_admin, _operator, [[100m, 60m, 120m]], groups: 1);
+        PreparationSession session = (await ReadPreparationAsync(meet)).Sessions.ShouldHaveSingleItem();
+        (await ChangeSessionAsync(meet, session, new TimeOnly(9, 0))).EnsureSuccessStatusCode();
         return meet;
     }
 }
