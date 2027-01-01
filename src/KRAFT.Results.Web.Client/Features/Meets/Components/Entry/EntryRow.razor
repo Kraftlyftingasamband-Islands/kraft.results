@@ -555,7 +555,7 @@
 
                 // The session-expired handler signs the user out and goes to the login page.
                 HttpStatusCode.Unauthorized => new SaveFailure.Rejected(null),
-                _ => new SaveFailure.Rejected(await RejectionMessageAsync(response, timeout.Token)),
+                _ => await ClientErrorFailureAsync(response, timeout.Token),
             };
 
             return (failure, ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -579,16 +579,23 @@
         }
     }
 
-    private static async Task<string> RejectionMessageAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<SaveFailure> ClientErrorFailureAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         try
         {
             ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>(cancellationToken);
-            return error?.Code == ErrorCodes.MeetsAttemptOutOfOrder ? OutOfOrderMessage : RejectedMessage;
+
+            return error?.Code switch
+            {
+                // Another request stored the attempt first, so the next try finds it and updates it.
+                ErrorCodes.MeetsAttemptChanged => new SaveFailure.Retrying(),
+                ErrorCodes.MeetsAttemptOutOfOrder => new SaveFailure.Rejected(OutOfOrderMessage),
+                _ => new SaveFailure.Rejected(RejectedMessage),
+            };
         }
         catch (JsonException)
         {
-            return RejectedMessage;
+            return new SaveFailure.Rejected(RejectedMessage);
         }
     }
 

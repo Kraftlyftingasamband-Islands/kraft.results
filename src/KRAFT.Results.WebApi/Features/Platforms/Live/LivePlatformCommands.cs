@@ -644,6 +644,10 @@ internal sealed class LivePlatformCommands(
         {
             return LivePlatformErrors.Changed;
         }
+        catch (DbUpdateException ex) when (AttemptIndexes.IsRoundTaken(ex))
+        {
+            return LivePlatformErrors.Changed;
+        }
         catch (Exception ex) when (SerializableTransaction.IsDeadlock(ex))
         {
             return LivePlatformErrors.Changed;

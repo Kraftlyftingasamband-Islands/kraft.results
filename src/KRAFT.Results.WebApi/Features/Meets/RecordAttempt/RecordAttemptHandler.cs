@@ -94,7 +94,14 @@ internal sealed class RecordAttemptHandler
             return recordResult;
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (AttemptIndexes.IsRoundTaken(ex))
+        {
+            return MeetErrors.AttemptChanged;
+        }
 
         _logger.LogInformation(
             "Recorded attempt for participation {ParticipationId} in meet {MeetId}: {Discipline} round {Round}",

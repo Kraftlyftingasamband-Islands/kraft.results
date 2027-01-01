@@ -11,6 +11,9 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
 
         builder.HasIndex(e => e.ParticipationId, "_dta_index_Attempts_20_565577053__K2_1_3_4_5_6_7_8_9_10");
 
+        builder.HasIndex(e => new { e.ParticipationId, e.Discipline, e.Round }, AttemptIndexes.RoundUnique)
+            .IsUnique();
+
         builder.Property(e => e.CreatedBy)
             .HasMaxLength(50)
             .HasDefaultValue("klaus", "DF_Attempts_CreatedBy");

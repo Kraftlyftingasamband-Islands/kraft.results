@@ -93,6 +93,7 @@ public static class ErrorCodes
     public const string DisplaysNotFound = "Displays.NotFound";
 
     public const string MeetsAttemptOutOfOrder = "Meets.AttemptOutOfOrder";
+    public const string MeetsAttemptChanged = "Meets.AttemptChanged";
     public const string MeetsRegistrationOnInternationalMeet = "Meets.RegistrationOnInternationalMeet";
     public const string MeetsRegistrationOpensAfterDeadline = "Meets.RegistrationOpensAfterDeadline";
     public const string MeetsOutsideRegisteredWeightClass = "Meets.OutsideRegisteredWeightClass";
