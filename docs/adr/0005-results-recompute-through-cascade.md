@@ -14,3 +14,7 @@ Each aggregate raises a domain event when a results input actually changes, and 
 
 ## Consequences
 A new input that feeds results needs an event on its aggregate and a handler calling the cascade. Ranking is not atomic with the edit. Reversing the decision means changing the cascade, its handlers and every aggregate event.
+
+## Revisions
+
+- The handlers and the direct callers run the cascade through `CommittedResultCascade`, the only caller of `ParticipationResultCascade.RunAsync`. The edit is already committed, so the run does not use the caller's cancellation, and each try gets its own DI scope. It is tried twice at most, without a wait because the caller is waiting for the answer. A failure is logged, a warning after the first try and an error after the second, and not answered: an error would say that a stored edit was not saved. After two failures the results stay out of date until the next edit that recalculates them.

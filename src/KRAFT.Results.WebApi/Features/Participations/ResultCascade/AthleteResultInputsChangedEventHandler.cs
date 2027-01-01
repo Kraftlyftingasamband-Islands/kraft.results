@@ -3,12 +3,12 @@ using KRAFT.Results.WebApi.Features.Athletes;
 
 namespace KRAFT.Results.WebApi.Features.Participations.ResultCascade;
 
-internal sealed class AthleteResultInputsChangedEventHandler(ParticipationResultCascade cascade) : IDomainEventHandler<AthleteResultInputsChangedEvent>
+internal sealed class AthleteResultInputsChangedEventHandler(CommittedResultCascade cascade) : IDomainEventHandler<AthleteResultInputsChangedEvent>
 {
-    private readonly ParticipationResultCascade _cascade = cascade;
+    private readonly CommittedResultCascade _cascade = cascade;
 
     public Task HandleAsync(AthleteResultInputsChangedEvent domainEvent, CancellationToken cancellationToken) =>
-        _cascade.RunAsync(CascadeScope.Athlete(domainEvent.AthleteId), cancellationToken);
+        _cascade.RunAsync(CascadeScope.Athlete(domainEvent.AthleteId));
 
     public Task HandleAsync(IDomainEvent domainEvent, CancellationToken cancellationToken) =>
         HandleAsync((AthleteResultInputsChangedEvent)domainEvent, cancellationToken);

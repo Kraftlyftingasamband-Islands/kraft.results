@@ -15,12 +15,12 @@ internal sealed class RemoveParticipantHandler
 {
     private readonly ILogger<RemoveParticipantHandler> _logger;
     private readonly ResultsDbContext _dbContext;
-    private readonly ParticipationResultCascade _resultCascade;
+    private readonly CommittedResultCascade _resultCascade;
 
     public RemoveParticipantHandler(
         ILogger<RemoveParticipantHandler> logger,
         ResultsDbContext dbContext,
-        ParticipationResultCascade resultCascade)
+        CommittedResultCascade resultCascade)
     {
         _logger = logger;
         _dbContext = dbContext;
@@ -83,8 +83,7 @@ internal sealed class RemoveParticipantHandler
             await transaction.CommitAsync(cancellationToken);
         });
 
-        // The deletion is committed, so the group is re-ranked and the rebuild enqueued even when the caller has gone away.
-        await _resultCascade.RunAsync(CascadeScope.Vacated(vacatedGroup, affectedSlots), CancellationToken.None);
+        await _resultCascade.RunAsync(CascadeScope.Vacated(vacatedGroup, affectedSlots));
 
         _logger.LogInformation("Removed participation {ParticipationId} from meet {MeetId}", participationId, meetId);
 

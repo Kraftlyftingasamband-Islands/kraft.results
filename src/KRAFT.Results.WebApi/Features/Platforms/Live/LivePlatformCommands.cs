@@ -26,6 +26,7 @@ internal sealed class LivePlatformCommands(
     LivePlatforms platforms,
     IHttpContextService httpContextService,
     ParticipationResultCascade resultCascade,
+    CommittedResultCascade committedResultCascade,
     RecordAttemptCheck recordAttempts,
     TimeProvider timeProvider)
 {
@@ -676,7 +677,7 @@ internal sealed class LivePlatformCommands(
 
         foreach (int participationId in _removed.Select(r => r.ParticipationId).Distinct())
         {
-            await resultCascade.RunAsync(CascadeScope.Participation(participationId).AlsoRevoking(revokedSlots), CancellationToken.None);
+            await committedResultCascade.RunAsync(CascadeScope.Participation(participationId).AlsoRevoking(revokedSlots));
         }
     }
 }
