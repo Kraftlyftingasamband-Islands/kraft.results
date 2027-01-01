@@ -95,7 +95,7 @@ public sealed class GetRecordsByEraTests(CollectionFixture fixture) : IAsyncLife
         await RecordAttemptAsync(historicalMeet105Id, p4Id, Discipline.Deadlift, 1, HistoricalDeadliftWeight);
         await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
 
-        // Standards have no write endpoint, so they are seeded with SQL.
+        // PUT /records/standards refuses 0 kg, so this standard is seeded with SQL.
         await fixture.ExecuteSqlAsync(
             $"""
             INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)

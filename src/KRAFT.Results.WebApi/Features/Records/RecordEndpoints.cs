@@ -1,5 +1,6 @@
 using KRAFT.Results.WebApi.Features.Records.Get;
 using KRAFT.Results.WebApi.Features.Records.GetHistory;
+using KRAFT.Results.WebApi.Features.Records.Standards;
 
 namespace KRAFT.Results.WebApi.Features.Records;
 
@@ -12,6 +13,8 @@ internal static class RecordEndpoints
 
         group.MapGetRecordsEndpoint();
         group.MapGetRecordHistoryEndpoint();
+        group.MapGetRecordStandardsEndpoint();
+        group.MapSaveRecordStandardsEndpoint();
 
         return group;
     }

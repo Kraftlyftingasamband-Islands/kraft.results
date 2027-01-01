@@ -379,8 +379,7 @@ internal static class RecordSlotRebuilder
             slot.IsRaw);
 
         Record? standard = allRecordsBySlot[slotKey]
-            .Where(r => r.IsStandard)
-            .OrderByDescending(r => r.Date)
+            .StandardsGoverningFirst()
             .FirstOrDefault();
 
         if (standard is null)
@@ -407,8 +406,7 @@ internal static class RecordSlotRebuilder
             .Where(r => r.WeightCategoryId == weightCategoryId)
             .Where(r => r.RecordCategoryId == recordCategory)
             .Where(r => r.IsRaw == isRaw)
-            .Where(r => r.IsStandard)
-            .OrderByDescending(r => r.Date)
+            .StandardsGoverningFirst()
             .FirstOrDefaultAsync(cancellationToken);
 
         if (standard is null)

@@ -2,6 +2,7 @@ using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.AgeCategories;
 using KRAFT.Results.WebApi.Features.Attempts;
 using KRAFT.Results.WebApi.Features.Eras;
+using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.Features.WeightCategories;
 
 namespace KRAFT.Results.WebApi.Features.Records;
@@ -65,6 +66,25 @@ internal sealed class Record
             IsRaw = isRaw,
             IsCurrent = false,
             IsStandard = false,
+            CreatedOn = DateTime.UtcNow,
+            CreatedBy = createdBy,
+        };
+    }
+
+    internal static Record CreateStandard(SlotKey slot, StandardWeight weight, DateOnly date, string createdBy)
+    {
+        return new Record
+        {
+            EraId = slot.EraId,
+            AgeCategoryId = slot.AgeCategoryId,
+            WeightCategoryId = slot.WeightCategoryId,
+            RecordCategoryId = slot.RecordCategory,
+            Weight = weight,
+            Date = date,
+            AttemptId = null,
+            IsRaw = slot.IsRaw,
+            IsCurrent = true,
+            IsStandard = true,
             CreatedOn = DateTime.UtcNow,
             CreatedBy = createdBy,
         };

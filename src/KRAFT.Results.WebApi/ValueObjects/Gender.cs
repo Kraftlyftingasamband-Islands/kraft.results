@@ -17,10 +17,10 @@ internal sealed class Gender : ValueObject<string>
     {
     }
 
-    internal static bool TryParse(string value, [NotNullWhen(true)] out Gender? gender)
+    internal static bool TryParse(string? value, [NotNullWhen(true)] out Gender? gender)
     {
         gender = null;
-        value = value.ToLowerInvariant().Trim();
+        value = value?.ToLowerInvariant().Trim();
 
         if (value != MaleString && value != FemaleString)
         {

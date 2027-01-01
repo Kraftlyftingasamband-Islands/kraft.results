@@ -939,7 +939,14 @@ The **current era** is the era with the latest `StartDate` that is not after tod
 
 ### Record standard
 
-A **record standard** (`Record.IsStandard`) is the weight a lift in that record slot must exceed to set a record. The federation sets it, with or without a lifter: a standard with a lifter credits that lifter's attempt; one without a lifter reads as "Íslenski staðallinn". A **0 kg standard** is a placeholder and reads as no record: the slot shows "Ekkert met", and the record page lists no entry for it.
+A **record standard** (`Record.IsStandard`) is the weight a lift in that record slot must exceed to set a record. The federation sets it, with or without a lifter: a standard with a lifter credits that lifter's attempt; one without a lifter reads as "Íslenski staðallinn". A **0 kg standard** is a placeholder and reads as no record: the slot shows "Ekkert met", and the record page lists no entry for it. When a slot has several standards, the one with the latest date applies, then the one with the highest `RecordId`. A standard is never marked "Nýtt" on the board; only records are.
+
+Global admins (role `Admin`) read and save the standards without a lifter of one board, for any era, also one that has not started (`GET` and `PUT /records/standards`):
+
+- The weight is above 0 kg, at most 1500 kg and a multiple of 0.5 kg (`StandardWeight`), or it is refused with `Records.InvalidStandardWeight`. A weight class or lift that is not on the board, or a slot listed twice, is refused with `Records.InvalidStandardSlot`.
+- Saving a weight replaces every standard without a lifter in the slot with one. It keeps the newest date of those it replaces, or gets the era's start date when there were none. Removing a standard deletes them all.
+- A slot whose standard credits a lifter cannot be changed or cleared: 409 `Records.StandardHasLifter`.
+- A request is saved whole or not at all, and slots it does not list stay as they are. The records of the changed slots are then recalculated, so a standard set too high hides records only until it is lowered or removed.
 
 ### Record page
 

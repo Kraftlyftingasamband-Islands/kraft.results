@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 
 using KRAFT.Results.WebApi.Abstractions;
+using KRAFT.Results.WebApi.Enums;
 using KRAFT.Results.WebApi.Features.Eras;
 using KRAFT.Results.WebApi.Features.EraWeightCategories;
 using KRAFT.Results.WebApi.ValueObjects;
@@ -22,6 +23,19 @@ internal sealed record class RecordBoardScope(
     bool IsCurrentEra,
     DateOnly ReferenceDate)
 {
+    /// <summary>
+    /// The lifts of a board, in the order it shows them.
+    /// </summary>
+    internal static readonly IReadOnlyList<RecordCategory> Lifts =
+    [
+        RecordCategory.Squat,
+        RecordCategory.Bench,
+        RecordCategory.Deadlift,
+        RecordCategory.Total,
+        RecordCategory.BenchSingle,
+        RecordCategory.DeadliftSingle,
+    ];
+
     private const string DefaultEquipmentType = "classic";
 
     private static readonly string[] ValidAgeCategories =

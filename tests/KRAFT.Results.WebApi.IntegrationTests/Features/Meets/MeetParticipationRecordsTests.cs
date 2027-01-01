@@ -295,7 +295,7 @@ public sealed class MeetParticipationRecordsTests(CollectionFixture fixture) : I
             .Select(a => a.AttemptId)
             .SingleAsync(CancellationToken.None);
 
-        // No endpoint produces standards, TotalWilks (7) or TotalIpfPoints (8) records.
+        // No endpoint produces standards with a lifter, TotalWilks (7) or TotalIpfPoints (8) records.
         // They use the 105 kg class so they cannot start a chain the lifts above take part in.
         await fixture.ExecuteSqlAsync(
             $"""

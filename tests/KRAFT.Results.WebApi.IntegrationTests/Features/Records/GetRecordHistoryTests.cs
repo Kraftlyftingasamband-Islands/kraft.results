@@ -86,6 +86,8 @@ public sealed class GetRecordHistoryTests(CollectionFixture fixture) : IAsyncLif
     public async ValueTask DisposeAsync()
     {
         await fixture.ExecuteSqlAsync($"DELETE FROM Records WHERE CreatedBy = {TestCreatedBy}");
+        await _authorizedHttpClient.SaveStandardAsync("m", "open", "equipped", "93-m", "squat", null);
+        await _authorizedHttpClient.SaveStandardAsync("m", "open", "equipped", "83-m", "squat", null, "historical-era");
 
         foreach ((int meetId, int participationId) in _participations)
         {
@@ -345,7 +347,10 @@ public sealed class GetRecordHistoryTests(CollectionFixture fixture) : IAsyncLif
 
     private async Task SeedStandardsAsync(int participationId)
     {
-        // Standards have no write endpoint, so they are seeded with SQL.
+        await _authorizedHttpClient.SaveStandardAsync("m", "open", "equipped", "93-m", "squat", EquippedStandardWeight);
+        await _authorizedHttpClient.SaveStandardAsync("m", "open", "equipped", "83-m", "squat", HistoricalStandardWeight, "historical-era");
+
+        // PUT /records/standards cannot store 0 kg, a lifter or two standards in one slot, so SQL seeds those.
         await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
         ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
 
@@ -356,7 +361,6 @@ public sealed class GetRecordHistoryTests(CollectionFixture fixture) : IAsyncLif
             .SingleAsync(CancellationToken.None);
 
         int era = TestSeedConstants.Era.CurrentId;
-        int historicalEra = TestSeedConstants.Era.HistoricalId;
         int open = TestSeedConstants.AgeCategory.OpenId;
         int weight83 = TestSeedConstants.WeightCategory.Id83Kg;
         int weight93 = TestSeedConstants.WeightCategory.Id93Kg;
@@ -382,16 +386,6 @@ public sealed class GetRecordHistoryTests(CollectionFixture fixture) : IAsyncLif
             $"""
             INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
             VALUES ({era}, {open}, {weight63}, 1, 0, '2022-01-01', 1, NULL, 1, 1, {TestCreatedBy})
-            """);
-        await fixture.ExecuteSqlAsync(
-            $"""
-            INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
-            VALUES ({era}, {open}, {weight93}, 1, {EquippedStandardWeight}, '2020-01-01', 1, NULL, 1, 0, {TestCreatedBy})
-            """);
-        await fixture.ExecuteSqlAsync(
-            $"""
-            INSERT INTO Records (EraId, AgeCategoryId, WeightCategoryId, RecordCategoryId, Weight, Date, IsStandard, AttemptId, IsCurrent, IsRaw, CreatedBy)
-            VALUES ({historicalEra}, {open}, {weight83}, 1, {HistoricalStandardWeight}, '2012-01-01', 1, NULL, 1, 0, {TestCreatedBy})
             """);
     }
 

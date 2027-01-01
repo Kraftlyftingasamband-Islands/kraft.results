@@ -44,6 +44,10 @@ public static class ErrorCodes
     public const string ClubAdminsAthleteNotInClub = "ClubAdmins.AthleteNotInClub";
     public const string ClubAdminsForbidden = "ClubAdmins.Forbidden";
 
+    public const string RecordsStandardHasLifter = "Records.StandardHasLifter";
+    public const string RecordsInvalidStandardWeight = "Records.InvalidStandardWeight";
+    public const string RecordsInvalidStandardSlot = "Records.InvalidStandardSlot";
+
     public const string MeetOperatorsForbidden = "MeetOperators.Forbidden";
     public const string MeetOperatorsMeetEnded = "MeetOperators.MeetEnded";
 
