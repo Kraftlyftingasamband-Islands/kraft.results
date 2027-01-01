@@ -1,0 +1,221 @@
+.athlete-bans {
+    margin-block-start: 1.5rem;
+}
+
+.bans-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.625rem;
+    margin-block-end: 0.75rem;
+}
+
+.athlete-bans h2 {
+    margin: 0;
+    /* Keeps the heading clear of the sticky section nav when jumped to via #keppnisbonn */
+    scroll-margin-top: 4.5rem;
+}
+
+.bans-host ::deep .bans-card {
+    --card-padding: 0;
+    overflow: hidden;
+}
+
+.bans-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.bans-table th,
+.bans-table td {
+    padding: 0.6875rem 0.75rem;
+    border-block-end: 1px solid var(--color-border);
+    background: var(--card-bg);
+    text-align: start;
+    vertical-align: middle;
+}
+
+.bans-table thead th {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    background: var(--color-surface-subtle);
+}
+
+.bans-table tbody tr:last-child > * {
+    border-block-end: 0;
+}
+
+.bans-table .bans-action-col {
+    width: 6rem;
+}
+
+.ban-period {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.bans-table .ban-action {
+    text-align: end;
+}
+
+.ban-edit {
+    min-height: 2.5rem;
+    padding: 0.5rem 0.875rem;
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font: 600 var(--text-sm) var(--font-body);
+    color: var(--color-text);
+    cursor: pointer;
+    transition: background-color var(--transition-fast) ease;
+}
+
+.ban-edit:hover {
+    background: var(--color-bg);
+}
+
+.ban-edit:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ban-edit {
+        transition: none;
+    }
+}
+
+.bans-empty {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.bans-load-error {
+    margin: 0.75rem 0 0;
+    color: var(--color-danger-dark);
+}
+
+.athlete-bans ::deep .ban-field-error {
+    margin: 0.25rem 0 0;
+    font-size: var(--text-sm);
+    color: var(--color-danger-dark);
+}
+
+.athlete-bans ::deep dialog {
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+    width: min(27.5rem, calc(100vw - 2rem));
+    max-width: none;
+}
+
+.athlete-bans ::deep dialog::backdrop {
+    background: var(--color-overlay);
+}
+
+.athlete-bans ::deep .edit-dialog-content {
+    padding: 1.375rem;
+}
+
+.athlete-bans ::deep .edit-dialog-title {
+    margin: 0 0 0.125rem;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.athlete-bans ::deep .edit-dialog-context {
+    margin: 0;
+    font-size: var(--text-base);
+    color: var(--color-text-secondary);
+}
+
+.athlete-bans ::deep .edit-dialog-field {
+    margin-block-start: 0.75rem;
+}
+
+.athlete-bans ::deep .edit-dialog-field .form-input {
+    padding-block: 0.625rem;
+}
+
+.athlete-bans ::deep .edit-dialog-error {
+    margin: 0.75rem 0 0;
+    padding: 0.625rem 0.75rem;
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-danger-dark);
+    font-size: var(--text-base);
+}
+
+.athlete-bans ::deep .edit-dialog-actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-block-start: 1.125rem;
+}
+
+.athlete-bans ::deep .edit-dialog-cancel,
+.athlete-bans ::deep .edit-dialog-remove {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--transition-fast) ease;
+}
+
+.athlete-bans ::deep .edit-dialog-cancel:hover {
+    background: var(--color-bg);
+}
+
+.athlete-bans ::deep .edit-dialog-removal {
+    margin-block-start: 1.125rem;
+    padding-block-start: 0.875rem;
+    border-block-start: 1px solid var(--color-border);
+}
+
+.athlete-bans ::deep .edit-dialog-remove {
+    color: var(--color-danger-dark);
+    border-color: var(--color-danger-border);
+    text-align: start;
+}
+
+.athlete-bans ::deep .edit-dialog-remove:hover {
+    background: var(--color-danger-bg);
+}
+
+.athlete-bans ::deep .edit-dialog-cancel:focus-visible,
+.athlete-bans ::deep .edit-dialog-remove:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.athlete-bans ::deep .edit-dialog-cancel:disabled,
+.athlete-bans ::deep .edit-dialog-remove:disabled,
+.athlete-bans ::deep .btn-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .athlete-bans ::deep .edit-dialog-cancel,
+    .athlete-bans ::deep .edit-dialog-remove {
+        transition: none;
+    }
+}

@@ -174,7 +174,7 @@ public sealed class AthleteDetailsPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.FindAll("h2#felog").Count.ShouldBe(1));
         cut.Find("#add-club-history-entry").TextContent.ShouldBe("Skrá félagaskipti");
-        cut.FindAll("a.section-nav-link").Select(a => a.TextContent.Trim()).ShouldBe(["Félög"]);
+        cut.FindAll("a.section-nav-link").Select(a => a.TextContent.Trim()).ShouldBe(["Félög", "Keppnisbönn"]);
     }
 
     [Fact]

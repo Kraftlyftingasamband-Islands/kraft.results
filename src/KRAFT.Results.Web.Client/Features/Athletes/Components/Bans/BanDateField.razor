@@ -1,0 +1,38 @@
+@using System.Globalization
+
+<div class="edit-dialog-field">
+    <label class="form-label" for="@Id">@Label</label>
+    <input id="@Id"
+           class="form-input"
+           type="date"
+           value="@(Value is DateOnly date ? DisplayFormat.IsoDate(date) : string.Empty)"
+           aria-invalid="@(IsMissing ? "true" : "false")"
+           aria-describedby="@(IsMissing ? ErrorId : null)"
+           @onchange="HandleChange" />
+    @if (IsMissing)
+    {
+        <p id="@ErrorId" class="ban-field-error" role="alert">Veldu dagsetningu.</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public DateOnly? Value { get; set; }
+
+    [Parameter]
+    public bool IsMissing { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    private string ErrorId => $"{Id}-error";
+
+    private Task HandleChange(ChangeEventArgs e) =>
+        ValueChanged.InvokeAsync(DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out DateOnly date) ? date : null);
+}
