@@ -2,6 +2,7 @@
 
 - [`architecture.md`](architecture.md): read before adding or changing a project, a feature, an entity, a value object, the database or authentication.
 - [`testing.md`](testing.md): read before writing or changing a test.
+- [`record-eras.md`](record-eras.md): read before adding a record era or changing the weight classes.
 - [`formatting.md`](formatting.md): read before showing or parsing a date, time or number in the UI.
 - [`code-style.md`](code-style.md): read before writing C# or changing a package version.
 - [`visual-review.md`](visual-review.md): read before rendering the meet page or meet gallery for screenshots without Docker.
