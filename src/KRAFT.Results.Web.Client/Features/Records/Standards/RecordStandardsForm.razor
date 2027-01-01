@@ -1,0 +1,174 @@
+@using KRAFT.Results.Contracts.Records
+@using KRAFT.Results.Web.Client.Features.Records.History
+
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<UnsavedChangesGuard HasUnsavedChanges="HasUnsavedChanges" />
+
+<p class="std-intro">Lyfta þarf að vera þyngri en staðallinn til að teljast Íslandsmet. Tómur reitur þýðir enginn staðall.</p>
+
+<form @onsubmit="SaveAsync">
+    <div class="switch-seg std-lifts" role="group" aria-label="Grein">
+        @foreach (RecordLift lift in RecordLift.All)
+        {
+            <button type="button" aria-pressed="@(lift == _lift ? "true" : "false")" @onclick="() => _lift = lift">
+                @lift.PhoneLabel
+            </button>
+        }
+    </div>
+
+    @* One field per standard: on a phone the stylesheet shows only the selected lift's column. *@
+    <div class="std-card">
+        <table class="std-table">
+            <thead>
+                <tr>
+                    <th scope="col" class="std-class-col">Flokkur</th>
+                    @foreach (RecordLift lift in RecordLift.All)
+                    {
+                        <th scope="col" class="@ColumnClass(lift)">@lift.FullName</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (Row row in _rows)
+                {
+                    <tr>
+                        <th scope="row" class="std-class">@row.WeightClass</th>
+                        @foreach (StandardField field in row.Fields)
+                        {
+                            <td class="@ColumnClass(field.Lift)" data-slot="@field.Slot">
+                                @if (field.Lifter is not null)
+                                {
+                                    <div class="std-weight">@(field.Text.Length == 0 ? "–" : field.Text)</div>
+                                    <div class="std-lifter">@field.Lifter</div>
+                                }
+                                else
+                                {
+                                    <input id="@field.Id"
+                                           class="form-input std-input"
+                                           type="text"
+                                           inputmode="decimal"
+                                           autocomplete="off"
+                                           aria-label="@($"{row.WeightClass} kg, {field.Lift.FullName}")"
+                                           aria-invalid="@(field.IsInvalid ? "true" : null)"
+                                           aria-describedby="@(field.IsInvalid ? ErrorId(field) : null)"
+                                           disabled="@_isSaving"
+                                           value="@field.Text"
+                                           @oninput="args => field.Type(args.Value?.ToString() ?? string.Empty)" />
+                                    @if (field.IsInvalid)
+                                    {
+                                        <span id="@ErrorId(field)" class="form-hint form-hint--error std-error">Þyngd þarf að vera á bilinu 0,5 til 1500 kg í hálfum kílóum.</span>
+                                    }
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (_saveError is not null)
+    {
+        <ErrorMessage Message="@_saveError" />
+    }
+
+    <SaveBar HasUnsavedChanges="@HasUnsavedChanges()"
+             CancelUrl="@BackUrl"
+             SubmitLabel="Vista"
+             IsLoading="@_isSaving" />
+</form>
+
+@code {
+    private IReadOnlyList<Row> _rows = [];
+    private RecordLift _lift = RecordLift.Total;
+    private bool _isSaving;
+    private bool _isSaved;
+    private string? _saveError;
+    private string? _fieldToFocus;
+
+    /// <summary>
+    /// The standards of one board: every lift of every weight class, lightest class first.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<RecordStandard> Standards { get; set; }
+
+    [Parameter, EditorRequired]
+    public required Func<IReadOnlyList<RecordStandardEntry>, Task<SaveResult>> OnSubmit { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string BackUrl { get; set; }
+
+    private IEnumerable<StandardField> Fields => _rows.SelectMany(row => row.Fields);
+
+    protected override void OnInitialized() => _rows = Standards
+        .GroupBy(standard => standard.WeightCategorySlug)
+        .Select(weightClass => new Row(
+            weightClass.First().WeightCategory,
+            [.. RecordLift.All.Select(lift => new StandardField(weightClass.Single(s => s.Lift == lift.Slug), lift))]))
+        .ToList();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_fieldToFocus is not string id)
+        {
+            return;
+        }
+
+        _fieldToFocus = null;
+        await JSRuntime.InvokeVoidAsync("Kraftresults.focusField", id);
+    }
+
+    private static string ErrorId(StandardField field) => $"{field.Id}-error";
+
+    private string ColumnClass(RecordLift lift) => lift == _lift ? "std-col is-selected" : "std-col";
+
+    private bool HasUnsavedChanges() => !_isSaved && Fields.Any(field => field.IsChanged);
+
+    private async Task SaveAsync()
+    {
+        _saveError = null;
+
+        foreach (StandardField field in Fields)
+        {
+            field.Validate();
+        }
+
+        if (Fields.FirstOrDefault(field => field.IsInvalid) is { } invalid)
+        {
+            // The field's column must show before it can take focus on a phone.
+            _lift = invalid.Lift;
+            _fieldToFocus = invalid.Id;
+            return;
+        }
+
+        List<RecordStandardEntry> entries = [.. Fields.Where(field => field.IsChanged).Select(field => field.ToEntry())];
+
+        if (entries.Count > 0)
+        {
+            _isSaving = true;
+            SaveResult result;
+
+            try
+            {
+                result = await OnSubmit(entries);
+            }
+            finally
+            {
+                _isSaving = false;
+            }
+
+            if (!result.IsSaved)
+            {
+                _saveError = result.Error;
+                return;
+            }
+        }
+
+        _isSaved = true;
+        NavigationManager.NavigateTo(BackUrl);
+    }
+
+    private sealed record class Row(string WeightClass, IReadOnlyList<StandardField> Fields);
+}

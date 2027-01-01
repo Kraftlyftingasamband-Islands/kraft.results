@@ -15,15 +15,24 @@
 
 <div class="board-top">
     <h1>Íslandsmet</h1>
-    @if (_eras is { Count: > 1 })
-    {
-        <select class="board-era" aria-label="Tímabil" value="@_selectedEra?.Slug" disabled="@(!RendererInfo.IsInteractive)" @onchange="SelectEra">
-            @foreach (EraSummary era in _eras)
-            {
-                <option value="@era.Slug">@EraLabel(era)</option>
-            }
-        </select>
-    }
+    <div class="board-top-actions">
+        @* Before the eras load, the equipment type of the board can still change. *@
+        @if (_erasResolved)
+        {
+            <AuthorizeView Roles="Admin">
+                <a class="btn-action" href="@_address.StandardsHref">Breyta stöðlum</a>
+            </AuthorizeView>
+        }
+        @if (_eras is { Count: > 1 })
+        {
+            <select class="board-era" aria-label="Tímabil" value="@_selectedEra?.Slug" disabled="@(!RendererInfo.IsInteractive)" @onchange="SelectEra">
+                @foreach (EraSummary era in _eras)
+                {
+                    <option value="@era.Slug">@EraLabel(era)</option>
+                }
+            </select>
+        }
+    </div>
 </div>
 
 @if (_erasLoadFailed)

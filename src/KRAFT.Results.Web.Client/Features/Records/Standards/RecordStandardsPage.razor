@@ -1,0 +1,112 @@
+@page "/records/{Gender}/{AgeCategory}/standards"
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@attribute [Authorize(Roles = "Admin")]
+
+@using System.Net
+@using System.Text.Json
+@using KRAFT.Results.Contracts
+@using KRAFT.Results.Contracts.Eras
+@using KRAFT.Results.Contracts.Records
+
+@inject HttpClient HttpClient
+
+<PageTitle>Íslenskir staðlar</PageTitle>
+<h1>Íslenskir staðlar</h1>
+
+<DataLoader @key="@Board" T="BoardStandards" Loader="LoadAsync" Noun="staðla">
+    <ChildContent Context="data">
+        <p class="std-board">@BoardName(data.EraName)</p>
+        @if (data.Standards.Count == 0)
+        {
+            <EmptyState Message="Engir þyngdarflokkar fundust." />
+        }
+        else
+        {
+            <RecordStandardsForm Standards="data.Standards" OnSubmit="SaveAsync" BackUrl="@Board.Href" />
+        }
+    </ChildContent>
+</DataLoader>
+
+@code {
+    private const string ClassicEquipment = "classic";
+    private const string FailedMessage = "Villa kom upp. Reyndu aftur síðar.";
+
+    [Parameter]
+    public string Gender { get; set; } = string.Empty;
+
+    [Parameter]
+    public string AgeCategory { get; set; } = string.Empty;
+
+    [SupplyParameterFromQuery(Name = "equipmentType")]
+    public string? EquipmentType { get; set; }
+
+    [SupplyParameterFromQuery(Name = "era")]
+    public string? Era { get; set; }
+
+    // The equipment type is never replaced by the only one the era has records of, so the other one can be filled in.
+    private RecordBoardAddress Board => new(Gender, AgeCategory, EquipmentType ?? ClassicEquipment, Era);
+
+    private string BoardName(string? eraName)
+    {
+        string name = $"{Gender.ToGenderGroupLabel()} · {AgeCategory.ToAgeCategoryLabel(Gender)} · {DisplayNames.EquipmentType(Board.EquipmentType == ClassicEquipment)}";
+        return eraName is null ? name : $"{name} · {eraName}";
+    }
+
+    private async Task<BoardStandards?> LoadAsync()
+    {
+        string url = $"/records/standards?gender={Uri.EscapeDataString(Gender)}&ageCategory={Uri.EscapeDataString(AgeCategory)}&equipmentType={Uri.EscapeDataString(Board.EquipmentType)}";
+
+        if (Era is not null)
+        {
+            url += $"&era={Uri.EscapeDataString(Era)}";
+        }
+
+        Task<List<RecordStandard>?> standardsTask = HttpClient.GetFromJsonAsync<List<RecordStandard>>(url);
+        Task<List<EraSummary>?> erasTask = HttpClient.GetFromJsonAsync<List<EraSummary>>("/eras");
+
+        await Task.WhenAll(standardsTask, erasTask);
+
+        List<EraSummary> eras = await erasTask ?? [];
+
+        // The list leaves out eras that have not started, which only their slug can name.
+        string? eraName = Era is null
+            ? eras.Find(era => era.IsCurrent)?.Title
+            : eras.Find(era => era.Slug == Era)?.Title ?? Era;
+
+        return new BoardStandards(await standardsTask ?? [], eraName);
+    }
+
+    private async Task<SaveResult> SaveAsync(IReadOnlyList<RecordStandardEntry> entries)
+    {
+        SaveRecordStandardsCommand command = new(Gender, AgeCategory, Board.EquipmentType, Era, entries);
+
+        try
+        {
+            using HttpResponseMessage response = await HttpClient.PutAsJsonAsync("/records/standards", command);
+
+            if (response.IsSuccessStatusCode)
+            {
+                return SaveResult.Saved;
+            }
+
+            if (response.StatusCode != HttpStatusCode.Conflict)
+            {
+                return SaveResult.Failed(FailedMessage);
+            }
+
+            ErrorResponse? error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+
+            return SaveResult.Failed(error?.Code == ErrorCodes.RecordsStandardHasLifter
+                ? "Staðli sem er skráður á keppanda er ekki hægt að breyta."
+                : FailedMessage);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException)
+        {
+            return SaveResult.Failed(FailedMessage);
+        }
+    }
+
+    private sealed record class BoardStandards(IReadOnlyList<RecordStandard> Standards, string? EraName);
+}

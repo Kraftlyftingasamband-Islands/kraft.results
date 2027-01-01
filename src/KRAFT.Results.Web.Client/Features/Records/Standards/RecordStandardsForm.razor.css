@@ -1,0 +1,95 @@
+.std-intro {
+    margin: 0 0 1rem;
+    color: var(--color-text-secondary);
+    font-size: var(--text-base);
+}
+
+.std-card {
+    margin-bottom: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-white);
+}
+
+.std-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.std-table th,
+.std-table td {
+    padding: 0.5rem 0.375rem;
+    border-top: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.std-table thead th {
+    border: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    vertical-align: bottom;
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+
+.std-table .std-class-col {
+    width: 4.75rem;
+}
+
+.std-table th:first-child {
+    padding-inline-start: 0.875rem;
+}
+
+.std-class {
+    color: var(--color-primary);
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 2rem;
+}
+
+.std-input {
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.625rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.std-input[aria-invalid="true"] {
+    border-color: var(--color-danger);
+}
+
+.std-weight {
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: 2.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.std-lifter {
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}
+
+.std-lifts {
+    display: none;
+}
+
+@container (max-width: 680px) {
+    .std-lifts {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        margin-bottom: 0.625rem;
+    }
+
+    .std-lifts button {
+        padding-inline: 0.25rem;
+    }
+
+    .std-col:not(.is-selected) {
+        display: none;
+    }
+}

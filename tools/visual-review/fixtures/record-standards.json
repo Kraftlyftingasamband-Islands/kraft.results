@@ -1,0 +1,338 @@
+[
+  {
+    "weightCategory": "59",
+    "weightCategorySlug": "59-m",
+    "lift": "squat",
+    "weight": 170.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "59",
+    "weightCategorySlug": "59-m",
+    "lift": "bench",
+    "weight": 110.5,
+    "athlete": null
+  },
+  {
+    "weightCategory": "59",
+    "weightCategorySlug": "59-m",
+    "lift": "deadlift",
+    "weight": 195.5,
+    "athlete": null
+  },
+  {
+    "weightCategory": "59",
+    "weightCategorySlug": "59-m",
+    "lift": "total",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "59",
+    "weightCategorySlug": "59-m",
+    "lift": "bench-single",
+    "weight": 115.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "59",
+    "weightCategorySlug": "59-m",
+    "lift": "deadlift-single",
+    "weight": 200.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "66",
+    "weightCategorySlug": "66-m",
+    "lift": "squat",
+    "weight": 185.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "66",
+    "weightCategorySlug": "66-m",
+    "lift": "bench",
+    "weight": 120.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "66",
+    "weightCategorySlug": "66-m",
+    "lift": "deadlift",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "66",
+    "weightCategorySlug": "66-m",
+    "lift": "total",
+    "weight": 509.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "66",
+    "weightCategorySlug": "66-m",
+    "lift": "bench-single",
+    "weight": 125.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "66",
+    "weightCategorySlug": "66-m",
+    "lift": "deadlift-single",
+    "weight": 217.5,
+    "athlete": null
+  },
+  {
+    "weightCategory": "74",
+    "weightCategorySlug": "74-m",
+    "lift": "squat",
+    "weight": 200.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "74",
+    "weightCategorySlug": "74-m",
+    "lift": "bench",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "74",
+    "weightCategorySlug": "74-m",
+    "lift": "deadlift",
+    "weight": 230.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "74",
+    "weightCategorySlug": "74-m",
+    "lift": "total",
+    "weight": 550.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "74",
+    "weightCategorySlug": "74-m",
+    "lift": "bench-single",
+    "weight": 135.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "74",
+    "weightCategorySlug": "74-m",
+    "lift": "deadlift-single",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "83",
+    "weightCategorySlug": "83-m",
+    "lift": "squat",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "83",
+    "weightCategorySlug": "83-m",
+    "lift": "bench",
+    "weight": 140.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "83",
+    "weightCategorySlug": "83-m",
+    "lift": "deadlift",
+    "weight": 247.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "83",
+    "weightCategorySlug": "83-m",
+    "lift": "total",
+    "weight": 591.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "83",
+    "weightCategorySlug": "83-m",
+    "lift": "bench-single",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "83",
+    "weightCategorySlug": "83-m",
+    "lift": "deadlift-single",
+    "weight": 252.5,
+    "athlete": null
+  },
+  {
+    "weightCategory": "93",
+    "weightCategorySlug": "93-m",
+    "lift": "squat",
+    "weight": 230.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "93",
+    "weightCategorySlug": "93-m",
+    "lift": "bench",
+    "weight": 149.5,
+    "athlete": null
+  },
+  {
+    "weightCategory": "93",
+    "weightCategorySlug": "93-m",
+    "lift": "deadlift",
+    "weight": 264.5,
+    "athlete": null
+  },
+  {
+    "weightCategory": "93",
+    "weightCategorySlug": "93-m",
+    "lift": "total",
+    "weight": 632.5,
+    "athlete": "Þorbjörg Sigurrós Vilhjálmsdóttir Blöndal"
+  },
+  {
+    "weightCategory": "93",
+    "weightCategorySlug": "93-m",
+    "lift": "bench-single",
+    "weight": 155.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "93",
+    "weightCategorySlug": "93-m",
+    "lift": "deadlift-single",
+    "weight": 270.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "105",
+    "weightCategorySlug": "105-m",
+    "lift": "squat",
+    "weight": 245.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "105",
+    "weightCategorySlug": "105-m",
+    "lift": "bench",
+    "weight": 159.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "105",
+    "weightCategorySlug": "105-m",
+    "lift": "deadlift",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "105",
+    "weightCategorySlug": "105-m",
+    "lift": "total",
+    "weight": 674.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "105",
+    "weightCategorySlug": "105-m",
+    "lift": "bench-single",
+    "weight": 165.5,
+    "athlete": null
+  },
+  {
+    "weightCategory": "105",
+    "weightCategorySlug": "105-m",
+    "lift": "deadlift-single",
+    "weight": 288.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120",
+    "weightCategorySlug": "120-m",
+    "lift": "squat",
+    "weight": 260.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120",
+    "weightCategorySlug": "120-m",
+    "lift": "bench",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120",
+    "weightCategorySlug": "120-m",
+    "lift": "deadlift",
+    "weight": 299.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120",
+    "weightCategorySlug": "120-m",
+    "lift": "total",
+    "weight": 715.0,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120",
+    "weightCategorySlug": "120-m",
+    "lift": "bench-single",
+    "weight": 175.5,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120",
+    "weightCategorySlug": "120-m",
+    "lift": "deadlift-single",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120+",
+    "weightCategorySlug": "120-plus-m",
+    "lift": "squat",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120+",
+    "weightCategorySlug": "120-plus-m",
+    "lift": "bench",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120+",
+    "weightCategorySlug": "120-plus-m",
+    "lift": "deadlift",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120+",
+    "weightCategorySlug": "120-plus-m",
+    "lift": "total",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120+",
+    "weightCategorySlug": "120-plus-m",
+    "lift": "bench-single",
+    "weight": null,
+    "athlete": null
+  },
+  {
+    "weightCategory": "120+",
+    "weightCategorySlug": "120-plus-m",
+    "lift": "deadlift-single",
+    "weight": null,
+    "athlete": null
+  }
+]
