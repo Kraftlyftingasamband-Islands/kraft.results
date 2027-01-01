@@ -1,10 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
+using KRAFT.Results.Contracts.Users;
+using KRAFT.Results.Tests.Shared;
 using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
@@ -32,6 +35,13 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
     private IServiceProvider _recordServices = null!;
     private HttpClient _recordClient = null!;
     private RecordComputationChannel _channel = null!;
+
+    public enum NonAdminCaller
+    {
+        Anonymous,
+        MeetOperator,
+        UserWithoutRole,
+    }
 
     public ValueTask InitializeAsync()
     {
@@ -128,6 +138,36 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
         participations.Single(p => p.ParticipationId == participationId).BannedOnMeetDate.ShouldBeTrue();
         single.ShouldNotBeNull();
         single.BannedOnMeetDate.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(NonAdminCaller.Anonymous)]
+    [InlineData(NonAdminCaller.MeetOperator)]
+    [InlineData(NonAdminCaller.UserWithoutRole)]
+    public async Task BannedOnMeetDate_IsFalseInList_ForCallerWhoIsNotAdmin(NonAdminCaller caller)
+    {
+        // Arrange
+        string athleteSlug = await CreateAthleteAsync("BanHide", "m", new DateOnly(1991, 2, 3));
+        _banAthleteSlugsToClear.Add(athleteSlug);
+
+        // A meet held today is one the meet operator still manages.
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        (int meetId, string meetSlug) = await CreateMeetAndGetIdAsync(today);
+        int participationId = await AddParticipantAsync(meetId, athleteSlug, 80.5m);
+        await InsertBanCoveringDateAsync(athleteSlug, today, today);
+        await RecordAttemptAsync(_recordClient, meetId, participationId, Discipline.Squat, 1, 100.0m);
+        await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
+        using HttpClient client = await CreateClientAsync(caller);
+
+        // Act
+        IReadOnlyList<MeetParticipation>? participations = await client
+            .GetFromJsonAsync<IReadOnlyList<MeetParticipation>>($"/meets/{meetSlug}/participations", CancellationToken.None);
+
+        // Assert
+        participations.ShouldNotBeNull();
+        MeetParticipation banned = participations.Single(p => p.ParticipationId == participationId);
+        banned.BannedOnMeetDate.ShouldBeFalse();
+        banned.Disqualified.ShouldBeTrue();
     }
 
     [Fact]
@@ -268,6 +308,29 @@ public sealed class BanDisqualificationTests(CollectionFixture fixture) : IAsync
             CancellationToken.None);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    private async Task<HttpClient> CreateClientAsync(NonAdminCaller caller)
+    {
+        if (caller == NonAdminCaller.UserWithoutRole)
+        {
+            return fixture.CreateNonAdminAuthorizedHttpClient();
+        }
+
+        HttpClient client = fixture.Factory!.CreateClient();
+
+        if (caller == NonAdminCaller.MeetOperator)
+        {
+            HttpResponseMessage login = await client.PostAsJsonAsync(
+                "/users/login",
+                new LoginCommand(TestSeedConstants.MeetOperatorUser.Username, TestSeedConstants.MeetOperatorUser.Password),
+                CancellationToken.None);
+            login.EnsureSuccessStatusCode();
+            AuthenticatedResponse? token = await login.Content.ReadFromJsonAsync<AuthenticatedResponse>(CancellationToken.None);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token!.AccessToken);
+        }
+
+        return client;
     }
 
     private async Task<string> CreateAthleteAsync(string prefix, string gender, DateOnly dateOfBirth)
