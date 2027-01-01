@@ -1,4 +1,8 @@
-﻿using KRAFT.Results.WebApi.Features.Athletes.Claims.GetState;
+﻿using KRAFT.Results.WebApi.Features.Athletes.Bans.Add;
+using KRAFT.Results.WebApi.Features.Athletes.Bans.Correct;
+using KRAFT.Results.WebApi.Features.Athletes.Bans.GetEntries;
+using KRAFT.Results.WebApi.Features.Athletes.Bans.Remove;
+using KRAFT.Results.WebApi.Features.Athletes.Claims.GetState;
 using KRAFT.Results.WebApi.Features.Athletes.Claims.Request;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Add;
@@ -42,6 +46,10 @@ internal static class AthleteEndpoints
         group.MapCorrectClubHistoryEntryEndpoint();
         group.MapRemoveClubHistoryEntryEndpoint();
         group.MapClubHistoryPreviewEndpoints();
+        group.MapGetAthleteBansEndpoint();
+        group.MapAddBanEndpoint();
+        group.MapCorrectBanEndpoint();
+        group.MapRemoveBanEndpoint();
         group.MapUpdateAthleteEndpoint();
         group.MapGetAthleteClaimStateEndpoint();
         group.MapRequestAthleteClaimEndpoint();

@@ -336,11 +336,5 @@ public sealed class MyRegistrationsTests(CollectionFixture fixture) : IAsyncDisp
         response.EnsureSuccessStatusCode();
     }
 
-    private Task BanAsync(string lifter)
-    {
-        DateTime from = Today.ToDateTime(TimeOnly.MinValue);
-        DateTime to = Today.AddDays(60).ToDateTime(TimeOnly.MinValue);
-        return fixture.ExecuteSqlAsync(
-            $"INSERT INTO Bans (AthleteId, FromDate, ToDate) SELECT AthleteId, {from}, {to} FROM Athletes WHERE Slug = {lifter}");
-    }
+    private Task<int> BanAsync(string lifter) => _admin.AddBanAsync(lifter, Today, Today.AddDays(60));
 }

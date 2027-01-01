@@ -60,17 +60,88 @@ internal sealed class Athlete : AggregateRoot
     internal static ValueObjects.Slug BaseSlug(string firstName, string lastName) =>
         ValueObjects.Slug.Create($"{firstName} {lastName}");
 
-    internal void AddBan(Ban ban)
+    internal Result<Ban> AddBan(User modifier, DateOnly from, DateOnly to)
     {
-        Bans.Add(ban);
-        Raise(new BanAddedEvent(AthleteId, ban.FromDate, ban.ToDate));
+        Result<Ban> result = Ban.Create(AthleteId, from, to);
+
+        if (result.IsFailure)
+        {
+            return result;
+        }
+
+        if (Bans.Any(b => b.HasPeriod(from, to)))
+        {
+            return BanErrors.Duplicate;
+        }
+
+        Bans.Add(result.FromResult());
+        MarkModified(modifier);
+        Raise(new BansChangedEvent(AthleteId, from, to));
+
+        return result;
+    }
+
+    // An unchanged period is raised too, which applies a ban that never recalculated any results.
+    internal Result CorrectBan(User modifier, int banId, DateOnly from, DateOnly to)
+    {
+        Ban? ban = Bans.FirstOrDefault(b => b.BanId == banId);
+
+        if (ban is null)
+        {
+            return BanErrors.NotFound;
+        }
+
+        Result period = Ban.CheckPeriod(from, to);
+
+        if (period.IsFailure)
+        {
+            return period;
+        }
+
+        if (Bans.Any(b => b != ban && b.HasPeriod(from, to)))
+        {
+            return BanErrors.Duplicate;
+        }
+
+        BansChangedEvent before = new(AthleteId, ban.From, ban.To);
+        BansChangedEvent after = new(AthleteId, from, to);
+        Result corrected = ban.Correct(from, to);
+
+        if (corrected.IsFailure)
+        {
+            return corrected;
+        }
+
+        MarkModified(modifier);
+        Raise(before);
+
+        if (after != before)
+        {
+            Raise(after);
+        }
+
+        return Result.Success();
+    }
+
+    internal Result RemoveBan(User modifier, int banId)
+    {
+        Ban? ban = Bans.FirstOrDefault(b => b.BanId == banId);
+
+        if (ban is null)
+        {
+            return BanErrors.NotFound;
+        }
+
+        Bans.Remove(ban);
+        MarkModified(modifier);
+        Raise(new BansChangedEvent(AthleteId, ban.From, ban.To));
+
+        return Result.Success();
     }
 
     internal bool HasActiveBan(DateOnly date)
     {
-        return Bans.Any(ban =>
-            date >= DateOnly.FromDateTime(ban.FromDate)
-            && date <= DateOnly.FromDateTime(ban.ToDate));
+        return Bans.Any(ban => date >= ban.From && date <= ban.To);
     }
 
     internal bool IsEligibleForRecord(DateOnly meetDate)
@@ -292,5 +363,11 @@ internal sealed class Athlete : AggregateRoot
         athlete.Raise(new AthleteCreatedEvent(athlete));
 
         return athlete;
+    }
+
+    private void MarkModified(User modifier)
+    {
+        ModifiedOn = DateTime.UtcNow;
+        ModifiedBy = modifier.Username;
     }
 }

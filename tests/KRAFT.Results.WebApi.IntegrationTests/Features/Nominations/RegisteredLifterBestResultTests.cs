@@ -170,7 +170,7 @@ public sealed class RegisteredLifterBestResultTests(CollectionFixture fixture) :
 
         if (reason == NotCounted.Disqualified)
         {
-            await BanAsync(lifter, earlierOn);
+            await _admin.AddBanAsync(lifter, earlierOn, earlierOn.AddDays(1));
         }
 
         await CompeteAsync(
@@ -340,15 +340,6 @@ public sealed class RegisteredLifterBestResultTests(CollectionFixture fixture) :
         }
 
         await _channel.WaitUntilDrainedAsync(TestContext.Current.CancellationToken);
-    }
-
-    // A lifter banned on the meet date is disqualified with every lift good; bans have no write endpoint.
-    private Task BanAsync(string lifter, DateOnly on)
-    {
-        DateTime from = on.ToDateTime(TimeOnly.MinValue);
-        DateTime to = on.AddDays(1).ToDateTime(TimeOnly.MinValue);
-        return fixture.ExecuteSqlAsync(
-            $"INSERT INTO Bans (AthleteId, FromDate, ToDate) SELECT AthleteId, {from}, {to} FROM Athletes WHERE Slug = {lifter}");
     }
 
     private async Task<MeetRegisteredLifter> ReadLifterAsync(string meet, string lifter)

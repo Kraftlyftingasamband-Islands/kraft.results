@@ -4,13 +4,9 @@ using System.Net.Http.Json;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
-using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.ValueObjects;
-
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 using Shouldly;
 
@@ -28,7 +24,6 @@ public sealed class TypedPlaceTests(CollectionFixture fixture) : IAsyncLifetime
     private readonly List<string> _athleteSlugs = [];
     private readonly List<string> _meetSlugs = [];
     private readonly List<(int MeetId, int ParticipationId)> _participations = [];
-    private readonly List<string> _bannedAthleteSlugs = [];
     private int _meetId;
     private string _meetSlug = string.Empty;
     private string _athleteSlug = string.Empty;
@@ -43,11 +38,6 @@ public sealed class TypedPlaceTests(CollectionFixture fixture) : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        foreach (string slug in _bannedAthleteSlugs)
-        {
-            await fixture.ExecuteSqlAsync($"DELETE FROM Bans WHERE AthleteId = (SELECT AthleteId FROM Athletes WHERE Slug = {slug})");
-        }
-
         foreach ((int meetId, int participationId) in _participations)
         {
             await _authorizedHttpClient.DeleteAsync($"/meets/{meetId}/participants/{participationId}", CancellationToken.None);
@@ -474,21 +464,10 @@ public sealed class TypedPlaceTests(CollectionFixture fixture) : IAsyncLifetime
         return (meetId, participationId);
     }
 
-    private async Task BanAthleteAsync()
+    private Task<int> BanAthleteAsync()
     {
-        _bannedAthleteSlugs.Add(_athleteSlug);
-
-        await using AsyncServiceScope scope = fixture.Factory!.Services.CreateAsyncScope();
-        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
-
-        Athlete athlete = await dbContext.Set<Athlete>()
-            .Include(a => a.Bans)
-            .SingleAsync(a => a.Slug == _athleteSlug, CancellationToken.None);
-
-        DateTime today = DateTime.UtcNow.Date;
-        athlete.AddBan(Ban.Create(athlete.AthleteId, today.AddMonths(-1), today.AddMonths(1)).FromResult());
-
-        await dbContext.SaveChangesAsync(CancellationToken.None);
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return _authorizedHttpClient.AddBanAsync(_athleteSlug, today.AddMonths(-1), today.AddMonths(1));
     }
 
     private async Task<(int MeetId, string MeetSlug)> CreateMeetAsync(bool calcPlaces)

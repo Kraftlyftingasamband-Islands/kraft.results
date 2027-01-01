@@ -9,6 +9,9 @@ internal sealed class BanConfiguration : IEntityTypeConfiguration<Ban>
     {
         builder.ToTable("Bans", "dbo");
 
+        builder.Ignore(e => e.From);
+        builder.Ignore(e => e.To);
+
         builder.Property(e => e.CreatedOn)
             .HasDefaultValueSql("(getutcdate())", "DF_Bansd_CreatedOn");
 

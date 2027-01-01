@@ -49,18 +49,8 @@ public sealed class ComputeRecordsTests(CollectionFixture fixture) : IAsyncLifet
     {
         (_authorizedHttpClient, _channel) = fixture.CreateAuthorizedHttpClientWithRecordComputation();
 
-        // Create banned athlete via endpoint, then add ban via SQL (no ban endpoint exists)
         _bannedAthleteSlug = await CreateAthleteAsync("CmpBan", "m", new DateOnly(1990, 1, 1));
-
-        await using AsyncServiceScope banScope = fixture.Factory!.Services.CreateAsyncScope();
-        ResultsDbContext banDbContext = banScope.ServiceProvider.GetRequiredService<ResultsDbContext>();
-
-        string banSql = $"""
-            DECLARE @aid INT = (SELECT AthleteId FROM Athletes WHERE Slug = '{_bannedAthleteSlug}');
-            INSERT INTO Bans (AthleteId, FromDate, ToDate) VALUES (@aid, '2020-01-01', '9999-12-31');
-            """;
-
-        await banDbContext.Database.ExecuteSqlRawAsync(banSql, TestContext.Current.CancellationToken);
+        await _authorizedHttpClient.AddBanAsync(_bannedAthleteSlug, new DateOnly(2020, 1, 1), new DateOnly(2100, 12, 31));
 
         // Create shared meets via endpoints
         _rawMeetId = await CreateMeetAndGetIdAsync(isRaw: true);

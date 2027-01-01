@@ -30,7 +30,6 @@ public sealed class GetDashboardSpotlightTests(CollectionFixture fixture) : IAsy
     private readonly HttpClient _authorizedClient = fixture.CreateAuthorizedHttpClient();
     private readonly string _suffix = UniqueShortCode.Next();
     private readonly List<string> _athleteSlugs = [];
-    private readonly List<string> _bannedAthleteSlugs = [];
     private readonly List<string> _meetSlugs = [];
     private readonly List<(int MeetId, int ParticipationId)> _participations = [];
     private HttpClient _recordClient = null!;
@@ -45,12 +44,6 @@ public sealed class GetDashboardSpotlightTests(CollectionFixture fixture) : IAsy
 
     async ValueTask IAsyncDisposable.DisposeAsync()
     {
-        foreach (string slug in _bannedAthleteSlugs)
-        {
-            await fixture.ExecuteSqlAsync(
-                $"DELETE FROM Bans WHERE AthleteId = (SELECT AthleteId FROM Athletes WHERE Slug = {slug})");
-        }
-
         foreach ((int meetId, int participationId) in _participations)
         {
             await _recordClient.DeleteAsync(
@@ -218,7 +211,7 @@ public sealed class GetDashboardSpotlightTests(CollectionFixture fixture) : IAsy
         // Arrange — the banned lifter keeps his Total but is disqualified.
         Meet meet = await CreateMeetAsync(Today);
         string banned = await CreateAthleteAsync("Banned", "m", new DateOnly(1995, 1, 1));
-        await BanAsync(banned, Today.AddDays(-10), Today.AddDays(10));
+        await _authorizedClient.AddBanAsync(banned, Today.AddDays(-10), Today.AddDays(10));
         await LiftPowerliftingAsync(meet, banned, 80m, 200m, 150m, 250m);
 
         // Act
@@ -348,7 +341,7 @@ public sealed class GetDashboardSpotlightTests(CollectionFixture fixture) : IAsy
         string man = await CreateAthleteAsync("Ranked", "m", new DateOnly(1995, 1, 1));
         string banned = await CreateAthleteAsync("Banned", "m", new DateOnly(1995, 1, 1));
         string noLift = await CreateAthleteAsync("NoLift", "m", new DateOnly(1995, 1, 1));
-        await BanAsync(banned, Today.AddDays(-10), Today.AddDays(10));
+        await _authorizedClient.AddBanAsync(banned, Today.AddDays(-10), Today.AddDays(10));
         await LiftPowerliftingAsync(meet, man, 80m, 100m, 100m, 100m);
         await LiftPowerliftingAsync(meet, banned, 80m, 200m, 150m, 250m);
         await AddParticipantAsync(meet, noLift, 80m);
@@ -522,15 +515,6 @@ public sealed class GetDashboardSpotlightTests(CollectionFixture fixture) : IAsy
         string slug = Slug.Create($"{firstName} {lastName}");
         _athleteSlugs.Add(slug);
         return slug;
-    }
-
-    private async Task BanAsync(string athleteSlug, DateOnly fromDate, DateOnly toDate)
-    {
-        _bannedAthleteSlugs.Add(athleteSlug);
-        DateTime from = fromDate.ToDateTime(TimeOnly.MinValue);
-        DateTime to = toDate.ToDateTime(TimeOnly.MinValue);
-        await fixture.ExecuteSqlAsync(
-            $"INSERT INTO Bans (AthleteId, FromDate, ToDate) VALUES ((SELECT AthleteId FROM Athletes WHERE Slug = {athleteSlug}), {from}, {to})");
     }
 
     private async Task<Meet> CreateMeetAsync(DateOnly startDate, int meetTypeId = PowerliftingMeetTypeId, bool recordsPossible = true)

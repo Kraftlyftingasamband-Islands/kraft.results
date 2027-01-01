@@ -26,5 +26,5 @@ internal sealed class BanBuilder
         return this;
     }
 
-    public Ban Build() => Ban.Create(_athleteId, _fromDate, _toDate).FromResult();
+    public Ban Build() => Ban.Create(_athleteId, DateOnly.FromDateTime(_fromDate), DateOnly.FromDateTime(_toDate)).FromResult();
 }

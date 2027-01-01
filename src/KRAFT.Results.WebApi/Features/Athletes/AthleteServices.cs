@@ -1,4 +1,8 @@
-﻿using KRAFT.Results.WebApi.Features.Athletes.Claims;
+﻿using KRAFT.Results.WebApi.Features.Athletes.Bans.Add;
+using KRAFT.Results.WebApi.Features.Athletes.Bans.Correct;
+using KRAFT.Results.WebApi.Features.Athletes.Bans.GetEntries;
+using KRAFT.Results.WebApi.Features.Athletes.Bans.Remove;
+using KRAFT.Results.WebApi.Features.Athletes.Claims;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Add;
 using KRAFT.Results.WebApi.Features.Athletes.ClubHistory.Correct;
@@ -40,6 +44,10 @@ internal static class AthleteServices
         services.AddScoped<CorrectClubHistoryEntryHandler>();
         services.AddScoped<RemoveClubHistoryEntryHandler>();
         services.AddScoped<ResultClubSync>();
+        services.AddScoped<GetAthleteBansHandler>();
+        services.AddScoped<AddBanHandler>();
+        services.AddScoped<CorrectBanHandler>();
+        services.AddScoped<RemoveBanHandler>();
         services.AddScoped<UpdateAthleteHandler>();
         services.AddScoped<GetAthleteKennitalaHandler>();
         services.AddScoped<SetAthleteKennitalaHandler>();

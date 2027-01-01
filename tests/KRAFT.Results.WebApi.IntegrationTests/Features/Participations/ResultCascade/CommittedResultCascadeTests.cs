@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using KRAFT.Results.Contracts;
 using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
-using KRAFT.Results.WebApi.Features.Athletes;
 using KRAFT.Results.WebApi.Features.Meets;
 using KRAFT.Results.WebApi.Features.Participations.ResultCascade;
 using KRAFT.Results.WebApi.Features.Records.ComputeRecords;
@@ -259,9 +258,11 @@ public sealed class CommittedResultCascadeTests(CollectionFixture fixture) : IAs
         _interceptor.FailNext(2);
 
         // Act
-        await AddBanThroughAthleteAsync(leader);
+        HttpResponseMessage response = await _client.PostAsJsonAsync(
+            $"/athletes/{leader.Slug}/bans", new AddBanCommand(MeetDate, MeetDate), CancellationToken.None);
 
         // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
         _interceptor.FailedContexts.Count.ShouldBe(2);
         (await fixture.SqlQueryAsync<int>($"SELECT COUNT(*) AS Value FROM Bans b JOIN Athletes a ON a.AthleteId = b.AthleteId WHERE a.Slug = {leader.Slug}")).Single().ShouldBe(1);
     }
@@ -368,17 +369,6 @@ public sealed class CommittedResultCascadeTests(CollectionFixture fixture) : IAs
         DateTime day = MeetDate.ToDateTime(TimeOnly.MinValue);
         return fixture.ExecuteSqlAsync(
             $"INSERT INTO Bans (AthleteId, FromDate, ToDate) SELECT AthleteId, {day}, {day} FROM Athletes WHERE Slug = {lifter.Slug}");
-    }
-
-    // No endpoint adds a ban, so the aggregate is saved as an endpoint would save it.
-    private async Task AddBanThroughAthleteAsync(Lifter lifter)
-    {
-        await using AsyncServiceScope scope = _factory.Services.CreateAsyncScope();
-        ResultsDbContext dbContext = scope.ServiceProvider.GetRequiredService<ResultsDbContext>();
-        Athlete athlete = await dbContext.Set<Athlete>().SingleAsync(a => a.Slug == lifter.Slug, CancellationToken.None);
-        DateTime day = MeetDate.ToDateTime(TimeOnly.MinValue);
-        athlete.AddBan(Ban.Create(athlete.AthleteId, day, day).FromResult());
-        await dbContext.SaveChangesAsync(CancellationToken.None);
     }
 
     private sealed record class Lifter(string Slug, string FirstName, string LastName, int ParticipationId);

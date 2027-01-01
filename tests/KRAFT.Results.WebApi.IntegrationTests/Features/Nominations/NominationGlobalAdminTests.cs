@@ -7,6 +7,7 @@ using KRAFT.Results.Contracts.Athletes;
 using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.Contracts.Nominations;
 using KRAFT.Results.WebApi.Features.Nominations;
+using KRAFT.Results.WebApi.IntegrationTests.Builders;
 using KRAFT.Results.WebApi.IntegrationTests.Collections;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes;
 using KRAFT.Results.WebApi.IntegrationTests.Features.Athletes.Claims;
@@ -716,13 +717,7 @@ public sealed class NominationGlobalAdminTests(CollectionFixture fixture) : IAsy
             CancellationToken.None)).EnsureSuccessStatusCode();
     }
 
-    private Task BanAsync(string lifter)
-    {
-        DateTime from = Today.ToDateTime(TimeOnly.MinValue);
-        DateTime to = Today.AddDays(60).ToDateTime(TimeOnly.MinValue);
-        return fixture.ExecuteSqlAsync(
-            $"INSERT INTO Bans (AthleteId, FromDate, ToDate) SELECT AthleteId, {from}, {to} FROM Athletes WHERE Slug = {lifter}");
-    }
+    private Task<int> BanAsync(string lifter) => _admin.AddBanAsync(lifter, Today, Today.AddDays(60));
 
     // POST /athletes requires a club; only athletes registered before that rule have none (docs/testing.md § Test data seeding).
     private Task RemoveClubHistoryAsync(string lifter) =>
