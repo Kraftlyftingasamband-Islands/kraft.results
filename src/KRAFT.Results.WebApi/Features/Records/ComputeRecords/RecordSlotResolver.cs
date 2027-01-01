@@ -217,11 +217,29 @@ internal sealed class RecordSlotResolver(
             return [];
         }
 
-        if (!HasValidTotal(participation, meet))
+        if (HasValidTotal(participation, meet))
+        {
+            return DetermineAffectedSlots(participation, meet, era, slugToIdMap);
+        }
+
+        // A push-pull lift maps straight to a single-lift category but needs a valid total to count.
+        if (meet.Category != MeetCategory.Powerlifting)
         {
             return [];
         }
 
-        return DetermineAffectedSlots(participation, meet, era, slugToIdMap);
+        HashSet<RecordCategory> goodSingleLifts = participation.Attempts
+            .Where(a => a.Good && a.Weight > 0)
+            .Select(a => a.Discipline switch
+            {
+                Discipline.Bench => RecordCategory.BenchSingle,
+                Discipline.Deadlift => RecordCategory.DeadliftSingle,
+                _ => RecordCategory.None,
+            })
+            .ToHashSet();
+
+        return DetermineAffectedSlots(participation, meet, era, slugToIdMap)
+            .Where(s => goodSingleLifts.Contains(s.RecordCategory))
+            .ToList();
     }
 }

@@ -941,6 +941,8 @@ Records are scoped by equipment: **classic** (raw) vs. **equipped**, and by era 
 - **Within-powerlifting record** (`IsWithinPowerlifting`) — a bench/deadlift record achieved during a full powerlifting meet.
 - **Standalone-discipline record** (`IsStandaloneDiscipline`) — the discipline is contested as its own event.
 
+A bench press or deadlift at a powerlifting meet counts for the single-lift record with or without a valid total. Every other record of a lift or total needs a valid total.
+
 ### Personal best vs. record
 
 A **personal best** is the athlete's best result per equipment × discipline × single-lift combination. A personal best may simultaneously hold multiple current record slots (via the record cascade). Which slots a PB holds is server-derivable knowledge — the record rows stem from the same result — and is computed on the API, not re-derived client-side.
