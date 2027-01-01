@@ -36,7 +36,7 @@ public sealed class PlatformOperatorReconnectTests(PlaywrightFixture fixture)
         release();
         await ExpectSettledAsync(page);
         await Expect(page.GetByText(ConnectionLostNotice)).ToBeHiddenAsync();
-        (await IsSameDocumentAsync(page)).ShouldBeTrue();
+        (await ReconnectingPage.IsSameDocumentAsync(page)).ShouldBeTrue();
         await ExpectLinkToMeetPageToWorkAsync(page);
     }
 
@@ -73,15 +73,15 @@ public sealed class PlatformOperatorReconnectTests(PlaywrightFixture fixture)
 
         // Act
         await connection.DropAsync();
-        await RunClockUntilReconnectFailedAsync(page);
+        await ReconnectingPage.RunClockUntilReconnectFailedAsync(page);
 
         // Assert
         await ExpectDisconnectedAsync(page);
 
         await connection.AllowReconnectAsync();
-        await RunClockThroughRetryAsync(page);
+        await ReconnectingPage.RunClockThroughRetryAsync(page);
         await ExpectSettledAsync(page);
-        (await IsSameDocumentAsync(page)).ShouldBeTrue();
+        (await ReconnectingPage.IsSameDocumentAsync(page)).ShouldBeTrue();
         await ExpectLinkToMeetPageToWorkAsync(page);
     }
 
@@ -98,13 +98,13 @@ public sealed class PlatformOperatorReconnectTests(PlaywrightFixture fixture)
 
         // Act
         await connection.DropAsync();
-        await RunClockUntilReconnectFailedAsync(page);
+        await ReconnectingPage.RunClockUntilReconnectFailedAsync(page);
 
         // Assert
         await ExpectDisconnectedAsync(page);
 
         await connection.AllowReconnectAsync();
-        await RunClockThroughRetryAsync(page);
+        await ReconnectingPage.RunClockThroughRetryAsync(page);
         await ExpectReloadedAsync(page);
         await ExpectLinkToMeetPageToWorkAsync(page);
     }
@@ -127,16 +127,11 @@ public sealed class PlatformOperatorReconnectTests(PlaywrightFixture fixture)
         dialogOpen.ShouldBeNull();
     }
 
-    // The mark set before the connection was cut is gone once the document has been replaced.
     private static async Task ExpectReloadedAsync(IPage page)
     {
-        await page.WaitForFunctionAsync(
-            "() => window.__sameDocument === undefined",
-            null,
-            new PageWaitForFunctionOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        await InteractivePage.WaitForMarkerAsync(page);
+        await ReconnectingPage.WaitForNewDocumentAsync(page);
         await ExpectSettledAsync(page);
-        await MarkDocumentAsync(page);
+        await ReconnectingPage.MarkDocumentAsync(page);
     }
 
     // Only a live page navigates inside its document.
@@ -148,30 +143,8 @@ public sealed class PlatformOperatorReconnectTests(PlaywrightFixture fixture)
         await Expect(page).ToHaveURLAsync(
             new Regex($"/meets/{TestDataSeeder.SeededMeetSlug}$"),
             new PageAssertionsToHaveURLOptions { Timeout = PageConstants.DefaultTimeoutMs });
-        (await IsSameDocumentAsync(page)).ShouldBeTrue();
+        (await ReconnectingPage.IsSameDocumentAsync(page)).ShouldBeTrue();
     }
-
-    private static async Task MarkDocumentAsync(IPage page) => await page.EvaluateAsync("() => window.__sameDocument = true");
-
-    private static Task<bool> IsSameDocumentAsync(IPage page) => page.EvaluateAsync<bool>("() => window.__sameDocument === true");
-
-    // Blazor waits between its attempts before it reports "failed", so the browser's clock is moved past those waits.
-    private static async Task RunClockUntilReconnectFailedAsync(IPage page)
-    {
-        for (int step = 0; step < 40; step++)
-        {
-            await page.Clock.RunForAsync(30_000);
-            if (await page.EvaluateAsync<bool>("() => window.__reconnectFailed === true"))
-            {
-                return;
-            }
-        }
-
-        Assert.Fail("Blazor did not report that reconnecting had failed.");
-    }
-
-    // Longer than the longest wait between the page's own retries.
-    private static Task RunClockThroughRetryAsync(IPage page) => page.Clock.RunForAsync(12_000);
 
     private async Task<CircuitConnection> OpenOperatorScreenAsync(IPage page)
     {
@@ -180,13 +153,8 @@ public sealed class PlatformOperatorReconnectTests(PlaywrightFixture fixture)
         CircuitConnection connection = await CircuitConnection.RouteAsync(page);
         await InteractivePage.OpenInteractiveAsync(page, $"{_fixture.BaseUrl}/meets/{TestDataSeeder.SeededMeetSlug}/platforms/1");
         await ExpectSettledAsync(page);
-        await MarkDocumentAsync(page);
-        await page.EvaluateAsync(
-            """
-            () => document.getElementById('components-reconnect-modal').addEventListener(
-                'components-reconnect-state-changed',
-                event => { if (event.detail.state === 'failed') { window.__reconnectFailed = true; } })
-            """);
+        await ReconnectingPage.MarkDocumentAsync(page);
+        await ReconnectingPage.ListenForReconnectFailedAsync(page);
         return connection;
     }
 }

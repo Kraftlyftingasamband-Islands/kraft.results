@@ -3,36 +3,44 @@ const reconnectModal = document.getElementById("components-reconnect-modal");
 reconnectModal.addEventListener("components-reconnect-state-changed", handleReconnectStateChanged);
 
 const retryButton = document.getElementById("components-reconnect-button");
-retryButton.addEventListener("click", retry);
+retryButton.addEventListener("click", attemptReconnect);
 
 const resumeButton = document.getElementById("components-resume-button");
 resumeButton.addEventListener("click", resume);
 
-// A page marked data-reconnect="auto", such as the operator screen, shows its own notice instead of the dialog and
-// keeps trying until it is back, reloading once the server is reached but has forgotten the session.
-const firstAutoRetryDelay = 1000;
-const longestAutoRetryDelay = 10000;
-let autoRetryDelay = firstAutoRetryDelay;
-let autoRetryTimer = null;
+// Once Blazor has given up, every page keeps trying until it is back, reloading once the server is reached but has
+// forgotten the session. A page marked data-reconnect="auto", such as the operator screen, shows its own notice
+// instead of the dialog.
+const firstAttemptDelay = 1000;
+const longestAttemptDelay = 10000;
+let attemptDelay = firstAttemptDelay;
+let attemptTimer = null;
+let attemptRunning = false;
 
 function autoReconnectPage() {
     return document.querySelector("[data-reconnect='auto']");
 }
 
 function handleReconnectStateChanged(event) {
+    const state = event.detail.state;
+    if (state === "hide") {
+        endAttempts();
+    }
+
     const page = autoReconnectPage();
     if (page) {
-        handleAutoReconnectState(page, event.detail.state);
+        handleAutoReconnectState(page, state);
         return;
     }
 
-    if (event.detail.state === "show") {
+    if (state === "show") {
         reconnectModal.showModal();
-    } else if (event.detail.state === "hide") {
+    } else if (state === "hide") {
         reconnectModal.close();
-    } else if (event.detail.state === "failed") {
-        document.addEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
-    } else if (event.detail.state === "rejected") {
+    } else if (state === "failed") {
+        document.addEventListener("visibilitychange", attemptWhenDocumentBecomesVisible);
+        scheduleAttempt();
+    } else if (state === "rejected") {
         location.reload();
     }
 }
@@ -40,9 +48,6 @@ function handleReconnectStateChanged(event) {
 function handleAutoReconnectState(page, state) {
     if (state === "hide") {
         page.removeAttribute("data-circuit-off");
-        clearTimeout(autoRetryTimer);
-        autoRetryTimer = null;
-        autoRetryDelay = firstAutoRetryDelay;
     } else if (state === "rejected") {
         location.reload();
     } else if (state === "paused") {
@@ -51,57 +56,47 @@ function handleAutoReconnectState(page, state) {
     } else {
         page.setAttribute("data-circuit-off", "");
         if (state === "failed" || state === "resume-failed") {
-            scheduleAutoRetry();
+            scheduleAttempt();
         }
     }
 }
 
-function scheduleAutoRetry() {
-    if (autoRetryTimer !== null) {
+function scheduleAttempt() {
+    if (attemptTimer !== null) {
         return;
     }
 
-    // Spread out so screens do not all reconnect at once after a deploy.
-    const delay = autoRetryDelay * (0.8 + Math.random() * 0.4);
-    autoRetryTimer = setTimeout(async () => {
-        autoRetryTimer = null;
-        autoRetryDelay = Math.min(autoRetryDelay * 2, longestAutoRetryDelay);
-        try {
-            const successful = await Blazor.reconnect();
-            if (!successful) {
-                const resumed = await Blazor.resumeCircuit();
-                if (!resumed) {
-                    location.reload();
-                }
-            }
-        } catch {
-            scheduleAutoRetry();
-        }
-    }, delay);
+    // Spread out so pages do not all reconnect at once after a deploy.
+    const delay = attemptDelay * (0.8 + Math.random() * 0.4);
+    attemptTimer = setTimeout(attemptReconnect, delay);
 }
 
-async function retry() {
-    document.removeEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
+function endAttempts() {
+    clearTimeout(attemptTimer);
+    attemptTimer = null;
+    attemptDelay = firstAttemptDelay;
+    document.removeEventListener("visibilitychange", attemptWhenDocumentBecomesVisible);
+}
 
+async function attemptReconnect() {
+    if (attemptRunning) {
+        return;
+    }
+
+    clearTimeout(attemptTimer);
+    attemptTimer = null;
+    attemptDelay = Math.min(attemptDelay * 2, longestAttemptDelay);
+    attemptRunning = true;
     try {
-        // Reconnect will asynchronously return:
-        // - true to mean success
-        // - false to mean we reached the server, but it rejected the connection (e.g., unknown circuit ID)
-        // - exception to mean we didn't reach the server (this can be sync or async)
-        const successful = await Blazor.reconnect();
+        // Both answer false when the server was reached but no longer has the session, and throw when it was not reached.
+        const successful = await Blazor.reconnect() || await Blazor.resumeCircuit();
         if (!successful) {
-            // We have been able to reach the server, but the circuit is no longer available.
-            // We'll reload the page so the user can continue using the app as quickly as possible.
-            const resumeSuccessful = await Blazor.resumeCircuit();
-            if (!resumeSuccessful) {
-                location.reload();
-            } else {
-                reconnectModal.close();
-            }
+            location.reload();
         }
-    } catch (err) {
-        // We got an exception, server is currently unavailable
-        document.addEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
+    } catch {
+        scheduleAttempt();
+    } finally {
+        attemptRunning = false;
     }
 }
 
@@ -116,8 +111,8 @@ async function resume() {
     }
 }
 
-async function retryWhenDocumentBecomesVisible() {
+function attemptWhenDocumentBecomesVisible() {
     if (document.visibilityState === "visible") {
-        await retry();
+        attemptReconnect();
     }
 }
