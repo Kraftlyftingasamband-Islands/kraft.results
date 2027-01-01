@@ -100,7 +100,7 @@ public sealed class MeetWeighInPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.ShouldBe(message));
         cut.FindAll("h1").ShouldBeEmpty();
-        cut.WaitForAssertion(() => _api.ManagementRead.ShouldBeTrue());
+        Eventually.Assert(() => _api.ManagementRead.ShouldBeTrue());
         cut.FindAll("nav.meet-bar a").Select(a => a.TextContent).ShouldBe(["Mótssíða"]);
     }
 

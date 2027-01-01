@@ -214,7 +214,7 @@ public sealed class AudienceDisplayPageTests : IDisposable
 
         // Act
         _time.Advance(TimeSpan.FromSeconds(10));
-        cut.WaitForAssertion(() => _api.StreamRequests.ShouldBe(2), Patience);
+        Eventually.Assert(() => _api.StreamRequests.ShouldBe(2));
         _api.Push(State(Lifter("Nökkvi Rúnarsson", 265m, [null, null, null], current: 1)));
 
         // Assert
@@ -241,7 +241,7 @@ public sealed class AudienceDisplayPageTests : IDisposable
     {
         // Arrange
         IRenderedComponent<AudienceDisplayPage> first = Render();
-        first.WaitForAssertion(() => _api.StreamRequests.ShouldBe(1), Patience);
+        Eventually.Assert(() => _api.StreamRequests.ShouldBe(1));
 
         // Act
         IRenderedComponent<AudienceDisplayPage> second = Render();

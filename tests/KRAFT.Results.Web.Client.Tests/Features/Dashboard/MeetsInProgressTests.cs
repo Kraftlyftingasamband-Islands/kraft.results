@@ -226,7 +226,7 @@ public sealed class MeetsInProgressTests : IDisposable
         IRenderedComponent<MeetsInProgress> cut = _context.Render<MeetsInProgress>();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        Eventually.Assert(() => _api.Requests.Count.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
     }
 
@@ -242,7 +242,7 @@ public sealed class MeetsInProgressTests : IDisposable
         IRenderedComponent<MeetsInProgress> cut = _context.Render<MeetsInProgress>();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        Eventually.Assert(() => _api.Requests.Count.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
     }
 
@@ -258,7 +258,7 @@ public sealed class MeetsInProgressTests : IDisposable
         IRenderedComponent<MeetsInProgress> cut = _context.Render<MeetsInProgress>();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.Count.ShouldBe(1));
+        Eventually.Assert(() => _api.Requests.Count.ShouldBe(1));
         cut.Markup.Trim().ShouldBeEmpty();
     }
 

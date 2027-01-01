@@ -115,7 +115,7 @@ public sealed class LoginTests : IDisposable
         await cut.Find("form").SubmitAsync();
 
         // Assert
-        await cut.WaitForAssertionAsync(() => NavigationManager.Uri.ShouldBe(NavigationManager.BaseUri + "meets"));
+        await Eventually.AssertAsync(() => NavigationManager.Uri.ShouldBe(NavigationManager.BaseUri + "meets"));
         cut.FindAll(".login-panel .referee-light--white").Count.ShouldBe(3);
     }
 

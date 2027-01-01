@@ -322,7 +322,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
     {
         // Arrange
         Register(ClubAdmin);
-        IRenderedComponent<MenuWaitingCount> cut = RenderCount();
+        RenderCount();
         WaitUntil(() => _handler!.Streams.Count == 1);
         TaskCompletionSource hold = new();
         _handler!.HoldCounts = hold.Task;
@@ -330,7 +330,7 @@ public sealed class WaitingRequestsStreamTests : IDisposable
         WaitingRequestsState state = _context.Services.GetRequiredService<WaitingRequestsState>();
         Task olderAnswer = state.RefreshAsync();
         _handler.Latest.Send(new WaitingRequestCounts(new WaitingRequestCount(5, null), null, string.Empty, []));
-        await cut.WaitForAssertionAsync(() => state.Count(WaitingRequestKind.Club).ShouldBe(5), Patience);
+        await Eventually.AssertAsync(() => state.Count(WaitingRequestKind.Club).ShouldBe(5));
 
         // Act
         hold.SetResult();

@@ -392,7 +392,8 @@ public sealed class ClubDetailsPageTests : IDisposable
         List<string> requestedPaths = RegisterHttpClient(ClubWithSeasons(2024, 2019));
         IRenderedComponent<ClubDetailsPage> cut = _context.Render<ClubDetailsPage>(
             p => p.Add(c => c.Slug, "thor").Add(c => c.Year, 2024));
-        cut.WaitForAssertion(() => requestedPaths.Count.ShouldBe(2));
+        Eventually.Assert(() => requestedPaths.Count.ShouldBe(2));
+        cut.WaitForAssertion(() => cut.Find(".season-timeline a[aria-label^='2019']"));
         string href = cut.Find(".season-timeline a[aria-label^='2019']").GetAttribute("href")!;
 
         // Act

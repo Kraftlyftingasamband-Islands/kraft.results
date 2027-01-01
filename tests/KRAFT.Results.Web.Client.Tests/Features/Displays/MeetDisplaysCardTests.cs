@@ -96,7 +96,7 @@ public sealed class MeetDisplaysCardTests : IDisposable
         IRenderedComponent<MeetDisplaysCard> cut = Render(LiveMeetHandler.OngoingMeet());
 
         // Assert
-        cut.WaitForAssertion(() => _api.Requests.ShouldBe(1));
+        Eventually.Assert(() => _api.Requests.ShouldBe(1));
         cut.FindAll(".displays-card").ShouldBeEmpty();
     }
 

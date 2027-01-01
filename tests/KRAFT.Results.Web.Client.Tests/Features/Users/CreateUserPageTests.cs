@@ -85,7 +85,7 @@ public sealed class CreateUserPageTests : IDisposable
         navigation.NavigateTo("/users");
 
         // Assert
-        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke(ConfirmIdentifier));
+        Eventually.Assert(() => _context.JSInterop.VerifyInvoke(ConfirmIdentifier));
         navigation.Uri.ShouldBe("http://localhost/");
     }
 
@@ -102,7 +102,7 @@ public sealed class CreateUserPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
     }
 

@@ -76,7 +76,7 @@ public sealed class AthleteClaimTests : IDisposable
         IRenderedComponent<AthleteDetailsPage> cut = Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.RequestedPaths.ShouldContain($"/athletes/{Slug}/claim"));
+        Eventually.Assert(() => _handler!.RequestedPaths.ShouldContain($"/athletes/{Slug}/claim"));
         cut.WaitForAssertion(() => cut.Find("h1").TextContent.ShouldContain("Sigríður"));
         cut.FindAll(".athlete-claim").ShouldBeEmpty();
         cut.FindAll(".not-me-action").ShouldBeEmpty();

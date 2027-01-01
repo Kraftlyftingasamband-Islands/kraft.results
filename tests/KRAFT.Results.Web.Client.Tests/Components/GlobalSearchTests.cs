@@ -74,13 +74,12 @@ public sealed class GlobalSearchTests : IDisposable
         await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "  Jón Jóns " });
 
         // Assert
-        await cut.WaitForAssertionAsync(
+        await Eventually.AssertAsync(
             () => _handler.RequestedPaths.Order().ShouldBe(
             [
                 "/athletes?search=J%C3%B3n%20J%C3%B3ns",
                 "/meets?search=J%C3%B3n%20J%C3%B3ns",
-            ]),
-            WaitTimeout);
+            ]));
     }
 
     [Fact]
@@ -605,7 +604,7 @@ public sealed class GlobalSearchTests : IDisposable
 
         // Act
         await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
-        await cut.WaitForAssertionAsync(() => _handler.RequestedPaths.Count.ShouldBe(2), WaitTimeout);
+        await Eventually.AssertAsync(() => _handler.RequestedPaths.Count.ShouldBe(2));
 
         // Assert
         cut.Find("input").GetAttribute("aria-expanded").ShouldBe("false");
@@ -624,7 +623,7 @@ public sealed class GlobalSearchTests : IDisposable
 
         // Act
         await cut.Find("input").InputAsync(new ChangeEventArgs { Value = "Jó" });
-        await cut.WaitForAssertionAsync(() => _handler.RequestedPaths.Count.ShouldBe(2), WaitTimeout);
+        await Eventually.AssertAsync(() => _handler.RequestedPaths.Count.ShouldBe(2));
 
         // Assert
         cut.Find("input").GetAttribute("aria-expanded").ShouldBe("false");

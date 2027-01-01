@@ -118,7 +118,7 @@ public sealed class MyClubPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".nomination-request").ShouldBeEmpty());
         _handler!.Sent.ShouldBe(["POST /meets/islandsmot-unglinga/nominations/5/approval {\"ageCategorySlug\":\"junior\",\"weightCategoryId\":3,\"requestedAgeCategorySlug\":\"junior\",\"requestedWeightCategoryId\":4}"]);
-        cut.WaitForAssertion(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
+        Eventually.Assert(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class MyClubPageTests : IDisposable
         // Assert
         cut.WaitForAssertion(() => cut.FindAll(".nomination-request").ShouldBeEmpty());
         _handler!.Sent.ShouldBe(["POST /meets/islandsmot-unglinga/nominations/5/decline {\"reason\":\"Of seint\"}"]);
-        cut.WaitForAssertion(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
+        Eventually.Assert(() => _handler.Requested.ShouldContain(WaitingRequestsPath));
     }
 
     [Fact]
@@ -512,7 +512,7 @@ public sealed class MyClubPageTests : IDisposable
         cut.Find(".my-club-claim .claim-btn--primary").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Requested.ShouldContain("/users/me/waiting-requests"));
+        Eventually.Assert(() => _handler.Requested.ShouldContain("/users/me/waiting-requests"));
     }
 
     [Fact]
@@ -582,7 +582,7 @@ public sealed class MyClubPageTests : IDisposable
         cut.Find("#remove-club-admin-dialog .btn-confirm").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Sent.ShouldBe(["PUT /users/2/club-admin {\"clubId\":null,\"confirmed\":false}"]));
+        Eventually.Assert(() => _handler.Sent.ShouldBe(["PUT /users/2/club-admin {\"clubId\":null,\"confirmed\":false}"]));
     }
 
     [Fact]
@@ -630,7 +630,7 @@ public sealed class MyClubPageTests : IDisposable
         cut.FindAll(".my-club-user button")[0].Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Sent.ShouldBe(["PUT /users/9/club-admin {\"clubId\":12,\"confirmed\":false}"]));
+        Eventually.Assert(() => _handler!.Sent.ShouldBe(["PUT /users/9/club-admin {\"clubId\":12,\"confirmed\":false}"]));
     }
 
     [Fact]
@@ -647,7 +647,7 @@ public sealed class MyClubPageTests : IDisposable
         cut.Find("#undo-link-dialog .btn-confirm").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Sent.ShouldBe(["POST /claims/40/undo"]));
+        Eventually.Assert(() => _handler.Sent.ShouldBe(["POST /claims/40/undo"]));
     }
 
     [Fact]

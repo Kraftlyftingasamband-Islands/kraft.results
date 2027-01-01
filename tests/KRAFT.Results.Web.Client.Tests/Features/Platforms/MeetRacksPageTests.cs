@@ -289,7 +289,7 @@ public sealed class MeetRacksPageTests : IDisposable
         cut.FindAll("button[role=radio]")[2].Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Saves.ShouldHaveSingleItem().Command.ShouldBe(
+        Eventually.Assert(() => _api.Saves.ShouldHaveSingleItem().Command.ShouldBe(
             new ChangeRackSettingCommand(RackSetting.SquatRackPosition, RackSettings.None with { SquatRackPosition = SquatRackPosition.LeftIn })));
     }
 
@@ -303,7 +303,7 @@ public sealed class MeetRacksPageTests : IDisposable
         cut.FindAll("[role=radiogroup] input[type=radio]")[1].Change("on");
 
         // Assert
-        cut.WaitForAssertion(() => _api.Saves.ShouldHaveSingleItem().Command.ShouldBe(
+        Eventually.Assert(() => _api.Saves.ShouldHaveSingleItem().Command.ShouldBe(
             new ChangeRackSettingCommand(RackSetting.BenchLiftOff, RackSettings.None with { BenchLiftOff = false })));
     }
 
@@ -318,7 +318,7 @@ public sealed class MeetRacksPageTests : IDisposable
         Field(cut, "Bekkpressustatíf, öryggi, Edda").Change(string.Empty);
 
         // Assert
-        cut.WaitForAssertion(() => _api.Saves.ShouldHaveSingleItem().Command.ShouldBe(new ChangeRackSettingCommand(RackSetting.BenchSafetyHeight, RackSettings.None)));
+        Eventually.Assert(() => _api.Saves.ShouldHaveSingleItem().Command.ShouldBe(new ChangeRackSettingCommand(RackSetting.BenchSafetyHeight, RackSettings.None)));
         cut.WaitForAssertion(() => cut.Find(".rk-counter").TextContent.ShouldBe("Vantar stillingar hjá 1 af 1"));
     }
 
@@ -408,9 +408,9 @@ public sealed class MeetRacksPageTests : IDisposable
         Field(cut, "Bekkpressustatíf, hæð, Gerður").Change("6");
 
         // Assert
-        cut.WaitForAssertion(() => _api.Saves.Select(s => (s.Slug, s.Command.Setting)).ShouldBe([("edda", RackSetting.BenchRackHeight), ("gerdur", RackSetting.BenchRackHeight)]));
+        Eventually.Assert(() => _api.Saves.Select(s => (s.Slug, s.Command.Setting)).ShouldBe([("edda", RackSetting.BenchRackHeight), ("gerdur", RackSetting.BenchRackHeight)]));
         answer.SetResult();
-        cut.WaitForAssertion(() => _api.Saves.Select(s => (s.Slug, s.Command.Setting)).ShouldBe(
+        Eventually.Assert(() => _api.Saves.Select(s => (s.Slug, s.Command.Setting)).ShouldBe(
             [("edda", RackSetting.BenchRackHeight), ("gerdur", RackSetting.BenchRackHeight), ("edda", RackSetting.BenchSafetyHeight)]));
     }
 
@@ -537,7 +537,7 @@ public sealed class MeetRacksPageTests : IDisposable
         PressPrint(cut);
 
         // Assert
-        cut.WaitForAssertion(() => _print.VerifyInvoke("print").Arguments.ShouldBe(["landscape", 10]));
+        Eventually.Assert(() => _print.VerifyInvoke("print").Arguments.ShouldBe(["landscape", 10]));
         cut.FindAll(".print-sheets > .rs-sheet").Select(s => (s.QuerySelector(".rs-title")!.TextContent, s.QuerySelector(".rs-group")!.TextContent))
             .ShouldBe([("Íslandsmót", "Statíf, holl 1"), ("Íslandsmót", "Statíf, holl 2")]);
     }
@@ -693,7 +693,7 @@ public sealed class MeetRacksPageTests : IDisposable
         PressPrint(cut);
 
         // Assert
-        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        Eventually.Assert(() => _print.VerifyInvoke("print"));
         cut.Find(".rs-lifters tbody tr").Children[1].TextContent.ShouldBe("Nýr");
         cut.Find(".rk-groups button[aria-pressed=true]").TextContent.ShouldBe("Holl 2");
         cut.Find(".rk-name").TextContent.ShouldBe("Kjartan");
@@ -734,7 +734,7 @@ public sealed class MeetRacksPageTests : IDisposable
         PressPrint(cut);
 
         // Assert
-        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        Eventually.Assert(() => _print.VerifyInvoke("print"));
         cut.FindAll("[role=alert]").ShouldBeEmpty();
     }
 
@@ -788,9 +788,9 @@ public sealed class MeetRacksPageTests : IDisposable
         PressPrint(cut);
 
         // Assert
-        cut.WaitForAssertion(() => _api.Loads.ShouldBe(2));
+        Eventually.Assert(() => _api.Loads.ShouldBe(2));
+        cut.WaitForAssertion(() => PrintButton(cut).HasAttribute("disabled").ShouldBe(!hasLifters));
         _print.Invocations.ShouldBeEmpty();
-        PrintButton(cut).HasAttribute("disabled").ShouldBe(!hasLifters);
     }
 
     [Fact]
@@ -826,7 +826,7 @@ public sealed class MeetRacksPageTests : IDisposable
         PrintButton(cut).GetAttribute("aria-disabled").ShouldBe("true");
         PrintButton(cut).HasAttribute("disabled").ShouldBeFalse();
         answer.SetResult();
-        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        Eventually.Assert(() => _print.VerifyInvoke("print"));
         _api.Loads.ShouldBe(2);
     }
 

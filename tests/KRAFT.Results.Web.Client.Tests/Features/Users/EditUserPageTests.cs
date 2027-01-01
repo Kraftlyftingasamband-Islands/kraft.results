@@ -196,7 +196,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _roleChanges.ShouldHaveSingleItem().Roles.Order().ShouldBe(["Admin", "MeetOperator"]);
     }
 
@@ -213,7 +213,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _roleChanges.ShouldHaveSingleItem().Roles.ShouldBeEmpty();
         cut.FindAll("#roles-error").ShouldBeEmpty();
     }
@@ -336,7 +336,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("#delete-user-dialog .btn-confirm").Click();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _context.JSInterop.VerifyNotInvoke("confirm");
     }
 
@@ -508,7 +508,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _clubAdminChanges.ShouldBeEmpty();
     }
 
@@ -525,7 +525,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _clubAdminChanges.ShouldHaveSingleItem().ShouldBe(new ChangeClubAdminCommand(ArmannId, Confirmed: false));
     }
 
@@ -542,7 +542,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _clubAdminChanges.ShouldHaveSingleItem().ClubId.ShouldBe(ArmannId);
     }
 
@@ -559,7 +559,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _roleChanges.ShouldBeEmpty();
     }
 
@@ -572,7 +572,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("#firstname").Change("Nyr");
         cut.Find("#club-admin").Change(string.Empty);
         cut.Find("form").Submit();
-        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
+        Eventually.Assert(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
 
         // Act
         cut.Find("#club-admin").Change(StjarnanId.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -594,7 +594,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
+        Eventually.Assert(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
         cut.Find("#last-club-admin-dialog-title").TextContent.ShouldBe("Félagið verður án stjórnanda");
         cut.Find("#last-club-admin-dialog-message").TextContent
             .ShouldBe("Jon Jonsson er eini stjórnandi félagsins Stjarnan. Enginn getur þá skráð keppendur félagsins nema KRAFT.");
@@ -612,13 +612,14 @@ public sealed class EditUserPageTests : IDisposable
         NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
         cut.Find("#club-admin").Change(string.Empty);
         cut.Find("form").Submit();
-        cut.WaitForAssertion(() => _clubAdminChanges.Count.ShouldBe(1));
+        Eventually.Assert(() => _clubAdminChanges.Count.ShouldBe(1));
+        Eventually.Assert(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
 
         // Act
         cut.Find("#last-club-admin-dialog .btn-confirm").Click();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _clubAdminChanges.ShouldBe([new ChangeClubAdminCommand(null, false), new ChangeClubAdminCommand(null, true)]);
     }
 
@@ -651,7 +652,7 @@ public sealed class EditUserPageTests : IDisposable
         cut.Find("#delete-user-dialog .btn-confirm").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
+        Eventually.Assert(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
         cut.Find("#last-club-admin-dialog-message").TextContent.ShouldStartWith("Jon Jonsson er eini stjórnandi félagsins Stjarnan.");
         cut.FindAll("#delete-user-dialog .confirm-dialog-error").ShouldBeEmpty();
         navigation.Uri.ShouldBe("http://localhost/");
@@ -665,13 +666,14 @@ public sealed class EditUserPageTests : IDisposable
         IRenderedComponent<EditUserPage> cut = RenderLoaded();
         NavigationManager navigation = _context.Services.GetRequiredService<NavigationManager>();
         cut.Find("#delete-user-dialog .btn-confirm").Click();
-        cut.WaitForAssertion(() => _deleteUris.Count.ShouldBe(1));
+        Eventually.Assert(() => _deleteUris.Count.ShouldBe(1));
+        Eventually.Assert(() => _context.JSInterop.VerifyInvoke("Kraftresults.showDialog").Arguments.ShouldContain("last-club-admin-dialog"));
 
         // Act
         cut.Find("#last-club-admin-dialog .btn-confirm").Click();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/users"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/users"));
         _deleteUris.ShouldBe(["/users/1", "/users/1?confirmed=true"]);
     }
 

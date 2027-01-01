@@ -100,7 +100,7 @@ public sealed class WaitingRequestNoticesTests : IDisposable
         IRenderedComponent<WaitingRequestNotices> cut = _context.Render<WaitingRequestNotices>();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
+        Eventually.Assert(() => _handler!.WaitingRequestsAsked.ShouldBe(1));
         cut.FindAll(".waiting-notice").ShouldBeEmpty();
     }
 

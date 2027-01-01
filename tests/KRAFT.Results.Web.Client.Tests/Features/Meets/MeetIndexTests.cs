@@ -503,7 +503,7 @@ public sealed class MeetIndexTests : IDisposable
         cut.Find("input[type='search']").Input(" ak ");
 
         // Assert
-        cut.WaitForAssertion(() => Navigation.Uri.ShouldBe("http://localhost/meets/2024?search=ak"));
+        Eventually.Assert(() => Navigation.Uri.ShouldBe("http://localhost/meets/2024?search=ak"));
         Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
     }
 
@@ -536,7 +536,7 @@ public sealed class MeetIndexTests : IDisposable
         cut.Find("input[type='search']").Input("akureyri");
 
         // Assert
-        cut.WaitForAssertion(() => Navigation.Uri.ShouldBe("http://localhost/meets?search=akureyri"));
+        Eventually.Assert(() => Navigation.Uri.ShouldBe("http://localhost/meets?search=akureyri"));
         Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeTrue();
     }
 
@@ -551,7 +551,7 @@ public sealed class MeetIndexTests : IDisposable
         cut.Find("input[type='search']").Input(string.Empty);
 
         // Assert
-        cut.WaitForAssertion(() => Navigation.Uri.ShouldBe("http://localhost/meets?scope=domestic"));
+        Eventually.Assert(() => Navigation.Uri.ShouldBe("http://localhost/meets?scope=domestic"));
         Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeFalse();
     }
 
@@ -761,10 +761,10 @@ public sealed class MeetIndexTests : IDisposable
         RegisterSearch([]);
 
         // Act
-        IRenderedComponent<MeetIndex> cut = RenderAt(year, ("search", search), ("scope", "domestic"));
+        RenderAt(year, ("search", search), ("scope", "domestic"));
 
         // Assert
-        cut.WaitForAssertion(() => _requests.ShouldContain(expectedRequest));
+        Eventually.Assert(() => _requests.ShouldContain(expectedRequest));
     }
 
     [Fact]
@@ -890,10 +890,10 @@ public sealed class MeetIndexTests : IDisposable
         _requests.Clear();
 
         // Act
-        IRenderedComponent<MeetIndex> cut = RenderAt(2024, ("scope", "domestic"));
+        RenderAt(2024, ("scope", "domestic"));
 
         // Assert
-        cut.WaitForAssertion(() => _requests.ShouldContain("/meets?year=2024&scope=domestic"));
+        Eventually.Assert(() => _requests.ShouldContain("/meets?year=2024&scope=domestic"));
     }
 
     public void Dispose()

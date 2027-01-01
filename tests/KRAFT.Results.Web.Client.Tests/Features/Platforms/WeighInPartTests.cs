@@ -100,7 +100,7 @@ public sealed class WeighInPartTests : IDisposable
         cut.Find("form.wi-form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Saved.ShouldHaveSingleItem().Slug.ShouldBe("edda"));
+        Eventually.Assert(() => _api.Saved.ShouldHaveSingleItem().Slug.ShouldBe("edda"));
         WeighInCommand command = _api.Saved[0].Command;
         command.BodyWeight.ShouldBe(62.35m);
         command.Openers.ShouldBe([new Opener(Discipline.Squat, 100.5m), new Opener(Discipline.Deadlift, 120m)]);
@@ -187,7 +187,7 @@ public sealed class WeighInPartTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => OpenName(cut).ShouldBe("Bjarni"));
-        cut.WaitForAssertion(() => FocusCalls().ShouldBe([("focusField", "BodyWeight")]));
+        Eventually.Assert(() => FocusCalls().ShouldBe([("focusField", "BodyWeight")]));
     }
 
     [Theory]
@@ -209,7 +209,7 @@ public sealed class WeighInPartTests : IDisposable
 
         // Assert
         OpenName(cut).ShouldBe(name);
-        cut.WaitForAssertion(() => FocusCalls().Count.ShouldBe(2));
+        Eventually.Assert(() => FocusCalls().Count.ShouldBe(2));
         FocusCalls()[^1].ShouldBe(("focusField", "BodyWeight"));
     }
 
@@ -229,7 +229,7 @@ public sealed class WeighInPartTests : IDisposable
 
         // Assert
         OpenName(cut).ShouldBe(name);
-        cut.WaitForAssertion(() => FocusCalls().ShouldBe([("focusField", "BodyWeight"), ("focusField", "BodyWeight")]));
+        Eventually.Assert(() => FocusCalls().ShouldBe([("focusField", "BodyWeight"), ("focusField", "BodyWeight")]));
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public sealed class WeighInPartTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => OpenName(cut).ShouldBe(next));
-        cut.WaitForAssertion(() => FocusCalls()[^1].ShouldBe(("focusField", "BodyWeight")));
+        Eventually.Assert(() => FocusCalls()[^1].ShouldBe(("focusField", "BodyWeight")));
         Field(cut, "Líkamsþyngd").GetAttribute("value").ShouldBeNullOrEmpty();
     }
 
@@ -313,7 +313,7 @@ public sealed class WeighInPartTests : IDisposable
         Save(cut, "80");
 
         // Assert
-        cut.WaitForAssertion(() => FocusCalls()[^1].ShouldBe(("focusGroup", null)));
+        Eventually.Assert(() => FocusCalls()[^1].ShouldBe(("focusGroup", null)));
         cut.FindAll("form").ShouldBeEmpty();
         GroupButton(cut, button).GetAttribute("aria-pressed").ShouldBe("true");
     }
@@ -330,7 +330,7 @@ public sealed class WeighInPartTests : IDisposable
         Save(cut, "81");
 
         // Assert
-        cut.WaitForAssertion(() => FocusCalls()[^1].ShouldBe(("focusRow", "a")));
+        Eventually.Assert(() => FocusCalls()[^1].ShouldBe(("focusRow", "a")));
         cut.FindAll("form").ShouldBeEmpty();
         RowButton(cut, "Ari").TextContent.ShouldBe("Breyta");
     }
@@ -355,7 +355,7 @@ public sealed class WeighInPartTests : IDisposable
         // Assert
         cut.FindAll("form").ShouldBeEmpty();
         RowButton(cut, name).TextContent.ShouldBe(button);
-        cut.WaitForAssertion(() => FocusCalls()[^1].ShouldBe(("focusRow", slug)));
+        Eventually.Assert(() => FocusCalls()[^1].ShouldBe(("focusRow", slug)));
     }
 
     [Theory]
@@ -588,7 +588,7 @@ public sealed class WeighInPartTests : IDisposable
         SubmitText(cut).ShouldBe("Skrá vigtun");
         Field(cut, label).Change(text);
         cut.Find("form.wi-form").Submit();
-        cut.WaitForAssertion(() => _api.Sent.Count.ShouldBe(2));
+        Eventually.Assert(() => _api.Sent.Count.ShouldBe(2));
         _api.Sent[1].Confirmed.ShouldBeFalse();
     }
 
@@ -632,7 +632,7 @@ public sealed class WeighInPartTests : IDisposable
         cut.FindAll("[role=alert]").ShouldBeEmpty();
         SubmitText(cut).ShouldBe("Skrá vigtun");
         Save(cut, "80");
-        cut.WaitForAssertion(() => _api.Sent.Count.ShouldBe(2));
+        Eventually.Assert(() => _api.Sent.Count.ShouldBe(2));
         _api.Sent[1].Confirmed.ShouldBeFalse();
     }
 
@@ -720,7 +720,7 @@ public sealed class WeighInPartTests : IDisposable
         Save(cut, "81,5");
 
         // Assert
-        cut.WaitForAssertion(() => _api.Saved.ShouldHaveSingleItem());
+        Eventually.Assert(() => _api.Saved.ShouldHaveSingleItem());
         _api.Saved[0].Command.BodyWeight.ShouldBe(81.5m);
         _api.Saved[0].Command.Openers.ShouldBe([new Opener(Discipline.Deadlift, 150m)]);
     }
@@ -850,7 +850,7 @@ public sealed class WeighInPartTests : IDisposable
         PressPrint(cut);
 
         // Assert
-        cut.WaitForAssertion(() => _print.VerifyInvoke("print").Arguments.ShouldBe(["portrait", 12]));
+        Eventually.Assert(() => _print.VerifyInvoke("print").Arguments.ShouldBe(["portrait", 12]));
         cut.FindAll(".print-sheets > .ws-sheet").Select(s => string.Join('|', s.QuerySelectorAll(".ws-group").Select(g => g.TextContent)))
             .ShouldBe(["Holl 1|Holl 2", "Holl 4"]);
     }
@@ -1037,7 +1037,7 @@ public sealed class WeighInPartTests : IDisposable
         IRenderedComponent<WeighInPart> cut = _context.Render<WeighInPart>(parameters => parameters
             .Add(p => p.Slug, "test-meet")
             .Add(p => p.OnLoaded, (MeetWeighIn _) => loaded++));
-        cut.WaitForAssertion(() => FocusCalls().ShouldNotBeEmpty());
+        Eventually.Assert(() => FocusCalls().ShouldNotBeEmpty());
         GroupButton(cut, "Holl 2").Click();
         Field(cut, "Líkamsþyngd").Change("82,5");
         int focusCalls = FocusCalls().Count;
@@ -1091,7 +1091,7 @@ public sealed class WeighInPartTests : IDisposable
         PressPrint(cut);
 
         // Assert
-        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        Eventually.Assert(() => _print.VerifyInvoke("print"));
         cut.FindAll("[role=alert]").ShouldBeEmpty();
     }
 
@@ -1168,7 +1168,7 @@ public sealed class WeighInPartTests : IDisposable
         PrintButton(cut).HasAttribute("disabled").ShouldBeFalse();
         Field(cut, "Líkamsþyngd").HasAttribute("readonly").ShouldBeFalse();
         answer.SetResult();
-        cut.WaitForAssertion(() => _print.VerifyInvoke("print"));
+        Eventually.Assert(() => _print.VerifyInvoke("print"));
         _api.Loads.ShouldBe(2);
     }
 
@@ -1300,7 +1300,7 @@ public sealed class WeighInPartTests : IDisposable
     {
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => OpenName(cut).ShouldBe(name));
-        cut.WaitForAssertion(() => FocusCalls().ShouldNotBeEmpty());
+        Eventually.Assert(() => FocusCalls().ShouldNotBeEmpty());
         return cut;
     }
 
@@ -1310,7 +1310,7 @@ public sealed class WeighInPartTests : IDisposable
         IRenderedComponent<WeighInPart> cut = Render();
         cut.WaitForAssertion(() => RowButton(cut, name));
         RowButton(cut, name).Click();
-        cut.WaitForAssertion(() => FocusCalls().ShouldNotBeEmpty());
+        Eventually.Assert(() => FocusCalls().ShouldNotBeEmpty());
         return cut;
     }
 

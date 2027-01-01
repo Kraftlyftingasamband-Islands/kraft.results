@@ -66,10 +66,10 @@ public sealed class AthletesIndexTests : IDisposable
         RegisterApi(Overview());
 
         // Act
-        IRenderedComponent<AthletesIndex> cut = _context.Render<AthletesIndex>();
+        _context.Render<AthletesIndex>();
 
         // Assert
-        cut.WaitForAssertion(() => _requests.ShouldBe(["/athletes/overview"]));
+        Eventually.Assert(() => _requests.ShouldBe(["/athletes/overview"]));
     }
 
     [Fact]
@@ -254,7 +254,7 @@ public sealed class AthletesIndexTests : IDisposable
         cut.Find("input[type='search']").Input(" jo ");
 
         // Assert
-        cut.WaitForAssertion(() => Navigation.Uri.ShouldBe("http://localhost/athletes?search=jo"));
+        Eventually.Assert(() => Navigation.Uri.ShouldBe("http://localhost/athletes?search=jo"));
         Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeTrue();
     }
 
@@ -287,7 +287,7 @@ public sealed class AthletesIndexTests : IDisposable
         cut.Find("input[type='search']").Input(string.Empty);
 
         // Assert
-        cut.WaitForAssertion(() => Navigation.Uri.ShouldBe("http://localhost/athletes"));
+        Eventually.Assert(() => Navigation.Uri.ShouldBe("http://localhost/athletes"));
         Navigation.History.First().Options.ReplaceHistoryEntry.ShouldBeTrue();
     }
 
@@ -302,7 +302,7 @@ public sealed class AthletesIndexTests : IDisposable
 
         // Assert
         cut.Find("input[type='search']").GetAttribute("value").ShouldBe("jón");
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
             _requests.ShouldContain("/athletes?search=j%C3%B3n"));
     }
 

@@ -109,7 +109,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         MeetPreparation preparation = Preparation(groups: [Group(1, Lifter("a", "A", 1, "Karlar 83 kg"))]);
         _api.Current = preparation;
         IRenderedComponent<MeetPreparationPage> cut = Render();
-        cut.WaitForAssertion(() => _api.ManagementReads.ShouldBe(1));
+        Eventually.Assert(() => _api.ManagementReads.ShouldBe(1));
         _api.AfterChange = preparation with { HasDrawnLots = false };
 
         // Act
@@ -187,7 +187,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.FindAll(".prep-move-targets button").Single(b => b.TextContent == "Holl 2").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Moves.ShouldHaveSingleItem().ShouldBe(new MoveLiftersCommand(["a", "b"], 2), MoveComparer.Instance));
+        Eventually.Assert(() => _api.Moves.ShouldHaveSingleItem().ShouldBe(new MoveLiftersCommand(["a", "b"], 2), MoveComparer.Instance));
     }
 
     [Fact]
@@ -301,7 +301,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.FindAll(".session select")[session].Change("2027-04-25");
 
         // Assert
-        cut.WaitForAssertion(() => _api.SessionChanges.ShouldHaveSingleItem().ShouldBe(
+        Eventually.Assert(() => _api.SessionChanges.ShouldHaveSingleItem().ShouldBe(
             (session + 1, new ChangeSessionCommand(MeetDay.AddDays(1), hour is int h ? new TimeOnly(h, 0) : null))));
     }
 
@@ -320,7 +320,7 @@ public sealed class MeetPreparationPageTests : IDisposable
 
         // Assert
         sentWhileTyping.ShouldBe(0);
-        cut.WaitForAssertion(() => _api.SessionChanges.ShouldHaveSingleItem().ShouldBe((1, new ChangeSessionCommand(MeetDay, new TimeOnly(10, 30)))));
+        Eventually.Assert(() => _api.SessionChanges.ShouldHaveSingleItem().ShouldBe((1, new ChangeSessionCommand(MeetDay, new TimeOnly(10, 30)))));
     }
 
     [Fact]
@@ -335,7 +335,7 @@ public sealed class MeetPreparationPageTests : IDisposable
 
         // Act
         Task saved = cut.Find(".session form").SubmitAsync();
-        await cut.WaitForAssertionAsync(() => _api.SessionChanges.Count.ShouldBe(1));
+        await Eventually.AssertAsync(() => _api.SessionChanges.Count.ShouldBe(1));
         bool disabled = TimeInput(cut).HasAttribute("disabled");
         Task left = TimeInput(cut).BlurAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs());
         _api.HoldChanges.SetResult();
@@ -361,7 +361,7 @@ public sealed class MeetPreparationPageTests : IDisposable
 
         // Act: pressing the button takes the focus from the field.
         Task left = TimeInput(cut).BlurAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs());
-        await cut.WaitForAssertionAsync(() => _api.SessionChanges.Count.ShouldBe(1));
+        await Eventually.AssertAsync(() => _api.SessionChanges.Count.ShouldBe(1));
         AngleSharp.Dom.IElement publish = cut.FindAll(".prep-header button").Single(b => b.TextContent.Trim() == "Birta dagskrá");
         bool disabled = publish.HasAttribute("disabled");
         Task pressed = publish.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
@@ -443,7 +443,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         TimeInput(cut).Blur();
 
         // Assert
-        cut.WaitForAssertion(() => _api.SessionChanges.ShouldHaveSingleItem().ShouldBe((1, new ChangeSessionCommand(MeetDay, null))));
+        Eventually.Assert(() => _api.SessionChanges.ShouldHaveSingleItem().ShouldBe((1, new ChangeSessionCommand(MeetDay, null))));
     }
 
     [Fact]
@@ -497,12 +497,12 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.FindAll(".prep-move-targets button").Select(b => b.TextContent).ShouldBe(["Mótshluti 2", "Nýr mótshluti", "Hætta við"]);
 
         cut.FindAll(".prep-move-targets button")[0].Click();
-        cut.WaitForAssertion(() => _api.GroupChanges.ShouldBe([(2, new ChangeGroupCommand(1, 2))]));
+        Eventually.Assert(() => _api.GroupChanges.ShouldBe([(2, new ChangeGroupCommand(1, 2))]));
         cut.WaitForAssertion(() => cut.FindAll(".prep-move").ShouldBeEmpty());
 
         MoveButton(cut, group: 2).Click();
         cut.FindAll(".prep-move-targets button")[1].Click();
-        cut.WaitForAssertion(() => _api.GroupChanges[^1].ShouldBe((2, new ChangeGroupCommand(1, null))));
+        Eventually.Assert(() => _api.GroupChanges[^1].ShouldBe((2, new ChangeGroupCommand(1, null))));
     }
 
     [Fact]
@@ -534,7 +534,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.FindAll(".prep-platform select")[1].Change("7");
 
         // Assert
-        cut.WaitForAssertion(() => _api.GroupChanges.ShouldBe([(2, new ChangeGroupCommand(7, 2))]));
+        Eventually.Assert(() => _api.GroupChanges.ShouldBe([(2, new ChangeGroupCommand(7, 2))]));
     }
 
     [Theory]
@@ -602,7 +602,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.Find(".btn-confirm").TextContent.Trim().ShouldBe("Stinga upp á hollum");
 
         cut.Find(".btn-confirm").Click();
-        cut.WaitForAssertion(() => _api.Proposals.ShouldBe(1));
+        Eventually.Assert(() => _api.Proposals.ShouldBe(1));
         _context.JSInterop.VerifyInvoke("Kraftresults.closeDialog");
     }
 
@@ -618,7 +618,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.FindAll(".prep-header button").Single(b => b.TextContent.Trim() == "Stinga upp á hollum").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.Proposals.ShouldBe(1));
+        Eventually.Assert(() => _api.Proposals.ShouldBe(1));
         _context.JSInterop.VerifyNotInvoke("Kraftresults.showDialog");
     }
 
@@ -680,7 +680,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.FindAll(".prep-header button").Single(b => b.TextContent == "Birta dagskrá").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.ScheduleRequests.ShouldBe([HttpMethod.Post]));
+        Eventually.Assert(() => _api.ScheduleRequests.ShouldBe([HttpMethod.Post]));
     }
 
     [Fact]
@@ -699,7 +699,7 @@ public sealed class MeetPreparationPageTests : IDisposable
         cut.FindAll(".prep-header button").Single(b => b.TextContent == "Hætta við birtingu").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _api.ScheduleRequests.ShouldBe([HttpMethod.Delete]));
+        Eventually.Assert(() => _api.ScheduleRequests.ShouldBe([HttpMethod.Delete]));
     }
 
     [Theory]

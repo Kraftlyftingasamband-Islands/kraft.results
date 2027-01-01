@@ -381,7 +381,7 @@ public sealed class LoadersDisplayPageTests : IDisposable
         cut.Find(".ld-lost").TextContent.ShouldBe("Samband rofið");
         cut.Find(".ld-name").TextContent.ShouldBe("Birkir Hauksson");
         _time.Advance(TimeSpan.FromSeconds(10));
-        cut.WaitForAssertion(() => _api.StreamRequests.ShouldBe(2), Patience);
+        Eventually.Assert(() => _api.StreamRequests.ShouldBe(2));
         _api.Push(State(Lifter("Nökkvi Rúnarsson", 202.5m, Discipline.Squat, RackSettings.None)));
 
         // Assert

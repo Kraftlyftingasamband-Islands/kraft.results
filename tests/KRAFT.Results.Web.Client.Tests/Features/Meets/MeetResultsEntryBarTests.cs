@@ -46,7 +46,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             cut.Find("#age-category-select").InnerHtml.ShouldContain("value=\"junior\"");
             cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse();
         });
-        cut.WaitForAssertion(() => FocusedIds().Count.ShouldBe(1));
+        Eventually.Assert(() => FocusedIds().Count.ShouldBe(1));
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _api.PostedBodies.ShouldHaveSingleItem().ShouldNotContain("ClubId", Case.Insensitive));
+        Eventually.Assert(() => _api.PostedBodies.ShouldHaveSingleItem().ShouldNotContain("ClubId", Case.Insensitive));
     }
 
     [Fact]
@@ -267,7 +267,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         ChooseAthlete(cut, "Jón");
 
         // Assert
-        cut.WaitForAssertion(() => FocusedAttempts().ShouldBe([5]));
+        Eventually.Assert(() => FocusedAttempts().ShouldBe([5]));
         cut.Find("#athlete-input").GetAttribute("value").ShouldBeNullOrEmpty();
         cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeTrue();
         cut.FindAll("#athlete-listbox").ShouldBeEmpty();
@@ -285,7 +285,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         ChooseAthlete(cut, "Örn");
 
         // Assert
-        cut.WaitForAssertion(() => FocusedAttempts().ShouldBe([5]));
+        Eventually.Assert(() => FocusedAttempts().ShouldBe([5]));
         cut.FindAll(".add-participant-form .form-error").ShouldBeEmpty();
         _api.PostedBodies.ShouldBeEmpty();
     }
@@ -323,7 +323,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         ChooseAthlete(cut, "Jón");
 
         // Assert
-        cut.WaitForAssertion(() => FocusedAttempts().ShouldBe([5]));
+        Eventually.Assert(() => FocusedAttempts().ShouldBe([5]));
         cut.Find(".add-participant-form").ClassList.ShouldNotContain("is-open");
         cut.Find(".add-toggle").GetAttribute("aria-expanded").ShouldBe("false");
     }
@@ -341,7 +341,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         ChooseAthlete(cut, "Örn");
 
         // Assert
-        cut.WaitForAssertion(() => _context.JSInterop.Invocations.ShouldContain(i => i.Identifier == "Kraftresults.selectInput" && (string?)i.Arguments[0] == "athlete-input"));
+        Eventually.Assert(() => _context.JSInterop.Invocations.ShouldContain(i => i.Identifier == "Kraftresults.selectInput" && (string?)i.Arguments[0] == "athlete-input"));
         FocusedIds().ShouldAllBe(id => id == athleteInputId);
         cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Örn Sýnisson");
         cut.Find(".add-participant-form .form-error").TextContent.ShouldBe("Mótið er aðeins fyrir öldunga.");
@@ -361,7 +361,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
         // Act
         older.SetResult();
-        cut.WaitForAssertion(() => _api.AnsweredSearches.ShouldContain(q => q.Contains("search=Gunnar", StringComparison.Ordinal)));
+        Eventually.Assert(() => _api.AnsweredSearches.ShouldContain(q => q.Contains("search=Gunnar", StringComparison.Ordinal)));
         cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "Enter" });
 
         // Assert
@@ -406,7 +406,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Jón Jónsson"));
-        cut.WaitForAssertion(() => _api.AnsweredSearches.ShouldContain(q => q.Contains("search=Gunnar", StringComparison.Ordinal)));
+        Eventually.Assert(() => _api.AnsweredSearches.ShouldContain(q => q.Contains("search=Gunnar", StringComparison.Ordinal)));
         cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Jón Jónsson");
         cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse();
     }
@@ -513,7 +513,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         cut.Find("#athlete-input").KeyDown(new KeyboardEventArgs { Key = "Enter" });
 
         // Assert
-        cut.WaitForAssertion(() => DialogShown().ShouldBeTrue());
+        Eventually.Assert(() => DialogShown().ShouldBeTrue());
         cut.Find("#new-athlete-first-name").GetAttribute("value").ShouldBe("Guðrún");
         cut.Find("#new-athlete-last-name").GetAttribute("value").ShouldBe("Helgadóttir");
     }
@@ -531,7 +531,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         cut.Find("#create-option").MouseDown();
 
         // Assert
-        cut.WaitForAssertion(() => DialogShown().ShouldBeTrue());
+        Eventually.Assert(() => DialogShown().ShouldBeTrue());
         cut.Find("#new-athlete-first-name").GetAttribute("value").ShouldBe("Jón");
     }
 
@@ -559,7 +559,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeFalse();
         });
         _api.CreatedAthletes.ShouldHaveSingleItem().ClubStartDate.ShouldBe(new DateOnly(2024, 1, 1));
-        cut.WaitForAssertion(() => FocusedIds().Count.ShouldBe(2));
+        Eventually.Assert(() => FocusedIds().Count.ShouldBe(2));
         FocusedIds()[^1].ShouldBe(bodyWeightInputId);
     }
 
@@ -598,7 +598,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         _api.CreatedAthletes.ShouldBeEmpty();
         cut.Find("#athlete-input").GetAttribute("value").ShouldBe("Zzz");
         cut.Find("#bodyweight-input").HasAttribute("disabled").ShouldBeTrue();
-        cut.WaitForAssertion(() => FocusedIds().Count.ShouldBe(2));
+        Eventually.Assert(() => FocusedIds().Count.ShouldBe(2));
         FocusedIds()[^1].ShouldBe(athleteInputId);
     }
 
@@ -625,7 +625,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
             cut.Find("#athlete-input").GetAttribute("value").ShouldBeNullOrEmpty();
         });
         _api.PostedBodyWeights.ShouldBe([82.5m]);
-        cut.WaitForAssertion(() => FocusedAttempts().ShouldBe([1]));
+        Eventually.Assert(() => FocusedAttempts().ShouldBe([1]));
         FocusedIds().Count.ShouldBe(focusesBeforeAdding);
         cut.Find(".add-participant-form").ClassList.ShouldNotContain("is-open");
         _context.JSInterop.Invocations.ShouldNotContain(i => i.Identifier == "Kraftresults.returnToSearch");
@@ -645,7 +645,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.returnToSearch"));
+        Eventually.Assert(() => _context.JSInterop.VerifyInvoke("Kraftresults.returnToSearch"));
         FocusedAttempts().ShouldBeEmpty();
         _api.PostedBodyWeights.ShouldBe([82.5m]);
     }
@@ -847,7 +847,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
         await cut.WaitForAssertionAsync(() => cut.FindAll(".entry-athlete").Count.ShouldBe(2));
         await CommitAsync(cut, 1, Discipline.Squat, 1, "200");
-        await cut.WaitForAssertionAsync(() => _api.AttemptWrites.Count.ShouldBe(1));
+        await Eventually.AssertAsync(() => _api.AttemptWrites.Count.ShouldBe(1));
 
         // Act
         await cut.Find(".entry-filter-chip").ClickAsync(new MouseEventArgs());
@@ -947,7 +947,7 @@ public sealed class MeetResultsEntryBarTests : IDisposable
         cut.Find("#athlete-input").Input(search);
         cut.WaitForAssertion(() => cut.Find("#create-option"));
         cut.Find("#create-option").MouseDown();
-        cut.WaitForAssertion(() => DialogShown().ShouldBeTrue());
+        Eventually.Assert(() => DialogShown().ShouldBeTrue());
         cut.WaitForAssertion(() => cut.FindAll("#new-athlete-club option").Count.ShouldBe(3));
     }
 

@@ -411,7 +411,7 @@ public sealed class RankingsIndexTests : IDisposable
 
         // Assert
         AssertAddress("/rankings?equipmentType=all");
-        cut.WaitForAssertion(() => _handler.Requests[^1].ShouldContain("equipmentType=all"));
+        Eventually.Assert(() => _handler.Requests[^1].ShouldContain("equipmentType=all"));
     }
 
     [Fact]
@@ -426,7 +426,7 @@ public sealed class RankingsIndexTests : IDisposable
 
         // Assert
         AssertAddress("/rankings?year=all");
-        cut.WaitForAssertion(() => _handler.Requests[^1].ShouldContain("year=all"));
+        Eventually.Assert(() => _handler.Requests[^1].ShouldContain("year=all"));
     }
 
     [Fact]

@@ -138,7 +138,7 @@ public sealed class AwaitingWeighInTests : IDisposable
         await cut.Find($"#weigh-in-{weighed}").Closest("form")!.SubmitAsync();
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _context.JSInterop.Invocations
+        await Eventually.AssertAsync(() => _context.JSInterop.Invocations
             .Where(i => i.Identifier == "Kraftresults.focusField")
             .Select(i => i.Arguments[0])
             .ShouldBe([expectedFocus]));
@@ -157,7 +157,7 @@ public sealed class AwaitingWeighInTests : IDisposable
         await cut.Find("form").SubmitAsync();
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _context.JSInterop.VerifyInvoke("Kraftresults.focusSearch"));
+        await Eventually.AssertAsync(() => _context.JSInterop.VerifyInvoke("Kraftresults.focusSearch"));
         _context.JSInterop.Invocations.ShouldNotContain(i => i.Identifier == "Kraftresults.focusField");
     }
 

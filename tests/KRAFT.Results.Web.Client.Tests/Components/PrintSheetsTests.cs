@@ -35,7 +35,7 @@ public sealed class PrintSheetsTests : IAsyncDisposable
         await cut.InvokeAsync(cut.Instance.Print);
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _handle.VerifyInvoke("print").Arguments.ShouldBe([expected, margin]));
+        await Eventually.AssertAsync(() => _handle.VerifyInvoke("print").Arguments.ShouldBe([expected, margin]));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class PrintSheetsTests : IAsyncDisposable
         // Arrange
         IRenderedComponent<PrintSheets> cut = Render(PaperOrientation.Portrait, 15);
         await cut.InvokeAsync(cut.Instance.Print);
-        await cut.WaitForAssertionAsync(() => _handle.VerifyInvoke("print"));
+        await Eventually.AssertAsync(() => _handle.VerifyInvoke("print"));
 
         // Act
         await _context.DisposeComponentsAsync();
@@ -70,10 +70,10 @@ public sealed class PrintSheetsTests : IAsyncDisposable
         ElementReference button = new("first");
 
         // Act
-        IRenderedComponent<PrintSheets> cut = Render(PaperOrientation.Landscape, 8, () => button);
+        Render(PaperOrientation.Landscape, 8, () => button);
 
         // Assert
-        cut.WaitForAssertion(() => _handle.VerifyInvoke("listen").Arguments.ShouldBe([button, "landscape", 8]));
+        Eventually.Assert(() => _handle.VerifyInvoke("listen").Arguments.ShouldBe([button, "landscape", 8]));
         _handle.Invocations["print"].ShouldBeEmpty();
     }
 
@@ -103,7 +103,7 @@ public sealed class PrintSheetsTests : IAsyncDisposable
         cut.Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handle.Invocations["listen"].Select(i => i.Arguments[0]).ShouldBe([new ElementReference("first"), button]));
+        Eventually.Assert(() => _handle.Invocations["listen"].Select(i => i.Arguments[0]).ShouldBe([new ElementReference("first"), button]));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class PrintSheetsTests : IAsyncDisposable
         cut.Render();
 
         // Assert
-        cut.WaitForAssertion(() => _handle.Invocations["listen"][^1].Arguments[0].ShouldBeNull());
+        Eventually.Assert(() => _handle.Invocations["listen"][^1].Arguments[0].ShouldBeNull());
     }
 
     // A call lost while the connection is down is cancelled when it times out.
@@ -128,15 +128,15 @@ public sealed class PrintSheetsTests : IAsyncDisposable
         // Arrange
         ElementReference button = new("first");
         JSRuntimeInvocationHandler lost = _handle.SetupVoid("listen", _ => true);
-        IRenderedComponent<PrintSheets> cut = Render(PaperOrientation.Portrait, 15, () => button);
-        cut.WaitForAssertion(() => _handle.Invocations["listen"].Count.ShouldBe(1));
+        Render(PaperOrientation.Portrait, 15, () => button);
+        Eventually.Assert(() => _handle.Invocations["listen"].Count.ShouldBe(1));
         _handle.SetupVoid("listen", _ => true).SetVoidResult();
 
         // Act
         lost.SetCanceled();
 
         // Assert
-        cut.WaitForAssertion(() => _handle.Invocations["listen"].Select(i => i.Arguments[0]).ShouldBe([button, button]));
+        Eventually.Assert(() => _handle.Invocations["listen"].Select(i => i.Arguments[0]).ShouldBe([button, button]));
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class PrintSheetsTests : IAsyncDisposable
         lost.SetCanceled();
 
         // Assert
-        cut.WaitForAssertion(() => handle.VerifyInvoke("listen").Arguments[0].ShouldBe(button));
+        Eventually.Assert(() => handle.VerifyInvoke("listen").Arguments[0].ShouldBe(button));
         _module.Invocations["attach"].Count.ShouldBe(2);
     }
 
@@ -172,7 +172,7 @@ public sealed class PrintSheetsTests : IAsyncDisposable
         await cut.InvokeAsync(cut.Instance.Print);
 
         // Assert
-        await cut.WaitForAssertionAsync(() => handle.VerifyInvoke("print"));
+        await Eventually.AssertAsync(() => handle.VerifyInvoke("print"));
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public sealed class PrintSheetsTests : IAsyncDisposable
         ElementReference button = new("first");
         _handle.SetupVoid("dispose").SetCanceled();
         IRenderedComponent<PrintSheets> cut = Render(PaperOrientation.Portrait, 15, () => button);
-        await cut.WaitForAssertionAsync(() => _handle.VerifyInvoke("listen"));
+        await Eventually.AssertAsync(() => _handle.VerifyInvoke("listen"));
 
         // Act
         Exception? thrown = await Record.ExceptionAsync(async () => await cut.Instance.DisposeAsync());

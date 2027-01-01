@@ -1,4 +1,4 @@
-using Shouldly;
+using System.Diagnostics;
 
 namespace KRAFT.Results.Web.Client.Tests;
 
@@ -7,12 +7,30 @@ namespace KRAFT.Results.Web.Client.Tests;
 internal static class Eventually
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(10);
 
     internal static void Assert(Action assertion)
     {
         if (!SpinWait.SpinUntil(() => Holds(assertion), Timeout))
         {
             assertion();
+        }
+    }
+
+    internal static async Task AssertAsync(Action assertion)
+    {
+        CancellationToken cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        long started = Stopwatch.GetTimestamp();
+
+        while (!Holds(assertion))
+        {
+            if (Stopwatch.GetElapsedTime(started) >= Timeout)
+            {
+                assertion();
+                return;
+            }
+
+            await Task.Delay(RetryDelay, cancellationToken);
         }
     }
 
@@ -23,9 +41,11 @@ internal static class Eventually
             assertion();
             return true;
         }
-        catch (ShouldAssertException)
+#pragma warning disable CA1031 // Any exception means not yet; the try after the timeout throws it to the test
+        catch (Exception)
         {
             return false;
         }
+#pragma warning restore CA1031
     }
 }

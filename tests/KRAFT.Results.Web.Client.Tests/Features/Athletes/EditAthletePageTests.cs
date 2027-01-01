@@ -173,7 +173,7 @@ public sealed class EditAthletePageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/athletes/test-athlete"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/athletes/test-athlete"));
         _context.JSInterop.VerifyNotInvoke("confirm");
     }
 
@@ -262,7 +262,7 @@ public sealed class EditAthletePageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/athletes/test-athlete"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/athletes/test-athlete"));
         _handler!.PutBody.ShouldNotBeNull();
         _handler.PutBody.ShouldNotContain("club", Case.Insensitive);
         _handler.PutBody.ShouldContain("Jonas");

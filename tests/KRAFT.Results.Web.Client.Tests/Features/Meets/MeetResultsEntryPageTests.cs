@@ -316,10 +316,10 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         RegisterAdmin([MakeParticipation(1, "Jón Jónsson")]);
 
         // Act
-        IRenderedComponent<MeetResultsEntryPage> cut = RenderPage();
+        RenderPage();
 
         // Assert
-        cut.WaitForAssertion(() => _context.JSInterop.Invocations.Select(i => i.Identifier).ShouldContain("Kraftresults.setupAttemptEntry"));
+        Eventually.Assert(() => _context.JSInterop.Invocations.Select(i => i.Identifier).ShouldContain("Kraftresults.setupAttemptEntry"));
     }
 
     [Fact]
@@ -333,7 +333,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.FindAll("input.attempt-input").ShouldNotBeEmpty());
-        cut.WaitForAssertion(() => _context.JSInterop.Invocations.Select(i => i.Identifier).ShouldContain("Kraftresults.setupAttemptEntry"));
+        Eventually.Assert(() => _context.JSInterop.Invocations.Select(i => i.Identifier).ShouldContain("Kraftresults.setupAttemptEntry"));
     }
 
     [Fact]
@@ -442,11 +442,11 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
         _writes.Status = HttpStatusCode.InternalServerError;
         _ = CommitAsync(cut, 1, Discipline.Squat, 1, "200");
-        await WaitForRetryTimerAsync(cut);
+        await WaitForRetryTimerAsync();
         bool offeredWhileRetrying = cut.FindAll(".entry-save-retry").Count > 0;
 
         // Act
-        await UseUpRetriesAsync(cut, alreadyWaiting: true);
+        await UseUpRetriesAsync(alreadyWaiting: true);
 
         // Assert
         offeredWhileRetrying.ShouldBeFalse();
@@ -463,9 +463,9 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
         _writes.Status = HttpStatusCode.InternalServerError;
         _ = CommitAsync(cut, 1, Discipline.Squat, 1, "200");
-        await UseUpRetriesAsync(cut);
+        await UseUpRetriesAsync();
         _ = CommitAsync(cut, 2, Discipline.Squat, 1, "180");
-        await UseUpRetriesAsync(cut);
+        await UseUpRetriesAsync();
         await cut.WaitForAssertionAsync(() => StatusText(cut).ShouldBe("2 óvistaðar"));
         _writes.Status = HttpStatusCode.NoContent;
         _writes.Sent.Clear();
@@ -492,14 +492,14 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
         _writes.Status = HttpStatusCode.InternalServerError;
         _ = CommitAsync(cut, 1, Discipline.Squat, 1, "200");
-        await UseUpRetriesAsync(cut);
+        await UseUpRetriesAsync();
         await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
 
         // Act
         await cut.Find(".entry-save-retry").ClickAsync(new MouseEventArgs());
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _writes.Sent.Count.ShouldBe(5));
+        await Eventually.AssertAsync(() => _writes.Sent.Count.ShouldBe(5));
         await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry").ShouldNotBeNull());
         _time.ActiveTimerCount.ShouldBe(0);
         StatusText(cut).ShouldBe("1 óvistuð");
@@ -515,7 +515,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         await CommitAsync(cut, 2, Discipline.Squat, 1, "180");
         _writes.Status = HttpStatusCode.InternalServerError;
         _ = CommitAsync(cut, 1, Discipline.Squat, 1, "200");
-        await UseUpRetriesAsync(cut);
+        await UseUpRetriesAsync();
         await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
         _writes.Sent.Clear();
 
@@ -523,7 +523,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         await cut.Find(".entry-save-retry").ClickAsync(new MouseEventArgs());
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _writes.Sent.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1"]));
+        await Eventually.AssertAsync(() => _writes.Sent.ShouldBe(["PUT /meets/1/participants/1/attempts/1/1"]));
     }
 
     [Fact]
@@ -534,7 +534,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
         _writes.Status = HttpStatusCode.InternalServerError;
         _ = CommitAsync(cut, 1, Discipline.Squat, 2, "200");
-        await UseUpRetriesAsync(cut);
+        await UseUpRetriesAsync();
         await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
         _writes.Status = HttpStatusCode.NoContent;
 
@@ -555,7 +555,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         await CommitAsync(cut, 1, Discipline.Squat, 1, "215");
         _writes.Status = HttpStatusCode.InternalServerError;
         _ = CommitAsync(cut, 1, Discipline.Squat, 2, "220");
-        await UseUpRetriesAsync(cut);
+        await UseUpRetriesAsync();
         await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
         _writes.Status = HttpStatusCode.NoContent;
         _writes.Sent.Clear();
@@ -603,7 +603,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         navigation.NavigateTo("/meets/test-meet");
 
         // Assert
-        await cut.WaitForAssertionAsync(() => _context.JSInterop.VerifyInvoke(ConfirmIdentifier));
+        await Eventually.AssertAsync(() => _context.JSInterop.VerifyInvoke(ConfirmIdentifier));
         navigation.Uri.ShouldBe("http://localhost/");
         cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeTrue();
     }
@@ -621,7 +621,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         navigation.NavigateTo("/meets/test-meet");
 
         // Assert
-        await cut.WaitForAssertionAsync(() => navigation.Uri.ShouldBe("http://localhost/meets/test-meet"));
+        await Eventually.AssertAsync(() => navigation.Uri.ShouldBe("http://localhost/meets/test-meet"));
         _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
         cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation.ShouldBeFalse();
     }
@@ -796,7 +796,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         IRenderedComponent<MeetResultsEntryPage> cut = await RenderLoadedPageAsync();
         _writes.Status = HttpStatusCode.InternalServerError;
         _ = CommitPlaceAsync(cut, 1, "7");
-        await UseUpRetriesAsync(cut);
+        await UseUpRetriesAsync();
         await cut.WaitForAssertionAsync(() => cut.Find(".entry-save-retry"));
         _writes.Sent.Count.ShouldBe(4);
         _writes.Status = HttpStatusCode.NoContent;
@@ -825,7 +825,7 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         await CommitAsync(cut, 2, Discipline.Squat, 1, "200");
 
         // Assert
-        await cut.WaitForAssertionAsync(() => navigation.Uri.ShouldStartWith("http://localhost/login?reason=session-expired"));
+        await Eventually.AssertAsync(() => navigation.Uri.ShouldStartWith("http://localhost/login?reason=session-expired"));
         _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
     }
 
@@ -904,23 +904,23 @@ public sealed class MeetResultsEntryPageTests : IDisposable
         return cut;
     }
 
-    private Task WaitForRetryTimerAsync(IRenderedComponent<MeetResultsEntryPage> cut) =>
-        cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(1));
+    private Task WaitForRetryTimerAsync() =>
+        Eventually.AssertAsync(() => _time.ActiveTimerCount.ShouldBe(1));
 
     // Lets the three automatic retries of one failing save run out; each delay is at most 4,8 seconds.
-    private async Task UseUpRetriesAsync(IRenderedComponent<MeetResultsEntryPage> cut, bool alreadyWaiting = false)
+    private async Task UseUpRetriesAsync(bool alreadyWaiting = false)
     {
         for (int retry = 0; retry < 3; retry++)
         {
             if (retry > 0 || !alreadyWaiting)
             {
-                await WaitForRetryTimerAsync(cut);
+                await WaitForRetryTimerAsync();
             }
 
             _time.Advance(TimeSpan.FromSeconds(5));
         }
 
-        await cut.WaitForAssertionAsync(() => _time.ActiveTimerCount.ShouldBe(0));
+        await Eventually.AssertAsync(() => _time.ActiveTimerCount.ShouldBe(0));
     }
 
     private IRenderedComponent<MeetResultsEntryPage> RenderPage() =>

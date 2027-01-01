@@ -443,7 +443,7 @@ public sealed class CreateMeetPageTests : IDisposable
         navigation.NavigateTo("/meets");
 
         // Assert
-        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke(ConfirmIdentifier));
+        Eventually.Assert(() => _context.JSInterop.VerifyInvoke(ConfirmIdentifier));
     }
 
     [Fact]
@@ -473,8 +473,8 @@ public sealed class CreateMeetPageTests : IDisposable
         navigation.NavigateTo("/meets");
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/meets"));
-        cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty();
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/meets"));
+        cut.WaitForAssertion(() => cut.Find(".save-bar-status").TextContent.Trim().ShouldBeEmpty());
         _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
     }
 
@@ -494,7 +494,7 @@ public sealed class CreateMeetPageTests : IDisposable
         navigation.NavigateTo("/meets");
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe(expectedAddress));
+        Eventually.Assert(() => navigation.Uri.ShouldBe(expectedAddress));
         _context.JSInterop.VerifyInvoke(ConfirmIdentifier);
     }
 
@@ -511,7 +511,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/meets/bikarmot-2025"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/meets/bikarmot-2025"));
         _context.JSInterop.VerifyNotInvoke(ConfirmIdentifier);
     }
 
@@ -733,7 +733,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.IsInternational.ShouldBeTrue();
@@ -831,7 +831,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.IsInTeamCompetition.ShouldBeFalse();
@@ -852,7 +852,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.IsInTeamCompetition.ShouldBeTrue();
@@ -874,7 +874,7 @@ public sealed class CreateMeetPageTests : IDisposable
 
         // Assert
         cut.Find("#calc-places").GetAttribute("aria-checked").ShouldBe("true");
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.CalcPlaces.ShouldBeTrue();
@@ -1044,7 +1044,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.RegistrationOpensOn.ShouldBeNull();
@@ -1129,7 +1129,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.RegistrationOpensOn.ShouldBe(new DateOnly(2027, 1, 6));
@@ -1236,7 +1236,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.AgeGroups.ShouldBe(MeetAgeGroups.Open | MeetAgeGroups.Masters);
@@ -1364,7 +1364,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.AgeGroups.ShouldBe(MeetAgeGroups.Juniors);
@@ -1689,7 +1689,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _sentCommand.ShouldNotBeNull());
+        Eventually.Assert(() => _sentCommand.ShouldNotBeNull());
         _sentCommand.ShouldSatisfyAllConditions(
             () => _sentCommand!.Title.ShouldBe("Íslandsmeistaramót unglinga"),
             () => _sentCommand!.MeetTypeId.ShouldBe(1),
@@ -1718,7 +1718,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.FindAll("#meet-form-error").ShouldBeEmpty();
         cut.Find("#start-date").Change("2025-06-15");
         cut.Find("form").Submit();
-        cut.WaitForAssertion(() => _sentCommand.ShouldNotBeNull().Title.ShouldBe("Íslands"));
+        Eventually.Assert(() => _sentCommand.ShouldNotBeNull().Title.ShouldBe("Íslands"));
     }
 
     [Fact]
@@ -1734,7 +1734,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _sentCommand.ShouldNotBeNull());
+        Eventually.Assert(() => _sentCommand.ShouldNotBeNull());
         _sentCommand.ShouldSatisfyAllConditions(
             () => _sentCommand!.Title.ShouldBe(JuniorChampionship.Title),
             () => _sentCommand!.MeetTypeId.ShouldBe(2),
@@ -1903,7 +1903,7 @@ public sealed class CreateMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _sentCommand.ShouldNotBeNull());
+        Eventually.Assert(() => _sentCommand.ShouldNotBeNull());
         _sentCommand.ShouldSatisfyAllConditions(
             () => _sentCommand!.Title.ShouldBe(NordicChampionship.Title),
             () => _sentCommand!.MeetTypeId.ShouldBe(1),
@@ -1948,7 +1948,7 @@ public sealed class CreateMeetPageTests : IDisposable
 
         // Assert
         cut.WaitForAssertion(() => cut.Find("p[role='status']"));
-        cut.WaitForAssertion(() => _context.JSInterop.VerifyInvoke("Kraftresults.setupComboboxInput", calledTimes: 2));
+        Eventually.Assert(() => _context.JSInterop.VerifyInvoke("Kraftresults.setupComboboxInput", calledTimes: 2));
     }
 
     [Fact]

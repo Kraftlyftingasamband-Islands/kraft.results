@@ -151,7 +151,7 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.IsInternational.ShouldBeTrue();
@@ -304,7 +304,7 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/meets/test-meet"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/meets/test-meet"));
         _context.JSInterop.VerifyNotInvoke("confirm");
     }
 
@@ -358,7 +358,7 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.RegistrationOpensOn.ShouldBe(new DateOnly(2023, 12, 1));
@@ -454,7 +454,7 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.AgeGroups.ShouldBe(everyGroup);
@@ -517,7 +517,7 @@ public sealed class EditMeetPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() =>
+        Eventually.Assert(() =>
         {
             _sentCommand.ShouldNotBeNull();
             _sentCommand.AgeGroups.ShouldBe(MeetAgeGroups.Juniors);

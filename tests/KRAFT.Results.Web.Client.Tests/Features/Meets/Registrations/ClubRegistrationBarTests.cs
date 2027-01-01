@@ -57,7 +57,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
         IRenderedComponent<ClubRegistrationBar> cut = Render(Meet());
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain($"/meets/{MeetSlug}/nominations?club=stjarnan"));
+        Eventually.Assert(() => _handler!.Requested.ShouldContain($"/meets/{MeetSlug}/nominations?club=stjarnan"));
         cut.FindAll(".club-registration-bar").ShouldBeEmpty();
     }
 
@@ -71,7 +71,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
         IRenderedComponent<ClubRegistrationBar> cut = Render(Meet());
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain("/users/me"));
+        Eventually.Assert(() => _handler!.Requested.ShouldContain("/users/me"));
         cut.FindAll(".club-registration-bar").ShouldBeEmpty();
         _handler!.Requested.ShouldNotContain(r => r.Contains("/nominations", StringComparison.Ordinal));
     }
@@ -93,7 +93,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
         IRenderedComponent<ClubRegistrationBar> cut = Render(meet);
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain("/users/me"));
+        Eventually.Assert(() => _handler!.Requested.ShouldContain("/users/me"));
         cut.FindAll(".club-registration-bar").ShouldBeEmpty();
         _handler!.Requested.ShouldNotContain(r => r.Contains("/nominations", StringComparison.Ordinal));
     }
@@ -126,7 +126,7 @@ public sealed class ClubRegistrationBarTests : IDisposable
         IRenderedComponent<ClubRegistrationBar> cut = Render(Meet() with { RegistrationOpensOn = null });
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requested.ShouldContain("/users/me"));
+        Eventually.Assert(() => _handler!.Requested.ShouldContain("/users/me"));
         cut.FindAll(".club-registration-bar").ShouldBeEmpty();
         _handler!.Requested.ShouldNotContain(r => r.Contains("/nominations", StringComparison.Ordinal));
     }

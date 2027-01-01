@@ -139,7 +139,7 @@ public sealed class AdminClubHistoryTests : IDisposable
         cut.Find($"{AddDialog} form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requests.ShouldContain(r =>
+        Eventually.Assert(() => _handler!.Requests.ShouldContain(r =>
             r.Method == HttpMethod.Post
             && r.Path == "/athletes/test-athlete/clubhistory"
             && r.Body!.Contains("\"clubId\":4", StringComparison.Ordinal)
@@ -160,7 +160,7 @@ public sealed class AdminClubHistoryTests : IDisposable
 
         // Assert
         cut.FindAll($"{AddDialog} .club-history-exemption").ShouldBeEmpty();
-        cut.WaitForAssertion(() => _handler!.Requests.ShouldContain(r =>
+        Eventually.Assert(() => _handler!.Requests.ShouldContain(r =>
             r.Method == HttpMethod.Post && r.Body!.Contains("\"hasBoardExemption\":false", StringComparison.Ordinal)));
     }
 
@@ -222,7 +222,7 @@ public sealed class AdminClubHistoryTests : IDisposable
         cut.Find($"{AddDialog} form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.EntriesRequestCount.ShouldBe(2));
+        Eventually.Assert(() => _handler!.EntriesRequestCount.ShouldBe(2));
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public sealed class AdminClubHistoryTests : IDisposable
         cut.Find($"{AddDialog}-date").Change("2026-10-01");
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requests.ShouldContain(r =>
+        Eventually.Assert(() => _handler!.Requests.ShouldContain(r =>
             r.Method == HttpMethod.Get
             && r.Path == "/athletes/test-athlete/clubhistory/preview?clubId=4&startDate=2026-10-01&hasBoardExemption=false"));
     }
@@ -387,7 +387,7 @@ public sealed class AdminClubHistoryTests : IDisposable
         cut.Find($"{CorrectDialog} form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => _handler!.Requests.ShouldContain(r =>
+        Eventually.Assert(() => _handler!.Requests.ShouldContain(r =>
             r.Method == HttpMethod.Put
             && r.Path == "/athletes/test-athlete/clubhistory/2"
             && r.Body!.Contains("\"clubId\":4", StringComparison.Ordinal)
@@ -422,7 +422,7 @@ public sealed class AdminClubHistoryTests : IDisposable
         cut.Find($"{CorrectDialog} .edit-dialog-remove").Click();
 
         // Assert
-        cut.WaitForAssertion(() => _handler.Requests.ShouldContain(r =>
+        Eventually.Assert(() => _handler.Requests.ShouldContain(r =>
             r.Method == HttpMethod.Delete && r.Path == "/athletes/test-athlete/clubhistory/2"));
     }
 
@@ -445,7 +445,8 @@ public sealed class AdminClubHistoryTests : IDisposable
     private IRenderedComponent<AdminClubHistory> OpenAddDialog(List<AthleteClubHistoryEntryDetails> entries)
     {
         IRenderedComponent<AdminClubHistory> cut = Render(entries);
-        cut.WaitForAssertion(() => _handler!.Requests.Count.ShouldBe(2));
+        Eventually.Assert(() => _handler!.Requests.Count.ShouldBe(2));
+        cut.WaitForAssertion(() => cut.FindAll(".club-history-edit").Count.ShouldBe(entries.Count));
         cut.Find("#add-club-history-entry").Click();
         return cut;
     }

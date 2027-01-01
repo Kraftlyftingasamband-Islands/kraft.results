@@ -78,7 +78,7 @@ public sealed class ChangePasswordPageTests : IDisposable
         cut.Find("form").Submit();
 
         // Assert
-        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/login?reason=password-changed"));
+        Eventually.Assert(() => navigation.Uri.ShouldBe("http://localhost/login?reason=password-changed"));
     }
 
     [Fact]
