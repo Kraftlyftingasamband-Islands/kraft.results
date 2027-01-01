@@ -336,6 +336,20 @@ public sealed class GalleryPageTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ShowsNotFoundMessage_WhenTheApiAnswers404()
+    {
+        // Arrange
+        RegisterNotFoundHttpClient();
+        RegisterConfiguration();
+
+        // Act
+        IRenderedComponent<GalleryPage> cut = _context.Render<GalleryPage>(p => p.Add(c => c.Slug, "nonexistent"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Trim().ShouldBe("Mót fannst ekki."));
+    }
+
     public void Dispose()
     {
         _context.Dispose();
@@ -345,6 +359,10 @@ public sealed class GalleryPageTests : IDisposable
         Enumerable.Range(1, count)
             .Select(n => new PhotoSummary(ImageFilename: $"photo{n}.jpg", Photographer: null))
             .ToList();
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterNotFoundHttpClient() =>
+        _context.Services.AddSingleton(new HttpClient(new NotFoundHttpMessageHandler()) { BaseAddress = new Uri("http://localhost") });
 
     private void RegisterHttpClient(List<PhotoSummary> photos, string? location = MeetLocation)
     {

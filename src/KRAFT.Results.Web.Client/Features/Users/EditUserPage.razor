@@ -21,7 +21,7 @@
 <PageTitle>Breyta notanda</PageTitle>
 <h1>Breyta notanda</h1>
 
-<DataLoader T="EditUserData" Loader="LoadAsync" Noun="gögn">
+<DataLoader T="EditUserData" Loader="LoadAsync" Noun="gögn" NotFoundMessage="Notandi fannst ekki.">
     <ChildContent Context="data">
         @{
             if (!ReferenceEquals(_lastUserData, data))

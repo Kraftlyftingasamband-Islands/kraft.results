@@ -1,3 +1,5 @@
+using System.Net;
+
 using Bunit;
 using Bunit.TestDoubles;
 
@@ -436,10 +438,100 @@ public sealed class DataLoaderTests : IDisposable
         cut.Find(".result").TextContent.ShouldBe("data-2024");
     }
 
+    [Fact]
+    public void ShowsNotFoundWithoutRetryButton_WhenLoaderThrows404()
+    {
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => throw Failure(HttpStatusCode.NotFound));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Trim().ShouldBe("Gögn fannst ekki."));
+        cut.FindAll(".retry-btn").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepsNoData_WhenSignedInReloadThrows404()
+    {
+        // Arrange
+        BunitAuthorizationContext authorization = _context.AddAuthorization();
+        BunitPersistentComponentState state = _context.AddPersistentState();
+        RenderPrerendered("anonymous", state);
+        authorization.SetAuthorized("user");
+
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => throw Failure(HttpStatusCode.NotFound));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.ShouldContain("fannst ekki"));
+        cut.Instance.KeptData.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(null)]
+    public void ShowsErrorWithRetryButton_WhenRequestFailsWithoutA404(HttpStatusCode? status)
+    {
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => throw Failure(status));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert'] p").TextContent.ShouldBe("Villa kom upp við að sækja gögn. Reyndu aftur síðar."));
+        cut.Find(".retry-btn").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void ShowsErrorWithRetryButton_WhenLoaderThrowsAnotherException()
+    {
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => throw new InvalidOperationException("fail"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find(".retry-btn").ShouldNotBeNull());
+    }
+
+    [Fact]
+    public async Task KeepsTheShownData_WhenASilentReloadThrows404()
+    {
+        // Arrange
+        IRenderedComponent<DataLoader<string>> cut = RenderLoader(() => Task.FromResult<string?>("first"));
+        await cut.WaitForAssertionAsync(() => cut.Find(".result").TextContent.ShouldBe("first"));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.ReloadSilentlyAsync(() => throw Failure(HttpStatusCode.NotFound)));
+
+        // Assert
+        cut.Find(".result").TextContent.ShouldBe("first");
+        cut.FindAll("[role='alert']").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShowsNotFoundMessageParameter_WhenNothingIsFound(bool throws404)
+    {
+        // Arrange
+        Func<Task<string?>> loader = throws404
+            ? () => throw Failure(HttpStatusCode.NotFound)
+            : () => Task.FromResult<string?>(null);
+
+        // Act
+        IRenderedComponent<DataLoader<string>> cut = _context.Render<DataLoader<string>>(
+            p => p.Add(c => c.Loader, loader)
+                  .Add(c => c.Noun, "keppanda")
+                  .Add(c => c.NotFoundMessage, "Keppandi fannst ekki.")
+                  .Add(c => c.ChildContent, ResultContent));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Trim().ShouldBe("Keppandi fannst ekki."));
+    }
+
     public void Dispose()
     {
         _context.Dispose();
     }
+
+    private static HttpRequestException Failure(HttpStatusCode? status) =>
+        new("fail", inner: null, status);
 
     private static RenderFragment KeyedLoader(int key, Func<Task<string?>> loader) => builder =>
     {

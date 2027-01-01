@@ -119,6 +119,23 @@ public sealed class MeetDetailsPageTests : IDisposable
     }
 
     [Fact]
+    public void ShowsNotFoundMessage_WhenTheApiAnswers404()
+    {
+        // Arrange
+        RegisterNotFoundHttpClient();
+        _context.Services.AddScoped<MyAthleteState>();
+        RegisterLiveMeetFeed();
+        _context.AddAuthorization();
+        _context.JSInterop.Mode = JSRuntimeMode.Loose;
+
+        // Act
+        IRenderedComponent<MeetDetailsPage> cut = _context.Render<MeetDetailsPage>(p => p.Add(c => c.Slug, "nonexistent"));
+
+        // Assert
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Trim().ShouldBe("Mót fannst ekki."));
+    }
+
+    [Fact]
     public void ShowsNotFoundMessage_WhenMeetReturnsNull()
     {
         // Arrange
@@ -1886,6 +1903,10 @@ public sealed class MeetDetailsPageTests : IDisposable
 
         return _context.Render<MeetDetailsPage>(parameters => parameters.Add(p => p.Slug, "test-meet"));
     }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
+    private void RegisterNotFoundHttpClient() =>
+        _context.Services.AddSingleton(new HttpClient(new NotFoundHttpMessageHandler()) { BaseAddress = new Uri("http://localhost") });
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient lifetime is managed by the DI container.")]
     private void RegisterHttpClient(

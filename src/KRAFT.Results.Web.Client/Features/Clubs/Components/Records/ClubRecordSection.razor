@@ -2,7 +2,7 @@
 
 @inject HttpClient HttpClient
 
-<DataLoader T="ClubRecords" Loader="LoadAsync" Noun="Íslandsmet" OnLoaded="OnLoaded">
+<DataLoader T="ClubRecords" Loader="LoadAsync" Noun="Íslandsmet" NotFoundMessage="Félag fannst ekki." OnLoaded="OnLoaded">
     <ChildContent Context="records">
         @if (records.RecordCount > 0)
         {

@@ -7,7 +7,7 @@
 @inject HttpClient HttpClient
 @inject IConfiguration Configuration
 
-<DataLoader T="GalleryData" Loader="LoadAsync" Noun="myndir">
+<DataLoader T="GalleryData" Loader="LoadAsync" Noun="myndir" NotFoundMessage="Mót fannst ekki.">
     <ChildContent Context="data">
         @{
             IReadOnlyList<GalleryPhoto> photos = data.GalleryPhotos.Where(p => !_failedPhotos.Contains(p)).ToList();
