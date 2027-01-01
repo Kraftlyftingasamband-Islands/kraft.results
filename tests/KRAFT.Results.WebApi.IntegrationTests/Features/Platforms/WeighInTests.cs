@@ -1148,10 +1148,10 @@ public sealed class WeighInTests(CollectionFixture fixture) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(-2, 100, 60, 120)]
-    [InlineData(-1, 102.5, 60, 120)]
-    [InlineData(-1, 100, null, 120)]
-    [InlineData(-1, 100, 60, null)]
+    [InlineData(-2, 100d, 60d, 120d)]
+    [InlineData(-1, 102.5d, 60d, 120d)]
+    [InlineData(-1, 100d, null, 120d)]
+    [InlineData(-1, 100d, 60d, null)]
     public async Task WeighIn_RefusesAStaleForm_WhenTheSavedBodyWeightOrAnOpenerHasChanged(int overLimit, double squat, double? bench, double? deadlift)
     {
         // Arrange
