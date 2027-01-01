@@ -1,4 +1,5 @@
 using KRAFT.Results.Contracts;
+using KRAFT.Results.Contracts.Meets;
 using KRAFT.Results.WebApi.Features.Platforms;
 using KRAFT.Results.WebApi.Features.Platforms.Live;
 using KRAFT.Results.WebApi.UnitTests.Helpers;
@@ -357,6 +358,254 @@ public sealed class MovedStartsTests
         moved.ShouldBeNull();
     }
 
+    [Fact]
+    public void ForecastsThePlan_BeforeASessionHasBegun()
+    {
+        // Arrange
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts[group.LiftingGroupId].ShouldBe([
+            new MeetScheduleLift(Discipline.Squat, At(11, 0), IsEstimate: false),
+            new MeetScheduleLift(Discipline.Bench, At(11, 40), IsEstimate: true),
+            new MeetScheduleLift(Discipline.Deadlift, At(12, 20), IsEstimate: true),
+        ]);
+        forecast.ExpectedEnd.ShouldBe(At(12, 40));
+    }
+
+    [Fact]
+    public void ForecastsLaterTimes_OfASessionThatRunsLate()
+    {
+        // Arrange: the squat, planned to end at 11:20, ends at 11:50.
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+        Done(group, LiftsOfAGroup, At(11, 50));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts[group.LiftingGroupId].Select(l => l.StartsAt).ShouldBe([At(12, 10), At(12, 50)]);
+        forecast.ExpectedEnd.ShouldBe(At(13, 10));
+    }
+
+    [Fact]
+    public void ForecastsEarlierTimes_OfASessionThatRunsEarly()
+    {
+        // Arrange
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+        Done(group, LiftsOfAGroup, At(11, 10));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts[group.LiftingGroupId].Select(l => l.StartsAt).ShouldBe([At(11, 30), At(12, 10)]);
+        forecast.ExpectedEnd.ShouldBe(At(12, 30));
+    }
+
+    [Fact]
+    public void ForecastsFromTheShareLeft_OfALiftHalfDone()
+    {
+        // Arrange: six of nine squats are left, so the squat ends at 11:21:20.
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+        Done(group, 3, At(11, 8));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert: every start and the end round up to 5 minutes.
+        forecast.LiftStarts[group.LiftingGroupId].ShouldBe([
+            new MeetScheduleLift(Discipline.Bench, At(11, 45), IsEstimate: true),
+            new MeetScheduleLift(Discipline.Deadlift, At(12, 25), IsEstimate: true),
+        ]);
+        forecast.ExpectedEnd.ShouldBe(At(12, 45));
+    }
+
+    [Fact]
+    public void ForecastsTheNextLiftAfterTheWholeBreak_WhileTheBreakRuns()
+    {
+        // Arrange
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+        Done(group, LiftsOfAGroup, At(11, 22));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts[group.LiftingGroupId].Select(l => l.StartsAt).ShouldBe([At(11, 45), At(12, 25)]);
+    }
+
+    [Fact]
+    public void ForecastsWithoutAWithdrawnLifter()
+    {
+        // Arrange: two lifters take 15 minutes a lift.
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+        _withdrawn.Add(_lifters[2].ParticipationId);
+        Done(group, 6, At(11, 20));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts[group.LiftingGroupId].Select(l => l.StartsAt).ShouldBe([At(11, 40), At(12, 15)]);
+        forecast.ExpectedEnd.ShouldBe(At(12, 30));
+    }
+
+    [Fact]
+    public void GivesAGroupWithoutCompetingLifters_NoLiftTimes()
+    {
+        // Arrange
+        LiftingSession session = Session(1, weighIn: new TimeOnly(9, 0));
+        LiftingGroup first = Group(session);
+        LiftingGroup second = Group(session);
+        _withdrawn.UnionWith(_lifters.Where(l => l.GroupId == second.LiftingGroupId).Select(l => l.ParticipationId).ToList());
+        Done(first, LiftsOfAGroup, At(11, 20));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts.GetValueOrDefault(second.LiftingGroupId, []).ShouldBeEmpty();
+        forecast.ExpectedEnd.ShouldBe(At(12, 40));
+    }
+
+    [Fact]
+    public void ForecastsTheGroupsInTurn_LeavingOutALiftAGroupHasBegun()
+    {
+        // Arrange: two groups with 10 minute breaks; group 1 has squatted by 11:20.
+        LiftingSession session = Session(1, weighIn: new TimeOnly(9, 0));
+        LiftingGroup first = Group(session);
+        LiftingGroup second = Group(session);
+        Done(first, LiftsOfAGroup, At(11, 20));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts[first.LiftingGroupId].Select(l => l.StartsAt).ShouldBe([At(11, 50), At(12, 40)]);
+        forecast.LiftStarts[second.LiftingGroupId].Select(l => l.StartsAt).ShouldBe([At(11, 20), At(12, 10), At(13, 0)]);
+        forecast.ExpectedEnd.ShouldBe(At(13, 20));
+    }
+
+    [Fact]
+    public void ForecastsEachPlatformFromItsOwnMark_AndEndsWithTheLast()
+    {
+        // Arrange: platform 1 runs 30 minutes late and platform 2 has no mark.
+        LiftingSession session = Session(1, weighIn: new TimeOnly(9, 0));
+        LiftingGroup first = Group(session);
+        LiftingGroup other = Group(session, platformId: 2);
+        Done(first, LiftsOfAGroup, At(11, 50));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts[first.LiftingGroupId].Select(l => l.StartsAt).ShouldBe([At(12, 10), At(12, 50)]);
+        forecast.LiftStarts[other.LiftingGroupId].ShouldBe([
+            new MeetScheduleLift(Discipline.Squat, At(11, 0), IsEstimate: false),
+            new MeetScheduleLift(Discipline.Bench, At(11, 40), IsEstimate: true),
+            new MeetScheduleLift(Discipline.Deadlift, At(12, 20), IsEstimate: true),
+        ]);
+        forecast.ExpectedEnd.ShouldBe(At(13, 10));
+    }
+
+    [Fact]
+    public void ForecastsNoLiftAndNoEnd_OfAFinishedSession()
+    {
+        // Arrange
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+        Done(group, LiftsOfAGroup * 3, At(12, 30));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts.GetValueOrDefault(group.LiftingGroupId, []).ShouldBeEmpty();
+        forecast.ExpectedEnd.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ForecastsNothing_WhenNoLiftDoneHasAJudgedTime()
+    {
+        // Arrange
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+        Done(group, 3, judgedAt: null);
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts.ShouldBeEmpty();
+        forecast.ExpectedEnd.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ForecastsNothing_ForASessionOnAnEarlierDay()
+    {
+        // Arrange
+        Group(Session(1, weighIn: new TimeOnly(9, 0)));
+
+        // Act
+        IReadOnlyDictionary<int, SessionForecast> forecasts = Forecast(Day.AddDays(1));
+
+        // Assert
+        forecasts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ForecastsThePlan_ForASessionOnALaterDay()
+    {
+        // Arrange
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+
+        // Act
+        IReadOnlyDictionary<int, SessionForecast> forecasts = Forecast(Day.AddDays(-1));
+
+        // Assert
+        forecasts[1].LiftStarts[group.LiftingGroupId].Select(l => l.StartsAt).ShouldBe([At(11, 0), At(11, 40), At(12, 20)]);
+        forecasts[1].ExpectedEnd.ShouldBe(At(12, 40));
+    }
+
+    [Fact]
+    public void ForecastsThePlanWithoutALiftBegunBySkip_BeforeTheFirstMark()
+    {
+        // Arrange
+        LiftingGroup group = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+        _skips.Add(new OrderSkip(_lifters[0].ParticipationId, Discipline.Squat, 1, null, DateTime.UnixEpoch));
+
+        // Act
+        SessionForecast forecast = ForecastOf(1);
+
+        // Assert
+        forecast.LiftStarts[group.LiftingGroupId].Select(l => l.StartsAt).ShouldBe([At(11, 40), At(12, 20)]);
+        forecast.ExpectedEnd.ShouldBe(At(12, 40));
+    }
+
+    [Fact]
+    public void MovesTheTimesOfASessionNotBegun_ByAsMuchAsItsStart()
+    {
+        // Arrange: session 1 is expected to end at 13:20, so session 2 moves from 13:00 to 13:40.
+        LiftingGroup first = Group(Session(1, weighIn: new TimeOnly(9, 0)));
+        LiftingGroup second = Group(Session(2, weighIn: new TimeOnly(11, 0)));
+        Done(first, LiftsOfAGroup, At(12, 0));
+
+        // Act
+        IReadOnlyDictionary<int, SessionForecast> forecasts = Forecast(Day);
+
+        // Assert
+        forecasts[1].ExpectedEnd.ShouldBe(At(13, 20));
+        forecasts[2].MovedStart.ShouldBe(new MovedStart(At(13, 40), IsEstimate: true));
+        forecasts[2].LiftStarts[second.LiftingGroupId].ShouldBe([
+            new MeetScheduleLift(Discipline.Squat, At(13, 40), IsEstimate: true),
+            new MeetScheduleLift(Discipline.Bench, At(14, 20), IsEstimate: true),
+            new MeetScheduleLift(Discipline.Deadlift, At(15, 0), IsEstimate: true),
+        ]);
+        forecasts[2].ExpectedEnd.ShouldBe(At(15, 20));
+    }
+
     private static DateTime At(int hour, int minute) => Day.ToDateTime(new TimeOnly(hour, minute));
 
     private LiftingSession Session(int id, TimeOnly? weighIn)
@@ -402,4 +651,14 @@ public sealed class MovedStartsTests
     }
 
     private MovedStart? MovedStartOf(int sessionId) => Calculate(Day).GetValueOrDefault(sessionId);
+
+    private IReadOnlyDictionary<int, SessionForecast> Forecast(DateOnly today)
+    {
+        Dictionary<int, int> liftersByGroup = _lifters.CountBy(l => l.GroupId).ToDictionary();
+        MeetTimetable timetable = new(_sessions, _groups, liftersByGroup, Lifts.Count);
+
+        return MovedStarts.Forecast(_sessions, _groups, timetable, Lifts, _lifters, _attempts, new OrderActions(_skips, [], _withdrawn), today);
+    }
+
+    private SessionForecast ForecastOf(int sessionId) => Forecast(Day)[sessionId];
 }

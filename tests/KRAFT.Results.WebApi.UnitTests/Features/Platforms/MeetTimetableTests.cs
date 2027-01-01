@@ -145,6 +145,65 @@ public sealed class MeetTimetableTests
         times.StartsAt.ShouldBe(At(startHour, startMinute));
     }
 
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(1, false)]
+    public void AllowsForAwardsAfterTheExpectedEnd_OnlyInAMeetOfMoreThanOneLift(int lifts, bool hasAwards)
+    {
+        // Arrange
+        LiftingSession session = Session(id: 1);
+        session.WeighInAt(new TimeOnly(9, 0));
+        LiftingGroup group = LiftingGroup.Create(platformId: 1, session, number: 1);
+        ParticipationTestHelper.SetProperty(group, nameof(LiftingGroup.LiftingSessionId), session.LiftingSessionId);
+        Dictionary<int, int> liftersByGroup = new() { [group.LiftingGroupId] = 1 };
+
+        // Act
+        SessionTimes times = new MeetTimetable([session], [group], liftersByGroup, lifts).For(session).ShouldNotBeNull();
+
+        // Assert
+        times.AwardsUntil.ShouldBe(hasAwards ? times.ExpectedEnd.AddMinutes(30) : null);
+        times.EarliestNextStart.ShouldBeNull();
+    }
+
+    [Fact]
+    public void HasNoAwardsAndNoLifts_ForASessionWithoutLifters()
+    {
+        // Arrange
+        LiftingSession session = Session(id: 1);
+        session.WeighInAt(new TimeOnly(9, 0));
+        LiftingGroup group = LiftingGroup.Create(platformId: 1, session, number: 1);
+        ParticipationTestHelper.SetProperty(group, nameof(LiftingGroup.LiftingSessionId), session.LiftingSessionId);
+
+        // Act
+        SessionTimes times = new MeetTimetable([session], [group], new Dictionary<int, int>(), lifts: 3).For(session).ShouldNotBeNull();
+
+        // Assert
+        times.AwardsUntil.ShouldBeNull();
+        times.PlatformLifts.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(3, 12, 10, 13, 0)] // 12:10 and the awards, then the next half hour.
+    [InlineData(1, 11, 15, 11, 30)] // No awards: strictly after the end.
+    public void GivesTheEarliestNextStart_AlsoWhenTheNextSessionHasATypedTime(int lifts, int endHour, int endMinute, int startHour, int startMinute)
+    {
+        // Arrange
+        LiftingSession before = Session(id: 1);
+        before.WeighInAt(new TimeOnly(9, 0));
+        LiftingSession next = Session(id: 2);
+        next.WeighInAt(new TimeOnly(14, 0));
+        LiftingGroup group = LiftingGroup.Create(platformId: 1, before, number: 1);
+        ParticipationTestHelper.SetProperty(group, nameof(LiftingGroup.LiftingSessionId), before.LiftingSessionId);
+        Dictionary<int, int> liftersByGroup = new() { [group.LiftingGroupId] = 1 };
+
+        // Act
+        SessionTimes times = new MeetTimetable([before, next], [group], liftersByGroup, lifts).For(before).ShouldNotBeNull();
+
+        // Assert
+        times.ExpectedEnd.ShouldBe(At(endHour, endMinute));
+        times.EarliestNextStart.ShouldBe(At(startHour, startMinute));
+    }
+
     // The times of the session after one with a single lifter.
     private static SessionTimes SuggestedAfterOneLifter(TimeOnly weighInBefore, int lifts)
     {
