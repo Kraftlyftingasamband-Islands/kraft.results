@@ -23,6 +23,18 @@
       "weighInTo": "2025-03-15T10:30:00",
       "startsAt": "2025-03-15T11:00:00",
       "expectedEnd": "2025-03-15T14:20:00",
+      "timelines": [
+        {
+          "platformNumber": 1,
+          "lifts": [
+            { "lift": 1, "startsAt": "2025-03-15T11:00:00", "endsAt": "2025-03-15T12:00:00" },
+            { "lift": 2, "startsAt": "2025-03-15T12:10:00", "endsAt": "2025-03-15T13:10:00" },
+            { "lift": 3, "startsAt": "2025-03-15T13:20:00", "endsAt": "2025-03-15T14:20:00" }
+          ]
+        }
+      ],
+      "awardsUntil": "2025-03-15T14:50:00",
+      "earliestNextStart": "2025-03-15T15:00:00",
       "groups": [
         {
           "groupId": 1,
@@ -172,6 +184,18 @@
       "weighInTo": "2025-03-15T14:30:00",
       "startsAt": "2025-03-15T15:00:00",
       "expectedEnd": "2025-03-15T17:10:00",
+      "timelines": [
+        {
+          "platformNumber": 1,
+          "lifts": [
+            { "lift": 1, "startsAt": "2025-03-15T15:00:00", "endsAt": "2025-03-15T15:30:00" },
+            { "lift": 2, "startsAt": "2025-03-15T15:50:00", "endsAt": "2025-03-15T16:20:00" },
+            { "lift": 3, "startsAt": "2025-03-15T16:40:00", "endsAt": "2025-03-15T17:10:00" }
+          ]
+        }
+      ],
+      "awardsUntil": "2025-03-15T17:40:00",
+      "earliestNextStart": null,
       "groups": [
         {
           "groupId": 3,
